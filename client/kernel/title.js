@@ -1,0 +1,201 @@
+// The first minute: a dark arcade, one lit cabinet, PRESS START, a name, and the fall through the glass into the world.
+import { LIMITS } from '../../shared/constants.js';
+import { createStage } from './ui-title-stage.js';
+import { WARP_FRAG } from './ui-title-glsl.js';
+
+const FALL = 1.05;                // seconds from the form to the inside of the glass
+const TUNNEL = 2.2;               // shortest time in the shaft, so that it is a journey and not a flicker
+const FIRST = ['Copper', 'Velvet', 'Paper', 'Midnight', 'Lucky', 'Amber', 'Static', 'Tin', 'Quiet', 'Rainy', 'Loose', 'Second', 'Late', 'Brass', 'Tilted', 'Sunday'];
+const LAST = ['Fox', 'Moth', 'Lantern', 'Comet', 'Otter', 'Kite', 'Button', 'Relay', 'Sparrow', 'Marble', 'Umbrella', 'Biscuit', 'Heron', 'Pocket', 'Whistle', 'Magpie'];
+const pick = list => list[Math.floor(Math.random() * list.length)];
+
+export function createTitle(app) {
+  const { ui } = app, { h, icon } = ui;
+
+  async function run(boot) {
+    app.store.set('mode', 'title');
+    // Signs and screens are painted into pictures, so their letters have to be here first.
+    await Promise.race([Promise.all(['20px Bungee', '20px VT323', '500 16px Barlow'].map(f => document.fonts.load(f, 'Aığ'))), new Promise(done => setTimeout(done, 2500))]).catch(() => {});
+    const calmSky = app.engine.env.override('title', { fogDensity: 0, stars: 0, clouds: 0, weather: 'clear', bloom: 1.15 }, { priority: 1000, fade: 0 });
+    const stage = createStage(app);
+    const me = await new Promise(resolve => ui.screen('title', el => mount(el, stage, boot?.me ?? null, resolve)));
+    app.store.set('me', me);
+    leave(stage, me, calmSky);
+    return me;
+  }
+
+  // ── pages on the glass ──────────────────────────────────────────────────
+  function mount(root, stage, known, done) {
+    const crt = h('div.crt', { hidden: true }), prompt = h('button.title-start', { onclick: start, data: { autofocus: '' } }, 'PRESS START');
+    const corner = h('button.ghost.title-settings', { onclick: () => ui._settings.open() }, icon('sliders-horizontal'), 'Settings');
+    let page = null, started = false;
+    root.classList.add('title');
+    root.append(h('h1.sr-only', null, 'Quarterlight. What would you build?'), prompt, corner, crt);
+
+    const fit = () => { const r = stage.rect(); for (const k in r) crt.style[k] = `${r[k]}px`; };
+    const onKey = e => { if (!started && !e.repeat && !ui._panelOpen() && ['Enter', ' ', 'Space'].includes(e.key) && document.activeElement !== corner) { e.preventDefault(); start(); } };
+    window.addEventListener('resize', fit);
+    window.addEventListener('keydown', onKey);
+    app.engine.canvas.addEventListener('pointerdown', start);
+    root.addEventListener('escape', e => { e.preventDefault(); back(); });
+    fit();
+
+    function start() {
+      if (started) return;
+      started = true;
+      ui._sound('coin:insert');
+      prompt.hidden = true;
+      stage.flash();
+      stage.go('glass', 1.25);
+      setTimeout(() => { stage.idle(false); crt.hidden = false; show(known ? 'continue' : 'guest'); }, ui._calm() ? 60 : 720);
+    }
+
+    function back() {
+      if (page === 'signin' || page === 'signup') { show(known ? 'continue' : 'guest'); return; }
+      if (page === 'guest' && known) { show('continue'); return; }
+      if (!started) return;
+      started = false;
+      page = null;
+      crt.hidden = true;
+      prompt.hidden = false;
+      stage.idle(true);
+      stage.go('room', 1);
+      prompt.focus();
+    }
+
+    const link = (label, to) => h('button.crt-link', { onclick: () => show(to) }, label);
+
+    /** One form on the glass: fields, one big button, and a place beside each field for what went wrong with it. */
+    function form({ title, sub, fields, action, send, after }) {
+      const rows = fields.map(f => {
+        const error = h('p.crt-error', { role: 'alert', id: `crt-${f.key}-error` });
+        const input = h('input', { id: `crt-${f.key}`, name: f.key, type: f.type ?? 'text', maxlength: f.max, autocomplete: f.autocomplete, autocapitalize: 'off', spellcheck: 'false', value: f.value ?? '', placeholder: f.placeholder, 'aria-describedby': error.id, oninput: () => { error.textContent = ''; input.removeAttribute('aria-invalid'); } });
+        return { key: f.key, input, error, el: h('div.crt-field', null, h('label', { for: input.id }, f.label), h('div.crt-line', null, input, f.extra?.(input)), error) };
+      });
+      const button = h('button.primary.big', { type: 'submit' }, action);
+      const el = h('form.crt-page', { novalidate: true, onsubmit: async e => {
+        e.preventDefault();
+        if (button.disabled) return;
+        for (const r of rows) { r.error.textContent = ''; r.input.removeAttribute('aria-invalid'); }
+        const values = Object.fromEntries(rows.map(r => [r.key, r.input.value]));
+        button.disabled = true;
+        try { finish((await send(values)).me); } catch (err) {
+          button.disabled = false;
+          const at = (/password/i.test(err.message) && rows.find(r => r.key === 'password')) || rows[0];     // the sentence goes to the field it talks about
+          at.error.textContent = err.message;
+          at.input.setAttribute('aria-invalid', 'true');
+          at.input.focus();
+          at.input.select();
+          ui._sound('ui:error');
+        }
+      } }, h('h2', null, title), sub ? h('p.crt-sub', null, sub) : null, rows.map(r => r.el), h('div.crt-actions', null, button), after ? h('div.crt-links', null, after) : null);
+      return el;
+    }
+
+    const dice = input => h('button.ghost.square', { onclick: () => { input.value = `${pick(FIRST)} ${pick(LAST)}`; input.dispatchEvent(new Event('input')); input.focus(); }, 'aria-label': 'Pick a name for me', title: 'Pick a name for me' }, icon('dices', 26));
+    const eye = input => {
+      const b = h('button.ghost.square', { 'aria-label': 'Show the password', 'aria-pressed': false, onclick: () => { const on = input.type === 'password'; input.type = on ? 'text' : 'password'; b.setAttribute('aria-pressed', on); b.replaceChildren(icon(on ? 'eye-off' : 'eye', 26)); } }, icon('eye', 26));
+      return b;
+    };
+    const nameField = { key: 'name', label: 'YOUR NAME', max: LIMITS.name, autocomplete: 'username' };
+
+    const pages = {
+      continue: () => h('div.crt-page', null, h('h2', null, 'CONTINUE?'), h('p.crt-name', null, known.name), h('p.crt-sub', null, 'NO COIN NEEDED. IT NEVER IS.'),
+        h('div.crt-actions', null, h('button.primary.big', { onclick: () => finish(known), data: { autofocus: '' } }, 'CONTINUE')), h('div.crt-links', null, link('Somebody else is playing', 'guest'))),
+      guest: () => form({
+        title: 'WHO HAS NEXT?', fields: [{ ...nameField, autocomplete: 'nickname', extra: dice }], action: 'PLAY',
+        sub: known?.guest ? `${known.name} is a guest without a password. Whoever starts a new name here leaves that one behind.` : 'A name is enough. You can add a password later.',
+        send: v => app.http.post('/api/guest', { name: v.name }), after: [link('Sign in', 'signin'), link('Create an account', 'signup'), known ? link(`Back to ${known.name}`, 'continue') : null],
+      }),
+      signin: () => form({
+        title: 'WELCOME BACK', fields: [nameField, { key: 'password', label: 'PASSWORD', type: 'password', max: 200, autocomplete: 'current-password', extra: eye }], action: 'SIGN IN',
+        send: v => app.http.post('/api/login', v), after: [link('Create an account', 'signup'), link('Back', known ? 'continue' : 'guest')],
+      }),
+      signup: () => form({
+        title: 'A NAME OF YOUR OWN', sub: 'Your password stays on this machine, and nobody can send you a new one. Keep it somewhere safe.',
+        fields: [nameField, { key: 'password', label: 'PASSWORD, 8 CHARACTERS OR MORE', type: 'password', max: 200, autocomplete: 'new-password', extra: eye }], action: 'CREATE ACCOUNT',
+        send: v => app.http.post('/api/signup', v), after: [link('I have one already', 'signin'), link('Back', known ? 'continue' : 'guest')],
+      }),
+    };
+
+    function show(next) {
+      const typed = crt.querySelector('input[name=name]')?.value;
+      page = next;
+      crt.replaceChildren(pages[next]());
+      const name = crt.querySelector('input[name=name]');
+      if (name && typed) name.value = typed;
+      ([...crt.querySelectorAll('input')].find(i => !i.value) ?? crt.querySelector('[data-autofocus], button.primary')).focus();
+    }
+
+    let over = false;
+    function finish(me) {
+      if (over) return;
+      over = true;
+      crt.hidden = corner.hidden = true;
+      root.append(h('p.title-hello', { role: 'status' }, `YOU'VE GOT NEXT, ${me.name}`));
+      done(me);
+    }
+
+    return () => {
+      window.removeEventListener('resize', fit);
+      window.removeEventListener('keydown', onKey);
+      app.engine.canvas.removeEventListener('pointerdown', start);
+    };
+  }
+
+  // ── through the glass ───────────────────────────────────────────────────
+  /** Runs beside the loading of the first world. The interface asks for the picture back through fade(0), see ui._warp. */
+  function leave(stage, me, calmSky) {
+    const { THREE } = app.engine, calm = ui._calm();
+    const u = { uTravel: { value: 0 }, uIn: { value: 0 }, uHole: { value: 0 }, uAspect: { value: 1.7 }, uTwist: { value: 0 } };
+    let material = null, t = 0, gone = false, opening = -1, openFor = 0.9, ended = null;
+    ui._sound('portal:warp');
+    ui.root.classList.add('is-warping');
+    stage.idle(false);
+    stage.go('inside', calm ? 0.01 : FALL);
+
+    const covered = calm ? ui._cover(1, 300) : null;
+    const offPass = app.engine.pass({
+      id: 'title.warp', order: 40, enabled: () => u.uIn.value > 0,
+      render(ctx) { material ??= ctx.material(u, WARP_FRAG, { transparent: true }); u.uAspect.value = ctx.width / ctx.height; ctx.blend(material); },
+    });
+    const drop = () => { if (gone) return; gone = true; stage.dispose(); calmSky(); };
+
+    const offFrame = app.engine.onUpdate(dt => {
+      t += dt;
+      if (calm) { if (t > 0.32) drop(); return; }
+      u.uIn.value = Math.min(1, Math.max(0, (t - FALL * 0.62) / (FALL * 0.36)));
+      u.uTravel.value += dt * Math.min(9, 1.5 + t * 4.5);
+      u.uTwist.value = Math.sin(t * 0.55) * 0.35;
+      if (t > FALL * 1.02) drop();
+      if (opening >= 0 && t > TUNNEL) { opening += dt / openFor; u.uHole.value = Math.min(1, opening); if (opening >= 1) finish(); }
+    }, 0);
+
+    function finish() {
+      if (!ended) return;
+      const tell = ended;
+      ended = null;
+      drop();
+      offFrame();
+      offPass();
+      material?.dispose();
+      ui.screen('title', null);
+      ui.root.classList.remove('is-warping');
+      tell();
+    }
+    function open(ms) {
+      ui._warp(null);
+      if (opening >= 0) return over;
+      opening = 0;
+      openFor = Math.max(0.6, (ms ?? 600) / 1000);
+      if (calm) covered.then(() => ui._cover(0, ms ?? 400)).then(finish);
+      return over;
+    }
+    const over = new Promise(resolve => { ended = resolve; });
+    ui._warp(open);
+    app.bus.once('world:enter', () => open());                   // a travel effect of a module may never ask for the picture back
+    app.log.info(`Hello, ${me.name}.`);
+  }
+
+  return { _run: run };
+}

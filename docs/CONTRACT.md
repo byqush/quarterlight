@@ -33,13 +33,14 @@ Read `types/kernel.d.ts` (the API) and this file before writing code. Read `docs
 node tools/serve.mjs --port 9101 --only core,race       private server with its own temporary data folder; prints READY <url>; stops with the process
 node tools/check.mjs race                                loads the module on both sides, in Node and in a real hidden browser; reports errors
 node tools/shot.mjs --only core,race --world overglass --out .tmp/x.png [--do script.mjs] [--at x,y,z,yaw,pitch] [--size 1600x900] [--wait ms]
-node --test modules/race/test/                           unit and protocol tests (node:test)
+node --test "modules/race/test/*.test.js"             unit and protocol tests (node:test; always a quoted file pattern, a bare folder fails)
 node tools/bench.mjs                                     frame time, server tick, bandwidth with bots
 ```
 
+- `--only` always brings the hub along, and without `--port` the tools take a free port from 9130 to 9199.
 - `tools/testkit.mjs` for tests: `const s = await server({ only: ['core', 'race'] }); const ann = await s.client({ name: 'Ann' }); await ann.enter('overglass');
   await ann.request('race.join', {...}); await ann.next('race.start'); await s.stop();` The client runs in Node, no browser needed. `s.kernel` is the live kernel.
-- `tools/play.mjs` for browser tests: `await play({ only: ['core', 'race'], world: 'overglass' }, async ({ page, app, shot, key, wait }) => { ... })`. `app(fn, arg)` runs in the page
+- `tools/play.mjs` for browser tests: `await play({ only: ['core', 'race'], world: 'overglass' }, async ({ page, app, shot, key, wait, second }) => { ... })`. `second('Bob')` brings another player. `app(fn, arg)` runs in the page
   with `window.app` as first argument. At most three browsers run at once on this machine; the tool queues you, so keep runs short.
 - Put temporary files in `.tmp/` (ignored by git), never in the source folders.
 
@@ -60,8 +61,8 @@ node tools/bench.mjs                                     frame time, server tick
 JSON frames `{ t, d, r? }`, replies `{ r, d }` or `{ r, e }`. Binary frames: `shared/protocol.js`. Module messages are named `<moduleId>.<verb>`.
 
 **HTTP** `GET /api/boot` gives `{ server: { name, version, protocol }, me, modules: [{ id, title, shared, client }] }`. `POST /api/guest { name }`,
-`/api/signup { name, password }`, `/api/login { name, password }`, `/api/claim { password }` (guest becomes account), `/api/logout`. All answer `{ me }` and set the session cookie
-(HttpOnly, SameSite=Strict). Errors: status 4xx with `{ error: 'readable sentence' }`. The first account that signs up on a server is its admin.
+`/api/signup { name, password }` (at least 8 characters), `/api/login { name, password }`, `/api/claim { password }` (guest becomes account), `/api/logout`. All answer `{ me }` and set the session cookie
+(`ql_<server id>`, HttpOnly, SameSite=Strict). `GET /healthz`, and `GET /metrics` for this computer and admins. Routes of modules start with `/api/`. Errors: status 4xx with `{ error: 'readable sentence' }`. The first account that signs up on a server is its admin.
 Static: `/` page, `/client/`, `/shared/`, `/modules/<id>/client|shared/`, `/vendor/<package>/`. Nothing under `server/` is ever served.
 
 **Socket** `/ws` (session cookie, same origin only).
@@ -69,7 +70,7 @@ Static: `/` page, `/client/`, `/shared/`, `/modules/<id>/client|shared/`, `/vend
 | Client to server | Payload | Answer |
 | --- | --- | --- |
 | `clock` | `{ c }` | `{ c, s }` server ms, for `net.now()` |
-| `travel` | `{ world, instance?, at? }` world = id or slug | `{}` then `world.enter` |
+| `travel` | `{ world, instance?, at? }` world = id or slug. `at` counts only where you could have walked: near your last place, a player, a mark or the spawn; anywhere for those who may fly | `{}` then `world.enter` |
 | binary PSTATE | own body, 20 per second | |
 | binary EDITS | block edits with an operation id | EDITS to everyone, or `edit.reject` |
 | binary ESTATE | transform of an entity this client owns | |
@@ -77,11 +78,12 @@ Static: `/` page, `/client/`, `/shared/`, `/modules/<id>/client|shared/`, `/vend
 | `me.update` | `{ avatar?, color?, bio?, initials?, name? }` | `{ me }` |
 | `world.settings` | `{ id, patch: { name?, blurb?, env?, rules?, visibility?, tags?, spawn? } }` | `{ world }` |
 | `respawn` | `{}` | `{}` |
+| `client.error` | `{ module, where, message, stack? }` what broke in a browser, for the log of the server | nothing |
 
 | Server to client | Payload |
 | --- | --- |
 | `hello` | `{ now, me, coins, items }` |
-| `world.enter` | `{ room, world, role, you: { netId, x, y, z, yaw, warp }, players: [P], props: [prop], ents: [E], state: {}, chunks: count }` |
+| `world.enter` (again when your role changes) | `{ room, world, role, you: { netId, x, y, z, yaw, warp }, players: [P], props: [prop], ents: [E], state: {}, chunks: count }` |
 | binary CHUNK | nearest to the spawn first; empty chunks are not sent |
 | `world.ready` | `{}` all chunks near the spawn have been sent |
 | `player.join` / `player.leave` / `player.update` | `{ player: P }` / `{ id, reason }` / `{ id, patch }` |
@@ -94,10 +96,10 @@ Static: `/` page, `/client/`, `/shared/`, `/modules/<id>/client|shared/`, `/vend
 | `world.update` | `{ patch }` |
 | `me` / `wallet` / `items` | `{ patch }` / `{ balance, amount, reason }` / `{ items: [Stack] }` |
 | `notice` | `{ text, kind }` shown as a toast |
-| `kicked` | `{ reason }` |
+| `kicked` | `{ reason }`, then the socket closes with 4000 (another tab took over) or 4001 (sent away). 1001: the server stops |
 
 P = `{ id, netId, name, color, initials, role, avatar, equipped, extra, x, y, z, yaw, pitch, mode, flags }`. E = `{ id, netId, type, owner, state, x, y, z, qx, qy, qz, qw }`.
-After `world.enter` the client ignores SNAP data older than its `room`. After `you.warp` the server ignores PSTATE frames whose `warp` is older.
+Marks whose name starts with `_` stay on the server. After `world.enter` the client ignores SNAP data older than its `room`. After `you.warp` the server ignores PSTATE frames whose `warp` is older.
 
 ## Numbers and names that must not collide
 

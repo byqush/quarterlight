@@ -1,0 +1,367 @@
+// Everything the player presses: keyboard, mouse, gamepad and touch, seen by the game only as named actions.
+// A key means one thing at a time: of all actions on a key exactly one gets it, first those with a fitting modifier (Ctrl+Z),
+// then those whose when() holds, then the one registered last. Nothing reaches the game while somebody types or a panel is open.
+import { ORDER } from '../../shared/constants.js';
+import { PAD_BUTTONS, keyCode, keyLabel, padButton, padLabel, parseBinding, stick } from './player-keys.js';
+import { createTouch } from './player-touch.js';
+
+const SAVED = 'input.bindings';
+const MOUSE = 0.0022;            // radians per pixel at sensitivity 1
+const PAD_TURN = 3.1;            // radians per second with the stick fully pushed
+const SPIKE = 400;               // browsers sometimes report an absurd jump of the mouse right after locking it
+const LOCK_PAUSE = 1300;         // after Escape the browser refuses to lock the mouse again for a moment
+const KEEP = new Set(['F5', 'F11', 'F12']);       // these always belong to the browser
+
+const MOVES = [
+  ['forward', 'Walk forward', ['KeyW', 'ArrowUp']], ['back', 'Walk back', ['KeyS', 'ArrowDown']], ['left', 'Step left', ['KeyA', 'ArrowLeft']], ['right', 'Step right', ['KeyD', 'ArrowRight']],
+  ['jump', 'Jump, hold to glide', ['Space'], 'A'], ['sprint', 'Sprint', ['ShiftLeft'], 'LS'], ['crouch', 'Crouch, slide, dive', ['ControlLeft', 'KeyC'], 'B'],
+];
+
+/** True while the keyboard belongs to a text field. */
+function typing(el = document.activeElement) {
+  if (!el) return false;
+  if (el.isContentEditable || el.localName === 'textarea' || el.localName === 'select') return true;
+  return el.localName === 'input' && !['checkbox', 'radio', 'range', 'color', 'button', 'submit', 'file'].includes(el.type);
+}
+
+export function createInput(app) {
+  const { canvas } = app.engine;
+  const actions = new Map(), byCode = new Map(), down = new Map(), captures = [], fresh = new Set(), warned = new Set();
+  const move = { x: 0, z: 0 }, look = { x: 0, y: 0 }, mouse = { x: 0, y: 0 }, turned = { x: 0, y: 0 }, left = { x: 0, y: 0 }, right = { x: 0, y: 0 };
+  let dirty = true, serial = 0, device = 'keys', locked = false, ours = false, wanted = false, lostAt = -Infinity, wasOpen = false, dragging = false, failures = 0, padRun = false, padSeen = false, asking = false;
+
+  // ── actions and their keys ────────────────────────────────────────────
+  const overrides = () => { const all = app.settings.get(SAVED); return all && typeof all === 'object' ? all : {}; };
+  const texts = keys => (keys ?? []).map(k => parseBinding(k).text);
+  function adopt(rec) {
+    const own = overrides()[rec.id];
+    rec.keys = Array.isArray(own?.keys) ? texts(own.keys) : rec.defaults;
+    rec.pad = own && 'pad' in own ? padButton(own.pad) : rec.defaultPad;
+    dirty = true;
+  }
+
+  function action(id, d, handlers = {}) {
+    if (typeof id !== 'string' || !d?.label || !Array.isArray(d.keys)) throw new Error('input.action needs an id, a label and keys.');
+    if (actions.has(id)) throw new Error(`The action "${id}" is already registered.`);
+    const rec = { id, label: d.label, group: d.group ?? 'Playing', when: d.when ?? null, inUi: !!d.allowInUi, hidden: !!d.hidden, h: handlers, owner: app.owner, serial: ++serial, defaults: texts(d.keys), defaultPad: padButton(d.pad), keys: [], pad: null, count: 0 };
+    actions.set(id, rec);
+    adopt(rec);
+    return () => { if (actions.get(id) !== rec) return; letGo(rec); actions.delete(id); dirty = true; };
+  }
+
+  function index() {
+    dirty = false;
+    byCode.clear();
+    const add = (code, rec, bind) => { const list = byCode.get(code); if (list) list.push({ rec, bind }); else byCode.set(code, [{ rec, bind }]); };
+    for (const rec of actions.values()) {
+      for (const text of rec.keys) { const bind = parseBinding(text); add(bind.code, rec, bind); }
+      if (rec.pad) add(`Pad${rec.pad}`, rec, null);
+    }
+    for (const c of conflicts()) {
+      const key = `${c.key}|${c.ids.join()}`;
+      if (!warned.has(key)) { warned.add(key); app.log.warn(`${keyLabel(c.key)} is used by ${c.ids.join(' and ')}. Give one of them a when().`); }
+    }
+  }
+
+  /** Pairs of actions that always want the same key at the same time, because neither says when it applies. */
+  function conflicts() {
+    const seen = new Map(), out = [];
+    for (const rec of actions.values()) if (!rec.when) for (const key of rec.keys) {
+      const other = seen.get(key);
+      if (other) out.push({ key, ids: [other.id, rec.id], labels: [other.label, rec.label] }); else seen.set(key, rec);
+    }
+    return out;
+  }
+
+  function save(id, change) {
+    const all = { ...overrides() }, next = { ...all[id], ...change };
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    if (Object.keys(next).length) all[id] = next; else delete all[id];
+    app.settings.set(SAVED, all);
+  }
+  app.settings.on(SAVED, () => { releaseAll(); for (const rec of actions.values()) adopt(rec); });
+
+  // ── who may listen ────────────────────────────────────────────────────
+  const uiOpen = () => !!app.ui?.anyOpen?.();
+  const playing = () => { const m = app.store.get('mode'); return m !== 'title' && m !== 'travel' && m !== undefined; };
+  const active = () => playing() && !captures.length && !uiOpen() && !typing();
+
+  function wants(rec) {
+    if (!rec.inUi && !active()) return false;
+    if (!rec.when) return true;
+    try { return !!rec.when(); } catch (err) { app._report(rec.owner, err, `action "${rec.id}" when`); return false; }
+  }
+  function tell(rec, step, e) {
+    try { rec.h[step]?.(e); } catch (err) { app._report(rec.owner, err, `action "${rec.id}" ${step}`); }
+  }
+
+  function choose(code, e) {
+    if (dirty) index();
+    let best = null, most = -1;
+    for (const { rec, bind } of byCode.get(code) ?? []) {
+      if (bind && ((bind.ctrl && !(e.ctrlKey || e.metaKey)) || (bind.shift && !e.shiftKey) || (bind.alt && !e.altKey))) continue;
+      if (!wants(rec)) continue;
+      const rank = (bind?.mods ?? 0) * 1e7 + (rec.when ? 1e6 : 0) + rec.serial;
+      if (rank > most) { most = rank; best = rec; }
+    }
+    return best;
+  }
+
+  /** Returns true when an action took the key. */
+  function press(code, e, rec = choose(code, e)) {
+    if (down.has(code)) return down.get(code) !== null;
+    down.set(code, rec);
+    if (!rec) return false;
+    rec.count++;
+    if (rec.count === 1) { fresh.add(rec.id); tell(rec, 'down', e); }
+    return true;
+  }
+  function release(code, e) {
+    const rec = down.get(code);
+    down.delete(code);
+    if (rec && rec.count > 0 && --rec.count === 0) tell(rec, 'up', e);
+  }
+  function letGo(rec) {
+    for (const [code, r] of down) if (r === rec) down.set(code, null);
+    if (rec.count > 0) { rec.count = 0; tell(rec, 'up', { type: 'released' }); }
+  }
+  /** Lets go of everything: focus left, a panel opened, somebody took over. A key still held counts again only when pressed anew. */
+  function releaseAll() {
+    for (const rec of actions.values()) if (rec.count > 0) letGo(rec);
+    fresh.clear();
+    padRun = false;
+  }
+
+  // ── somebody else takes everything ────────────────────────────────────
+  const top = () => captures[captures.length - 1] ?? null;
+  function capture(owner, h) {
+    const rec = { owner, h };
+    releaseAll();
+    captures.push(rec);
+    return () => { const i = captures.indexOf(rec); if (i >= 0) { captures.splice(i, 1); releaseAll(); } };
+  }
+  function pass(step, e) {
+    const rec = top();
+    if (!rec) return false;
+    try { rec.h[step]?.(e); } catch (err) { app._report(typeof rec.owner === 'string' ? rec.owner : 'kernel', err, `capture ${step}`); }
+    return true;
+  }
+
+  // ── keyboard ──────────────────────────────────────────────────────────
+  /** Keys that never write anything, so they work even while a text field has the focus. */
+  const silentKey = code => /^F\d+$/.test(code);
+
+  window.addEventListener('keydown', e => {
+    if (e.isComposing || e.defaultPrevented) return;
+    const code = keyCode(e.code || e.key), held = top();
+    if (held) {
+      if (typing() && code !== 'Escape') return;
+      if (!KEEP.has(code)) e.preventDefault();
+      pass('key', e);
+      if (code === 'Escape') { const i = captures.indexOf(held); if (i >= 0) captures.splice(i, 1); }
+      return;
+    }
+    if (KEEP.has(code)) return;
+    if (typing() && !silentKey(code)) return;
+    device = 'keys';
+    if (e.repeat ? down.get(code) : press(code, e)) e.preventDefault();
+    else if (locked) e.preventDefault();                            // no page search, no saving of the page, no reload in the middle of a run
+  });
+  window.addEventListener('keyup', e => {
+    const code = keyCode(e.code || e.key);
+    if (top() && !typing()) pass('key', e);
+    release(code, e);
+  });
+  // Ctrl is crouch and W is forward: together they would close the page, so the browser asks first.
+  window.addEventListener('beforeunload', e => { if (locked && down.has('ControlLeft')) e.preventDefault(); });
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement) navigator.keyboard?.lock?.(['KeyW', 'KeyN', 'KeyT', 'KeyR', 'KeyS', 'KeyD', 'Tab']).catch(() => {});
+    else navigator.keyboard?.unlock?.();
+  });
+  document.addEventListener('focusin', () => { if (typing()) releaseAll(); });
+  window.addEventListener('blur', () => { releaseAll(); down.clear(); dragging = false; });
+
+  // ── mouse ─────────────────────────────────────────────────────────────
+  const wheel = { sum: 0, at: 0 };
+  const onPicture = e => locked || e.target === canvas;
+
+  window.addEventListener('mousedown', e => {
+    if (!onPicture(e)) return;
+    if (typing()) document.activeElement.blur();
+    e.preventDefault();
+    device = 'keys';
+    if (pass('mouse', e)) return;
+    if (!locked && active()) {
+      if (failures < 2) { lock(); return; }                         // this click only takes the mouse, it does not build or shoot
+      dragging = true;                                              // no pointer lock here: look around by dragging
+    }
+    press(`Mouse${e.button}`, e);
+  });
+  window.addEventListener('mouseup', e => {
+    dragging = false;
+    if (top() && onPicture(e)) pass('mouse', e);
+    release(`Mouse${e.button}`, e);
+  });
+  window.addEventListener('mousemove', e => {
+    if (top()) { if (onPicture(e)) pass('mouse', e); return; }
+    if (!(locked || dragging) || Math.abs(e.movementX) > SPIKE || Math.abs(e.movementY) > SPIKE) return;
+    mouse.x += e.movementX; mouse.y += e.movementY;
+  });
+  window.addEventListener('wheel', e => {
+    if (!onPicture(e)) return;
+    e.preventDefault();
+    if (pass('wheel', e)) return;
+    // One notch of a wheel is one press. A trackpad sends a stream of small moves, which add up to notches.
+    if (e.timeStamp - wheel.at > 250 || wheel.sum * e.deltaY < 0) wheel.sum = 0;
+    wheel.at = e.timeStamp;
+    wheel.sum += e.deltaY * (e.deltaMode === 0 ? 1 : 33);
+    if (Math.abs(wheel.sum) < 45) return;
+    const code = wheel.sum < 0 ? 'WheelUp' : 'WheelDown';
+    wheel.sum = 0;
+    press(code, e); release(code, e);
+  }, { passive: false });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  // ── pointer lock ──────────────────────────────────────────────────────
+  async function ask() {
+    if (!canvas.requestPointerLock) throw new Error('no pointer lock');
+    try { await canvas.requestPointerLock({ unadjustedMovement: true }); } catch (err) {
+      if (err?.name !== 'NotSupportedError') throw err;
+      await canvas.requestPointerLock();
+    }
+  }
+  function lock() {
+    wanted = true;
+    if (locked || asking || device === 'touch') return;
+    asking = true;
+    ask().then(() => { asking = false; failures = 0; }, () => {
+      asking = false;
+      if (locked || performance.now() - lostAt < LOCK_PAUSE) return;     // too soon after Escape: the next click works
+      if (++failures === 2) app.ui.toast('This browser does not hand over the mouse. Hold a button and drag to look around.', { kind: 'warn', ms: 7000 });
+    });
+  }
+  function unlock() {
+    ours = locked;
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+  document.addEventListener('pointerlockchange', () => {
+    const now = document.pointerLockElement === canvas;
+    if (now === locked) return;
+    locked = now;
+    mouse.x = mouse.y = 0;
+    if (locked) { ours = false; failures = 0; if (uiOpen() || !playing()) unlock(); return; }
+    const byUs = ours;
+    ours = false;
+    if (byUs) return;
+    // The browser keeps the Escape that frees the mouse for itself. The rest of the page still wants to know about it.
+    lostAt = performance.now();
+    releaseAll();
+    if (document.hasFocus()) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+  });
+
+  // ── gamepad ───────────────────────────────────────────────────────────
+  const padDown = new Array(PAD_BUTTONS.length).fill(false);
+  function readPad() {
+    left.x = left.y = right.x = right.y = 0;
+    const pads = navigator.getGamepads?.();
+    let pad = null;
+    for (let i = 0; pads && i < pads.length; i++) if (pads[i]?.connected && pads[i].buttons.length >= 12) { pad = pads[i]; break; }
+    if (!pad) {
+      if (padSeen) { padSeen = false; padDown.forEach((on, i) => { if (on) { padDown[i] = false; release(`Pad${PAD_BUTTONS[i]}`, { type: 'pad' }); } }); }
+      return;
+    }
+    padSeen = true;
+    stick(pad.axes[0] ?? 0, pad.axes[1] ?? 0, left);
+    stick(pad.axes[2] ?? 0, pad.axes[3] ?? 0, right);
+    if (left.x || left.y || right.x || right.y) device = 'pad';
+    for (let i = 0; i < PAD_BUTTONS.length; i++) {
+      const b = pad.buttons[i], on = !!b && (b.pressed || b.value > (padDown[i] ? 0.35 : 0.55));
+      if (on === padDown[i]) continue;
+      padDown[i] = on;
+      const e = { type: 'pad', button: PAD_BUTTONS[i], pad };
+      if (!on) { release(`Pad${PAD_BUTTONS[i]}`, e); continue; }
+      device = 'pad';
+      if (top()) { if (PAD_BUTTONS[i] === 'Start') window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); continue; }
+      if (press(`Pad${PAD_BUTTONS[i]}`, e)) { if (down.get(`Pad${PAD_BUTTONS[i]}`) === actions.get('sprint')) padRun = true; continue; }
+      if (PAD_BUTTONS[i] === 'Start' && active()) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+    }
+  }
+
+  // ── touch ─────────────────────────────────────────────────────────────
+  const touchEvent = { type: 'touch' };
+  const touch = createTouch(app, {
+    active: () => { const on = active(); if (on) device = 'touch'; return on; },
+    press(id) { const rec = actions.get(id); device = 'touch'; if (rec && wants(rec)) press(`Touch:${id}`, touchEvent, rec); },
+    release: id => release(`Touch:${id}`, touchEvent),
+    look(dx, dy) { turned.x += dx; turned.y += dy; },
+    tap(e) { press('Mouse0', e); release('Mouse0', e); },
+  });
+
+  // ── once per frame ────────────────────────────────────────────────────
+  const count = id => (actions.get(id)?.count > 0 ? 1 : 0);
+
+  function poll(dt = 0) {
+    readPad();
+    const open = uiOpen();
+    if (open !== wasOpen) {
+      wasOpen = open;
+      if (open) releaseAll();
+      else if (wanted && !locked && playing() && lostAt > 0 && device === 'keys') lock();   // the menu was closed: back into the game
+    }
+    const on = active();
+    touch.update(on && device === 'touch');
+    move.x = move.z = 0;
+    if (on) {
+      move.x = count('right') - count('left') + left.x + touch.move.x;
+      move.z = count('back') - count('forward') + left.y + touch.move.z;
+      const len = Math.hypot(move.x, move.z);
+      if (len > 1) { move.x /= len; move.z /= len; }
+      if (len < 0.3) padRun = false;
+    }
+    const k = app.settings.get('camera.sensitivity') ?? 1, flip = app.settings.get('camera.invert') ? -1 : 1;
+    if (on) {
+      const curve = Math.hypot(right.x, right.y) * PAD_TURN * dt;
+      look.x = (mouse.x * MOUSE + right.x * curve + turned.x) * k;
+      look.y = (mouse.y * MOUSE + right.y * curve * 0.75 + turned.y) * k * flip;
+    } else look.x = look.y = 0;
+    mouse.x = mouse.y = turned.x = turned.y = 0;
+  }
+  app.engine.onUpdate(poll, ORDER.INPUT);
+
+  const input = {
+    action,
+    held: id => (id === 'sprint' && (padRun || touch.move.run) ? true : count(id) > 0),
+    /** What to show in a prompt for this action on the device in use. */
+    glyph(id) {
+      const rec = actions.get(id);
+      if (!rec) return '';
+      if (device === 'pad' && rec.pad) return padLabel(rec.pad);
+      if (device === 'touch' && (id === 'jump' || id === 'crouch' || id === 'interact.use')) return 'Tap';
+      return rec.keys.length ? keyLabel(rec.keys[0]) : rec.pad ? padLabel(rec.pad) : '';
+    },
+    /** Wished direction: x -1 left .. 1 right, z -1 forward .. 1 back, at most one long. */
+    move,
+    /** Turn of the view in this frame in radians, sensitivity included: x to the right, y downwards. */
+    look,
+    get locked() { return locked; },
+    lock, unlock, capture,
+    /** True once for every new press of an action. For movement modes and vehicles: cleared after each fixed step. */
+    pressed: id => fresh.has(id),
+    /** 'keys', 'pad' or 'touch': whatever was used last. */
+    get device() { return device; },
+    actions: () => [...actions.values()].map(a => ({ id: a.id, label: a.label, group: a.group, keys: a.keys.slice(), defaults: a.defaults.slice(), pad: a.pad, hidden: a.hidden })),
+    /** New keys for an action, or null for its own ones. pad: gamepad button, undefined leaves it. */
+    rebind(id, keys, pad) {
+      if (!actions.has(id)) throw new Error(`There is no action "${id}".`);
+      save(id, { keys: keys === null ? undefined : texts(keys), ...(keys === null ? { pad: undefined } : pad === undefined ? {} : { pad }) });
+    },
+    conflicts,
+    _poll: poll,
+    _captured: () => captures.length > 0,
+    _typing: () => typing(),
+    _stepped() { fresh.clear(); },
+  };
+
+  for (const [id, label, keys, pad] of MOVES) action(id, { label, group: 'Moving', keys, pad });
+  return input;
+}

@@ -1,0 +1,6 @@
+{
+  "id": "hub",
+  "title": "Overglass",
+  "squad": "L12",
+  "requires": ["core"]
+}

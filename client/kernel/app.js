@@ -1,0 +1,175 @@
+// Puts the browser side together: creates every part in a fixed order, loads the modules, signs in, connects and walks into a world.
+// A part that cannot start is named on screen in plain words, so nobody ever stares at a black page.
+import { Bus } from '../../shared/bus.js';
+import { Registries } from '../../shared/registry.js';
+import { NAME } from '../../shared/constants.js';
+
+const HOME = 'overglass';
+const PARTS = [
+  // name, file, create function, and whether the game can run without it
+  ['store', 'store.js', 'createStore'], ['settings', 'settings.js', 'createSettings'], ['http', 'http.js', 'createHttp'], ['net', 'net.js', 'createNet'],
+  ['engine', 'engine.js', 'createEngine'], ['audio', 'audio.js', 'createAudio', 'optional'], ['ui', 'ui.js', 'createUi'], ['input', 'input.js', 'createInput'],
+  ['physics', 'physics.js', 'createPhysics'], ['voxels', 'voxels.js', 'createVoxels'], ['fx', 'fx.js', 'createFx', 'optional'], ['camera', 'camera.js', 'createCamera'],
+  ['player', 'player.js', 'createPlayer'], ['interact', 'interact.js', 'createInteract'], ['avatars', 'avatars.js', 'createAvatars'], ['players', 'players.js', 'createPlayers'],
+  ['ents', 'ents.js', 'createEnts'], ['props', 'props.js', 'createProps'], ['travel', 'travel.js', 'createTravel'], ['title', 'title.js', 'createTitle'], ['modules', 'modules.js', 'createModules'],
+];
+
+/** Reads the address parameters for tools and tests, see docs/SEAMS.md. */
+export function readParams(search) {
+  const q = new URLSearchParams(search);
+  const at = (q.get('at') ?? '').split(',').map(Number), quality = q.get('q');
+  return {
+    auto: q.get('auto')?.trim() || null,
+    world: q.get('world')?.trim() || null,
+    at: at.length >= 3 && at.every(Number.isFinite) ? { x: at[0], y: at[1], z: at[2], yaw: at[3] ?? null, pitch: at[4] ?? null } : null,
+    quality: /^[0-3]$/.test(quality ?? '') ? Number(quality) : null,
+    hud: q.get('hud') !== '0',
+    mute: q.has('mute') && q.get('mute') !== '0',
+    still: q.has('still') && q.get('still') !== '0',
+  };
+}
+
+function createLog(id = null) {
+  const tag = id ? `[${id}]` : '[kernel]';
+  return {
+    info: (...a) => console.info(tag, ...a), warn: (...a) => console.warn(tag, ...a),
+    error: (...a) => console.error(tag, ...a), debug: (...a) => console.debug(tag, ...a),
+    child: name => createLog(name),
+  };
+}
+
+/** Takes any call and any property and does nothing, so the game plays on when an ornament like sound is broken. */
+function silent() {
+  const nothing = new Proxy(function nothing() {}, {
+    get: (_, key) => (key === 'then' || typeof key === 'symbol' ? undefined : key === 'volume' ? () => 0 : key === 'ready' ? false : key === 'ctx' ? null : nothing),
+    apply: () => nothing, set: () => true,
+  });
+  return nothing;
+}
+
+/** The last resort: a screen made without any other part, because those may be what is broken. */
+function halt(title, text, label = 'Try again', run = () => location.reload()) {
+  if (document.getElementById('ql-halt')) return;
+  const el = (tag, css, content) => { const e = document.createElement(tag); e.style.cssText = css; if (content) e.textContent = content; return e; };
+  const box = el('div', 'position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.25rem;padding:2rem;'
+    + 'background:#0d1020;color:#f5ecdd;text-align:center;font:500 1.1rem/1.5 Barlow,"Segoe UI",sans-serif');
+  box.id = 'ql-halt';
+  box.setAttribute('role', 'alert');
+  const button = el('button', 'margin-top:.75rem;padding:.8rem 1.8rem;border:0;border-radius:3px;background:#ff7a3d;color:#0d1020;font:700 1.05rem Barlow,"Segoe UI",sans-serif;cursor:pointer', label);
+  button.onclick = run;
+  box.append(el('div', 'width:4rem;height:4px;background:#ffd27a'), el('h1', 'margin:0;max-width:22ch;font:400 2rem/1.15 Bungee,Impact,sans-serif;color:#ffd27a', title),
+    el('p', 'margin:0;max-width:34rem;white-space:pre-line', text), button);
+  document.exitPointerLock?.();
+  document.body.append(box);
+  button.focus();
+}
+
+export async function createApp() {
+  const services = new Map(), told = new Set(), broken = [];
+  const app = window.app = {
+    id: 'kernel', owner: null, params: readParams(location.search), log: createLog(), reg: new Registries(),
+    url: path => `/client/${String(path).replace(/^\/+/, '')}`,
+    provide(name, api) {
+      if (services.has(name)) throw new Error(`The service "${name}" is already provided.`);
+      services.set(name, api);
+    },
+    tryUse: name => services.get(name) ?? null,
+    use(name) {
+      const api = services.get(name);
+      if (!api) throw new Error(`Nobody provides the service "${name}". Is its module in "requires" and running?`);
+      return api;
+    },
+    _halt: halt, _early: [],
+    /** One line per distinct mistake: a failing frame handler would otherwise write sixty a second. */
+    _report(owner, err, where = '') {
+      const id = owner ?? 'kernel', text = `${where ? `${where}: ` : ''}${err?.message ?? err}`, key = `${id}|${text}`;
+      if (told.has(key) || told.size > 500) return;
+      told.add(key);
+      console.error(`[${id}] ${where || 'error'}`, err);
+      tellServer(app, { module: id, where: String(where).slice(0, 200), message: String(err?.message ?? err).slice(0, 400), stack: String(err?.stack ?? '').slice(0, 1600) });
+    },
+  };
+  app.bus = new Bus((err, evt, owner) => app._report(owner, err, `event "${evt}"`));
+  window.addEventListener('error', ev => { if (ev.error) app._report(ownerOf(ev.error, ev.filename), ev.error, 'page'); });
+  window.addEventListener('unhandledrejection', ev => app._report(ownerOf(ev.reason), ev.reason, 'promise'));
+
+  const fill = import('../../shared/blocks.js');
+  const files = await Promise.allSettled(PARTS.map(([, file]) => import(`./${file}`)));
+  try { (await fill).default(app.reg); } catch (err) { broken.push(['blocks.js', err]); }
+
+  PARTS.forEach(([name, file, create, optional], i) => {
+    if (name === 'title' && app.params.auto) optional = true;
+    if (broken.length) return;                                // later parts may lean on the missing one and would only repeat its failure
+    try {
+      if (files[i].status === 'rejected') throw files[i].reason;
+      app[name] = files[i].value[create](app);
+      if (!app[name]) throw new Error(`${create} returned nothing`);
+    } catch (err) {
+      app._report('kernel', err, file);
+      if (optional) app[name] = silent(); else broken.push([file, err]);
+    }
+  });
+  app.boot = () => boot(app, broken);
+  return app;
+}
+
+/** Finds the module whose file an error comes from, by its address in the stack. */
+const ownerOf = (err, file = '') => /\/modules\/([\w-]+)\//.exec(`${file} ${err?.stack ?? ''}`)?.[1] ?? 'kernel';
+
+/** Best effort: a mistake while reporting a mistake must stay quiet. Those from before the connection wait for it. */
+function tellServer(app, entry) {
+  if (app._early === null) return;
+  if (app.net?.online) app.net.request('client.error', entry).catch(err => { if (!err.offline) app._early = null; });      // this server does not collect them
+  else app._early.push(entry);
+}
+
+async function signIn(app, boot) {
+  const { auto } = app.params;
+  if (!auto) return app.title._run(boot);
+  if (boot.me?.name === auto) return undefined;
+  const { me } = await app.http.post('/api/guest', { name: auto });
+  app.store.set('me', me);
+  return undefined;
+}
+
+async function boot(app, broken) {
+  if (broken.length) {
+    halt(`${NAME.toUpperCase()} COULD NOT START`, `A part of the game is missing or broken.\n${broken.map(([file, err]) => `${file}: ${err?.message ?? err}`).join('\n')}`);
+    return;
+  }
+  let step = 'reaching the server';
+  try {
+    const hello = await app.http.get('/api/boot');
+    if (hello.me) app.store.set('me', hello.me);
+    step = 'loading the modules';
+    await app.modules._load(hello.modules);
+    const { buildBlockInfo } = await import('../../shared/voxel.js');
+    app.blockInfo = buildBlockInfo(app.reg);
+    app.voxels._setInfo(app.blockInfo);
+    step = 'starting the picture';
+    await app.engine._start();
+    if (app.params.quality !== null) app.engine.quality.set(app.params.quality);
+    step = 'starting the modules';
+    await app.modules._setup();
+    await app.modules._start();
+    step = 'signing in';
+    await signIn(app, hello);
+    step = 'connecting';
+    await app.net._connect();
+    for (const entry of app._early?.splice(0) ?? []) tellServer(app, entry);
+    step = 'travelling';
+    await arrive(app);
+    app.bus.emit('ready', {});
+  } catch (err) {
+    app.log.error(`Stopped while ${step}`, err);
+    halt('THE LIGHTS DID NOT COME ON', `${err?.message ?? err}\n(It happened while ${step}.)`);
+  }
+}
+
+/** Into the world of the address, or the city when that door is closed. */
+async function arrive(app) {
+  const { world, at } = app.params;
+  const opts = at ? { at: [at.x, at.y, at.z], yaw: at.yaw, pitch: at.pitch } : {};
+  if (!world || world === HOME) { await app.travel.to(HOME, opts); return; }
+  try { await app.travel.to(world, opts); } catch { await app.travel.home(); }
+}

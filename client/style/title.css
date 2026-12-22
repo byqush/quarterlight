@@ -1,0 +1,49 @@
+/* The title: nearly nothing on the page itself, and forms that lie on the glass of the cabinet. */
+
+#warmup { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--bezel); font: 400 1.6rem/1 var(--font-screen); color: var(--phosphor-dim); }
+#warmup p { animation: warmup 1.4s steps(2, jump-none) infinite; }
+@keyframes warmup { from { opacity: 1; } to { opacity: 0.35; } }
+#noscript { position: fixed; inset: 0; padding: 20vh 10vw; background: var(--bezel); font-size: 1.3rem; }
+
+.title { pointer-events: none; }
+.title > * { pointer-events: auto; }
+.is-warping .layer.is-hud, .is-warping .layer.is-toast { opacity: 0; }
+.layer.is-hud, .layer.is-toast { transition: opacity 500ms, padding var(--calm) var(--ease); }
+
+.title-start {
+  --face: transparent; --face-hi: transparent; position: absolute; left: 50%; white-space: nowrap; bottom: 5.5vh; margin: 0; padding: 0.4rem 1.6rem; transform: translateX(-50%); box-shadow: none; min-height: 0;
+  font: 400 clamp(2.2rem, 6.2vh, 3.6rem)/1 var(--font-screen); letter-spacing: 0.04em; color: var(--bulb); text-shadow: 0 0 1.4rem rgba(255, 178, 90, 0.55), 0 2px 0 #000;
+}
+.title-start:active:not(:disabled) { transform: translateX(-50%) translateY(2px); box-shadow: none; }
+.title-start:focus-visible { outline: none; }
+.motion .title-start { animation: start-blink 1.3s steps(1) infinite; }
+.motion .title-start:hover { animation: none; }
+@keyframes start-blink { 0%, 100% { color: var(--bulb); } 62% { color: rgba(255, 210, 122, 0.25); text-shadow: none; } }
+.title-settings { position: absolute; top: var(--s4); right: var(--s4); margin: 0; text-shadow: var(--engrave); }
+.title-hello { position: absolute; left: 0; right: 0; bottom: 9vh; padding: 0 var(--s4); text-align: center; font: 400 clamp(1.8rem, 5vh, 3rem)/1.1 var(--font-screen); color: var(--bulb); text-shadow: 0 0 1.2rem #000, 0 2px 0 #000; animation: hello 500ms 350ms both; }
+@keyframes hello { from { opacity: 0; } }
+
+/* everything on the glass is one phosphor colour; only the button is a real button */
+.crt { position: absolute; display: flex; padding: 1.2rem; overflow: auto; font-family: var(--font-screen); color: var(--phosphor); animation: crt-on 260ms var(--ease); }
+@keyframes crt-on { from { opacity: 0; transform: scaleY(0.04); } }
+.crt-page { width: min(100%, 38rem); margin: auto; display: flex; flex-direction: column; gap: 0.85rem; text-align: center; }
+.crt h2 { font: 400 clamp(2.4rem, 7.4vh, 4.4rem)/0.95 var(--font-screen); color: #c8fff2; text-shadow: 0 0 1.1rem rgba(120, 255, 225, 0.45); }
+.crt-sub { font-size: 1.6rem; line-height: 1.12; color: #6fc9b7; text-wrap: balance; }
+.crt-name { font-size: clamp(2rem, 6vh, 3.4rem); line-height: 1; color: var(--bulb); text-shadow: 0 0 1rem rgba(255, 178, 90, 0.45); overflow-wrap: anywhere; }
+.crt-field { text-align: left; }
+.crt-field label { display: block; font-size: 1.45rem; line-height: 1.1; color: #6fc9b7; }
+.crt-line { display: flex; align-items: center; gap: 0.4rem; }
+.crt .crt-line input { flex: 1; min-width: 0; min-height: 0; padding: 0.1rem 0.6rem 0.2rem; border: 0; border-bottom: 3px solid var(--phosphor-dim); border-radius: 0; background: rgba(120, 255, 225, 0.07); font: 400 2.6rem/1.15 var(--font-screen); color: #dcfff7; caret-color: var(--bulb); }
+.crt .crt-line input:focus-visible { outline: none; border-bottom-color: var(--bulb); background: rgba(120, 255, 225, 0.12); }
+.crt .crt-line input[aria-invalid=true] { border-bottom-color: var(--rose); }
+.crt input:-webkit-autofill { -webkit-text-fill-color: #dcfff7; box-shadow: inset 0 0 0 10rem #0a211c; }
+.crt-line button { margin: 0; color: var(--phosphor); }
+.crt-error { min-height: 1.35rem; padding-top: 0.15rem; font: 600 1rem/1.25 var(--font-ui); color: #ff9db3; }
+.crt-actions button { min-width: 15rem; min-height: 3.2rem; font: 400 2rem/1 var(--font-screen); letter-spacing: 0.03em; }
+.crt-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.1rem 1.6rem; }
+.crt-link { --face: transparent; --face-hi: transparent; min-height: 2.2rem; margin: 0; padding: 0 0.3rem; box-shadow: none; font: 400 1.55rem/1 var(--font-screen); color: var(--phosphor); text-decoration: underline; text-decoration-color: var(--phosphor-dim); text-underline-offset: 0.25em; }
+.crt-link:hover { color: #fff; }
+.crt-link:active:not(:disabled) { box-shadow: none; }
+
+@media (max-width: 760px) { .crt { padding: 0.6rem 1rem; } .title-settings { top: 0.5rem; right: 0.5rem; } }
+@media (max-height: 700px) { .crt { padding: 0.5rem 1rem; } .crt-page { gap: 0.45rem; } .crt .crt-line input { font-size: 1.9rem; } .crt-sub { font-size: 1.2rem; } .crt-error { min-height: 1.1rem; } }

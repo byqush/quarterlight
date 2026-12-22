@@ -1,0 +1,324 @@
+// The tools are what everybody trusts when they say "it works", so they are tested against the real platform.
+import test, { after, before, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { ROOT, TMP, parse, sleep } from '../tools/lib-args.mjs';
+import { alive, lockOneOf, tryLock } from '../tools/lib-lock.mjs';
+import { assertAllowed, claimPort, isFree } from '../tools/lib-port.mjs';
+import { scan, generateBodies } from '../tools/lib-source.mjs';
+import { checkStatic } from '../tools/lib-static.mjs';
+import { startServer } from '../tools/lib-server.mjs';
+import { floorAt, percentiles, runBots } from '../tools/lib-bots.mjs';
+import { lanAddresses } from '../tools/lib-start.mjs';
+import { server } from '../tools/testkit.mjs';
+import { play } from '../tools/play.mjs';
+import { makeCell, SHAPE } from '../shared/cells.js';
+
+const WORK = path.join(TMP, `tools-test-${process.pid}`);
+const write = (file, text) => { const full = path.join(WORK, file); fs.mkdirSync(path.dirname(full), { recursive: true }); fs.writeFileSync(full, text); return full; };
+/** A platform with one small flat world as its hub, so these tests depend on the kernel alone and not on what the city looks like today. */
+const modulesDir = path.join(WORK, 'modules');
+before(() => {
+  write('modules/pad/module.json', JSON.stringify({ id: 'pad', title: 'Test pad', squad: 'L20', requires: [] }));
+  write('modules/pad/server/worlds.js', `export default function (reg) {
+  reg.templates.add({
+    id: 'pad:flat', title: 'Pad', blurb: 'A floor.', version: 1, size: [2, 2, 2], system: { slug: 'overglass', name: 'Test pad', visibility: 'public' },
+    generate(w) { const [block] = reg.blocks.all(); w.box(0, 0, 0, 63, 3, 63, w.block(block.id)); w.spawn(32.5, 4, 32.5, 0); },
+  });
+}\n`);
+});
+after(() => fs.rmSync(WORK, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+
+/** Runs a tool like a person would. NODE_TEST_CONTEXT would make a nested test runner believe it is part of this one. */
+function start(args, opts = {}) {
+  const { NODE_TEST_CONTEXT, ...env } = process.env;
+  const child = spawn(opts.command ?? process.execPath, args, { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, ...opts.spawn });
+  child.text = '';
+  for (const s of [child.stdout, child.stderr]) s.on('data', d => { child.text += d; });
+  child.ended = once(child, 'close').then(([code]) => ({ code, text: child.text }));
+  return child;
+}
+const tool = (...args) => start(args).ended;
+async function until(fn, ms, what, more = () => '') {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (await fn()) return;
+  assert.fail(`${what} did not happen within ${ms} ms\n${more()}`);
+}
+
+describe('command lines', () => {
+  const SPEC = { at: ['numbers', null, ''], only: ['list', null, ''], size: ['size', [1, 1], ''], n: ['number', 3, ''], noHud: ['flag', false, ''] };
+  test('options, defaults, minus signs and words', () => {
+    assert.deepEqual(parse(['race', '--at', '-4,10.5,3', '--only=core,race', '--size', '800x600', '--no-hud'], SPEC),
+      { _: ['race'], at: [-4, 10.5, 3], only: ['core', 'race'], size: [800, 600], n: 3, noHud: true });
+  });
+  test('mistakes are named', () => {
+    assert.throws(() => parse(['--wrold', 'x'], SPEC), /unknown option --wrold/);
+    assert.throws(() => parse(['--n', 'many'], SPEC), /--n needs a number/);
+    assert.throws(() => parse(['--at'], SPEC), /--at needs a value/);
+    assert.throws(() => parse(['--size', 'big'], SPEC), /1600x900/);
+  });
+});
+
+describe('locks and ports', () => {
+  test('a slot is given once and comes back', () => {
+    const name = `t${process.pid}`, a = tryLock(name, 0);
+    assert.ok(a);
+    assert.equal(tryLock(name, 0), null);
+    a();
+    const b = tryLock(name, 0);
+    assert.ok(b);
+    b();
+  });
+  test('a slot of a process that was killed is free again', async () => {
+    const name = `k${process.pid}`;
+    const script = write('holder.mjs', `import { tryLock } from ${JSON.stringify(new URL('../tools/lib-lock.mjs', import.meta.url).href)};\nconsole.log(tryLock(${JSON.stringify(name)}, 0) ? 'got it' : 'no');\nsetInterval(() => {}, 1000);\n`);
+    const holder = start([script]);
+    await until(() => holder.text.includes('got it'), 5000, 'taking the slot');
+    assert.equal(tryLock(name, 0), null, 'a living owner keeps it');
+    holder.kill('SIGKILL');
+    await holder.ended;
+    assert.equal(alive(holder.pid), false);
+    const free = await lockOneOf(name, 1, { timeout: 3000 });
+    free();
+  });
+  test('never more owners than slots, even with many waiting processes', async () => {
+    const name = `m${process.pid}`, log = path.join(WORK, 'owners.txt');
+    const script = write('worker.mjs', `import fs from 'node:fs';\nimport { lockOneOf } from ${JSON.stringify(new URL('../tools/lib-lock.mjs', import.meta.url).href)};\n`
+      + `const free = await lockOneOf(${JSON.stringify(name)}, 2);\nfs.appendFileSync(${JSON.stringify(log)}, '+');\nawait new Promise(r => setTimeout(r, 150));\nfs.appendFileSync(${JSON.stringify(log)}, '-');\nfree();\n`);
+    const all = await Promise.all(Array.from({ length: 7 }, () => tool(script)));
+    assert.deepEqual(all.map(r => r.code), Array(7).fill(0), all.map(r => r.text).join('\n'));
+    let now = 0, most = 0;
+    for (const c of fs.readFileSync(log, 'utf8')) { now += c === '+' ? 1 : -1; most = Math.max(most, now); }
+    assert.equal(now, 0);
+    assert.ok(most <= 2, `${most} owners at once`);
+  });
+  test('ports are free, private and never one of the reserved ones', async () => {
+    const [a, b] = await Promise.all([claimPort(), claimPort()]);
+    assert.notEqual(a.port, b.port);
+    assert.ok(a.port >= 9130 && a.port <= 9199);
+    a.release(); b.release();
+    assert.throws(() => assertAllowed(2525), /reserved/);
+  });
+});
+
+describe('reading source code', () => {
+  test('comments, texts, templates and regular expressions are told apart from code', () => {
+    const s = scan('const a = "Math.random()"; // Math.random()\nconst b = `x ${call(`in ${deep}`)} y`; /* Date.now() */\nconst c = 4 / 2 / 1, d = /["\'`/*]/.test(a);\nend();');
+    assert.ok(!/Math|Date/.test(s.code));
+    for (const word of ['call(', 'deep', '4 / 2 / 1', '.test(a)', 'end()']) assert.ok(s.code.includes(word), `${word} is code`);
+    assert.equal(s.code.length, s.source.length);
+    assert.equal(s.lineOf(s.source.indexOf('end()')), 4);
+  });
+  test('finds generate functions in every spelling, but not calls', () => {
+    const bodies = code => { const s = scan(code); return generateBodies(s).map(b => s.source.slice(b.from, b.to)); };
+    assert.equal(bodies('x({ generate(w) { a(); } })')[0], '{ a(); ');
+    assert.equal(bodies('x({ generate: w => { b({}); } })')[0], '{ b({}); ');
+    assert.equal(bodies('function generateHill(w, { h = 1 } = {}) { c(); }')[0], '{ c(); ');
+    assert.deepEqual(bodies('generate(world); const g = generateHill(w);'), []);
+  });
+});
+
+describe('house rules', () => {
+  const rules = async (files, opts = {}) => {
+    const root = path.join(WORK, `rules-${Math.random().toString(36).slice(2)}`);
+    for (const [file, text] of Object.entries(files)) write(path.join(path.relative(WORK, root), file), text);
+    const { findings } = await checkStatic({ root, ...opts });
+    return findings.map(f => `${f.warn ? 'warn ' : ''}${f.file}:${f.line} ${f.text}`);
+  };
+  const manifest = (id, more = {}) => JSON.stringify({ id, title: id, squad: 'L00', requires: [], ...more });
+
+  test('a clean module passes', async () => {
+    assert.deepEqual(await rules({
+      'shared/rng.js': 'export const rng = 1;\n',
+      'modules/a/module.json': manifest('a'),
+      'modules/a/shared/index.js': 'import { rng } from \'../../../shared/rng.js\';\nexport default function (reg) { reg.props.add({ id: `a:${rng}`, window: 1 }); }\n',
+      'modules/a/server/index.js': 'import fs from \'node:fs\';\nexport default { setup(k) { k.now(); fs.existsSync(\'x\'); return Math.random(); } };\n',
+      'modules/a/server/worlds.js': 'export default function (reg) { reg.templates.add({ generate(w) { w.set(1, 1, 1, w.rng.int(0, 1)); } }); } // no Math.random here\n',
+      'modules/a/client/index.js': 'import * as THREE from \'three\';\nimport { rng } from \'/shared/rng.js\';\nimport { b } from \'./b.js\';\nexport default { setup(app) { app.ui.root.innerHTML = \'\'; return [THREE, rng, b]; } };\n',
+      'modules/a/client/b.js': 'export const b = /x/;\n',
+    }), []);
+  });
+
+  test('every broken rule is named with file and line', async () => {
+    const found = await rules({
+      'shared/bad.js': 'export const w = () => window.innerWidth;\nimport \'node:fs\';\n',
+      'modules/a/module.json': manifest('b', { requires: ['ghost'] }),
+      'modules/a/client/index.js': 'import \'../../c/client/x.js\';\nimport \'../server/secret.js\';\nimport \'/client/kernel/net.js\';\nimport \'lodash\';\nimport \'./nowhere.js\';\nel.innerHTML = `<b>${name}</b>`;\nel.innerHTML = \'<i>\' + name;\nel.innerHTML = name;\n',
+      'modules/a/client/broken.js': 'let x = 1;\nlet x = 2;\n',
+      'modules/a/client/long.js': '\n'.repeat(701),
+      'modules/a/server/secret.js': 'export const s = 1;\n',
+      'modules/a/server/worlds.js': 'import { hill } from \'./hill.js\';\nexport default hill;\n',
+      'modules/a/server/hill.js': '\nexport const hill = () => Math.random();\n',
+      'modules/c/client/x.js': '',
+      'client/kernel/net.js': '',
+    });
+    const has = re => assert.ok(found.some(f => re.test(f)), `${re} is missing in\n${found.join('\n')}`);
+    has(/^shared\/bad\.js:1 window does not exist/); has(/^shared\/bad\.js:2 "node:fs" exists only in Node/);
+    has(/^modules\/a\/module\.json:1 "id" must be "a"/); has(/requires "ghost"/); has(/^modules\/c\/module\.json:1 is missing/);
+    has(/index\.js:1 .*belongs to module c/); has(/index\.js:2 client\/ files cannot import from server/); has(/index\.js:3 .*kernel code/);
+    has(/index\.js:4 package "lodash"/); has(/index\.js:5 .*does not exist/);
+    has(/^modules\/a\/client\/index\.js:6 innerHTML/); has(/^modules\/a\/client\/index\.js:7 innerHTML/); has(/^warn modules\/a\/client\/index\.js:8 innerHTML/);
+    has(/broken\.js:2 syntax error/); has(/long\.js:700 has 701 lines/); has(/hill\.js:2 Math\.random is used while a world is generated/);
+  });
+
+  test('the shared folder of this project keeps them', async () => {
+    const { findings } = await checkStatic();
+    assert.deepEqual(findings.filter(f => !f.warn && f.file.startsWith('shared/')), []);
+    assert.deepEqual(findings.filter(f => !f.warn && f.file.startsWith('tools/')), []);
+  });
+});
+
+describe('small helpers', () => {
+  test('bots find the floor', () => {
+    const blocks = new Map(), cell = (x, y, z) => blocks.get(`${x},${y},${z}`) ?? 0;
+    for (let x = 0; x < 9; x++) for (let z = 0; z < 3; z++) blocks.set(`${x},0,${z}`, 1);
+    for (let z = 0; z < 3; z++) { blocks.set(`4,1,${z}`, 1); blocks.set(`6,1,${z}`, 1); blocks.set(`6,2,${z}`, 1); blocks.set(`8,1,${z}`, makeCell(1, SHAPE.SLAB)); }
+    assert.equal(floorAt(cell, 1.5, 1, 1.5), 1);
+    assert.equal(floorAt(cell, 4.5, 1, 1.5), 2, 'one step up');
+    assert.equal(floorAt(cell, 6.5, 1, 1.5), null, 'a wall');
+    assert.equal(floorAt(cell, 8.5, 1, 1.5), 1.5, 'a slab');
+    assert.equal(floorAt(cell, 20, 1, 1.5), null, 'nothing below');
+    assert.deepEqual(percentiles([3, 1, 2]), { p50: 2, p95: 2, p99: 2, max: 3 });
+  });
+  test('friends get only addresses that can work', () => {
+    const v4 = (address, internal = false) => ({ family: 'IPv4', address, internal });
+    assert.deepEqual(lanAddresses({ 'Wi-Fi': [v4('192.168.1.20'), { family: 'IPv6', address: 'fe80::1' }], 'vEthernet (WSL)': [v4('172.20.0.1')], Loopback: [v4('127.0.0.1', true)], Ethernet: [v4('169.254.3.4')] }), ['192.168.1.20']);
+  });
+});
+
+describe('test runner', () => {
+  test('exit code and report follow the tests', async () => {
+    const good = write('good.test.js', 'import test from \'node:test\';\ntest(\'fine\', () => {});\n');
+    const bad = write('bad.test.js', 'import test from \'node:test\';\ntest(\'fine\', () => {});\ntest(\'the sky is green\', () => { throw new Error(\'it is dusk\'); });\n');
+    const a = await tool('tools/test.mjs', good), b = await tool('tools/test.mjs', good, bad), c = await tool('tools/test.mjs', 'no-such-thing');
+    assert.equal(a.code, 0, a.text);
+    assert.match(a.text, /1 passed, 1 files/);
+    assert.equal(b.code, 1, b.text);
+    assert.match(b.text, /1 failed, 2 passed, 2 files/);
+    assert.match(b.text, /the sky is green \(line 3\)[\s\S]*it is dusk/);
+    assert.equal(c.code, 1);
+    assert.match(c.text, /neither a module, nor a test file/);
+  });
+});
+
+describe('a private server', () => {
+  test('a server that cannot start says why', async () => {
+    const file = write('crash.mjs', 'console.error(\'the database is on fire\');\nprocess.exit(3);\n');
+    await assert.rejects(startServer({ file }), /exit 3[\s\S]*the database is on fire/);
+  });
+  test('starts, answers, and leaves nothing behind', async () => {
+    const s = await startServer({ only: ['core'] });
+    assert.ok(fs.existsSync(s.dataDir));
+    assert.equal((await fetch(`${s.url}/healthz`)).status, 200);
+    assert.deepEqual(await s.stop(), { code: 0 });
+    assert.equal(alive(s.child.pid), false);
+    assert.equal(fs.existsSync(s.dataDir), false);
+    assert.equal(await isFree(s.port), true);
+  });
+  test('serve.mjs takes the server down even when it is killed itself', async () => {
+    const { port, release } = await claimPort();
+    release();
+    const serve = start(['tools/serve.mjs', '--port', String(port), '--only', 'core']);
+    await until(() => serve.text.includes(`READY http://127.0.0.1:${port}/`), 60000, 'READY', () => serve.text);
+    assert.equal(await isFree(port), false);
+    serve.kill('SIGKILL');
+    await serve.ended;
+    await until(() => isFree(port), 15000, 'the server leaving');
+  });
+  test('data that is kept is saved, also when the tool is killed', async () => {
+    const { port, release } = await claimPort(), data = path.join(WORK, 'kept');
+    release();
+    const serve = start(['tools/serve.mjs', '--port', String(port), '--only', 'core', '--quiet', '--data', data]);
+    await until(() => serve.text.includes('READY'), 60000, 'READY', () => serve.text);
+    serve.kill('SIGKILL');
+    await until(() => isFree(port), 15000, 'the server leaving');
+    await until(() => fs.readdirSync(data).length === 1, 5000, 'closing the database', () => fs.readdirSync(data).join());
+  });
+});
+
+describe('test kit', () => {
+  let s;
+  before(async () => { s = await server({ modulesDir }); });
+  after(() => s?.stop());
+
+  test('two players meet, move and see each other', async () => {
+    const ann = await s.client({ name: 'Ann' }), bob = await s.client({ name: 'Bob' });
+    const info = await ann.enter('overglass');
+    assert.equal(info.world.slug, 'overglass');
+    assert.ok(ann.chunkCount > 0, 'chunks arrived');
+    await bob.enter('overglass');
+    const joined = await ann.next('player.join', d => d.player.name === 'Bob');
+    const { x, y, z } = bob.you;
+    for (let i = 1; i <= 8; i++) { bob.move(x + i * 0.1, y, z, { vx: 2 }); await sleep(50); }
+    bob.move(x + 0.8, y, z);          // standing: a moving body is sent slightly ahead of its last report
+    await until(() => ann.snaps().some(n => n.players.some(p => p.netId === joined.player.netId && Math.abs(p.x - x - 0.8) < 0.05)), 3000, 'Ann seeing Bob move');
+    assert.equal(s.kernel.rooms.playerOf(bob.me.id).room, s.kernel.rooms.playerOf(ann.me.id).room);
+    await bob.close();
+    await ann.close();
+  });
+
+  test('requests, refusals and waiting speak clearly', async () => {
+    const cy = await s.client({ name: 'Cy' });
+    const t = await cy.request('clock', { c: 5 });
+    assert.equal(t.c, 5);
+    await assert.rejects(cy.request('travel', { world: 'no-such-world' }), err => err.message.length > 5);
+    await assert.rejects(cy.next('never', null, 60), /Cy waited 60 ms for "never"/);
+    await cy.close();
+    assert.throws(() => cy.send('clock', { c: 1 }), /not connected/);
+  });
+
+  test('block edits report what the server decided', async () => {
+    const dee = await s.client({ name: 'Dee' });
+    await dee.enter('overglass');
+    const room = s.kernel.rooms.ofUser(dee.me.id), at = dee.you, cell = [Math.floor(at.x) + 2, Math.floor(at.y) + 3, Math.floor(at.z)];
+    const before = room.voxels.get(...cell);
+    const refused = await dee.edit([...cell, makeCell(1)]);
+    assert.equal(refused.ok, false);
+    assert.ok(refused.reason);
+    assert.equal(room.voxels.get(...cell), before);
+    s.kernel.worlds.setRole(room.world.id, dee.me.id, 'editor');
+    room.edit([...cell, makeCell(2)], { save: false });
+    await dee.next('edits', e => e.cells[3] === makeCell(2));
+    assert.equal(dee.cell(...cell), makeCell(2));
+    await dee.close();
+  });
+});
+
+describe('bots', () => {
+  test('a small crowd walks and is measured', async () => {
+    const s = await server({ modulesDir });
+    try {
+      const r = await runBots({ url: s.url, n: 6, seconds: 3, chat: null });
+      assert.equal(r.connected, 6);
+      assert.equal(r.kicked, null);
+      assert.ok(r.moved > 1, `they walked ${r.moved} m`);
+      assert.ok(r.inPerClient > 100, `${r.inPerClient} B/s`);
+      assert.ok(r.rtt.p50 > 0);
+      assert.ok(Object.keys(r.timings).some(n => /tick/.test(n)), 'the server publishes its tick time');
+    } finally { await s.stop(); }
+  });
+});
+
+describe('browser', () => {
+  let s;
+  before(async () => { s = await server({ modulesDir }); });
+  after(() => s?.stop());
+
+  test('two players in a real browser, and a picture', async () => {
+    await play({ server: s, world: 'overglass', size: [960, 540], quality: 1 }, async ({ app, shot, second, wait }) => {
+      const bob = await second('Bob');
+      await wait(app => app.players.all().length === 2);
+      assert.equal(await bob.app((app, n) => app.store.get('me').name + n, 1), 'Bob1');
+      const file = await shot(path.join(WORK, 'two.png'));
+      assert.ok(fs.statSync(file).size > 20000, 'the picture is not empty');
+    });
+  });
+  test('errors of the page make the run fail', async () => {
+    await assert.rejects(play({ server: s, size: [640, 360], quality: 0 }, async ({ page }) => {
+      await page.evaluate(() => { setTimeout(() => { throw new Error('a loose cable'); }); });
+      await sleep(300);
+    }), /logged errors[\s\S]*a loose cable/);
+  });
+});

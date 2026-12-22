@@ -1,0 +1,149 @@
+// One hidden browser that really uses the graphics chip, and players inside it.
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright-core';
+import { TMP, rel, sleep } from './lib-args.mjs';
+import { lockOneOf } from './lib-lock.mjs';
+
+const MAX_BROWSERS = 3;            // on this machine, over all tools and all agents
+const FLAGS = [
+  '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required',
+  '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
+];
+const UNCAPPED = ['--disable-frame-rate-limit', '--disable-gpu-vsync'];
+
+/** Waits for a free place, then starts Edge, or Chrome when there is no Edge. uncapped: draw as fast as possible, for measuring. */
+export async function openBrowser({ uncapped = false } = {}) {
+  const release = await lockOneOf('browser', MAX_BROWSERS, {
+    onWait: () => console.error(`${MAX_BROWSERS} browsers are already running on this machine, waiting for a free place ...`),
+  });
+  const args = uncapped ? [...FLAGS, ...UNCAPPED] : FLAGS, problems = [];
+  for (const channel of ['msedge', 'chrome']) {
+    try {
+      const browser = await chromium.launch({ channel, headless: true, args });
+      browser.on('disconnected', release);
+      return browser;
+    } catch (err) { problems.push(`${channel}: ${err.message.split('\n')[0]}`); }
+  }
+  release();
+  throw new Error(`Neither Edge nor Chrome could be started.\n${problems.join('\n')}`);
+}
+
+export function pageUrl(base, { name = 'Ann', world, at, quality = 2, hud = true, still = true, mute = true, params = {} }) {
+  const url = new URL('/', base), q = url.searchParams;
+  q.set('auto', name);
+  if (world) q.set('world', world);
+  if (at) q.set('at', at.join(','));
+  if (quality !== null) q.set('q', quality);
+  if (!hud) q.set('hud', '0');
+  if (mute) q.set('mute', '1');
+  if (still) q.set('still', '1');
+  for (const [k, v] of Object.entries(params)) q.set(k, v);
+  return url.href;
+}
+
+/** Collects everything that goes wrong inside a page. */
+function watch(page, who, tolerate) {
+  const errors = [];
+  const add = text => { if (!tolerate?.test(text)) errors.push(`[${who}] ${text}`); };
+  page.on('pageerror', err => add(`uncaught ${err.stack || err.message}`));
+  page.on('crash', () => add('the page crashed'));
+  page.on('console', msg => {
+    if (msg.type() !== 'error') return;
+    const { url, lineNumber } = msg.location();
+    add(`${msg.text()}${url ? ` (${url.replace(/^https?:\/\/[^/]+/, '')}:${lineNumber + 1})` : ''}`);
+  });
+  return errors;
+}
+
+/** Resolves when the page says QL_READY. Fails at once when the server dies, and early when the page never started. */
+async function untilReady(page, server, errors, timeout) {
+  const started = Date.now();
+  let dead = null;
+  server.exited?.then(({ code }) => { dead = `the server stopped (exit ${code})`; });
+  for (;;) {
+    const state = await page.evaluate(() => ({ ready: window.QL_READY === true, app: !!window.app, halt: document.getElementById('ql-halt')?.innerText })).catch(() => ({}));
+    if (state.ready) return Date.now() - started;
+    const waited = Date.now() - started;
+    const why = dead
+      ?? (state.halt ? `the page gave up: ${state.halt.replace(/\s*\n\s*/g, ' ')}` : null)
+      ?? (!state.app && errors.length && waited > 4000 ? 'the page failed while loading' : null)
+      ?? (waited > timeout ? `it was not ready after ${timeout / 1000} s` : null);
+    if (why) throw new Error(why);
+    await sleep(50);
+  }
+}
+
+export function failure(title, errors, server) {
+  const log = server.tail?.(25);
+  return new Error([title, errors.length ? `Errors in the page:\n  ${errors.join('\n  ')}` : 'The page reported no errors.', log ? `Last lines of the server:\n${log}` : ''].filter(Boolean).join('\n\n'));
+}
+
+/**
+ * Opens one player in its own browser context (own cookies) and waits until the world is on screen.
+ * Returns the helpers that play() hands to its callback.
+ */
+export async function openPlayer(browser, server, opts = {}) {
+  const { name = 'Ann', size = [1600, 900], timeout = 90000, tolerate = null } = opts;
+  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 1 });
+  const page = await context.newPage(), errors = watch(page, name, tolerate);
+  const url = pageUrl(server.url, opts);
+  let handle, loadMs;
+  try {
+    const t0 = Date.now();
+    await page.goto(url, { waitUntil: 'commit', timeout: 30000 });
+    await untilReady(page, server, errors, timeout - (Date.now() - t0));
+    loadMs = Date.now() - t0;
+    handle = await page.evaluateHandle(() => window.app);
+    const here = await handle.evaluate(app => { const w = app.store.get('world'); return w && [w.id, w.slug]; });
+    if (opts.world && !here?.includes(opts.world)) throw new Error(`the world "${opts.world}" could not be entered, the player stands in "${here?.[1]}"`);
+  } catch (err) {
+    fs.mkdirSync(path.join(TMP, 'shots'), { recursive: true });
+    const file = path.join(TMP, 'shots', `failed-${process.pid}.png`);
+    const seen = await page.screenshot({ path: file, timeout: 5000 }).then(() => `\nWhat it looked like: ${rel(file)}`, () => '');
+    throw failure(`${url} did not get ready: ${err.message}${seen}`, errors, server);
+  }
+
+  let mouse = null;
+  return {
+    page, name, errors, loadMs, url,
+    /** Runs fn(app, arg) inside the page. fn cannot see variables of the test: pass them as arg. */
+    app: (fn, arg) => handle.evaluate(fn, arg),
+    /** Saves a picture. name: a path ending in .png, or a plain word for .tmp/shots/<word>.png. Returns the path. */
+    async shot(file, { clip, selector } = {}) {
+      const target = /[\\/]|\.png$/.test(file) ? path.resolve(file) : path.join(TMP, 'shots', `${file}.png`);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      if (selector) await page.locator(selector).first().screenshot({ path: target });
+      else await page.screenshot({ path: target, clip });
+      return target;
+    },
+    /** Presses a key by its Playwright name ('w', 'Space', 'Escape'), and holds it for ms when given. */
+    async key(k, ms = 60) { await page.keyboard.down(k); await sleep(ms); await page.keyboard.up(k); },
+    type: text => page.keyboard.type(text, { delay: 15 }),
+    /** Turns the head like a hand on the mouse, in pixels. The first call clicks into the world to catch the pointer. */
+    async look(dx, dy = 0) {
+      const locked = await page.evaluate(() => !!document.pointerLockElement);
+      if (!locked) {
+        mouse = [size[0] / 2, size[1] / 2];
+        await page.mouse.click(...mouse);
+        await page.waitForFunction(() => !!document.pointerLockElement, null, { timeout: 5000 }).catch(() => { throw new Error('look(): the world did not catch the mouse. Is a panel open?'); });
+      }
+      mouse ??= [size[0] / 2, size[1] / 2];
+      const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 60)), from = mouse;
+      mouse = [from[0] + dx, from[1] + dy];
+      await page.mouse.move(...mouse, { steps });
+    },
+    /** wait(500) waits milliseconds, wait(app => app.player.grounded) waits until that is true. */
+    async wait(what, timeoutMs = 10000, arg) {
+      if (typeof what === 'number') return sleep(what);
+      const until = Date.now() + timeoutMs;
+      for (;;) {
+        const value = await handle.evaluate(what, arg);
+        if (value) return value;
+        if (Date.now() > until) throw failure(`Waited ${timeoutMs} ms for: ${what}`, errors, server);
+        await sleep(40);
+      }
+    },
+    close: () => context.close(),
+  };
+}

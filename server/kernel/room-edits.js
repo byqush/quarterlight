@@ -1,0 +1,125 @@
+// Block edits: checked as a whole, applied at once, told to everyone in the same order.
+import { AIR, cellNum } from '../../shared/cells.js';
+import { LIMITS, roleAtLeast } from '../../shared/constants.js';
+import { decodeEdits, encodeEdits, view } from '../../shared/protocol.js';
+import { cellIndex } from '../../shared/voxel.js';
+import { Bucket } from './net.js';
+
+const HEAD = 12, CELL = 8;               // bytes of the frame head and of one cell
+// Blocks a person may change per minute. Wrights work with large brushes, visitors with their hands.
+const VOLUME = { owner: [6000000, 60], editor: [3000000, 60], visitor: [200000, 60] };
+const FRAMES = [160, 4];                 // edit messages per person
+const NEARBY = 6;                        // metres around an edit where movement is judged kindly for a moment
+
+const REASONS = {
+  none: 'Building is switched off in this world.', owner: 'Only the owner builds here. You can make a world of your own.',
+  editors: 'Only the owner and invited builders build here.', everyone: 'You cannot build here.',
+};
+
+/** True when one of the cells is not a block of this server. */
+const unknown = (cells, defs) => { for (let i = 3; i < cells.length; i += 4) if (cells[i] !== AIR && !defs[cellNum(cells[i])]) return true; return false; };
+const outside = (cells, [sx, sy, sz]) => { for (let i = 0; i < cells.length; i += 4) if (cells[i] >= sx || cells[i + 1] >= sy || cells[i + 2] >= sz) return true; return false; };
+
+/** Writes cells into one room and notes what has to be saved. Returns how many really changed. */
+function write(room, cells, save) {
+  const { voxels, overlay, keeper } = room, { size, dirty } = voxels;
+  let changed = 0;
+  dirty.clear();
+  for (let i = 0; i < cells.length; i += 4) {
+    const x = cells[i], y = cells[i + 1], z = cells[i + 2], cell = cells[i + 3];
+    if (!(x >= 0 && y >= 0 && z >= 0 && x < size[0] && y < size[1] && z < size[2])) continue;
+    const old = voxels.set(x, y, z, cell);
+    if (old !== cell) changed++;
+    if (save && overlay.empty) continue;
+    const chunk = voxels.chunkIndex(x >> 5, y >> 5, z >> 5), index = cellIndex(x, y, z);
+    if (!save) { if (old !== cell) overlay.put(chunk, index, old, cell); }
+    else {
+      overlay.drop(chunk, index);
+      keeper.touch(chunk);                                   // the picture may be the same and the saved cell still another
+    }
+  }
+  if (save) for (const chunk of dirty) keeper.touch(chunk);
+  dirty.clear();
+  return changed;
+}
+
+/** Blocks may appear right where somebody walks: do not take that for walking through walls. */
+function excuse(room, cells) {
+  if (!room.list.length) return;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let i = 0; i < cells.length; i += 4) {
+    if (cells[i] < x0) x0 = cells[i];
+    if (cells[i] > x1) x1 = cells[i];
+    if (cells[i + 2] < z0) z0 = cells[i + 2];
+    if (cells[i + 2] > z1) z1 = cells[i + 2];
+  }
+  for (const p of room.list) if (p.x > x0 - NEARBY && p.x < x1 + NEARBY && p.z > z0 - NEARBY && p.z < z1 + NEARBY) p._move.excuse();
+}
+
+/** asker: the player whose browser waits to hear that the edit was accepted, even when nothing was different. */
+function apply(room, cells, { save, by, frame, asker }) {
+  const changed = write(room, cells, save), { kernel, keeper } = room;
+  if (!changed) { if (asker) kernel.net._sendRaw(asker, frame); return 0; }
+  room.sendBinary(frame);
+  excuse(room, cells);
+  if (save) for (const other of keeper.others(room)) {
+    if (write(other, cells, true)) { other.sendBinary(encodeEdits(0, 0, cells)); excuse(other, cells); }
+  }
+  kernel.metrics.count('edits.cells', changed);
+  kernel.bus.emit('edit', { room, userId: by, cells, count: changed });
+  return changed;
+}
+
+/** room.edit of the API: trusted cells of a module, of any length. Wrong ones are left out. */
+export function editByModule(room, input, { by = null, save = room.saves } = {}) {
+  if (!input?.length) return 0;
+  if (input.length % 4) throw new Error('room.edit needs a flat list [x, y, z, cell, ...]');
+  const { size } = room.voxels, { defs } = room.kernel.blockInfo, author = room.players.get(by)?.netId ?? 0;
+  const good = [];
+  let changed = 0;
+  const flush = () => { if (good.length) changed += apply(room, Uint16Array.from(good), { save, by, frame: encodeEdits(0, author, good) }); good.length = 0; };
+  for (let i = 0; i < input.length; i += 4) {
+    const x = Math.floor(input[i]), y = Math.floor(input[i + 1]), z = Math.floor(input[i + 2]), cell = cellNum(input[i + 3]) ? input[i + 3] & 0xffff : AIR;
+    if (!(x >= 0 && y >= 0 && z >= 0 && x < size[0] && y < size[1] && z < size[2]) || (cell && !defs[cellNum(cell)])) continue;
+    good.push(x, y, z, cell);
+    if (good.length === LIMITS.editBatch * 4) flush();
+  }
+  flush();
+  return changed;
+}
+
+/** A frame of block edits from a browser. Everything in it happens, or nothing. */
+export function editByPlayer(room, player, bytes) {
+  const { kernel } = room, { net, worlds, now } = kernel;
+  if (bytes.byteLength < HEAD || view(bytes).getUint32(8, true) !== (bytes.byteLength - HEAD) / CELL) kernel.fail('short EDITS');
+  const { opId, cells } = decodeEdits(bytes), count = cells.length / 4, { user } = player;
+  if (!count) return;
+
+  const refuse = reason => {
+    kernel.metrics.count('edits.refused');
+    player.send('edit.reject', { op: opId, reason });
+    const truth = [], [sx, sy, sz] = room.voxels.size;
+    for (let i = 0; i < cells.length && truth.length < LIMITS.editBatch * 4; i += 4) {
+      const x = cells[i], y = cells[i + 1], z = cells[i + 2];
+      if (x < sx && y < sy && z < sz) truth.push(x, y, z, room.voxels.get(x, y, z));
+    }
+    if (truth.length) net._sendRaw(player, encodeEdits(0, 0, truth));
+  };
+
+  player._frames ??= new Bucket(FRAMES, now());
+  if (!player._frames.take(now())) { refuse('A little slower, please.'); return; }
+  if (count > LIMITS.editBatch) { refuse(`At most ${LIMITS.editBatch} blocks at once.`); return; }
+  for (let i = 3; i < cells.length; i += 4) if (cellNum(cells[i]) === AIR) cells[i] = AIR;      // air has no shape
+  if (outside(cells, room.voxels.size)) { refuse('The world ends here.'); return; }
+  if (unknown(cells, kernel.blockInfo.defs)) { refuse('This server does not know one of these blocks.'); return; }
+  if (!worlds.can(user, room.world, 'build', { room, cells })) { refuse(REASONS[room.world.rules.build]); return; }
+  player._volume ??= new Bucket(VOLUME[roleAtLeast(user.role, 'mod') ? 'owner' : worlds.role(player.id, room.world.id)] ?? VOLUME.visitor, now());
+  if (!player._volume.take(now(), count)) { refuse('That is a lot of blocks for one minute. Take a breath and go on.'); return; }
+
+  const frame = Buffer.allocUnsafe(HEAD + count * CELL);     // the same bytes with the author written in, and air made plain
+  frame.set(bytes.subarray(0, HEAD));
+  frame[1] = 0;
+  frame.writeUInt16LE(player.netId, 2);
+  Buffer.from(cells.buffer, cells.byteOffset, cells.byteLength).copy(frame, HEAD);
+  apply(room, cells, { save: room.savesFor(user), by: player.id, frame, asker: player });
+}

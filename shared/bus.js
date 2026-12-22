@@ -33,5 +33,6 @@ export class Bus {
     }
     return list.length;
   }
-  dropOwner(owner) { for (const [k, list] of this.map) this.map.set(k, list.filter(r => r.owner !== owner)); }
+  /** Forgets every listener of one owner. The lists stay the same arrays, because the functions returned by on() hold them. */
+  dropOwner(owner) { for (const list of this.map.values()) for (let i = list.length - 1; i >= 0; i--) if (list[i].owner === owner) list.splice(i, 1); }
 }

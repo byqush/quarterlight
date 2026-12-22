@@ -1,0 +1,303 @@
+// How blocks look: one shader for every block, fed by three things. The look table (one column per block number), the painted patterns
+// (voxels-patterns.js, one layer each) and the light volume (voxels-volume.js). Lighting and fog come from engine-glsl.js, like everything else.
+import * as THREE from 'three';
+import { QL_FUNCS, QL_UNIFORMS } from './engine-glsl.js';
+import { QL_TONE } from './engine-post.js';
+import { NORMALS } from './voxels-mesh.js';
+import { LAYERS, SIZE, SPAN, layersOf } from './voxels-patterns.js';
+import { emptyTexture, uploadBox } from './voxels-volume.js';
+
+const ROWS = 5, NUMS = 1024;
+const ANIMS = ['', 'pulse', 'flicker', 'scroll', 'flow'];
+// How `glow` is spread over a surface.
+const GLOW = { ALL: 1, MIXED: 2, LAMP: 3, NEON: 4, WATER: 5 };
+const GLOW_OF = {
+  neon: GLOW.NEON, lamp: GLOW.LAMP, water: GLOW.WATER, screen: GLOW.MIXED, circuit: GLOW.MIXED, bulbs: GLOW.MIXED, window: GLOW.MIXED,
+  lava: GLOW.MIXED, ore: GLOW.MIXED, grid: GLOW.MIXED, vent: GLOW.MIXED, grain: GLOW.MIXED,
+};
+/** The number a ghost uses for cells that would be emptied: a plain white block. */
+export const BLANK = 0;
+
+const glslVec = v => `vec3(${v.map(n => n.toFixed(7)).join(', ')})`;
+
+const VERT = /* glsl */`
+precision highp float;
+precision highp int;
+in vec4 position;
+in vec4 aData;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
+uniform vec3 cameraPosition;
+uniform highp sampler2D uLook;
+out vec3 vWorld;
+out vec4 vUv;                  // pattern coordinates in metres, plane coordinates in metres
+out vec3 vCorner;              // position inside a shaped quad 0..1, baked occlusion
+flat out vec3 vN, vT, vB;
+flat out vec4 vColor;          // rgb, opacity
+flat out vec4 vColor2;         // rgb, glow
+flat out vec4 vSurf;           // rough, metal, anim, layer
+flat out vec4 vMore;           // glow mode, bulbs or belt speed, shaped, free edges
+flat out vec2 vSize;
+const vec3 N[14] = vec3[14](${NORMALS.map(glslVec).join(', ')});
+void main() {
+  int num = int(position.w + 0.5), a = int(aData.x + 0.5), b = int(aData.y + 0.5), d = int(aData.w + 0.5), ni = a & 15, turn = (b >> 4) & 3;
+  vec2 corner = vec2(float((a >> 4) & 1), float((a >> 5) & 1));
+  vN = N[ni];
+  bool side = ni < 2 || ni == 4 || ni == 5;
+  vec3 U = ni < 2 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), V = side ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+  vec4 wp = modelMatrix * vec4(position.xyz, 1.0);
+  vWorld = wp.xyz;
+  vec4 look2 = texelFetch(uLook, ivec2(num, 2), 0), look3 = texelFetch(uLook, ivec2(num, 3), 0), look4 = texelFetch(uLook, ivec2(num, 4), 0);
+  vUv.zw = vec2(dot(wp.xyz, U), dot(wp.xyz, V));
+  if (!side) {                                                        // turning a block turns its floor
+    if (turn == 1) { vec3 t = U; U = -V; V = t; } else if (turn == 2) { U = -U; V = -V; } else if (turn == 3) { vec3 t = U; U = V; V = -t; }
+  }
+  vUv.xy = vec2(dot(wp.xyz, U), dot(wp.xyz, V)) * look2.w;
+  vT = normalize(U - vN * dot(U, vN));
+  vB = normalize(V - vN * dot(V, vN));
+  vColor = texelFetch(uLook, ivec2(num, 0), 0);
+  vColor2 = texelFetch(uLook, ivec2(num, 1), 0);
+  float layer = side ? look3.x : vN.y > 0.0 ? look3.y : look3.z;
+  vSurf = vec4(look2.xyz, layer);
+  bool shaped = (a & 64) != 0;
+  vMore = vec4(look3.w, look4.x, shaped ? 1.0 : 0.0, float(b & 15));
+  vSize = vec2(float(d & 15) + 1.0, float(d >> 4) + 1.0) / 16.0;
+  vCorner = vec3(corner, aData.z / 255.0);
+  // Large quads meet small ones without shared corners. Growing each by a fraction of a pixel closes the pinholes between them.
+  if (!shaped) wp.xyz += (vT * (corner.x * 2.0 - 1.0) * (turn == 0 || side ? 1.0 : 0.0) + vB * (corner.y * 2.0 - 1.0) * (turn == 0 || side ? 1.0 : 0.0)) * distance(wp.xyz, cameraPosition) * 0.00035;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+
+const FRAG = /* glsl */`
+precision highp float;
+precision highp int;
+precision highp sampler3D;
+precision mediump sampler2DArray;
+#define texture2D texture
+layout(location = 0) out vec4 outColor;
+in vec3 vWorld;
+in vec4 vUv;
+in vec3 vCorner;
+flat in vec3 vN, vT, vB;
+flat in vec4 vColor, vColor2, vSurf, vMore;
+flat in vec2 vSize;
+uniform vec3 cameraPosition;
+uniform sampler2DArray uPaint;
+uniform sampler3D uVolRgb, uVolSd;
+uniform vec3 uVolSize;
+uniform float uStudio;         // 1: no world around it (icons), light comes from the uniforms alone
+uniform float uDetail;         // quality level 0..3
+uniform vec4 uTint;            // colour and strength laid over everything (ghosts)
+${QL_UNIFORMS}
+${QL_FUNCS}
+${QL_TONE}
+const float SPAN = ${SPAN.toFixed(1)};
+const float NOISE_LAYER = ${LAYERS.indexOf('noise').toFixed(1)}, GRAIN_LAYER = ${LAYERS.indexOf('grain').toFixed(1)};
+
+float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+
+// Lamp light (rgb) and sky (a) at a point, and how much of its surroundings is not solid.
+vec4 volume(vec3 p, out float open) {
+  if (uStudio > 0.5 || any(lessThan(p, vec3(0.0))) || any(greaterThan(p, uVolSize))) { open = 1.0; return vec4(0.0, 0.0, 0.0, 1.0); }
+  vec3 t = p.xzy / uVolSize.xzy;
+  vec2 sd = textureLod(uVolSd, t, 0.0).rg;
+  open = 1.0 - sd.r;
+  float k = 1.0 / max(open, 0.03);
+  return vec4(textureLod(uVolRgb, t, 0.0).rgb * k, clamp(1.0 - sd.g * k, 0.0, 1.0));
+}
+float solidAt(vec3 p) {
+  if (uStudio > 0.5 || any(lessThan(p, vec3(0.0))) || any(greaterThan(p, uVolSize))) return 0.0;
+  return textureLod(uVolSd, p.xzy / uVolSize.xzy, 0.0).r;
+}
+
+// What a smooth surface sees of the lamps: a walk through the light volume along the mirrored ray, stopped by walls. The third power
+// leaves only the bright heart of each lamp, so signs draw streaks on wet ground instead of a haze.
+vec3 mirrored(vec3 p, vec3 dir) {
+  vec3 sum = vec3(0.0);
+  float clear = 1.0, open, t = 0.9;
+  for (int i = 0; i < 7; i++) {
+    vec3 b = volume(p + dir * t, open).rgb;
+    clear *= smoothstep(0.05, 0.6, open);
+    sum += b * b * b * clear * (0.35 + 0.05 * t);
+    t *= 1.52;
+  }
+  return sum;
+}
+
+void main() {
+  vec3 toEye = cameraPosition - vWorld;
+  float dist = length(toEye), glow = vColor2.a, rough = vSurf.x, metal = vSurf.y, opacity = vColor.a;
+  vec3 v = toEye / dist;
+  int anim = int(vSurf.z + 0.5), mode = int(vMore.x + 0.5);
+  bool shaped = vMore.z > 0.5;
+  vec3 cell = floor(vWorld - vN * 0.03);
+  float pixel = max(length(dFdx(vUv.zw)), length(dFdy(vUv.zw)));      // metres of this surface under one pixel
+
+  // ── the pattern ──
+  vec2 uv = vUv.xy;
+  if (anim == 3) { if (vMore.y > 0.0) uv.y -= uTime * vMore.y; else if (mode == 2 && vMore.y > -0.5) uv.y += floor(uTime * 3.0) * 0.0625; }
+  vec2 du = dFdx(vUv.xy) / SPAN, dv = dFdy(vUv.xy) / SPAN;
+  vec4 px;
+  if (anim == 4) {
+    float t = uTime * (mode == 5 ? 0.055 : 0.012);
+    vec4 one = textureGrad(uPaint, vec3(uv / SPAN + vec2(t, t * 0.6), vSurf.w), du, dv), two = textureGrad(uPaint, vec3(uv.yx / SPAN * 0.63 + vec2(-t * 0.8, t), vSurf.w), du.yx * 0.63, dv.yx * 0.63);
+    px = mode == 5 ? vec4(one.r * two.r * 2.0, (one.gba + two.gab) * 0.5) : vec4(max(one.r, two.r * 0.55), one.gba);
+  } else px = textureGrad(uPaint, vec3(uv / SPAN, vSurf.w), du, dv);
+  float m = px.r, shade = px.g * 2.0;
+  vec2 bump = px.ba * 2.0 - 1.0;
+  float near = 1.0 - smoothstep(5.0, 14.0, dist);
+  if (near > 0.0 && mode != 5) shade *= 1.0 + (textureLod(uPaint, vec3(vUv.xy * 3.1, GRAIN_LAYER), 0.0).g - 0.5) * 0.5 * near * smoothstep(0.05, 0.4, rough);
+  float drift = textureGrad(uPaint, vec3(vUv.zw * 0.031 + vWorld.yy * 0.013, NOISE_LAYER), dFdx(vUv.zw) * 0.031, dFdy(vUv.zw) * 0.031).r;
+
+  // ── edges: a narrow bevel wherever the block really ends ──
+  float bevel = 0.0, core = 1.0;
+  vec3 n = vN;
+  float keen = clamp(0.07 / pixel - 0.35, 0.0, 1.0);
+  if (shaped) {
+    int e = int(vMore.w + 0.5);
+    vec4 d = vec4(vCorner.x * vSize.x, (1.0 - vCorner.x) * vSize.x, vCorner.y * vSize.y, (1.0 - vCorner.y) * vSize.y);
+    d += vec4((e & 1) != 0 ? 0.0 : 9.0, (e & 2) != 0 ? 0.0 : 9.0, (e & 4) != 0 ? 0.0 : 9.0, (e & 8) != 0 ? 0.0 : 9.0);
+    vec4 g = 1.0 - smoothstep(0.0, 0.035, d);
+    n += ((g.y - g.x) * vT + (g.w - g.z) * vB) * 0.8 * keen;
+    bevel = max(max(g.x, g.y), max(g.z, g.w)) * keen;
+    core = smoothstep(0.0, 0.16, min(min(d.x, d.y), min(d.z, d.w)));
+  } else {
+    // solidAt() just under the surface runs from 1 inside a wall to 0.5 on an edge with nothing behind it.
+    vec2 f = fract(vUv.zw) - 0.5;
+    vec3 U = abs(vN.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), V = abs(vN.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), under = vWorld - vN * 0.5;
+    if (mode == 4) {
+      vec2 soft = f * abs(f) * 2.0 - f;                               // rounds the corners between cells
+      core = smoothstep(0.54, 0.88, solidAt(under + U * soft.x + V * soft.y));
+    } else if (keen > 0.0 && mode != 5) {
+      vec2 g = 1.0 - smoothstep(vec2(0.0), vec2(0.045), 0.5 - abs(f));
+      if (g.x > 0.0) g.x *= 1.0 - smoothstep(0.58, 0.66, solidAt(under - V * f.y));
+      if (g.y > 0.0) g.y *= 1.0 - smoothstep(0.58, 0.66, solidAt(under - U * f.x));
+      if (opacity < 1.0) g *= 0.5;
+      n += (U * sign(f.x) * g.x + V * sign(f.y) * g.y) * 0.8 * keen;
+      bevel = max(g.x, g.y) * keen;
+    }
+  }
+  float relief = mode == 5 ? 0.9 : 1.0;
+  n = normalize(n + (vT * bump.x + vB * bump.y) * relief);
+  if (dot(n, v) < 0.02) n = normalize(n + v * (0.02 - dot(n, v)));
+
+  // ── colour ──
+  vec3 albedo = mix(vColor.rgb, vColor2.rgb, m) * shade;
+  if (mode == 5) albedo = mix(vColor.rgb, vColor2.rgb, m * 0.14) * 0.5;                // water is seen by what it mirrors
+  albedo *= 0.9 + drift * 0.24;
+  albedo *= 1.0 + (hash13(cell) - 0.5) * 0.07 * (1.0 - smoothstep(18.0, 50.0, dist));
+  albedo *= 1.0 + bevel * 0.35;
+  rough = clamp(rough + (1.0 - shade) * 0.18 + m * 0.08, 0.02, 1.0);
+
+#ifdef CLEAR
+  if (mode != 5 && uStudio < 0.5) albedo *= mix(0.3, 1.0, opacity);                    // clear glass scatters hardly any of the light that falls on it
+#endif
+
+  // ── light ──
+  float open, open2;
+  vec3 at = vWorld + vN * 0.5;
+  vec4 here = volume(at, open);
+  float ao = (0.3 + 0.7 * open) * vCorner.z;
+  vec3 block = here.rgb;
+  if (uDetail > 0.5) {
+    // A second look one metre further out, bent by the relief: surfaces that face a lamp are brighter than those that look past it.
+    vec4 there = volume(at + vN * 0.9 + (n - vN) * 1.3, open2);
+    vec3 lum = vec3(0.35, 0.45, 0.2);
+    float toward = (dot(there.rgb, lum) - dot(here.rgb, lum)) * smoothstep(0.2, 0.7, open2);
+    block *= clamp(1.0 + toward * 3.2, 0.62, 1.45);
+    ao *= 0.8 + 0.2 * open2;
+  }
+#ifdef CLEAR
+  if (mode != 5 && uStudio < 0.5) block *= mix(0.2, 1.0, opacity * opacity);           // its lamps are seen in the mirror below, not as a haze on the pane
+#endif
+  vec3 color = qlLight(albedo, n, v, vWorld, cameraPosition, block, here.a, ao, rough, metal);
+
+  float soaked = uWet * here.a * smoothstep(0.55, 0.95, n.y) * smoothstep(0.1, 0.95, drift + shade * 0.12), slick = mix(rough, 0.1, soaked);
+  vec3 gleam = vec3(0.0);
+  if (uDetail > 0.5 && slick < 0.5 && dist < 70.0) {
+    vec3 calm = normalize(mix(n, vN, soaked * 0.75));
+    float fres = 0.04 + 0.96 * pow(1.0 - max(dot(calm, v), 0.0), 5.0);
+    vec3 f0 = mix(vec3(fres), max(albedo, vec3(fres)), metal);
+    gleam = mirrored(at, reflect(-v, calm)) * f0 * pow(1.0 - slick, 2.0) * (1.0 - smoothstep(45.0, 70.0, dist)) * (mode == 5 ? 0.9 : 0.6);
+  }
+
+  // ── what shines by itself ──
+  if (glow > 0.0) {
+    float power = 1.0;
+    if (anim == 1) power = 0.72 + 0.28 * sin(uTime * 1.9 + dot(cell, vec3(0.31, 0.17, 0.23)));
+    else if (anim == 2) { float h = hash13(cell + 7.0), k = hash13(vec3(floor(uTime * (7.0 + h * 6.0)), h * 91.0, 3.0)); power = k > 0.86 ? 0.35 : 0.86 + k * 0.16; }
+    if (mode == 2 && vMore.y < -0.5) { vec2 bulb = floor(vUv.zw * 4.0); power *= fract((bulb.x + bulb.y) * 0.25 - uTime * 0.9) < 0.5 ? 1.0 : 0.12; }
+    vec3 shine;
+    if (mode == 4) {                                                  // a tube: white hot in the middle, pure colour at the rim
+      vec3 hot = mix(vColor.rgb, vec3(1.0), 0.34 * core);
+      shine = hot * hot * mix(0.62, 1.25, core) * shade;
+    } else if (mode == 2) shine = vColor2.rgb * m * shade;
+    else if (mode == 3) shine = vColor.rgb * (1.0 - m) * shade * shade;
+    else shine = albedo;
+    if (mode != 1) color *= 1.0 - 0.7 * clamp(glow * (mode == 2 ? m : mode == 3 ? 1.0 - m : 1.0), 0.0, 1.0);
+    color += shine * glow * power * (uStudio > 0.5 ? 0.7 : 1.45);
+  }
+  color = mix(color, uTint.rgb * (0.5 + 0.5 * dot(color, vec3(0.4))), uTint.a);
+  if (uStudio > 0.5) { color = qlEncode(qlTone(color + gleam)); gleam = vec3(0.0); }
+
+#ifdef CLEAR
+  float facing = pow(1.0 - max(dot(n, v), 0.0), 4.0), alpha = clamp(opacity + (1.0 - opacity) * facing * 0.7 + bevel * 0.22 + (mode == 5 ? 0.0 : m * 0.1), 0.0, 1.0);
+  if (uTint.a > 0.0) alpha *= 0.62;
+  color = uStudio > 0.5 ? color : qlFog(color, vWorld, cameraPosition);
+  if (mode != 5 && uTint.a == 0.0) color *= 0.7;                        // a pane lets light through instead of scattering it
+  float haze = uStudio > 0.5 ? 1.0 : exp(-dist * uFogDensity * 1.5);
+  outColor = vec4(color * alpha + gleam * haze, alpha);
+#else
+  color += gleam;
+  outColor = vec4(uStudio > 0.5 ? color : qlFog(color, vWorld, cameraPosition), 1.0);
+#endif
+}`;
+
+/** Fills one column per block. sRGB colours become linear here, once. */
+export function writeLooks(data, defs) {
+  const c = new THREE.Color(), put = (row, num, x, y, z, w) => { const o = (row * NUMS + num) * 4; data[o] = x; data[o + 1] = y; data[o + 2] = z; data[o + 3] = w; };
+  put(0, BLANK, 1, 1, 1, 1); put(1, BLANK, 1, 1, 1, 0); put(2, BLANK, 0.8, 0, 0, 1); put(3, BLANK, 0, 0, 0, 0); put(4, BLANK, 0, 0, 0, 0);
+  for (let n = 1; n < NUMS; n++) {
+    const d = defs[n];
+    if (!d) continue;
+    c.set(d.color); put(0, n, c.r, c.g, c.b, d.opacity ?? 1);
+    c.set(d.color2 ?? d.color); put(1, n, c.r, c.g, c.b, d.glow ?? 0);
+    put(2, n, d.rough ?? 0.8, d.metal ?? 0, Math.max(0, ANIMS.indexOf(d.anim ?? '')), d.scale ?? 1);
+    const [side, top, bottom] = layersOf(d.pattern ?? 'flat');
+    put(3, n, side, top, bottom, GLOW_OF[d.pattern] ?? GLOW.ALL);
+    // Above zero: speed of a moving floor. -1: the bulbs of a marquee run.
+    put(4, n, d.anim !== 'scroll' ? 0 : d.pattern === 'bulbs' ? -1 : d.push ? Math.hypot(...d.push) * (d.scale ?? 1) : 0, 0, 0, 0);
+  }
+}
+
+/** Everything the voxel materials share. shared: app.engine.uniforms. */
+export function createLooks(renderer, shared) {
+  const table = new THREE.DataTexture(new Float32Array(NUMS * ROWS * 4), NUMS, ROWS, THREE.RGBAFormat, THREE.FloatType);
+  table.needsUpdate = true;
+  const paint = emptyTexture(THREE.DataArrayTexture, SIZE, SIZE, LAYERS.length, {
+    format: THREE.RGBAFormat, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter,
+    generateMipmaps: true, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
+  });
+  const volume = { uVolRgb: { value: null }, uVolSd: { value: null }, uVolSize: { value: new THREE.Vector3(1, 1, 1) } };
+  const own = { uLook: { value: table }, uPaint: { value: paint }, uDetail: { value: 2 }, ...volume };
+  const gl = renderer.getContext();
+  let painted = 0;
+
+  /** lights: uniforms of another sky, for icons. */
+  const material = ({ clear = false, lights = shared, studio = 0, ...extra } = {}) => new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, defines: clear ? { CLEAR: 1 } : {},
+    uniforms: { ...lights, ...own, uStudio: { value: studio }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) } },
+    ...(clear ? { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation } : {}), ...extra,
+  });
+
+  return {
+    volume, detail: own.uDetail, material,
+    get painted() { return painted === LAYERS.length; },
+    setBlocks(defs) { writeLooks(table.image.data, defs); table.needsUpdate = true; },
+    setLayer(i, bytes) {
+      uploadBox(renderer, paint, gl.TEXTURE_2D_ARRAY, 0, 0, i, SIZE, SIZE, 1, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+      if (++painted === LAYERS.length) gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    },
+    /** All layers must be sent again after the graphics context was lost. */
+    forget() { painted = 0; },
+  };
+}

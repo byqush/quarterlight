@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Quarterlight</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="A universe of worlds made by whoever walks up to it. What would you build?">
+  <meta name="theme-color" content="#06070e">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/client/style/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/vendor/@fontsource/vt323/files/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/@fontsource/bungee/files/bungee-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/client/style/tokens.css">
+  <link rel="stylesheet" href="/client/style/base.css">
+  <link rel="stylesheet" href="/client/style/ui.css">
+  <link rel="stylesheet" href="/client/style/title.css">
+  <script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }</script>
+  <script type="module" src="/client/main.js"></script>
+</head>
+<body>
+  <canvas id="view" tabindex="-1" aria-label="The world"></canvas>
+  <div id="ui"></div>
+  <div id="warmup" role="status"><p>WARMING UP</p></div>
+  <noscript><p id="noscript">Quarterlight is made of JavaScript from the first lamp to the last. Please switch it on for this page.</p></noscript>
+</body>
+</html>

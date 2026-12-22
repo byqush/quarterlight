@@ -1,0 +1,101 @@
+/* Design tokens. Modules use these variables and never write a colour, a font name or a corner radius of their own. */
+
+:root {
+  /* colours of the bible */
+  --ink: #0d1020;
+  --dusk: #241a38;
+  --ember: #ff7a3d;
+  --bulb: #ffd27a;
+  --rose: #ff4f7b;
+  --teal: #38d6c4;
+  --sky: #6aa8ff;
+  --paper: #f5ecdd;
+  --ash: #8d8799;
+
+  /* the same family, worked out for surfaces */
+  --bezel: #06070e;            /* the outermost frame, darker than any panel */
+  --well: #080a15;             /* sunken: inputs, lists, screens */
+  --plate: #171a2e;            /* a card or a row lying on a panel */
+  --plate-hi: #20243d;         /* the same, pointed at */
+  --dusk-hi: #35284f;          /* raised surface, pointed at */
+  --paper-dim: #c6bdb6;        /* body text of second rank */
+  --line: rgba(245, 236, 221, 0.12);
+  --line-hi: rgba(245, 236, 221, 0.28);
+  --ember-deep: #a8431a;       /* lower lip of a primary button */
+  --rose-deep: #96233f;
+  --teal-deep: #17786d;
+  --bulb-deep: #a2762b;
+  --scrim: rgba(5, 6, 13, 0.72);
+  --phosphor: #8ff5df;         /* text on the glass of a cabinet */
+  --phosphor-dim: #4da493;
+
+  /* rarity of items */
+  --common: #c6bdb6;
+  --uncommon: #38d6c4;
+  --rare: #6aa8ff;
+  --epic: #d58bff;
+  --legendary: #ffb13d;
+  --unique: #ff4f7b;
+
+  /* type */
+  --font-ui: 'Barlow', 'Segoe UI', system-ui, sans-serif;
+  --font-tight: 'Barlow Condensed', 'Barlow', 'Arial Narrow', sans-serif;
+  --font-sign: 'Bungee', 'Barlow Condensed', Impact, sans-serif;
+  --font-screen: 'VT323', 'Consolas', monospace;
+  --text-scale: 1;             /* the text size setting */
+  --t-xs: 0.8125rem;
+  --t-sm: 0.9rem;
+  --t-md: 1rem;
+  --t-lg: 1.1875rem;
+  --t-xl: 1.5rem;
+  --t-2xl: 2.125rem;
+
+  /* space and shape */
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s5: 1.5rem;
+  --s6: 2rem;
+  --s7: 3rem;
+  --corner: 3px;
+  --lift: 0 1.1rem 2.6rem rgba(0, 0, 0, 0.55);
+  --engrave: 0 1px 2px rgba(3, 4, 10, 0.9), 0 0 10px rgba(3, 4, 10, 0.55); /* keeps loose HUD text readable over any world */
+
+  /* motion */
+  --quick: 110ms;
+  --calm: 220ms;
+  --ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+
+  /* layers inside #ui */
+  --z-hud: 10;
+  --z-screen: 20;
+  --z-panel: 30;
+  --z-banner: 40;
+  --z-dialog: 50;
+  --z-fade: 60;
+  --z-toast: 70;
+  --z-debug: 80;
+}
+
+/* Text grows a little with the window, so it reads the same on a small laptop and on a large monitor. */
+html { font-size: calc(var(--text-scale) * clamp(15px, 9.6px + 0.76vh, 22px)); }
+
+@font-face { font-family: 'Barlow'; font-weight: 400; font-display: swap; src: url('/vendor/@fontsource/barlow/files/barlow-latin-ext-400-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113; }
+@font-face { font-family: 'Barlow'; font-weight: 400; font-display: swap; src: url('/vendor/@fontsource/barlow/files/barlow-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: 'Barlow'; font-weight: 500; font-display: swap; src: url('/vendor/@fontsource/barlow/files/barlow-latin-ext-500-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113; }
+@font-face { font-family: 'Barlow'; font-weight: 500; font-display: swap; src: url('/vendor/@fontsource/barlow/files/barlow-latin-500-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: 'Barlow'; font-weight: 600; font-display: swap; src: url('/vendor/@fontsource/barlow/files/barlow-latin-ext-600-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113; }
+@font-face { font-family: 'Barlow'; font-weight: 600; font-display: swap; src: url('/vendor/@fontsource/barlow/files/barlow-latin-600-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: 'Barlow'; font-weight: 700; font-display: swap; src: url('/vendor/@fontsource/barlow/files/barlow-latin-ext-700-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113; }
+@font-face { font-family: 'Barlow'; font-weight: 700; font-display: swap; src: url('/vendor/@fontsource/barlow/files/barlow-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 500; font-display: swap; src: url('/vendor/@fontsource/barlow-condensed/files/barlow-condensed-latin-ext-500-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 500; font-display: swap; src: url('/vendor/@fontsource/barlow-condensed/files/barlow-condensed-latin-500-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-display: swap; src: url('/vendor/@fontsource/barlow-condensed/files/barlow-condensed-latin-ext-600-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-display: swap; src: url('/vendor/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url('/vendor/@fontsource/barlow-condensed/files/barlow-condensed-latin-ext-700-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113; }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url('/vendor/@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: 'Bungee'; font-weight: 400; font-display: swap; src: url('/vendor/@fontsource/bungee/files/bungee-latin-ext-400-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113; }
+@font-face { font-family: 'Bungee'; font-weight: 400; font-display: swap; src: url('/vendor/@fontsource/bungee/files/bungee-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: 'VT323'; font-weight: 400; font-display: swap; src: url('/vendor/@fontsource/vt323/files/vt323-latin-ext-400-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113; }
+@font-face { font-family: 'VT323'; font-weight: 400; font-display: swap; src: url('/vendor/@fontsource/vt323/files/vt323-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
