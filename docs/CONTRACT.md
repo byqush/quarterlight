@@ -1,0 +1,139 @@
+# The contract
+
+Read `types/kernel.d.ts` (the API) and this file before writing code. Read `docs/BIBLE.md` before writing anything a player sees or hears.
+
+## Shape of the platform
+
+- **Node 24, plain ES modules, no build step, no TypeScript, no native packages.** Server dependency: `ws`. Browser dependencies, served from
+  `node_modules` under `/vendor/`: `three`, `lucide-static` (icons), `@fontsource/*` (fonts). Adding a package needs the director.
+- `shared/` runs on both sides: no DOM, no Node APIs. `server/kernel` and `client/kernel` are the kernel. Everything else is a module in `modules/<id>/`.
+- The server owns the truth: blocks, props, entities, coins, items, scores, who may do what. A browser may only *ask*. Player movement is reported by
+  the browser and checked for plausibility.
+- One process, one SQLite file in `data/`. Rooms tick 20 times a second on the main thread, so no handler or tick may take more than a few milliseconds.
+- Every asset is made by code. No downloads, no remote requests from the page (the page has a strict content security policy), no analytics.
+
+## Rules for every agent
+
+1. **Write only inside the paths you own.** Never edit another squad's files or a frozen kernel file. If you need a kernel change, write the request in
+   `docs/requests/<your id>.md` and work around it. Many agents work in this same folder at the same time.
+2. **Never run git, npm install, or anything that touches other processes.** Stop only processes you started. Never use a port below 9100: they belong to the platform itself and to other programs.
+3. **Test for real** with the tools below, using your own port and data folder. Look at your screenshots. Do not report something as working that you have not seen working.
+4. Validate every message in its schema on the server. Assume the client lies. Never trust a price, a score, a position or an id from the browser.
+   Secrets (answers of the Hunt) live under `modules/<id>/server/`, which is never served.
+5. Clean up: everything registered for a world, room or panel must be released when it ends (use the returned `Off`, `engine.dispose`).
+6. No allocation in per-frame code where avoidable: reuse vectors, avoid closures and array methods in hot loops.
+7. Escape user text: build DOM with `ui.h` and text nodes, never `innerHTML` with data.
+8. Code style: 2 spaces, single quotes, semicolons, small named functions, short comments that say *why*. Match `shared/protocol.js`. Files under 700 lines.
+9. A module ends with a short `README.md`: what it does, services it provides, events it emits, keys it binds, how to test it.
+10. No placeholder features, no "coming soon", no fake data. If a part cannot be finished, leave it out and say so in your report.
+
+## Tools
+
+```
+node tools/serve.mjs --port 9101 --only core,race       private server with its own temporary data folder; prints READY <url>; stops with the process
+node tools/check.mjs race                                loads the module on both sides, in Node and in a real hidden browser; reports errors
+node tools/shot.mjs --only core,race --world overglass --out .tmp/x.png [--do script.mjs] [--at x,y,z,yaw,pitch] [--size 1600x900] [--wait ms]
+node --test modules/race/test/                           unit and protocol tests (node:test)
+node tools/bench.mjs                                     frame time, server tick, bandwidth with bots
+```
+
+- `tools/testkit.mjs` for tests: `const s = await server({ only: ['core', 'race'] }); const ann = await s.client({ name: 'Ann' }); await ann.enter('overglass');
+  await ann.request('race.join', {...}); await ann.next('race.start'); await s.stop();` The client runs in Node, no browser needed. `s.kernel` is the live kernel.
+- `tools/play.mjs` for browser tests: `await play({ only: ['core', 'race'], world: 'overglass' }, async ({ page, app, shot, key, wait }) => { ... })`. `app(fn, arg)` runs in the page
+  with `window.app` as first argument. At most three browsers run at once on this machine; the tool queues you, so keep runs short.
+- Put temporary files in `.tmp/` (ignored by git), never in the source folders.
+
+## Budgets on the target laptop (integrated graphics, 1600x900, quality 2)
+
+| | Budget |
+| --- | --- |
+| Whole frame | 16.6 ms, 95th percentile under 22 ms |
+| Draw calls / triangles in view | 450 / 900,000 |
+| One prop / one avatar | 1,500 triangles, 1 to 3 materials / 2,500 triangles, 1 or 2 draw calls |
+| JavaScript per frame, all modules | 5 ms; one module 0.5 ms |
+| Server tick, room with 30 players | 4 ms |
+| Traffic to one client | 60 kB/s in a busy room |
+| Real-time lights | the sun only. Light comes from blocks and props through the block light |
+
+## Wire messages of the kernel
+
+JSON frames `{ t, d, r? }`, replies `{ r, d }` or `{ r, e }`. Binary frames: `shared/protocol.js`. Module messages are named `<moduleId>.<verb>`.
+
+**HTTP** `GET /api/boot` gives `{ server: { name, version, protocol }, me, modules: [{ id, title, shared, client }] }`. `POST /api/guest { name }`,
+`/api/signup { name, password }`, `/api/login { name, password }`, `/api/claim { password }` (guest becomes account), `/api/logout`. All answer `{ me }` and set the session cookie
+(HttpOnly, SameSite=Strict). Errors: status 4xx with `{ error: 'readable sentence' }`. The first account that signs up on a server is its admin.
+Static: `/` page, `/client/`, `/shared/`, `/modules/<id>/client|shared/`, `/vendor/<package>/`. Nothing under `server/` is ever served.
+
+**Socket** `/ws` (session cookie, same origin only).
+
+| Client to server | Payload | Answer |
+| --- | --- | --- |
+| `clock` | `{ c }` | `{ c, s }` server ms, for `net.now()` |
+| `travel` | `{ world, instance?, at? }` world = id or slug | `{}` then `world.enter` |
+| binary PSTATE | own body, 20 per second | |
+| binary EDITS | block edits with an operation id | EDITS to everyone, or `edit.reject` |
+| binary ESTATE | transform of an entity this client owns | |
+| `prop.place` / `prop.update` / `prop.remove` / `prop.use` | `{ type, x, y, z, yaw, scale, data }` / `{ id, patch }` / `{ ids }` / `{ id, payload }` | `{ prop }` / `{ prop }` / `{}` / handler result |
+| `me.update` | `{ avatar?, color?, bio?, initials?, name? }` | `{ me }` |
+| `world.settings` | `{ id, patch: { name?, blurb?, env?, rules?, visibility?, tags?, spawn? } }` | `{ world }` |
+| `respawn` | `{}` | `{}` |
+
+| Server to client | Payload |
+| --- | --- |
+| `hello` | `{ now, me, coins, items }` |
+| `world.enter` | `{ room, world, role, you: { netId, x, y, z, yaw, warp }, players: [P], props: [prop], ents: [E], state: {}, chunks: count }` |
+| binary CHUNK | nearest to the spawn first; empty chunks are not sent |
+| `world.ready` | `{}` all chunks near the spawn have been sent |
+| `player.join` / `player.leave` / `player.update` | `{ player: P }` / `{ id, reason }` / `{ id, patch }` |
+| binary SNAP | 20 per second: bodies of other players and moving entities that changed |
+| `prop.add` / `prop.update` / `prop.remove` | `{ prop }` / `{ id, patch }` / `{ ids }` |
+| `ent.add` / `ent.state` / `ent.owner` / `ent.remove` | `{ ent: E }` / `{ id, patch }` / `{ id, owner }` / `{ id }` |
+| `state` | `{ key, value }` (value null = deleted) |
+| `edit.reject` | `{ op, reason }`, followed by EDITS with the true cells |
+| `you.warp` / `you.impulse` | `{ x, y, z, yaw, reason, warp }` / `{ x, y, z }` |
+| `world.update` | `{ patch }` |
+| `me` / `wallet` / `items` | `{ patch }` / `{ balance, amount, reason }` / `{ items: [Stack] }` |
+| `notice` | `{ text, kind }` shown as a toast |
+| `kicked` | `{ reason }` |
+
+P = `{ id, netId, name, color, initials, role, avatar, equipped, extra, x, y, z, yaw, pitch, mode, flags }`. E = `{ id, netId, type, owner, state, x, y, z, qx, qy, qz, qw }`.
+After `world.enter` the client ignores SNAP data older than its `room`. After `you.warp` the server ignores PSTATE frames whose `warp` is older.
+
+## Numbers and names that must not collide
+
+| | |
+| --- | --- |
+| Block numbers | core library 1-699 (World Engine), 700-749 build, 750-799 logic, 800-849 hub, 850-899 hunt, 900-949 race and arena, 950-999 club, 1000-1023 free |
+| Binary operations | 32-39 build, 40-47 race, 48-55 arena, 56-63 arcade, 64-71 social voice, 72-79 club, 80-87 folk |
+| Room state keys, store scopes, tables, CSS classes | start with the module id |
+
+**Keys.** W A S D and arrows move, Space jump and hold to glide, Shift sprint, Ctrl crouch, F fly (where allowed), V camera, E use, R rotate or reload, Q quick ability, G emotes, B build,
+M map and worlds, I bag, O people, J journal, K wardrobe, L world settings, H home, P photo, Tab scoreboard, Enter chat, 1-9 slots, Esc menu, F1 help, F3 performance, F8 hide the interface.
+A key means one thing at a time: use `when` in `input.action`.
+
+## Squads and folders
+
+| Lead | Squad | Owns |
+| --- | --- | --- |
+| L01 | World Engine | `shared/voxel.js`, `shared/blocks.js`, `client/kernel/voxels*`, `modules/terrain` |
+| L02 | Rendering and Atmosphere | `client/kernel/engine*`, `client/kernel/fx*`, `modules/atmos` |
+| L03 | Movement and Camera | `shared/physics.js`, `client/kernel/player*`, `camera.js`, `input.js`, `physics.js`, `modules/motion` |
+| L04 | Avatars and Wardrobe | `modules/avatars` |
+| L05 | Build Tools | `modules/build` |
+| L06 | No-code Logic | `modules/logic` |
+| L07 | Worlds and Discovery | `modules/worlds` |
+| L08 | Realtime and Rooms | `server/kernel/net.js`, `room*.js`, `ents.js`, `props.js`, `worlds.js`, `generator*.js`, `client/kernel/net.js`, `players.js`, `ents.js`, `props.js`, `travel.js`, `interact.js` |
+| L09 | Accounts and Safety | `server/kernel/users.js`, `http.js`, `modules/accounts` |
+| L10 | Social and Rows | `modules/social` |
+| L11 | Economy and Items | `server/kernel/wallet.js`, `inventory.js`, `modules/economy` |
+| L12 | Overglass, the hub city | `modules/hub` |
+| L13 | The Hunt | `modules/hunt` |
+| L14 | Racing and Vehicles | `modules/race` |
+| L15 | The Breakers, arenas | `modules/arena` |
+| L16 | The Tuppenny, arcade | `modules/arcade` |
+| L17 | Audio, Music and The Float | `client/kernel/audio*`, `modules/club` |
+| L18 | Interface and Onboarding | `client/index.html`, `client/style`, `client/kernel/ui*`, `modules/shell` |
+| L19 | Townsfolk and Living World | `modules/folk` |
+| L20 | Quality and Operations | `tools`, `tests`, `modules/ops`, `START.bat`, `README.md`, `docs/GUIDE.md` |
+
+`modules/core` (basic props, starter templates) belongs to L12 after the foundation. Workers are numbered under their lead: W05.1 to W05.5 belong to L05.

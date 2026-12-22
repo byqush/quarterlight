@@ -1,0 +1,298 @@
+// THE KERNEL API. This file is the contract between the kernel and every module.
+// The code is plain JavaScript; these declarations only describe it. If code and this file disagree, that is a bug: report it.
+// Units: metres, seconds (dt), milliseconds (times and ms arguments), radians. Y is up. Yaw 0 looks towards -Z, positive yaw turns left
+// (three.js rotation.y). Positions of bodies are the FEET. World cells run from 0 to size*32 on each axis.
+
+export type Off = () => void;                       // call it to undo a registration
+export type XYZ = [number, number, number];
+export type Cell = number;                          // shared/cells.js
+
+// ═════════ MODULE FILES ═════════
+// modules/<id>/module.json          { "id": "race", "title": "Racing", "squad": "L14", "requires": ["core"] }
+// modules/<id>/shared/index.js      export default function (reg: Registries) {}          runs on both sides, first
+// modules/<id>/server/worlds.js     export default function (reg: Registries) {}          world templates, server only, also loaded in the generator thread
+// modules/<id>/server/index.js      export default { setup(k) {}, start(k) {}, stop(k) {} }   all optional, may be async
+// modules/<id>/client/index.js      export default { setup(app) {}, start(app) {} }
+// setup: register things. start: everything of every module is registered, services exist. Order follows "requires".
+// A module that throws while loading is switched off and reported; the platform keeps running. Never import another module's files:
+// talk through services (provide/use), events (bus) and registries.
+
+export interface Registries {
+  blocks: Registry<BlockDef>; props: Registry<PropDef>; items: Registry<ItemDef>; templates: Registry<TemplateDef>;
+  emotes: Registry<any>; sounds: Registry<any>; tracks: Registry<any>;
+  kind(name: string): Registry<any>;                // your own kinds, for example reg.kind('gadgets')
+}
+export interface Registry<T> { add(def: T): T; addAll(defs: T[]): T[]; get(id: string): T | null; has(id: string): boolean; all(): T[]; where(fn: (d: T) => boolean): T[]; each(fn: (d: T) => void): Off; }
+
+export interface BlockDef {
+  id: string; num: number;                          // num 1..1023 is saved in worlds: never change or reuse one. Ranges in docs/CONTRACT.md
+  title: string; category: string; tags?: string[];
+  color: string; color2?: string;                   // base colour, pattern colour
+  pattern?: string; scale?: number;                 // procedural surface pattern, see shared/blocks.js for the list
+  rough?: number; metal?: number;                   // 0..1
+  glow?: number;                                    // 0..3 how strongly the surface itself shines
+  light?: [number, number, number];                 // 0..15 per channel, coloured light it throws on its surroundings
+  opacity?: number;                                 // below 1 it is drawn in the translucent pass
+  solid?: boolean; liquid?: boolean; climb?: boolean; bounce?: number; slip?: number; hurt?: number; push?: XYZ;
+  sound?: 'stone' | 'wood' | 'metal' | 'glass' | 'soft' | 'grass' | 'sand' | 'snow' | 'water' | 'neon';
+  anim?: 'pulse' | 'flicker' | 'scroll' | 'flow';
+  hidden?: boolean;                                 // usable by templates, not shown in the build palette
+}
+export interface PropDef {
+  id: string; title: string; category: string; tags?: string[];
+  size: XYZ;                                        // bounding size, for placing and culling
+  colliders?: 'box' | 'none' | { c: XYZ; h: XYZ }[]; // boxes relative to the prop origin (centre of its base): centre and half size
+  light?: { rgb: [number, number, number]; at?: XYZ };  // joins the coloured block light, 0..15 per channel
+  still?: boolean;                                  // true: never animates, is drawn instanced and costs almost nothing
+  use?: string;                                     // label of the E prompt, for example 'Sit'. Omit when it cannot be used
+  range?: number;                                   // use distance, default 3
+  data?: Record<string, any>; schema?: any;         // default data and its schema (shared/schema.js) for placing and editing
+  fields?: { key: string; label: string; type: 'text' | 'number' | 'color' | 'choice' | 'toggle' | 'world'; options?: any[]; min?: number; max?: number }[]; // edit form
+  cost?: number; hidden?: boolean;
+}
+export interface ItemDef {
+  id: string; title: string; blurb?: string; kind: 'wearable' | 'tool' | 'gear' | 'artifact' | 'material' | 'ticket' | 'keepsake' | 'vehicle' | 'pet' | 'blueprint';
+  rarity: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'unique'; slot?: string; stack?: number; price?: number; tradable?: boolean;
+  icon?: string; color?: string; data?: Record<string, any>;
+}
+export interface TemplateDef {                      // registered in server/worlds.js only
+  id: string; title: string; blurb: string; version: number;   // raise version to rebuild a system world
+  size: XYZ;                                        // in chunks of 32 m, at most [16, 6, 16]
+  env?: Partial<Env>; rules?: Partial<Rules>;
+  system?: { slug: string; name: string; visibility?: 'public' | 'unlisted' | 'private' };   // the kernel creates exactly one such world at boot, owned by nobody
+  hidden?: boolean;                                 // not offered in the create-world wizard
+  generate(w: WorldBuilder): void;                  // runs in a worker thread: pure, synchronous, deterministic (use w.rng, w.noise)
+}
+export interface WorldBuilder {
+  size: XYZ; seed: number; name: string; rng: any; noise: any;                 // size in cells; shared/rng.js
+  block(id: string, shape?: number | string, rot?: number, flip?: boolean): Cell;
+  get(x: number, y: number, z: number): Cell; set(x: number, y: number, z: number, c: Cell): void;
+  box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: Cell): void;      // inclusive
+  hollow(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, wall: Cell, inside?: Cell): void;
+  sphere(x: number, y: number, z: number, r: number, c: Cell, opts?: { hollow?: number; half?: boolean }): void;
+  cylinder(x: number, y: number, z: number, r: number, h: number, c: Cell, opts?: { hollow?: number; axis?: 'x' | 'y' | 'z' }): void;
+  line(a: XYZ, b: XYZ, r: number, c: Cell): void;
+  text(s: string, x: number, y: number, z: number, c: Cell, opts?: { dir?: 0 | 1 | 2 | 3; scale?: number; depth?: number }): { width: number; height: number };
+  terrain(height: (x: number, z: number) => number, layers: { top: Cell; under: Cell; base: Cell; depth?: number; water?: { level: number; cell: Cell } }): void;
+  top(x: number, z: number): number;                // y of the first free cell above the highest solid one
+  prop(type: string, x: number, y: number, z: number, opts?: { yaw?: number; scale?: number; data?: any }): void;
+  spawn(x: number, y: number, z: number, yaw?: number): void;
+  mark(name: string, x: number, y: number, z: number, data?: any): void;        // named points, later readable as world.marks[name]
+}
+export type Env = typeof import('../shared/constants.js').DEFAULT_ENV;
+export type Rules = typeof import('../shared/constants.js').DEFAULT_RULES;
+
+export interface Prop { id: string; type: string; x: number; y: number; z: number; yaw: number; scale: number; data: any; by: string | null; }
+export interface World {
+  id: string; slug: string; name: string; blurb: string; ownerId: string | null; ownerName: string; template: string; seed: number;
+  size: XYZ; env: Env; rules: Rules; spawn: [number, number, number, number]; marks: Record<string, { x: number; y: number; z: number; data?: any }[]>;
+  visibility: 'private' | 'unlisted' | 'public'; system: boolean; tags: string[]; created: number; updated: number; visits: number;
+  glow: number;                                     // 0..1 how brightly its marquee burns: recent visits, decays over days
+}
+export interface User { id: string; name: string; role: 'guest' | 'user' | 'mod' | 'admin'; guest: boolean; created: number; seen: number; avatar: any; color: string; bio: string; initials: string; }
+export interface Bus { on(evt: string, fn: (p: any) => any, opts?: { order?: number }): Off; once(evt: string, fn: (p: any) => any): Off; next(evt: string, timeoutMs?: number): Promise<any>; emit(evt: string, p?: any): number; }
+export interface Log { info(...a: any[]): void; warn(...a: any[]): void; error(...a: any[]): void; debug(...a: any[]): void; }
+
+// ═════════ SERVER ═════════
+export interface Kernel {
+  id: string; log: Log; bus: Bus; reg: Registries;  // id and log belong to the module that received this object
+  config: { port: number; host: string; dataDir: string; dev: boolean; [k: string]: any };
+  now(): number;                                    // server time in ms, the shared clock
+  fail(message: string): never;                     // throws an error whose message is shown to the user
+  uid(prefix?: string): string;                     // short unique id
+  provide(name: string, api: any): void; use(name: string): any; tryUse(name: string): any | null;
+  every(ms: number, fn: () => void): Off; after(ms: number, fn: () => void): Off;
+  metrics: { count(name: string, n?: number): void; gauge(name: string, v: number): void; time<T>(name: string, fn: () => T): T; };
+
+  db: {
+    raw: any;                                       // node:sqlite DatabaseSync
+    migrate(steps: string[]): void;                 // SQL steps of THIS module, each runs once, in order. Prefix tables with your module id
+    get(sql: string, ...args: any[]): any; all(sql: string, ...args: any[]): any[]; run(sql: string, ...args: any[]): any;   // prepared and cached
+    tx<T>(fn: () => T): T;                          // synchronous transaction, nested calls join the outer one
+  };
+  store: {                                          // simple saved JSON values, private to the module. scope: 'global' | 'user:<id>' | 'world:<id>'
+    get(scope: string, key: string, fallback?: any): any; set(scope: string, key: string, value: any): void; del(scope: string, key: string): void; all(scope: string): Record<string, any>;
+    claim(scope: string, key: string, value: any): boolean;   // atomic: true only for the first caller ever
+  };
+  net: {
+    // The ONLY way for a client message to reach code. Return a value to answer client request(). Validate everything in schema.
+    on(type: string, opts: { schema?: any; role?: 'guest' | 'user' | 'mod' | 'admin'; rate?: [count: number, seconds: number]; room?: boolean }, fn: (ctx: Ctx, data: any) => any): void;
+    use(fn: (ctx: Ctx, type: string, data: any) => void): Off;   // runs before every handler; throw to refuse
+    toUser(userId: string, type: string, data?: any): boolean; toUsers(ids: Iterable<string>, type: string, data?: any): void; toAll(type: string, data?: any): void;
+    binary(op: number, opts: { rate?: [number, number]; room?: boolean }, fn: (ctx: Ctx, bytes: Uint8Array) => void): void;   // op 32..255
+  };
+  http: { route(method: 'GET' | 'POST' | 'DELETE', path: string, opts: { role?: string; schema?: any; rate?: [number, number] }, fn: (c: { user: User | null; params: any; query: any; body: any; req: any; res: any }) => any): void; };
+  users: {
+    get(id: string): User | null; byName(name: string): User | null; update(id: string, patch: Partial<User>): User; isOnline(id: string): boolean; online(): User[];
+    card(id: string): { id: string; name: string; color: string; avatar: any; initials: string; role: string; online: boolean; worldId: string | null } | null;   // safe to send to anyone
+    kick(id: string, reason: string): void;
+  };
+  rooms: {
+    all(): Room[]; get(key: string): Room | null; byWorld(worldId: string): Room[]; ofUser(userId: string): Room | null; playerOf(userId: string): RoomPlayer | null;
+    open(worldId: string, opts?: { instance?: string; members?: string[]; keep?: boolean }): Promise<Room>;   // instance 'main' by default; members makes it private
+    send(userId: string, worldId: string, opts?: { instance?: string; at?: [number, number, number, number?]; mark?: string }): Promise<void>;   // moves a player
+  };
+  worlds: {
+    get(id: string): World | null; bySlug(slug: string): World | null;
+    list(opts?: { owner?: string; visibility?: string; system?: boolean; search?: string; tag?: string; sort?: 'glow' | 'new' | 'visits' | 'name'; limit?: number; offset?: number; for?: User | null }): World[];
+    create(opts: { name: string; template: string; ownerId: string | null; blurb?: string; seed?: number; size?: XYZ; env?: Partial<Env>; rules?: Partial<Rules>; visibility?: string; tags?: string[] }): Promise<World>;
+    update(id: string, patch: Partial<World>): World; remove(id: string): void;
+    role(userId: string, worldId: string): 'owner' | 'editor' | 'visitor' | 'banned'; setRole(worldId: string, userId: string, role: string): void; members(worldId: string): { userId: string; role: string }[];
+    can(user: User, world: World, action: 'visit' | 'build' | 'settings' | 'manage'): boolean;
+    guard(fn: (q: { user: User; world: World; action: string; detail?: any }) => boolean | void): Off;   // return false to forbid
+    snapshot(worldId: string, label: string): string; snapshots(worldId: string): { id: string; label: string; created: number }[]; restore(worldId: string, snapshotId: string): Promise<void>;
+  };
+  ents: { define(type: string, opts: { maxSpeed?: number; onOwnerMove?(ent: Ent, next: any): boolean | void; onRemove?(ent: Ent): void }): void; };
+  props: { handle(type: string, h: { place?(room: Room, prop: Prop, p: RoomPlayer | null): boolean | void; use?(room: Room, prop: Prop, p: RoomPlayer, payload: any): any; open?(room: Room, prop: Prop): void; remove?(room: Room, prop: Prop): void; tick?(room: Room, prop: Prop, dt: number): void }): void; };
+  wallet: {                                         // whole coins only. key makes a call idempotent: the same key pays once, ever
+    balance(userId: string): number; grant(userId: string, amount: number, reason: string, key?: string): number; spend(userId: string, amount: number, reason: string, key?: string): boolean;
+    transfer(from: string, to: string, amount: number, reason: string, key?: string): boolean; history(userId: string, limit?: number): any[];
+  };
+  inventory: {
+    list(userId: string): Stack[]; count(userId: string, itemId: string): number; get(stackId: string): Stack | null;
+    add(userId: string, itemId: string, qty?: number, opts?: { meta?: any; key?: string }): Stack | null; remove(userId: string, itemId: string, qty?: number): boolean;
+    move(stackId: string, toUserId: string, qty?: number): boolean; setMeta(stackId: string, meta: any): void;
+    equip(userId: string, stackId: string): void; unequip(userId: string, slot: string): void; equipped(userId: string): Record<string, { item: string; stack: string; meta: any }>;
+  };
+  scores: {
+    define(board: string, opts: { title: string; order: 'high' | 'low'; format?: 'number' | 'time' | 'coins' }): void;
+    submit(board: string, userId: string, score: number, meta?: any): { best: boolean; rank: number };   // keeps each player's best
+    top(board: string, limit?: number): { rank: number; userId: string; name: string; initials: string; score: number; at: number; meta: any }[]; rank(board: string, userId: string): number; boards(): any[];
+  };
+}
+export interface Stack { id: string; item: string; qty: number; meta: any; equipped: string | null; userId: string; }
+export interface Ctx { user: User; sessionId: string; ip: string; room: Room | null; player: RoomPlayer | null; send(type: string, data?: any): void; }
+
+export interface Room {
+  key: string; world: World; instance: string; voxels: Voxels; colliders: Colliders; players: Map<string, RoomPlayer>;   // by user id
+  data: Record<string, any>;                        // scratch space, use data.<moduleId>
+  onTick(fn: (dt: number, now: number) => void): Off; every(ms: number, fn: () => void): Off; after(ms: number, fn: () => void): Off;   // all end with the room
+  send(type: string, data?: any, opts?: { except?: string; near?: [number, number, number, number] }): void;
+  edit(cells: number[], opts?: { by?: string | null; save?: boolean }): number;   // flat [x,y,z,cell,...]; tells everyone; save defaults to true for player worlds
+  ents: { spawn(e: { type: string; x: number; y: number; z: number; yaw?: number; state?: any; owner?: string | null; ttl?: number }): Ent; get(id: string): Ent | null; all(type?: string): Ent[]; };
+  props: { add(p: Partial<Prop> & { type: string; x: number; y: number; z: number }, opts?: { save?: boolean }): Prop; update(id: string, patch: any): Prop | null; remove(id: string): boolean; get(id: string): Prop | null; all(type?: string): Prop[]; };
+  state: { get(key: string, fallback?: any): any; set(key: string, value: any): void; del(key: string): void; all(): Record<string, any>; };   // shared with every client of the room, keys '<moduleId>.<name>', forgotten when the room closes
+  setEnv(patch: Partial<Env>, opts?: { save?: boolean }): void; setRules(patch: Partial<Rules>, opts?: { save?: boolean }): void;
+  close(): void;
+}
+export interface RoomPlayer {
+  id: string; netId: number; user: User; name: string; room: Room; x: number; y: number; z: number; yaw: number; pitch: number; vx: number; vy: number; vz: number; mode: string; flags: number;
+  data: Record<string, any>;
+  teleport(x: number, y: number, z: number, yaw?: number, reason?: string): void; impulse(x: number, y: number, z: number): void; respawn(reason?: string): void;
+  send(type: string, data?: any): void; at(msAgo: number): { x: number; y: number; z: number; yaw: number };   // where it was, up to 1 s back
+  allowSpeed(metresPerSecond: number, ms: number): void;   // tell the movement check that something throws this player around
+  extra(patch: Record<string, any>): void;          // small public fields everybody's client sees in players.get(id).extra
+}
+export interface Ent {
+  id: string; netId: number; type: string; room: Room; owner: string | null; state: any; data: Record<string, any>;
+  x: number; y: number; z: number; qx: number; qy: number; qz: number; qw: number; vx: number; vy: number; vz: number;
+  move(p: { x?: number; y?: number; z?: number; yaw?: number; q?: [number, number, number, number]; vx?: number; vy?: number; vz?: number }): void;
+  set(patch: any): void; setOwner(userId: string | null): void; remove(): void;
+}
+// Server bus events: 'user:online' {user}, 'user:offline' {user}, 'user:update' {user, patch}, 'user:signup' {user}, 'user:claim' {user}, 'room:open' {room}, 'room:close' {room},
+// 'room:join' {room, player}, 'room:leave' {room, player, reason}, 'player:respawn' {room, player, reason}, 'edit' {room, userId, cells, count}, 'prop:place' {room, prop, player},
+// 'prop:use' {room, prop, player, payload}, 'prop:remove' {room, prop, player}, 'world:create' {world}, 'world:update' {world, patch}, 'world:remove' {world}, 'wallet:change' {userId, amount, balance, reason},
+// 'item:add' {userId, stack, qty}, 'score' {board, userId, score, best, rank}, 'server:stop' {}. Modules add their own as '<moduleId>:<event>' and list them in their README.md.
+
+// ═════════ SHARED WORLD MATHS ═════════
+export interface Voxels {                            // shared/voxel.js, class VoxelWorld, same class on both sides
+  size: XYZ; chunks: XYZ;                            // in cells, in chunks
+  get(x: number, y: number, z: number): Cell;        // 0 outside the world
+  set(x: number, y: number, z: number, c: Cell): Cell; solid(x: number, y: number, z: number): boolean;
+  top(x: number, z: number, from?: number): number;
+  raycast(o: XYZ, d: XYZ, max: number, opts?: { liquids?: boolean }): { x: number; y: number; z: number; nx: number; ny: number; nz: number; cell: Cell; t: number } | null;   // respects shapes
+}
+export interface Colliders {                         // shared/physics.js: everything solid that is not a voxel
+  set(id: string, boxes: { c: XYZ; h: XYZ; yaw?: number }[], tag?: any): void; remove(id: string): void;
+  mover(id: string, box: { h: XYZ }, pose: (t: number) => { x: number; y: number; z: number; yaw?: number }, tag?: any): void;   // platforms: pose is a pure function of server time in ms and carries players
+  zone(id: string, box: { c: XYZ; h: XYZ }, props: { gravity?: number; drag?: number; push?: XYZ; mode?: string }): void;         // changes physics inside the box
+}
+
+// ═════════ CLIENT ═════════
+export interface App {
+  id: string; log: Log; bus: Bus; reg: Registries; url(path: string): string;   // url('x.json') -> /modules/<id>/client/x.json
+  provide(name: string, api: any): void; use(name: string): any; tryUse(name: string): any | null;
+  store: { get(key: string, fallback?: any): any; set(key: string, value: any): void; on(key: string, fn: (value: any, old: any) => void, now?: boolean): Off; };   // 'me', 'coins', 'items', 'world', 'online', 'mode' ('title'|'play'|'build'|...)
+  settings: { define(key: string, d: { label: string; group: string; type: 'toggle' | 'range' | 'choice'; default: any; min?: number; max?: number; step?: number; options?: { value: any; label: string }[]; help?: string }): void; get(key: string): any; set(key: string, v: any): void; on(key: string, fn: (v: any) => void, now?: boolean): Off; };
+  http: { get(path: string): Promise<any>; post(path: string, body?: any): Promise<any>; del(path: string): Promise<any>; };   // rejects with a readable Error
+  net: { send(type: string, data?: any): void; request(type: string, data?: any): Promise<any>; on(type: string, fn: (data: any) => void): Off; binary(op: number, fn: (bytes: DataView) => void): Off; sendBinary(buf: ArrayBuffer): void; now(): number; ping: number; online: boolean; };   // now() = server clock
+
+  engine: {
+    THREE: any; scene: any; camera: any; renderer: any; canvas: HTMLCanvasElement; time: number;
+    onUpdate(fn: (dt: number, t: number) => void, order?: number): Off;            // ORDER in shared/constants.js
+    onFixed(fn: (dt: number, tick: number) => void, order?: number): Off;          // exactly 60 per second
+    uniforms: Record<string, { value: any }>;                                      // uTime, uSunDir, uSunColor, uSkyLight, uGroundLight, uFogColor, uFogDensity, uFogHeight, uWind, uWet, uNight: shared by every material
+    material(opts: { color?: any; map?: any; rough?: number; metal?: number; glow?: any; glowPower?: number; opacity?: number; vertexColors?: boolean; side?: any; rim?: number }): any;   // lit like the voxels; use it for all props and characters
+    lit(object: any, opts?: { every?: number }): void;                              // keeps the object tinted by the coloured block light where it stands
+    pass(def: { id: string; order: number; enabled?: () => boolean; render(ctx: any): void }): Off;   // post-processing
+    env: { get(): Env; set(patch: Partial<Env>, opts?: { fade?: number }): void; override(id: string, patch: Partial<Env>, opts?: { priority?: number; fade?: number }): Off; };   // override: temporary, restores itself
+    quality: { level: 0 | 1 | 2 | 3; get(key: string): any; set(level: number | 'auto'): void; on(fn: (level: number) => void): Off; };
+    stats(): { fps: number; frameMs: number; p95: number; calls: number; triangles: number; geometries: number; textures: number };
+    preview(opts: { width: number; height: number; build(scene: any, camera: any): ((dt: number) => void) | void; canvas?: HTMLCanvasElement }): { canvas: HTMLCanvasElement; stop(): void };   // small extra 3D views inside panels
+    dispose(object: any): void;
+  };
+  fx: { burst(name: string, at: XYZ, opts?: { color?: any; count?: number; dir?: XYZ; scale?: number }): void; define(name: string, spec: any): void; beam(a: XYZ, b: XYZ, opts?: { color?: any; ms?: number; width?: number }): void; label(text: string, at: XYZ, opts?: { color?: any; ms?: number; rise?: number; size?: number }): void; };
+  voxels: {
+    world: Voxels | null; ready: boolean; get(x: number, y: number, z: number): Cell; light(x: number, y: number, z: number): [number, number, number, number];   // rgb block light and sky light, 0..1
+    edit(cells: number[]): number;                                                 // predicts at once, sends to the server, rolls back when refused; returns the operation id
+    onEdit(fn: (e: { cells: ArrayLike<number>; by: number; mine: boolean; opId: number }) => void): Off;
+    emitter(id: string, at: XYZ | null, rgb?: [number, number, number]): void;      // extra light source; null removes it
+    ghost(id: string, cells: number[] | null, opts?: { color?: any; ok?: boolean }): void;   // translucent preview
+    icon(num: number, shape?: number): string;                                     // image URL of a block for palettes
+  };
+  physics: {
+    colliders: Colliders;
+    ray(o: XYZ, d: XYZ, max: number, opts?: { props?: boolean; players?: boolean; ents?: boolean; liquids?: boolean }): { t: number; point: XYZ; normal: XYZ; kind: 'block' | 'prop' | 'player' | 'ent' | 'mover'; block?: XYZ; cell?: Cell; prop?: Prop; player?: any; ent?: any } | null;
+  };
+  player: {
+    x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; pitch: number; mode: string; flags: number; grounded: boolean; alive: boolean;
+    eye(): XYZ; look(): XYZ; teleport(x: number, y: number, z: number, yaw?: number): void; impulse(x: number, y: number, z: number): void;
+    mode_(id: string, handler: { enter?(p: any, data: any): void; step(p: any, input: any, dt: number): void; exit?(p: any): void }): void;   // register a movement mode listed in MODES
+    setMode(id: string, data?: any): void; hold(id: string, on: boolean): void;     // hold: freeze movement while a reason exists
+    control(owner: string, c: { step(dt: number, input: any): void; exit?(): void }): Off;   // take over completely (vehicles); the returned function gives control back
+    can(what: 'fly' | 'build' | 'glide'): boolean; tune(id: string, mult: { speed?: number; jump?: number; gravity?: number } | null): void;
+    avatar: AvatarHandle | null;
+  };
+  camera: { mode: string; set(mode: 'first' | 'third'): void; push(id: string, c: { update(cam: any, dt: number): void }, opts?: { blend?: number; priority?: number }): Off; shake(amount: number, ms?: number): void; path(points: { at: XYZ; look: XYZ; t: number }[], opts?: { skippable?: boolean }): Promise<void>; fov(add: number, ms?: number): void; };
+  input: {
+    action(id: string, d: { label: string; group: string; keys: string[]; pad?: string; when?: () => boolean; allowInUi?: boolean }, h: { down?(e: any): void; up?(e: any): void }): Off;
+    held(id: string): boolean; glyph(id: string): string; move: { x: number; z: number }; locked: boolean; lock(): void; unlock(): void;
+    capture(owner: string, h: { key?(e: KeyboardEvent): void; mouse?(e: any): void; wheel?(e: any): void }): Off;   // everything goes to the owner, Escape always releases
+  };
+  players: { get(userId: string): PlayerView | null; byNet(netId: number): PlayerView | null; all(): PlayerView[]; near(at: XYZ, r: number): PlayerView[]; };   // everyone in the room, yourself included (me: true)
+  avatars: { create(recipe: any, opts?: { name?: string; scale?: number }): AvatarHandle; provider(p: { create(recipe: any, opts: any): AvatarHandle }): void; random(seed?: number): any; };
+  ents: { type(type: string, h: { create(ent: EntView): any; update?(ent: EntView, dt: number): void; state?(ent: EntView, patch: any): void; dispose?(ent: EntView): void; use?: { label: string | ((e: EntView) => string); range?: number; run(ent: EntView): void } }): void; get(id: string): EntView | null; all(type?: string): EntView[]; drive(id: string, t: { x: number; y: number; z: number; q: [number, number, number, number]; vx: number; vy: number; vz: number }): void; };
+  props: {
+    model(type: string, h: { build(kit: PropKit, data: any, prop: Prop | null): any; update?(view: any, prop: Prop, dt: number, t: number): void; data?(view: any, prop: Prop): void; use?(prop: Prop): any; dispose?(view: any, prop: Prop): void }): void;
+    get(id: string): Prop | null; all(type?: string): Prop[]; view(id: string): any; place(p: { type: string; x: number; y: number; z: number; yaw?: number; scale?: number; data?: any }): Promise<Prop>;
+    update(id: string, patch: any): Promise<Prop>; remove(ids: string[]): Promise<void>; use(id: string, payload?: any): Promise<any>; ghost(type: string, at: any | null): void; icon(type: string): string;
+  };
+  interact: { add(t: { id: string; at: XYZ | (() => XYZ | null); range?: number; label: string | (() => string); action?: string; enabled?: () => boolean; run(): void; priority?: number }): Off; };   // one shared E prompt for the whole platform
+  travel: { to(worldId: string, opts?: { instance?: string; at?: XYZ }): Promise<void>; home(): Promise<void>; busy: boolean; transition(t: { leave(info: any): Promise<void>; arrive(info: any): Promise<void> }): void; };   // hub slug is 'overglass'
+  ui: Ui; audio: Audio;
+}
+export interface PlayerView { id: string; netId: number; me: boolean; name: string; color: string; initials: string; role: string; x: number; y: number; z: number; yaw: number; pitch: number; vx: number; vy: number; vz: number; mode: string; flags: number; equipped: any; extra: any; avatar: AvatarHandle; distance: number; }
+export interface EntView { id: string; netId: number; type: string; owner: string | null; mine: boolean; state: any; object: any; x: number; y: number; z: number; q: [number, number, number, number]; vx: number; vy: number; vz: number; data: any; }
+export interface AvatarHandle { object: any; height: number; motion(m: { mode: string; speed: number; vy: number; flags: number; yaw: number; pitch: number }): void; update(dt: number): void; play(emote: string, opts?: { loop?: boolean; startedAt?: number }): void; stop(): void; anchor(name: 'head' | 'handR' | 'handL' | 'back' | 'chest'): any; hold(object: any | null, hand?: 'R' | 'L'): void; recipe(r: any): void; visible(on: boolean): void; dispose(): void; }
+export interface PropKit { THREE: any; mat(opts: any): any; box(w: number, h: number, d: number, mat: any, at?: XYZ, opts?: { bevel?: number }): any; cyl(rTop: number, rBottom: number, h: number, mat: any, at?: XYZ, seg?: number): any; ball(r: number, mat: any, at?: XYZ): any; tube(points: XYZ[], r: number, mat: any): any; lathe(profile: [number, number][], mat: any): any; sign(text: string, opts?: { color?: string; back?: string; size?: number; font?: 'bungee' | 'barlow' | 'vt323'; glow?: number }): any; group(...children: any[]): any; }
+
+export interface Ui {
+  root: HTMLElement; h(tag: string, attrs?: any, ...children: any[]): HTMLElement;   // h('button.primary', { onclick }, 'Go')
+  icon(name: string, size?: number): HTMLElement;                                    // Lucide icon names
+  panel(d: { id: string; title: string; icon?: string; size?: 'sm' | 'md' | 'lg' | 'full'; side?: 'center' | 'left' | 'right'; key?: string; menu?: { label: string; order: number; group?: string }; when?: () => boolean; mount(el: HTMLElement, data?: any): (() => void) | void }): { open(data?: any): void; close(): void; toggle(): void; isOpen: boolean };
+  hud(d: { id: string; slot: 'top-left' | 'top' | 'top-right' | 'left' | 'right' | 'bottom-left' | 'bottom' | 'bottom-right' | 'center'; order?: number; modes?: string[]; mount(el: HTMLElement): (() => void) | void }): { show(on: boolean): void; remove(): void };
+  toast(text: string, opts?: { kind?: 'info' | 'good' | 'warn' | 'bad' | 'coin'; icon?: string; ms?: number }): void;
+  banner(title: string, opts?: { sub?: string; tone?: 'bulb' | 'ember' | 'rose' | 'teal' | 'ash'; ms?: number }): void;
+  dialog(d: { title: string; body?: string | HTMLElement; fields?: { key: string; label: string; type: 'text' | 'textarea' | 'number' | 'choice' | 'toggle' | 'color'; value?: any; options?: any[]; max?: number }[]; actions?: { id: string; label: string; primary?: boolean; danger?: boolean }[] }): Promise<{ action: string; values: any } | null>;
+  confirm(text: string, opts?: { yes?: string; no?: string; danger?: boolean }): Promise<boolean>;
+  fade(to: 0 | 1, ms?: number, color?: string): Promise<void>;
+  playerMenu(e: { id: string; label: string | ((p: any) => string); icon?: string; order?: number; when?(p: any): boolean; run(p: any): void }): Off;   // actions on another player
+  busy(on: boolean, text?: string): void; anyOpen(): boolean; closeAll(): void; screen(id: string, mount: ((el: HTMLElement) => (() => void) | void) | null): void;   // full-screen takeovers
+}
+export interface Audio {
+  ctx: AudioContext | null; ready: boolean; play(id: string, opts?: { at?: XYZ; volume?: number; rate?: number }): void; loop(id: string, opts?: { at?: XYZ; volume?: number }): { stop(ms?: number): void; set(o: { at?: XYZ; volume?: number; rate?: number }): void };
+  define(id: string, d: { bus?: 'sfx' | 'ui' | 'ambience' | 'music'; volume?: number; make(ctx: AudioContext, out: AudioNode, at: number, opts: any): { stop(at: number): void } | void }): void;
+  music: { play(track: string, opts?: { fade?: number; startedAt?: number }): void; stop(fade?: number): void; beat(): { bpm: number; beat: number; phase: number; bar: number } }; volume(bus: string, v?: number): number;
+}
+// Client bus events: 'world:leave' {}, 'world:enter' {world, role, first} (after the ground under you exists), 'world:update' {patch}, 'state' {key, value}, 'player:join' {player}, 'player:leave' {player}, 'player:update' {player, patch},
+// 'edit' (see voxels.onEdit), 'prop:add' {prop}, 'prop:update' {prop, patch}, 'prop:remove' {prop}, 'respawn' {reason}, 'mode' {mode, old}, 'net:lost' {}, 'net:back' {}, 'panel:open' {id}, 'panel:close' {id}, 'quality' {level}, 'emote' {userId, emote}.

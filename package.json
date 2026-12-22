@@ -1,0 +1,28 @@
+{
+  "name": "quarterlight",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Quarterlight: a locally hosted universe of worlds made by whoever walks up to it.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/main.js",
+    "test": "node --disable-warning=ExperimentalWarning tools/test.mjs",
+    "check": "node --disable-warning=ExperimentalWarning tools/check.mjs --all",
+    "bench": "node --disable-warning=ExperimentalWarning tools/bench.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "5.3.1",
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/bungee": "5.3.1",
+    "@fontsource/vt323": "5.3.1",
+    "lucide-static": "1.96.0",
+    "three": "0.188.0",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}
