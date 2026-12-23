@@ -1,5 +1,12 @@
 # The contract
 
+> **23 December: the run was interrupted and continues now.** Packages W18.5, W04.2, W04.3, W04.5, W09.2, W09.4, W09.5, W11.1 to W11.5, W06.1 and W06.2 were half done when
+> it stopped. If you own one of them, the files you find on your paths are **your own earlier work**, not a colleague's: read them first, keep what is good, repair what
+> broke off in the middle, finish the brief, and test everything again, because nothing of it was reported as working. All other packages of W04, W09, W10 and W18 are done.
+>
+> Work in few, well-prepared steps. Put several checks into one browser run and look at **one contact sheet or a few pictures**, not at dozens: every picture you open is sent
+> again with each of your later steps, and many agents share one line.
+
 Read `types/kernel.d.ts` (the API) and this file before writing code. Read `docs/BIBLE.md` before writing anything a player sees or hears.
 
 ## Shape of the platform
