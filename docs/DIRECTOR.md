@@ -41,3 +41,11 @@ the director looks at it and saves a version in git.
 - Two things the director saw in the pictures: bright worlds (snow, dunes at noon) are washed out and flat; a figure between camera and player fills a third of the picture. Both went to L02 and L03.
 - Still open: up to 892 draw calls in one city view (budget 450) although the frame takes only 10 ms. Chunks go to L01, props and shadows to L12 and L02.
 - Not tried by anybody: a real gamepad, a real phone, voice between two microphones, sound by ear.
+
+## Wave 2 and the judges (started 2026-12-23)
+
+- Wave 2: script `.tmp/wave.js`, arguments `.tmp/wave2-args.json`.
+- Six judges who built nothing (newcomer, builder, two friends, art director, interface critic, one who breaks things) and an editor who checks and sorts their findings: script `.tmp/judges.js`,
+  playing a frozen copy of commit `cf67849` in `.tmp/frozen/w1`. The wave-1 squads repair what they find while wave 2 is still building.
+- New tool `tools/drive.mjs`: an open session for step by step play with real input. It replaced "write a script, run everything from the start, look at ten pictures" and cut the weight of pictures to a tenth.
+- Seen by the director while playing: the camera stands exactly behind the head and hides whoever one talks to (L03); one GL warning at the title (L02).
