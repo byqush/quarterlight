@@ -322,3 +322,33 @@ describe('browser', () => {
     }), /logged errors[\s\S]*a loose cable/);
   });
 });
+
+describe('playing from the command line', () => {
+  const id = `t${process.pid}`, drive = (...args) => tool('tools/drive.mjs', id, ...args);
+  after(() => tool('tools/drive.mjs', 'close', id));
+  test('a session stays open, obeys real keys and tells what happened', async () => {
+    const opened = await tool('tools/drive.mjs', 'open', id, '--only', 'core', '--as', 'Ann', '--world', 'overglass', '--size', '960x540');
+    assert.equal(opened.code, 0, opened.text);
+    const first = await drive('js [app.player.x, app.player.z]', 'key w 700', 'js [app.player.x, app.player.z]', 'turn 90', 'read');
+    assert.equal(first.code, 0, first.text);
+    const [a, b] = [...first.text.matchAll(/^ {2}(\[[-\d.,e]+\])$/gm)].map(m => JSON.parse(m[1]));
+    assert.ok(Math.hypot(b[0] - a[0], b[1] - a[1]) > 1, `the key moved nobody: ${first.text}`);
+    assert.match(first.text, /^now: .+, walk/m);
+    const second = await drive('join Bob', 'Bob: walk Ann', 'shot together', 'sheet', 'press "no such button"', 'shot never');
+    assert.equal(second.code, 1);
+    assert.match(second.text, /reached player Ann/);
+    assert.match(second.text, /STOPPED: nothing on the screen says "no such button"/);
+    assert.doesNotMatch(second.text, /> shot never/);
+    const sheet = /(\.tmp\/drive\/\S+-sheet\.jpg)/.exec(second.text)[1];
+    assert.ok(fs.statSync(path.join(ROOT, sheet)).size > 5000);
+  });
+  test('it survives a killed server and leaves nothing behind', async () => {
+    const back = await drive('server kill', 'wait 500', 'server start', 'wait 6000', 'js app.net.online');
+    assert.match(back.text, /the server runs again/);
+    assert.match(back.text, /^ {2}true$/m, back.text);
+    const file = path.join(TMP, 'drive', `${id}.json`), { pid } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.equal((await tool('tools/drive.mjs', 'close', id)).code, 0);
+    await until(() => !alive(pid), 15000, 'the end of the session');
+    assert.equal(fs.existsSync(file), false);
+  });
+});

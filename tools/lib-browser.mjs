@@ -12,21 +12,28 @@ const FLAGS = [
 ];
 const UNCAPPED = ['--disable-frame-rate-limit', '--disable-gpu-vsync'];
 
-/** Waits for a free place, then starts Edge, or Chrome when there is no Edge. uncapped: draw as fast as possible, for measuring. */
-export async function openBrowser({ uncapped = false } = {}) {
-  const release = await lockOneOf('browser', MAX_BROWSERS, {
-    onWait: () => console.error(`${MAX_BROWSERS} browsers are already running on this machine, waiting for a free place ...`),
-  });
+/** One of the places for a browser that is drawing right now. Returns the function that gives it back. */
+export const takeTurn = () => lockOneOf('browser', MAX_BROWSERS, {
+  onWait: () => console.error(`${MAX_BROWSERS} browsers are already running on this machine, waiting for a free place ...`),
+});
+
+/** Starts Edge, or Chrome when there is no Edge, without waiting for a place: whoever calls this takes a turn while it draws. */
+export async function launch({ uncapped = false } = {}) {
   const args = uncapped ? [...FLAGS, ...UNCAPPED] : FLAGS, problems = [];
   for (const channel of ['msedge', 'chrome']) {
-    try {
-      const browser = await chromium.launch({ channel, headless: true, args });
-      browser.on('disconnected', release);
-      return browser;
-    } catch (err) { problems.push(`${channel}: ${err.message.split('\n')[0]}`); }
+    try { return await chromium.launch({ channel, headless: true, args }); } catch (err) { problems.push(`${channel}: ${err.message.split('\n')[0]}`); }
   }
-  release();
   throw new Error(`Neither Edge nor Chrome could be started.\n${problems.join('\n')}`);
+}
+
+/** Waits for a free place, then starts a browser that keeps it until it is closed. uncapped: draw as fast as possible, for measuring. */
+export async function openBrowser(opts) {
+  const release = await takeTurn();
+  try {
+    const browser = await launch(opts);
+    browser.on('disconnected', release);
+    return browser;
+  } catch (err) { release(); throw err; }
 }
 
 export function pageUrl(base, { name = 'Ann', world, at, quality = 2, hud = true, still = true, mute = true, params = {} }) {

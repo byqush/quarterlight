@@ -1,7 +1,7 @@
 # The contract
 
 > Work in few, well-prepared steps. Put several checks into one browser run and look at **one contact sheet or a few pictures**, not at dozens: every picture you open is sent
-> again with each of your later steps, and many agents share one line.
+> again with each of your later steps, and many agents share one line. Save pictures as `.jpg`: an eighth of the bytes of a `.png`.
 
 Read `types/kernel.d.ts` (the API) and this file before writing code. Read `docs/BIBLE.md` before writing anything a player sees or hears.
 
@@ -36,6 +36,8 @@ Read `types/kernel.d.ts` (the API) and this file before writing code. Read `docs
 node tools/serve.mjs --port 9101 --only core,race       private server with its own temporary data folder; prints READY <url>; stops with the process
 node tools/check.mjs race                                loads the module on both sides, in Node and in a real hidden browser; reports errors
 node tools/shot.mjs --only core,race --world overglass --out .tmp/x.png [--do script.mjs] [--at x,y,z,yaw,pitch] [--size 1600x900] [--wait ms]
+node tools/drive.mjs open w14-1 --as Ann                  play like a person, step by step: the session stays open between two calls
+node tools/drive.mjs w14-1 "walk core:telescope" "key e" "wait 800" shot read     real keys and mouse; tells what appeared, what sounded, what went wrong
 node --test "modules/race/test/*.test.js"             unit and protocol tests (node:test; always a quoted file pattern, a bare folder fails)
 node tools/bench.mjs                                     frame time, server tick, bandwidth with bots
 ```
@@ -45,6 +47,9 @@ node tools/bench.mjs                                     frame time, server tick
   await ann.request('race.join', {...}); await ann.next('race.start'); await s.stop();` The client runs in Node, no browser needed. `s.kernel` is the live kernel.
 - `tools/play.mjs` for browser tests: `await play({ only: ['core', 'race'], world: 'overglass' }, async ({ page, app, shot, key, wait, second }) => { ... })`. `second('Bob')` brings another player. `app(fn, arg)` runs in the page
   with `window.app` as first argument. At most three browsers run at once on this machine; the tool queues you, so keep runs short.
+- `tools/drive.mjs` is the way to explore and to judge the result: `press "<words on a button>"`, `key`, `type`, `click`, `turn`, `face`, `walk <x z or a name>`, `around`, `read` (the screen as text,
+  with places, covered and tiny controls), `shot`, `strip`, `sheet` (all pictures since the last sheet on one page: open only that), `fps`, `join Bob` and then `"Bob: key e"`, `server kill` and `server start`,
+  `line 5000` (network gone), `--touch --size 844x390` for a phone, `--pad` for a gamepad. Without commands it lists them all. Use play.mjs for tests that stay in the project. Name the session after yourself and close it at the end.
 - Put temporary files in `.tmp/` (ignored by git), never in the source folders.
 
 ## Budgets on the target laptop (integrated graphics, 1600x900, quality 2)

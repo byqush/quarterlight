@@ -1,0 +1,396 @@
+// Play the platform from the command line, step by step, like a person at the keyboard: the session stays open between two commands.
+//
+//   node tools/drive.mjs open me                                  a fresh private server and a hidden browser that shows the title screen
+//   node tools/drive.mjs open me --as Ann --world overglass       skip the title and arrive at once
+//   node tools/drive.mjs me "press PRESS START" "wait 1500" shot  do things in order, then read what happened
+//   node tools/drive.mjs me                                       what can be done
+//   node tools/drive.mjs close me
+//
+// Only real keys, real mouse movements and real clicks reach the game. After every call the tool says what appeared on the screen, which
+// sounds started, what went wrong and where you stand. Between two calls the page draws nothing, so an open session costs the machine next to nothing.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { TMP, help, main, rel, sleep } from './lib-args.mjs';
+import { launch, takeTurn } from './lib-browser.mjs';
+import { startServer } from './lib-server.mjs';
+import { eyes } from './lib-drive-page.mjs';
+
+const SPEC = {
+  as: ['text', null, 'skip the title screen and arrive under this name'],
+  world: ['text', null, 'arrive in this world (its address, for example overglass); needs --as'],
+  only: ['list', null, 'load only these modules (default: all)'],
+  size: ['size', [1600, 900], 'size of the window'],
+  quality: ['number', 2, 'graphics quality 0 to 3'],
+  touch: ['flag', false, 'a phone: touch instead of a mouse (use --size 844x390)'],
+  pad: ['flag', false, 'a gamepad is plugged in'],
+  calm: ['flag', false, 'the system asks for reduced motion'],
+  join: ['text', null, 'use the server of another open session instead of an own one'],
+  data: ['text', null, 'keep the data in this folder (default: a fresh one, removed at the end)'],
+  keep: ['number', 12, 'minutes without a command after which the session closes itself'],
+  daemon: ['flag', false, 'internal'],
+};
+const USAGE = 'node tools/drive.mjs open <session> [options]   |   node tools/drive.mjs <session> "command" ...   |   node tools/drive.mjs close <session>';
+const DIR = path.join(TMP, 'drive');
+const fileOf = id => path.join(DIR, `${id}.json`);
+const RAD = Math.PI / 180, PER_PIXEL = 0.0022;                       // the constant of client/kernel/input.js
+const NAMES = { esc: 'Escape', escape: 'Escape', enter: 'Enter', return: 'Enter', space: 'Space', shift: 'Shift', ctrl: 'Control', control: 'Control', alt: 'Alt', tab: 'Tab', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', backspace: 'Backspace', delete: 'Delete', home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown' };
+const keyOf = k => NAMES[k.toLowerCase()] ?? (/^f\d+$/i.test(k) ? k.toUpperCase() : k);
+const words = line => [...line.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map(m => m[1] ?? m[2] ?? m[3]);
+const num = (v, fallback) => { if (v === undefined) return fallback; const n = Number(v); if (!Number.isFinite(n)) throw new Error(`"${v}" is not a number`); return n; };
+const pct = (list, q) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(q * list.length))] ?? 0;
+const side = deg => Math.abs(deg) < 8 ? 'ahead' : Math.abs(deg) > 172 ? 'behind' : `${Math.abs(deg)}° ${deg > 0 ? 'right' : 'left'}`;
+
+// ── the hands of one player ─────────────────────────────────────────────
+const where = p => p.page.evaluate(() => window.__drive.where());
+
+async function moveBy(p, dx, dy) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 40));
+  await p.page.evaluate(() => { window.__drive.ours = true; });
+  p.mouse = [p.mouse[0] + dx, p.mouse[1] + dy];
+  await p.page.mouse.move(...p.mouse, { steps });
+  await p.page.evaluate(() => { window.__drive.ours = false; });
+}
+
+/** Catches the mouse like a person who clicks into the world. */
+async function grab(p) {
+  const w = await where(p);
+  if (w?.locked) return;
+  if (w?.open) throw new Error('something is open on the screen, so the mouse is free: close it first (key Esc) or use "press"');
+  p.mouse = [p.size[0] / 2, p.size[1] / 2];
+  await p.page.mouse.click(...p.mouse);
+  await p.page.waitForFunction(() => !!document.pointerLockElement, null, { timeout: 3000 }).catch(() => { throw new Error('the world did not catch the mouse after a click into it'); });
+}
+
+async function turn(p, right, up = 0) {
+  await grab(p);
+  const sens = await p.page.evaluate(() => window.app.settings.get('camera.sensitivity') ?? 1), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const from = await where(p), yaw = from.yaw - right * RAD, pitch = Math.max(-1.5, Math.min(1.5, from.pitch + up * RAD));
+  let w = from;
+  for (let i = 0; i < 4; i++) {
+    const a = i ? wrap(w.yaw - yaw) : right * RAD, b = w.pitch - pitch;
+    if (Math.abs(a) < 0.012 && Math.abs(b) < 0.012) break;
+    await moveBy(p, a / PER_PIXEL / sens, b / PER_PIXEL / sens);
+    await sleep(60);
+    w = await where(p);
+  }
+  return w;
+}
+
+async function target(p, args) {
+  const n = args.map(Number);
+  if (args.length >= 2 && args.length <= 3 && n.every(Number.isFinite)) return { what: 'the point', at: n.length === 2 ? [n[0], null, n[1]] : n, near: 1 };
+  const text = args.join(' ').toLowerCase(), all = await p.page.evaluate(() => window.__drive.things(500));
+  const t = all.find(t => t.id === args[0]) ?? all.find(t => `${t.what} ${t.name} ${t.text ?? ''}`.toLowerCase().includes(text));
+  if (!t) throw new Error(`there is no "${text}" within 500 m. Try: around 60`);
+  return { what: t.what, at: t.at, near: 1.7 };
+}
+
+async function walk(p, args) {
+  const run = args.at(-1) === 'run' && args.pop(), t = await target(p, args), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  await grab(p);
+  const sens = await p.page.evaluate(() => window.app.settings.get('camera.sensitivity') ?? 1), started = Date.now();
+  let best = Infinity, since = Date.now(), jumps = 0, w = await where(p), far = 0, why = 'after 40 s';
+  if (run) await p.page.keyboard.down('Shift');
+  await p.page.keyboard.down('w');
+  try {
+    while (Date.now() - started < 40000) {
+      const dx = t.at[0] - w.x, dz = t.at[2] - w.z;
+      far = Math.hypot(dx, dz);
+      if (far <= t.near) { why = null; break; }
+      const off = wrap(w.yaw - Math.atan2(-dx, -dz));
+      if (Math.abs(off) > 0.03) await moveBy(p, Math.max(-0.6, Math.min(0.6, off)) / PER_PIXEL / sens, 0);
+      if (far < best - 0.25) { best = far; since = Date.now(); jumps = 0; }
+      else if (Date.now() - since > 900) {
+        if (++jumps > 3) { why = 'something is in the way'; break; }
+        since = Date.now();
+        await p.page.keyboard.press('Space');
+      }
+      await sleep(60);
+      w = await where(p);
+      if (!w || w.open || w.mode === 'travel') { why = w?.mode === 'travel' ? 'the journey to another world began' : 'something opened on the screen'; break; }
+    }
+  } finally { await p.page.keyboard.up('w'); if (run) await p.page.keyboard.up('Shift'); }
+  return why ? `stopped ${far.toFixed(1)} m short of ${t.what}: ${why}` : `reached ${t.what} in ${((Date.now() - started) / 1000).toFixed(1)} s`;
+}
+
+/** A finger: [[x, y], ...] in ms, then it stays for hold ms. */
+async function finger(p, points, ms, hold = 0) {
+  p.cdp ??= await p.context.newCDPSession(p.page);
+  const send = (type, at) => p.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1], id: 1 }] : [] });
+  const [a, b] = [points[0], points.at(-1)], steps = Math.max(1, Math.round(ms / 16));
+  await send('touchStart', a);
+  for (let i = 1; i <= steps; i++) { await sleep(16); await send('touchMove', [a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps]); }
+  await sleep(hold);
+  await send('touchEnd', null);
+}
+
+const picture = async (p, s, name) => {
+  const file = path.join(DIR, s.id, `${String(++s.count).padStart(3, '0')}-${(name ?? 'shot').replace(/[^\w-]+/g, '-')}.jpg`);
+  await p.page.screenshot({ path: file, type: 'jpeg', quality: 82 });
+  s.sheet.push({ file, label: `${p.name}: ${name ?? 'shot'}` });
+  return file;
+};
+
+/** All pictures since the last sheet on one page: one look instead of ten. */
+async function sheet(s, name = 'sheet', cols) {
+  const list = s.sheet.splice(0);
+  if (!list.length) throw new Error('there are no pictures since the last sheet');
+  const n = cols ?? (list.length <= 4 ? Math.min(2, list.length) : 3), wide = n === 1 ? 1600 : n === 2 ? 800 : 620;
+  const context = await s.browser.newContext({ viewport: { width: n * wide, height: 300 } }), page = await context.newPage();
+  try {
+    const box = ({ file, label }) => `<figure><img src="data:image/jpeg;base64,${fs.readFileSync(file).toString('base64')}"><figcaption>${label.replace(/[<&]/g, '')}</figcaption></figure>`;
+    await page.setContent(`<style>body{margin:0;display:grid;grid-template-columns:repeat(${n},1fr);gap:4px;background:#000}figure{margin:0}img{width:100%;display:block}figcaption{font:14px sans-serif;color:#fff;padding:2px 6px}</style>${list.map(box).join('')}`, { waitUntil: 'load' });
+    const file = path.join(DIR, s.id, `${String(++s.count).padStart(3, '0')}-${name.replace(/[^\w-]+/g, '-')}.jpg`);
+    await page.screenshot({ path: file, type: 'jpeg', quality: 84, fullPage: true });
+    return `${rel(file)}  (${list.map(l => l.label).join(' | ')})`;
+  } finally { await context.close(); }
+}
+
+// ── the commands ────────────────────────────────────────────────────────
+const COMMANDS = {
+  shot: ['shot [name]', 'saves a picture and says where', async (p, [name], s) => rel(await picture(p, s, name))],
+  strip: ['strip <count> <ms>', 'several pictures in a row, for things that move', async (p, [n, ms], s) => { for (let i = 0; i < num(n, 4); i++) { await picture(p, s, `strip-${i + 1}`); await sleep(num(ms, 250)); } return 'use "sheet" to see them'; }],
+  sheet: ['sheet [name] [columns]', 'one page with all pictures taken since the last sheet: open this instead of the single ones', (p, [name, cols], s) => sheet(s, name, cols && num(cols))],
+  read: ['read [lines]', 'the screen as text: words, buttons with their place, fields, what is covered', async (p, [n]) => { const all = await p.page.evaluate(() => window.__drive.read()), max = num(n, 80); return [...all.slice(0, max), ...(all.length > max ? [`... and ${all.length - max} more lines (read 300)`] : [])]; }],
+  key: ['key <key> [ms]', 'presses a key, or several like Shift+w, and holds them', async (p, [k, ms]) => { const list = k.length > 1 ? k.split('+').map(keyOf) : [keyOf(k)]; for (const x of list) await p.page.keyboard.down(x); await sleep(num(ms, 70)); for (const x of list.reverse()) await p.page.keyboard.up(x); await sleep(40); }],
+  hold: ['hold <key>', 'keeps a key down until "release"', async (p, [k]) => { await p.page.keyboard.down(keyOf(k)); }],
+  release: ['release <key>', '', async (p, [k]) => { await p.page.keyboard.up(keyOf(k)); }],
+  type: ['type "<text>"', 'types into the field that has the focus', async (p, args) => { await p.page.keyboard.type(args.join(' '), { delay: 25 }); }],
+  press: ['press "<words on a button>"', 'clicks the control a person would click, or taps it on a phone', async (p, args) => {
+    const text = args.join(' '), f = await p.page.evaluate(t => window.__drive.find(t), text);
+    if (f.missing) throw new Error(`nothing on the screen says "${text}". There is: ${f.near.join(' / ') || 'no control at all'}`);
+    if (p.touch) await p.page.touchscreen.tap(f.x, f.y); else { p.mouse = [f.x, f.y]; await p.page.mouse.move(f.x, f.y); await sleep(60); await p.page.mouse.click(f.x, f.y, { delay: 50 }); }
+    await sleep(120);
+    return `${f.kind} "${f.label}" at ${f.x},${f.y}${f.scrolled ? ', after scrolling to it' : ''}${f.disabled ? ', IT IS DISABLED' : ''}${f.by ? `, BUT ${f.by} LIES OVER IT and got the click` : ''}`;
+  }],
+  click: ['click [x y] [left|right|middle] [ms]', 'without a place: where the crosshair or the mouse is', async (p, args) => {
+    const xy = args.length >= 2 && Number.isFinite(+args[0]) && Number.isFinite(+args[1]) ? [+args.shift(), +args.shift()] : null, button = /^(left|right|middle)$/.test(args[0] ?? '') ? args.shift() : 'left';
+    if (xy) { p.mouse = xy; await p.page.mouse.move(...xy); await sleep(40); }
+    await p.page.mouse.down({ button }); await sleep(num(args[0], 60)); await p.page.mouse.up({ button }); await sleep(60);
+  }],
+  drag: ['drag <x1> <y1> <x2> <y2> [ms]', 'with the left button, for sliders and lists', async (p, a) => { const [x1, y1, x2, y2] = a.slice(0, 4).map(v => num(v)); await p.page.mouse.move(x1, y1); await p.page.mouse.down(); await p.page.mouse.move(x2, y2, { steps: Math.max(4, Math.round(num(a[4], 300) / 16)) }); await p.page.mouse.up(); p.mouse = [x2, y2]; }],
+  wheel: ['wheel <notches>', 'positive is down', async (p, [n]) => { const k = num(n, 1); for (let i = 0; i < Math.abs(k); i++) { await p.page.mouse.wheel(0, Math.sign(k) * 100); await sleep(90); } }],
+  turn: ['turn <degrees right> [degrees up]', 'turns the head with the mouse; the first time it clicks into the world', async (p, [r, u]) => { const w = await turn(p, num(r), num(u, 0)); return `now looking ${Math.round(w.pitch / RAD)}° up`; }],
+  face: ['face <x y z | name>', 'looks at a point, a player or a thing', async (p, args) => {
+    const t = await target(p, args), b = await p.page.evaluate(at => window.__drive.bearing(at), [t.at[0], t.at[1] ?? 0, t.at[2]]), w = await where(p);
+    await turn(p, b.right, t.at[1] === null ? 0 : Math.atan2(b.up + (args.length > 2 && Number.isFinite(+args[0]) ? -1.6 : -0.6), b.far) / RAD - w.pitch / RAD);
+    return `${t.what}, ${b.far.toFixed(1)} m away`;
+  }],
+  walk: ['walk <x z | name> [run]', 'walks there with real keys, jumps over a step, says when something is in the way', (p, args) => walk(p, args)],
+  around: ['around [metres]', 'what stands near you: players, things to use, machines', async (p, [r]) => {
+    const list = await p.page.evaluate(m => window.__drive.things(m), num(r, 25)), rows = new Map();
+    for (const t of list) { const row = rows.get(t.what) ?? { n: 0, t }; row.n++; rows.set(t.what, row); }
+    return rows.size ? [...rows.values()].slice(0, 40).map(({ n, t }) => `${t.far.toFixed(0).padStart(4)} m ${side(t.right).padEnd(11)} ${t.what}${t.text ? ` "${String(t.text).slice(0, 40)}"` : ''}${n > 1 ? ` and ${n - 1} more` : ''}  at ${t.at.map(v => v.toFixed(1)).join(' ')}`) : 'nothing';
+  }],
+  wait: ['wait <ms>', '', (p, [ms]) => sleep(Math.min(num(ms, 500), 60000))],
+  until: ['until "<words>" [ms]', 'waits until the screen says this', async (p, args) => {
+    const ms = args.length > 1 && Number.isFinite(+args.at(-1)) ? +args.pop() : 15000, text = args.join(' ').toLowerCase(), t0 = Date.now();
+    for (;;) {
+      if ((await p.page.evaluate(() => window.__drive.read())).join('\n').toLowerCase().includes(text)) return `after ${Date.now() - t0} ms`;
+      if (Date.now() - t0 > ms) throw new Error(`"${text}" did not appear within ${ms} ms`);
+      await sleep(100);
+    }
+  }],
+  fps: ['fps [ms]', 'measures how smooth it runs right now', async (p, [ms]) => { const list = await p.page.evaluate(m => window.__drive.frames(m), num(ms, 2000)), st = await p.page.evaluate(() => { const s = window.app.engine.stats(); return { calls: s.calls, triangles: s.triangles, cpu: s.cpuMs, gpu: s.gpuMs }; }); return `${list.length} frames, median ${pct(list, 0.5).toFixed(1)} ms, 95th percentile ${pct(list, 0.95).toFixed(1)}, worst ${Math.max(...list).toFixed(0)}; ${st.calls} draw calls, ${st.triangles} triangles, processor ${st.cpu?.toFixed?.(1)} ms, graphics ${st.gpu?.toFixed?.(1)} ms`; }],
+  tap: ['tap <x> <y> [ms]', 'a finger on a phone (--touch)', (p, [x, y, ms]) => finger(p, [[num(x), num(y)]], 16, num(ms, 60))],
+  swipe: ['swipe <x1> <y1> <x2> <y2> [ms] [hold ms]', 'a finger that moves and may stay, for the stick and for looking around', (p, a) => finger(p, [[num(a[0]), num(a[1])], [num(a[2]), num(a[3])]], num(a[4], 200), num(a[5], 0))],
+  pad: ['pad <button 0-16> [ms]  |  pad left|right <x> <y> [ms]', 'a gamepad (--pad): 0 is A, 1 B, 2 X, 3 Y, 12 to 15 the cross; sticks from -1 to 1', async (p, a) => {
+    const set = (kind, i, v) => p.page.evaluate(([kind, i, v]) => { const g = window.__drive.pad; if (!g) throw new Error('open the session with --pad'); if (kind === 'axis') g.axes[i] = v; else g.buttons[i] = { pressed: v > 0, touched: v > 0, value: v }; g.timestamp = performance.now(); }, [kind, i, v]);
+    if (a[0] === 'left' || a[0] === 'right') { const o = a[0] === 'left' ? 0 : 2; await set('axis', o, num(a[1])); await set('axis', o + 1, num(a[2])); await sleep(num(a[3], 500)); await set('axis', o, 0); await set('axis', o + 1, 0); } else { await set('button', num(a[0]), 1); await sleep(num(a[1], 90)); await set('button', num(a[0]), 0); }
+    await sleep(60);
+  }],
+  size: ['size <width>x<height>', 'changes the window', async (p, [v]) => { const [, w, h] = /^(\d+)x(\d+)$/.exec(v) ?? []; if (!w) throw new Error('size needs something like 1280x720'); p.size = [+w, +h]; await p.page.setViewportSize({ width: +w, height: +h }); await sleep(300); }],
+  join: ['join <name> [world | title]', 'another player comes in, to the city if nothing is said. Then begin a command with "Bob:" to play for them', async (p, [name, world], s) => { const q = await enter(s, name, world === 'title' ? {} : { as: name, world }); return `${name} is here after ${q.loadMs} ms`; }],
+  leave: ['leave', 'this player closes the page', async (p, args, s) => { await p.context.close(); s.players.delete(p.name); }],
+  reload: ['reload', 'the player presses F5', async p => { await p.page.reload({ waitUntil: 'commit' }); await started(p); }],
+  line: ['line <ms>', 'the network of this player is gone for that long', async (p, [ms]) => { await p.context.setOffline(true); await sleep(num(ms, 3000)); await p.context.setOffline(false); }],
+  server: ['server restart | kill | stop | start', 'kill: like a power cut', async (p, [what], s) => {
+    if (!s.server) throw new Error('this session uses the server of another one');
+    const { port } = s.server;
+    if (what === 'kill') { s.server.child.kill('SIGKILL'); await s.server.exited; } else if (what !== 'start') await s.server.stop();
+    if (what === 'stop' || what === 'kill') return 'the server is gone. Bring it back with: server start';
+    s.server = await startServer({ port, only: s.opts.only, data: s.data });
+    return 'the server runs again';
+  }],
+  log: ['log [lines]', 'the last lines of the server', (p, [n], s) => s.server ? s.server.tail(num(n, 20)).split('\n') : 'this session uses the server of another one'],
+  js: ['js <expression>', 'looks something up in the page, for example: js app.store.get(\'coins\'). For looking only', async (p, args, s, raw) => { const v = await p.page.evaluate(`(async () => { const app = window.app; return (${raw}); })()`); return (typeof v === 'string' ? v : JSON.stringify(v) ?? 'undefined').slice(0, 3000); }],
+};
+
+// ── the session, a process of its own ───────────────────────────────────
+async function started(p) {
+  await p.page.waitForFunction(() => window.QL_READY === true || window.app?.store?.get?.('mode') === 'title' || document.getElementById('ql-halt'), null, { timeout: 90000, polling: 100 });
+  const halt = await p.page.evaluate(() => document.getElementById('ql-halt')?.innerText);
+  if (halt) throw new Error(`the page gave up: ${halt}`);
+}
+
+async function enter(s, name, { as, world } = {}) {
+  if (s.players.has(name)) throw new Error(`${name} is here already`);
+  const { opts } = s, [width, height] = opts.size, t0 = Date.now();
+  const context = await s.browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: opts.calm ? 'reduce' : 'no-preference', ...(opts.touch && { hasTouch: true, isMobile: true }) });
+  const page = await context.newPage(), p = { name, context, page, size: [width, height], mouse: [width / 2, height / 2], touch: opts.touch, errors: [] };
+  page.on('pageerror', err => p.errors.push(`uncaught ${err.stack || err.message}`));
+  page.on('crash', () => p.errors.push('the page crashed'));
+  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') p.errors.push(`${m.type()}: ${m.text()}`); });
+  await page.addInitScript(eyes, { pad: opts.pad });
+  const url = new URL('/', s.url), q = url.searchParams;
+  q.set('mute', '1');                                                // never through the speakers of this computer
+  q.set('q', opts.quality);
+  if (as) q.set('auto', as);
+  if (as && world) q.set('world', world);
+  try {
+    await page.goto(url.href, { waitUntil: 'commit', timeout: 30000 });
+    await started(p);
+  } catch (err) {
+    const file = path.join(DIR, s.id, 'failed.jpg');
+    await page.screenshot({ path: file, type: 'jpeg', timeout: 5000 }).catch(() => {});
+    await context.close();
+    throw new Error(`${err.message}\n${p.errors.join('\n')}\nWhat it looked like: ${rel(file)}`);
+  }
+  p.loadMs = Date.now() - t0;
+  s.players.set(name, p);
+  return p;
+}
+
+/** What a person would have noticed since the last command. */
+async function report(p, say, several) {
+  const tag = several ? `${p.name}: ` : '';
+  const got = await p.page.evaluate(() => window.__drive?.take?.()).catch(() => null), w = await where(p).catch(() => null);
+  if (got?.news.length) { say(`${tag}appeared:`); for (const n of got.news.slice(-14)) say(`  ${n}`); }
+  const sounds = Object.entries(got?.sounds ?? {});
+  if (sounds.length) say(`${tag}heard: ${sounds.map(([id, n]) => n > 1 ? `${id} x${n}` : id).join(', ')}`);
+  if (p.errors.length) { say(`${tag}WENT WRONG IN THE PAGE:`); for (const e of [...new Set(p.errors.splice(0))].slice(0, 8)) say(`  ${e.slice(0, 700)}`); }
+  if (!w) return say(`${tag}the game has not started`);
+  const at = w.world && Number.isFinite(w.x) ? `${w.world} at ${w.x.toFixed(1)} ${w.y.toFixed(1)} ${w.z.toFixed(1)}, ${w.move}${w.grounded ? '' : ', in the air'}` : w.mode;
+  say(`${tag}now: ${at}${w.mode && w.mode !== 'play' ? `, mode ${w.mode}` : ''}${w.open ? ', something is open on the screen' : ''}${w.prompt ? `, prompt "${w.prompt}"` : ''}${w.online === false ? ', NOT CONNECTED' : ''}`);
+}
+
+async function run(s, list, say) {
+  const release = await takeTurn(), pages = () => [...s.players.values()].filter(p => !p.page.isClosed());
+  const all = on => Promise.all(pages().map(p => p.page.evaluate(v => window.__drive?.hold(v), on).catch(() => {})));
+  try {
+    await all(false);
+    await sleep(120);
+    for (const line of list) {
+      const named = /^([^\s:]+):\s+(.*)$/s.exec(line), who = named && s.players.has(named[1]) ? named[1] : null, text = who ? named[2] : line;
+      const p = who ? s.players.get(who) : s.players.values().next().value, [word, ...args] = words(text), command = COMMANDS[word];
+      say(`> ${line}`);
+      if (!command) throw new Error(`there is no command "${word}". There are: ${Object.keys(COMMANDS).join(' ')}`);
+      if (!p) throw new Error('nobody is left in this session');
+      const out = await command[2](p, args, s, text.slice(word.length).trim());
+      for (const l of out === undefined ? [] : [out].flat()) say(`  ${l}`);
+    }
+  } catch (err) {
+    say(`  STOPPED: ${err.message.split('\n    at ')[0]}`);
+  } finally {
+    for (const p of pages()) await report(p, say, s.players.size > 1).catch(err => say(`  ${err.message}`));
+    await all(true);
+    release();
+  }
+}
+
+async function daemon(id, opts) {
+  const token = randomBytes(16).toString('hex'), file = fileOf(id), folder = path.join(DIR, id);
+  const note = more => fs.writeFileSync(file, JSON.stringify({ pid: process.pid, token, ...more }));
+  fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+  fs.mkdirSync(folder, { recursive: true });
+  const s = { id, opts, players: new Map(), count: 0, sheet: [], server: null, browser: null, url: null, data: null };
+  let closing = null, queue = Promise.resolve(), idle;
+  const leave = () => closing ??= (async () => {
+    clearTimeout(idle);
+    fs.rmSync(file, { force: true });
+    await s.browser?.close().catch(() => {});
+    await s.server?.stop();
+    if (s.data && !opts.data) fs.rmSync(s.data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    process.exit(0);
+  })();
+  const touch = () => { clearTimeout(idle); idle = setTimeout(leave, opts.keep * 60000); };
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(signal, leave);
+  try {
+    if (opts.join) s.url = JSON.parse(fs.readFileSync(fileOf(opts.join), 'utf8')).url;
+    else {
+      s.data = opts.data ? path.resolve(opts.data) : path.join(TMP, 'data', `drive-${id}-${process.pid}`);     // kept while the session lives, so that the server can be restarted
+      fs.mkdirSync(s.data, { recursive: true });
+      s.server = await startServer({ only: opts.only, data: s.data });
+      s.url = s.server.url;
+    }
+    const release = await takeTurn();
+    let first;
+    try {
+      s.browser = await launch();
+      first = await enter(s, opts.as ?? 'Me', { as: opts.as, world: opts.world });
+      await sleep(900);
+      await first.page.evaluate(() => window.__drive.hold(true));
+    } finally { release(); }
+    const web = http.createServer(async (req, res) => {
+      if (req.headers.authorization !== token) { res.writeHead(403).end(); return; }
+      let body = '';
+      for await (const part of req) body += part;
+      const { list, close } = JSON.parse(body);
+      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+      if (close) { res.end('closed\n'); leave(); return; }
+      clearTimeout(idle);
+      queue = queue.then(() => run(s, list, line => res.write(`${line}\n`))).catch(err => res.write(`${err.stack}\n`)).then(() => { res.end(); touch(); });
+    });
+    web.listen(0, '127.0.0.1', () => { note({ port: web.address().port, url: s.url, loadMs: first.loadMs }); touch(); });
+  } catch (err) {
+    note({ error: err.message });
+    await s.browser?.close().catch(() => {});
+    await s.server?.stop();
+    process.exit(1);
+  }
+}
+
+// ── the command line ────────────────────────────────────────────────────
+const alive = pid => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } };
+const session = id => { try { const s = JSON.parse(fs.readFileSync(fileOf(id), 'utf8')); return alive(s.pid) ? s : null; } catch { return null; } };
+
+const ask = (s, message) => new Promise((done, fail) => {
+  const req = http.request({ host: '127.0.0.1', port: s.port, method: 'POST', headers: { authorization: s.token } }, res => {
+    let text = '';
+    res.setEncoding('utf8');
+    res.on('data', d => { process.stdout.write(d); text += d; });
+    res.on('end', () => done(text));
+    res.on('error', fail);
+  });
+  req.on('error', fail);
+  req.end(JSON.stringify(message));
+});
+
+const list = () => Object.values(COMMANDS).map(([form, text]) => `  ${form.padEnd(46)}${text}`).join('\n');
+
+await main(`${USAGE}\n\nCommands:\n${list()}\n\nOptions of open:`, SPEC, async opts => {
+  const [first, second] = opts._;
+  if (opts.daemon) return daemon(first, opts);
+  if (!first) { console.log(`${help(USAGE, SPEC)}\nCommands:\n${list()}`); return 1; }
+  if (first === 'open') {
+    if (!/^[\w-]{1,30}$/.test(second ?? '')) throw new Error('A session needs a name of letters and digits, for example: node tools/drive.mjs open l07');
+    if (session(second)) throw new Error(`The session ${second} is open already. Use it, or close it first.`);
+    if (opts.join && !session(opts.join)) throw new Error(`There is no open session ${opts.join} to join.`);
+    fs.mkdirSync(DIR, { recursive: true });
+    fs.rmSync(fileOf(second), { force: true });
+    const log = fs.openSync(path.join(DIR, `${second}.log`), 'w');
+    const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', fileURLToPath(import.meta.url), '--daemon', ...process.argv.slice(2).filter(a => a !== 'open')], { detached: true, stdio: ['ignore', log, log], windowsHide: true });
+    let gone = false;
+    child.once('exit', () => { gone = true; });
+    child.unref();
+    for (const end = Date.now() + 180000; Date.now() < end; await sleep(100)) {
+      let s = null;
+      try { s = JSON.parse(fs.readFileSync(fileOf(second), 'utf8')); } catch { /* not written yet */ }
+      if (s?.error) { fs.rmSync(fileOf(second), { force: true }); throw new Error(s.error); }
+      if (s?.port) { console.log(`The session ${second} is open: ${s.url}, on the screen after ${s.loadMs} ms. It closes itself after ${opts.keep} quiet minutes.\nPictures go to ${rel(path.join(DIR, second))}/. Commands: node tools/drive.mjs ${second}`); return 0; }
+      if (gone) throw new Error(`The session ended while opening.\n${fs.readFileSync(path.join(DIR, `${second}.log`), 'utf8').slice(-2000)}`);
+    }
+    throw new Error('The session did not open within three minutes.');
+  }
+  const id = first === 'close' ? second : first, s = session(id);
+  if (!s) throw new Error(`There is no open session "${id}". Open one: node tools/drive.mjs open ${id ?? 'me'}`);
+  if (first === 'close') { await ask(s, { close: true }); for (let i = 0; i < 200 && alive(s.pid); i++) await sleep(100); return 0; }
+  const commands = opts._.slice(1);
+  if (!commands.length) { console.log(list()); return 0; }
+  const text = await ask(s, { list: commands });
+  return /^ {2}STOPPED: /m.test(text) ? 1 : 0;
+});
