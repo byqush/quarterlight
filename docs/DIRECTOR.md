@@ -27,6 +27,7 @@ the director looks at it and saves a version in git.
 - Compressed files for guests on a slow wireless network: L20.
 - The four dark doors in the ring are free for featured worlds: L07 and L12.
 
-## Wave 1 was interrupted (2026-12-23)
+## Wave 1 was interrupted and resumed (2026-12-23)
 
-- Wave 1 was cut off once. 21 of 35 started agents had finished (all 8 plans; W18.1-4, W10.1-5, W04.1, W04.4, W09.1, W09.3). Not finished: W18.5, W04.2, W04.3, W04.5, W09.2, W09.4, W09.5, W11.1-5, W06.*, W05.*, W07.*, all lead integrations. Their half-written files are on disk.
+- Wave 1 was cut off once. 21 agents had finished: all 8 plans, W18.1 to W18.4, W10.1 to W10.5, W04.1, W04.4, W09.1, W09.3. Their work was reused, and 14 half-done packages went on.
+- The settings of wave 2 lie ready in `.tmp/wave2-args.json`.
