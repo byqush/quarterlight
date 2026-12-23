@@ -180,12 +180,18 @@ export function beard(m, style, color) {
   m.tube([-1.45, -0.95, -0.45, 0, 0.45, 0.95, 1.45].map((a, i) => { const e = Math.abs(i - 3), p = onSkull(a, [y[2], 1.378, 1.41, 1.52][e], 0.006); return p; }), [[0.012, 0.01], [0.034, 0.02], [0.046, 0.028], [0.052, 0.034], [0.046, 0.028], [0.034, 0.02], [0.012, 0.01]], { seg: 6, side: [0, 1, 0] });
 }
 
+/** Radii of a ring around the skull, `off` metres above the skin. */
+export const around = (y, off) => skullAt(y).map(v => v + off);
+/** Crown of a soft hat that follows the skull from y up. high: metres added on top. */
+export const crownOf = (m, y, off, high = 0, seg = 14) => m.loft([
+  [y - 0.004, ...around(y, off - 0.012), { ao: 0.5 }], [y, ...around(y, off)], [mix(y, 1.75, 0.55), ...around(mix(y, 1.75, 0.55), off + 0.004)],
+  [1.752 + high * 0.6, ...around(1.735, off + 0.004)], [1.79 + high, ...around(1.765, off)], [1.815 + high, 0, 0],
+], { seg, n: 2.2, cap: 'none' });
+
 export function hat(m, { style, color, color2 }) {
-  if (style === 'none') return;
+  if (style === 'none' || style === 'worn') return;
   m.bone(B.head);
-  const cloth = { rough: 0.9 }, at = (y, off) => skullAt(y).map(v => v + off);
-  /** Crown that follows the skull from y up, with a soft top. */
-  const dome = (y, off, high = 0) => m.loft([[y - 0.004, ...at(y, off - 0.012), { ao: 0.5 }], [y, ...at(y, off)], [mix(y, 1.75, 0.55), ...at(mix(y, 1.75, 0.55), off + 0.004)], [1.752 + high * 0.6, ...at(1.735, off + 0.004)], [1.79 + high, ...at(1.765, off)], [1.815 + high, 0, 0]], { seg: 14, n: 2.2, cap: 'none' });
+  const cloth = { rough: 0.9 }, at = around, dome = (y, off, high) => crownOf(m, y, off, high);
   switch (style) {
     case 'cap':
       m.paint(color, cloth); dome(1.655, 0.024, 0.012);

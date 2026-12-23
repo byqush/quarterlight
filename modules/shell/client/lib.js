@@ -1,0 +1,72 @@
+// Small helpers for all parts of the shell. Frozen while the workers build: ask the lead.
+
+const WALK = ['forward', 'left', 'back', 'right'];
+const STYLE_LIMIT = 4000;          // ms; a slow style sheet must not hold up the whole platform
+
+/** Loads style sheets of this module from client/style/ and waits until they apply, so nothing is ever seen undressed. */
+export function loadStyles(app, names) {
+  return Promise.all(names.map(name => new Promise(done => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = app.url(`style/${name}.css`);
+    link.onload = done;
+    link.onerror = () => { app.log.error(`The style sheet ${name}.css could not be loaded`); done(); };
+    setTimeout(done, STYLE_LIMIT);
+    document.head.append(link);
+  })));
+}
+
+/** Small things this browser remembers for each player, such as hints already seen. Never for anything that matters. */
+export function createMemory(app) {
+  const key = () => `ql.shell.${app.store.get('me')?.id ?? 'nobody'}`;
+  function all() {
+    try { const v = JSON.parse(localStorage.getItem(key()) ?? '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; }
+  }
+  return {
+    get: (name, fallback = null) => { const v = all(); return Object.hasOwn(v, name) ? v[name] : fallback; },
+    set(name, value) {
+      try { localStorage.setItem(key(), JSON.stringify({ ...all(), [name]: value })); } catch { /* a private window forgets, that is its purpose */ }
+    },
+  };
+}
+
+/** 7 -> "7 m", 1240 -> "1.2 km". */
+export const metres = d => (d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`);
+
+/**
+ * What to press for these actions on the device in use, as texts. Unknown actions are left out; 'walk' stands for the walking keys.
+ * On a touch screen letters mean nothing, so only "Tap" remains.
+ */
+export function glyphs(app, ids = []) {
+  const { device } = app.ui.root.dataset;
+  if (device === 'pad') ids = ids.filter(id => id !== 'walk');
+  const texts = ids.flatMap(id => (id === 'walk' ? WALK : [id])).map(id => app.input.glyph(id)).filter(Boolean);
+  return device === 'touch' ? texts.filter(t => t === 'Tap').slice(0, 1) : texts;
+}
+
+/** The action that lives on a key by default, for example actionOn(app, 'KeyB') for building, whoever registered it. null when nobody did. */
+export const actionOn = (app, code) => app.input.actions().find(a => !a.hidden && a.defaults.includes(code))?.id ?? null;
+
+/** The same as key caps, ready to be appended. Draw them again when shell.device changes. */
+export const keycaps = (app, ids) => glyphs(app, ids).map(text => app.ui.h('kbd', null, text));
+
+/**
+ * Turns points of the world into points of the window. project(x, y, z, out) fills out with x and y in CSS pixels, front (false when the
+ * point is behind the camera) and d, the distance from the camera in metres. It allocates nothing, so it may run every frame.
+ */
+export function createProjector(app) {
+  const { THREE, camera } = app.engine, v = new THREE.Vector3(), c = new THREE.Vector3();
+  let w = innerWidth, h = innerHeight;
+  addEventListener('resize', () => { w = innerWidth; h = innerHeight; });
+  return function project(x, y, z, out) {
+    v.set(x, y, z);
+    c.setFromMatrixPosition(camera.matrixWorld);
+    out.d = v.distanceTo(c);
+    v.applyMatrix4(camera.matrixWorldInverse);
+    out.front = v.z < 0;
+    v.applyMatrix4(camera.projectionMatrix);
+    out.x = (v.x * 0.5 + 0.5) * w;
+    out.y = (0.5 - v.y * 0.5) * h;
+    return out;
+  };
+}

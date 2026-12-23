@@ -1,0 +1,142 @@
+// The first ten minutes: which steps a player has taken. Owner: W18.2.
+// A step counts whenever it really happens, in any order, also while the guide is switched off. The server sees all of them for itself
+// except walking, which is worth nothing. Coins are paid once in a lifetime.
+//
+// TOUR { state: 'on' | 'skipped' | 'finished', done: [stepId], step: the current one or null,
+//        steps: [stepId] all that can be taken here, home: { id, name } of the newest own world or null, paid: the reward has been given }
+import { MSG, SCHEMA } from '../shared/ids.js';
+import { PRIZE, STEPS, firstOpen, offered, stepOf } from '../shared/steps.js';
+
+const HUB = 'overglass';
+// The browser adds which services it really has, so that a part that failed over there never blocks the way.
+const HELLO = { ...SCHEMA.first, has: { opt: { list: 'id', max: 12 } } };
+
+export function create(k) {
+  const tours = new Map(), browsers = new Map();       // of the people who are online: user id -> TOUR as saved, user id -> Set of services
+  const scope = userId => `user:${userId}`;
+
+  // ── what is saved: { state, done, paid } ────────────────────────────────
+  /** Somebody new to the tour may have done a part of it before this module arrived. */
+  function begin(userId) {
+    const worlds = k.worlds.list({ owner: userId }), done = [];
+    if (k.users.get(userId)?.avatar) done.push('look');
+    if (worlds.length) done.push('world');
+    if (worlds.some(w => w.visibility === 'public')) done.push('block', 'coin');
+    return { state: 'on', done, paid: false };
+  }
+
+  function load(userId) {
+    let tour = tours.get(userId);
+    if (tour) return tour;
+    const saved = k.store.get(scope(userId), 'tour', null);
+    tour = saved ? { paid: false, ...saved, done: saved.done.filter(stepOf) } : begin(userId);
+    if (!saved) save(userId, tour);
+    if (k.users.isOnline(userId)) tours.set(userId, tour);
+    return tour;
+  }
+
+  const save = (userId, tour) => k.store.set(scope(userId), 'tour', tour);
+
+  // ── what can be done here ───────────────────────────────────────────────
+  /** Steps this server offers, whatever the browser says about itself. */
+  const onServer = () => {
+    const running = new Set(k.modules.list().filter(m => m.on && m.client).map(m => m.id));      // a browser service carries the name of its module
+    return offered((name, side) => (side === 'server' ? !!k.tryUse(name) : running.has(name)));
+  };
+  function forBrowser(userId) {
+    const has = browsers.get(userId);
+    return onServer().filter(s => !has || Object.keys(s.needs?.client ?? {}).every(name => has.has(name)));
+  }
+  const allDone = (steps, tour) => steps.every(s => tour.done.includes(s.id));
+
+  function view(userId, tour) {
+    const steps = forBrowser(userId), home = k.worlds.list({ owner: userId, sort: 'new', limit: 1 })[0];
+    return {
+      state: tour.state, done: STEPS.filter(s => tour.done.includes(s.id)).map(s => s.id), step: tour.state === 'on' ? firstOpen(steps, tour.done)?.id ?? null : null,
+      steps: steps.map(s => s.id), home: home ? { id: home.id, name: home.name } : null, paid: tour.paid,
+    };
+  }
+
+  // ── coins ───────────────────────────────────────────────────────────────
+  /** Pays once, ever: the note in the store holds even when the economy comes or goes between two starts of the server. */
+  function give(userId, what, coins, reason) {
+    try {
+      return k.db.tx(() => {
+        if (!k.store.claim(scope(userId), `paid.${what}`, k.now())) return true;
+        const key = `shell:${what}:${userId}`, economy = k.tryUse('economy');
+        if (economy?.reward) economy.reward(userId, { coins, once: true }, reason, key); else k.wallet.grant(userId, coins, reason, key);
+        return true;
+      });
+    } catch (err) { k.log.error(`The coins for "${what}" could not be paid, they will be tried again:`, err); return false; }
+  }
+
+  /** Everything that follows from the steps done so far. */
+  function settle(userId, tour) {
+    const all = onServer();
+    if (tour.done.includes('world') && !tour.done.includes('coin') && all.some(s => s.id === 'coin') && k.wallet.balance(userId) === 0) give(userId, 'marquee', 1, 'A coin for your marquee');
+    const ends = tour.state === 'on' && allDone(forBrowser(userId), tour);
+    if (ends) tour.state = 'finished';
+    // A browser that hides steps may end its tour early, but the prize waits for everything this server offers.
+    if (tour.state === 'finished' && !tour.paid && allDone(all, tour)) tour.paid = give(userId, 'tour', PRIZE, 'You know your way around');
+    return ends;
+  }
+
+  /** Settles, saves and tells the player. */
+  function changed(userId, tour) {
+    const ends = settle(userId, tour);
+    save(userId, tour);
+    const now = view(userId, tour);
+    k.net.toUser(userId, MSG.first, now);
+    if (ends) k.bus.emit('shell:toured', { userId });
+    return now;
+  }
+
+  function reach(userId, step) {
+    const tour = load(userId);
+    if (tour.done.includes(step)) return;
+    tour.done = [...tour.done, step];
+    changed(userId, tour);
+  }
+
+  // ── what really happens ─────────────────────────────────────────────────
+  const isDoor = type => { const tags = k.reg.props.get(type)?.tags; return !!tags && (tags.includes('portal') || tags.includes('door')); };
+  const worldOf = ref => (typeof ref === 'string' ? k.worlds.get(ref) : ref);
+  const own = (ref, userId) => !!userId && worldOf(ref)?.ownerId === userId;
+  function places(cells) {
+    for (let i = 3; i < cells.length; i += 4) if (cells[i] !== 0) return true;
+    return false;
+  }
+
+  k.bus.on('prop:use', ({ prop, player }) => { if (!isDoor(prop.type)) reach(player.id, 'use'); });
+  k.bus.on('user:update', ({ user, patch }) => { if (patch.avatar) reach(user.id, 'look'); });
+  k.bus.on('room:join', ({ room, player }) => { if (room.world.slug !== HUB) reach(player.id, 'door'); });
+  k.bus.on('world:create', ({ world }) => { if (world.ownerId) reach(world.ownerId, 'world'); });
+  k.bus.on('edit', ({ room, userId, cells }) => { if (own(room.world, userId) && !load(userId).done.includes('block') && places(cells)) reach(userId, 'block'); });
+  for (const event of ['worlds:ignite', 'worlds:publish']) k.bus.on(event, ({ world, userId }) => { if (own(world, userId)) reach(userId, 'coin'); });
+  // The kernel's own word for the same thing, for when a world is opened without the ceremony.
+  k.bus.on('world:update', ({ world, patch }) => { if (patch.visibility === 'public' && world.ownerId) reach(world.ownerId, 'coin'); });
+  // Read as soon as somebody comes, so that what begin() finds is really older than the first event.
+  k.bus.on('user:online', ({ user }) => load(user.id));
+  k.bus.on('user:offline', ({ user }) => { tours.delete(user.id); browsers.delete(user.id); });
+
+  // ── what a browser may ask ──────────────────────────────────────────────
+  k.net.on(MSG.first, { schema: HELLO, role: 'guest', rate: [10, 10] }, (ctx, { has }) => {
+    const { id } = ctx.user, tour = load(id), before = JSON.stringify(tour);
+    if (has) browsers.set(id, new Set(has));
+    const ends = settle(id, tour);
+    if (JSON.stringify(tour) !== before) save(id, tour);
+    if (ends) k.bus.emit('shell:toured', { userId: id });
+    return view(id, tour);
+  });
+  k.net.on(MSG.tour, { schema: SCHEMA.tour, role: 'guest', rate: [10, 10] }, (ctx, { on }) => {
+    const { id } = ctx.user, tour = load(id);
+    if (tour.state === 'finished') return view(id, tour);
+    tour.state = on ? 'on' : 'skipped';
+    return changed(id, tour);
+  });
+  k.net.on(MSG.did, { schema: SCHEMA.did, role: 'guest', rate: [10, 10] }, (ctx, { step }) => {
+    if (stepOf(step)?.by !== 'client') k.fail('That step is counted when it really happens.');
+    reach(ctx.user.id, step);
+    return view(ctx.user.id, load(ctx.user.id));
+  });
+}

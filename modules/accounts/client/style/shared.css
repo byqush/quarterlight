@@ -1,0 +1,25 @@
+/* What all tabs and panels of this module share. Owner: L09. Every worker has a file of its own beside this one. */
+
+#panel-accounts-you .panel-body { padding: 0; display: grid; grid-template-columns: 13rem minmax(0, 1fr); overflow: hidden; }
+.accounts-side { display: flex; flex-direction: column; gap: 2px; padding: var(--s4) var(--s3); overflow: auto; background: var(--well); border-right: 1px solid var(--line); }
+.accounts-side > button { --face: transparent; --face-hi: var(--plate-hi); flex: none; justify-content: flex-start; gap: 0.7rem; min-height: 2.7rem; margin: 0; padding-left: 0.85rem; box-shadow: none; transform: none; color: var(--paper-dim); font-weight: 500; }
+.accounts-side > button > .icon { color: var(--ash); }
+.accounts-side > button[aria-selected=true] { background: var(--plate-hi); color: var(--paper); font-weight: 600; box-shadow: inset 3px 0 0 var(--ember); }
+.accounts-side > button[aria-selected=true] > .icon { color: var(--bulb); }
+.accounts-page { position: relative; min-height: 0; overflow: auto; padding: var(--s5); }
+.accounts-page:focus-visible { outline: none; }
+
+.accounts-section + .accounts-section { margin-top: var(--s6); padding-top: var(--s5); border-top: 1px solid var(--line); }
+.accounts-section > .sub { max-width: 38rem; margin: 0.3rem 0 var(--s4); text-wrap: pretty; }
+
+.accounts-face { display: inline-flex; align-items: center; justify-content: center; flex: none; width: var(--size); height: var(--size); overflow: hidden; border: 2px solid var(--tone, var(--ash)); border-radius: var(--corner); background: var(--dusk); font: 400 calc(var(--size) * 0.44)/1 var(--font-screen); color: var(--paper); }
+.accounts-face > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.accounts-here { margin-left: 0.5rem; vertical-align: 0.08em; }
+
+@media (max-width: 760px) {
+  #panel-accounts-you .panel-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .accounts-side { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); padding: var(--s2) var(--s3); }
+  .accounts-side > button { padding: 0 0.8rem; }
+  .accounts-side > button[aria-selected=true] { box-shadow: inset 0 -3px 0 var(--ember); }
+  .accounts-page { padding: var(--s4); }
+}

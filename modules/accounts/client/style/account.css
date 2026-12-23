@@ -1,0 +1,84 @@
+/* The tab "Sign-in". Owner: W09.1 */
+
+.accounts-account .accounts-section > h3 + :is(button, form) { margin-top: 0.7rem; }
+.accounts-account-plate + .accounts-section { margin-top: var(--s5); }
+.accounts-account-plate + .accounts-section, .accounts-section.is-urgent { padding-top: 0; border-top: 0; }
+
+/* ── the name on its sign ─────────────────────────────────────────────────────────────────────────────────── */
+.accounts-account-plate { padding: 0.55rem var(--s5) 0.9rem; border-radius: var(--corner); background: var(--dusk); box-shadow: inset 0 0 0 1px var(--line), 0 3px 0 var(--lip-dusk); }
+.accounts-account-plate > .bulbs { --size: 0.95rem; margin: 0 -0.6rem 0.4rem; }
+.accounts-account-plate > strong { display: block; overflow-wrap: anywhere; font: 400 1.9rem/1.1 var(--font-sign); color: var(--bulb); }
+.accounts-account-plate.is-dark > strong { color: var(--ash-hi); }
+.accounts-account-plate > p { margin-top: 0.2rem; font-size: var(--t-sm); color: var(--paper-dim); }
+
+/* ── a guest is invited ───────────────────────────────────────────────────────────────────────────────────── */
+.accounts-account-offer { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: var(--s5) var(--s6); margin: var(--s5) 0; }
+.accounts-account-offer > section > .sub { margin: 0.35rem 0 var(--s4); text-wrap: pretty; }
+.accounts-account-offer > ul { display: flex; flex-direction: column; gap: var(--s4); padding-left: var(--s5); border-left: 1px solid var(--line); }
+.accounts-account-offer > ul > li { display: flex; gap: var(--s3); }
+.accounts-account-offer > ul .icon { margin-top: 0.1rem; color: var(--teal); }
+.accounts-account-offer > ul > li:last-child .icon { color: var(--bulb); }
+.accounts-account-offer > ul p { font-size: var(--t-sm); color: var(--paper-dim); text-wrap: pretty; }
+.accounts-account-offer + .accounts-section { padding-top: var(--s5); border-top: 1px solid var(--line); }
+
+/* ── forms ────────────────────────────────────────────────────────────────────────────────────────────────── */
+.accounts-account-form { display: flex; flex-direction: column; gap: var(--s4); max-width: 25rem; }
+.accounts-account-line { position: relative; }
+.accounts-account-line > input { padding-right: 2.9rem; }
+/* Edge draws an eye of its own, and one is enough */
+.accounts-account-line > input::-ms-reveal { display: none; }
+.accounts-account-line > button { position: absolute; top: 0; right: 0; margin: 0; }
+.accounts-account-form .field-help.is-enough { color: var(--teal-text); }
+.accounts-section > .accounts-account-status { display: flex; align-items: flex-start; gap: var(--s3); max-width: 38rem; margin: 0.45rem 0 var(--s4); color: var(--paper-dim); text-wrap: pretty; }
+.accounts-account-status > .icon { margin-top: 0.1rem; color: var(--ash); }
+.accounts-account-status.is-good > .icon { color: var(--teal); }
+
+/* the one thing to do now, after coming in with a code */
+.accounts-section.is-urgent { padding: var(--s4) var(--s5) var(--s5); border-radius: var(--corner); background: var(--plate); box-shadow: inset 3px 0 0 var(--ember); }
+
+/* ── the ticket: paper out of a slot ──────────────────────────────────────────────────────────────────────── */
+.accounts-account-print { margin-top: var(--s4); }
+.accounts-account-print > .sub { max-width: 38rem; margin: var(--s4) 0; text-wrap: pretty; }
+.accounts-account-slot { max-width: 35rem; overflow: hidden; padding: 0 0.7rem 0.7rem; border-top: 0.5rem solid var(--bezel); border-radius: var(--corner); }
+.accounts-account-ticket {
+  --bite: 0.42rem; display: grid; grid-template-columns: minmax(0, 1fr) 3.1rem; background: var(--paper); color: var(--ink);
+  font: 400 1.25rem/1.1 var(--font-screen);
+  mask: radial-gradient(circle at 0 50%, transparent var(--bite), #000 calc(var(--bite) + 0.5px)) left / 51% 1.15rem repeat-y, radial-gradient(circle at 100% 50%, transparent var(--bite), #000 calc(var(--bite) + 0.5px)) right / 51% 1.15rem repeat-y;
+}
+.accounts-account-ticket-main { min-width: 0; padding: 0.95rem 1.1rem 0.85rem 1.5rem; }
+.accounts-account-ticket-top, .accounts-account-ticket-low { display: flex; justify-content: space-between; gap: var(--s4); }
+.accounts-account-ticket-top > span:last-child, .accounts-account-ticket-low > span:last-child { flex: none; }
+.accounts-account-code { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.1rem 0.9rem; margin: 0.55rem 0; padding: 0.5rem 0 0.4rem; border-block: 2px dashed rgba(13, 16, 32, 0.4); font-size: 2.75rem; line-height: 1; letter-spacing: 0.04em; user-select: all; }
+.accounts-account-stub { display: flex; align-items: center; justify-content: center; border-left: 2px dashed rgba(13, 16, 32, 0.4); }
+.accounts-account-stub > span { writing-mode: vertical-rl; letter-spacing: 0.12em; }
+.accounts-account-slot.is-fresh > .accounts-account-ticket { animation: accounts-account-feed 0.9s steps(14) both; }
+@keyframes accounts-account-feed { from { transform: translateY(-104%); } }
+
+/* ── devices ──────────────────────────────────────────────────────────────────────────────────────────────── */
+.accounts-account .list > .item { padding-inline: 0; }
+.accounts-account-device { display: inline-flex; color: var(--ash); }
+.accounts-account-device.is-here { color: var(--teal); }
+.accounts-account .item-title, .accounts-account .item-sub { display: block; }
+.accounts-account-all { margin-top: var(--s4); }
+
+/* ── before an account is deleted ─────────────────────────────────────────────────────────────────────────── */
+.accounts-account-leave { display: flex; flex-direction: column; gap: var(--s4); padding-top: 0.4rem; }
+.accounts-account-leave > p { font-size: var(--t-sm); text-wrap: pretty; }
+.accounts-account-leave > .field-error { padding: 0.55rem 0.8rem; border-radius: var(--corner); background: var(--rose-well); }
+.accounts-account-lists { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4) var(--s5); }
+.accounts-account-lists h3 { margin-bottom: 0.45rem; padding-bottom: 0.35rem; border-bottom: 2px solid var(--rose); font-size: var(--t-md); color: var(--paper); }
+.accounts-account-lists .is-kept h3 { border-color: var(--teal); }
+.accounts-account-lists li { display: flex; gap: 0.5rem; padding: 0.18rem 0; line-height: 1.35; overflow-wrap: anywhere; }
+.accounts-account-lists .icon { margin-top: 0.14rem; color: var(--rose); }
+.accounts-account-lists .is-kept .icon { color: var(--teal); }
+
+@media (max-width: 860px) {
+  .accounts-account-offer { grid-template-columns: 1fr; }
+  .accounts-account-offer > ul { padding-left: 0; border-left: 0; }
+}
+@media (max-width: 560px) {
+  .accounts-account-plate { padding-inline: var(--s4); }
+  .accounts-account-plate > strong { font-size: 1.5rem; }
+  .accounts-account-code { font-size: 2.2rem; }
+  .accounts-account-lists { grid-template-columns: 1fr; }
+}

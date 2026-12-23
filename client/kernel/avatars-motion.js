@@ -15,6 +15,7 @@ const GRIPS = new Set(['ground', 'air', 'zero', 'seat', 'grind', 'slide']);  // 
 const FREE = ['ground', 'air'];
 const STANDS = new Set(['ground', 'seat', 'slide', 'down']);                // states with a floor under the body
 const FEET = [B.footR, B.footL], SOLE = [-0.14, 0.06];                     // under the ball and under the heel
+const GRACE = 0.45;                                                        // other people are drawn a little in the past: a move may be told before its owner is seen to stand still
 const REST_BPM = 112;                                                      // what people dance to when no music plays
 
 /** Two poses melting: keeps what was shown when the pose changed and fades from there. */
@@ -57,12 +58,13 @@ export class Animator {
     this.out = new Float32Array(BONES * 4);
     this.offset = new Float32Array(EXTRA);
     this.face = { shut: 0, open: 0, brow: 0, smile: 0, gazeX: 0, gazeY: 0 };
-    this.s = { t: seed * 100, v: 0, vy: 0, phase: seed, crouch: 0, dirX: 0, dirZ: -1, turn: 0, land: 0, glance: 0, stroke: 0, flap: 0, lookYaw: 0, lookPitch: 0, bank: 0, climb: 0, beat: 0, shoulder: 0, hip: 0 };
+    this.s = { t: seed * 100, v: 0, vy: 0, phase: seed, crouch: 0, dirX: 0, dirZ: -1, turn: 0, land: 0, glance: 0, stroke: 0, flap: 0, lookYaw: 0, lookPitch: 0, bank: 0, climb: 0, beat: 0, role: 0, scale: 1, mate: 1, shoulder: 0, hip: 0 };
     this.state = '';
     this.bodyYaw = this.lastYaw = 0;
     this.travel = null;                                                    // world direction of the last steps
     this.falling = 0; this.sat = 0; this.turning = false;
-    this.emote = null; this.weight = 0; this.age = 0; this.loop = false; this.startedAt = 0;
+    this.emote = null; this.weight = 0; this.age = 0; this.loop = false; this.ending = false; this.since = null; this.grace = 0;
+    this.facing = null; this.mate = 0; this.gaze = 1;
     this.grip = [0, 0]; this.wantGrip = [false, false];
     this.cape = 0; this.capeV = 0; this.hair = 0; this.hairV = 0; this.sway = 0;
     this.blinkIn = 1 + seed * 3; this.blink = 0; this.glanceIn = 2 + seed * 4; this.glanceTo = 0;
@@ -79,14 +81,23 @@ export class Animator {
     this.s.hip = pivots[B.legR * 3];
   }
 
-  play(name, { loop, startedAt } = {}) {
+  /**
+   * startedAt: server time at which the move began, so that every screen shows the same moment of it. face: the yaw a move of the whole body keeps while its
+   * owner looks around. role and mate (size of the other body): for two people.
+   */
+  play(name, { loop, startedAt, role = 0, face = null, mate = 0 } = {}) {
     const move = emoteOf(name);
     if (!move) return false;
     if (this.emote && this.weight > 0.02) this.act.start(0.22);
     else this.act.fade = 1;
     this.emote = move;
+    this.s.role = role;
     this.loop = loop ?? !!move.loop;
-    this.age = Number.isFinite(startedAt) ? Math.max(0, (this.clock() - startedAt) / 1000) : 0;
+    this.since = Number.isFinite(startedAt) ? startedAt : null;
+    this.age = this.since === null ? 0 : Math.max(0, (this.clock() - this.since) / 1000);
+    this.grace = GRACE;
+    this.facing = move.full && Number.isFinite(face) ? face : null;
+    this.mate = mate > 0 ? mate : 0;
     this.ending = !this.loop && this.age > move.ms / 1000;
     return true;
   }
@@ -97,6 +108,7 @@ export class Animator {
     dt = Math.min(dt, 0.25);
     const s = this.s, flags = m.flags | 0, yaw = m.yaw || 0;
     s.t += dt;
+    s.scale = scale; s.mate = this.mate || scale;
     s.lookPitch = clamp(m.pitch || 0, -1.4, 1.4);
     s.vy = m.vy || 0;
     const speed = Math.abs(m.speed || 0) / scale;
@@ -166,7 +178,8 @@ export class Animator {
     this.lastYaw = yaw;
     if (this.fresh) this.bodyYaw = yaw;
     let off = wrap(yaw - this.bodyYaw), pivoting = 0;
-    if (this.state === 'ground' || this.state === 'air') {
+    const faces = this.facing !== null && !!this.emote && !this.ending && this.state === 'ground' && speed < 0.6;
+    if (faces) { this.bodyYaw += wrap(this.facing - this.bodyYaw) * (1 - Math.exp(-14 * dt)); this.turning = false; } else if (this.state === 'ground' || this.state === 'air') {
       if (speed > 0.4) {
         let aside = this.travel === null ? 0 : wrap(this.travel - yaw);
         const back = Math.abs(aside) > 1.75;
@@ -191,7 +204,9 @@ export class Animator {
     } else if (this.state !== 'down') this.bodyYaw += off * (1 - Math.exp(-9 * dt));
     off = wrap(yaw - this.bodyYaw);
     s.turn = toward(s.turn, pivoting, 12, dt);
-    s.lookYaw = clamp(off, -1.3, 1.3);
+    // Whoever dances and walks the camera around to look at himself does not twist his neck: beyond the shoulder the head goes back to the middle.
+    this.gaze = toward(this.gaze, faces ? 1 - ramp(1.5, 2.3, Math.abs(off)) : 1, 9, dt);
+    s.lookYaw = clamp(off, -1.3, 1.3) * this.gaze;
   }
 
   clocks(dt, speed) {
@@ -227,10 +242,11 @@ export class Animator {
   perform(dt, state, speed) {
     const { out, base, act, offset, s } = this, move = this.emote;
     if (move) {
-      this.age += dt;
-      const length = move.ms / 1000, away = move.full && (speed > 0.6 || state !== 'ground' || s.crouch > 0.5);
-      if (away || !(FREE.includes(state) || (state === 'seat' && !move.full)) || (!this.loop && this.age > length - 0.22)) this.ending = true;
-      this.weight = clamp(this.weight + (this.ending ? -dt : dt) / (away ? 0.14 : 0.2), 0, 1);
+      this.keepTime(dt);
+      const length = move.ms / 1000, away = move.full && (speed > 0.6 || state !== 'ground' || s.crouch > 0.5), barred = away || !(FREE.includes(state) || (state === 'seat' && !move.full));
+      this.grace -= dt;
+      if ((barred && this.grace <= 0) || (!this.loop && this.age > length - 0.22)) this.ending = true;
+      this.weight = clamp(this.weight + (this.ending || barred ? -dt : dt) / (away ? 0.14 : 0.2), 0, 1);
       if (this.weight <= 0 && this.ending) this.emote = null;
     }
     if (!this.emote) { this.weight = 0; out.set(base.q); offset.set(base.x); return; }
@@ -241,6 +257,15 @@ export class Animator {
     act.show(p, dt);
     for (let b = 0; b < BONES; b++) blendQuat(base.q, act.q, b, w, out);
     for (let i = 0; i < EXTRA; i++) offset[i] = mix(base.x[i], act.x[i], w);
+  }
+
+  /** Goes on by the time between two pictures and leans towards the server's clock; after a pause (a hidden page, somebody out of sight) it catches up at once. */
+  keepTime(dt) {
+    this.age += dt;
+    if (this.since === null) return;
+    const should = (this.clock() - this.since) / 1000, late = should - this.age;
+    if (should <= 0) { this.age = 0; return; }                               // it begins in a moment: wait in the first pose
+    this.age = Math.max(0, this.age + (Math.abs(late) > 0.3 ? late : late * (1 - Math.exp(-3 * dt))));
   }
 
   beatNow() {

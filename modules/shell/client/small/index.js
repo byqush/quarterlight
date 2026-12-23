@@ -1,0 +1,70 @@
+// Phones, tablets and small windows: the touch dock, room for two thumbs, and an offer to use the whole screen. Owner: W18.5.
+import { createDock } from './dock.js';
+
+const OFFER_AFTER = 20000, OFFER_FOR = 15000;                       // ms: first the city, then the question
+const SINKS = new Set(['fly', 'swim', 'zero', 'climb']);            // in these the kernel shows its third button, Down
+
+/** Full screen is a wish that is remembered. Browsers grant it only to a finger, so on a new visit the first touch fulfils it. */
+function createWide({ app, device, memory }) {
+  const { ui, settings } = app, { h, icon } = ui, page = document.documentElement, SETTING = 'shell.fullscreen';
+  const inside = () => document.fullscreenElement !== null || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  let part = null, timer = 0, leaving = false;
+
+  async function enter() {
+    if (inside()) return;
+    try { await page.requestFullscreen({ navigationUI: 'hide' }); } catch (err) {
+      app.log.warn('No full screen:', err.message);
+      settings.set(SETTING, false);
+      ui.toast('This browser keeps its bars. You can go on playing like this.', { kind: 'warn' });
+    }
+  }
+
+  function close() {
+    clearTimeout(timer);
+    part?.remove();
+    part = null;
+  }
+
+  function offer() {
+    if (part || device.kind !== 'touch' || inside() || settings.get(SETTING) || memory.get('wide')) return;
+    if (ui.anyOpen() || app.store.get('mode') !== 'play') { timer = setTimeout(offer, 4000); return; }
+    memory.set('wide', true);
+    part = ui.hud({
+      id: 'shell.wide', slot: 'bottom', order: -10,
+      mount(el) {
+        el.append(h('div.shell-wide', { role: 'group', 'aria-label': 'Full screen' }, icon('maximize', 22), h('p', null, 'More room for the world?'),
+          h('button.primary', { tabindex: '-1', onclick: () => { close(); settings.set(SETTING, true); } }, 'Full screen'), h('button.ghost', { tabindex: '-1', onclick: close }, 'Not now')));
+      },
+    });
+    timer = setTimeout(close, OFFER_FOR);
+  }
+
+  return {
+    setup() {
+      settings.define(SETTING, { label: 'Full screen', group: 'Interface', type: 'toggle', default: false, help: 'Hides the bars of the browser. A swipe from the edge brings them back.' });
+      settings.on(SETTING, on => { if (on) enter(); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
+      addEventListener('pagehide', () => { leaving = true; });
+      document.addEventListener('fullscreenchange', () => { if (!leaving && !document.fullscreenElement) settings.set(SETTING, false); });    // swiped away: that is an answer too
+    },
+    start() {
+      addEventListener('pointerup', e => { if (e.pointerType === 'touch' && settings.get(SETTING)) enter(); }, { capture: true, once: true });
+      app.bus.once('world:enter', () => { timer = setTimeout(offer, OFFER_AFTER); });
+      app.bus.on('world:leave', close);
+      device.on(() => { if (device.kind !== 'touch') close(); });
+    },
+  };
+}
+
+export function create(shell) {
+  const { app } = shell, dock = createDock(shell);
+  const wide = navigator.maxTouchPoints > 0 && document.fullscreenEnabled ? createWide(shell) : null;
+  wide?.setup();
+
+  return {
+    start() {
+      dock.start();
+      wide?.start();
+      app.bus.on('player:mode', ({ mode }) => app.ui.root.classList.toggle('shell-sinks', SINKS.has(mode)));
+    },
+  };
+}

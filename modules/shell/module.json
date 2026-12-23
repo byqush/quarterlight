@@ -1,0 +1,6 @@
+{
+  "id": "shell",
+  "title": "Interface",
+  "squad": "L18",
+  "requires": ["core"]
+}

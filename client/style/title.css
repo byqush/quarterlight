@@ -19,7 +19,7 @@
 .motion .title-start { animation: start-blink 1.3s steps(1) infinite; }
 .motion .title-start:hover { animation: none; }
 @keyframes start-blink { 0%, 100% { color: var(--bulb); } 62% { color: rgba(255, 210, 122, 0.25); text-shadow: none; } }
-.title-settings { position: absolute; top: var(--s4); right: var(--s4); margin: 0; text-shadow: var(--engrave); }
+.title-settings { position: absolute; z-index: 1; top: max(var(--s4), var(--safe-t)); right: max(var(--s4), var(--safe-r)); margin: 0; text-shadow: var(--engrave); }
 .title-hello { position: absolute; left: 0; right: 0; bottom: 9vh; padding: 0 var(--s4); text-align: center; font: 400 clamp(1.8rem, 5vh, 3rem)/1.1 var(--font-screen); color: var(--bulb); text-shadow: 0 0 1.2rem #000, 0 2px 0 #000; animation: hello 500ms 350ms both; }
 @keyframes hello { from { opacity: 0; } }
 
@@ -27,23 +27,37 @@
 .crt { position: absolute; display: flex; padding: 1.2rem; overflow: auto; font-family: var(--font-screen); color: var(--phosphor); animation: crt-on 260ms var(--ease); }
 @keyframes crt-on { from { opacity: 0; transform: scaleY(0.04); } }
 .crt-page { width: min(100%, 38rem); margin: auto; display: flex; flex-direction: column; gap: 0.85rem; text-align: center; }
-.crt h2 { font: 400 clamp(2.4rem, 7.4vh, 4.4rem)/0.95 var(--font-screen); color: #c8fff2; text-shadow: 0 0 1.1rem rgba(120, 255, 225, 0.45); }
-.crt-sub { font-size: 1.6rem; line-height: 1.12; color: #6fc9b7; text-wrap: balance; }
+.crt h2 { font: 400 clamp(2.4rem, 7.4vh, 4.4rem)/0.95 var(--font-screen); color: var(--phosphor-hi); text-shadow: 0 0 1.1rem rgba(120, 255, 225, 0.45); }
+.crt-sub { font-size: 1.6rem; line-height: 1.12; color: var(--phosphor-mid); text-wrap: balance; }
 .crt-name { font-size: clamp(2rem, 6vh, 3.4rem); line-height: 1; color: var(--bulb); text-shadow: 0 0 1rem rgba(255, 178, 90, 0.45); overflow-wrap: anywhere; }
 .crt-field { text-align: left; }
-.crt-field label { display: block; font-size: 1.45rem; line-height: 1.1; color: #6fc9b7; }
+.crt-field label { display: block; font-size: 1.45rem; line-height: 1.1; color: var(--phosphor-mid); }
 .crt-line { display: flex; align-items: center; gap: 0.4rem; }
-.crt .crt-line input { flex: 1; min-width: 0; min-height: 0; padding: 0.1rem 0.6rem 0.2rem; border: 0; border-bottom: 3px solid var(--phosphor-dim); border-radius: 0; background: rgba(120, 255, 225, 0.07); font: 400 2.6rem/1.15 var(--font-screen); color: #dcfff7; caret-color: var(--bulb); }
+.crt .crt-line input { flex: 1; min-width: 0; min-height: 0; padding: 0.1rem 0.6rem 0.2rem; border: 0; border-bottom: 3px solid var(--phosphor-dim); border-radius: 0; background: rgba(120, 255, 225, 0.07); font: 400 2.6rem/1.15 var(--font-screen); color: var(--phosphor-hi); caret-color: var(--bulb); }
 .crt .crt-line input:focus-visible { outline: none; border-bottom-color: var(--bulb); background: rgba(120, 255, 225, 0.12); }
 .crt .crt-line input[aria-invalid=true] { border-bottom-color: var(--rose); }
-.crt input:-webkit-autofill { -webkit-text-fill-color: #dcfff7; box-shadow: inset 0 0 0 10rem #0a211c; }
+.crt input:-webkit-autofill { -webkit-text-fill-color: var(--phosphor-hi); box-shadow: inset 0 0 0 10rem var(--glass); }
 .crt-line button { margin: 0; color: var(--phosphor); }
-.crt-error { min-height: 1.35rem; padding-top: 0.15rem; font: 600 1rem/1.25 var(--font-ui); color: #ff9db3; }
+.crt-error { min-height: 1.35rem; padding-top: 0.15rem; font: 600 1rem/1.25 var(--font-ui); color: var(--rose-text); }
 .crt-actions button { min-width: 15rem; min-height: 3.2rem; font: 400 2rem/1 var(--font-screen); letter-spacing: 0.03em; }
 .crt-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.1rem 1.6rem; }
 .crt-link { --face: transparent; --face-hi: transparent; min-height: 2.2rem; margin: 0; padding: 0 0.3rem; box-shadow: none; font: 400 1.55rem/1 var(--font-screen); color: var(--phosphor); text-decoration: underline; text-decoration-color: var(--phosphor-dim); text-underline-offset: 0.25em; }
 .crt-link:hover { color: #fff; }
 .crt-link:active:not(:disabled) { box-shadow: none; }
 
-@media (max-width: 760px) { .crt { padding: 0.6rem 1rem; } .title-settings { top: 0.5rem; right: 0.5rem; } }
+/* the page is as high as the keyboard of a phone leaves it */
+.has-keyboard .crt { top: 0 !important; height: 100% !important; }
+
+@media (max-width: 760px) { .crt { padding: 0.6rem 1rem; } .title-settings { top: max(0.5rem, var(--safe-t)); right: max(0.5rem, var(--safe-r)); } }
 @media (max-height: 700px) { .crt { padding: 0.5rem 1rem; } .crt-page { gap: 0.45rem; } .crt .crt-line input { font-size: 1.9rem; } .crt-sub { font-size: 1.2rem; } .crt-error { min-height: 1.1rem; } }
+/* a phone held sideways: name and password stand beside each other, so the whole form lies on the glass */
+@media (max-height: 480px) {
+  .crt-page { flex-flow: row wrap; justify-content: center; gap: 0.3rem 1rem; }
+  .crt-page > * { flex: 1 1 100%; }
+  .crt-page > .crt-field { flex: 1 1 11rem; min-width: 0; }
+  .crt h2 { font-size: 2rem; }
+  .crt-field label { font-size: 1.1rem; white-space: nowrap; }
+  .crt-sub { line-height: 1.05; }
+  .crt-actions button { min-height: var(--touch); font-size: 1.7rem; }
+}
+@media (pointer: coarse) { .crt-link { min-height: var(--touch); } }

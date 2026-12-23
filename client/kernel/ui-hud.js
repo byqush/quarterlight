@@ -1,16 +1,25 @@
 // The heads-up display: nine places that cannot overlap, because the browser lays them out as three columns that share the height.
 // Built in here: coins, the marquee of the world you are in, connection trouble, and the crosshair.
+// --hud-tr on #ui is the height of the place at the top right in px: whatever hangs below it, such as the toasts, begins there.
 import { h, icon, fmt, safeMount, safeOff } from './ui-dom.js';
 
 const SLOTS = ['top-left', 'left', 'bottom-left', 'top', 'center', 'bottom', 'top-right', 'right', 'bottom-right'];
 const NOT_IN = new Set(['title', 'travel']);          // a part without its own list of modes stays away from these
 const BULBS = 9;
+const NARROW = '(max-width: 760px)';                  // the same limit as in ui.css
 
 export function createHud(app, layer) {
   const slots = {}, parts = new Map();
   let mode = 'title';
   const column = (name, ...ids) => h(`div.hud-col.hud-${name}`, null, ids.map(id => (slots[id] = h(`div.hud-slot.at-${id}`))));
   layer.append(column('left', 'top-left', 'left', 'bottom-left'), column('mid', 'top', 'center', 'bottom'), column('right', 'top-right', 'right', 'bottom-right'));
+
+  const root = layer.closest('#ui') ?? layer;
+  let height = -1;
+  new ResizeObserver(([e]) => {
+    const px = Math.ceil(e.contentRect.height);
+    if (px !== height) root.style.setProperty('--hud-tr', `${height = px}px`);
+  }).observe(slots['top-right']);
 
   function apply(p) {
     p.el.hidden = !p.on || !(p.modes ? p.modes.includes(mode) : !NOT_IN.has(mode));
@@ -62,7 +71,11 @@ export function addStatus(app, hud, isCalm) {
       const name = h('span.world-name'), by = h('span.world-by'), bulbs = h('i.bulbs', { 'aria-hidden': 'true' });
       const box = h('div.world-sign', { hidden: true }, name, bulbs, by);
       el.append(box);
-      return app.store.on('world', world => {
+      // A phone has no room to the side, but some below: a long name goes on in the next line instead of ending in dots.
+      const narrow = matchMedia(NARROW), fit = () => { name.style.whiteSpace = narrow.matches ? 'normal' : ''; name.style.overflowWrap = narrow.matches ? 'anywhere' : ''; };
+      narrow.addEventListener('change', fit);
+      fit();
+      const off = app.store.on('world', world => {
         box.hidden = !world;
         if (!world) return;
         const lit = Math.max(1, Math.round((world.system ? 1 : world.glow ?? 0) * BULBS));
@@ -71,6 +84,7 @@ export function addStatus(app, hud, isCalm) {
         by.hidden = !by.textContent;
         bulbs.style.setProperty('--lit', `${lit / BULBS * 100}%`);
       }, true);
+      return () => { off(); narrow.removeEventListener('change', fit); };
     },
   });
 

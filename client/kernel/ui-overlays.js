@@ -1,31 +1,191 @@
-// F1: every key the platform listens to right now, taken from the input actions. F3: how fast this computer draws the world.
-import { h } from './ui-dom.js';
+// F1: every key the platform listens to right now, and the pages of the handbook (reg.kind('help')). F3: how fast this computer draws the world.
+import { h, icon } from './ui-dom.js';
 
 const GRAPH = 120;             // frames shown in the little curve
 const WALK = ['forward', 'left', 'back', 'right'];
+const FIRST_GROUP = 'Start here';
+const LAST_KEYS = ['Panels', 'Interface'];
+const TOUCH_NAMES = { jump: 'Jump', crouch: 'Down', 'interact.use': 'Use', walk: 'the left thumb' };
+const NARROW = '(max-width: 760px)';
+const PARTS = { engine: 'Drawing', kernel: 'Everything else' };
+const DEVICE_LOOK = 400;       // ms between two looks at what the player holds in the hands
+
+// ── the text of the handbook ──────────────────────────────────────────────
+
+/** A body should be one text. Lists of paragraphs, numbers and functions are understood too; anything else is an empty page. */
+function plain(body, deep = 0) {
+  if (typeof body === 'string') return body;
+  if (typeof body === 'number') return String(body);
+  if (Array.isArray(body) && deep < 3) return body.map(b => plain(b, deep + 1)).filter(Boolean).join('\n\n');
+  if (typeof body === 'function' && deep < 3) try { return plain(body(), deep + 1); } catch { return ''; }
+  return '';
+}
+
+/** 'Press [[jump]].' -> ['Press ', { key: 'jump' }, '.'] */
+export function parseInline(text) {
+  const parts = [];
+  let from = 0;
+  for (const m of text.matchAll(/\[\[\s*([\w.:-]+)\s*\]\]/g)) {
+    if (m.index > from) parts.push(text.slice(from, m.index));
+    parts.push({ key: m[1] });
+    from = m.index + m[0].length;
+  }
+  if (from < text.length) parts.push(text.slice(from));
+  return parts;
+}
+
+/**
+ * Plain text to blocks: { type: 'p', parts } and { type: 'list', items: [parts] }. An empty line starts a new paragraph, "- " a line of a list,
+ * [[action.id]] stands for a key.
+ */
+export function parseHelp(body) {
+  const blocks = [];
+  let lines = null, list = null;                        // what is being collected: a paragraph, or the items of a list
+  const close = () => {
+    if (lines) blocks.push({ type: 'p', parts: parseInline(lines.join(' ')) });
+    if (list) blocks.push({ type: 'list', items: list.map(item => parseInline(item.join(' '))) });
+    lines = list = null;
+  };
+  for (const raw of plain(body).split(/\r\n?|\n/)) {
+    const line = raw.trim(), item = /^[-*•]\s+(.*)$/.exec(line);
+    if (!line) close();
+    else if (item) { if (!list) { close(); list = []; } list.push([item[1]]); }
+    else if (list) list.at(-1).push(line);
+    else (lines ??= []).push(line);
+  }
+  close();
+  return blocks;
+}
+
+const lastWord = id => id.split(/[.:]/).pop();
+
+/** The registered pages in the order in which they are read, without those that have no title or nothing to say. nameOf(actionId): words for a key, for the search. */
+export function helpPages(defs, nameOf = lastWord) {
+  const groups = new Map([[FIRST_GROUP, []]]);
+  for (const d of defs) {
+    const title = typeof d?.title === 'string' ? d.title.trim() : '', blocks = parseHelp(d?.body);
+    if (!title || !blocks.length) continue;
+    const group = (typeof d.group === 'string' && d.group.trim()) || 'More';
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push({ id: String(d.id), title, group, blocks, text: plain(d.body).replace(/\[\[\s*([\w.:-]+)\s*\]\]/g, (_, id) => nameOf(id)).replace(/\s+/g, ' ').trim() });
+  }
+  return [...groups.values()].flat();
+}
+
+export const wordsOf = text => String(text ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+const hasAll = (words, text) => { const low = text.toLowerCase(); return words.every(w => low.includes(w)); };
+
+/** Pages that contain every word, those with the words in the title first. */
+export function searchPages(pages, words) {
+  const inTitle = pages.filter(p => hasAll(words, p.title));
+  return [...inTitle, ...pages.filter(p => !inTitle.includes(p) && hasAll(words, `${p.title} ${p.group} ${p.text}`))];
+}
+
+/** The sentence of a page in which the first word appears, or its beginning. */
+export function excerpt(text, words, length = 110) {
+  const at = Math.max(0, words.length ? text.toLowerCase().indexOf(words[0]) : 0), start = at < length * 0.6 ? 0 : text.lastIndexOf(' ', at - 30) + 1;
+  const end = start + length >= text.length ? text.length : text.lastIndexOf(' ', start + length);
+  return `${start > 0 ? '… ' : ''}${text.slice(start, end > start ? end : start + length)}${end < text.length ? ' …' : ''}`;
+}
+
+// ── F1 ────────────────────────────────────────────────────────────────────
 
 export function createHelp(app, ui) {
-  return ui.panel({
-    id: 'help', title: 'How to play', icon: 'circle-help', size: 'lg', key: 'F1', menu: { label: 'Help and keys', order: 90, group: 'system' },
-    mount(el) {
-      const walk = WALK.map(id => app.input.glyph(id)).filter(Boolean);
-      const groups = new Map([['Moving', [['Walk', walk], ['Look around', ['Mouse']]]], ['Playing', []]]);
-      for (const a of app.input.actions()) {
-        if (WALK.includes(a.id)) continue;
-        const keys = app.input.glyph(a.id);
-        if (!keys || a.hidden) continue;
-        if (!groups.has(a.group)) groups.set(a.group, []);
-        groups.get(a.group).push([a.label, [keys]]);
-      }
-      groups.get('Playing').push(['Menu, or one step back', ['Esc']]);
-      el.append(
-        h('p.help-lead', null, 'Walk up to anything and look at it: if it can be used, a sign tells you the key. If you get lost, the menu has a way home, and continuing is always free.'),
-        h('div.help-groups', null, [...groups].filter(([, lines]) => lines.length).map(([title, lines]) => h('section', null, h('h3', null, title),
-          lines.map(([label, keys]) => h('div.help-line', null, h('span', null, label), h('span', null, keys.map(k => h('kbd', null, k)))))))),
-      );
-    },
-  });
+  let tab = 'keys', pageId = null;                      // stay where you left them
+
+  const onTouch = () => ui.root.dataset.device === 'touch' || (!ui.root.dataset.device && app.input.device === 'touch');
+  const kbd = text => h('kbd', null, text);
+
+  /** The keys of the walking directions, or the stick. */
+  const walkKeys = () => (app.input.device === 'pad' ? ['Left stick'] : WALK.map(id => app.input.glyph(id)).filter(Boolean));
+
+  /** A key inside a sentence. On a touch screen letters mean nothing, so the name of the action stands there. */
+  function keyInText(id) {
+    if (onTouch() && TOUCH_NAMES[id]) return h('b', null, TOUCH_NAMES[id]);
+    if (id === 'walk') return walkKeys().map((k, i) => [i ? ' ' : null, kbd(k)]);
+    const action = app.input.actions().find(a => a.id === id), glyph = action && !onTouch() ? app.input.glyph(id) : '';
+    return glyph ? kbd(glyph) : h('b', null, action?.label ?? lastWord(id));
+  }
+  const inline = parts => parts.map(p => (typeof p === 'string' ? p : keyInText(p.key)));
+
+  /** [group, [[label, [keys]]]], only what has a key. */
+  function keyGroups() {
+    const pad = app.input.device === 'pad', groups = new Map();
+    if (onTouch()) return [['With your thumbs', [['Walk', ['Drag on the left']], ['Run', ['Drag further up']], ['Look around', ['Drag on the right']], ['Jump, hold to glide', ['Jump']], ['Place, or pick', ['Tap']]]]];       // letters would only confuse; with a keyboard the device changes, and the list with it
+    groups.set('Moving', [['Walk', walkKeys()], ['Look around', [pad ? 'Right stick' : 'Mouse']]]);
+    groups.set('Playing', []);
+    const late = new Map(LAST_KEYS.map(name => [name, []]));
+    for (const a of app.input.actions()) {
+      const glyph = app.input.glyph(a.id);
+      if (WALK.includes(a.id) || a.hidden || !glyph) continue;
+      const home = late.has(a.group) ? late : groups;
+      if (!home.has(a.group)) home.set(a.group, []);
+      home.get(a.group).push([a.label, [glyph]]);
+    }
+    groups.get('Playing').push(['Menu, or one step back', [pad ? 'Menu' : 'Esc']]);
+    return [...groups, ...late].filter(([, lines]) => lines.length);
+  }
+  const drawKeys = groups => h('div.help-groups', null, groups.map(([title, lines]) => h('section', null, h('h3', null, title),
+    lines.map(([label, keys]) => h('div.help-line', null, h('span', null, label), h('span', null, keys.map(kbd)))))));
+
+  const drawPage = page => h('article', { style: 'max-width:42rem;font-size:var(--t-lg);line-height:1.6;text-wrap:pretty' },
+    h('h2.title', { style: 'margin-bottom:var(--s4);line-height:1.2', tabindex: '-1' }, page.title),
+    page.blocks.map(b => (b.type === 'list'
+      ? h('ul', { style: 'margin:0 0 var(--s4);padding-left:1.25rem;list-style:square' }, b.items.map(parts => h('li', { style: 'margin-bottom:var(--s2);padding-left:0.25rem' }, inline(parts))))
+      : h('p', { style: 'margin-bottom:var(--s4)' }, inline(b.parts)))));
+
+  function mount(el, data) {
+    const pages = helpPages(app.reg.kind('help').all(), id => app.input.glyph(id) || lastWord(id)), narrow = matchMedia(NARROW), find = id => pages.find(p => p.id === id) ?? null;
+    let reading = false, device = app.input.device;      // reading: on a narrow window either the list or one page is shown
+    if (find(data?.page)) { tab = 'pages'; pageId = data.page; reading = true; }
+    else if (data?.tab === 'keys' || data?.tab === 'pages') { tab = data.tab; }
+    if (!pages.length) tab = 'keys';
+
+    const search = h('input', { type: 'search', placeholder: 'Search keys and pages', 'aria-label': 'Search keys and pages', oninput: () => draw() });
+    const tabs = [['keys', 'Keys'], ['pages', 'Handbook']].map(([id, label]) => h('button', { role: 'tab', onclick: () => { tab = id; reading = false; search.value = ''; draw(); }, data: { tab: id }, hidden: id === 'pages' && !pages.length }, label));
+    const view = h('div', { role: 'tabpanel', style: 'flex:1 1 0;min-height:0;overflow:auto' });
+    el.append(h('div', { style: 'display:flex;flex-direction:column;height:100%;min-height:0' },
+      h('div.tabs', { role: 'tablist', style: 'flex:none;align-items:center' }, tabs, h('label.search', { style: 'flex:1 1 13rem;max-width:26rem;margin:var(--s2) 0 var(--s2) auto' }, icon('search'), search)), view));
+
+    function read(id) { pageId = id; tab = 'pages'; reading = true; search.value = ''; draw(); view.querySelector('h2')?.focus({ preventScroll: true }); }
+    const pageButton = (p, sub) => h('button.item', { class: !sub && p.id === pageId && !narrow.matches ? 'is-on' : '', onclick: () => read(p.id), 'aria-current': !sub && p.id === pageId ? 'page' : null, style: sub ? null : 'min-height:2.6rem' },
+      h('span.item-main', null, h('span.item-title', { style: 'display:block' }, p.title), sub ? h('span.item-sub', { style: 'display:block' }, sub) : null));
+
+    function handbook() {
+      const list = h('nav', { 'aria-label': 'Pages', style: narrow.matches ? null : 'flex:0 0 15rem;overflow:auto;padding-right:var(--s3);border-right:1px solid var(--line)' });
+      for (const group of new Set(pages.map(p => p.group))) list.append(h('h3.label', { style: 'padding:var(--s3) var(--s3) var(--s2)' }, group), h('div', null, pages.filter(p => p.group === group).map(p => pageButton(p))));
+      const page = find(pageId) ?? pages[0];
+      if (!narrow.matches) return h('div', { style: 'display:flex;gap:var(--s6);height:100%' }, list, h('div', { style: 'flex:1 1 0;min-width:0;overflow:auto;padding:var(--s3) var(--s3) 0 0' }, drawPage(page)));
+      return reading ? h('div', null, h('button.ghost.small', { style: 'margin:0 0 var(--s3) -0.7rem', onclick: () => { reading = false; draw(); } }, icon('arrow-left'), 'All pages'), drawPage(page)) : list;
+    }
+
+    function found(words) {
+      const keys = keyGroups().map(([title, lines]) => [title, lines.filter(([label, glyphs]) => hasAll(words, `${label} ${title} ${glyphs.join(' ')}`))]).filter(([, lines]) => lines.length);
+      const hits = searchPages(pages, words);
+      if (!keys.length && !hits.length) return h('div.empty', null, icon('search'), h('p', null, `There is nothing about "${search.value.trim()}" here. Try a shorter word.`));
+      return h('div', null, hits.length ? h('section', { style: 'margin-bottom:var(--s5)' }, h('h3.label', { style: 'margin-bottom:var(--s2)' }, 'Pages'), h('div.list', null, hits.map(p => pageButton(p, excerpt(p.text, words))))) : null,
+        keys.length ? [h('h3.label', { style: 'margin-bottom:var(--s3)' }, 'Keys'), drawKeys(keys)] : null);
+    }
+
+    function draw() {
+      const words = wordsOf(search.value);
+      if (!find(pageId)) pageId = pages[0]?.id ?? null;
+      for (const b of tabs) b.setAttribute('aria-selected', !words.length && b.dataset.tab === tab);
+      view.replaceChildren(words.length ? found(words) : tab === 'pages' ? handbook()
+        : h('div', null, h('p.help-lead', null, 'Walk up to anything and look at it: if it can be used, a sign tells you the key. If you get lost, the menu has a way home, and continuing is always free.'), drawKeys(keyGroups())));
+      view.scrollTop = 0;
+    }
+    draw();
+    narrow.addEventListener('change', draw);
+    const watch = setInterval(() => { if (app.input.device !== device) { device = app.input.device; if (!view.contains(document.activeElement)) draw(); } }, DEVICE_LOOK);
+    return () => { clearInterval(watch); narrow.removeEventListener('change', draw); };
+  }
+
+  /** open({ page: 'shell:start' }) goes straight to a page, open({ tab: 'pages' }) to the handbook. */
+  return ui._help = ui.panel({ id: 'help', title: 'How to play', icon: 'circle-help', size: 'lg', key: 'F1', menu: { label: 'Help and keys', order: 90, group: 'system' }, mount });
 }
+
+// ── F3 ────────────────────────────────────────────────────────────────────
 
 export function createPerf(app, ui) {
   const times = new Float32Array(GRAPH);
@@ -36,33 +196,37 @@ export function createPerf(app, ui) {
     cells = {};
     const line = (key, label) => h('div', null, h('span', null, label), cells[key] = h('span'));
     box = h('section');
-    el.append(h('div.perf', { 'aria-label': 'Performance' }, canvas, line('fps', 'Frames per second'), line('frame', 'Frame, slowest 5%'), line('calls', 'Draw calls'), line('tris', 'Triangles'),
-      line('memory', 'Meshes and textures'), line('ping', 'Server and back'), box));
+    el.append(h('div.perf', { 'aria-label': 'Performance' }, canvas, line('fps', 'Frames per second'), line('frame', 'Frame'), line('slow', 'Slowest 5%'), line('calls', 'Draw calls'), line('tris', 'Triangles'),
+      line('memory', 'Meshes, textures'), line('ping', 'Server and back'), box));
     ctx = canvas.getContext('2d');
+    nextText = 0;
   }
 
+  const whole = v => Math.round(v).toLocaleString('en-US'), exact = v => `${v.toFixed(1)} ms`;
+  const titleOf = id => app.modules?.get?.(id)?.title ?? PARTS[id] ?? id;
   function text() {
-    const s = app.engine.stats(), n = v => Math.round(v).toLocaleString('en-US');
-    cells.fps.textContent = n(s.fps);
-    cells.frame.textContent = `${s.frameMs.toFixed(1)} ms, ${s.p95.toFixed(1)} ms`;
-    cells.calls.textContent = n(s.calls);
-    cells.tris.textContent = n(s.triangles);
-    cells.memory.textContent = `${n(s.geometries)}, ${n(s.textures)}`;
-    cells.ping.textContent = app.net?.online ? `${n(app.net.ping)} ms` : 'offline';
+    const s = app.engine.stats();
+    cells.fps.textContent = whole(s.fps);
+    cells.frame.textContent = exact(s.frameMs);
+    cells.slow.textContent = exact(s.p95);
+    cells.calls.textContent = whole(s.calls);
+    cells.tris.textContent = whole(s.triangles);
+    cells.memory.textContent = `${whole(s.geometries)}, ${whole(s.textures)}`;
+    cells.ping.textContent = app.net?.online ? `${whole(app.net.ping)} ms` : 'offline';
     const costs = (s.owners ?? []).slice(0, 6);
-    box.replaceChildren(...costs.map(c => h('div.is-owner', null, h('span', null, c.id), h('span', null, `${c.ms.toFixed(2)} ms`))));
+    box.replaceChildren(...costs.map(c => h('div.is-owner', null, h('span', null, titleOf(c.id)), h('span', null, `${c.ms.toFixed(2)} ms`))));
   }
 
   function draw() {
     const { width: w, height: hgt } = ctx.canvas, y = ms => hgt - Math.min(ms, 40) / 40 * hgt;
     ctx.clearRect(0, 0, w, hgt);
-    ctx.fillStyle = 'rgba(245, 236, 221, 0.25)';
-    ctx.fillRect(0, y(16.7), w, 1);
     for (let i = 0; i < GRAPH; i++) {
       const ms = times[(at + i) % GRAPH];
       ctx.fillStyle = ms > 33.4 ? '#ff4f7b' : ms > 18.5 ? '#ffd27a' : '#38d6c4';
       ctx.fillRect(i * 2, y(ms), 2, hgt);
     }
+    ctx.fillStyle = 'rgba(245, 236, 221, 0.45)';         // the line of 60 frames per second lies on top, or it would drown in the bars
+    ctx.fillRect(0, Math.round(y(16.7)), w, 1);
   }
 
   return {

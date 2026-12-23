@@ -30,7 +30,8 @@ export function field(f, change = () => {}) {
         e.preventDefault(); e.stopPropagation();
         pick(options[(options.findIndex(o => o.value === value) + step + options.length) % options.length].value, true);
       } }, buttons);
-      return { el: box(h('span.field-label', null, f.label), el), read: () => value, input: buttons[0], control: el };
+      // The focus belongs on the option that is chosen: the others cannot be reached with Tab.
+      return { el: box(h('span.field-label', { 'aria-hidden': 'true' }, f.label), el), read: () => value, get input() { return buttons.find(b => b.tabIndex === 0) ?? buttons[0]; }, control: el };
     }
     const el = h('select', { id, onchange: () => { value = options[el.selectedIndex].value; change(value); } }, options.map(o => h('option', { selected: o.value === value }, o.label)));
     return { el: box(label(), el), read: () => value, input: el, control: el };
@@ -55,12 +56,18 @@ export function field(f, change = () => {}) {
 export function createDialogs(app, layer, changed) {
   const stack = [];
 
+  /** Everything under the top dialog is out of reach, for a screen reader too, until the dialog is answered. */
+  function seal() {
+    for (const el of layer.parentElement?.children ?? []) if (el.matches('.is-hud, .is-screen, .is-panel')) el.inert = stack.length > 0;
+    for (const back of layer.children) back.inert = back !== stack.at(-1)?.back;
+  }
+
   function dialog(d) {
     return new Promise(resolve => {
-      const fields = (d.fields ?? []).map(f => ({ key: f.key, ...field(f) }));
+      const fields = (d.fields ?? []).map(f => Object.assign(field(f), { key: f.key }));
       const actions = d.actions?.length ? d.actions : [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'OK', primary: true }];
       const main = actions.find(a => a.primary) ?? (fields.length ? actions.at(-1) : null);
-      const from = document.activeElement, titleId = `dialog-${Date.now().toString(36)}-${stack.length}`;
+      const from = document.activeElement, titleId = `dialog-${Date.now().toString(36)}-${stack.length}`, bodyId = `${titleId}-body`;
       let open = true;
 
       function finish(action) {
@@ -69,29 +76,37 @@ export function createDialogs(app, layer, changed) {
         const values = action === null ? null : Object.fromEntries(fields.map(f => [f.key, f.read()]));
         stack.splice(stack.indexOf(me), 1);
         back.remove();
+        seal();
         changed();
-        if (from?.isConnected && from !== document.body) from.focus();
+        if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true });
+        else stack.at(-1)?.el.focus();
         resolve(action === null ? null : { action, values });
       }
 
       const buttons = actions.map(a => h('button', { class: `${a.primary ? 'primary ' : ''}${a.danger ? 'danger' : ''}`, onclick: () => finish(a.id) }, a.label));
       const el = h('form.dialog', {
-        role: d.body || fields.length ? 'dialog' : 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabindex: '-1', novalidate: true,
+        role: d.body || fields.length ? 'dialog' : 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': titleId, 'aria-describedby': d.body ? bodyId : null, tabindex: '-1', novalidate: true,
         onsubmit: e => { e.preventDefault(); if (main) finish(main.id); },
-        onkeydown: e => { if (e.key === 'Enter' && e.target.localName === 'input' && !e.isComposing) { e.preventDefault(); if (main) finish(main.id); } },
+        onkeydown: e => {
+          if (e.key !== 'Enter' || e.isComposing || e.repeat) return;
+          if (e.target.localName !== 'input' && !(e.target.localName === 'textarea' && (e.ctrlKey || e.metaKey))) return;      // in a text of several lines Enter is a new line
+          e.preventDefault();
+          if (main) finish(main.id);
+        },
       },
       h('h2.dialog-title', { id: titleId }, d.title),
-      d.body ? h('div.dialog-body', null, typeof d.body === 'string' ? d.body.split('\n').map(line => h('p', null, line)) : d.body) : null,
+      d.body ? h('div.dialog-body', { id: bodyId }, typeof d.body === 'string' ? d.body.split('\n').map(line => h('p', null, line)) : d.body) : null,
       fields.length ? h('div.col.dialog-fields', null, fields.map(f => f.el)) : null,
       h('div.dialog-actions', null, buttons));
       const back = h('div.dialog-back', { onpointerdown: e => { if (e.target === back) finish(null); } }, el);
-      const me = { el, cancel: () => finish(null) };
+      const me = { el, back, cancel: () => finish(null) };
 
       stack.push(me);
       layer.append(back);
+      seal();
       changed();
       const safe = main?.danger ? actions.findIndex(a => !a.danger) : actions.indexOf(main);       // Enter must not destroy anything by habit
-      const first = fields[0]?.input ?? buttons[safe] ?? buttons.at(-1);
+      const first = fields[0]?.input ?? el.querySelector('.dialog-body [data-autofocus]') ?? buttons[safe] ?? buttons.at(-1);
       first?.focus();
       if (first?.localName === 'input' && ['text', 'password', 'number'].includes(first.type)) first.select();
     });

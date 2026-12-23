@@ -1,0 +1,6 @@
+{
+  "id": "economy",
+  "title": "Economy and items",
+  "squad": "L11",
+  "requires": ["core"]
+}

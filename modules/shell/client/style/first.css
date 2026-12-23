@@ -1,0 +1,31 @@
+/* First steps. Owner: W18.2. Classes start with shell-first. */
+
+/* one line of phosphor text on the glass, as in the Esc menu */
+.shell-first-glass {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s4); margin: calc(-1 * var(--s5)) calc(-1 * var(--s5)) var(--s3);
+  padding: 0.6rem var(--s5) 0.65rem; background: var(--well); border-bottom: 1px solid var(--line);
+}
+.shell-first-glass > span:last-child { color: var(--bulb); }
+
+/* a step: its bulb, its words, its button */
+.shell-first-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 var(--s4); min-height: 3.9rem; padding: var(--s2) var(--s3); border-left: 3px solid transparent; }
+.shell-first-row + .shell-first-row { border-top: 1px solid var(--line); }
+.shell-first-row.is-now { background: var(--plate-hi); border-left-color: var(--ember); }
+.shell-first-row button { margin-bottom: 3px; }
+.shell-first-bulb {
+  display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; border-radius: 50%;
+  background: var(--well); box-shadow: inset 0 0 0 2px var(--line-hi); color: var(--paper-dim); font: 700 var(--t-md)/1 var(--font-tight);
+}
+.is-now > .shell-first-bulb { box-shadow: inset 0 0 0 2px var(--ember); color: var(--paper); }
+.is-done > .shell-first-bulb { background: var(--bulb); color: var(--ink); box-shadow: 0 0 0.9rem rgba(255, 210, 122, 0.45); }
+.shell-first-row .item-title { font-size: var(--t-lg); }
+.shell-first-row .item-sub { text-wrap: pretty; }
+.shell-first-foot { align-items: center; }
+
+@media (max-width: 760px) {
+  .shell-first-glass { margin: calc(-1 * var(--s4)) calc(-1 * var(--s4)) var(--s2); padding: 0.5rem var(--s4); }
+  .shell-first-row { gap: var(--s2) var(--s3); padding: var(--s2); }
+  .shell-first-row > button { grid-column: 2; justify-self: start; }
+  .shell-first-foot { flex-wrap: wrap; margin: var(--s4) calc(-1 * var(--s4)) calc(-1 * var(--s4)); bottom: calc(-1 * var(--s4)); padding: var(--s3) var(--s4); }
+  .shell-first-foot > p { flex-basis: 100%; }
+}

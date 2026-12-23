@@ -50,6 +50,18 @@ const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
 const color = (v, fallback) => typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : fallback;
 const choice = (kind, v, fallback) => typeof v === 'string' && IDS[kind].has(v) ? v : fallback;
 
+const PLACES = ['top', 'bottom', 'shoes', 'neck', 'outer', 'hands', 'back', 'face', 'hat', 'held'], TOKEN = /^[\w:.-]{1,64}$/;
+/** What is worn on top of the plain parts: pieces of modules, named by the id of their item. The server alone decides who wears what. */
+function wornOf(input) {
+  const w = obj(input), out = {};
+  for (const place of PLACES) {
+    const p = obj(w[place]);
+    if (typeof p.id !== 'string' || !TOKEN.test(p.id)) continue;
+    out[place] = { id: p.id, c: (Array.isArray(p.c) ? p.c : []).slice(0, 3).filter(c => typeof c === 'string' && HEX.test(c)).map(c => c.toLowerCase()), f: typeof p.f === 'string' && TOKEN.test(p.f) ? p.f : null };
+  }
+  return out;
+}
+
 /** Any value to a complete, valid recipe. */
 export function normalizeRecipe(input) {
   const r = obj(input), f = obj(r.face), d = DEFAULT;
@@ -67,6 +79,7 @@ export function normalizeRecipe(input) {
     },
     hair: { style: choice('hair', obj(r.hair).style, d.hair.style), color: color(obj(r.hair).color, d.hair.color) },
     top: wear('top'), bottom: wear('bottom'), shoes: wear('shoes'), outer: wear('outer'), hat: wear('hat'), glasses: wear('glasses'), back: wear('back'),
+    worn: wornOf(r.worn), ...(r.mannequin === true ? { mannequin: true } : null),
   };
 }
 

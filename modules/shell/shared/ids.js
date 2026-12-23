@@ -1,0 +1,43 @@
+// Names and numbers that more than one part of the shell uses. Frozen while the workers build: ask the lead.
+
+/** Messages. The first three travel in both directions: a request from the browser, and the same answer pushed when something changed. */
+export const MSG = {
+  company: 'shell.company',    // {} -> COMPANY { party: { id, leader, members: [MEMBER] } | null, friends: [userId] }
+  first: 'shell.first',        // {} -> TOUR { state: 'on' | 'skipped' | 'finished', done: [stepId], step: stepId | null }
+  tour: 'shell.tour',          // { on } -> TOUR   skip the first steps, or take them up again
+  did: 'shell.did',            // { step } -> TOUR  only for steps with by: 'client' in steps.js
+};
+// MEMBER = { id, name, color, initials, avatar, online, world: { id, name } | null }   world only while it is a public one
+
+export const SCHEMA = {
+  company: {},
+  first: {},
+  tour: { on: 'bool' },
+  did: { step: 'id' },
+};
+
+/**
+ * Who sits where on the screen: slot and order of every HUD part of the platform, those of later squads included.
+ * The table with the reasons is in docs/squads/L18.md. Lower orders stand further up in their slot.
+ */
+export const HUD = {
+  world: ['top-left', -100], party: ['top-left', 10], favour: ['top-left', 20],
+  perf: ['left', 100],
+  chat: ['bottom-left', 0],
+  line: ['top', -100], compass: ['top', -50], objective: ['top', -40], boss: ['top', 0], match: ['top', 10],
+  moment: ['center', 0],
+  caption: ['bottom', -30], hint: ['bottom', -20], prompt: ['bottom', 0], health: ['bottom', 20], hotbar: ['bottom', 50],
+  coins: ['top-right', -100], tickets: ['top-right', -90], quarters: ['top-right', -80], tally: ['top-right', 10],
+  laps: ['right', 0],
+  voice: ['bottom-right', -10], gauge: ['bottom-right', 0], gear: ['bottom-right', 10],
+};
+
+/** Kinds of marks on the compass and in the world. Every kind has a colour AND a shape, so nobody has to tell colours apart. */
+export const MARKS = {
+  goal: { color: 'var(--ember)', shape: 'diamond' },
+  friend: { color: 'var(--teal)', shape: 'disc' },
+  party: { color: 'var(--teal)', shape: 'ring' },
+  door: { color: 'var(--bulb)', shape: 'door' },
+  danger: { color: 'var(--rose)', shape: 'cross' },
+  place: { color: 'var(--paper)', shape: 'square' },
+};

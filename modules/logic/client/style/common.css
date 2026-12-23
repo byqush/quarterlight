@@ -1,0 +1,11 @@
+/* Shared by all parts of no-code logic. */
+
+.logic-carry { display: flex; align-items: center; gap: var(--s4); padding: 0.55rem 1rem; background: var(--ink); border-left: 3px solid var(--bulb); border-radius: var(--corner); box-shadow: var(--lift); }
+.logic-carry[hidden] { display: none; }
+.logic-carry strong { font: 600 var(--t-lg)/1.2 var(--font-ui); }
+.logic-carry span { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--paper-dim); }
+
+/* The three kinds of signal, everywhere the same colours. */
+.logic-pulse { --kind: var(--bulb); }
+.logic-level { --kind: var(--teal); }
+.logic-number { --kind: var(--sky); }

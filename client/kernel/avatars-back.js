@@ -5,18 +5,27 @@ import { torsoAt } from './avatars-body.js';
 
 /** bulk: how far a thick outer layer or a suit already stands off the body. */
 export function back(m, { style, color, color2 }, b, bulk = 0) {
-  if (style === 'none') return;
+  if (!ITEMS[style]) return;                                               // none, or a piece that brings its own shape
   m.bone(B.chest);
   ITEMS[style](m, { color, color2, b, bulk, z: torsoAt(b, 1.12)[2] + 0.012 + bulk });
 }
 
 const cloth = { rough: 0.85 }, steel = { rough: 0.32, metal: 0.7 }, paint = { rough: 0.4, metal: 0.15 };
 
-function straps(m, { color, b, bulk, z }) {
-  const front = y => -torsoAt(b, y)[1] - 0.012 - bulk, wide = 0.15 * b.chest + bulk;
-  m.paint(darker(color, 0.3), cloth).both(() => m.tube(
-    [[0.1, 1.2, z], [0.106, 1.302 + bulk * 0.5, 0.02], [0.11, 1.255, -0.1 - bulk], [0.112, 1.13, front(1.13)], [wide + 0.012, 1.0, -0.06], [wide + 0.012, 0.98, 0.05], [wide * 0.75, 0.97, z]],
-    Array(7).fill([0.019, 0.008]), { seg: 4, out: [0.05, 1.12, 0] }));
+/** Two flat straps that lie on the clothes all the way: over the shoulder, down the chest and back under the arm. */
+export function straps(m, { color, b, bulk, z }) {
+  const off = bulk + 0.01;
+  const on = (x, y, front) => {
+    const [rx, f, k] = torsoAt(b, y), w = Math.min(x, rx + off), deep = (1 - (w / (rx + off)) ** 2.5) ** 0.4;
+    return [w, y, front ? -deep * (f + off) : deep * (k + off)];
+  };
+  const wide = y => torsoAt(b, y)[0] + off, rows = [[[0.075, 1.15, z], [0.112, 1.15, z]]];
+  for (const y of [1.2, 1.25, 1.285]) rows.push([on(0.078, y, false), on(0.116, y, false)]);
+  rows.push([[0.078, 1.324 + bulk * 0.5, 0.004], [0.116, 1.306 + bulk * 0.5, 0.004]]);
+  for (const y of [1.285, 1.25, 1.2, 1.14]) rows.push([on(0.08, y, true), on(0.118, y, true)]);
+  rows.push([on(0.084, 1.105, true), on(0.122, 1.118, true)], [on(0.098, 1.07, true), on(0.132, 1.095, true)], [on(wide(1.02) * 0.8, 1.02, true), on(wide(1.05) * 0.88, 1.05, true)]);
+  rows.push([[wide(0.985), 0.985, 0], [wide(1.02), 1.02, 0]], [on(wide(0.975) * 0.93, 0.975, false), on(wide(1.01) * 0.93, 1.01, false)], [on(wide(0.965) * 0.8, 0.965, false), on(wide(1.0) * 0.8, 1.0, false)], [[0.06, 0.95, z], [0.06, 0.985, z]]);
+  m.paint(darker(color, 0.3), cloth).both(() => m.sheet(rows));
 }
 
 const ITEMS = {

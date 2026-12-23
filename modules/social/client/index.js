@@ -1,0 +1,33 @@
+import { createAsks } from './asks.js';
+import { createChat } from './chat.js';
+import { createFriends } from './friends.js';
+import { createKit, loadStyles } from './kit.js';
+import { createLetters } from './letters.js';
+import { createParty } from './party.js';
+import { createPeople } from './people.js';
+import { createRows } from './rows.js';
+import { createVoice } from './voice.js';
+
+export default {
+  async setup(app) {
+    await loadStyles(app, ['kit', 'chat', 'friends', 'party', 'rows', 'letters']);
+
+    // c is shared by all parts. Use each other only inside handlers, never while loading: the later parts do not exist yet.
+    const c = { app, kit: createKit(app), ask: createAsks(app), people: createPeople(app) };
+    c.chat = createChat(c);
+    c.friends = createFriends(c);
+    c.party = createParty(c);
+    c.rows = createRows(c);
+    c.letters = createLetters(c);
+    c.voice = createVoice(c);
+
+    app.provide('social', {
+      say: text => c.chat.say(text),
+      whisper: userId => c.chat.whisper(userId),
+      invite: userId => c.party.invite(userId),
+      people: tab => c.people.open(tab),
+      write: userId => c.letters.write(userId),
+      ask: c.ask,
+    });
+  },
+};

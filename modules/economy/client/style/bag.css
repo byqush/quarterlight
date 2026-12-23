@@ -1,0 +1,124 @@
+/* W11.1: bag, money page, pocket, show case. Class names start with economy-. */
+
+/* ── the bag: two halves that scroll on their own ────────────────────────────────────────────────────────── */
+.panel-body.economy-bag-body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.economy-bag { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; }
+.economy-bag-tabs { flex: none; margin: 0; padding: 0.35rem var(--pad) 0; gap: 0 var(--s5); }
+.economy-bag-tabs > button { gap: 0.4rem; }
+.economy-bag-tabs > button:last-child { margin-left: auto; }
+.economy-bag-n { font-weight: 500; font-size: var(--t-sm); color: var(--ash); }
+.economy-bag-things { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; min-height: 0; }
+.economy-bag-left { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.economy-bag-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); padding: var(--s4) var(--pad) var(--s3); }
+.economy-bag-bar .search { flex: 1 1 11rem; max-width: 20rem; }
+.economy-bag-bar .seg { align-self: center; }
+.economy-bag-count:empty { display: none; }
+.economy-bag-shelf { flex: 1 1 0; min-height: 0; overflow: auto; padding: 3px var(--pad) var(--s5); overscroll-behavior: contain; }
+.economy-bag-nothing { flex: 1 1 0; display: grid; place-content: center; }
+
+.economy-bag-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--well); border-left: 1px solid var(--line); }
+.economy-bag-story { flex: 1 1 0; min-height: 0; overflow: auto; padding: 0 var(--s5) var(--s4); overscroll-behavior: contain; }
+.economy-bag-story > .sub { margin-top: var(--s2); }
+.economy-bag-back { display: none; }
+/* the lamp above the turntable has the colour of the rarity */
+.economy-bag-stage { position: relative; display: grid; place-items: center; min-height: 14.5rem; margin: 0 calc(-1 * var(--s5)) var(--s4); overflow: hidden;
+  background: radial-gradient(ellipse 60% 52% at 50% 46%, color-mix(in srgb, var(--economy-tone) 26%, transparent), transparent 100%), var(--well); border-bottom: 1px solid var(--line); }
+.economy-turn { cursor: grab; touch-action: pan-y; }
+.economy-turn:active { cursor: grabbing; }
+.economy-poster { margin: var(--s2) auto; }
+.economy-bag-foot { flex: none; padding: var(--s3) var(--s5) var(--s4); border-top: 1px solid var(--line); }
+.economy-bag-foot:not(:has(> :not([hidden]))) { display: none; }
+.economy-bag-note { display: flex; align-items: center; gap: 0.5rem; font-size: var(--t-sm); color: var(--paper-dim); }
+.economy-bag-note + .economy-bag-deeds:not([hidden]) { margin-top: var(--s3); }
+.economy-bag-deeds { display: grid; gap: var(--s2); }
+.economy-bag-deeds > button { width: 100%; }
+.economy-bag-deeds > button[aria-disabled=true] { opacity: 0.6; cursor: default; }
+.economy-bag.is-bare .economy-bag-bar, .economy-bag.is-bare .economy-bag-side { display: none; }
+.economy-bag.is-bare .economy-bag-things { grid-template-columns: minmax(0, 1fr); }
+
+/* ── coins ───────────────────────────────────────────────────────────────────────────────────────────────── */
+.economy-bag-purse { flex: 1 1 0; min-height: 0; }
+.economy-money { display: grid; grid-template-columns: 21rem minmax(0, 1fr); height: 100%; min-height: 0; }
+.economy-money > :first-child { min-height: 0; overflow: auto; background: var(--well); border-right: 1px solid var(--line); }
+.economy-today { display: flex; flex-direction: column; gap: var(--s5); padding: var(--s5); }
+.economy-purse { display: flex; flex-direction: column; gap: 0.35rem; }
+.economy-purse > .coins { font-size: 2.6rem; line-height: 1.1; }
+.economy-pay { display: flex; flex-direction: column; gap: var(--s2); }
+.economy-pay > .meter { height: 0.7rem; --tone: var(--bulb); }
+.economy-pay > .sub { font-size: var(--t-sm); }
+.economy-sources { display: flex; flex-direction: column; gap: var(--s3); }
+.economy-sources > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.3rem var(--s3); align-items: baseline; }
+.economy-sources .num { font-size: var(--t-sm); }
+.economy-sources .meter { grid-column: 1 / -1; height: 0.3rem; --tone: var(--teal); }
+.economy-ledger { min-height: 0; overflow: auto; padding: var(--s4) var(--pad) var(--s5); }
+.economy-ledger:focus-visible { outline-offset: -3px; }
+.economy-ledger > h3 { padding: var(--s3) 0 var(--s1); }
+.economy-ledger > h3:first-child { padding-top: 0; }
+.economy-line { padding-inline: 0; }
+.economy-line .item-title { overflow-wrap: anywhere; }
+.economy-way { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: var(--plate); color: var(--paper-dim); }
+.economy-way.is-in { background: var(--teal-well); color: var(--teal-text); }
+.economy-sum { display: flex; flex-direction: column; align-items: flex-end; flex: none; font-variant-numeric: tabular-nums; }
+.economy-sum > b { font-size: var(--t-lg); line-height: 1.2; }
+.economy-sum > .is-in { color: var(--teal-text); }
+.economy-sum > span { font-size: var(--t-sm); color: var(--ash); }
+.economy-ledger-end { padding-top: var(--s4); text-align: center; }
+
+/* ── the pocket ──────────────────────────────────────────────────────────────────────────────────────────── */
+.economy-pocket-row { display: flex; align-items: center; justify-content: flex-end; gap: var(--s3); padding: 0 0.3rem 0.3rem 0; }
+.economy-pocket-name { font-weight: 600; opacity: 0; transform: translateX(0.6rem); transition: opacity var(--calm), transform var(--calm); }
+.economy-pocket-name.is-on { opacity: 1; transform: none; }
+button.economy-pocket {
+  --charge: 360deg; position: relative; flex: none; width: 4.6rem; height: 4.6rem; min-height: 0; margin: 0; padding: 0; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 3px var(--bezel), var(--lift);
+}
+button.economy-pocket:active:not(:disabled) { transform: scale(0.95); box-shadow: 0 0 0 3px var(--bezel), var(--lift); }
+.economy-pocket-ring { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--economy-tone) var(--charge), var(--track) 0); mask: radial-gradient(circle closest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); }
+.economy-pocket.is-waiting .economy-pocket-ring { background: conic-gradient(var(--bulb) var(--charge), var(--track) 0); }
+.economy-pocket-pic { display: grid; place-items: center; transition: opacity var(--quick); }
+.economy-pocket.is-waiting .economy-pocket-pic { opacity: 0.45; }
+.economy-pocket-pic > img { width: 3.1rem; height: 3.1rem; }
+.economy-pocket-wait { position: absolute; inset: 0; display: grid; place-items: center; font: 700 1.05rem/1 var(--font-tight); text-shadow: var(--engrave); }
+.economy-pocket-wait:empty { display: none; }
+.economy-pocket > kbd { position: absolute; left: -0.35rem; bottom: -0.2rem; font-size: 0.85rem; }
+.economy-pocket-qty { position: absolute; right: -0.3rem; bottom: -0.15rem; padding: 0.05rem 0.4rem 0.1rem; border-radius: var(--corner); background: var(--bezel); color: var(--paper); font: 700 var(--t-md)/1.3 var(--font-tight); text-shadow: none; }
+.economy-pocket-qty:empty { display: none; }
+.economy-pocket.is-ready { animation: economy-ready 420ms var(--ease); }
+.economy-pocket.is-used .economy-pocket-pic { animation: economy-used 260ms var(--ease); }
+@keyframes economy-ready { 0% { transform: scale(1); } 40% { transform: scale(1.12); } }
+@keyframes economy-used { 30% { transform: translateY(-0.7rem) scale(1.15); } }
+
+/* ── the show case ───────────────────────────────────────────────────────────────────────────────────────── */
+.economy-case { display: flex; flex-direction: column; gap: var(--s5); }
+.economy-case-top { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: var(--s5); }
+.economy-case-top > .empty { grid-column: 1 / -1; padding: var(--s5); }
+.economy-case-top > .economy-bag-stage { align-self: start; margin: 0; border: 1px solid var(--line); border-radius: var(--corner); }
+.economy-case-words { display: flex; flex-direction: column; justify-content: center; gap: var(--s3); min-width: 0; }
+.economy-case-bag { display: flex; flex-direction: column; gap: var(--s3); padding-top: var(--s5); border-top: 1px solid var(--line); }
+.economy-case-bag .search { max-width: 20rem; }
+.economy-case-shelf { padding: 3px 0; }
+
+/* ── narrow: two pages instead of two halves ─────────────────────────────────────────────────────────────── */
+@media (max-width: 760px) {
+  #panel-economy-bag { height: 100%; }
+  .economy-bag-tabs { flex-wrap: nowrap; gap: 0 var(--s4); overflow-x: auto; scrollbar-width: none; }
+  .economy-bag-tabs > button { flex: none; }
+  .economy-bag-things { grid-template-columns: minmax(0, 1fr); }
+  .economy-bag-bar .search { flex-basis: 100%; max-width: none; }
+  .economy-bag-side { display: none; border: 0; }
+  .economy-bag.is-detail .economy-bag-left { display: none; }
+  .economy-bag.is-detail .economy-bag-side { display: flex; }
+  .economy-bag-back { display: inline-flex; flex: none; align-self: flex-start; margin: var(--s2) var(--s2) 0; }
+  .economy-bag-story { padding-inline: var(--s4); }
+  .economy-bag-stage { margin-inline: calc(-1 * var(--s4)); }
+  .economy-bag .economy-tiles, .economy-case .economy-tiles { grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr)); gap: var(--s2); }
+  .economy-money { display: block; overflow: auto; }
+  .economy-money > :first-child { border: 0; border-bottom: 1px solid var(--line); }
+  .economy-ledger { overflow: visible; }
+  .economy-case-top { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-height: 480px) {
+  .economy-bag-stage { min-height: 0; }
+  .economy-bag-deeds { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+  button.economy-pocket { width: 3.6rem; height: 3.6rem; }
+  .economy-pocket-pic > img { width: 2.4rem; height: 2.4rem; }
+}

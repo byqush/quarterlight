@@ -1,0 +1,112 @@
+// What every browser part of this squad works with. createCore(app) makes one object, `c`:
+//   c.ask(verb, data)        a question to the server, 'worlds.<verb>'; rejects with a sentence for people
+//   c.on(what, fn)           what the server tells on its own, names in TELL of shared/messages.js
+//   c.mini                   miniatures: mesh, show, still (view.js)
+//   c.thumb(idOrCard)        -> Promise<url> of a 16:9 picture: the owner's cover, or a miniature in the world's own light
+//   c.picture(card, attrs)   an element that shows this picture as soon as it can be seen
+//   c.heart(card)            the like button
+//   c.go(card)               closes everything and travels there
+//   c.changed(card)          tell the others that a card has news: bus event 'worlds:card' { card }
+//   c.say(err)               shows an error as a toast
+//   c.parts                  the other parts, filled by client/index.js: wish, keep, atlas, ignite, stage. Read it when you need it, not in setup
+import { ASK, TELL, COVER } from '../../shared/messages.js';
+import { createMini } from './view.js';
+
+const PICTURES = 160;
+
+export function createCore(app) {
+  const { ui } = app, { h, icon } = ui, pictures = new Map(), queue = [];
+  let drawing = false, eyes = null;
+
+  const c = {
+    app, parts: {}, mini: createMini(app),
+    ask(verb, data = {}) {
+      if (!ASK[verb]) throw new Error(`worlds: shared/messages.js has no message "${verb}"`);
+      return app.net.request(`worlds.${verb}`, data);
+    },
+    on: (what, fn) => app.net.on(TELL[what], fn),
+    say: err => ui.toast(err.message, { kind: 'bad' }),
+    changed: card => app.bus.emit('worlds:card', { card }),
+    async go(card, opts) {
+      ui.closeAll();
+      if (app.store.get('world')?.id === card.id) { ui.toast('You are already here.'); return; }
+      await app.travel.to(card.id, opts).catch(err => app.log.warn('Travel did not work:', err.message));       // travel tells the player itself
+    },
+    /** 'just now', '5 minutes ago', 'on 3 May' */
+    ago(at) {
+      const s = Math.max(0, (app.net.now() - at) / 1000), one = (n, word) => `${n} ${word}${n === 1 ? '' : 's'} ago`;
+      if (s < 60) return 'just now';
+      if (s < 3600) return one(Math.floor(s / 60), 'minute');
+      if (s < 86400) return one(Math.floor(s / 3600), 'hour');
+      if (s < 86400 * 14) return one(Math.floor(s / 86400), 'day');
+      return `on ${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+    },
+  };
+
+  // ── pictures ────────────────────────────────────────────────────────────
+  // Drawn one after the other: each costs a few milliseconds, and a list of sixty worlds must not stop the game.
+  async function next() {
+    if (drawing) return;
+    drawing = true;
+    while (queue.length) {
+      const { card, resolve, reject } = queue.shift();
+      try {
+        const blob = await c.mini.still({ world: card.id, updated: card.updated }, card.sky, { width: COVER.w / (globalThis.devicePixelRatio || 1), height: COVER.h / (globalThis.devicePixelRatio || 1), turn: 0.7 + (parseInt(card.id.slice(-3), 36) || 0) % 7 * 0.2, tilt: 0.36, near: 0.56 });
+        resolve(URL.createObjectURL(blob));
+      } catch (err) { reject(err); }
+      await new Promise(r => { setTimeout(r, 30); });
+    }
+    drawing = false;
+  }
+  function thumbOf(card) {
+    if (card.cover) return Promise.resolve(`/api/worlds/cover/${encodeURIComponent(card.id)}?v=${card.cover}`);
+    const known = pictures.get(card.id), stamp = `${card.updated}:${JSON.stringify(card.sky)}`;
+    if (known?.stamp === stamp) return known.url;
+    const url = new Promise((resolve, reject) => { queue.push({ card, resolve, reject }); });
+    pictures.delete(card.id);
+    pictures.set(card.id, { stamp, url });
+    url.catch(() => { if (pictures.get(card.id)?.url === url) pictures.delete(card.id); });          // asked again the next time
+    const drop = old => old.url.then(u => setTimeout(() => URL.revokeObjectURL(u), 20000), () => {});
+    if (known) drop(known);
+    if (pictures.size > PICTURES) { const [id, old] = pictures.entries().next().value; pictures.delete(id); drop(old); }
+    next();
+    return url;
+  }
+  c.thumb = async ref => thumbOf(typeof ref === 'string' ? (await c.ask('card', { world: ref })).card : ref);
+
+  c.picture = (card, attrs = {}) => {
+    const { zenith, horizon, ground } = card.sky;
+    const img = h('img', { alt: '', draggable: false }), el = h('div.worlds-picture', { ...attrs, style: { background: `linear-gradient(${zenith}, ${horizon} 72%, ${ground} 73%)`, ...attrs.style } }, img);
+    img.addEventListener('load', () => el.classList.add('is-there'));
+    eyes ??= new IntersectionObserver(seen => {
+      for (const e of seen) {
+        if (!e.isIntersecting) continue;
+        eyes.unobserve(e.target);
+        e.target.worldsShow?.();
+      }
+    }, { rootMargin: '120px' });
+    el.worldsShow = () => thumbOf(card).then(url => { img.src = url; }, () => {});                    // the sky of the world stays, which is a picture too
+    eyes.observe(el);
+    return el;
+  };
+
+  // ── the like button ─────────────────────────────────────────────────────
+  c.heart = card => {
+    const count = h('span.num', null, String(card.likes));
+    const el = h('button.worlds-heart', { 'aria-pressed': String(card.liked), 'aria-label': `Like ${card.name}`, disabled: card.mine, title: card.mine ? 'Likes from your visitors' : null }, icon('heart', 16), count);
+    const paint = () => { el.setAttribute('aria-pressed', String(card.liked)); count.textContent = String(card.likes); };
+    el.addEventListener('click', async e => {
+      e.stopPropagation();
+      el.disabled = true;
+      try {
+        Object.assign(card, await c.ask('like', { world: card.id, on: !card.liked }));
+        app.audio.play(card.liked ? 'core:coin:one' : 'core:ui:click');
+        paint();
+        c.changed(card);
+      } catch (err) { c.say(err); }
+      el.disabled = card.mine;
+    });
+    return el;
+  };
+  return c;
+}

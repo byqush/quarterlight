@@ -1,7 +1,7 @@
 // The interface kit: one object that every module draws with. This file puts the parts together and owns the keys that work everywhere:
 // Escape, Tab, arrows, F8. The parts live in ui-*.js next to it.
 import { ORDER } from '../../shared/constants.js';
-import { h, icon, paintRange } from './ui-dom.js';
+import { h, icon, isTyping, paintRange } from './ui-dom.js';
 import { createPanels } from './ui-panels.js';
 import { createDialogs } from './ui-dialog.js';
 import { createHud, createCrosshair, addStatus } from './ui-hud.js';
@@ -83,6 +83,8 @@ export function createUi(app) {
     _cover: coverUp,
     _panelOpen: () => dialogs.any() || panels.any(),
     _calm: isCalm,
+    /** Every registered panel, for tools that look at all of them: [{ id, title, size, side, owner, usable, open(data), close() }]. */
+    _panels: panels.list,
     _sound: sound,
   };
 
@@ -105,6 +107,34 @@ export function createUi(app) {
   };
   app.settings.on('ui.motion', motion, true);
   calmQuery.addEventListener('change', motion);
+
+  // ── room on the page ────────────────────────────────────────────────────
+  /** Toasts begin below whatever stands over them: a banner always, the compass on a narrow screen. */
+  function placeToasts() {
+    const left = lane.offsetLeft, right = left + lane.offsetWidth;
+    let low = 0;
+    const sign = layers.banner.lastElementChild;                    // while it hangs there, the compass is not to be seen
+    for (const el of [sign ? null : topSlot, sign]) {
+      if (!el?.offsetHeight) continue;
+      const from = el === topSlot ? el.offsetLeft : el.offsetLeft - el.offsetWidth / 2;          // a banner is centred by a transform
+      if (from < right && from + el.offsetWidth > left) low = Math.max(low, el.offsetTop + el.offsetHeight);
+    }
+    root.style.setProperty('--toast-top', low ? `${low + 12}px` : '0px');
+  }
+  const topSlot = layers.hud.querySelector('.at-top');
+  new ResizeObserver(placeToasts).observe(topSlot);
+  new MutationObserver(placeToasts).observe(layers.banner, { childList: true });
+  window.addEventListener('resize', placeToasts);
+
+  /** The keyboard of a phone lies over the page without telling the layout. The interface moves into the part that is left. */
+  function makeRoom() {
+    const view = window.visualViewport, lost = innerHeight - view.height, on = lost > 120 && view.scale < 1.01 && isTyping();
+    root.classList.toggle('has-keyboard', on);
+    root.style.setProperty('--view-top', on ? `${Math.round(view.offsetTop)}px` : '0px');
+    root.style.setProperty('--keyboard', on ? `${Math.max(0, Math.round(lost - view.offsetTop))}px` : '0px');
+    if (on) document.activeElement.scrollIntoView({ block: 'nearest' });
+  }
+  for (const type of ['resize', 'scroll']) window.visualViewport?.addEventListener(type, makeRoom);
 
   // ── built-in panels and HUD ─────────────────────────────────────────────
   addStatus(app, ui.hud, isCalm);

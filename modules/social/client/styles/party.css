@@ -1,0 +1,42 @@
+/* Party page, travel countdown, ready check, Rally. Owner: W10.3. Classes start with social-party and social-rally. */
+
+/* ── the page ────────────────────────────────────────────────────────────────────────────────────────────── */
+.social-party-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--s4); margin-bottom: var(--s4); }
+.social-party-head .grow { min-width: 15rem; }
+.social-page .social-party-head h3, .social-page .social-party-alone h3 { padding: 0 0 0.2rem; font-size: var(--t-xl); }
+.social-party-head button { margin: 0 0 3px; }
+
+/* eight places, a bulb for each one that is taken */
+.social-party-seats { display: flex; gap: 0.5rem; margin-top: 0.7rem; }
+.social-party-seats > i { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #39324d; box-shadow: inset 0 0 0 1px var(--line-hi); }
+.social-party-seats > i.is-lit { background: var(--bulb); box-shadow: 0 0 9px rgba(255, 210, 122, 0.65); }
+
+.social-party-lead { gap: 0.25rem; flex: none; }
+.social-party-note { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s4); padding: var(--s3) var(--s4); border-radius: var(--corner); background: var(--plate); color: var(--paper-dim); line-height: 1.35; }
+.social-party-note > .icon { color: var(--bulb); }
+.social-party-note b { display: block; color: var(--paper); }
+label.social-party-note { cursor: pointer; }
+
+.social-party-alone { display: flex; align-items: flex-start; gap: var(--s4); padding: var(--s4); margin-bottom: var(--s3); border-radius: var(--corner); background: var(--plate); }
+.social-party-alone > .icon { margin-top: 0.15rem; color: var(--teal); }
+.social-party-alone .sub { max-width: 34rem; }
+
+/* ── countdown: the number stands on the glass of a small screen ─────────────────────────────────────────── */
+.social-party-count { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.9rem; height: 2.9rem; border-radius: var(--corner); background: #04120f; box-shadow: inset 0 0 0 1px var(--phosphor-dim), inset 0 0 12px rgba(143, 245, 223, 0.18); font: 400 2.5rem/1 var(--font-screen); color: var(--phosphor); }
+
+/* ── ready check ─────────────────────────────────────────────────────────────────────────────────────────── */
+.social-party-tally { width: min(20rem, 45vw); padding: 0.8rem 0.9rem 0.85rem; text-align: left; text-shadow: none; background: var(--ink); border: 1px solid var(--line); border-left: 3px solid var(--bulb); border-radius: var(--corner); box-shadow: var(--lift); animation: social-ask-in 240ms var(--ease); }
+.social-party-tally.is-good { border-left-color: var(--teal); }
+.social-party-tally > strong { display: block; font-size: var(--t-lg); line-height: 1.25; }
+.social-party-tally.is-good > strong { color: var(--teal); }
+.social-party-lamps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem 0.4rem; margin-top: 0.7rem; }
+.social-party-lamp { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; min-width: 0; }
+.social-party-lamp > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 var(--t-xs)/1.2 var(--font-tight); color: var(--paper-dim); }
+.social-party-lamp > i { position: absolute; top: 1.35rem; left: calc(50% + 0.45rem); display: flex; align-items: center; justify-content: center; width: 1.05rem; height: 1.05rem; border-radius: 50%; border: 2px solid var(--ink); background: #5b5670; color: var(--ink); }
+.social-party-lamp[data-answer=yes] > i { background: var(--teal); }
+.social-party-lamp[data-answer=no] > i { background: var(--bulb); }
+.social-party-lamp[data-answer=wait] > .social-face { opacity: 0.5; }
+
+/* ── the call of a Rally ─────────────────────────────────────────────────────────────────────────────────── */
+.social-rally-banner { flex: none; width: 3.4rem; height: 5.1rem; border-radius: 0 0 2px 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.45); border-top: 3px solid #b98a45; }
+.social-rally-word { display: block; font: 400 1.7rem/1 var(--font-sign); color: var(--bulb); }

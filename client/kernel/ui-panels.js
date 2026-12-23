@@ -159,7 +159,7 @@ export function createPanels(app, layer, hooks) {
   function panel(d) {
     if (!d?.id || !d.title || typeof d.mount !== 'function') throw new Error('ui.panel needs id, title and mount');
     if (recs.has(d.id)) throw new Error(`The panel "${d.id}" is already registered`);
-    const rec = { d, el: null, body: null, back: null, off: null, from: null, focus: null };
+    const rec = { d, owner: app.owner ?? 'kernel', el: null, body: null, back: null, off: null, from: null, focus: null };
     recs.set(d.id, rec);
     bindKey(rec);
     return {
@@ -177,6 +177,7 @@ export function createPanels(app, layer, hooks) {
     menuEntries: () => [...recs.values()].filter(r => r.d.menu && (!r.d.when || r.d.when()))
       .map(r => ({ id: r.d.id, label: r.d.menu.label, icon: r.d.icon, order: r.d.menu.order ?? 0, group: r.d.menu.group ?? 'play', action: r.d.key ? `panel.${r.d.id}` : null, run: () => { if (sideOf(r) !== 'center') closeCentre(); openRec(r); } }))
       .sort((a, b) => a.order - b.order),
+    list: () => [...recs.values()].map(r => ({ id: r.d.id, title: r.d.title, size: r.d.size ?? 'md', side: sideOf(r), owner: r.owner, usable: !r.d.when || !!r.d.when(), open: data => openRec(r, data), close: () => closeRec(r) })),
     any: () => order.length > 0,
     /** What can be reached now, from left to right. */
     roots,

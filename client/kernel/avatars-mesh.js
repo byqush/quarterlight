@@ -15,6 +15,19 @@ export const lighter = (hex, t = 0.25) => blend(hex, '#fff6e6', t);
 const TAU = Math.PI * 2;
 const power = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
 
+/** Leaves out the rows of a shape that lie almost on the line between their neighbours: [row, how far row i is off the line from a to c]. */
+function thin(rows, off, limit) {
+  const kept = [rows[0]];
+  for (let i = 1; i < rows.length; i++) if (i === rows.length - 1 || off(kept[kept.length - 1], rows[i], rows[i + 1]) > limit) kept.push(rows[i]);
+  return kept;
+}
+const along = (a, b, c, k) => { const d = c[k] - a[k]; return Math.abs(d) < 1e-6 ? 0.5 : clamp((b[k] - a[k]) / d, 0, 1); };
+const ringOff = (a, b, c) => {
+  if (b[4]?.c || b[4]?.hard || a[4]?.c || c[4]?.c || c[4]?.hard) return 1;
+  const t = along(a, b, c, 0), r = (q, k) => q[k] ?? q[k - 1] ?? q[1], z = q => q[4]?.z ?? 0, x = q => q[4]?.x ?? 0;
+  return Math.max(Math.abs(b[1] - mix(a[1], c[1], t)), Math.abs(r(b, 2) - z(b) - mix(r(a, 2) - z(a), r(c, 2) - z(c), t)), Math.abs(r(b, 3) + z(b) - mix(r(a, 3) + z(a), r(c, 3) + z(c), t)), Math.abs(x(b) - mix(x(a), x(c), t)));
+};
+
 export class Mesh {
   /** detail below 1 makes every round shape with fewer sides. */
   constructor(detail = 1) {
@@ -22,14 +35,20 @@ export class Mesh {
     this.pos = []; this.nor = []; this.col = []; this.mat = []; this.skin = []; this.idx = [];
     this.pen = { c: [255, 255, 255], rough: 0.8, metal: 0, glow: 0, face: 0 };
     this.bones = [0, 0, 0];
+    this.tone = null;                                                      // a finish laid over every colour except `bare`, the skin
+    this.bare = null;
     this.tf = null;
     this.tfStack = [];
   }
-  sides(n) { return Math.max(Math.min(n, this.detail < 0.6 ? 4 : 5), Math.round(n * this.detail), 3); }
+  sides(n) { return Math.max(Math.min(n, this.detail < 0.5 ? 3 : this.detail < 0.6 ? 4 : 5), Math.round(n * this.detail), 3); }
   get triangles() { return this.idx.length / 3; }
 
   /** Surface of everything that follows. */
-  paint(hex, { rough = 0.8, metal = 0, glow = 0, face = 0 } = {}) { this.pen = { c: rgb(hex), rough, metal, glow, face }; return this; }
+  paint(hex, { rough = 0.8, metal = 0, glow = 0, face = 0 } = {}) {
+    this.pen = { c: rgb(hex), rough, metal, glow, face };
+    if (this.tone && hex !== this.bare) Object.assign(this.pen, this.tone);
+    return this;
+  }
   /** Bone of everything that follows, or a blend of two. */
   bone(a, b = a, w = 0) { this.bones = [a, b, w]; return this; }
 
@@ -84,10 +103,11 @@ export class Mesh {
    * Skin over a stack of rings: [y, rx, front, back, extra]. front is the radius towards -Z, back towards +Z, both default to rx.
    * extra: x, z (centre), n (2 = ellipse, higher = squarer), c (colour from here on), hard (sharp edge), ao.
    * opts: seg, n, cap ('both' | 'top' | 'bottom' | 'none'), arc [from, to] with 0 at the front and positive towards +X,
-   * wave [count, depth] for pleats, skin (x, y, z) => [boneA, boneB, weight].
+   * wave [count, depth] for pleats, skin (x, y, z) => [boneA, boneB, weight], exact: seg is meant literally.
    */
-  loft(rings, { seg = 10, n = 2.2, cap = 'both', flat = false, arc = null, wave = null, skin = null } = {}) {
-    const count = this.sides(seg), pleats = wave ? Math.round(wave[0] * count / seg) : 0;
+  loft(rings, { seg = 10, n = 2.2, cap = 'both', flat = false, arc = null, wave = null, skin = null, exact = false, box = false } = {}) {
+    const count = exact ? seg : this.sides(seg), pleats = wave ? Math.round(wave[0] * count / seg) : 0;
+    if (this.detail < 0.34 && !skin) rings = thin(rings, ringOff, 0.014);
     const v0 = this.pos.length / 3, i0 = this.idx.length, rows = [], welds = [], cols = arc ? count + 1 : count;
     let color = null;
     const addRow = (ring) => {
@@ -95,7 +115,7 @@ export class Mesh {
       if (rx < 1e-4 && rf < 1e-4) { this.vertex(X, y, Z, skin?.(X, y, Z), e.ao ?? 1, color); return { at, count: 1 }; }
       const ex = 2 / (e.n ?? n);
       for (let i = 0; i < cols; i++) {
-        const a = arc ? mix(arc[0], arc[1], i / count) : i / count * TAU, s = Math.sin(a), c = Math.cos(a), w = wave ? 1 + wave[1] * Math.cos(a * pleats) : 1;
+        const a = arc ? mix(arc[0], arc[1], i / count) : (box ? i + 0.5 : i) / count * TAU, s = box ? Math.sign(Math.sin(a)) : Math.sin(a), c = box ? Math.sign(Math.cos(a)) : Math.cos(a), w = wave ? 1 + wave[1] * Math.cos(a * pleats) : 1;
         const x = X + rx * power(s, ex) * w, z = Z - (c > 0 ? rf : rb) * power(c, ex) * w;
         this.vertex(x, y, z, skin?.(x, y, z), e.ao ?? 1, color);
       }
@@ -147,6 +167,7 @@ export class Mesh {
   ball([x, y, z], [rx, ry, rz], { seg = 8, rows = 4, n = 2, ao = 1 } = {}) {
     const rings = [];
     if (this.detail < 0.8 && rows > 3) rows--;
+    if (this.detail < 0.5 && rows > 2) rows--;
     for (let i = 0; i <= rows; i++) {
       const a = (i / rows - 0.5) * Math.PI, end = i === 0 || i === rows, c = end ? 0 : Math.cos(a);
       rings.push([y + Math.sin(a) * ry, c * rx, c * rz, c * rz, { x, z, ao }]);
@@ -156,6 +177,7 @@ export class Mesh {
 
   /** Block with bevelled edges, standing on y. */
   block([x, y, z], [w, h, d], bevel = 0.02, { taper = 1, ao = 1 } = {}) {
+    if (this.detail < 0.5) return this.loft([[y, w / 2, d / 2, d / 2, { x, z, ao }], [y + h, w / 2 * taper, d / 2 * taper, d / 2 * taper, { x, z, ao }]], { seg: 4, exact: true, flat: true, box: true });
     const hw = w / 2, hd = d / 2, b = Math.min(bevel, hw * 0.9, hd * 0.9, h * 0.45), v0 = this.pos.length / 3, i0 = this.idx.length, rows = [];
     const row = (yy, inset, k) => {
       const at = this.pos.length / 3, X = hw * k - inset, Z = hd * k - inset, e = b * 0.8;
@@ -202,7 +224,48 @@ export class Mesh {
   /** Flat disc with a rounded rim, its axis along Z (a badge, a coin, a lens). */
   disc(at, radius, thick, { seg = 10, turn = [0, 0, 0], squash = 1 } = {}) {
     return this.place(at, [turn[0] - Math.PI / 2, turn[1], turn[2]], [1, 1, squash], () =>
-      this.loft([[-thick / 2, radius * 0.94], [0, radius], [thick / 2, radius * 0.94]], { seg, n: 2, flat: true }));
+      this.loft(this.detail < 0.6 ? [[-thick / 2, radius], [thick / 2, radius]] : [[-thick / 2, radius * 0.94], [0, radius], [thick / 2, radius * 0.94]], { seg, n: 2, flat: true }));
+  }
+
+  /** A thin surface through rows of points, seen from both sides. colors: one per row, from that row on. */
+  sheet(rows, { skin = null, ao = 1, colors = null } = {}) {
+    const v0 = this.pos.length / 3, i0 = this.idx.length;
+    for (let r = 0; r + 1 < rows.length; r++) {
+      const fresh = r === 0 || (colors && colors[r] !== colors[r - 1]), c = colors ? rgb(colors[r]) : null;
+      if (fresh) for (const p of rows[r]) this.vertex(p[0], p[1], p[2], skin?.(...p), ao, c);
+      for (const p of rows[r + 1]) this.vertex(p[0], p[1], p[2], skin?.(...p), ao, c);
+      const n = rows[r].length, b = this.pos.length / 3 - n;
+      this.bridge({ at: b - n, count: n }, { at: b, count: n }, false);
+    }
+    this.finish(v0, i0, null);
+    return this;
+  }
+
+  /** A flat sign cut along an outline [[u, v], ...] that can be seen whole from its middle. on(u, v) gives the point on the body. */
+  sign(outline, on, { skin = null, rings = 1 } = {}) {
+    if (this.detail < 0.6) rings = 1;
+    const v0 = this.pos.length / 3, i0 = this.idx.length, n = outline.length, put = (u, v) => { const p = on(u, v); return this.vertex(p[0], p[1], p[2], skin?.(...p)); };
+    let mu = 0, mv = 0;
+    for (const [u, v] of outline) { mu += u / n; mv += v / n; }
+    let inner = { at: put(mu, mv), count: 1 };
+    for (let k = 1; k <= rings; k++) {
+      const at = this.pos.length / 3;
+      for (const [u, v] of outline) put(mix(mu, u, k / rings), mix(mv, v, k / rings));
+      this.bridge(inner, { at, count: n }, true);
+      inner = { at, count: n };
+    }
+    this.finish(v0, i0, null);
+    return this;
+  }
+
+  /** The cheapest round thing there is, six triangles: a bulb or a button that sits on something and bulges towards `out`. */
+  bead([x, y, z], r, out = [0, 0, -1], skin = null) {
+    const v0 = this.pos.length / 3, i0 = this.idx.length, n = this.detail < 0.6 ? 5 : 6, o = unit(out), s = unit(Math.abs(o[1]) > 0.9 ? [1, 0, 0] : [-o[2], 0, o[0]]), u = cross(s, o), at = v0 + 1;
+    this.vertex(x + o[0] * r * 0.8, y + o[1] * r * 0.8, z + o[2] * r * 0.8, skin?.(x, y, z));
+    for (let i = 0; i < n; i++) { const c = Math.cos(i / n * TAU) * r, k = Math.sin(i / n * TAU) * r; this.vertex(x + s[0] * c + u[0] * k, y + s[1] * c + u[1] * k, z + s[2] * c + u[2] * k, skin?.(x, y, z)); }
+    for (let i = 0; i < n; i++) this.idx.push(v0, at + i, at + (i + 1) % n);
+    this.finish(v0, i0, null);
+    return this;
   }
 
   /** Runs fn(side) for the right (+1) and the left (-1), mirrored. */

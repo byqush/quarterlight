@@ -1,0 +1,118 @@
+/* The card of a person and the card editor. Owner: W09.2
+   --tone is the colour of the person, --tone-ink whatever can be read on it. The card itself is paper: the only light surface in the house. */
+
+#panel-accounts-card { max-width: 54rem; }
+#panel-accounts-card .panel-body { min-height: 12rem; }
+.accounts-card-wait { padding: var(--s6); text-align: center; }
+
+/* ── the card ────────────────────────────────────────────────────────────────────────────────────────────── */
+.accounts-card {
+  --soft: color-mix(in srgb, var(--ink) 74%, var(--paper));
+  display: grid; grid-template-columns: 18rem minmax(0, 1fr); min-height: 27rem; padding: 0.55rem; border-radius: var(--corner); background: var(--paper); color: var(--ink);
+  box-shadow: 0 0 0 1px var(--bulb-deep), 0 0 0 4px var(--bezel), 0 0 0 5px var(--bulb-deep), 0 0 2.6rem rgba(255, 200, 120, 0.2);
+}
+.accounts-card-print { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s3); min-width: 0; padding: 0.95rem 1.1rem 0.9rem 1.6rem; }
+.accounts-card-print > * { max-width: 100%; }
+.accounts-card-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
+.accounts-card-initials { padding: 0.1rem 0.55rem 0.05rem; border-radius: var(--corner); background: var(--tone); color: var(--tone-ink); font: 400 1.6rem/1.15 var(--font-screen); letter-spacing: 0.08em; box-shadow: inset 0 0 0 1px rgba(13, 16, 32, 0.22); }
+.accounts-card-role { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.6rem; border-radius: var(--corner); background: var(--ink); color: var(--bulb); font: 600 var(--t-sm)/1.4 var(--font-ui); }
+.accounts-card-row { display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0; font-size: var(--t-sm); font-weight: 600; }
+.accounts-card-row > b { flex: none; padding: 0.1rem 0.4rem; border-radius: 2px; background: var(--tone); color: var(--tone-ink); font: 700 var(--t-sm)/1.35 var(--font-tight); letter-spacing: 0.04em; }
+
+.accounts-card-name { margin-top: 0.15rem; font: 400 2.5rem/1.02 var(--font-sign); overflow-wrap: anywhere; text-wrap: balance; }
+.accounts-card-name.is-medium { font-size: 1.95rem; }
+.accounts-card-name.is-long { font-size: 1.5rem; line-height: 1.08; }
+.accounts-card-since { margin-top: -0.35rem; color: var(--soft); font-size: var(--t-sm); font-weight: 500; }
+.accounts-card-place { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: var(--t-sm); }
+.accounts-card-lamp { flex: none; width: 0.62rem; height: 0.62rem; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 2px var(--soft); }
+.accounts-card-place.is-on > .accounts-card-lamp { background: var(--teal); box-shadow: 0 0 0 2px var(--teal-deep); }
+.accounts-card-place:not(.is-on) { color: var(--soft); }
+.accounts-card-bio { max-height: 9.2rem; overflow: auto; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.45; }
+.accounts-card-bio.is-empty { color: var(--soft); font-style: italic; }
+.accounts-card-honours { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.accounts-card-pin { display: inline-flex; }
+.accounts-card-count { display: inline-flex; align-items: center; gap: 0.35rem; font: 600 var(--t-md)/1.2 var(--font-tight); }
+
+/* ── worlds: small dark signs screwed onto the card, their bulbs as bright as the marquee really is ───────── */
+.accounts-card-worlds { width: 100%; margin-top: auto; padding-top: var(--s3); border-top: 1px solid rgba(13, 16, 32, 0.2); }
+.accounts-card-worlds > h4 { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s2); font: 700 var(--t-md)/1.2 var(--font-tight); }
+.accounts-card-worlds > h4 > small { font: 500 var(--t-sm)/1.2 var(--font-ui); color: var(--soft); }
+.accounts-card-signs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2) var(--s3); }
+.accounts-card-signs > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.accounts-card-world { --face: var(--ink); --face-hi: var(--dusk); --lip: var(--bulb-deep); display: block; min-width: 0; min-height: 3.4rem; padding: 0.4rem 0.6rem 0.45rem; text-align: left; font-weight: 600; }
+.accounts-card-world > .bulbs, .accounts-card-dark > .bulbs { --size: 0.7rem; margin-bottom: 0.3rem; }
+.accounts-card-sign { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
+.accounts-card-sign > small { flex: none; font-size: var(--t-xs); font-weight: 500; color: var(--paper-dim); }
+.accounts-card-dark { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s3); padding: 0.4rem 0.6rem 0.5rem; border-radius: var(--corner); background: var(--ink); color: var(--paper-dim); font-size: var(--t-sm); font-weight: 500; }
+.accounts-card-dark > .bulbs { flex: 1 0 100%; }
+.accounts-card :focus-visible { outline-color: var(--ember); }
+
+/* ── what you can do ─────────────────────────────────────────────────────────────────────────────────────── */
+.accounts-card-deeds { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-top: var(--s5); }
+.accounts-card-deeds > button { margin-bottom: 0; }
+.accounts-card-deeds > button:not(.ghost) + button.ghost, .accounts-card-deeds > button.ghost:first-child { margin-left: auto; }
+.accounts-card-deeds > button.ghost { padding-inline: 0.7rem; }
+
+/* ── the stage ───────────────────────────────────────────────────────────────────────────────────────────── */
+.accounts-stage { position: relative; min-height: 16rem; overflow: hidden; border-radius: 2px; background: linear-gradient(var(--ink), var(--dusk) 78%); box-shadow: inset 0 0 0 1px var(--bezel); cursor: grab; touch-action: pan-y; user-select: none; }
+.accounts-stage.is-held { cursor: grabbing; }
+.accounts-stage-window { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.accounts-stage-window .is-high { stop-color: color-mix(in srgb, var(--sky) 20%, var(--ink)); }
+.accounts-stage-window .is-mid { stop-color: color-mix(in srgb, var(--rose) 34%, var(--dusk)); }
+.accounts-stage-window .is-low { stop-color: color-mix(in srgb, var(--ember) 74%, var(--dusk)); }
+.accounts-stage-window .is-sun { stop-color: var(--bulb); }
+.accounts-stage-window .is-pool { stop-color: var(--bulb); stop-opacity: 0.34; }
+.accounts-stage-window .is-none { stop-color: var(--bulb); stop-opacity: 0; }
+.accounts-stage-window .is-city { fill: var(--ink); opacity: 0.86; }
+.accounts-stage-window .is-pane { fill: var(--bulb); opacity: 0.8; }
+.accounts-stage-window .is-bars { fill: none; stroke: var(--ink); stroke-width: 3; }
+.accounts-stage-window .is-haze, .accounts-stage-window .is-halo, .accounts-stage-window .is-tube { fill: none; stroke: var(--tone, var(--ash)); }
+.accounts-stage-window .is-haze { stroke-width: 15; opacity: 0.13; }
+.accounts-stage-window .is-halo { stroke-width: 8; opacity: 0.26; }
+.accounts-stage-window .is-tube { stroke-width: 3; }
+.accounts-stage-window .is-floor { fill: var(--dusk); }
+.accounts-stage-window .is-sill { fill: var(--bulb-deep); }
+.accounts-stage-canvas { position: absolute; inset: 0; }
+.accounts-stage-hint { position: absolute; left: 0; right: 0; bottom: 0.45rem; display: flex; align-items: center; justify-content: center; gap: 0.35rem; color: var(--paper); font-size: var(--t-xs); font-weight: 500; text-shadow: var(--engrave); opacity: 0; transition: opacity var(--calm); pointer-events: none; }
+.accounts-stage:hover > .accounts-stage-hint, .accounts-stage:focus-visible > .accounts-stage-hint { opacity: 1; }
+.accounts-stage.is-known > .accounts-stage-hint { opacity: 0; }
+
+/* ── upright, for the editor ─────────────────────────────────────────────────────────────────────────────── */
+.accounts-card.is-small { grid-template-columns: minmax(0, 1fr); grid-template-rows: 20.5rem auto; min-height: 0; }
+.accounts-card.is-small .accounts-card-print { gap: var(--s2); padding: 0.85rem 0.6rem 0.5rem; }
+.accounts-card.is-small .accounts-card-name { font-size: 1.65rem; }
+.accounts-card.is-small .accounts-card-name.is-medium { font-size: 1.35rem; }
+.accounts-card.is-small .accounts-card-name.is-long { font-size: 1.12rem; }
+.accounts-card.is-small .accounts-card-since { margin-top: -0.2rem; }
+.accounts-card.is-small .accounts-card-bio { max-height: 6.4rem; font-size: var(--t-sm); }
+
+/* ── the editor ──────────────────────────────────────────────────────────────────────────────────────────── */
+.accounts-edit { display: grid; grid-template-columns: minmax(0, 1fr) 17.5rem; gap: 0 var(--s6); min-height: 100%; grid-template-rows: 1fr auto; }
+.accounts-edit-fields { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+.accounts-edit-fields h3 + .sub { margin-top: 0.3rem; }
+.accounts-edit-pair { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem; gap: var(--s4); align-items: start; }
+.accounts-edit-pair + .field-help { margin-top: -0.6rem; }
+.accounts-edit-initials > input { font: 400 1.5rem/1.1 var(--font-screen); letter-spacing: 0.16em; text-align: center; padding-block: 0; }
+.accounts-edit-initials > .field-error { font-size: var(--t-xs); }
+.accounts-edit-colours { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.accounts-edit-swatch { --face: var(--tone); --face-hi: var(--tone); --lip: rgba(0, 0, 0, 0.45); width: 2rem; min-height: 2rem; padding: 0; }
+.accounts-edit-swatch[aria-pressed=true] { outline: 2px solid var(--paper); outline-offset: 3px; }
+.accounts-edit-colours > input[type=color] { width: 3rem; height: 2.2rem; min-height: 2.2rem; margin-left: 0.4rem; }
+.accounts-edit-words { position: relative; }
+.accounts-edit-left { position: absolute; top: 0; right: 0; font-size: var(--t-sm); color: var(--ash); }
+.accounts-edit-preview { align-self: start; padding: 5px; }
+.accounts-edit > .foot { grid-column: 1 / -1; align-items: center; }
+.accounts-edit > .foot > button { margin-bottom: 0; }
+.accounts-edit-status { flex: 1 1 auto; color: var(--paper-dim); font-size: var(--t-sm); }
+.accounts-edit-status.is-bad { color: var(--rose-text); }
+
+@media (max-width: 760px) {
+  .accounts-card { grid-template-columns: minmax(0, 1fr); grid-template-rows: 18rem auto; }
+  .accounts-card.is-small { grid-template-rows: 13rem auto; }
+  .accounts-stage { min-height: 0; }
+  .accounts-card-print { padding: 0.9rem 0.6rem 0.5rem; }
+  .accounts-card-signs { grid-template-columns: minmax(0, 1fr); }
+  .accounts-edit { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; gap: var(--s5); }
+  .accounts-edit-preview { grid-row: 1; justify-self: center; width: min(100%, 18rem); }
+  .accounts-edit-pair { grid-template-columns: minmax(0, 1fr) 8rem; }
+}

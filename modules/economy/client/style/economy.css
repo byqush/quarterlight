@@ -1,0 +1,33 @@
+/* Shared pieces of the economy: tiles, prices, rarity. Every worker has a sheet of their own beside this one. */
+
+[data-rarity=common] { --economy-tone: var(--common); }
+[data-rarity=uncommon] { --economy-tone: var(--uncommon); }
+[data-rarity=rare] { --economy-tone: var(--rare); }
+[data-rarity=epic] { --economy-tone: var(--epic); }
+[data-rarity=legendary] { --economy-tone: var(--legendary); }
+[data-rarity=unique] { --economy-tone: var(--unique); }
+
+.economy-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.2rem, 1fr)); gap: var(--s3); align-content: start; }
+
+button.economy-tile {
+  --face: var(--plate); --face-hi: var(--plate-hi); --lip: #0a0c18;
+  position: relative; flex-direction: column; justify-content: flex-start; gap: 0.15rem; min-width: 0; margin: 0 0 3px; padding: 0.55rem 0.5rem 0.65rem;
+  border-top: 3px solid var(--economy-tone, var(--common)); font-weight: 500; line-height: 1.2;
+}
+button.economy-tile[aria-pressed=true] { background: var(--plate-hi); outline: 2px solid var(--bulb); outline-offset: -1px; }
+.economy-pic { display: block; object-fit: contain; opacity: 0; transition: opacity var(--calm); filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.45)); }
+.economy-pic.is-there { opacity: 1; }
+.economy-name { display: -webkit-box; overflow: hidden; max-width: 100%; min-height: 2.4em; font-size: var(--t-sm); font-weight: 600; text-wrap: balance; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.economy-sub { font-size: var(--t-xs); color: var(--paper-dim); }
+.economy-qty { position: absolute; top: 0.3rem; right: 0.45rem; font: 700 var(--t-md)/1.2 var(--font-tight); color: var(--paper); }
+.economy-mark { position: absolute; top: 0.3rem; left: 0.4rem; color: var(--bulb); }
+.economy-price { display: inline-flex; align-items: center; gap: 0.3em; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.economy-rarity { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; font-size: var(--t-sm); color: var(--economy-tone); }
+.economy-rarity::before { content: ''; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--economy-tone); box-shadow: 0 0 8px var(--economy-tone); }
+.economy-no { padding: 0 0.45rem; border-radius: var(--corner); background: var(--bulb); color: var(--ink); font: 700 var(--t-sm)/1.5 var(--font-tight); }
+.economy-about { display: flex; flex-direction: column; gap: var(--s2); }
+.economy-title { font-size: var(--t-xl); font-weight: 700; }
+/* embossed label tape, as Ida sticks it on everything */
+.economy-label { align-self: flex-start; padding: 0.2rem 0.6rem; background: #14161f; border-block: 1px solid #343a4d; color: #f3f0e8; font: 400 1.15rem/1.2 var(--font-screen); letter-spacing: 0.06em; }
+.economy-turn { display: block; margin: 0 auto; }

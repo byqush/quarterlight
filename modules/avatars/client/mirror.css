@@ -1,0 +1,116 @@
+/* Styles of client/mirror. Class names start with avatars-mirror. Left the stage, right the choices. */
+.avatars-mirror { position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); grid-template-rows: minmax(0, 1fr); container-type: size; overflow: hidden; }
+.avatars-mirror-left { position: relative; min-width: 0; min-height: 0; background: #12060f; border-right: 6px solid var(--bezel); }
+.avatars-mirror-stage { position: absolute; inset: 0; cursor: grab; touch-action: none; user-select: none; }
+.avatars-mirror-stage.is-held { cursor: grabbing; }
+.avatars-mirror-stage:focus-visible { outline: 2px solid var(--bulb); outline-offset: -5px; }
+.avatars-mirror-canvas { width: 100%; height: 100%; }
+/* the edges of the room fall into the dark, so the light stays with the figure and the buttons stay readable */
+.avatars-mirror-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, rgba(8, 4, 12, 0.86) 0, rgba(8, 4, 12, 0) 24%), radial-gradient(ellipse 78% 74% at 50% 46%, rgba(8, 4, 12, 0) 55%, rgba(8, 4, 12, 0.72) 100%); }
+.avatars-mirror-hint { position: absolute; left: 0; right: 0; top: var(--s3); text-align: center; font-size: var(--t-sm); color: var(--paper-dim); text-shadow: var(--engrave); pointer-events: none; transition: opacity var(--calm); }
+.is-near > .avatars-mirror-hint { opacity: 0; }
+.avatars-mirror-tools { position: absolute; left: 0; right: 0; bottom: var(--s4); display: flex; justify-content: center; gap: var(--s2); pointer-events: none; }
+.avatars-mirror-tools > button { pointer-events: auto; }
+
+.avatars-mirror-right { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--ink); }
+.avatars-mirror-head { flex: none; display: flex; align-items: center; gap: var(--s3); min-height: 3.6rem; padding: 0.6rem 0.8rem 0.4rem var(--s5); }
+.avatars-mirror-head h2 { font: 400 1.4rem/1.15 var(--font-sign); }
+.avatars-mirror-head > .icon { color: var(--ember); }
+.avatars-mirror-head button.square { margin-bottom: 0; }
+.avatars-mirror-head.is-first { padding: var(--s4) var(--s5) var(--s3); }
+.avatars-mirror-head.is-first h2 { font-size: clamp(1.45rem, 4.1cqw, 2.35rem); text-transform: uppercase; color: var(--bulb); text-shadow: 0 2px 0 #7a3a18; }
+.avatars-mirror-right > .tabs { flex: none; flex-wrap: nowrap; justify-content: space-between; gap: 0 var(--s3); margin: 0; padding: 0 var(--s5); }
+.avatars-mirror-right > .tabs > button { gap: 0.4rem; white-space: nowrap; }
+.is-first .avatars-mirror-right > .tabs, .is-embedded .avatars-mirror-right > .tabs { justify-content: flex-start; gap: 0 var(--s5); }
+
+.avatars-mirror-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.avatars-mirror-plain { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.avatars-mirror-sections { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--s4); padding: var(--s4) var(--s5) var(--s5); overscroll-behavior: contain; }
+.avatars-mirror-label { display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.45rem; font: 600 var(--t-md)/1.2 var(--font-ui); color: var(--paper-dim); }
+.avatars-mirror-groups { flex: none; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.avatars-mirror-groups > .chip { min-height: 1.9rem; padding: 0.1rem 0.65rem 0.15rem; font-weight: 600; }
+.avatars-mirror-plain > .avatars-mirror-groups { padding: var(--s4) var(--s5) 0; }
+.avatars-mirror .avatars-tiles { grid-template-columns: repeat(auto-fill, minmax(6.1rem, 1fr)); gap: 0.6rem; }
+.avatars-mirror .avatars-tiles.is-tall { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.is-tall .avatars-tile-pic { aspect-ratio: 0.86; }
+.is-tall .avatars-tile-pic img { object-fit: cover; }
+.avatars-mirror .avatars-swatch-free { width: 2rem; height: 2rem; padding: 3px; border: 0; background: conic-gradient(#ff4f7b, #ffd27a, #8fd65c, #38d6c4, #6aa8ff, #b98cff, #ff4f7b); }
+.avatars-mirror .avatars-tile[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--bulb); }
+.avatars-mirror output { flex: none; min-width: 4.2rem; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.avatars-mirror-note { display: flex; align-items: center; gap: var(--s3); padding: 0.55rem 0.8rem; border-left: 3px solid var(--bulb); background: var(--plate); font-size: var(--t-sm); }
+.avatars-mirror-note > span { flex: 1; }
+.avatars-mirror-note button { margin-bottom: 0; }
+
+/* the closet */
+.avatars-mirror .avatars-tile-pic { position: relative; }
+.avatars-mirror-noface { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; color: var(--ash); }
+.avatars-tile.is-blank .avatars-mirror-noface { display: flex; }
+.avatars-tile.is-blank .avatars-tile-pic img { display: none; }
+.avatars-tile.is-odd .avatars-tile-pic { opacity: 0.4; }
+.avatars-mirror .avatars-tile-sub { min-height: 1.15em; }
+.avatars-mirror .avatars-tile[aria-pressed=true] .avatars-tile-sub { color: var(--bulb); font-weight: 600; }
+.avatars-mirror-detail { flex: none; display: flex; align-items: center; gap: var(--s4); min-height: 4.6rem; padding: var(--s3) var(--s5); background: var(--dusk); border-top: 1px solid var(--line); }
+.avatars-mirror-detail > .row { flex: none; }
+.avatars-mirror-detail p { line-height: 1.3; }
+.avatars-mirror-name { font-size: var(--t-lg); font-weight: 600; }
+.avatars-mirror-detail .badge { padding-left: 0; }
+.avatars-mirror-detail button { --lip: #0a0612; --face: #3a2c57; --face-hi: #4a3a6c; }
+.avatars-mirror-detail button.primary { --face: var(--ember); --face-hi: #ff935f; --lip: var(--ember-deep); }
+.avatars-mirror-price { color: inherit; }
+.avatars-mirror-price::before { background: var(--bulb); }
+.avatars-mirror-benchhead { flex: none; padding: var(--s4) var(--s5) var(--s3); }
+.avatars-mirror-bench { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 var(--s5) var(--s5); }
+
+/* outfits */
+.avatars-mirror-outfits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); transition: opacity var(--quick); }
+.avatars-mirror-outfits.is-busy { opacity: 0.6; pointer-events: none; }
+.avatars-mirror-outfit { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; min-height: 13rem; margin: 0; padding: 0.7rem; border-radius: var(--corner); background: var(--plate); }
+.avatars-mirror-outfit .row > button { margin-bottom: 0; }
+.avatars-mirror-outfit.is-empty { --face: transparent; --face-hi: var(--plate); align-items: center; justify-content: center; border: 2px dashed var(--line-hi); background: transparent; box-shadow: none; text-align: center; font-weight: 400; }
+.avatars-mirror-outfit.is-empty > .icon { color: var(--ash); }
+.avatars-mirror-face { flex: 1 1 auto; display: flex; align-items: flex-end; justify-content: center; min-height: 8rem; overflow: hidden; border-radius: 2px; background: radial-gradient(circle at 50% 40%, #6a2540, #1c0a18 80%); }
+.avatars-mirror-face img { width: auto; height: 8.6rem; opacity: 0; transition: opacity var(--calm); }
+.avatars-mirror-face img.is-ready { opacity: 1; }
+.avatars-mirror-missing { font-size: var(--t-xs); line-height: 1.3; color: var(--bulb); }
+
+/* the line at the bottom */
+.avatars-mirror-foot { flex: none; display: flex; align-items: center; gap: var(--s3); min-height: 4.6rem; padding: var(--s3) var(--s5); border-top: 1px solid var(--line); }
+.avatars-mirror-foot button { flex: none; margin-bottom: 3px; }
+.is-first .avatars-mirror-foot { justify-content: space-between; background: var(--dusk); }
+.avatars-mirror-sign { display: flex; gap: var(--s5); }
+.avatars-mirror-dots { display: flex; gap: 0.4rem; align-items: center; min-height: 2.5rem; }
+.avatars-mirror-dots .avatars-swatch { width: 1.8rem; height: 1.8rem; margin: 0; border-radius: 50%; }
+.avatars-mirror-dots .avatars-swatch:focus-visible { border-radius: 50%; outline-offset: 5px; }
+.avatars-mirror-dots .avatars-swatch[aria-checked=true] { box-shadow: 0 0 0 2px var(--dusk), 0 0 0 4px var(--paper); }
+input.avatars-mirror-initials[type=text] { width: 5.4rem; min-height: 2.5rem; padding: 0 0.3rem 0 0.6rem; border: 2px solid var(--tone, var(--ash)); font: 400 1.9rem/1 var(--font-screen); letter-spacing: 0.12em; text-align: center; text-transform: uppercase; color: var(--phosphor); }
+.avatars-mirror-go { position: relative; display: flex; align-items: center; gap: var(--s3); }
+.avatars-mirror-go .field-error { position: absolute; right: 0; bottom: calc(100% + 1.1rem); width: max-content; max-width: 24rem; padding: 0.45rem 0.8rem; background: var(--ink); border: 1px solid var(--rose); border-radius: var(--corner); }
+.avatars-mirror-go .field-error:empty { display: none; }
+.avatars-mirror-go .primary { text-transform: uppercase; font: 400 1.2rem/1.1 var(--font-sign); }
+
+/* as part of another tool */
+.avatars-mirror.is-embedded { height: 34rem; max-height: 100%; }
+.avatars-mirror.is-embedded .avatars-mirror-left { border-right-width: 1px; border-color: var(--line); }
+
+@container (max-width: 86rem) {
+  .avatars-mirror-right > .tabs > button > .icon { display: none; }
+  .avatars-mirror-sign { gap: var(--s4); }
+  .avatars-mirror-dots { gap: 0.3rem; }
+  .avatars-mirror-dots .avatars-swatch { width: 1.35rem; height: 1.35rem; }
+  .avatars-mirror-go .primary { padding-left: 0.9rem; padding-right: 0.9rem; font-size: 1.05rem; }
+  .avatars-mirror-go { gap: var(--s2); }
+  .avatars-mirror-groups { gap: 0.3rem; }
+  .avatars-mirror-groups > .chip { padding-left: 0.45rem; padding-right: 0.45rem; }
+}
+/* narrow windows: the stage on top, the choices below */
+@container (max-width: 46rem) {
+  .avatars-mirror-hint { display: none; }
+}
+@media (max-width: 760px) {
+  .avatars-mirror { grid-template-columns: minmax(0, 1fr); grid-template-rows: 40% minmax(0, 1fr); }
+  .avatars-mirror-left { border-right: 0; border-bottom: 6px solid var(--bezel); }
+  .avatars-mirror-right > .tabs { overflow-x: auto; }
+  .avatars-mirror-outfits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .avatars-mirror-foot, .avatars-mirror-sign { flex-wrap: wrap; }
+  .avatars-mirror .avatars-tiles.is-tall { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

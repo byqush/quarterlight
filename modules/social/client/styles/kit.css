@@ -1,0 +1,63 @@
+/* What all parts of this module share: faces, tags, person rows, question cards, the frame of the People panel. Owner: L10. */
+
+.social-face {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: var(--size, 2.5rem); height: var(--size, 2.5rem); overflow: hidden;
+  border-radius: 50%; background: color-mix(in srgb, var(--tone) 32%, var(--well)); box-shadow: inset 0 0 0 2px var(--tone);
+  font: 700 calc(var(--size, 2.5rem) * 0.34)/1 var(--font-tight); letter-spacing: 0.02em; color: var(--paper);
+}
+.social-face img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+
+/* sewn on: a coloured label with a dashed seam */
+.social-tag {
+  display: inline-flex; align-items: center; flex: none; height: 1.25rem; padding: 0 0.4rem; border-radius: 2px; background: color-mix(in srgb, var(--tone) 24%, var(--ink));
+  outline: 1px dashed color-mix(in srgb, var(--tone) 75%, transparent); outline-offset: -3px; font: 700 0.78rem/1 var(--font-tight); letter-spacing: 0.04em; color: var(--paper);
+}
+
+.social-person { min-height: 3.6rem; }
+.social-person > .social-face { overflow: visible; }
+.social-person > .social-face::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: #5b5670; border: 2px solid var(--ink); }
+.social-person[data-mark='']  > .social-face::after { display: none; }
+.social-person[data-mark=on]  > .social-face::after { background: var(--teal); }
+.social-person[data-mark=here] > .social-face::after { background: var(--bulb); box-shadow: 0 0 8px rgba(255, 210, 122, 0.7); }
+.social-person[data-mark=off] > .social-face { filter: saturate(0.35) brightness(0.8); }
+.social-name { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+button.social-link { display: inline; min-height: 0; margin: 0; padding: 0; overflow: hidden; background: none; box-shadow: none; text-align: left; font-weight: 600; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
+button.social-link:hover { background: none; text-decoration: underline; text-underline-offset: 0.2em; }
+button.social-link:active:not(:disabled) { transform: none; box-shadow: none; }
+.social-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--s2); flex: none; }
+.social-actions:empty { display: none; }
+.social-actions button { margin: 0; }
+
+/* ── questions from other people ─────────────────────────────────────────────────────────────────────────── */
+.social-asks { display: flex; flex-direction: column; gap: var(--s3); width: min(20rem, 45vw); text-align: left; text-shadow: none; }
+.social-ask { position: relative; overflow: hidden; padding: 0.8rem 0.9rem 1rem; background: var(--ink); border: 1px solid var(--line); border-left: 3px solid var(--tone); border-radius: var(--corner); box-shadow: var(--lift); animation: social-ask-in 240ms var(--ease); }
+.social-ask:not(.is-top) .social-ask-head { opacity: 0.75; }
+@keyframes social-ask-in { from { opacity: 0; transform: translateX(2rem); } }
+.social-ask-head { display: flex; align-items: flex-start; gap: 0.75rem; }
+.social-ask-head > .icon { margin-top: 0.1rem; color: var(--tone); }
+.social-ask strong { display: block; font-size: var(--t-lg); line-height: 1.25; }
+.social-ask p { margin-top: 0.15rem; color: var(--paper-dim); line-height: 1.35; }
+.social-ask-keys { display: flex; gap: var(--s2); margin-top: 0.7rem; }
+.social-ask-keys kbd { height: 1.4em; min-width: 1.4em; padding: 0 0.3em; }
+.social-fuse { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--tone); transform-origin: left; animation: social-fuse var(--fuse) linear forwards !important; animation-duration: var(--fuse) !important; }
+@keyframes social-fuse { to { transform: scaleX(0); } }
+
+/* ── the People panel ────────────────────────────────────────────────────────────────────────────────────── */
+.panel-body.social-people { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); padding: 0; overflow: hidden; }
+.social-rail { display: flex; flex-direction: column; gap: 2px; padding: var(--s4) var(--s3); overflow: auto; background: var(--well); border-right: 1px solid var(--line); }
+.social-rail > button { --face: transparent; --face-hi: var(--plate-hi); flex: none; min-height: 2.9rem; margin: 0; padding-left: 0.85rem; justify-content: flex-start; gap: 0.7rem; box-shadow: none; transform: none; text-align: left; color: var(--paper-dim); font-weight: 500; }
+.social-rail > button[aria-current=true] { background: var(--plate-hi); color: var(--paper); font-weight: 600; box-shadow: inset 3px 0 0 var(--teal); }
+.social-rail > button[aria-current=true] > .icon { color: var(--teal); }
+.social-count { --tone: var(--rose); --tone-text: #22060e; font-weight: 700; }
+.social-book { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.social-page { min-height: 100%; padding: var(--s5); }
+.social-page h3 { padding: var(--s4) 0 var(--s2); }
+.social-page > h3:first-child { padding-top: 0; }
+
+@media (max-width: 760px) {
+  .social-asks { width: min(20rem, 60vw); }
+  .panel-body.social-people { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .social-rail { flex-direction: row; padding: var(--s2); border-right: 0; border-bottom: 1px solid var(--line); }
+  .social-rail > button { padding: 0 0.7rem; }
+  .social-page { padding: var(--s4); }
+}

@@ -186,12 +186,19 @@ const FRAG = /* glsl */`
 ${QL_UNIFORMS}
 ${QL_FUNCS}
 uniform vec4 uLight;
+uniform vec4 uAppear;     // colour of the edge, and how much of the body is there: 0 nobody, 1 all
 uniform float uRim;
 varying vec3 vWorld, vNormal3, vBind;
 varying vec4 vTint, vMat;
 varying float vFront;
 ${FACE}
 void main() {
+  float edge0 = 1.0;
+  if (uAppear.w < 1.0) {                                                                       // put together from the feet up, out of small panes that light up and cool down
+    vec3 pane = floor(vBind * 22.0 + vec3(0.37, 0.0, 0.41));
+    edge0 = uAppear.w * 2.8 - 0.12 - pane.y / 22.0 - 0.26 * fract(sin(dot(pane, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    if (edge0 < 0.0) discard;
+  }
   Face f = Face(vTint.rgb, 0.0, vMat.x);
   float glow = vMat.z;
   if (vMat.w > 0.5 && vBind.z < 0.0) {
@@ -206,6 +213,11 @@ void main() {
   c += uRim * edge * edge * edge * (uSkyLight * uLight.a * 0.9 + uLight.rgb * uLight.rgb * 1.6 + uSunColor * 0.12) * (f.color * 0.6 + 0.4) * vTint.a;
   // Ink on a glowing lantern stays dark; ink on a screen shines.
   c += f.color * (uFaceD.z > 0.5 ? glow * 1.9 + f.ink * 1.5 : glow * 1.9 * (1.0 - f.ink * 0.9));
+  if (uAppear.w < 1.0) {
+    float hot = smoothstep(0.34, 0.0, edge0);
+    c = mix(c, uAppear.rgb * 1.5 + vec3(0.5, 0.4, 0.26) * hot, hot * hot) + uAppear.rgb * hot * 0.55;
+    if (!gl_FrontFacing) c = uAppear.rgb * (0.5 + hot);                                        // through the gaps one sees the light inside
+  }
   gl_FragColor = vec4(qlFog(c, vWorld, cameraPosition), 1.0);
 }`;
 
@@ -221,7 +233,7 @@ export function makeMaterials(THREE, shared, palette) {
   const uBones = { value: palette }, vec = () => ({ value: new THREE.Vector4() }), tone = () => ({ value: new THREE.Color() });
   const surface = new THREE.ShaderMaterial({
     name: 'avatar', vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
-    uniforms: { ...shared, uBones, uLight: { value: new THREE.Vector4(0, 0, 0, 1) }, uRim: { value: 0.28 }, uFaceA: vec(), uFaceB: vec(), uFaceC: vec(), uFaceD: { value: new THREE.Vector3() }, uEye: tone(), uBrow: tone(), uAccent: tone() },
+    uniforms: { ...shared, uBones, uLight: { value: new THREE.Vector4(0, 0, 0, 1) }, uRim: { value: 0.28 }, uAppear: { value: new THREE.Vector4(0, 0, 0, 1) }, uFaceA: vec(), uFaceB: vec(), uFaceC: vec(), uFaceD: { value: new THREE.Vector3() }, uEye: tone(), uBrow: tone(), uAccent: tone() },
   });
   const depth = new THREE.ShaderMaterial({ name: 'avatar-shadow', vertexShader: DEPTH_VERT, fragmentShader: DEPTH_FRAG, side: THREE.DoubleSide, uniforms: { uBones } });
   return { surface, depth };

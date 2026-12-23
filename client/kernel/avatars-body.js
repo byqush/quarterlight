@@ -64,12 +64,19 @@ function torsoRings(b, y0, y1, puff = 0, marks = []) {
   });
 }
 
+/** A point on the torso, `off` metres above the skin. a = 0 is the front, positive towards +X. */
+export function onTorso(b, a, y, off = 0) {
+  const [rx, rf, rb] = torsoAt(b, y), c = Math.cos(a), s = Math.sin(a), e = 2 / 2.5;
+  return [Math.sign(s) * Math.abs(s) ** e * (rx + off), y, -Math.sign(c) * Math.abs(c) ** e * ((c > 0 ? rf : rb) + off)];
+}
+
 const neck = (m, skin) => m.paint(skin, { rough: 0.62 }).loft([[1.29, 0.07, 0.066, 0.068, { ao: 0.75 }], [1.33, 0.065, 0.062, 0.064, { ao: 0.62 }], [1.385, 0.068, 0.064, 0.066, { ao: 0.5 }]], { seg: 10, cap: 'none', skin: torsoSkin });
 
 export function torso(m, r, b, covered) {
   const { style, color, color2 } = r.top, cloth = { rough: 0.88 }, skin = torsoSkin, open = { bomber: 1.05, denim: 1.05, coat: 0.95, vest: 1.0 }[r.outer.style];
   const base = open ? { seg: 8, arc: [-open, open], n: 2.5, skin, cap: 'none' } : { seg: 14, n: 2.5, skin, cap: 'none' };     // what a jacket hides is left out
   neck(m, r.skin);
+  if (r.outer.closed && style !== 'hoodie') return;                        // nobody sees what a closed coat covers
   m.paint(color, cloth);
   if (style === 'stripes') {
     const marks = [0.93, 0.975, 1.02, 1.065, 1.11, 1.155, 1.2].map((y, i) => ({ y, c: i % 2 ? color : color2 }));
@@ -107,6 +114,8 @@ function hood(m, b, color, color2, covered) {
 
 // ── arms ──────────────────────────────────────────────────────────────────
 const ARM_R = [[0.77, 0.034], [0.87, 0.045], [0.955, 0.049], [1.0, 0.049], [1.045, 0.051], [1.13, 0.057], [1.225, 0.06], [1.262, 0.045], [1.283, 0]];
+/** How thick an arm is at a height, for sleeves, gloves and bands. */
+export const armAt = (b, y) => readAt(ARM_R, y)[0] * b.limb;
 export const armSkin = side => {
   const [arm, fore, hand] = side > 0 ? [B.armR, B.foreR, B.handR] : [B.armL, B.foreL, B.handL];
   return (x, y) => y > 1.1 ? [arm, B.chest, ramp(1.17, 1.3, y) * 0.62] : y > 0.9 ? [fore, arm, ramp(0.94, 1.06, y)] : [hand, fore, ramp(0.765, 0.8, y)];
@@ -116,8 +125,8 @@ export const SLEEVES = {
   hoodie: { to: 0.795, puff: 0.019, cuff: 0.18 }, sweater: { to: 0.795, puff: 0.015, cuff: -0.08 }, shirt: { to: 0.8, puff: 0.011, cuff: -0.3 }, tank: null,
 };
 
-/** Both arms with a sleeve: { to, puff, color, trim } or none. */
-export function arms(m, b, skinColor, sleeve, handColor = skinColor) {
+/** Both arms with a sleeve: { to, puff, color, trim } or none. glove: { color, tone } of the hands. */
+export function arms(m, b, skinColor, sleeve, glove = null) {
   m.both(side => {
     const x = b.shoulder, k = b.limb, rings = [], r = y => readAt(ARM_R, y)[0] * k, lean = y => ({ x: x - ramp(1.16, 1.285, y) * 0.034 });
     const ys = ARM_R.map(row => row[0]);
@@ -130,7 +139,10 @@ export function arms(m, b, skinColor, sleeve, handColor = skinColor) {
       for (const y of ys) if (y > (cuff || sleeve.to) + 0.03) { const w = y > 1.28 ? 0 : r(y) + sleeve.puff * (y > 1.25 ? 0.7 : 1); rings.push([y + (y > 1.28 ? sleeve.puff * 0.5 : 0), w, w, w, lean(y)]); }
     }
     m.loft(rings, { seg: 7, n: 2, cap: 'none', skin: armSkin(side) });
-    hand(m, side, x, handColor, k);
+    const tone = m.tone;
+    if (glove) m.tone = glove.tone;
+    hand(m, side, x, glove?.color ?? skinColor, glove ? k * 1.3 : k);
+    m.tone = tone;
   });
 }
 
@@ -140,13 +152,16 @@ export function hand(m, side, x, color, k = 1) {
   m.bone(side > 0 ? B.handR : B.handL).paint(color, { rough: 0.62 });
   m.place([x, 0.785, 0], null, s, () => {
     m.loft([[-0.082, 0.021, 0.046, 0.044], [-0.05, 0.026, 0.05, 0.046], [-0.018, 0.027, 0.043, 0.04], [0.012, 0.028, 0.031, 0.031]], { seg: 7, n: 2.4, cap: 'bottom' });
-    for (const [z, l] of [[-0.031, 0.056], [0.0, 0.062], [0.03, 0.05]]) m.tube([[0.001, -0.072, z], [-0.003, -0.078 - l * 0.55, z], [-0.016, -0.078 - l, z * 0.94]], [[0.0165, 0.0175], [0.0165, 0.0175], [0.0115, 0.012]], { seg: 4, side: [1, 0, 0], cap: 'end' });
+    if (m.detail < 0.5) m.tube([[0, -0.076, 0], [-0.004, -0.112, 0], [-0.016, -0.134, 0]], [[0.018, 0.048], [0.018, 0.046], [0.012, 0.03]], { seg: 5, side: [1, 0, 0], cap: 'end' });          // a mitten
+    else for (const [z, l] of [[-0.031, 0.056], [0.0, 0.062], [0.03, 0.05]]) m.tube([[0.001, -0.072, z], [-0.003, -0.078 - l * 0.55, z], [-0.016, -0.078 - l, z * 0.94]], [[0.0165, 0.0175], [0.0165, 0.0175], [0.0115, 0.012]], { seg: 4, side: [1, 0, 0], cap: 'end' });
     m.tube([[-0.004, -0.022, -0.034], [-0.01, -0.05, -0.064], [-0.016, -0.082, -0.07]], [0.018, 0.018, 0.012], { seg: 4, side: [1, 0, 0], cap: 'end' });
   });
 }
 
 // ── legs ──────────────────────────────────────────────────────────────────
 const LEG_R = [[0.075, 0.046], [0.33, 0.063], [0.395, 0.063], [0.44, 0.066], [0.485, 0.068], [0.74, 0.089], [0.81, 0.088], [0.85, 0.06]];
+/** How thick a leg is at a height. */
+export const legAt = (b, y) => readAt(LEG_R, y)[0] * mix(1, b.limb, 0.85);
 export const legSkin = side => {
   const [leg, shin] = side > 0 ? [B.legR, B.shinR] : [B.legL, B.shinL];
   return (x, y) => y > 0.6 ? [leg, B.hips, ramp(0.76, 0.87, y) * 0.5] : [shin, leg, ramp(0.375, 0.505, y)];
@@ -157,7 +172,7 @@ const TROUSERS = {                                                         // he
 };
 
 export function legs(m, r, b, { skin = r.skin } = {}) {
-  const { style, color, color2 } = r.bottom, cloth = { rough: 0.9 }, k = b.limb, shaft = { boots: 0.225, hightops: 0.14 }[r.shoes.style] ?? 0;
+  const { style, color, color2 } = r.bottom, cloth = { rough: 0.9 }, k = b.limb, shaft = r.shoes.shaft ?? { boots: 0.225, hightops: 0.14 }[r.shoes.style] ?? 0;
   const tucked = shaft && TROUSERS[style] && TROUSERS[style].low < 0.03 && TROUSERS[style].to < shaft;            // narrow trousers go into tall shoes
   const cut = tucked ? { ...TROUSERS[style], to: shaft, low: 0, gather: false } : TROUSERS[style];
   const R = y => readAt(LEG_R, y)[0] * mix(1, k, 0.85);
@@ -181,7 +196,7 @@ export function legs(m, r, b, { skin = r.skin } = {}) {
   if (style === 'dungarees' && r.outer.style !== 'poncho') bib(m, b, color, color2);
 }
 
-const skirtSkin = (x, y) => [B.hips, x > 0 ? B.legR : B.legL, ramp(0.8, 0.5, y) * 0.75 * ramp(0, 0.09, Math.abs(x))];
+export const skirtSkin = (x, y) => [B.hips, x > 0 ? B.legR : B.legL, ramp(0.8, 0.5, y) * 0.75 * ramp(0, 0.09, Math.abs(x))];
 function skirt(m, b, color, color2) {
   const [x0, f0, b0] = torsoAt(b, 0.885), thigh = b.hip + 0.088 * mix(1, b.limb, 0.85);
   m.paint(color, { rough: 0.9 }).loft([
@@ -200,6 +215,7 @@ function bib(m, b, color, color2) {
 
 // ── feet ──────────────────────────────────────────────────────────────────
 export function shoes(m, r, b) {
+  if (r.shoes.style === 'worn') return;                                   // a piece brings its own shape
   const { style, color, color2 } = r.shoes, x = b.hip, tall = { hightops: 0.17, boots: 0.27, platforms: 0.135 }[style] ?? 0.124;
   m.both(side => {
     const foot = side > 0 ? B.footR : B.footL, shin = side > 0 ? B.shinR : B.shinL;

@@ -1,0 +1,6 @@
+{
+  "id": "avatars",
+  "title": "Avatars and wardrobe",
+  "squad": "L04",
+  "requires": ["core"]
+}

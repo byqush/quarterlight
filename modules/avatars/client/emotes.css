@@ -1,0 +1,65 @@
+/* Styles of client/emotes. Class names start with avatars-emotes. */
+
+/* ── the wheel: everything inside is measured in em of its own size ── */
+.avatars-emotes-layer { --w: min(31rem, 95vw, 76vh); position: absolute; inset: 0; z-index: calc(var(--z-hud) + 2); display: grid; align-content: center; justify-items: center; gap: calc(var(--w) / 36); pointer-events: auto; touch-action: none; user-select: none; font-size: calc(var(--w) / 31); }
+.avatars-emotes-layer[hidden], .hidden-hud .avatars-emotes-layer { display: none; }
+.avatars-emotes-wheel { position: relative; width: var(--w); height: var(--w); animation: avatars-emotes-in 130ms var(--ease) both; }
+@keyframes avatars-emotes-in { from { opacity: 0; transform: scale(0.94); } }
+.avatars-emotes-ring { position: absolute; inset: 0; }
+.avatars-emotes-ring[hidden] { display: none; }
+.avatars-emotes-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.avatars-emotes-disc { fill: var(--ink); stroke: var(--ember); stroke-width: 2; }
+.avatars-emotes-sector { fill: var(--plate); transition: fill 90ms linear; }
+.avatars-emotes-sector.is-on { fill: var(--bulb); }
+.avatars-emotes-bulb { fill: var(--bulb-well); transition: fill 90ms linear; }
+.avatars-emotes-bulb.is-on { fill: var(--bulb-hot); stroke: var(--bulb-deep); stroke-width: 1.5; }
+
+.avatars-emotes-label { position: absolute; width: 7em; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 0.25em; color: var(--paper); pointer-events: none; }
+.avatars-emotes-label .icon, .avatars-emotes-label svg { position: static; width: 2.1em; height: 2.1em; }
+.avatars-emotes-label span { font: 600 1.06em/1.05 var(--font-tight); text-align: center; letter-spacing: 0.01em; }
+.avatars-emotes-label i { position: absolute; top: -0.15em; right: 0.75em; font: 400 1.15em/1 var(--font-screen); color: var(--ash-hi); }
+.avatars-emotes-label.is-on, .avatars-emotes-label.is-on i { color: var(--ink); }
+.avatars-emotes-ring.is-off .avatars-emotes-label { color: var(--ash); }
+.avatars-emotes-ring.is-off .avatars-emotes-sector.is-on { fill: var(--plate-hi); }
+.avatars-emotes-ring.is-off .avatars-emotes-label.is-on, .avatars-emotes-ring.is-off .avatars-emotes-label.is-on i { color: var(--paper-dim); }
+.is-touch .avatars-emotes-label i { display: none; }
+
+.avatars-emotes-hub { position: absolute; left: 50%; top: 50%; width: 11.6em; height: 11.6em; transform: translate(-50%, -50%); display: grid; align-content: center; justify-items: center; gap: 0.4em; padding: 0 1em; text-align: center; border-radius: 50%; background: var(--well); box-shadow: inset 0 0 0 1px var(--line-hi); }
+.avatars-emotes-hub strong { font: 400 1.32em/1.1 var(--font-sign); color: var(--paper-dim); overflow-wrap: anywhere; }
+.avatars-emotes-hub.is-on strong { color: var(--bulb); }
+.avatars-emotes-hub span { font: 500 1.02em/1.15 var(--font-ui); color: var(--paper-dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* a short mark on the rim of the hub that follows the pointer */
+.avatars-emotes-needle { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; }
+.avatars-emotes-needle::before { content: ''; position: absolute; left: -0.7em; top: -5.95em; width: 1.4em; height: 0.26em; background: var(--bulb); border-radius: 2px; }
+.avatars-emotes-needle.is-on { opacity: 1; z-index: 1; }
+
+.avatars-emotes-tabs { display: flex; align-items: center; gap: 0.4em; padding: 0.4em; background: var(--ink); border-radius: var(--corner); box-shadow: inset 0 0 0 1px var(--line-hi); }
+.avatars-emotes-tabs kbd { font-size: 0.95em; margin: 0 0.3em; }
+.avatars-emotes-tabs kbd[hidden] { display: none; }
+.is-touch .avatars-emotes-tabs kbd { display: none; }
+button.avatars-emotes-tab { min-height: 0; padding: 0.42em 0.85em; font: 600 1.12em/1.1 var(--font-tight); color: var(--paper-dim); background: transparent; box-shadow: none; }
+button.avatars-emotes-tab:hover { color: var(--paper); background: var(--plate-hi); }
+button.avatars-emotes-tab.is-on { color: var(--ink); background: var(--bulb); }
+.is-touch button.avatars-emotes-tab { min-height: 44px; }
+.avatars-emotes-touch { pointer-events: auto; width: 3.25rem; height: 3.25rem; }
+.avatars-emotes-touch .icon, .avatars-emotes-touch svg { width: 1.5rem; height: 1.5rem; }
+
+/* ── the question of somebody else ── */
+.avatars-emotes-ask { position: relative; display: flex; align-items: center; gap: var(--s3); width: min(30rem, 92vw); padding: var(--s3) var(--s3) calc(var(--s3) + 3px); background: var(--ink); border-radius: var(--corner); box-shadow: inset 0 0 0 1px var(--ember); overflow: hidden; pointer-events: auto; animation: avatars-emotes-up 220ms var(--ease) both; }
+@keyframes avatars-emotes-up { from { opacity: 0; transform: translateY(10px); } }
+.avatars-emotes-face { flex: none; width: 48px; height: 48px; display: grid; place-items: center; background: var(--tone, var(--dusk)); color: var(--ink); font: 700 1.4rem/1 var(--font-tight); border-radius: var(--corner); overflow: hidden; }
+.avatars-emotes-face img { display: block; width: 48px; height: 48px; object-fit: cover; background: var(--dusk); }
+.avatars-emotes-words { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left; }
+.avatars-emotes-words strong { font-size: var(--t-md); color: var(--paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.avatars-emotes-words span { font-size: var(--t-sm); line-height: 1.25; color: var(--paper-dim); }
+.avatars-emotes-buttons { flex: none; display: flex; gap: var(--s2); }
+.avatars-emotes-buttons kbd { margin-left: 0.45em; }
+.avatars-emotes-time { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: var(--bulb); transform-origin: left; animation: avatars-emotes-time linear both; }
+@keyframes avatars-emotes-time { to { transform: scaleX(0); } }
+/* the bar tells how much time is left, so it also runs where other movement is off */
+.calm .avatars-emotes-time { animation-duration: 12s !important; }
+@media (max-width: 480px) {
+  .avatars-emotes-ask { flex-wrap: wrap; }
+  .avatars-emotes-buttons { width: 100%; }
+  .avatars-emotes-buttons button { flex: 1; min-height: 44px; }
+}

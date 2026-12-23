@@ -1,0 +1,62 @@
+/* The chat line and its history. Owner: W10.1. Classes start with social-chat, or name a part of it. */
+
+.social-chat { --tone: var(--paper-dim); position: relative; width: min(30rem, 100%); text-shadow: none; }
+.social-chat [data-channel=party], .social-chat[data-channel=party] { --tone: var(--teal); }
+.social-chat [data-channel=row], .social-chat[data-channel=row] { --tone: var(--bulb); }
+.social-chat [data-channel=whisper], .social-chat[data-channel=whisper] { --tone: var(--sky); }
+
+/* ── over the picture: a few painted strips that go away again ───────────────────────────────────────────── */
+.social-lines { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.social-line {
+  --tone: var(--paper-dim); display: none; max-width: 100%; padding: 0.2rem 0.7rem 0.28rem 0.6rem; background: rgba(13, 16, 32, 0.8); border-left: 3px solid var(--tone); border-radius: var(--corner);
+  color: var(--paper); font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; white-space: pre-wrap; unicode-bidi: plaintext;
+}
+.social-line[data-channel=here] { border-left-color: rgba(245, 236, 221, 0.3); }
+.social-line.is-fresh { display: block; animation: social-line-in 160ms var(--ease); }
+/* somebody who talks a lot does not get the whole edge of the picture; opened, the chat shows every word */
+.social-chat:not(.is-open) .social-line.is-fresh[data-by] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.social-line.is-leaving { opacity: 0; transition: opacity 700ms; }
+@keyframes social-line-in { from { opacity: 0; transform: translateX(-0.8rem); } }
+
+.social-mark { color: var(--tone); font-weight: 700; }
+button.social-who { display: inline; min-height: 0; margin: 0; padding: 0; background: none; box-shadow: none; font: inherit; font-weight: 700; text-align: left; color: color-mix(in srgb, var(--tone) 60%, var(--paper)); }
+button.social-who:active:not(:disabled) { transform: none; box-shadow: none; }
+.social-line .social-tag { margin-left: 0.4rem; vertical-align: 0.05em; }
+.social-line .icon { margin: 0 0.1rem; color: var(--bulb); }
+.social-line.is-system { color: var(--bulb); border-left-color: var(--bulb); }
+.social-line.is-note { color: var(--paper-dim); }
+.social-line.is-note[data-tone=bad] { color: #ffb3c5; border-left-color: var(--rose); }
+.social-place { display: none; }
+
+.social-write, .social-keys { display: none; }
+
+/* ── while you type: everything that was said ────────────────────────────────────────────────────────────── */
+.social-chat.is-open { padding: 0.7rem; background: var(--ink); border: 1px solid var(--line); border-left: 3px solid var(--tone); border-radius: var(--corner); box-shadow: var(--lift); }
+.is-open > .social-lines { gap: 0; max-height: min(17rem, 38vh); padding-right: 0.4rem; overflow: hidden auto; overscroll-behavior: contain; pointer-events: auto; }
+.is-open > .social-lines > .social-line { display: block; flex: none; width: 100%; padding: 0.14rem 0.2rem 0.18rem 0.6rem; background: none; border-radius: 0; animation: none; opacity: 1; transition: none; }
+.is-open > .social-lines > .social-line[data-channel=here]:not(.is-system, .is-note) { border-left-color: transparent; }
+.is-open button.social-who:hover { background: none; text-decoration: underline; text-underline-offset: 0.2em; }
+.is-open .social-place { display: flex; align-items: center; gap: 0.7rem; flex: none; width: 100%; padding: 0.35rem 0 0.35rem 0.6rem; font: 600 var(--t-sm)/1.2 var(--font-tight); color: var(--ash); }
+.is-open .social-place::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+.is-open > .social-write { display: flex; align-items: stretch; margin-top: 0.6rem; }
+button.social-channel {
+  --face: color-mix(in srgb, var(--tone) 22%, var(--ink)); --face-hi: color-mix(in srgb, var(--tone) 34%, var(--ink)); flex: none; max-width: 45%; margin: 0; padding: 0 0.8rem 0 0.65rem; gap: 0.45rem;
+  border-radius: var(--corner) 0 0 var(--corner); box-shadow: none; color: color-mix(in srgb, var(--tone) 55%, var(--paper));
+}
+button.social-channel:active:not(:disabled) { transform: none; box-shadow: none; }
+.social-field { position: relative; flex: 1; min-width: 0; }
+.social-field > input[type=text] { height: 100%; border-radius: 0 var(--corner) var(--corner) 0; }
+.social-field > input[type=text]:focus-visible { outline-color: var(--tone); }
+.social-left { position: absolute; right: 0.6rem; bottom: calc(100% + 0.2rem); padding: 0 0.4rem; border-radius: var(--corner); background: var(--ink); font: 700 var(--t-sm)/1.5 var(--font-tight); color: var(--bulb); font-variant-numeric: tabular-nums; }
+.social-left:empty { display: none; }
+.social-left.is-out { color: #ff8fab; }
+.is-open > .social-keys { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; margin-top: 0.55rem; font-size: var(--t-sm); color: var(--paper-dim); }
+.social-keys kbd { height: 1.45em; min-width: 1.45em; padding: 0 0.35em; background: transparent; color: var(--paper-dim); box-shadow: inset 0 0 0 1px var(--line-hi); }
+
+/* fingers have no Enter key */
+button.social-talk { display: none; }
+@media (pointer: coarse) {
+  .social-chat:not(.is-open) > button.social-talk { display: inline-flex; margin-top: var(--s2); }
+  .is-open > .social-keys { display: none; }
+}

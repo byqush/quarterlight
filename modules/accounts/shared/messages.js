@@ -1,0 +1,70 @@
+// Every message of this module in one place: what a browser may ask, how often, and what the server tells it unasked.
+// Server: ask('accounts.card', (ctx, data) => ...) takes schema, role and rate from here. Browser: app.net.request('accounts.card', { id }).
+
+/** What somebody may report, in the words of the report form. */
+export const REPORT_REASONS = [
+  { id: 'unkind', label: 'Unkind words or insults' },
+  { id: 'hate', label: 'Hate against a group of people' },
+  { id: 'threat', label: 'Threats, or asking for private things' },
+  { id: 'spoil', label: 'Breaking what others build, on purpose' },
+  { id: 'look', label: 'A picture, sign or world that should not be here' },
+  { id: 'other', label: 'Something else' },
+];
+
+/** What staff can do about somebody. minutes 0 means until it is lifted. */
+export const MEASURES = {
+  warn: { label: 'Warn', past: 'warned', timed: false },
+  mute: { label: 'Mute', past: 'muted', timed: true },
+  kick: { label: 'Send out', past: 'sent out', timed: false },
+  ban: { label: 'Ban', past: 'banned', timed: true },
+};
+
+/** Who may do something to you. 'friends' needs the social module; without it nobody counts as a friend. */
+export const PRIVACY = {
+  whisper: { label: 'Who may whisper to you', start: 'everyone' },
+  invite: { label: 'Who may invite you to parties and worlds', start: 'everyone' },
+  trade: { label: 'Who may offer you a trade', start: 'everyone' },
+  where: { label: 'Who may see which world you are in', start: 'everyone' },
+};
+export const CIRCLES = [{ value: 'everyone', label: 'Everyone' }, { value: 'friends', label: 'Friends' }, { value: 'nobody', label: 'Nobody' }];
+
+export const MAX_PINS = 3;
+export const REASON = { min: 3, max: 200 };
+export const REPORT_TEXT = 500;
+
+const circle = { opt: CIRCLES.map(c => c.value) };
+
+export const ASK = {
+  // cards (W09.2)
+  'accounts.card': { schema: { id: 'id' }, rate: [40, 10] },
+  // badges (W09.3)
+  'accounts.badges': { schema: {}, rate: [10, 10] },
+  'accounts.pins': { schema: { ids: { list: 'id', max: MAX_PINS } }, rate: [20, 10] },
+  // safety (W09.4)
+  'accounts.report': { schema: { kind: ['user', 'world'], id: 'id', reason: REPORT_REASONS.map(r => r.id), text: `text:0..${REPORT_TEXT}?` }, rate: [5, 60] },
+  'accounts.desk': { schema: { state: { opt: ['open', 'done'] } }, role: 'mod', rate: [30, 10] },
+  'accounts.find': { schema: { text: 'string:0..40' }, role: 'mod', rate: [30, 10] },
+  'accounts.person': { schema: { id: 'id' }, role: 'mod', rate: [30, 10] },
+  'accounts.punish': {
+    schema: { id: 'id', kind: Object.keys(MEASURES), minutes: 'int:0..5256000?', reason: `string:${REASON.min}..${REASON.max}`, report: 'int:1..?', address: 'bool?' },
+    role: 'mod', rate: [20, 60],
+  },
+  'accounts.lift': { schema: { id: 'int:1..' }, role: 'mod', rate: [20, 60] },
+  'accounts.settle': { schema: { report: 'int:1..', outcome: ['acted', 'nothing'], note: `string:0..${REASON.max}?` }, role: 'mod', rate: [60, 60] },
+  'accounts.hide': { schema: { world: 'id', reason: `string:${REASON.min}..${REASON.max}`, report: 'int:1..?' }, role: 'mod', rate: [20, 60] },
+  'accounts.log': { schema: { before: 'int:1..?' }, role: 'mod', rate: [30, 10] },
+  'accounts.role': { schema: { id: 'id', role: ['user', 'mod', 'admin'] }, role: 'admin', rate: [20, 60] },
+  // blocking and privacy (W09.5)
+  'accounts.privacy': { schema: { patch: { opt: { whisper: circle, invite: circle, trade: circle, where: circle } } }, rate: [30, 10] },
+  'accounts.block': { schema: { id: 'id', on: 'bool' }, rate: [30, 60] },
+  'accounts.blocks': { schema: {}, rate: [20, 10] },
+};
+
+/** Server to browser. */
+export const TELL = {
+  badge: 'accounts.badge',         // { def, at, count }                a badge was earned; def is complete, also for secret ones
+  muted: 'accounts.muted',         // { until, reason } or { until: null, reason: null } when it is over; until 0 = until it is lifted
+  warned: 'accounts.warned',       // { reason }
+  news: 'accounts.news',           // { open }                          to staff: how many reports are waiting
+  blocked: 'accounts.blocked',     // { ids }                           your own list, after signing in and after every change
+};

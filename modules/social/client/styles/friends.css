@@ -1,0 +1,46 @@
+/* Pages "Friends" and "Here". Owner: W10.2. Classes start with social-friend and social-here. */
+
+/* ── Friends: the field stays at the top, the switch at the foot, the people move between them ───────────── */
+.social-page.social-friend-page { display: flex; flex-direction: column; padding-bottom: 0; }
+.social-friend-find { position: sticky; top: 0; z-index: 2; display: flex; gap: var(--s3); margin: calc(-1 * var(--s5)) calc(-1 * var(--s5)) 0; padding: var(--s5) var(--s5) var(--s3); background: var(--ink); }
+.social-friend-find > button { flex: none; }
+.social-friend-page > .field-error { margin-bottom: var(--s2); }
+.social-friend-hint { padding: var(--s2) 0; color: var(--paper-dim); }
+.social-friend-main { flex: 1 0 auto; padding-bottom: var(--s5); }
+
+.social-friend-page h3, .social-here-page section h3 { display: flex; align-items: baseline; gap: 0.6rem; padding: var(--s4) 0 var(--s2); font: 600 var(--t-lg)/1.2 var(--font-tight); color: var(--paper-dim); }
+.social-friend-main > section:first-of-type h3 { padding-top: var(--s2); }
+.social-friend-count { font-size: var(--t-md); font-weight: 500; color: var(--ash); }
+
+/* somebody is waiting for an answer: the only rows with a coloured edge */
+.social-friend-page [data-section=asks] h3 { color: var(--teal); }
+.social-friend-page [data-section=asks] .social-person { background: var(--plate); box-shadow: inset 3px 0 0 var(--teal); }
+.social-friend-page [data-section=asks] .social-person + .social-person { margin-top: 3px; }
+.social-friend-page [data-section=found] .social-person { background: var(--plate); box-shadow: inset 3px 0 0 var(--bulb); }
+.social-friend-page [data-section=offline] .social-link { color: var(--paper-dim); }
+
+.social-friend-page .social-person:hover, .social-here-page .social-person:hover { background: var(--plate); }
+.social-friend-page .social-actions, .social-here-page .social-actions { gap: var(--s1); }
+.social-friend-page .social-actions button:not(.square), .social-here-page .social-actions button:not(.square) { margin-right: var(--s2); }
+.social-friend-end { opacity: 0.55; }
+.social-person:hover .social-friend-end, .social-friend-end:focus-visible { opacity: 1; }
+.social-friend-end:hover { --text: #ffb3c5; color: #ffb3c5; }
+
+.social-friend-foot { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--s5); margin: 0 calc(-1 * var(--s5)); padding: var(--s4) var(--s5); background: var(--ink); border-top: 1px solid var(--line); }
+.social-friend-foot label { cursor: pointer; }
+.social-friend-foot strong { display: block; }
+.social-friend-foot span { font-size: var(--t-sm); line-height: 1.35; color: var(--paper-dim); }
+
+/* ── Here ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+.social-page .social-here-title { padding: 0; font-size: var(--t-xl); }
+.social-here-count { margin-top: 0.15rem; color: var(--paper-dim); }
+.social-here-way { display: inline-flex; align-items: center; gap: 0.4rem; font-variant-numeric: tabular-nums; }
+.social-here-way > i { display: inline-flex; color: var(--bulb); transition: transform var(--calm) linear; }
+
+@media (max-width: 760px) {
+  .social-friend-find { margin: calc(-1 * var(--s4)) calc(-1 * var(--s4)) 0; padding: var(--s4) var(--s4) var(--s3); }
+  .social-friend-foot { margin: 0 calc(-1 * var(--s4)); padding: var(--s3) var(--s4); }
+  .social-friend-page .social-person, .social-here-page .social-person { flex-wrap: wrap; }
+  .social-friend-page .social-person > .item-main, .social-here-page .social-person > .item-main { min-width: 9.5rem; }
+  .social-friend-page .social-actions, .social-here-page .social-actions { margin-left: auto; }
+}

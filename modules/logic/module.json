@@ -1,0 +1,6 @@
+{
+  "id": "logic",
+  "title": "No-code logic",
+  "squad": "L06",
+  "requires": ["core"]
+}

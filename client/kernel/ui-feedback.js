@@ -4,6 +4,8 @@ import { h, icon, safeMount, safeOff } from './ui-dom.js';
 const TOAST_ICONS = { info: 'info', good: 'circle-check', warn: 'triangle-alert', bad: 'circle-alert', coin: null };
 const MAX_TOASTS = 4;
 const TONES = ['bulb', 'ember', 'rose', 'teal', 'ash'];
+const STAGE_LIMIT = 30000;      // ms one sign may stay at most
+const TRAVEL_LOOK = 200;
 
 export function createToasts(lane) {
   const polite = h('div.toasts', { role: 'status', 'aria-live': 'polite' }), urgent = h('div.toasts', { role: 'alert' });
@@ -46,26 +48,50 @@ export function createToasts(lane) {
   };
 }
 
-/** Big moments, one at a time: a lit marquee across the top of the screen. */
+/**
+ * Signs over the world, one at a time. banner(title, opts) shows a lit marquee across the top of the screen.
+ * banner(run), with a function instead of a title, lets another sign wait in the same line, so that two never cover each other: when it is its turn,
+ * run({ layer, end }) draws into layer and calls end() when it is over. The answer is a function that gives the turn up, before or while it is used.
+ */
 export function createBanners(layer, root) {
   const queue = [];
-  let busy = false;
+  let now = null, timer = 0;
 
   function next() {
-    const b = queue.shift();
-    root.classList.toggle('has-banner', Boolean(b));
-    busy = Boolean(b);
-    if (!b) return;
-    const el = h('div.banner', { class: `tone-${b.tone}`, role: 'status', style: { '--chars': String(Math.max(8, [...b.title].length)) } },
-      h('i.bulbs.chase', { 'aria-hidden': 'true' }), h('div.banner-face', null, h('strong.banner-title', null, b.title), b.sub ? h('span.banner-sub', null, b.sub) : null), h('i.bulbs.chase', { 'aria-hidden': 'true' }));
-    layer.append(el);
-    setTimeout(() => el.classList.add('is-leaving'), b.ms);
-    setTimeout(() => { el.remove(); next(); }, b.ms + 320);
+    clearTimeout(timer);
+    const covered = root.dataset.mode === 'travel';                 // nobody sees a sign behind the curtain
+    now = covered ? null : queue.shift() ?? null;
+    if (covered && queue.length) timer = setTimeout(next, TRAVEL_LOOK);
+    root.classList.toggle('has-banner', Boolean(now));
+    if (!now) return;
+    const turn = now;
+    turn.end = () => { if (now === turn) next(); };
+    timer = setTimeout(turn.end, STAGE_LIMIT);                      // whoever forgets to leave is not waited for
+    try { turn.run({ layer, end: turn.end }); } catch (err) { console.error('[ui] A sign could not be shown', err); turn.end(); }
+  }
+
+  function stage(run) {
+    const turn = { run, end: null };
+    queue.push(turn);
+    if (!now && queue.length === 1) next();
+    return () => {
+      const i = queue.indexOf(turn);
+      if (i >= 0) queue.splice(i, 1); else turn.end?.();
+    };
+  }
+
+  function show({ title, sub, tone, ms }, { layer: place, end }) {
+    const el = h('div.banner', { class: `tone-${tone}`, role: 'status', style: { '--chars': String(Math.max(8, [...title].length)) } },
+      h('i.bulbs.chase', { 'aria-hidden': 'true' }), h('div.banner-face', null, h('strong.banner-title', null, title), sub ? h('span.banner-sub', null, sub) : null), h('i.bulbs.chase', { 'aria-hidden': 'true' }));
+    place.append(el);
+    setTimeout(() => el.classList.add('is-leaving'), ms);
+    setTimeout(() => { el.remove(); end(); }, ms + 320);
   }
 
   return function banner(title, { sub = '', tone = 'bulb', ms = 3800 } = {}) {
-    queue.push({ title: String(title), sub: String(sub ?? ''), tone: TONES.includes(tone) ? tone : 'bulb', ms: Math.max(800, ms) });
-    if (!busy) next();
+    if (typeof title === 'function') return stage(title);
+    const b = { title: String(title), sub: String(sub ?? ''), tone: TONES.includes(tone) ? tone : 'bulb', ms: Math.min(STAGE_LIMIT - 1000, Math.max(800, Number(ms) || 3800)) };
+    stage(turn => show(b, turn));
   };
 }
 

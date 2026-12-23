@@ -1,0 +1,6 @@
+{
+  "id": "social",
+  "title": "Chat, friends, parties and Rows",
+  "squad": "L10",
+  "requires": ["core"]
+}

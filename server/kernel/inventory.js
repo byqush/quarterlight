@@ -88,13 +88,13 @@ export function createInventory(kernel) {
       });
     },
 
-    /** All or nothing. What is worn goes last. */
-    remove(userId, item, qty = 1) {
+    /** All or nothing. What is worn goes last. from: the stack to take from first, for things of which each one is different. */
+    remove(userId, item, qty = 1, { from } = {}) {
       wholeQty(qty);
       return db.tx(() => {
         if (count(userId, item) < qty) return false;
         let left = qty;
-        for (const row of rowsOf(userId, item).sort((a, b) => !!a.equipped - !!b.equipped || a.qty - b.qty || b.seq - a.seq)) {
+        for (const row of rowsOf(userId, item).sort((a, b) => (b.id === from) - (a.id === from) || !!a.equipped - !!b.equipped || a.qty - b.qty || b.seq - a.seq)) {
           if (!left) break;
           const n = Math.min(left, row.qty);
           take(row, n);

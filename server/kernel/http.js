@@ -149,7 +149,7 @@ export function createHttp(kernel) {
     if (!result.ok) fail(`${result.error[0].toUpperCase()}${result.error.slice(1)}.`);
     if (!read) body = result.value; else if (route.schema) query = result.value;
     let value;
-    try { value = await route.fn({ user, params, query, body, req, res, ip }); } catch (err) {
+    try { value = await route.fn({ user, session: session?.sessionId ?? null, params, query, body, req, res, ip }); } catch (err) {
       if (!err?.expose) { kernel.modules._fail(route.owner, err, `${route.method} ${route.path}`); err = Object.assign(new Error('failed'), { reported: true }); }
       throw err;
     }
@@ -249,22 +249,40 @@ export function createHttp(kernel) {
   server.on('clientError', (err, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); });
 
   // ── the kernel's own routes ─────────────────────────────────────────────
-  const signIn = (path, rate, schema, find) => add('POST', path, { rate, schema }, async c => {
-    const user = await find(c);
-    users._startSession(c.req, c.res, user);
-    return { me: users._me(user) };
-  });
+  const welcome = (c, user, opts) => { users._startSession(c.req, c.res, user, opts); return { me: users._me(user) }; };
+  const signIn = (path, rate, schema, find) => add('POST', path, { rate, schema }, async c => welcome(c, await find(c)));
   const NAME_RULE = 'string:0..200', PASSWORD_RULE = 'json:0..1000';     // json keeps every space of a password; users.js checks both and explains itself
 
   add('GET', '/api/boot', {}, c => {
     if (c.user) users._renewSession(c.req, c.res);
     return { server: { name: NAME, version: VERSION, protocol: PROTOCOL }, me: c.user && users._me(c.user), modules: kernel.modules._boot() };
   });
-  signIn('/api/guest', [240, 60], { name: NAME_RULE }, c => users._guest(c.body.name));
-  signIn('/api/signup', [30, 60], { name: NAME_RULE, password: PASSWORD_RULE }, c => users._signup(c.body.name, c.body.password));
-  signIn('/api/login', [60, 60], { name: NAME_RULE, password: PASSWORD_RULE }, c => users._login(c.body.name, c.body.password, c.ip));
+  signIn('/api/guest', [240, 60], { name: NAME_RULE }, c => users._guest(c.body.name, c.ip));
+  signIn('/api/signup', [30, 60], { name: NAME_RULE, password: PASSWORD_RULE }, c => users._signup(c.body.name, c.body.password, c.ip));
+  add('POST', '/api/login', { rate: [60, 60], schema: { name: NAME_RULE, password: PASSWORD_RULE } }, async c => {
+    const { user, recovered } = await users._enter(c.body.name, c.body.password, c.ip);
+    return welcome(c, user, { recovered });
+  });
   signIn('/api/claim', [30, 60], { password: PASSWORD_RULE }, c => users._claim(c.user ?? fail('Please sign in first.', 401), c.body.password));
   add('POST', '/api/logout', {}, c => { users._endSession(c.req, c.res); return { me: null }; });
+
+  // The own account. users.js checks passwords, with the same brakes as signing in.
+  const own = (method, path, schema, fn) => add(method, path, { role: 'guest', rate: [60, 60], schema }, fn);
+  own('GET', '/api/account', null, c => users._account(c.user, c.session));
+  own('POST', '/api/account/password', { current: `${PASSWORD_RULE}?`, next: PASSWORD_RULE }, async c => {
+    await users._changePassword(c.user, c.session, c.body.current, c.body.next, c.ip);
+    return users._account(c.user, c.session);
+  });
+  own('POST', '/api/account/recovery', { password: PASSWORD_RULE }, async c => ({ code: await users._printCode(c.user, c.session, c.body.password, c.ip) }));
+  own('POST', '/api/account/signout', { id: 'id?', others: 'bool?' }, c => {
+    users._endDevice(c.user, c.session, c.body);
+    return users._account(c.user, c.session);
+  });
+  own('POST', '/api/account/delete', { name: NAME_RULE, password: `${PASSWORD_RULE}?` }, async c => {
+    await users._leaveForGood(c.user, c.session, c.body, c.ip);
+    users._endSession(c.req, c.res);                 // the session is gone already, this takes the cookie back
+    return { me: null };
+  });
 
   add('GET', '/healthz', {}, () => ({ ok: true, name: NAME, version: VERSION }));
   add('GET', '/metrics', {}, c => {

@@ -1,0 +1,60 @@
+/* Touch dock and small screens. Owner: W18.5. Classes start with shell-dock and shell-wide.
+
+   Where the thumbs are, in px from the lower corners (client/kernel/player-touch.js): the stick appears under the left one, anywhere in the
+   left 42 %. Jump ends 120 above the edge, Use 98, and Down, which only comes when one can sink, 194. Everything else keeps clear of that. */
+
+#ui[data-device=touch] { --thumbs: 134px; --dock: 4.3rem; }
+#ui[data-device=touch].shell-sinks { --thumbs: 206px; }
+#ui[data-device=touch].has-keyboard { --thumbs: 0.5rem; }
+
+/* ── the dock: a strip of keys at the right edge, above the jump button ───────────────────────────────────── */
+[data-hud='shell.dock'] { position: absolute; right: max(0.6rem, var(--safe-r)); bottom: calc(208px + var(--safe-b)); max-width: none; }
+.shell-dock { display: grid; gap: 3px; padding: 3px; background: var(--bezel); border-right: 3px solid var(--bulb); border-radius: var(--corner); box-shadow: var(--lift); text-shadow: none; }
+button.shell-dock-key {
+  --face: var(--ink); --face-hi: var(--ink); flex-direction: column; gap: 0.12rem; width: 3.25rem; min-height: 0; height: max(2.9rem, 43px); margin: 0; padding: 0;
+  border-radius: 2px; box-shadow: none; font: 600 max(0.8rem, 12px)/1 var(--font-ui); color: var(--paper);
+}
+button.shell-dock-key > .icon { color: var(--bulb); }
+button.shell-dock-key:active:not(:disabled) { transform: none; box-shadow: none; background: var(--ember); color: var(--on-ember); }
+button.shell-dock-key:active > .icon { color: inherit; }
+button.shell-dock-key[aria-pressed=true] { background: var(--bulb); color: var(--ink); }
+button.shell-dock-key[aria-pressed=true] > .icon { color: inherit; }
+.has-keyboard [data-hud='shell.dock'] { display: none; }
+
+/* ── the places of the HUD make room ──────────────────────────────────────────────────────────────────────── */
+#ui[data-device=touch] :is(.at-bottom-left, .at-bottom-right) { padding-bottom: var(--thumbs); }
+#ui[data-device=touch] :is(.at-right, .at-bottom-right) { margin-right: var(--dock); }
+
+@media (max-width: 760px) and (orientation: portrait) {
+  /* everything at the lower edge moves up together, and what stands at the sides stays left of the dock */
+  #ui[data-device=touch] .layer.is-hud { padding-bottom: calc(var(--thumbs) + var(--safe-b)); }
+  #ui[data-device=touch] :is(.at-bottom-left, .at-bottom-right) { padding-bottom: 0; }
+  #ui[data-device=touch] .at-bottom-left { margin-right: var(--dock); }
+  [data-hud='shell.wide'] { align-self: flex-start; margin-right: var(--dock); }
+}
+@media (max-width: 760px) and (orientation: portrait) and (max-height: 640px) {
+  .shell-dock { grid-template-columns: 1fr 1fr; }
+  button.shell-dock-key:last-child:nth-child(odd) { grid-column: span 2; width: 100%; }
+}
+
+/* a phone held sideways: no height for a strip, so the dock takes the upper corner and the coins stand beside it */
+@media (max-height: 520px) and (orientation: landscape) {
+  [data-hud='shell.dock'] { top: max(0.6rem, var(--safe-t)); bottom: auto; }
+  .shell-dock { grid-template-columns: 1fr 1fr; }
+  button.shell-dock-key:last-child:nth-child(odd) { grid-column: span 2; width: 100%; }
+  #ui[data-device=touch] { --dock: 8.3rem; }
+  #ui[data-device=touch] .at-top-right { margin-right: var(--dock); }
+  #ui[data-device=touch] .at-right { padding-top: 7rem; }                    /* below the dock, above the jump button */
+  #ui[data-device=touch] :is(.at-right, .at-bottom-right) { margin-right: 0; }
+  #ui[data-device=touch]:not(:has(.has-centre)) .toast-lane { right: calc(max(var(--s5), var(--safe-r)) + var(--dock) + var(--inset-right)); width: 19rem; }
+}
+
+/* ── the offer of the whole screen ────────────────────────────────────────────────────────────────────────── */
+.shell-wide { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem 0.8rem; padding: 0.55rem 0.8rem 0.5rem 0.9rem; background: var(--ink); border-left: 3px solid var(--sky); border-radius: var(--corner); box-shadow: var(--lift); text-shadow: none; animation: panel-in 220ms var(--ease); }
+.shell-wide > .icon { color: var(--sky); }
+.shell-wide > p { font-weight: 600; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .shell-wide { flex-wrap: nowrap; }
+  .shell-wide > .icon { display: none; }
+  .shell-wide > p { white-space: nowrap; }
+}

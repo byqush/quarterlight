@@ -1,6 +1,6 @@
 // How a body stands, runs, falls, swims... Each function writes one pose into a cleared array (layout in avatars-rig.js).
 // Feet are placed on the ground first and the legs bend to reach them, so soles stick to the floor at every speed.
-import { B, DY, DX, SHUT, BROW, OPEN, LEG, ARM, HIP_Y, ANKLE, reach } from './avatars-rig.js';
+import { B, DY, DX, DZ, SHUT, BROW, OPEN, LEG, ARM, HIP_Y, ANKLE, reach, trunkTurn, limbTurn, limbAngles, times, under } from './avatars-rig.js';
 import { clamp, mix, ramp } from './avatars-mesh.js';
 
 const PI2 = Math.PI * 2, sin = Math.sin, cos = Math.cos;
@@ -32,6 +32,42 @@ export function pull(p, side, w, forward, out, elbow, twist = 0) {
 /** Wrist to a point given in bind-pose coordinates of the chest; x counts outward. The elbow points (outward, up, back). */
 export function handTo(p, s, side, x, y, z, out = 0.5, up = -0.6, behind = 0.6) {
   reach(p, ARMS[which(side)], ARM, 1, side * x - side * s.shoulder, y - 1.232, z, side * out, up, behind);
+}
+
+const PALM = 0.07;                                                         // wrist to the middle of the palm, where the anchor of the hand is
+const hips = new Float64Array(9), chest = new Float64Array(9), upper = new Float64Array(9), lower = new Float64Array(9), hand = new Float64Array(9), work = new Float64Array(9);
+/**
+ * The middle of the palm to a point between the feet and the sky, whatever hips and chest do: x to the right, y above the ground, z forward is negative,
+ * in sizes of this body. Metres of the room are divided by s.scale. (fx, fy, fz) is where the fingers point, (nx, ny, nz) where the palm looks,
+ * the elbow points (outward, up, back). Call after hips and chest are set.
+ */
+export function palmTo(p, s, side, x, y, z, fx, fy, fz, nx, ny, nz, out = 0.6, up = -0.7, behind = 0.4) {
+  const i = which(side), a = ARMS[i];
+  trunkTurn(p[0], p[1], p[2], hips);
+  times(hips, trunkTurn(p[3], p[4], p[5], work), chest);
+  let l = Math.hypot(fx, fy, fz) || 1; fx /= l; fy /= l; fz /= l;
+  const lean = nx * fx + ny * fy + nz * fz; nx -= lean * fx; ny -= lean * fy; nz -= lean * fz;
+  l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+  // from the shoulder joint to the wrist, then the same as the chest sees it
+  const sx = side * s.shoulder, dx = x - PALM * fx - p[DX] - hips[1] * 0.09 - chest[0] * sx - chest[1] * 0.282;
+  const dy = y - PALM * fy - 0.86 - p[DY] - hips[4] * 0.09 - chest[3] * sx - chest[4] * 0.282, dz = z - PALM * fz - p[DZ] - hips[7] * 0.09 - chest[6] * sx - chest[7] * 0.282;
+  reach(p, a, ARM, 1, chest[0] * dx + chest[3] * dy + chest[6] * dz, chest[1] * dx + chest[4] * dy + chest[7] * dz, chest[2] * dx + chest[5] * dy + chest[8] * dz, side * out, up, behind);
+  limbTurn(p[a * 3], p[a * 3 + 1], p[a * 3 + 2], upper);
+  limbTurn(p[FORES[i] * 3], 0, 0, lower);
+  times(times(chest, upper, work), lower, upper);
+  // the hand hangs along -Y in the bind pose and its palm looks towards the body
+  const ax = -side * nx, ay = -side * ny, az = -side * nz;
+  hand[0] = ax; hand[1] = -fx; hand[2] = az * fy - ay * fz;
+  hand[3] = ay; hand[4] = -fy; hand[5] = ax * fz - az * fx;
+  hand[6] = az; hand[7] = -fz; hand[8] = ay * fx - ax * fy;
+  limbAngles(p, HANDS[i], under(upper, hand, work));
+}
+
+/** Turns the finished pose, feet and all, around an upright axis at (x, z). For people who dance around each other. Call last. */
+export function orbit(p, angle, x = 0, z = 0) {
+  const c = cos(angle), k = sin(angle), dx = p[DX] - x, dz = p[DZ] - z;
+  p[DX] = x + c * dx + k * dz; p[DZ] = z - k * dx + c * dz;
+  p[1] += angle;
 }
 
 /** Ankle to a point above the ground in front of the body; x counts outward, z forward is negative. Call after the hips are set. */

@@ -1,8 +1,8 @@
 // Gestures and dances. Each one starts from the pose the body already has and writes over it, so people can wave while walking.
 // `full` emotes move the whole body and end when their owner walks off. ms: length of one round; loop: goes on until stopped.
-import { B, DX, DY, SMILE, OPEN, BROW, SHUT, ANKLE } from './avatars-rig.js';
+import { B, DX, DY, DZ, SMILE, OPEN, BROW, SHUT, ANKLE } from './avatars-rig.js';
 import { clamp, mix, ramp } from './avatars-mesh.js';
-import { set, add, arm, handTo, footTo } from './avatars-poses.js';
+import { set, add, arm, leg, handTo, palmTo, footTo, orbit } from './avatars-poses.js';
 
 const { sin, cos, abs, PI } = Math;
 /** 0 to 1 at the start, back to 0 at the end. */
@@ -122,4 +122,15 @@ const MOVES = {
 
 /** What the kernel can play, for emote wheels and docs: id, title, length, whether it loops, whether it needs the whole body. */
 export const EMOTES = Object.entries(MOVES).map(([id, m]) => ({ id, title: m.title, ms: m.ms, loop: !!m.loop, full: !!m.full, dance: !!m.dance }));
-export const emoteOf = name => { const id = typeof name === 'string' ? name.slice(name.indexOf(':') + 1) : ''; return Object.hasOwn(MOVES, id) ? MOVES[id] : null; };
+export const emoteOf = name => { const id = typeof name === 'string' ? name.slice(name.indexOf(':') + 1) : ''; return added.get(name) ?? added.get(id) ?? (Object.hasOwn(MOVES, id) ? MOVES[id] : null); };
+
+// Moves of modules. run(pose, seconds, s) writes angles into the pose; s.beat counts beats for dances. When two people move together s.role is 0 or 1,
+// s.scale the size of this body and s.mate the size of the other one, so that both can work out the same place in the room for their hands.
+const added = new Map();
+export function defineEmote(id, move) {
+  if (typeof move?.run !== 'function' || !(move.ms > 0)) throw new Error(`The emote "${id}" needs ms and a run function.`);
+  added.set(id, { title: id, ...move });
+  return () => { added.delete(id); };
+}
+/** The tools those moves are written with. */
+export const POSE_KIT = { B, DX, DY, DZ, SMILE, OPEN, BROW, SHUT, ANKLE, clamp, mix, ramp, set, add, arm, leg, handTo, palmTo, footTo, orbit, swell, snap, stand, clear };

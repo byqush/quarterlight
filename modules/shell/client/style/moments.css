@@ -1,0 +1,119 @@
+/* Hints, big moments, countdown, people board. Owner: W18.3. Classes start with shell-hint, shell-big, shell-count, shell-board. */
+
+/* ── hint: a quiet plate above the use prompt ────────────────────────────────────────────────────────────── */
+.shell-hint {
+  display: inline-flex; align-items: center; gap: 0.7rem; max-width: min(34rem, 86vw); padding: 0.55rem 1rem 0.6rem 0.8rem; background: var(--ink); border-left: 3px solid var(--sky); border-radius: var(--corner);
+  box-shadow: var(--lift); color: var(--paper); font: 500 var(--t-lg)/1.5 var(--font-ui); text-align: left; text-shadow: none; text-wrap: balance; animation: shell-hint-in 260ms var(--ease);
+}
+.shell-hint-keys { display: inline-flex; flex: none; gap: 0.3rem; }
+.shell-hint kbd { margin: 0 0.1em; }
+.shell-hint b { font-weight: 700; color: var(--bulb); }
+@keyframes shell-hint-in { from { opacity: 0; transform: translateY(0.6rem); } }
+/* the middle column of the HUD is narrow on a phone, a sentence needs the whole width */
+#ui[data-screen=small] .hud-part:has(> .shell-hint) { max-width: none; }
+#ui[data-screen=small] .shell-hint { width: max-content; font-size: var(--t-md); line-height: 1.45; }
+#ui[data-device=touch] .shell-hint { margin-bottom: 8.6rem; }
+
+/* ── big: a marquee with a rim of bulbs ──────────────────────────────────────────────────────────────────── */
+.shell-big {
+  --tone: var(--bulb); --deep: #7a3a18; --lamp: var(--bulb); position: absolute; left: 50%; top: 31%; width: max-content; max-width: min(94vw, 68rem); transform: translate(-50%, -50%);
+  text-align: center; animation: shell-big-in 420ms var(--ease);
+}
+.shell-big.tone-ember { --tone: var(--ember); --deep: #6b2409; }
+.shell-big.tone-rose { --tone: var(--rose); --deep: #6e1631; }
+.shell-big.tone-teal { --tone: var(--teal); --deep: #0f554d; }
+.shell-big.tone-ash { --tone: #b7b1c2; --deep: #3c3849; --lamp: #8d8799; }
+/* the evening around the sign steps back a little */
+.shell-big::before { content: ''; position: absolute; inset: -9rem -16rem; z-index: -1; background: radial-gradient(closest-side, rgba(5, 6, 13, 0.78), rgba(5, 6, 13, 0.5) 55%, transparent); }
+.shell-big-frame { position: relative; padding: 1.55rem; background: var(--bezel); border-radius: 0.55rem; box-shadow: 0 0 0 2px #2b2440, 0 0 0 7px var(--bezel), 0 1.6rem 3.4rem rgba(0, 0, 0, 0.65); }
+.shell-big-face { position: relative; padding: 2rem 3.4rem 1.75rem; background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--tone) 17%, var(--dusk)), var(--dusk) 72%); border: 2px solid var(--tone); border-radius: var(--corner); }
+.shell-big-title {
+  display: block; font: 400 clamp(1.45rem, calc(66vw / var(--chars) / 0.74), 4.6rem)/1.06 var(--font-sign); color: var(--tone); text-wrap: balance; overflow-wrap: anywhere;
+  text-shadow: 0 0.035em 0 var(--deep), 0 0.07em 0 var(--deep), 0 0 0.55em color-mix(in srgb, var(--tone) 55%, transparent);
+}
+.shell-big-sub { display: block; max-width: 44rem; margin: 0.7rem auto 0; font: 600 1.55rem/1.25 var(--font-tight); color: var(--paper); text-wrap: balance; }
+.shell-big-bulbs { position: absolute; max-width: none; pointer-events: none; }
+/* a coin with four panes sits on top, the mark of the place */
+.shell-big-coin { position: absolute; left: 50%; top: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem; width: 3.7rem; height: 3.7rem; padding: 0.95rem; transform: translate(-50%, -48%); border-radius: 50%; background: var(--bulb-deep); box-shadow: inset 0 0 0 0.28rem var(--bulb), inset 0 0 0 0.42rem #6f4a16, 0 0 0 0.38rem var(--bezel); }
+.shell-big-coin > b { background: #4b2f10; border-radius: 1px; }
+.shell-big-coin > b:last-child { background: #fff1cc; box-shadow: 0 0 0.7rem var(--bulb); }
+.shell-big.is-igniting .shell-big-title { animation: shell-big-light 1.3s linear; }
+.shell-big.is-igniting .shell-big-sub { animation: shell-big-words 1.55s var(--ease); }
+.shell-big.is-igniting .shell-big-coin > b:last-child { animation: shell-big-pane 1.4s linear; }
+.shell-big.is-leaving { opacity: 0; transform: translate(-50%, calc(-50% - 1rem)); transition: opacity 300ms, transform 300ms; }
+@keyframes shell-big-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 1.6rem)); } }
+@keyframes shell-big-light { 0%, 30% { color: color-mix(in srgb, var(--tone) 26%, var(--dusk)); text-shadow: 0 0.035em 0 #120c1f, 0 0.07em 0 #120c1f; } 88% { color: color-mix(in srgb, var(--tone) 90%, var(--dusk)); } }
+@keyframes shell-big-words { 0%, 60% { opacity: 0; } }
+@keyframes shell-big-pane { 0%, 75% { background: #4b2f10; box-shadow: none; } }
+
+@media (max-width: 760px) {
+  .shell-big { top: 34%; }
+  .shell-big-frame { padding: 1.15rem; }
+  .shell-big-face { padding: 1.7rem 1rem 1.1rem; }
+  .shell-big-title { font-size: clamp(1.35rem, calc(70vw / var(--chars) / 0.76), 3rem); }
+  .shell-big-sub { font-size: 1.2rem; }
+  .shell-big-coin { width: 2.9rem; height: 2.9rem; padding: 0.76rem; gap: 0.15rem; }
+  .shell-big::before { inset: -5rem -2rem; }
+}
+
+/* ── count: large numerals with start lamps ──────────────────────────────────────────────────────────────── */
+/* it lies around the middle of the screen and takes no room there, so nothing moves when it comes or goes */
+.shell-count { --tone: var(--bulb); position: relative; width: 0; height: 0; }
+.shell-count::before { content: ''; position: absolute; left: -19rem; top: -21rem; width: 38rem; height: 27rem; background: radial-gradient(closest-side, rgba(5, 6, 13, 0.72), rgba(5, 6, 13, 0.4) 55%, transparent); }
+.shell-count.is-go { --tone: var(--teal); }
+.shell-count-number {
+  position: absolute; left: 0; bottom: 4.4rem; transform: translateX(-50%); white-space: nowrap; font: 400 min(12.5rem, calc(86vw / var(--chars) / 0.78))/0.86 var(--font-sign); color: var(--tone);
+  text-shadow: 0 0.03em 0 var(--bezel), 0 0.06em 0 var(--bezel), 0 0 0.05em var(--bezel), 0 0 0.35em color-mix(in srgb, var(--tone) 45%, transparent); animation: shell-count-in 260ms var(--ease);
+}
+.shell-count-lamps { position: absolute; left: 0; bottom: 2rem; display: flex; gap: 0.7rem; padding: 0.55rem 0.75rem; transform: translateX(-50%); background: var(--bezel); border-radius: 0.4rem; box-shadow: 0 0 0 2px #2b2440; }
+.shell-count-lamps > i { width: 1.15rem; height: 1.15rem; border-radius: 50%; background: #2a2433; box-shadow: inset 0 0 0 2px #3d3549; }
+.shell-count-lamps > .is-lit { background: radial-gradient(circle, #fffaf0 0 22%, var(--tone) 62%); box-shadow: 0 0 0.9rem color-mix(in srgb, var(--tone) 70%, transparent); }
+@keyframes shell-count-in { from { opacity: 0.2; transform: translateX(-50%) scale(1.32); } }
+@media (max-width: 760px) { .shell-count::before { left: -50vw; width: 100vw; } .shell-count-number { font-size: min(9.5rem, calc(80vw / var(--chars) / 0.78)); } }
+
+/* ── board: who is here, as long as Tab is held ──────────────────────────────────────────────────────────── */
+.hud-part:has(> .shell-board) { position: relative; z-index: 5; width: 0; height: 0; }
+.shell-board {
+  --row: clamp(1.28rem, calc((90vh - 7.5rem) / var(--rows)), 2.7rem); position: absolute; left: 0; top: 0; display: flex; flex-direction: column; width: min(94vw, 40rem); max-height: 92vh; transform: translate(-50%, -50%);
+  background: var(--ink); border: 2px solid var(--teal); border-radius: var(--corner); box-shadow: 0 0 0 6px var(--bezel), var(--lift); text-align: left; text-shadow: none;
+}
+.shell-board.is-double { width: min(94vw, 76rem); }
+.shell-board-head { display: flex; flex: none; align-items: baseline; justify-content: space-between; gap: var(--s4); padding: 0.75rem 1.2rem 0.65rem; background: var(--dusk); border-bottom: 1px solid var(--line); }
+.shell-board-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 1.35rem/1.15 var(--font-sign); color: var(--bulb); }
+.shell-board-count { flex: none; font-weight: 500; color: var(--paper-dim); font-variant-numeric: tabular-nums; }
+.shell-board-count > b { font-weight: 700; color: var(--paper); }
+.shell-board-lists { display: flex; flex: 1 1 auto; align-items: flex-start; gap: 1.8rem; min-height: 0; padding: 0.5rem 1.2rem 0.7rem; overflow: auto; overscroll-behavior: contain; }
+.shell-board-list { display: grid; flex: 1 1 0; grid-template-columns: var(--signs); column-gap: 0.7rem; min-width: 0; }
+.shell-board-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; height: var(--row); font-size: clamp(0.86rem, calc(var(--row) * 0.56), 1.1rem); line-height: 1; }
+.shell-board-row + .shell-board-row { box-shadow: 0 -1px 0 var(--line); }
+.shell-board-row.is-head { position: sticky; top: -0.5rem; z-index: 1; background: var(--ink); font: 600 var(--t-sm)/1 var(--font-ui); color: var(--ash); }
+.shell-board-row.is-me { position: relative; box-shadow: none; }
+.shell-board-row.is-me::before { content: ''; position: absolute; inset: 0 -0.6rem; z-index: -1; background: var(--plate-hi); border-left: 3px solid var(--bulb); }
+.shell-board-list { position: relative; z-index: 0; }
+.shell-board-rank { min-width: 1.6em; text-align: right; font: 700 1.05em/1 var(--font-tight); color: var(--paper-dim); font-variant-numeric: tabular-nums; }
+.is-first > .shell-board-rank { color: var(--bulb); }
+.shell-board-initials { display: inline-flex; align-items: center; justify-content: center; min-width: 2.7em; height: min(1.75rem, calc(var(--row) - 4px)); padding: 0 0.3em; background: var(--well); border: 2px solid var(--tone, var(--ash)); border-radius: var(--corner); font: 400 1.08em/1 var(--font-screen); color: var(--paper); }
+.shell-board-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; line-height: 1.3; }
+.is-away > .shell-board-name { color: var(--ash); }
+.shell-board-signs { display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.7em; white-space: nowrap; }
+.shell-board-sign { display: inline-flex; align-items: center; gap: 0.3em; font-size: 0.88em; font-weight: 600; color: var(--paper-dim); }
+.shell-board-sign.is-friend, .shell-board-sign.is-party { color: var(--teal); }
+.shell-board-sign.is-wright, .shell-board-sign.is-me { color: var(--bulb); }
+.shell-board-sign.is-talks { color: var(--sky); }
+.shell-board-sign.is-away { color: var(--ash); }
+.shell-board-ping { font-size: 0.88em; color: var(--paper-dim); font-variant-numeric: tabular-nums; }
+.shell-board-value { min-width: 2.6rem; text-align: right; font-weight: 500; color: var(--paper-dim); font-variant-numeric: tabular-nums; }
+.shell-board-value.is-key { font-weight: 700; color: var(--paper); }
+.is-head > .shell-board-value.is-key { color: var(--bulb); }
+.shell-board-foot { flex: none; padding: 0.55rem; border-top: 1px solid var(--line); text-align: center; font-size: var(--t-sm); color: var(--paper-dim); }
+/* a full house shows the small pictures only */
+.shell-board.is-double .shell-board-sign:not(.is-me) > span:last-child { display: none; }
+#ui[data-device=touch] .shell-board { pointer-events: auto; }
+#ui:has(.shell-board) .crosshair { visibility: hidden; }
+#ui[data-screen=small] .shell-board { --row: 2.1rem; width: 94vw; max-height: 78vh; }
+#ui[data-screen=small] .shell-board-sign > span:last-child, #ui[data-screen=small] .shell-board-count > span { display: none; }
+#ui[data-screen=small] .shell-board-list { column-gap: 0.55rem; }
+
+/* ── nothing flickers for those who switched it off ──────────────────────────────────────────────────────── */
+.shell-steady .bulbs.chase { animation: none; }
+.shell-steady .shell-count-number { animation: none; }

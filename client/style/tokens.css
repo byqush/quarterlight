@@ -29,6 +29,37 @@
   --phosphor: #8ff5df;         /* text on the glass of a cabinet */
   --phosphor-dim: #4da493;
 
+  /* more of the family: edges, letters on lit colours, tinted surfaces. Change a colour here and every panel follows */
+  --lip-dusk: #120c1f;         /* lower lip of a plain button */
+  --lip-plate: #0a0c18;        /* the same on a card */
+  --bulb-hot: #fff3cf;         /* the heart of a burning bulb */
+  --ember-hi: #ff935f;         /* pointed at */
+  --rose-hi: #ff7093;
+  --teal-hi: #62e3d4;
+  --on-ember: #1a0d08;         /* letters on a lit colour */
+  --on-rose: #22060e;
+  --on-teal: #04201d;
+  --on-bulb: #2a1408;
+  --on-ash: #14121b;
+  --rose-well: #4a1a30;        /* dark surfaces with a tint, and the letters that go on them */
+  --rose-well-hi: #6b2040;
+  --rose-lip: #240b17;
+  --rose-text: #ffb3c5;
+  --teal-well: #12403c;
+  --teal-text: #8ef0e3;
+  --bulb-well: #4a3518;
+  --paper-low: #9b9184;        /* lower lip of a key cap */
+  --track: #34314a;            /* the empty part of a slider */
+  --knob: #5b5670;             /* a switch that is off */
+  --ash-clear: #b9b4c4;        /* these three replace ash, paper-dim and ink when stronger contrast is wanted */
+  --paper-clear: #e6ddd2;
+  --ink-deep: #070914;
+  --ash-hi: #b7b1c2;           /* the grey arcade button */
+  --ash-deep: #6b6579;
+  --glass: #071512;            /* the glass of a cabinet, switched off */
+  --phosphor-hi: #c8fff2;      /* the brightest letters on it */
+  --phosphor-mid: #6fc9b7;
+
   /* rarity of items */
   --common: #c6bdb6;
   --uncommon: #38d6c4;
@@ -61,6 +92,15 @@
   --corner: 3px;
   --lift: 0 1.1rem 2.6rem rgba(0, 0, 0, 0.55);
   --engrave: 0 1px 2px rgba(3, 4, 10, 0.9), 0 0 10px rgba(3, 4, 10, 0.55); /* keeps loose HUD text readable over any world */
+
+  /* the part of the window that no notch, rounded corner or home bar covers */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+
+  /* fingers: the smallest thing one can hit without looking */
+  --touch: max(2.75rem, 42px);
 
   /* motion */
   --quick: 110ms;

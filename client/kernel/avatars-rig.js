@@ -44,6 +44,40 @@ export function toQuats(pose, out) {
   return out;
 }
 
+// ── turns as matrices, row by row, for poses that must know where a hand is in the room ──
+/** Pose angles of a trunk bone (hips, chest, head) as a matrix, order Y X Z. */
+export function trunkTurn(x, y, z, o) {
+  const cx = Math.cos(x), sx = Math.sin(x), cy = Math.cos(y), sy = Math.sin(y), cz = Math.cos(z), sz = Math.sin(z);
+  o[0] = cy * cz + sy * sx * sz; o[1] = sy * sx * cz - cy * sz; o[2] = sy * cx;
+  o[3] = cx * sz; o[4] = cx * cz; o[5] = -sx;
+  o[6] = cy * sx * sz - sy * cz; o[7] = sy * sz + cy * sx * cz; o[8] = cy * cx;
+  return o;
+}
+/** Pose angles of a limb bone as a matrix, order X Z Y. */
+export function limbTurn(x, y, z, o) {
+  const cx = Math.cos(x), sx = Math.sin(x), cy = Math.cos(y), sy = Math.sin(y), cz = Math.cos(z), sz = Math.sin(z);
+  o[0] = cz * cy; o[1] = -sz; o[2] = cz * sy;
+  o[3] = cx * sz * cy + sx * sy; o[4] = cx * cz; o[5] = cx * sz * sy - sx * cy;
+  o[6] = sx * sz * cy - cx * sy; o[7] = sx * cz; o[8] = sx * sz * sy + cx * cy;
+  return o;
+}
+/** The other way round: writes the pose angles of a limb bone that is to be turned like the matrix. */
+export function limbAngles(pose, bone, m) {
+  pose[bone * 3] = Math.atan2(m[7], m[4]);
+  pose[bone * 3 + 1] = Math.atan2(m[2], m[0]);
+  pose[bone * 3 + 2] = Math.asin(m[1] < -1 ? 1 : m[1] > 1 ? -1 : -m[1]);
+}
+/** a times b. */
+export function times(a, b, o) {
+  for (let r = 0; r < 9; r += 3) for (let c = 0; c < 3; c++) o[r + c] = a[r] * b[c] + a[r + 1] * b[c + 3] + a[r + 2] * b[c + 6];
+  return o;
+}
+/** The inverse of a, times b. */
+export function under(a, b, o) {
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[r * 3 + c] = a[r] * b[c] + a[r + 3] * b[c + 3] + a[r + 6] * b[c + 6];
+  return o;
+}
+
 /** One loose bone (cloak, hair, tail) by its angles, order Y X Z. */
 export function putQuat(out, b, ax, ay, az) {
   const o = b * 4, cx = Math.cos(ax / 2), sx = Math.sin(ax / 2), cy = Math.cos(ay / 2), sy = Math.sin(ay / 2), cz = Math.cos(az / 2), sz = Math.sin(az / 2);

@@ -1,0 +1,105 @@
+/* Badges: the enamel pins, the sign when one is earned, and the tab. Owner: W09.3 */
+
+/* ── a pin ───────────────────────────────────────────────────────────────────────────────────────────────── */
+.accounts-pin { --tone: var(--ash); --on: var(--on-ash); position: relative; display: inline-block; flex: none; width: var(--size); height: calc(var(--size) * 1.04); line-height: 0; }
+.accounts-pin > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.accounts-pin.is-bulb { --tone: var(--bulb); --on: var(--on-bulb); }
+.accounts-pin.is-ember { --tone: var(--ember); --on: var(--on-ember); }
+.accounts-pin.is-rose { --tone: var(--rose); --on: var(--on-rose); }
+.accounts-pin.is-teal { --tone: var(--teal); --on: var(--on-teal); }
+.accounts-pin.is-sky { --tone: var(--sky); --on: var(--ink); }
+
+.accounts-pin .m0 { stop-color: var(--bulb-hot); } .accounts-pin .m1 { stop-color: color-mix(in srgb, var(--bulb) 72%, var(--bulb-deep)); } .accounts-pin .m2 { stop-color: color-mix(in srgb, var(--bulb-deep) 78%, var(--bezel)); }
+.accounts-pin .g0 { stop-color: color-mix(in srgb, var(--tone) 82%, white); } .accounts-pin .g1 { stop-color: var(--tone); } .accounts-pin .g2 { stop-color: color-mix(in srgb, var(--tone) 74%, var(--ink)); }
+.accounts-pin .s0 { stop-color: white; stop-opacity: 0.5; } .accounts-pin .s1 { stop-color: white; stop-opacity: 0.06; }
+.accounts-pin-wire, .accounts-pin-deep, .accounts-pin-edge { fill: none; }
+.accounts-pin-shade { fill: var(--bezel); stroke: var(--bezel); opacity: 0.55; }
+.accounts-pin-wire { stroke: color-mix(in srgb, var(--bulb-hot) 60%, var(--tone)); stroke-width: 1.7; opacity: 0.75; }
+.accounts-pin-deep { stroke: color-mix(in srgb, var(--tone) 45%, var(--bezel)); opacity: 0.6; }
+.accounts-pin-edge { stroke: color-mix(in srgb, var(--bulb-deep) 35%, var(--bezel)); stroke-linejoin: round; }
+.accounts-pin-stud { fill: var(--bezel); stroke: var(--bulb-deep); stroke-width: 1.4; }
+.accounts-pin-stud.is-on { fill: var(--bulb-hot); }
+
+.accounts-pin > .icon { position: absolute; left: 50%; top: var(--middle); width: 46%; height: auto; aspect-ratio: 1; transform: translate(-50%, -50%); color: var(--on); filter: drop-shadow(0 0.03em 0 color-mix(in srgb, var(--tone) 55%, white)); }
+.accounts-pin.is-small > .icon { width: 56%; filter: none; }
+.accounts-pin.is-small > .icon svg { stroke-width: 2.7; }
+
+/* not earned: the casting without its colour */
+.accounts-pin.is-blank { --tone: var(--plate-hi); --on: var(--ash); }
+.accounts-pin.is-blank .m0 { stop-color: var(--ash); } .accounts-pin.is-blank .m1 { stop-color: var(--ash-deep); } .accounts-pin.is-blank .m2 { stop-color: var(--track); }
+.accounts-pin.is-blank .g0 { stop-color: var(--well); } .accounts-pin.is-blank .g1 { stop-color: var(--plate); } .accounts-pin.is-blank .g2 { stop-color: var(--plate-hi); }
+.accounts-pin.is-blank .accounts-pin-wire { stroke: var(--ash-deep); opacity: 0.45; }
+.accounts-pin.is-blank .accounts-pin-deep { stroke: var(--bezel); }
+.accounts-pin.is-blank .accounts-pin-edge { stroke: var(--bezel); }
+.accounts-pin.is-blank .accounts-pin-stud { stroke: var(--ash-deep); }
+.accounts-pin.is-blank .accounts-pin-stud.is-on { fill: var(--ash-deep); }
+.accounts-pin.is-blank > .icon { filter: none; }
+
+/* ── the moment one is earned: a small sign under the top edge ───────────────────────────────────────────── */
+.accounts-award { position: absolute; left: 50%; top: 9vh; display: flex; align-items: center; gap: var(--s5); width: max-content; max-width: min(92vw, 35rem); min-height: 7.4rem; padding: var(--s4) var(--s6) var(--s4) var(--s5);
+  transform: translateX(-50%); border: 1px solid var(--bulb-deep); border-top: 3px solid var(--bulb); border-radius: var(--corner); background: var(--ink); box-shadow: 0 0 0 5px var(--bezel), var(--lift); color: var(--paper); animation: accounts-award-in 240ms var(--ease); }
+.accounts-award.is-leaving { opacity: 0; transform: translate(-50%, -1rem); transition: opacity 240ms, transform 240ms; }
+.accounts-award-pins { display: flex; flex-wrap: wrap; flex: none; max-width: 16rem; gap: var(--s2); }
+.accounts-award-text { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; text-align: left; }
+.accounts-award-label { font: 400 1.3rem/1 var(--font-screen); letter-spacing: 0.04em; color: var(--bulb); }
+.accounts-award strong { font: 700 var(--t-xl)/1.1 var(--font-ui); text-wrap: balance; }
+.accounts-award-line { color: var(--paper-dim); text-wrap: pretty; }
+.accounts-award .accounts-pin { animation: accounts-pin-fall 330ms cubic-bezier(0.5, 0, 0.9, 0.6) backwards, accounts-pin-settle 460ms 330ms var(--ease); }
+.accounts-award.is-down .accounts-award-pins { position: relative; }
+.accounts-award.is-down .accounts-award-pins::after { content: ''; position: absolute; inset: -0.6rem; border-radius: 50%; border: 2px solid var(--bulb); opacity: 0; animation: accounts-pin-ring 520ms var(--ease); }
+.calm .accounts-award.is-down .accounts-award-pins::after { display: none; }
+@keyframes accounts-award-in { from { opacity: 0; transform: translate(-50%, -1.4rem); } }
+@keyframes accounts-pin-fall { from { opacity: 0; transform: translateY(-7rem) rotate(-26deg) scale(1.35); } 30% { opacity: 1; } }
+@keyframes accounts-pin-settle { 0% { transform: translateY(0) rotate(7deg) scale(1.07, 0.93); } 35% { transform: translateY(-0.5rem) rotate(-4deg); } 70% { transform: translateY(0) rotate(2deg); } 100% { transform: none; } }
+@keyframes accounts-pin-ring { from { opacity: 0.8; transform: scale(0.72); } to { opacity: 0; transform: scale(1.18); } }
+
+/* ── the tab ─────────────────────────────────────────────────────────────────────────────────────────────── */
+.accounts-page.accounts-badge-page { padding-top: 0; }
+.accounts-badge-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--s5); margin: 0 calc(-1 * var(--s5)); padding: var(--s4) var(--s5); background: var(--ink); border-bottom: 1px solid var(--line); }
+.accounts-badge-head .sub { margin-top: 0.2rem; }
+.accounts-badge-sockets { display: flex; align-items: center; gap: var(--s2); flex: none; }
+.accounts-badge-sockets-label { margin-right: var(--s1); font: 600 var(--t-sm)/1.1 var(--font-tight); color: var(--ash); }
+.accounts-badge-socket { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 3.35rem; height: 3.35rem; min-height: 0; margin: 0; padding: 0; border-radius: var(--corner); background: var(--well); box-shadow: inset 0 0 0 1px var(--line), inset 0 3px 8px var(--bezel); }
+.accounts-badge-socket:not(.is-full)::after { content: ''; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--bezel); box-shadow: 0 1px 0 var(--line-hi); }
+button.accounts-badge-socket:hover { background: var(--plate-hi); }
+
+.accounts-badge-body { display: grid; grid-template-columns: minmax(0, 1fr) 15.5rem; align-items: start; gap: var(--s5); padding-top: var(--s4); }
+.accounts-badge-group + .accounts-badge-group { margin-top: var(--s5); }
+.accounts-badge-group > header { display: flex; align-items: baseline; gap: var(--s3); padding-bottom: var(--s2); margin-bottom: var(--s3); border-bottom: 1px solid var(--line); }
+.accounts-badge-group > header h4 { font-size: var(--t-lg); }
+.accounts-badge-group > p { margin-bottom: var(--s3); }
+.accounts-badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr)); gap: var(--s2); }
+.accounts-badge-tile { --face: transparent; --face-hi: var(--plate); flex-direction: column; justify-content: flex-start; gap: 0.55rem; min-width: 0; min-height: 8.6rem; margin: 0; padding: var(--s3) 0.35rem var(--s2); border: 1px solid transparent; box-shadow: none; font-weight: 500; }
+.accounts-badge-tile:active:not(:disabled) { box-shadow: none; }
+.accounts-badge-tile[aria-pressed=true] { background: var(--plate-hi); border-color: var(--bulb); }
+.accounts-badge-name { font: 500 var(--t-sm)/1.2 var(--font-ui); color: var(--ash-hi); text-wrap: balance; }
+.accounts-badge-tile.is-mine .accounts-badge-name { font-weight: 600; color: var(--paper); }
+.accounts-badge-tile .accounts-pin { transition: transform var(--quick) var(--ease); }
+.accounts-badge-tile.is-mine:hover .accounts-pin { transform: translateY(-2px) rotate(-3deg); }
+.accounts-badge-count { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; width: 5rem; margin-top: auto; font: 500 var(--t-xs)/1.1 var(--font-ui); color: var(--ash-hi); }
+.accounts-badge-count .meter { width: 100%; height: 0.3rem; }
+.accounts-badge-body .meter { background: var(--track); box-shadow: none; }
+
+.accounts-badge-detail { position: sticky; top: 6.2rem; display: flex; flex-direction: column; gap: var(--s4); padding: var(--s4); border-radius: var(--corner); background: var(--plate); }
+.accounts-badge-stage { display: flex; justify-content: center; padding: var(--s4) 0 1.3rem; border-radius: var(--corner); background: radial-gradient(circle at 50% 38%, var(--dusk-hi), var(--dusk) 46%, var(--well) 100%); box-shadow: inset 0 0 0 1px var(--line); }
+.accounts-badge-words { display: flex; flex-direction: column; gap: var(--s2); }
+.accounts-badge-words h3 { font-size: 1.3rem; text-wrap: balance; }
+.accounts-badge-words p { text-wrap: pretty; }
+.accounts-badge-words .dim { font-size: var(--t-sm); color: var(--ash-hi); }
+.accounts-badge-when { display: flex; align-items: center; gap: 0.4rem; margin-top: var(--s1); font-weight: 600; font-size: var(--t-sm); color: var(--bulb); }
+.accounts-badge-far { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s1); font: 600 var(--t-sm)/1 var(--font-ui); }
+.accounts-badge-far .meter { flex: 1; }
+.accounts-badge-act .dim { font-size: var(--t-sm); color: var(--ash-hi); }
+
+@media (max-width: 1080px) { .accounts-badge-body { grid-template-columns: minmax(0, 1fr) 13rem; gap: var(--s4); } }
+@media (max-width: 760px) {
+  .accounts-badge-head { margin: 0 calc(-1 * var(--s4)); padding: var(--s3) var(--s4); flex-wrap: wrap; gap: var(--s3); position: static; }
+  .accounts-badge-body { grid-template-columns: 1fr; }
+  .accounts-badge-detail { order: -1; top: 0; z-index: 2; margin: 0 calc(-1 * var(--s4)); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s3) var(--s4); border-radius: 0; border-bottom: 1px solid var(--line-hi); }
+  .accounts-badge-stage { align-items: center; padding: var(--s2) var(--s3); }
+  .accounts-badge-stage .accounts-pin { --size: 4.6rem !important; }
+  .accounts-badge-act { grid-column: 1 / -1; }
+  .accounts-badge-grid { grid-template-columns: repeat(auto-fill, minmax(6.2rem, 1fr)); }
+  .accounts-award { gap: var(--s4); padding: var(--s3) var(--s4); top: 0.6rem; min-height: 0; }
+  .accounts-award strong { font-size: var(--t-lg); }
+}

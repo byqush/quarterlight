@@ -1,0 +1,6 @@
+{
+  "id": "build",
+  "title": "Build tools",
+  "squad": "L05",
+  "requires": ["core"]
+}

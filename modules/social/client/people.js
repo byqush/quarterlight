@@ -1,0 +1,67 @@
+// The People panel (O): one frame, and a page for each part of this module. Every part adds its page with people.tab().
+
+const LAST = 'social.people.tab';
+
+export function createPeople(app) {
+  const { h, icon } = app.ui, tabs = [], badges = new Map();
+  let open = null;                       // { page, rail, id, off } while the panel is open
+  let last = null;
+
+  function draw() {
+    if (!open) return;
+    open.rail.replaceChildren(...tabs.map(t => {
+      const n = badges.get(t.id) ?? 0;
+      return h('button', { 'aria-current': String(t.id === open.id), data: { tab: t.id }, onclick: () => show(t.id) },
+        icon(t.icon, 20), h('span.grow', null, t.title), n ? h('span.badge.social-count', { 'aria-label': `${n} new` }, n) : null);
+    }));
+  }
+
+  function leave() {
+    const { off } = open;
+    open.off = null;
+    try { off?.(); } catch (err) { app.log.error(`The page "${open.id}" did not close cleanly`, err); }
+  }
+
+  function show(id, data) {
+    if (!open) { panel.open({ tab: id, data }); return; }
+    const t = tabs.find(x => x.id === id) ?? tabs[0];
+    if (!t) return;
+    leave();
+    open.id = last = t.id;
+    try { sessionStorage.setItem(LAST, t.id); } catch { /* not worth a word */ }
+    const page = h('div.social-page', { data: { page: t.id } });
+    open.page.replaceChildren(page);
+    open.page.scrollTop = 0;
+    draw();
+    try { open.off = t.mount(page, data) ?? null; } catch (err) {
+      app.log.error(`The page "${t.id}" could not be drawn`, err);
+      page.replaceChildren(h('div.empty', null, icon('unplug'), h('p', null, 'This page is out of order. Close it and try again.')));
+    }
+  }
+
+  const panel = app.ui.panel({
+    id: 'social.people', title: 'People', icon: 'users', size: 'lg', key: 'O', menu: { label: 'People', order: 10, group: 'people' },
+    mount(el, data) {
+      const rail = h('nav.social-rail', { 'aria-label': 'Pages' }), page = h('div.social-book');
+      el.classList.add('social-people');
+      el.append(rail, page);
+      open = { page, rail, id: null, off: null };
+      try { last ??= sessionStorage.getItem(LAST); } catch { /* the first page then */ }
+      show(data?.tab ?? last ?? tabs[0]?.id, data?.data);
+      return () => { leave(); open = null; };
+    },
+  });
+
+  return {
+    /** tab({ id, title, icon, order, mount(el, data) -> off }). mount runs each time the page is shown; data is what open() was given. */
+    tab(t) { tabs.push(t); tabs.sort((a, b) => a.order - b.order); draw(); },
+    /** Opens the panel, on a certain page when named. */
+    open(id, data) { if (id || data !== undefined) show(id ?? last ?? tabs[0]?.id, data); else panel.open(); },
+    close: () => panel.close(),
+    /** Draws a page again if it is the one on screen. Prefer to change only what changed: a redrawn page loses focus and scroll position. */
+    refresh(id, data) { if (open?.id === id) show(id, data); },
+    /** A small number beside the title of a page: things that wait for the player. */
+    badge(id, n) { if (n) badges.set(id, n); else badges.delete(id); draw(); },
+    isOpen: id => Boolean(open) && (!id || open.id === id),
+  };
+}

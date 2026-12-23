@@ -1,0 +1,120 @@
+/* Compass, marks, objective, party frames. Owner: W18.1. Classes start with shell-. */
+
+/* ── shapes: one per kind, with a dark rim, so they read over sky, lamps and snow ─────────────────────────── */
+.shell-shape { display: block; width: 100%; height: 100%; overflow: visible; }
+.shell-shape > * { fill: currentColor; stroke: var(--bezel); stroke-width: 2.4; paint-order: stroke; stroke-linejoin: round; }
+
+/* ── compass ──────────────────────────────────────────────────────────────────────────────────────────────── */
+.shell-compass { position: relative; width: min(26rem, 60vw); max-width: 100%; padding-bottom: 1.45rem; margin-bottom: -0.4rem; pointer-events: none; }
+.shell-compass-plate {
+  position: relative; height: 2.3rem;
+  background: linear-gradient(90deg, transparent, rgba(13, 16, 32, 0.86) 16%, rgba(13, 16, 32, 0.86) 84%, transparent);
+}
+.shell-compass-plate::after { content: ''; position: absolute; inset: auto 0 0; height: 2px; background: linear-gradient(90deg, transparent, var(--bulb-deep) 24%, var(--bulb-deep) 76%, transparent); }
+.shell-strip { position: absolute; inset: 0; overflow: hidden; contain: strict; -webkit-mask-image: linear-gradient(90deg, transparent, #000 11%, #000 89%, transparent); mask-image: linear-gradient(90deg, transparent, #000 11%, #000 89%, transparent); }
+/* one and a half turns long, a little line every 15 degrees */
+.shell-tape {
+  position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--turn, 800px) * 1.5 + 1px); will-change: transform;
+  background: repeating-linear-gradient(90deg, rgba(245, 236, 221, 0.42) 0 1px, transparent 1px calc(var(--turn, 800px) / 24)) left top / 100% 5px no-repeat;
+}
+.shell-tape > b { position: absolute; top: 0; width: 1.4rem; margin-left: -0.7rem; text-align: center; font: 700 1rem/1.1rem var(--font-tight); color: var(--paper-dim); text-shadow: none; }
+.shell-tape > .is-north { color: var(--bulb); }
+.shell-ticks { position: absolute; inset: 0; }
+.shell-tick { position: absolute; left: -0.5rem; top: 1.08rem; width: 1rem; height: 1rem; }
+.shell-tick[data-kind=goal] { left: -0.6rem; top: 0.98rem; width: 1.2rem; height: 1.2rem; z-index: 2; }
+.shell-tick[data-kind=party], .shell-tick[data-kind=friend], .shell-tick[data-kind=danger] { z-index: 1; }
+.shell-tick > .shell-tick-n { position: absolute; inset: 0; display: grid; place-items: center; font: 700 0.72rem/1 var(--font-ui); color: var(--bezel); text-shadow: none; }
+.shell-tick[data-kind=door] > .shell-tick-n { padding-top: 0.12rem; }
+.shell-tick[data-kind=party] > .shell-tick-n { color: var(--paper); text-shadow: 0 0 2px var(--bezel), 0 0 2px var(--bezel); }
+.shell-notch { position: absolute; left: 50%; bottom: 0; width: 0; height: 0; margin-left: -6px; border: 6px solid transparent; border-bottom-color: var(--bulb); border-top-width: 0; }
+.shell-aim {
+  position: absolute; left: 50%; bottom: 0; max-width: 100%; transform: translateX(-50%); overflow: hidden; text-overflow: ellipsis; white-space: pre; padding: 0.12rem 0.65rem 0;
+  background: rgba(13, 16, 32, 0.86); border-radius: 0 0 var(--corner) var(--corner); text-shadow: none; font: 600 0.9rem/1.25rem var(--font-ui); font-variant-numeric: tabular-nums; color: var(--paper); opacity: 0; transition: opacity 140ms;
+}
+.shell-aim.is-on { opacity: 1; }
+
+/* ── signs in the world ───────────────────────────────────────────────────────────────────────────────────── */
+.layer.is-hud.shell-pins { display: block; padding: 0; overflow: hidden; z-index: 0; contain: strict; text-shadow: none; }
+.shell-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform, opacity; }
+.shell-pin-body { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; width: max-content; transform: translate(-50%, -100%); transition: opacity 140ms; }
+.shell-pin-shape { position: relative; display: block; flex: none; width: 1.35rem; height: 1.35rem; transition: opacity 140ms; }
+.shell-pin[data-kind=goal] .shell-pin-shape { width: 1.7rem; height: 1.7rem; }
+.shell-pin-chip {
+  display: flex; align-items: baseline; gap: 0.5rem; max-width: 15rem; padding: 0.2rem 0.55rem 0.25rem; background: var(--ink); border-bottom: 3px solid var(--kind); border-radius: var(--corner);
+  font: 500 0.95rem/1.25 var(--font-ui); color: var(--paper-dim); white-space: nowrap; box-shadow: 0 2px 8px rgba(3, 4, 10, 0.45); transition: opacity 140ms;
+}
+.shell-pin-chip > b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--paper); }
+.shell-pin-arrow { position: absolute; display: none; width: 0.95rem; height: 0.95rem; overflow: visible; }
+.shell-pin-arrow > path { fill: currentColor; stroke: var(--bezel); stroke-width: 2.4; paint-order: stroke; stroke-linejoin: round; }
+
+/* waiting at the edge of the screen, the arrow outermost */
+.shell-pin:not([data-side='']) .shell-pin-arrow { display: block; }
+.shell-pin[data-side=left] .shell-pin-body { flex-direction: row-reverse; gap: 0.5rem; padding-left: 1rem; transform: translate(0, -50%); }
+.shell-pin[data-side=right] .shell-pin-body { flex-direction: row; gap: 0.5rem; padding-right: 1rem; transform: translate(-100%, -50%); }
+.shell-pin[data-side=top] .shell-pin-body { flex-direction: column-reverse; padding-top: 0.9rem; transform: translate(-50%, 0); }
+.shell-pin[data-side=bottom] .shell-pin-body { padding-bottom: 0.9rem; }
+.shell-pin[data-side=left] .shell-pin-arrow { right: calc(100% + 0.1rem); top: calc(50% - 0.475rem); transform: scaleX(-1); }
+.shell-pin[data-side=right] .shell-pin-arrow { left: calc(100% + 0.1rem); top: calc(50% - 0.475rem); }
+.shell-pin[data-side=top] .shell-pin-arrow { bottom: calc(100% + 0.05rem); left: calc(50% - 0.475rem); transform: rotate(-90deg); }
+.shell-pin[data-side=bottom] .shell-pin-arrow { top: calc(100% + 0.05rem); left: calc(50% - 0.475rem); transform: rotate(90deg); }
+
+.shell-pin[data-state=bare] .shell-pin-chip, .shell-pin[data-state=aimed] .shell-pin-chip, .shell-pin.is-mute .shell-pin-chip { opacity: 0; }
+.shell-pin[data-state=aimed] .shell-pin-shape { opacity: 0.4; }
+.shell-pin[data-state=quiet] .shell-pin-body { opacity: 0; }
+/* above the name plate that people carry nearby */
+.shell-pin[data-kind=party][data-side=''] .shell-pin-body { padding-bottom: 1.5rem; }
+.shell-pin[data-kind=party] .shell-pin-shape { width: 1.1rem; height: 1.1rem; }
+
+/* ── what to do next ──────────────────────────────────────────────────────────────────────────────────────── */
+.shell-objective {
+  display: flex; flex-direction: column; align-items: center; gap: 0.35rem; max-width: 30rem; padding: 0.5rem 1rem 0.55rem 0.9rem; background: var(--ink); border-left: 3px solid var(--ember); border-radius: var(--corner);
+  font-weight: 600; line-height: 1.3; text-shadow: none; box-shadow: 0 2px 10px rgba(3, 4, 10, 0.4);
+}
+.shell-objective-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.3rem 0.65rem; text-wrap: balance; }
+.shell-objective-keys { display: inline-flex; gap: 0.25rem; }
+.shell-objective-keys:empty { display: none; }
+.shell-steps { display: flex; align-items: center; gap: 0.6rem; font: 600 0.85rem/1 var(--font-ui); color: var(--paper-dim); }
+.shell-lamps { display: flex; gap: 0.32rem; }
+.shell-lamps:empty { display: none; }
+.shell-lamps > i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #3a3654; }
+.shell-lamps > .is-lit { background: var(--bulb); }
+.shell-lamps > .is-now { background: var(--ember); box-shadow: 0 0 0 2px var(--ink), 0 0 0 3px var(--ember); }
+.shell-objective.is-new { animation: shell-next 420ms var(--ease); }
+@keyframes shell-next { 0% { opacity: 0; transform: translateY(-0.7rem); border-left-color: var(--bulb); } 55% { border-left-color: var(--bulb); } }
+
+/* ── party frames ─────────────────────────────────────────────────────────────────────────────────────────── */
+.shell-party { display: flex; flex-direction: column; gap: 0.35rem; width: 14.5rem; max-width: 100%; text-shadow: none; }
+.shell-mate { position: relative; display: flex; align-items: center; gap: 0.55rem; min-height: 2.35rem; padding: 0.22rem 0.6rem 0.22rem 0.22rem; background: var(--ink); border-left: 3px solid var(--mate, var(--teal)); border-radius: var(--corner); }
+.shell-mate-sign { display: grid; place-items: center; flex: none; width: 2.5rem; height: 1.9rem; background: var(--well); font: 400 1.35rem/1 var(--font-screen); color: var(--paper); }
+.shell-mate-text { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.15; }
+.shell-mate-name { display: flex; align-items: center; gap: 0.4rem; min-width: 0; font-size: 0.98rem; }
+.shell-mate-lead { display: inline-flex; flex: none; color: var(--bulb); }
+.shell-mate-lead .icon { width: 0.95rem; height: 0.95rem; }
+.shell-mate-where { font-size: 0.84rem; font-weight: 500; color: var(--paper-dim); }
+.shell-mate.is-off { border-left-color: var(--ash); }
+.shell-mate.is-off :is(.shell-mate-sign, b) { color: var(--ash); }
+.shell-mate-hp { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #34314a; }
+.shell-mate-hp > i { display: block; height: 100%; background: var(--teal); transform-origin: left; transition: transform 200ms; }
+.shell-mate-hp.is-low > i { background: var(--rose); }
+.shell-party.is-many { gap: 0.2rem; }
+.shell-party.is-many .shell-mate { min-height: 1.75rem; padding-top: 0.1rem; padding-bottom: 0.1rem; }
+.shell-party.is-many .shell-mate-sign { height: 1.45rem; font-size: 1.2rem; }
+.shell-party.is-many .shell-mate-text { flex-direction: row; align-items: baseline; gap: 0.5rem; }
+.shell-party.is-many .shell-mate-name { flex: 0 1 auto; }
+.shell-party.is-many .shell-mate-where { flex: 1 1 0; }
+
+/* ── small windows: the people beside the compass are only their initials ─────────────────────────────────── */
+@media (max-width: 760px) {
+  .shell-objective { max-width: 100%; padding: 0.4rem 0.7rem 0.45rem 0.6rem; font-size: 0.95rem; }
+  .shell-party, .shell-party.is-many { flex-flow: row wrap; gap: 0.35rem; width: auto; }
+  .shell-mate { gap: 0; padding-right: 0.22rem; }
+  .shell-mate-text { position: absolute; left: 0; top: 0; }
+  .shell-mate b, .shell-mate-where { display: none; }
+  .shell-mate-lead { position: absolute; left: 2.1rem; top: -0.3rem; filter: drop-shadow(0 0 1px var(--bezel)) drop-shadow(0 0 1px var(--bezel)); }
+  .shell-mate.is-away .shell-mate-sign { opacity: 0.55; }
+  .shell-pin-chip { max-width: 10rem; font-size: 0.9rem; }
+  .shell-pin:is([data-side=left], [data-side=right]):not([data-kind=goal]) .shell-pin-chip > b { display: none; }
+}
+
+.calm :is(.shell-pin-body, .shell-pin-chip, .shell-pin-shape, .shell-aim, .shell-mate-hp > i) { transition: none; }
+.contrast .shell-compass-plate { background: linear-gradient(90deg, transparent, var(--ink) 12%, var(--ink) 88%, transparent); }

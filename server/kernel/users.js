@@ -1,18 +1,18 @@
-// People: guests, accounts, passwords and sessions.
+// People: guests, accounts, sessions, and leaving for good. Hashing, recovery codes and brakes are in users-secrets.js.
 // There is one live object per user. Rooms and sockets keep a reference to it, so an update is seen everywhere at once.
-import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
-import { promisify } from 'node:util';
+import { randomBytes } from 'node:crypto';
 import { LIMITS, ROLES } from '../../shared/constants.js';
 import { hash } from '../../shared/rng.js';
 import { must } from '../../shared/schema.js';
-
-const scrypt = promisify(scryptCallback);
-const COST = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
-const KEY_BYTES = 32;
+import { CLOSE } from './net.js';
+import { Brake, NOBODY, checkPassword, deviceOf, hashCode, hashPassword, newCode, readCode, sameHash, sha, typed } from './users-secrets.js';
 
 const DAY = 86400000;
 const SESSION_DAYS = 365;
+const MOST_DEVICES = 50;                 // in the list; whoever has more can end them all at once
 const CACHE_USERS = 5000;
+const GOODBYE_MS = 2000;                 // a browser that does not answer the end of its line is cut off after this long
+const SIGNED_OUT = 1000;                 // the ordinary end of a line, see CLOSE for the others
 
 const COLORS = ['#ff7a3d', '#ffd27a', '#ff4f7b', '#38d6c4', '#6aa8ff', '#b98cff', '#8fd65c', '#ff9ec4', '#f2a541', '#5fd0ff'];
 
@@ -24,41 +24,6 @@ const NAME = /^[\p{L}\p{M}\p{Nd} _-]+$/u;
 
 const foldName = name => name.normalize('NFKC').toLowerCase().replace(/[\s_-]+/g, ' ').trim();
 const letters = text => [...text.normalize('NFC')].filter(c => /[\p{L}\p{Nd}]/u.test(c));
-const sha = token => createHash('sha256').update(token).digest('hex');
-
-/** Slows down guessing: after `free` failures every further try has to wait, twice as long each time. */
-class Brake {
-  constructor(now, free, maxSeconds) { this.now = now; this.free = free; this.max = maxSeconds; this.map = new Map(); }
-  /** Seconds until the next try is allowed. */
-  wait(key) {
-    const e = this.map.get(key);
-    if (!e || e.n < this.free) return 0;
-    const pause = Math.min(this.max, 2 ** (e.n - this.free)) * 1000;
-    return Math.max(0, Math.ceil((e.at + pause - this.now()) / 1000));
-  }
-  /** Counts a try before its result is known, so many tries at the same moment do not slip through. */
-  hit(key) {
-    const now = this.now(), e = this.map.get(key);
-    if (this.map.size > 2000) for (const [k, v] of this.map) if (now - v.at > 900000) this.map.delete(k);
-    this.map.delete(key);
-    this.map.set(key, { n: (e && now - e.at < 900000 ? e.n : 0) + 1, at: now });
-    if (this.map.size > 20000) this.map.delete(this.map.keys().next().value);
-  }
-  undo(key) { const e = this.map.get(key); if (e && --e.n <= 0) this.map.delete(key); }
-  clear(key) { this.map.delete(key); }
-}
-
-async function hashPassword(password) {
-  const salt = randomBytes(16), key = await scrypt(password, salt, KEY_BYTES, COST);
-  return `scrypt$${COST.N}$${COST.r}$${COST.p}$${salt.toString('base64')}$${key.toString('base64')}`;
-}
-async function checkPassword(password, stored) {
-  const [, N, r, p, salt, key] = stored.split('$'), want = Buffer.from(key, 'base64');
-  const got = await scrypt(password, Buffer.from(salt, 'base64'), want.length, { N: +N, r: +r, p: +p, maxmem: COST.maxmem });
-  return timingSafeEqual(got, want);
-}
-// Checked when nobody has the name, so the answer takes equally long and does not tell which names exist.
-const NOBODY = `scrypt$${COST.N}$${COST.r}$${COST.p}$${randomBytes(16).toString('base64')}$${randomBytes(KEY_BYTES).toString('base64')}`;
 
 export function createUsers(kernel) {
   const { db, fail, now, bus } = kernel;
@@ -68,6 +33,16 @@ export function createUsers(kernel) {
     `CREATE TABLE sessions (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE, created INTEGER NOT NULL, seen INTEGER NOT NULL) STRICT`,
     'CREATE INDEX sessions_user ON sessions (user_id)',
     'CREATE TABLE server_info (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT',
+    // One recovery code per account, only its hash. gone: the account was deleted at this time and the row is empty, but the ledger still points to it.
+    'ALTER TABLE users ADD COLUMN recovery TEXT',
+    'ALTER TABLE users ADD COLUMN recovery_at INTEGER',
+    'ALTER TABLE users ADD COLUMN gone INTEGER',
+    // What a person may see of a session: a number of its own, never a piece of the hash. recovered: opened with a recovery code, and no new password since.
+    'ALTER TABLE sessions ADD COLUMN id TEXT',
+    'ALTER TABLE sessions ADD COLUMN label TEXT',
+    'ALTER TABLE sessions ADD COLUMN recovered INTEGER NOT NULL DEFAULT 0',
+    'UPDATE sessions SET id = lower(hex(randomblob(10))) WHERE id IS NULL',
+    'CREATE UNIQUE INDEX sessions_id ON sessions (id)',
   ]);
   db.run('DELETE FROM sessions WHERE seen < ?', now() - SESSION_DAYS * DAY);
   // Browsers share cookies between all ports of one host, so the cookie is named after this data folder:
@@ -78,6 +53,8 @@ export function createUsers(kernel) {
   // ── the live objects ────────────────────────────────────────────────────
   const cache = new Map();               // id -> User
   const sockets = new Map();             // id -> open sockets
+  const upgrades = new WeakMap();        // network socket -> id of the session it was opened with
+  const playing = new Map();             // user id -> id of the session that holds the line, or held it last
   const isOnline = id => sockets.has(id);
 
   function keep(row) {
@@ -92,14 +69,28 @@ export function createUsers(kernel) {
   function get(id) {
     const user = cache.get(id);
     if (user) return user;
-    const row = typeof id === 'string' ? db.get('SELECT * FROM users WHERE id = ?', id) : null;
+    const row = typeof id === 'string' ? db.get('SELECT * FROM users WHERE id = ? AND gone IS NULL', id) : null;
     return row ? keep(row) : null;
   }
-  const rowByName = name => db.get('SELECT * FROM users WHERE name_key = ?', foldName(name));
+  const rowByName = name => db.get('SELECT * FROM users WHERE name_key = ? AND gone IS NULL', foldName(name));
   function byName(name) {
     const row = rowByName(String(name));
     return row ? cache.get(row.id) ?? keep(row) : null;
   }
+
+  // ── rules of the house ──────────────────────────────────────────────────
+  // The accounts module decides who is banned and which words are unkind; the kernel only asks. Without that module everything is allowed.
+  let policy = null;                     // { owner, rules }
+  function ask(rule, ...args) {
+    if (!policy?.rules[rule] || !(kernel.modules?._active?.(policy.owner) ?? true)) return undefined;
+    try { return policy.rules[rule](...args); } catch (err) {
+      if (err?.expose) throw err;
+      kernel.log.error(`users.policy "${rule}":`, err);        // a broken rule must not lock everybody out
+      return undefined;
+    }
+  }
+  const admit = (user, ip, step) => { const no = ask('refuse', user, ip, step); if (no) fail(no, 403); };
+  const allowName = name => { const no = ask('name', name); if (no) fail(no); };
 
   // ── names ───────────────────────────────────────────────────────────────
   function cleanName(raw) {
@@ -108,6 +99,7 @@ export function createUsers(kernel) {
     if (!NAME.test(name) || /\p{M}{3}/u.test(name)) fail('A name can use letters, digits, spaces, _ and -.');
     if (!letters(name).length) fail('A name needs at least one letter or digit.');
     if (RESERVED.has(foldName(name).replace(/ /g, '').replace(/\p{Nd}+$/u, ''))) fail('That name is reserved. Please choose another one.');
+    allowName(name);
     return name;
   }
   /** The name itself, or the name with the first free number behind it. */
@@ -149,12 +141,16 @@ export function createUsers(kernel) {
       }
     }
     if ('color' in patch) out.color = must({ color: 'color' }, patch).color;
-    if ('bio' in patch) out.bio = must({ bio: `text:0..${LIMITS.blurb}` }, patch).bio;
+    if ('bio' in patch) {
+      const { bio } = must({ bio: `text:0..${LIMITS.blurb}` }, patch);
+      out.bio = ask('text', bio) ?? bio;
+    }
     if ('avatar' in patch) out.avatar = must({ avatar: 'json:0..8192?' }, patch).avatar ?? null;
     if ('initials' in patch) {
       out.initials = String(patch.initials).normalize('NFC').toUpperCase();
       if ([...out.initials].length !== 3 || letters(out.initials).length !== 3) fail('Initials are exactly three letters or digits.');
       if (out.initials === 'IDA') fail('Those initials are taken for good. Please choose others.');
+      allowName(out.initials);
     }
     if ('role' in patch && patch.role !== user.role) {
       if (!ROLES.includes(patch.role)) throw new Error(`unknown role "${patch.role}"`);
@@ -191,6 +187,13 @@ export function createUsers(kernel) {
 
   // ── sign-in ─────────────────────────────────────────────────────────────
   const byNameBrake = new Brake(now, 5, 60), byAddressBrake = new Brake(now, 20, 60);
+  /** One allowance per name and address, whichever door somebody tries. Counts the try; the function it returns forgives it. */
+  function tryOnce(name, ip) {
+    const key = foldName(String(name ?? '')).slice(0, 64), wait = Math.max(byNameBrake.wait(key), byAddressBrake.wait(ip));
+    if (wait) fail(`Too many tries. Please wait ${wait} second${wait === 1 ? '' : 's'}.`, 429);
+    byNameBrake.hit(key); byAddressBrake.hit(ip);
+    return () => { byNameBrake.clear(key); byAddressBrake.undo(ip); };
+  }
   const accountRole = () => (db.get("SELECT 1 FROM users WHERE role <> 'guest' LIMIT 1") ? 'user' : 'admin');   // the first account runs the place
 
   function cleanPassword(raw) {
@@ -201,11 +204,13 @@ export function createUsers(kernel) {
     return password;
   }
 
-  function guest(name) {
+  function guest(name, ip) {
+    admit(null, ip, 'guest');
     const wanted = cleanName(name);
     return get(db.tx(() => insert(freeName(wanted), 'guest', null)));
   }
-  async function signup(name, password) {
+  async function signup(name, password, ip) {
+    admit(null, ip, 'signup');
     const wanted = cleanName(name), secret = cleanPassword(password);
     const holder = byName(wanted);
     if (holder && !holder.guest) fail('That name is already taken. Please choose another one.');
@@ -220,22 +225,26 @@ export function createUsers(kernel) {
     if (!user.guest) fail('This name already has a password.');
     const pass = await hashPassword(secret);
     db.tx(() => {
-      if (!db.run("UPDATE users SET pass = ? WHERE id = ? AND role = 'guest'", pass, user.id).changes) fail('This name already has a password.');
+      if (!db.run("UPDATE users SET pass = ? WHERE id = ? AND role = 'guest' AND gone IS NULL", pass, user.id).changes) fail('This name already has a password.');
       write(user, { role: accountRole() });
     });
     bus.emit('user:claim', { user });
     return user;
   }
-  async function login(name, password, ip) {
-    const key = foldName(String(name ?? '')).slice(0, 64);
-    const wait = Math.max(byNameBrake.wait(key), byAddressBrake.wait(ip));
-    if (wait) fail(`Too many tries. Please wait ${wait} second${wait === 1 ? '' : 's'}.`, 429);
-    byNameBrake.hit(key); byAddressBrake.hit(ip);
-    const row = rowByName(key), secret = typeof password === 'string' ? password.normalize('NFC').slice(0, 200) : '';
-    const right = await checkPassword(secret, row?.pass ?? NOBODY);
-    if (!right || !row?.pass) fail('Name or password is wrong.', 401);
-    byNameBrake.clear(key); byAddressBrake.undo(ip);
-    return get(row.id);
+  /** The password, or the recovery code in its place. A code opens one session and is spent. */
+  async function enter(name, password, ip) {
+    const forgive = tryOnce(name, ip), row = rowByName(String(name ?? ''));
+    const right = await checkPassword(typed(password), row?.pass ?? NOBODY);
+    // Read again: the password may have been changed, or the code used, during the hashing.
+    const live = row && db.get('SELECT pass, recovery FROM users WHERE id = ? AND gone IS NULL', row.id), code = readCode(password);
+    const known = !!live?.pass && right && live.pass === row.pass;
+    const recovered = !known && !!live?.pass && !!live.recovery && code !== null && sameHash(hashCode(row.id, code), live.recovery);
+    if (!known && !recovered) fail('Name or password is wrong. A recovery code works in place of the password.', 401);
+    forgive();
+    const user = get(row.id);
+    admit(user, ip, 'login');            // after the password, so that strangers do not learn who is banned
+    if (recovered) db.run('UPDATE users SET recovery = NULL, recovery_at = NULL WHERE id = ?', user.id);
+    return { user, recovered };
   }
 
   // ── sessions ────────────────────────────────────────────────────────────
@@ -251,31 +260,35 @@ export function createUsers(kernel) {
   }
   const cookie = (token, days) => `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${days * 86400}`;
 
+  const sessionOf = req => { const token = tokenOf(req); return token ? db.get('SELECT * FROM sessions WHERE hash = ?', sha(token)) : undefined; };
+
   function fromRequest(req) {
-    const token = tokenOf(req);
-    if (!token) return null;
-    const key = sha(token), row = db.get('SELECT user_id, seen FROM sessions WHERE hash = ?', key), t = now();
+    const row = sessionOf(req), t = now();
     if (!row || row.seen < t - SESSION_DAYS * DAY) return null;
-    if (row.seen < t - DAY / 24) db.run('UPDATE sessions SET seen = ? WHERE hash = ?', t, key);
+    if (row.seen < t - DAY / 24 || row.label === null) db.run('UPDATE sessions SET seen = ?, label = ? WHERE id = ?', t, deviceOf(req.headers['user-agent']), row.id);
     const user = get(row.user_id);
-    return user && { user, sessionId: key.slice(0, 24) };
+    if (!user) return null;
+    if (req.headers.upgrade) upgrades.set(req.socket, row.id);
+    return { user, sessionId: row.id };
   }
-  /** Replaces whatever session the browser had. The token itself is never stored. */
-  function startSession(req, res, user) {
-    const token = randomBytes(32).toString('base64url'), t = now();
+  /** Replaces whatever session the browser had. The token itself is never stored. The same person in the same browser stays the same device. */
+  function startSession(req, res, user, { recovered = false } = {}) {
+    const token = randomBytes(32).toString('base64url'), t = now(), before = sessionOf(req), same = before?.user_id === user.id;
     db.tx(() => {
-      dropSession(req);
-      db.run('INSERT INTO sessions VALUES (?, ?, ?, ?)', sha(token), user.id, t, t);
+      if (before) db.run('DELETE FROM sessions WHERE id = ?', before.id);
+      db.run('INSERT INTO sessions (hash, user_id, created, seen, id, label, recovered) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        sha(token), user.id, same ? before.created : t, t, same ? before.id : kernel.uid('s'), deviceOf(req.headers['user-agent']), recovered);
       write(user, { seen: t });
     });
     res.setHeader('Set-Cookie', cookie(token, SESSION_DAYS));
-  }
-  function dropSession(req) {
-    const token = tokenOf(req);
-    if (token) db.run('DELETE FROM sessions WHERE hash = ?', sha(token));
+    if (before && !same) lineOf(before, CLOSE.KICKED, `${user.name} signed in with this browser. Two people at one computer need two browsers, or a private window.`);
   }
   function endSession(req, res) {
-    dropSession(req);
+    const session = sessionOf(req);
+    if (session) {
+      db.run('DELETE FROM sessions WHERE id = ?', session.id);
+      lineOf(session, SIGNED_OUT);
+    }
     res.setHeader('Set-Cookie', cookie('', 0));
   }
   /** Browsers forget a cookie at its end date: move that date forward on every visit. */
@@ -284,11 +297,131 @@ export function createUsers(kernel) {
     if (token) res.setHeader('Set-Cookie', cookie(token, SESSION_DAYS));
   }
 
+  // ── ending a line ───────────────────────────────────────────────────────
+  /** Closes the line and takes the body out of its room at once, without waiting for the browser to agree. With a reason the page shows it and stays away. */
+  function hangUp(id, code, reason = null) {
+    if (reason) kernel.net.toUser(id, 'kicked', { reason });
+    for (const ws of [...kernel.net._userSockets(id)]) {
+      ws.close(code, reason ? 'kicked' : 'signed out');
+      setTimeout(() => ws.terminate(), GOODBYE_MS).unref();
+    }
+    kernel.rooms?._disconnected(id, code);
+  }
+  /** The same, but only when the line belongs to this session. */
+  function lineOf(session, code, reason) { if (playing.get(session.user_id) === session.id) hangUp(session.user_id, code, reason); }
+
+  // ── an account in the hands of its owner ────────────────────────────────
+  /** Somebody who is signed in proves it again, before anything that cannot be taken back. Returns the saved hash that was right. */
+  async function prove(user, sessionId, password, ip) {
+    if (user.guest) fail('You are playing as a guest. Give your name a password first.');
+    if (typeof password !== 'string' || !password) fail('Please enter your password.');
+    const forgive = tryOnce(user.name, ip), { pass } = db.get('SELECT pass FROM users WHERE id = ?', user.id);
+    if (!await checkPassword(typed(password), pass)) fail('That is not your password.', 403);
+    forgive();
+    stillIn(sessionId);
+    return pass;
+  }
+  /** Hashing takes a moment, and another browser may have ended this session meanwhile. */
+  const stillIn = sessionId => db.get('SELECT recovered FROM sessions WHERE id = ?', sessionId) ?? fail('Please sign in first.', 401);
+
+  function account(user, sessionId) {
+    const own = db.get('SELECT recovery_at FROM users WHERE id = ?', user.id), t = now();
+    const devices = db.all('SELECT id, label, created, seen, recovered FROM sessions WHERE user_id = ? ORDER BY id = ? DESC, seen DESC LIMIT ?', user.id, sessionId, MOST_DEVICES);
+    return {
+      guest: user.guest, created: user.created, hasRecovery: own.recovery_at !== null, recoveryAt: own.recovery_at,
+      recovered: devices.some(d => d.id === sessionId && d.recovered === 1),
+      worlds: kernel.worlds.list({ owner: user.id, sort: 'name' }).map(w => w.name),
+      devices: devices.map(d => {
+        const current = d.id === sessionId, online = isOnline(user.id) && playing.get(user.id) === d.id;
+        return { id: d.id, label: d.label ?? 'Unknown device', created: d.created, seen: current || online ? t : d.seen, current, online };
+      }),
+    };
+  }
+
+  async function changePassword(user, sessionId, current, next, ip) {
+    const secret = cleanPassword(next);
+    let old;
+    if (stillIn(sessionId).recovered) old = db.get('SELECT pass FROM users WHERE id = ?', user.id).pass;
+    else {
+      old = await prove(user, sessionId, current, ip);
+      if (typed(current) === secret) fail('That is the password you already have. Choose a new one.');
+    }
+    const pass = await hashPassword(secret);
+    stillIn(sessionId);
+    db.tx(() => {
+      if (!db.run('UPDATE users SET pass = ? WHERE id = ? AND pass = ?', pass, user.id, old).changes) fail('Your password was changed somewhere else just now. Try again.');
+      db.run('UPDATE sessions SET recovered = 0 WHERE id = ?', sessionId);
+      db.run('DELETE FROM sessions WHERE user_id = ? AND id <> ?', user.id, sessionId);
+    });
+    endOther(user, sessionId, 'The password of this name was changed in another browser. Sign in with the new one to go on.');
+  }
+  const endOther = (user, sessionId, reason) => { if (playing.get(user.id) !== sessionId) hangUp(user.id, CLOSE.KICKED, reason); };
+
+  /** The only moment the code exists in readable form is the answer to this call. */
+  async function printCode(user, sessionId, password, ip) {
+    await prove(user, sessionId, password, ip);
+    const code = newCode();
+    db.run('UPDATE users SET recovery = ?, recovery_at = ? WHERE id = ? AND gone IS NULL', hashCode(user.id, code), now(), user.id);
+    return code;
+  }
+
+  function endDevice(user, sessionId, { id, others }) {
+    const reason = 'This browser was signed out from another one. Sign in again to go on.';
+    if (others) {
+      db.run('DELETE FROM sessions WHERE user_id = ? AND id <> ?', user.id, sessionId);
+      endOther(user, sessionId, reason);
+      return;
+    }
+    if (!id) fail('Say which browser should be signed out.');
+    if (id === sessionId) fail('That is the browser you are using. Choose Sign out in the menu instead.');
+    if (!db.run('DELETE FROM sessions WHERE id = ? AND user_id = ?', id, user.id).changes) fail('That browser is signed out already.', 404);
+    lineOf({ id, user_id: user.id }, CLOSE.KICKED, reason);
+  }
+
+  // ── leaving for good ────────────────────────────────────────────────────
+  async function leaveForGood(user, sessionId, { name, password }, ip) {
+    if (foldName(String(name ?? '')) !== foldName(user.name)) fail(`Type the name ${user.name} to show that you mean it.`);
+    if (user.guest) stillIn(sessionId); else await prove(user, sessionId, password, ip);
+    if (user.role === 'admin' && db.get("SELECT count(*) AS n FROM users WHERE role = 'admin'").n < 2 && db.get("SELECT 1 FROM users WHERE role <> 'guest' AND id <> ? LIMIT 1", user.id)) {
+      fail('You are the only one who runs this place, and other people have accounts here. Make somebody else an admin first.');
+    }
+    erase(user, sessionId);
+  }
+  /**
+   * From here on nothing waits, so nobody can come in between. The order matters: modules hear of it while everything still exists,
+   * coins are spent while there is somebody to spend them, and the row is emptied last. If a step fails the account is still there and can try again.
+   */
+  function erase(user, sessionId) {
+    const { id } = user, here = playing.get(id) === sessionId;
+    hangUp(id, here ? SIGNED_OUT : CLOSE.KICKED, here ? null : 'This account was deleted.');
+    if (sockets.delete(id)) bus.emit('user:offline', { user });
+    bus.emit('user:remove', { user });
+
+    for (const world of kernel.worlds.list({ owner: id })) if (!world.system) kernel.worlds.remove(world.id);
+    for (const { world_id: worldId } of db.all('SELECT world_id FROM world_members WHERE user_id = ?', id)) if (kernel.worlds.get(worldId)) kernel.worlds.setRole(worldId, id, 'visitor');
+    const coins = kernel.wallet.balance(id);
+    if (coins) kernel.wallet.spend(id, coins, 'The account was closed');
+    db.tx(() => {
+      for (const table of ['stacks', 'scores', 'sessions', 'world_members']) db.run(`DELETE FROM ${table} WHERE user_id = ?`, id);
+      db.run('DELETE FROM kv WHERE scope = ?', `user:${id}`);
+      // No name can contain a colon, so nobody can ever ask for this one.
+      db.run(`UPDATE users SET name = '', name_key = ?, role = 'guest', pass = NULL, recovery = NULL, recovery_at = NULL, avatar = NULL, color = '#8d8799', bio = '', initials = '---',
+        created = 0, seen = 0, gone = ? WHERE id = ?`, `gone:${id}`, now(), id);
+    });
+    cache.delete(id);
+    playing.delete(id);
+  }
+
   // ── presence ────────────────────────────────────────────────────────────
   function online(id, delta) {
     const before = sockets.get(id) ?? 0, after = Math.max(0, before + delta), user = get(id);
     if (after) sockets.set(id, after); else sockets.delete(id);
+    if (delta > 0) {
+      const session = upgrades.get(kernel.net?._userSockets(id)[0]?._socket);
+      if (session) playing.set(id, session);
+    }
     if (!user || !before === !after) return;
+    if (!after) db.run('UPDATE sessions SET seen = ? WHERE id = ?', now(), playing.get(id));
     write(user, { seen: now() });
     bus.emit(after ? 'user:online' : 'user:offline', { user });
   }
@@ -314,16 +447,25 @@ export function createUsers(kernel) {
       const world = kernel.rooms?.ofUser(id)?.world;     // where somebody is stays private unless the world is public
       return {
         id, name: user.name, color: user.color, avatar: user.avatar, initials: user.initials, role: user.role,
-        online: isOnline(id), worldId: world?.visibility === 'public' ? world.id : null,
+        online: isOnline(id), worldId: world?.visibility === 'public' && ask('showsWorld', id) !== false ? world.id : null,
       };
     },
-    kick(id, reason) {
-      kernel.net.toUser(id, 'kicked', { reason });
-      for (const socket of [...kernel.net._userSockets(id)]) socket.close(4001, 'kicked');
+    kick: (id, reason) => hangUp(id, CLOSE.KICKED, String(reason || 'You were sent away.')),
+    /** Ends every session of a person and closes the open line. */
+    signOut(id, reason) {
+      db.run('DELETE FROM sessions WHERE user_id = ?', id);
+      hangUp(id, CLOSE.KICKED, String(reason || 'You were signed out.'));
     },
+    /**
+     * Only one module sets these, all optional: refuse(user or null, ip, 'guest' | 'signup' | 'login') -> sentence when somebody may not come in,
+     * name(text) -> sentence when a name or initials are not allowed, text(text) -> cleaned text or fails, showsWorld(userId) -> false when the place is private.
+     */
+    policy(rules) { policy = { owner: kernel.owner, rules }; },
     _me: user => ({ ...user }),
-    _guest: guest, _signup: signup, _login: login, _claim: claim,
+    _guest: guest, _signup: signup, _claim: claim, _enter: enter,
+    _login: async (name, password, ip) => (await enter(name, password, ip)).user,
     _fromRequest: fromRequest, _startSession: startSession, _endSession: endSession, _renewSession: renewSession,
+    _account: account, _changePassword: changePassword, _printCode: printCode, _endDevice: endDevice, _leaveForGood: leaveForGood,
     _online: online,
   };
 }

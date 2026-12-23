@@ -1,0 +1,6 @@
+{
+  "id": "worlds",
+  "title": "Worlds",
+  "squad": "L07",
+  "requires": ["core"]
+}
