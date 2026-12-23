@@ -147,32 +147,22 @@ export function createCaptions({ app }) {
   /** A sound that goes on is news when it begins to be heard, and again when somebody comes back to it. */
   function listenToLoops() {
     for (const l of loops) {
-      const def = app.reg.sounds.get(l.id), d = l.at ? away(...l.at) : 0, reach = reachOf(def);
-      if (l.told) { if (l.volume < FAINT || d > reach * 1.25) l.told = false; continue; }
-      if (l.volume < FAINT || d > reach) continue;
+      const { volume, at, over } = l.running;
+      if (over) { loops.delete(l); continue; }
+      const def = app.reg.sounds.get(l.id), d = at ? away(...at) : 0, reach = reachOf(def);
+      if (l.told) { if (volume < FAINT || d > reach * 1.25) l.told = false; continue; }
+      if (volume < FAINT || d > reach) continue;
       l.told = true;
-      heard(l.id, l);
+      heard(l.id, { volume, at });
     }
   }
 
-  function guard(fn, ...args) { try { fn(...args); } catch (err) { app.log.error('A caption for a sound failed', err); } }      // the sound itself must still be heard
-
-  /** Listens in on app.audio, once. Whoever plays a sound notices nothing. */
+  /** Hears of every sound that is asked for, those the kernel starts by itself included. running: the loop, null for a single sound. */
   function listenIn(audio) {
-    const { play, loop } = audio;
-    audio.play = (id, o) => { guard(heard, id, o); return play(id, o); };
-    audio.loop = (id, o = {}) => {
-      const inner = loop(id, o), l = { id, volume: o.volume ?? 1, at: o.at ? [...o.at] : null, told: false };
-      if (wordsFor(id, app.reg.sounds.get(id), true)) loops.add(l);
-      return {
-        stop(ms) { loops.delete(l); inner.stop(ms); },
-        set(next) {
-          if (next.volume !== undefined) l.volume = next.volume;
-          if (next.at) { l.at ??= [0, 0, 0]; l.at[0] = next.at[0]; l.at[1] = next.at[1]; l.at[2] = next.at[2]; }
-          inner.set(next);
-        },
-      };
-    };
+    audio.onPlay((id, o, running) => {
+      if (!running) heard(id, o);
+      else if (wordsFor(id, app.reg.sounds.get(id), true)) loops.add({ id, running, told: false });
+    });
   }
 
   // ── settings ────────────────────────────────────────────────────────────

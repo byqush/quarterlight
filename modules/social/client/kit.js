@@ -20,19 +20,22 @@ export function loadStyles(app, names) {
 export function createKit(app) {
   const { h, icon } = app.ui, faces = new Map();      // look and size -> promise of a picture
 
-  /** A round portrait. Until the picture is there, or without the avatars module, it shows the initials on the person's colour. */
+  /** A round portrait. Until the picture is there, or without the avatars module, it shows the initials on the person's colour. Without a saved look the name decides, as in the world. */
   function face(person, size = 40) {
     const el = h('span.social-face', { style: { '--tone': HEX.test(person.color) ? person.color : 'var(--ash)', '--size': `${size / 16}rem` }, 'aria-hidden': 'true' }, person.initials ?? '?');
     const avatars = app.tryUse('avatars');
-    if (!avatars?.portrait || !person.avatar) return el;
-    const key = `${size}|${JSON.stringify(person.avatar)}`;
+    if (!avatars?.portrait) return el;
+    const key = `${size}|${person.name}|${JSON.stringify(person.avatar ?? null)}`;
     if (!faces.has(key)) {
       if (faces.size > 300) faces.clear();
-      faces.set(key, Promise.resolve().then(() => avatars.portrait(person.avatar, size * 2)));
+      faces.set(key, Promise.resolve().then(() => avatars.portrait(person.avatar ?? null, size * 2, { name: person.name })));
     }
     faces.get(key).then(url => { if (url) el.replaceChildren(h('img', { src: url, alt: '', draggable: 'false' })); }, () => faces.delete(key));
     return el;
   }
+
+  /** Somebody in this world (a PlayerView), in the shape everything here draws. */
+  const personOf = p => ({ id: p.id, name: p.name, color: p.color, initials: p.initials, avatar: p.recipe ?? null, role: p.role, row: p.extra?.row ?? null });
 
   /** The tag of a Row as a small sewn label, or null for people without one. */
   function tag(row) {
@@ -91,5 +94,5 @@ export function createKit(app) {
     app.bus.on('net:back', run);
   }
 
-  return { face, tag, personRow, openPerson, button, ago, empty, whenOnline, me: () => app.store.get('me')?.id ?? null };
+  return { face, tag, personOf, personRow, openPerson, button, ago, empty, whenOnline, me: () => app.store.get('me')?.id ?? null };
 }

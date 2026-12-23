@@ -247,7 +247,7 @@ export function createRooms(kernel) {
   function reconnected(userId) {
     const p = playerOf(userId);
     if (!p) return;
-    if (p._lostAt) readmit(p);
+    if (p._lostAt) { readmit(p); bus.emit('room:back', { room: p.room, player: p }); }
     else p._lose();                                          // a second tab took over: it has just started and will say itself where it wants to go
   }
 

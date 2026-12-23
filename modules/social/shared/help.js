@@ -14,13 +14,20 @@ export const HELP = [
   },
   {
     id: 'social:party', title: 'Parties', group: 'People',
-    body: 'A party holds up to eight people. When the leader goes through a door, everybody else follows a few seconds later, unless they choose to stay.\n\n'
-      + 'The leader can ask whether everybody is ready. A party ends when only one is left.',
+    body: 'Ask somebody along from their menu, or on the page Party of the People panel, [[panel.social.people]]. A party holds up to eight people.\n\n'
+      + 'When the leader goes through a door, everybody else follows six seconds later. A card says where to: [[social.yes]] goes at once, [[social.no]] stays behind this time. On the page Party you can switch following off for good.\n\n'
+      + 'The leader can ask whether everybody is ready, and hand the lead to somebody else. A party ends when only one is left.',
   },
   {
     id: 'social:rows', title: 'Rows', group: 'People',
-    body: 'A Row is a team that lasts, like a row of cabinets standing side by side. It has a name, a tag, a banner and up to six worlds of its own.\n\n'
-      + 'Call a Rally and everybody in your Row who is online can be at your side with one press, wherever they are.',
+    body: 'A Row is a team that lasts, like a row of cabinets standing side by side. It has a name, a tag, a banner and up to six worlds of its own. '
+      + 'Found one on the page Row of the People panel, [[panel.social.people]]. For that your name needs a password.\n\n'
+      + 'The captain leads the Row. Keepers invite people and link their worlds. Whoever stands in a Row can hang its banner in a world while building; look for Row banner among the signs.',
+  },
+  {
+    id: 'social:rally', title: 'The Rally', group: 'People',
+    body: 'Call a Rally on the page Row, and a column of light in your colours stands where you are. Everybody in your Row who is online and welcome in that world is asked: one press of [[social.yes]], and they land beside you.\n\n'
+      + 'The light stands for one minute. After three minutes the Row can be called again.',
   },
   {
     id: 'social:letters', title: 'Letters and voice', group: 'People',

@@ -1,5 +1,107 @@
-// W07.5: what the server does in the showcase worlds: the desire lines that stay for ever, the guest books at the exits.
+// What moves in the six worlds of the house and has to be the same for everybody: the flowers of Desire Lines, which come up where
+// people really walked and are never taken away, and the thin air of the Light Library.
+import { makeCell, SHAPE } from '../../../shared/cells.js';
+import { FLAGS } from '../../../shared/constants.js';
+import { LINES, linesFeet, linesGrow, libraryZones } from '../shared/props-stage.js';
+
+const KEY = 'worlds.stage.lines';
+const LOOK_MS = 100;                 // how often feet are looked at
+const PER_LOOK = 8;                  // cells that may change per look: 80 a second, however many people run around
+const RISE_MS = 450;                 // the ground answers a moment after the foot has left
+const SAVE_MS = 20000;
+const FULL = 255;
+const N = LINES.size;
+
+/** Which stage a number of steps looks like, 0 to 4. */
+const stageOf = steps => { let s = 0; while (s < LINES.steps.length && steps >= LINES.steps[s]) s++; return s; };
+
+function createLines(k) {
+  const grounds = LINES.ground.map(name => k.reg.blocks.get(`core:${name}`).num), rooms = new Set();
+  let steps = load(), dirty = false;
+
+  function load() {
+    const text = k.store.get('global', KEY), kept = text ? Buffer.from(text, 'base64') : null;
+    return kept?.length === N * N ? new Uint8Array(kept) : new Uint8Array(N * N);
+  }
+  function save() {
+    if (!dirty) return;
+    dirty = false;
+    k.store.set('global', KEY, Buffer.from(steps).toString('base64'));
+  }
+
+  /** The block that shows a cell of the grid, in the form room.edit takes. */
+  function show(i, out) {
+    const x = i % N, z = Math.floor(i / N), feet = linesFeet(x, z), full = Math.floor(feet), num = grounds[stageOf(steps[i])];
+    if (feet > full) out.push(x, full, z, makeCell(num, SHAPE.SLAB)); else out.push(x, full - 1, z, makeCell(num));
+  }
+
+  /** One more step on a cell. Tells every room when the cell looks different from now on. */
+  function tread(i, now) {
+    const before = steps[i];
+    if (before >= FULL) return;
+    steps[i] = before + 1;
+    dirty = true;
+    if (stageOf(before) === stageOf(before + 1)) return;
+    for (const r of rooms) r.due.set(i, now + RISE_MS);
+    if (steps[i] < LINES.steps[2]) return;
+    const x = i % N, z = Math.floor(i / N);                            // a path people use gets a soft edge
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const j = i + dx + dz * N;
+      if (linesGrow(x + dx, z + dz) && steps[j] < LINES.steps[1]) tread(j, now + 300);
+    }
+  }
+
+  function look(r) {
+    const now = k.now();
+    for (const p of r.room.players.values()) {
+      if (!(p.flags & FLAGS.GROUND) || p.mode === 'seat') { r.on.delete(p.id); continue; }
+      const x = Math.floor(p.x), z = Math.floor(p.z), i = x + z * N;
+      if (r.on.get(p.id) === i || !linesGrow(x, z)) continue;
+      const first = !r.on.has(p.id);
+      r.on.set(p.id, i);
+      if (!first && Math.abs(p.y - linesFeet(x, z)) < 0.7) tread(i, now);   // standing up or arriving is no step yet
+    }
+    if (!r.due.size) return;
+    const cells = [];
+    for (const [i, at] of r.due) {
+      if (at > now) continue;
+      r.due.delete(i);
+      show(i, cells);
+      if (cells.length >= PER_LOOK * 4) break;
+    }
+    if (cells.length) r.room.edit(cells, { save: false });
+  }
+
+  function open(room) {
+    const r = { room, on: new Map(), due: new Map() }, cells = [];
+    for (let i = 0; i < steps.length; i++) if (stageOf(steps[i])) show(i, cells);
+    for (let at = 0; at < cells.length; at += 4000) room.edit(cells.slice(at, at + 4000), { save: false });
+    rooms.add(r);
+    room.every(LOOK_MS, () => look(r));
+  }
+  function close(room) {
+    for (const r of rooms) if (r.room === room) rooms.delete(r);
+    save();
+  }
+
+  k.every(SAVE_MS, save);
+  k.bus.on('server:stop', save);
+  return { open, close, forget: (room, id) => { for (const r of rooms) if (r.room === room) r.on.delete(id); }, grown: () => steps.reduce((n, v) => n + (v > 0 ? 1 : 0), 0) };
+}
 
 export function createStage(k, w) {
-  w.on('stage', { rate: [30, 5] }, () => ({}));
+  let lines = null;
+  const linesOf = () => lines ??= createLines(k);
+  k.bus.on('server:ready', linesOf);
+
+  const OPEN = {
+    'desire-lines': room => linesOf().open(room),
+    'light-library': room => { for (const [id, box, how] of libraryZones()) room.colliders.zone(id, box, how); },
+  };
+  k.bus.on('room:open', ({ room }) => { if (room.world.system) OPEN[room.world.slug]?.(room); });
+  k.bus.on('room:close', ({ room }) => { if (room.world.system && room.world.slug === 'desire-lines') linesOf().close(room); });
+  k.bus.on('room:leave', ({ room, player }) => { if (room.world.slug === 'desire-lines') linesOf().forget(room, player.id); });
+
+  const ACTS = { lines: () => ({ grown: linesOf().grown() }) };       // how many square metres people have made green so far
+  w.on('stage', { rate: [30, 5] }, (ctx, { act }) => (Object.hasOwn(ACTS, act) ? ACTS[act]() : k.fail('Nothing on this stage answers to that.')));
 }

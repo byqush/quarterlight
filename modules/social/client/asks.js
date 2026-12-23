@@ -1,11 +1,13 @@
 // Questions that another person asks you: an invitation, a Rally, a friend request. A card at the right edge with a fuse that burns down.
-// Y says yes, N says no, both only to the card on top. Nobody ever has to open a panel to answer.
+// Y says yes, N says no, both only to the card on top, and on top is the one that runs out first: a trip in six seconds cannot wait behind
+// a friend request. Nobody ever has to open a panel to answer.
 
 const MOST = 4;
+const SETTLE = 450;                      // ms after another card has come to the top in which keys count for nothing: they were meant for the one before
 
 export function createAsks(app) {
-  const { h, icon } = app.ui, asks = [];
-  let lane = null;
+  const { h, icon } = app.ui, asks = [];     // in the order they came
+  let lane = null, top = null, since = 0;
 
   app.ui.hud({
     id: 'social.asks', slot: 'right', order: 50,
@@ -24,13 +26,20 @@ export function createAsks(app) {
     Promise.resolve().then(fn).catch(err => app.ui.toast(err.message, { kind: 'bad' }));
   }
 
+  /** Somebody stands in front of you with a hand held out: that question is shorter, so Y and N belong to it meanwhile. */
+  const elsewhere = () => Boolean(app.store.get('avatars.asked'));
+
   /** Only the card on top shows keys, because only it listens to them. */
   function front() {
-    asks.forEach((a, i) => {
-      a.el.classList.toggle('is-top', i === 0);
-      a.yes.replaceChildren(...(i === 0 ? [h('kbd', { 'aria-hidden': 'true' }, app.input.glyph('social.yes'))] : []), a.d.yes ?? 'Yes');
-      a.no?.replaceChildren(...(i === 0 ? [h('kbd', { 'aria-hidden': 'true' }, app.input.glyph('social.no'))] : []), a.d.no ?? 'No');
-    });
+    const first = asks.reduce((a, b) => (a && a.due <= b.due ? a : b), null);
+    if (first !== top && top) since = performance.now();
+    top = first;
+    for (const a of asks) {
+      const key = id => (a === top && !elsewhere() ? [h('kbd', { 'aria-hidden': 'true' }, app.input.glyph(id))] : []);
+      a.el.classList.toggle('is-top', a === top);
+      a.yes.replaceChildren(...key('social.yes'), a.d.yes ?? 'Yes');
+      a.no?.replaceChildren(...key('social.no'), a.d.no ?? 'No');
+    }
   }
 
   /**
@@ -41,7 +50,7 @@ export function createAsks(app) {
   function ask(d) {
     const old = asks.find(a => a.d.id === d.id);
     if (old) end(old, 'taken');
-    const seconds = d.seconds ?? 30, a = { d, el: null, yes: null, no: null, timer: 0 };
+    const seconds = d.seconds ?? 30, a = { d, el: null, yes: null, no: null, timer: 0, due: performance.now() + seconds * 1000 };
     a.yes = h('button.small.good', { onclick: () => end(a, 'yes') });
     a.no = d.no === null ? null : h('button.small.ghost', { onclick: () => end(a, 'no') });
     a.el = h('div.social-ask.takes-clicks', { style: { '--tone': `var(--${d.tone ?? 'teal'})`, '--fuse': `${seconds}s` }, data: { ask: d.id } },
@@ -51,14 +60,15 @@ export function createAsks(app) {
     a.timer = setTimeout(() => end(a, 'gone'), seconds * 1000);
     asks.push(a);
     lane?.append(a.el);
-    if (asks.length > MOST) end(asks[0], 'gone');
+    if (asks.length > MOST) end(asks.find(x => x !== top) ?? asks[0], 'gone');
     front();
     app.audio.play(d.sound ?? 'ui:notice');
     return () => end(a, 'taken');
   }
 
-  const answer = how => () => { const a = asks[0]; if (a && (how === 'yes' || a.no)) end(a, how); };
-  const when = () => asks.length > 0;
+  const answer = how => () => { if (top && (how === 'yes' || top.no) && performance.now() - since > SETTLE) end(top, how); };
+  const when = () => asks.length > 0 && !elsewhere();
+  app.store.on('avatars.asked', () => { since = performance.now(); front(); });
   app.input.action('social.yes', { label: 'Say yes to a question', group: 'People', keys: ['Y'], when }, { down: answer('yes') });
   app.input.action('social.no', { label: 'Say no to a question', group: 'People', keys: ['N'], when }, { down: answer('no') });
 

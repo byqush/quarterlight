@@ -44,7 +44,7 @@ test('a world of my own: built, seen, protected and still there after a restart'
     const guess = await bob.app((a, at) => { a.voxels.edit([...at, 0]); return a.voxels.get(...at); }, HERE);
     assert.equal(guess, 0, 'the page answers before the server does');
     await bob.wait((a, [at, cell]) => a.voxels.get(...at) === cell, 3000, [HERE, teal]);
-    await bob.wait(() => /owner/i.test(document.querySelector('.toast')?.innerText ?? ''), 3000);      // and it says why
+    await bob.wait(() => /owner/i.test([...document.querySelectorAll('.toast')].map(t => t.innerText).join(' ')), 3000);      // and it says why
     assert.equal(kernel.rooms.ofUser(id).voxels.get(...HERE), teal);
 
     await app((a, at) => a.voxels.edit([at[0], at[1] + 1, at[2], 0]), HERE);

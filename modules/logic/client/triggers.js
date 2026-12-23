@@ -1,6 +1,10 @@
-/** Models of the triggers (shared/defs/triggers.js). */
+/** Models of the triggers (shared/defs/triggers.js). What each of them shows is listed at the top of server/triggers.js. */
+import { hands } from './triggers/hands.js';
+import { places } from './triggers/places.js';
+import { defineSounds } from './triggers/sounds.js';
+
 export function triggers(app, tools) {
-  tools.gadgets.model('logic:button', { build: (kit, data) => kit.group(kit.box(0.6, 0.6, 0.6, kit.mat({ color: '#ff4f7b' }), [0, 0.3, 0])) });
-  tools.gadgets.model('logic:lever', { build: (kit, data) => kit.group(kit.box(0.6, 0.6, 0.6, kit.mat({ color: '#ff4f7b' }), [0, 0.3, 0])) });
-  tools.gadgets.model('logic:plate', { build: (kit, data) => kit.group(kit.box(0.6, 0.6, 0.6, kit.mat({ color: '#ff4f7b' }), [0, 0.3, 0])) });
+  defineSounds(app);
+  hands(app, tools.gadgets.model);
+  places(app, tools.gadgets.model, tools);
 }

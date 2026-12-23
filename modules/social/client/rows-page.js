@@ -1,5 +1,5 @@
 // The page "Row" of the People panel: what a Row is, founding one, and mine with its people, its worlds and the Rally. Owner: W10.4.
-import { DEFAULT_LOOK } from '../shared/banner.js';
+import { DEFAULT_LOOK, brightest } from '../shared/banner.js';
 import { MOST } from '../shared/messages.js';
 import { drawBanner } from './banner-draw.js';
 import { createBannerEditor, surprise } from './banner-editor.js';
@@ -63,7 +63,7 @@ export function createRowPage(c, rows) {
       if (!row) draft = { ...now };
       name.textContent = now.name.trim() || 'Your Row';
       name.classList.toggle('is-empty', !now.name.trim());
-      tag.replaceChildren(kit.tag({ name: now.name, tag: now.tag.trim().toUpperCase() || 'TAG', color: now.look.c }));
+      tag.replaceChildren(kit.tag({ name: now.name, tag: now.tag.trim().toUpperCase() || 'TAG', color: brightest(now.look) }));
     }
     const input = (key, label, attrs, help) => {
       const el = h('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', value: now[key], ...attrs, data: { key }, oninput: () => { now[key] = el.value; error.textContent = ''; show(); } });
@@ -138,7 +138,7 @@ export function createRowPage(c, rows) {
   function candidates() {
     const found = new Map(), row = rows.get();
     for (const f of c.friends.list()) if (f.place && f.place.state !== 'offline' && !f.row) found.set(f.id, { ...f, sub: 'Friend' });
-    for (const p of app.players.all()) if (!p.me && !p.extra?.row && !found.has(p.id)) found.set(p.id, { id: p.id, name: p.name, color: p.color, initials: p.initials, avatar: p.recipe ?? null, row: null, sub: 'Here with you' });
+    for (const p of app.players.all()) if (!p.me && !p.extra?.row && !found.has(p.id)) found.set(p.id, { ...kit.personOf(p), sub: 'Here with you' });
     return [...found.values()].filter(p => !row.members.some(m => m.id === p.id));
   }
   async function askSomebody() {

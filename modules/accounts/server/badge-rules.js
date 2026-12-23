@@ -18,7 +18,6 @@ const ownerBy = (k, worldId) => ownerOf(k.worlds.get(worldId));
 
 const STAGE = new Set(['picture-house', 'round-the-clock', 'model-room', 'desire-lines', 'night-bus', 'light-library']);
 const HALLS = ['arcade-door', 'club-door', 'arena-door', 'race-door', 'repair-door'];
-const GIFT = 'A gift in a letter';            // the reason social/server/letters.js writes into the ledger
 const BENCH = 2;                              // metres between two people on one bench
 const WAVE = 10;
 const GLOW = 0.5;
@@ -51,7 +50,7 @@ export const RULES = [
   { event: 'social:party', who: p => p.members, when: p => p.members.length >= 4, badge: 'accounts:party' },
   { event: 'social:row', who: p => p.userId, when: p => p.joined, badge: 'accounts:row' },
   { event: 'social:rally', who: p => p.userId, badge: 'accounts:rally' },
-  { event: 'wallet:change', who: p => p.userId, when: p => p.amount < 0 && p.reason === GIFT, badge: 'accounts:gift' },
+  { event: 'social:gift', who: p => p.from, badge: 'accounts:gift' },
 
   // ── building ──
   { event: 'prop:place', who: p => p.player?.id, when: p => p.prop.type === 'core:portal', badge: 'accounts:doorway' },
@@ -111,14 +110,17 @@ export const RULES = [
   { event: 'hunt:quarter', who: p => p.userId, badge: 'accounts:quarter' },
 ];
 
+const NEW_VISITORS = `SELECT DISTINCT v.user_id AS id FROM world_visits v WHERE v.world_id = ? AND v.user_id <> ?
+  AND NOT EXISTS (SELECT 1 FROM accounts_marks m WHERE m.user_id = ? AND m.key = 'visitors' AND m.item = v.user_id) LIMIT 500`;                                                      // more than any badge asks for
+
 /** A door may be written with the id or the address of its world. */
 export const leadsHere = ({ room, prop }) => [room.world.id, room.world.slug].includes(prop.data?.world);
 
 /**
  * What an old account has reached already, as far as somebody wrote it down. Asked when a person comes online, after that events do the work.
- * give(badgeId), mark(key, item), best(key, n).
+ * give(badgeId), mark(key, item), best(key, n). visits: also read the list of visits, which is long.
  */
-export function remembered(k, user, { give, mark, best }) {
+export function remembered(k, user, { give, mark, best, visits }) {
   if (!user.guest) give('accounts:own-name');
   if (user.bio) give('accounts:introduced');
 
@@ -128,9 +130,9 @@ export function remembered(k, user, { give, mark, best }) {
   if (worlds?.lit && mine.some(w => worlds.lit(w.id)?.by === user.id)) give('accounts:lit');
   if (worlds?.card) best('likes', mine.reduce((n, w) => n + (worlds.card(w.id, user)?.likes || 0), 0));
 
-  // The kernel remembers who was where for some days.
-  for (const w of mine) for (const r of k.db.all('SELECT DISTINCT user_id AS id FROM world_visits WHERE world_id = ?', w.id)) if (r.id !== user.id) mark('visitors', r.id);
-  for (const r of k.db.all('SELECT DISTINCT world_id AS id FROM world_visits WHERE user_id = ?', user.id)) {
+  // The kernel remembers who was where for some days. Only names that are not counted yet: a world may have had thousands of guests.
+  if (visits) for (const w of mine) for (const r of k.db.all(NEW_VISITORS, w.id, user.id, user.id)) mark('visitors', r.id);
+  if (visits) for (const r of k.db.all('SELECT DISTINCT world_id AS id FROM world_visits WHERE user_id = ?', user.id)) {
     const world = k.worlds.get(r.id), owner = ownerOf(world);
     if (owner && owner !== user.id) mark('visited', world.id);
     else if (world?.system && STAGE.has(world.slug)) mark('house-worlds', world.slug);

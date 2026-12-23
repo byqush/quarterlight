@@ -55,6 +55,7 @@ export class MoveCheck {
     this.fast = 0; this.fastAt = 0;      // the highest recent speed limit, fading
     this.boost = 0; this.boostUntil = 0;
     this.lift = 0;
+    this.pull = 0;                       // the gravity these heights were worked out with
     this.graceUntil = 0;
     this.free = false; this.freeAt = -1e9;
   }
@@ -65,7 +66,7 @@ export class MoveCheck {
     this.reach.reset(now);
     this.heard = this.held = this.airAt = now;
     this.topY = this.airY = this.player.y;
-    this.rise = this.jump();
+    this.rise = this.jump(); this.pull = this.gravity();
     this.fast = 0; this.touchAt = 0;
     this.graceUntil = now + EDIT_GRACE_MS;
   }
@@ -143,7 +144,7 @@ export class MoveCheck {
     this.held = this.airAt = now;
     this.touchAt ||= now;
     this.topY = this.airY = s.y;
-    this.rise = this.jump();
+    this.rise = this.jump(); this.pull = this.gravity();
     if (now > this.boostUntil) this.lift = 0;
     const { push, bounce } = room.footing(s);
     if (bounce) this.lift = Math.max(this.lift, BOUNCE);
@@ -160,6 +161,13 @@ export class MoveCheck {
     if (touching) { this.land(s); return null; }
     this.touchAt = 0;
     if (this.room.zoneAt(s.x, s.y + 0.9, s.z).y > 0) this.lift = Math.max(this.lift, UPDRAFT);
+    // Whoever jumps into a place with less gravity keeps the speed of the heavy jump and rises much higher with it. Paid once per flight and gravity.
+    const pull = this.gravity();
+    if (pull < this.pull) {
+      this.rise = Math.max(this.rise, s.y - this.topY + this.jump());
+      this.lift = Math.min(Math.max(this.lift, 2 * UPDRAFT), this.lift * this.pull / pull);
+      this.pull = pull;
+    }
     const special = RISES[s.mode];
     if (dy > 0 && s.y - this.topY > Math.max(this.rise, special ?? 0) + this.lift) return 'rise';
     if (special !== undefined || this.lift > 0 || this.gravity() < 6) {

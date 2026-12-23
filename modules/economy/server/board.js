@@ -58,10 +58,11 @@ export function create(eco) {
   });
 
   // ── the board in the market ─────────────────────────────────────────────
-  k.bus.on('room:open', ({ room }) => {
+  function furnish(room) {
     const stall = stallAt(room, 'board');
-    if (stall) room.props.add({ type: SWAP_BOARD, ...from(stall, 0, 0, BEHIND), data: { hang: true } }, { save: false });
-  });
+    if (stall && !room.props.all(SWAP_BOARD).some(p => p.data.hang)) room.props.add({ type: SWAP_BOARD, ...from(stall, 0, 0, BEHIND), data: { hang: true } }, { save: false });
+  }
+  k.bus.on('room:open', ({ room }) => furnish(room));
 
   // ── sales while somebody was away ───────────────────────────────────────
   /** Told exactly once: when the message cannot leave, the sales stay untold and wait for the next time. */
@@ -79,5 +80,5 @@ export function create(eco) {
   // A line that broke for a few seconds keeps its place in the room, so nobody joins; something may have been sold in between.
   k.bus.on('user:online', ({ user }) => { if (k.rooms.playerOf(user.id)) k.after(AGAIN_MS, () => tell(user.id)); });
 
-  return {};
+  return { start() { k.rooms.all().forEach(furnish); } };
 }

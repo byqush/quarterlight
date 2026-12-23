@@ -87,7 +87,7 @@ export const OWN = [
   { id: 'shell.door', step: 'door', text: 'A lit door leads into somebody\'s world. Walk up to it and press [[interact.use]].', touch: 'A lit door leads into somebody\'s world. Walk up to it and tap Use.', when: s => s.door },
   {
     id: 'shell.people', text: 'You are not alone here. Look at somebody close by and press [[interact.use]].', touch: 'You are not alone here. Walk up to somebody and tap Use.',
-    when: s => s.nearFor > 1.2 && (!!s.app.tryUse('social') || s.app.interact.current()?.id === 'ui.player'),
+    when: s => s.nearFor > 1.2 && !s.met() && (!!s.app.tryUse('social') || s.app.interact.current()?.id === 'ui.player'),
   },
   { id: 'shell.sprint', text: 'In a hurry? Hold [[sprint]].', touch: 'In a hurry? Push your thumb further up.', when: s => s.walkFor > 7, knows: s => s.runFor > 1 },
   { id: 'shell.slide', text: 'Hold [[crouch]] while you run, and you slide.', when: s => s.runFor > 6 && s.mode === 'walk', knows: s => s.mode === 'slide' },
@@ -149,7 +149,7 @@ export function createHints({ app, device, memory }, parts) {
   }
 
   // ── watching ────────────────────────────────────────────────────────────
-  const s = { app, mode: '', modeFor: 0, vy: 0, screen: '', here: 0, played: 0, walkFor: 0, runFor: 0, idleFor: 0, nearFor: 0, others: 0, door: false, board: false, turnedView: false, helped: false };
+  const s = { app, mode: '', modeFor: 0, vy: 0, screen: '', here: 0, played: 0, walkFor: 0, runFor: 0, idleFor: 0, nearFor: 0, others: 0, met: () => Boolean(app.tryUse('social')?.inParty?.()), door: false, board: false, turnedView: false, helped: false };
   let wait = 0, slow = 0, yaw = 0;
 
   function look(dt) {
@@ -184,7 +184,7 @@ export function createHints({ app, device, memory }, parts) {
     }
   }
 
-  const blocked = () => parts.busy() || app.ui.anyOpen() || app.ui.root.classList.contains('hidden-hud') || app.ui.root.classList.contains('has-banner') || app.player.alive === false;
+  const blocked = () => parts.busy() || app.ui.anyOpen() || app.ui.root.classList.contains('hidden-hud') || app.ui.root.classList.contains('has-banner') || app.ui._filming?.() || app.player.alive === false;
 
   function tick(dt) {
     if ((wait += dt) < LOOK) return;

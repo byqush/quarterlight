@@ -1,6 +1,10 @@
 // What things look like in three dimensions. One model per item serves its picture, the turntable, the hand that holds it, the show case and the stall.
 // A model fits into half a metre, stands on y = 0 in the middle of x and z, and its front looks towards +Z.
 
+const HEX = /^#[0-9a-f]{6}$/i;
+/** The colours and the finish of one piece of clothing for the avatars: its own, unless somebody has dyed it. */
+export const dyed = (def, meta) => ({ c: def.data.colors.slice(0, 3).map((own, i) => (HEX.test(meta?.dye?.[i]) ? meta.dye[i] : own)), f: typeof meta?.finish === 'string' ? meta.finish : null });
+
 export function createLooks(app) {
   const models = new Map(), { kit } = app.props;
 

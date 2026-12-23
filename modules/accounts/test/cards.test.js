@@ -27,7 +27,7 @@ test('a card shows what somebody tells about themselves, and nothing private', a
   assert.equal(card.name, 'Ann');
   assert.equal(card.bio, 'I build stairs.');
   assert.equal(card.since, k.users.get(ann.me.id).created);
-  assert.deepEqual(card.badges, { pins: [], count: 0 });
+  assert.deepEqual(card.badges, { pins: [], count: k.tryUse('accounts').badges(ann.me.id).length }, 'pins are chosen by their owner, the number is the true one');
   assert.deepEqual(card.row, { id: 'r1', name: 'Night Shift', tag: 'NITE', color: '#38d6c4' });
   assert.equal(card.quarters, null);
   assert.deepEqual(Object.keys(card).sort(), ['avatar', 'badges', 'bio', 'blocked', 'color', 'id', 'initials', 'name', 'online', 'quarters', 'role', 'row', 'since', 'world', 'worldCount', 'worldId', 'worlds']);
@@ -104,6 +104,14 @@ test('people who are not here have a card too, unknown ones get a sentence', asy
   assert.deepEqual([card.name, card.online, card.world, card.bio, card.worlds], ['Cat of Twenty Chars', false, null, '', []]);
   await assert.rejects(cardOf(bob, 'u_nobody'), /no longer here/);
   await assert.rejects(bob.request('accounts.card', { id: 7 }));
+});
+
+test('a deleted account takes its card and its worlds along', async () => {
+  const eve = await s.client({ name: 'Eve' }), { id } = eve.me, world = await make(eve, 'Short Stay', 'public');
+  assert.equal((await cardOf(bob, id)).worlds[0].id, world.id);
+  await eve.http('POST', '/api/account/delete', { name: 'Eve' });
+  await assert.rejects(cardOf(bob, id), /no longer here/);
+  assert.equal(k.worlds.get(world.id), null);
 });
 
 test('a new name reaches the others at once, refusals are sentences and change nothing', async () => {

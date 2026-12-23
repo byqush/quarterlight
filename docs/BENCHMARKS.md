@@ -59,3 +59,21 @@ Independent agents that did not build the thing play it and look at it. Same que
 ## Results
 
 (newest first)
+
+### 2026-12-23, after wave 1 (10 modules), measured by the director on a quiet machine
+
+| Overglass, 1600x900 | median ms | 95th percentile | JavaScript | graphics chip | draw calls | triangles |
+| --- | --- | --- | --- | --- | --- | --- |
+| quality 1, ahead | 8.4 | 9.6 | 3.3 | 5.1 | 712 | 633,000 |
+| quality 2, ahead | 13.1 | 14.4 | 6.6 | 8.3 | **891** | 820,000 |
+| quality 2, left | 10.3 | 13.9 | 4.1 | 6.7 | **579** | 475,000 |
+| quality 2, behind | 8.0 | 11.8 | 3.0 | 4.1 | 371 | 285,000 |
+| quality 2, right | 10.7 | 12.3 | 3.6 | 7.4 | **488** | 423,000 |
+| quality 2, above | 10.4 | 11.9 | 5.4 | 6.9 | **678** | 707,000 |
+| quality 3, ahead | 14.7 | 16.7 | 8.0 | 11.0 | 977 | 874,000 |
+
+Load to the title 3.4 s. Server with 30 bots: tick 2.3 ms at the 95th percentile, 10.9 kB/s to one client, round trip 0.75 ms, memory 139 MB.
+
+The frame meets its target, the draw calls (bold) do not. The integrator of the wave had reported 10.3 ms for the same view, half an hour earlier: single runs differ by up to a quarter,
+so a result counts only when it was measured on a quiet machine, and gains below ten percent count as none.
+Tests: 733 of 733 in 173 s.

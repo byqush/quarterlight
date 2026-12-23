@@ -6,6 +6,13 @@ const MAX_TOASTS = 4;
 const TONES = ['bulb', 'ember', 'rose', 'teal', 'ash'];
 const STAGE_LIMIT = 30000;      // ms one sign may stay at most
 const TRAVEL_LOOK = 200;
+const FILM = /(^|\s)(cinema|worlds-igniting|worlds-falling)(\s|$)/;
+
+/** True while a large panel lies in the middle: whatever hangs over it covers its title and its tabs. */
+const reading = root => root.querySelector(':scope > .layer.is-panel')?.classList.contains('has-centre') ?? false;
+
+/** True while a module shows a scene that must not be talked over. It says so with the class "cinema" on #ui; the coin ceremony has names of its own. */
+export const filming = root => FILM.test(root.className);
 
 export function createToasts(lane) {
   const polite = h('div.toasts', { role: 'status', 'aria-live': 'polite' }), urgent = h('div.toasts', { role: 'alert' });
@@ -59,7 +66,7 @@ export function createBanners(layer, root) {
 
   function next() {
     clearTimeout(timer);
-    const covered = root.dataset.mode === 'travel';                 // nobody sees a sign behind the curtain
+    const covered = root.dataset.mode === 'travel' || filming(root) || reading(root);      // nobody sees a sign behind the curtain, and nobody wants one in front of a scene or a page
     now = covered ? null : queue.shift() ?? null;
     if (covered && queue.length) timer = setTimeout(next, TRAVEL_LOOK);
     root.classList.toggle('has-banner', Boolean(now));

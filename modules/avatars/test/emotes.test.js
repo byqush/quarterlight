@@ -278,6 +278,17 @@ test('a wall that appears before the yes, and a ledge without room', async () =>
   await assert.rejects(ask('avatars:swing', cat, ann), /level floor/);
 });
 
+test('asking and taking it back again and again rings nobody', async () => {
+  const ivy = await s.client({ name: 'Ivy' }), jon = await s.client({ name: 'Jon' });
+  await ivy.enter('overglass'); await jon.enter('overglass');
+  place(k.rooms.playerOf(ivy.me.id), -1, -5); place(k.rooms.playerOf(jon.me.id), 1, -5);
+  for (let i = 0; i < 2; i++) { await ask('avatars:hug', ivy, jon); await ivy.request('avatars.unask'); }
+  await assert.rejects(ask('avatars:highfive', ivy, jon), /not up for that/);
+  await quiet(40);
+  assert.equal(jon.got('avatars.asked').length, 2);
+  await ivy.close(); await jon.close();
+});
+
 test('leaving takes the question along, no answer lets it go', async t => {
   const eve = await s.client({ name: 'Eve' }), fay = await s.client({ name: 'Fay' });
   await eve.enter('overglass'); await fay.enter('overglass');
@@ -285,7 +296,7 @@ test('leaving takes the question along, no answer lets it go', async t => {
   place(E, -1, 4); place(F, 1, 4);
   const { ask: q } = await ask('avatars:hug', eve, fay);
   await eve.request('avatars.unask');
-  assert.equal((await fay.next('avatars.told', m => m.ask === q)).reason, 'left');
+  assert.equal((await fay.next('avatars.told', m => m.ask === q)).reason, 'back');
   const { ask: r } = await ask('avatars:hug', eve, fay);
   t.diagnostic(`waiting ${ASK.ms} ms for a question nobody answers`);
   assert.equal((await eve.next('avatars.told', m => m.ask === r, ASK.ms + 2000)).reason, 'late');

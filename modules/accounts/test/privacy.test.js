@@ -136,6 +136,8 @@ test('staff stay reachable for everything but whispers', async () => {
   assert.equal(await refusal(whisper(ann, boss)), NO('Olga'));
   assert.equal(await refusal(boss.request('economy.trade', { user: ann.me.id })), null);
   assert.equal(await seen(boss, ann), 'Overglass');
+  await boss.request('social.say', { channel: 'here', text: 'please keep the door free' });          // what staff say in the room still arrives
+  assert.equal((await ann.next('social.line', d => d.text?.includes('the door'))).text, 'please keep the door free');
   await ann.request('accounts.block', { id: boss.me.id, on: false });
   assert.equal(await refusal(whisper(boss, ann)), null);
 });

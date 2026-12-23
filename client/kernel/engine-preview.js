@@ -17,7 +17,7 @@ void main() {
 }`;
 
 export function createPreviews({ renderer, draw, uniforms, report, owner, limit }) {
-  const views = [], targets = new Map(), copy = screenMaterial({ tInput: { value: null } }, COPY);
+  const views = [], sized = new WeakMap(), targets = new Map(), copy = screenMaterial({ tInput: { value: null } }, COPY);
   const color = (r, g, b) => new THREE.Color().setRGB(r, g, b);
   const studio = {
     uSunDir: new THREE.Vector3(0.5, 0.62, 0.6).normalize(), uSunColor: color(2.3, 1.95, 1.6), uSkyLight: color(0.62, 0.66, 0.95), uGroundLight: color(0.34, 0.22, 0.28),
@@ -90,8 +90,11 @@ export function createPreviews({ renderer, draw, uniforms, report, owner, limit 
       const w = Math.max(1, Math.floor(width * fit)), h = Math.max(1, Math.floor(height * fit));
       canvas.width = w;
       canvas.height = h;
-      canvas.style.width ||= `${width}px`;
-      canvas.style.height ||= `${height}px`;
+      // The size on the page is ours to set as long as nobody else has: a panel that shows a new view on its old canvas gets the new size.
+      const { style } = canvas, before = sized.get(canvas);
+      if (!style.width || style.width === before?.w) style.width = `${width}px`;
+      if (!style.height || style.height === before?.h) style.height = `${height}px`;
+      sized.set(canvas, { w: style.width === `${width}px` ? style.width : null, h: style.height === `${height}px` ? style.height : null });
       const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, width / height, 0.05, 100);
       camera.position.set(1.7, 1.7, 4.2);
       camera.lookAt(0, 0.9, 0);

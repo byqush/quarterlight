@@ -27,8 +27,10 @@ export default {
       page: worldId => parts.atlas.page(worldId),
       /** Lets the player choose a world: Promise of its card, or null. opts: { title, mine } */
       pick: opts => parts.atlas.pick(opts),
-      /** Opens the settings of a world, by default of this one. */
-      settings: worldId => parts.keep.settings(worldId),
+      /** Opens the settings of a world, by default of this one. tab: 'world', 'sky', 'rules', 'people', 'invites', 'states', 'visitors' */
+      settings: (worldId, tab) => parts.keep.settings(worldId, tab),
+      /** Opens the place where an invitation code is typed. */
+      code: () => parts.keep.code(),
       /** Promise of the address of a 16:9 picture. */
       thumb: ref => c.thumb(ref),
       /** An element that shows this picture; takes a card. */

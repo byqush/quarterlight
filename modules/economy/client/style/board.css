@@ -1,1 +1,162 @@
-/* W11.4: swap board and trading. Class names start with economy-. */
+/* W11.4: the swap board, the receipt and the trade table. Class names start with economy-. */
+
+/* ── the board: tabs, then a page that fills the rest ────────────────────────────────────────────────────── */
+.panel-body.economy-board-body, .panel-body.economy-trade-body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.economy-board-tabs { flex: none; margin: 0; padding: 0.35rem var(--pad) 0; gap: 0 var(--s5); }
+.economy-board-page { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; }
+.economy-board-browse { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; min-height: 0; }
+.economy-board-browse.is-empty { grid-template-columns: minmax(0, 1fr); }
+.economy-board-browse.is-empty > .economy-board-side { display: none; }
+.economy-board-left { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.economy-board-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); padding: var(--s4) var(--pad) var(--s3); }
+.economy-board-bar .search { flex: 1 1 10rem; }
+.economy-board-bar select { flex: 0 1 auto; width: auto; }
+.economy-board-grid { flex: 1 1 0; min-height: 0; overflow: auto; padding: 3px var(--pad) var(--s5); overscroll-behavior: contain; }
+.economy-board-grid, .economy-strip { grid-auto-rows: max-content; }
+.economy-board-grid[hidden], .economy-board-nothing[hidden], .economy-board-pager[hidden] { display: none; }
+.economy-board-grid .economy-sub { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
+.economy-board-nothing { flex: 1 1 0; display: grid; place-content: center; }
+.economy-board-pager { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s2) var(--pad) var(--s3); border-top: 1px solid var(--line); }
+
+.economy-board-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--well); border-left: 1px solid var(--line); }
+.economy-board-story { flex: 1 1 0; min-height: 0; overflow: auto; padding: 0 var(--s5) var(--s4); overscroll-behavior: contain; }
+.economy-board-story:focus-visible { outline-offset: -3px; }
+.economy-board-back { display: none; }
+.economy-board-stage { position: relative; display: grid; place-items: center; min-height: 13rem; overflow: hidden; border-bottom: 1px solid var(--line);
+  background: radial-gradient(ellipse 60% 52% at 50% 46%, color-mix(in srgb, var(--economy-tone) 26%, transparent), transparent 100%), var(--well); }
+.economy-board-story > .economy-board-stage { margin: 0 calc(-1 * var(--s5)) var(--s4); }
+.economy-board-many { position: absolute; top: var(--s3); right: var(--s4); font: 700 var(--t-2xl)/1 var(--font-tight); }
+.economy-board-worth { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.economy-board-worth:empty { display: none; }
+.economy-board-foot { flex: none; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3) var(--s5) var(--s4); border-top: 1px solid var(--line); }
+.economy-board-seller { display: flex; align-items: center; gap: 0.5rem; font-size: var(--t-sm); color: var(--paper-dim); }
+.economy-board-seller b { color: var(--paper); }
+.economy-board-price > .coins { font-size: 1.9rem; line-height: 1.2; }
+.economy-board-foot > .field-error:empty, .economy-board-form > .field-error:empty { display: none; }
+.is-gone .economy-board-stage { filter: grayscale(1) brightness(0.7); }
+
+/* ── hanging something up ────────────────────────────────────────────────────────────────────────────────── */
+.economy-board-sell { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; }
+.economy-board-sell > .sub, .economy-board-sell > .economy-notice { flex: none; margin: var(--s4) var(--pad) var(--s3); }
+.economy-board-sell.is-form { display: grid; grid-template-columns: 21rem minmax(0, 1fr); }
+.economy-board-what { display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: var(--s3) var(--s5) var(--s4); background: var(--well); border-right: 1px solid var(--line); }
+.economy-board-what > button { align-self: flex-start; }
+.economy-board-what > .economy-board-stage { flex: none; min-height: 15rem; margin: 0 calc(-1 * var(--s5)) var(--s4); }
+.economy-board-form { display: flex; flex-direction: column; gap: var(--s4); min-height: 0; max-width: 34rem; overflow: auto; padding: var(--s5) var(--pad); }
+.economy-board-form .row > input[type=number] { flex: 0 0 6rem; width: 6rem; }
+.economy-board-form .row > input[type=range] { flex: 1 1 0; }
+.economy-ask { position: relative; display: block; max-width: 14rem; }
+.economy-ask > input { width: 100%; font: 700 var(--t-xl)/1.2 var(--font-tight); font-variant-numeric: tabular-nums; }
+.economy-bill { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.45rem 0; margin: 0; padding: var(--s4); background: var(--well); border: 1px solid var(--line); border-radius: var(--corner); }
+.economy-bill > dt { color: var(--paper-dim); }
+.economy-bill > dd { margin: 0; text-align: right; }
+.economy-bill > .is-sum { padding-top: 0.45rem; border-top: 1px solid var(--line); color: var(--paper); font-weight: 700; font-size: var(--t-lg); }
+.economy-board-go > button { min-width: 14rem; }
+.economy-notice { display: flex; text-align: left; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); background: var(--bulb-well); border-left: 3px solid var(--bulb); border-radius: var(--corner); }
+.economy-notice > svg { flex: none; color: var(--bulb); }
+.economy-notice > p { flex: 1 1 0; }
+.economy-notice > button { flex: none; }
+
+/* ── my offers ───────────────────────────────────────────────────────────────────────────────────────────── */
+.economy-board-mine { flex: 1 1 0; display: flex; flex-direction: column; gap: var(--s4); min-height: 0; overflow: auto; padding: var(--s4) var(--pad) var(--s5); }
+.economy-board-mine > .empty { margin: auto; }
+.economy-board-get { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+
+/* ── the receipt: paper from the drawer of a till ────────────────────────────────────────────────────────── */
+.economy-slip { --edge: 0.5rem; margin: 0 auto; max-width: 21rem; padding: var(--s5) var(--s4) calc(var(--s5) + var(--edge)); background: #f5ecdd; color: #2a1f2e; font: 400 1.25rem/1.25 var(--font-screen); text-shadow: none;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--edge)) 100%; transform-origin: top; animation: economy-print 620ms steps(14) both; }
+.economy-slip-head { display: block; text-align: center; font: 400 1.6rem/1.2 var(--font-sign); letter-spacing: 0.08em; }
+.economy-slip-list { max-height: 18rem; overflow: auto; margin: var(--s3) 0; padding: var(--s3) 0; border-block: 2px dashed #a99a86; }
+.economy-slip-list > div + div { margin-top: var(--s2); }
+.economy-slip-line { display: flex; align-items: baseline; gap: 0.4rem; }
+.economy-slip-line > i { flex: 1 1 1rem; border-bottom: 2px dotted #a99a86; }
+.economy-slip-line > b { font-weight: 400; }
+.economy-slip-line.is-sum { margin-top: 0.3rem; font-size: 1.6rem; }
+.economy-slip-to { color: #6b5a5c; }
+.economy-slip > p { margin-top: var(--s4); text-align: center; }
+.economy-slip-go { margin-top: var(--s4); text-align: center; }
+@keyframes economy-print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* ── the trade table: two halves under two lamps ─────────────────────────────────────────────────────────── */
+.economy-table { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem minmax(0, 1fr); align-items: center; padding: var(--s3) var(--pad); background: var(--well); border-bottom: 1px solid var(--line); }
+.economy-half { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--corner); background: var(--dusk); transition: border-color var(--calm), box-shadow var(--calm); }
+.economy-half.is-ready { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal), 0 0 26px color-mix(in srgb, var(--teal) 28%, transparent); }
+.economy-half.is-changed { animation: economy-changed 1200ms var(--ease); }
+@keyframes economy-changed { 0%, 45% { border-color: var(--bulb); box-shadow: 0 0 0 2px var(--bulb), 0 0 30px color-mix(in srgb, var(--bulb) 40%, transparent); } }
+.economy-half > header { display: flex; align-items: center; gap: 0.5rem; }
+.economy-half h3 { flex: 1 1 0; overflow: hidden; min-width: 0; font-size: var(--t-lg); text-overflow: ellipsis; white-space: nowrap; }
+.economy-lamp { display: inline-flex; align-items: center; gap: 0.45rem; flex: none; font-weight: 600; font-size: var(--t-sm); color: var(--paper-dim); }
+.economy-lamp > i { width: 0.95rem; height: 0.95rem; border-radius: 50%; background: var(--knob); box-shadow: inset 0 -2px 3px rgba(0, 0, 0, 0.5); }
+.economy-lamp.is-on { color: var(--teal-text); }
+.economy-lamp.is-on > i { background: var(--teal); box-shadow: 0 0 12px var(--teal), inset 0 2px 3px rgba(255, 255, 255, 0.6); }
+.economy-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
+.economy-slot-free { min-height: 6.1rem; border: 1px dashed var(--line-hi); border-radius: var(--corner); }
+button.economy-slot { --face: var(--plate); --face-hi: var(--plate-hi); --lip: var(--lip-plate); position: relative; flex-direction: column; justify-content: flex-start; gap: 0.1rem; min-width: 0; min-height: 6.1rem; margin: 0; padding: 0.3rem 0.25rem; border-top: 3px solid var(--economy-tone); line-height: 1.15; }
+button.economy-slot[aria-pressed=true] { outline: 2px solid var(--bulb); outline-offset: -1px; }
+.economy-slot > .economy-pic { width: 3.3rem; height: 3.3rem; }
+.economy-slot > .economy-name { min-height: 0; font-size: var(--t-xs); }
+.economy-slot > .economy-no { position: absolute; top: 0.2rem; left: 0.2rem; font-size: 0.72rem; }
+.economy-qty:empty { display: none; }
+.economy-half-coins { display: flex; align-items: center; gap: var(--s2); min-height: 2.6rem; }
+.economy-half-coins > input { width: 8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.economy-half-coins > b { font-size: var(--t-xl); line-height: 1; color: var(--ash); }
+.has-coins .economy-half-coins > b { color: var(--bulb); }
+.economy-clock { --gone: 0deg; justify-self: center; display: grid; place-items: center; width: 3.9rem; height: 3.9rem; border-radius: 50%; color: var(--ash); }
+.economy-clock.is-running { color: var(--paper); background: radial-gradient(circle closest-side, var(--well) calc(100% - 6px), transparent calc(100% - 5px)), conic-gradient(var(--track) var(--gone), var(--teal) 0); }
+.economy-clock > b { font: 400 1.9rem/1 var(--font-sign); }
+
+.economy-below { flex: 1 1 0; display: flex; flex-direction: column; gap: var(--s3); min-height: 0; padding: var(--s3) var(--pad) 0; }
+.economy-lot-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s2) var(--s3); background: var(--plate); border-radius: var(--corner); }
+.economy-lot-tools[hidden] { display: none; }
+.economy-lot-tools > strong { flex: 1 1 8rem; }
+.economy-steps { display: flex; align-items: center; gap: var(--s2); }
+.economy-steps > .num { min-width: 5.5rem; text-align: center; }
+.economy-strip { flex: 1 1 0; min-height: 0; overflow: auto; padding: 3px 3px var(--s4); overscroll-behavior: contain; }
+.economy-strip > .empty { grid-column: 1 / -1; }
+.economy-trade-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--pad) var(--s4); border-top: 1px solid var(--line); }
+.economy-trade-foot > button { flex: none; min-width: 14rem; }
+.economy-table-say { color: var(--paper-dim); }
+.economy-table-say.is-bad { color: var(--bulb); font-weight: 600; }
+.economy-closer { display: flex; flex-direction: column; gap: var(--s4); }
+.economy-closer > .economy-board-stage { border: 1px solid var(--line); border-radius: var(--corner); }
+
+/* ── questions at the edge of the screen ─────────────────────────────────────────────────────────────────── */
+.economy-asking { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); width: 20rem; max-width: 100%; padding: var(--s3) var(--s4) var(--s4); overflow: hidden; text-align: left; background: var(--dusk); border-left: 3px solid var(--bulb); border-radius: var(--corner); box-shadow: var(--lift); }
+.economy-asking > svg { flex: none; color: var(--bulb); }
+.economy-asking > .grow { flex: 1 1 10rem; min-width: 0; }
+.economy-asking p { font-size: var(--t-sm); color: var(--paper-dim); }
+.economy-fuse { position: absolute; inset: auto 0 0; height: 3px; background: var(--bulb); transform-origin: left; animation: economy-fuse var(--fuse, 30s) linear both; }
+@keyframes economy-fuse { to { transform: scaleX(0); } }
+
+/* ── narrow and low screens ──────────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 760px) {
+  #panel-economy-board, #panel-economy-trade { height: 100%; }
+  .economy-board-tabs { flex-wrap: nowrap; gap: 0 var(--s4); overflow-x: auto; scrollbar-width: none; }
+  .economy-board-tabs > button { flex: none; }
+  .economy-board-browse, .economy-board-sell.is-form { grid-template-columns: minmax(0, 1fr); }
+  .economy-board-bar .search { flex-basis: 100%; }
+  .economy-board-bar select { flex: 1 1 0; min-width: 0; }
+  .economy-board-side { display: none; border: 0; }
+  .economy-board-browse.is-detail > .economy-board-left { display: none; }
+  .economy-board-browse.is-detail > .economy-board-side { display: flex; }
+  .economy-board-back { display: inline-flex; flex: none; align-self: flex-start; margin: var(--s2) var(--s2) 0; }
+  .economy-board-sell.is-form { display: block; overflow: auto; }
+  .economy-board-what { border: 0; border-bottom: 1px solid var(--line); }
+  .economy-board-what > .economy-board-stage { min-height: 0; }
+  .economy-board-form { max-width: none; overflow: visible; }
+  .economy-board-go > button, .economy-trade-foot > button { width: 100%; min-width: 0; }
+  .economy-board-grid, .economy-strip { grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr)); gap: var(--s2); }
+  .economy-board-mine .item { flex-wrap: wrap; }
+  .economy-table { grid-template-columns: minmax(0, 1fr); padding: var(--s2) var(--s3); overflow: auto; flex: 0 1 auto; }
+  .economy-half { gap: var(--s2); padding: var(--s2); }
+  .economy-half.is-theirs { order: -2; }
+  .economy-clock { order: -1; width: 2.6rem; height: 2.6rem; margin: var(--s1) 0; }
+  .economy-clock > b { font-size: 1.2rem; }
+  .economy-slot-free, button.economy-slot { min-height: 0; height: 4.9rem; }
+  .economy-slot-free:nth-child(n + 5) { display: none; }
+  .economy-slot > .economy-pic { width: 2.7rem; height: 2.7rem; }
+  .economy-slot > .economy-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .economy-below { min-height: 9rem; padding-inline: var(--s3); }
+  .economy-trade-foot { flex-direction: column; align-items: stretch; gap: var(--s2); padding: var(--s2) var(--s3) var(--s3); }
+}
+@media (prefers-reduced-motion: reduce) { .economy-slip, .economy-half.is-changed { animation: none; } }

@@ -101,7 +101,7 @@ const PARTS = {
       ...[-0.12, 0, 0.12].map(x => s.box(0.022, 0.065, 0.05, BRASS, [x, 0.0325, 0.05])));
   },
   'neon-flask'(s, kit) {
-    const neon = { color: '#ff2f66', glow: true, glowPower: 0.42, rough: 0.4 };
+    const neon = { color: '#e0124f', glow: '#ff1f5e', glowPower: 0.24, rough: 0.5 };
     return kit.group(s.turn([[0, 0.012], [0.165, 0.012], [0.178, 0.035], [0.105, 0.195], [0, 0.195]], neon, undefined, undefined, 16),
       s.turn([[0, 0], [0.18, 0], [0.2, 0.03], [0.058, 0.32], [0.052, 0.4], [0.072, 0.412]], { color: '#e6dcff', opacity: 0.32, rough: 0.05, rim: 1.6 }, undefined, undefined, 18), s.can(0.055, 0.045, 0.085, { color: '#b98352', rough: 0.9 }, [0, 0.43, 0], undefined, 10),
       s.ball(0.02, neon, [0.02, 0.25, 0.02], 8, 5), s.ball(0.014, neon, [-0.02, 0.3, 0.01], 8, 5));

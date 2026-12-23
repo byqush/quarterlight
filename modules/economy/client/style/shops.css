@@ -1,1 +1,65 @@
 /* W11.2: shops and counters. Class names start with economy-. */
+
+.panel-body.economy-shop-body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.economy-shop { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; }
+
+/* the head is the stall itself: striped cloth with a scalloped edge, and the painted name under it */
+.economy-shop-head { flex: none; border-bottom: 1px solid var(--line); background: var(--dusk); }
+.economy-shop-awning {
+  --w: 2.4rem; height: 1.7rem;
+  background: linear-gradient(rgba(13, 16, 32, 0.28), transparent 60%), repeating-linear-gradient(90deg, var(--ember) 0 var(--w), var(--paper) var(--w) calc(2 * var(--w)));
+  mask-image: linear-gradient(#000, #000), radial-gradient(ellipse 50% 100% at 50% 0, #000 97%, transparent);
+  mask-size: 100% calc(100% - 0.7rem), var(--w) 0.71rem; mask-position: 0 0, 0 100%; mask-repeat: no-repeat, repeat-x;
+}
+.economy-shop-name { display: flex; align-items: center; gap: var(--s5); padding: 0.55rem 0.8rem 0.8rem var(--s5); }
+.economy-shop-name h2 { font: 400 1.7rem/1.15 var(--font-sign); color: var(--bulb); overflow-wrap: anywhere; }
+.economy-shop-name .sub { margin-top: 0.15rem; text-wrap: pretty; }
+.economy-shop-name > button { flex: none; align-self: flex-start; margin: 0; }
+.economy-shop-facts { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; }
+.economy-shop-purse { display: inline-flex; align-items: center; gap: 0.5rem; }
+.economy-shop-purse > :last-child { font-size: 1.35rem; }
+.economy-shop-until { display: inline-flex; align-items: center; gap: 0.4rem; font-size: var(--t-sm); color: var(--paper-dim); font-variant-numeric: tabular-nums; }
+
+.economy-shop-main { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; min-height: 0; }
+.economy-shop-list { grid-auto-rows: max-content; align-content: start; min-height: 0; overflow: auto; padding: var(--s5); overscroll-behavior: contain; }
+.economy-shop-list.is-bare { display: grid; grid-template-columns: 1fr; place-content: center; }
+.economy-tile.is-gone > .economy-pic { filter: grayscale(1) brightness(0.55); }
+.economy-tile.is-gone > .economy-sub { color: var(--rose-text); font-weight: 600; }
+button.economy-shop-add { justify-content: center; min-height: 10rem; border: 2px dashed var(--line-hi); background: transparent; box-shadow: none; color: var(--bulb); }
+button.economy-shop-add:hover { background: var(--plate); border-color: var(--bulb); }
+.economy-shop-add > .economy-name { min-height: 0; color: var(--paper); }
+.economy-shop-add > .icon { width: 2.2rem; height: 2.2rem; }
+
+.economy-shop-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--well); border-left: 1px solid var(--line); }
+.economy-shop-stage { flex: none; display: grid; place-items: center; height: 14.2rem; overflow: hidden; border-bottom: 1px solid var(--line);
+  background: radial-gradient(ellipse 60% 52% at 50% 46%, color-mix(in srgb, var(--economy-tone) 26%, transparent), transparent 100%); }
+.economy-shop-story { flex: 1 1 0; min-height: 0; overflow: auto; padding: var(--s4) var(--s5); overscroll-behavior: contain; }
+.economy-shop-side.is-empty > .economy-shop-stage { display: none; }
+.economy-shop-have { display: flex; align-items: center; gap: 0.45rem; margin-top: var(--s3); font-size: var(--t-sm); color: var(--paper-dim); }
+.economy-shop-foot { flex: none; display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4) var(--s5); border-top: 1px solid var(--line); }
+.economy-shop-foot:empty { display: none; }
+.economy-shop-foot > button { margin-bottom: 0; }
+.economy-shop-foot .primary > :is(.coins, .economy-price) { color: inherit; }
+.economy-shop-foot .primary > .coins::before { box-shadow: inset 0 0 0 0.12em var(--ember-deep), inset 0 0 0 0.26em var(--bulb), inset 0 0 0 0.36em var(--ember-deep); }
+.economy-shop-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: var(--t-sm); color: var(--paper-dim); text-wrap: pretty; }
+.economy-shop-amount { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.economy-shop-amount button { margin: 0; }
+.economy-shop-amount input[type=number] { width: 4.2rem; text-align: center; font-weight: 700; appearance: textfield; }
+.economy-shop-amount input::-webkit-inner-spin-button { display: none; }
+.economy-shop-price { display: inline-flex; align-items: center; gap: var(--s2); font-size: 1.2rem; }
+.economy-shop-price input[type=number] { width: 8rem; text-align: right; }
+
+/* a phone: the shelf above, the chosen thing and its button below */
+@media (max-width: 760px) {
+  .economy-shop-name { flex-wrap: wrap; gap: var(--s2) var(--s4); padding: 0.4rem var(--s3) 0.6rem var(--s4); }
+  .economy-shop-name h2 { font-size: 1.3rem; }
+  .economy-shop-name .sub { display: none; }
+  .economy-shop-facts { order: 3; flex: 1 0 100%; flex-direction: row; justify-content: space-between; align-items: baseline; }
+  .economy-shop-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .economy-shop-list { padding: var(--s4); }
+  .economy-shop-side { border-left: 0; border-top: 1px solid var(--line-hi); max-height: 62vh; }
+  .economy-shop-stage { display: none; }
+  .economy-shop-story { flex: 0 1 auto; padding: var(--s3) var(--s4); }
+  .economy-shop-foot { padding: var(--s3) var(--s4); }
+}
+@media (max-height: 620px) { .economy-shop-stage { display: none; } .economy-shop-awning { height: 1.1rem; } }

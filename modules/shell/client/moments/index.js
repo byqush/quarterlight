@@ -15,7 +15,7 @@ export function create(shell) {
   const big = createBig(shell, { steady: () => shell.calm() || !flashes(), counting: () => count.running });
   const count = createCount(shell, { clear: big.clear });
   const board = createBoard(shell);
-  const hints = createHints(shell, { tour: () => shell.tour, busy: () => big.showing || count.running || board.isOpen });
+  const hints = createHints(shell, { tour: () => shell.tour, busy: () => big.showing || count.running || board.isOpen || Boolean(app.store.get('logic.game')) });
 
   return {
     api: { hint: hints.hint, big: big.big, count: count.count, column: board.column },

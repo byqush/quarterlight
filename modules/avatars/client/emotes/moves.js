@@ -174,15 +174,15 @@ export function registerMoves(app) {
       p[SMILE] = 1; p[OPEN] = nod * 0.3; p[BROW] = 0.4 + nod * 0.4;
     } },
     hug: { full: true, run(p, t, s) {
-      const k = 1 / s.scale, w = ramp(0.35, 1.05, t) * (1 - ramp(2.75, 3.3, t)), open = ramp(0, 0.45, t) * (1 - ramp(0.7, 1.15, t)), sway = sin((t - 1.1) * 2.6) * hill(0.9, 2.9, t), pat = max(0, sin((t - 1.4) * 11)) * hill(1.4, 2.6, t), size = s.mate * k;
+      const k = 1 / s.scale, w = ramp(0.35, 1.05, t) * (1 - ramp(2.75, 3.3, t)), open = ramp(0, 0.42, t) * (1 - ramp(0.68, 1.15, t)), sway = sin((t - 1.1) * 2.6) * hill(0.9, 2.9, t), pat = max(0, sin((t - 1.4) * 11)) * hill(1.4, 2.6, t), size = s.mate * k;
       clear(p);
       // Both go to their own left, so heads and shoulders pass each other.
       p[DZ] = -0.335 * w * k; p[DX] = (-0.085 * w) * k; p[DY] = -0.015 - 0.02 * w - max(0, s.scale - s.mate) * 0.35 * w;
-      set(p, B.hips, -0.05 * w, 0, 0.03 * w + sway * 0.03); set(p, B.chest, -0.06 * w + open * 0.05, 0, 0.09 * w + sway * 0.03); set(p, B.head, 0.02 - max(0, s.scale - s.mate) * 0.8 * w + max(0, s.mate - s.scale) * 0.8 * w, -0.12 * w, 0.2 * w);
+      set(p, B.hips, -0.05 * w, 0, 0.03 * w + sway * 0.03); set(p, B.chest, -0.06 * w + open * 0.09, 0, 0.09 * w + sway * 0.03); set(p, B.head, 0.02 - max(0, s.scale - s.mate) * 0.8 * w + max(0, s.mate - s.scale) * 0.8 * w, -0.12 * w, 0.2 * w);
       const step = (hill(0.4, 0.75, t) + hill(2.8, 3.1, t)) * 0.05, late = (hill(0.7, 1.05, t) + hill(3.05, 3.35, t)) * 0.05;
       const first = (ramp(0.4, 0.75, t) * (1 - ramp(2.8, 3.1, t))), second = (ramp(0.7, 1.05, t) * (1 - ramp(3.05, 3.35, t)));
       footTo(p, s, -1, s.hip + 0.02 + 0.09 * k * first, ANKLE + step, -0.31 * k * first); footTo(p, s, 1, s.hip + 0.02 - 0.05 * k * second, ANKLE + late, -0.24 * k * second, 0, 0.2);
-      both(q => { arm(p, q, 0.05 + open * 0.75, 0.14 + open * 0.75, 0.22 + open * 0.35, open * 0.6); });
+      both(q => { arm(p, q, 0.05 + open * 0.42, 0.14 + open * 1.24, 0.22 + open * 0.2, open * 0.5); });
       // The right arm goes over the other's shoulder, the left one under the arm and around the back.
       keepArm(p, 1);
       palmTo(p, s, 1, 0.1 * k, (1.2 + pat * 0.012) * size, (-GAP + 0.335 - 0.15 * s.mate - pat * 0.025) * k, -0.75, -0.45, 0.1, 0.1, 0, 1, 0.9, 0.55, 0);

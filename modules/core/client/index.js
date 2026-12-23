@@ -53,7 +53,7 @@ export default {
     props.model('core:portal', doors);
     props.model('core:bench', { build: street.bench, use: seats.sit });
     props.model('core:chair', { build: street.chair, use: seats.sit });
-    props.model('core:telescope', { build: street.telescope, use: telescope.look });
+    props.model('core:telescope', { build: street.telescope, use(prop) { telescope.look(prop); return app.props.use(prop.id); } });
     props.model('core:vending', { build: street.vending, use: drinks.take });
     app.provide('core.seats', { sit: seats.sit });
   },

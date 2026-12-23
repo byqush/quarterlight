@@ -302,6 +302,23 @@ export function createProps(app) {
     return url;
   }
 
+  const pictures = new Map();
+  /** The same picture a moment later: the page never waits for the graphics card. */
+  function picture(type) {
+    if (icons.has(type)) return Promise.resolve(icons.get(type));
+    let promise = pictures.get(type);
+    if (promise) return promise;
+    promise = (async () => {
+      const def = defOf(type), { view, model } = construct(type, dataOf(def, null), null), keep = model && fonts;
+      let url;
+      try { url = await photo(engine, view, ICON, { async: true }); } catch (err) { app._report('kernel', err, `picture of ${type}`); return NO_PICTURE; } finally { engine.dispose(view); }
+      if (keep && models.get(type) === model) icons.set(type, url);
+      return url;
+    })().finally(() => pictures.delete(type));
+    pictures.set(type, promise);
+    return promise;
+  }
+
   // ── the part modules see ──────────────────────────────────────────────
   const props = {
     model(type, h) {
@@ -328,7 +345,7 @@ export function createProps(app) {
     async remove(ids) { await app.net.request('prop.remove', { ids }); },
     use: (id, payload) => app.net.request('prop.use', payload === undefined ? { id } : { id, payload }),
     ghost: setGhost,
-    icon,
+    icon, picture,
     /** Marks props as selected; an empty list or null clears all marks. */
     outline(ids, color) {
       const want = new Set(ids === null || ids === undefined ? [] : [ids].flat());

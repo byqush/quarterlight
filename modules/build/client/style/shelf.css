@@ -1,4 +1,136 @@
 /* The shelf and the form of a thing. Owned by W05.3. Classes start with build-shelf- and build-thing-. */
-.build-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--s2); }
-.build-tile { display: flex; flex-direction: column; min-height: 0; padding: var(--s1); font-size: var(--t-xs); }
-.build-tile img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+
+/* ── the shelf: what one asks stands still on top, the boards below it scroll ────────────────────────────── */
+#panel-build-shelf .panel-body { display: flex; padding: 0; overflow: hidden; }
+.build-shelf { --side: 1.1rem; flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.build-shelf-top { flex: none; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.85rem var(--side) 0.7rem; border-bottom: 1px solid var(--line); }
+.build-shelf-top .tabs { margin: 0; gap: 0 1.4rem; }
+.build-shelf-top .tabs > button { min-height: 2.2rem; gap: 0.45rem; }
+.build-shelf-top .tabs .num { color: var(--ash); font-size: var(--t-sm); font-weight: 500; }
+.build-shelf-top [aria-selected=true] .num { color: var(--bulb); }
+.build-shelf-top .search > input { padding-right: 2.4rem; }
+button.build-shelf-clear { position: absolute; right: 0.25rem; top: 50%; margin: -1rem 0 0; }
+
+.build-shelf-shapes { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+.build-shelf-shapes > button { --face: var(--plate); --face-hi: var(--plate-hi); min-height: 2.45rem; margin: 0; padding: 0; border: 1px solid transparent; box-shadow: none; }
+.build-shelf-shapes > button:active:not(:disabled) { transform: none; box-shadow: none; }
+.build-shelf-shapes > button[aria-pressed=true] { background: var(--bulb-well); border-color: var(--bulb); }
+.build-shelf-shape { width: 1.85rem; height: 2.1rem; stroke: var(--plate); stroke-width: 0.35; stroke-linejoin: round; }
+.build-shelf-shape .is-top { fill: var(--paper); } .build-shelf-shape .is-left { fill: var(--ash); } .build-shelf-shape .is-right { fill: var(--knob); }
+[aria-pressed=true] > .build-shelf-shape { stroke: var(--bulb-well); }
+[aria-pressed=true] > .build-shelf-shape .is-top { fill: var(--bulb-hot); } [aria-pressed=true] > .build-shelf-shape .is-left { fill: var(--bulb); } [aria-pressed=true] > .build-shelf-shape .is-right { fill: var(--bulb-deep); }
+
+.build-shelf-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.build-shelf-chips:empty { display: none; }
+.build-shelf-chips > .chip { min-height: 1.6rem; padding: 0 0.5rem 0.05rem; font: 500 0.95rem/1 var(--font-tight); box-shadow: none; }
+.build-shelf-chips > .chip:active { transform: none; box-shadow: none; }
+
+.build-shelf-list { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--side) 1rem; outline: none; scrollbar-width: thin; scrollbar-color: var(--knob) transparent; }
+.build-shelf-list > section { padding-top: 0.75rem; content-visibility: auto; contain-intrinsic-size: auto 24rem; }
+.build-shelf-list h3 { padding: 0 0 0.45rem; font: 600 var(--t-md)/1.2 var(--font-tight); color: var(--bulb); }
+.build-shelf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.1rem, 1fr)); gap: 0.35rem; }
+
+.build-shelf-tile { position: relative; min-width: 0; }
+button.build-shelf-take {
+  --face: var(--plate); --face-hi: var(--plate-hi); flex-direction: column; justify-content: flex-start; gap: 0; width: 100%; height: 6.5rem; min-height: 0; margin: 0; padding: 0.2rem 0.2rem 0.3rem;
+  border: 1px solid transparent; box-shadow: none; transform: none; touch-action: pan-y;
+}
+button.build-shelf-take:active:not(:disabled) { transform: none; box-shadow: none; background: var(--dusk-hi); }
+.build-shelf-take > img { flex: none; width: 3.9rem; height: 3.9rem; object-fit: contain; opacity: 0; pointer-events: none; }
+.build-shelf-take > img.is-drawn { opacity: 1; }
+.motion .build-shelf-take > img.is-drawn { transition: opacity var(--quick); }
+.build-shelf-tile.is-thing img, .build-shelf-copy.is-thing { filter: brightness(1.45) drop-shadow(0 0 1px var(--paper-dim)); }       /* thin dark things on a dark board */
+.build-shelf-take > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; margin: auto 0; font: 500 0.88rem/1.08 var(--font-tight); color: var(--paper); overflow-wrap: break-word; }
+.build-shelf-tile.is-held > .build-shelf-take { background: var(--bulb-well); border-color: var(--bulb); }
+.build-shelf-in { position: absolute; left: 0.3rem; top: 0.25rem; min-width: 1.15rem; padding: 0.1rem 0.2rem; border-radius: 2px; background: var(--ink); color: var(--paper-dim); font: 700 0.8125rem/1 var(--font-tight); text-align: center; pointer-events: none; }
+.build-shelf-in:empty { display: none; }
+.is-held > .build-shelf-in { background: var(--bulb); color: var(--ink); }
+button.build-shelf-star { position: absolute; right: 0; top: 0; --face: transparent; --face-hi: transparent; width: 1.7rem; height: 1.7rem; min-height: 0; margin: 0; padding: 0; box-shadow: none; color: var(--paper-dim); opacity: 0; }
+button.build-shelf-star:hover { color: var(--bulb-hot); }
+.build-shelf-tile:hover > .build-shelf-star, .build-shelf-tile:focus-within > .build-shelf-star, .is-favourite > .build-shelf-star { opacity: 1; }
+.is-favourite > .build-shelf-star { color: var(--bulb); }
+.is-favourite > .build-shelf-star svg { fill: currentColor; }
+.build-shelf-list .empty { padding: 2.5rem 1rem; }
+
+.build-shelf-foot { flex: none; display: flex; flex-direction: column; justify-content: center; height: 4.3rem; padding: 0.3rem var(--side) 0.4rem; background: var(--well); border-top: 1px solid var(--line); overflow: hidden; }
+.build-shelf-foot > b { font: 600 var(--t-md)/1.25 var(--font-ui); color: var(--bulb); }
+.build-shelf-foot > span { font-size: var(--t-sm); line-height: 1.25; color: var(--paper-dim); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* what is being dragged, and where it would fall */
+.build-shelf-copy { position: absolute; left: 0; top: 0; z-index: var(--z-toast); width: 4rem; height: 4rem; object-fit: contain; pointer-events: none; }
+.build-shelf.is-dragging, .build-shelf.is-dragging * { cursor: grabbing; }
+.build-cabinet .build-slot.is-target, .build-shelf-slots > button.is-target { border-color: var(--teal); background: var(--teal-well); box-shadow: 0 0 0 1px var(--teal); }
+
+/* a window without room for the bar beside the shelf gets the nine slots in the shelf itself */
+.build-shelf-slots { display: none; }
+@media (max-width: 760px) {
+  .build-shelf-slots { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; padding: 0.4rem 0.5rem max(0.4rem, var(--safe-b)); background: var(--ink); border-top: 2px solid var(--ember); }
+  .build-shelf-slots > button { --face: var(--dusk-hi); min-width: 0; height: 2.75rem; min-height: 0; margin: 0; padding: 2px; border: 1px solid var(--line); box-shadow: none; }
+  .build-shelf-slots > button[aria-pressed=true] { background: var(--bulb-well); border-color: var(--bulb); }
+  .build-shelf-slots img { width: 100%; height: 100%; object-fit: contain; }
+  .build-shelf-foot { height: auto; min-height: 3.2rem; }
+}
+@media (max-height: 560px) {
+  .build-shelf-top { gap: 0.35rem; padding-top: 0.45rem; padding-bottom: 0.45rem; }
+  .build-shelf-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .build-shelf-chips > .chip { flex: none; }
+  .build-shelf-foot { display: none; }
+}
+@media (hover: none) { .build-shelf-star { opacity: 0.7; } }
+@media (pointer: coarse) {
+  .build-shelf-top button.build-shelf-clear { margin-top: calc(var(--touch) / -2); }
+  .build-shelf-chips > .chip { min-height: var(--touch); padding: 0 0.8rem; }
+  button.build-shelf-star { width: 2.4rem; height: 2.4rem; min-height: 0; }
+}
+
+/* ── things in the world ─────────────────────────────────────────────────────────────────────────────────── */
+.build-thing-tag { position: absolute; left: 50%; top: calc(50% + 2.1rem); z-index: var(--z-hud); transform: translateX(-50%); padding: 0.3rem 0.7rem 0.35rem; pointer-events: none; white-space: nowrap;
+  background: var(--ink); border-radius: var(--corner); border-bottom: 2px solid var(--paper); color: var(--paper); font: 600 var(--t-md)/1.2 var(--font-ui); font-variant-numeric: tabular-nums; }
+.build-thing-tag.is-no { border-color: var(--rose); color: var(--rose-text); }
+#ui.is-open .build-thing-tag, .hidden-hud .build-thing-tag { visibility: hidden; }
+
+.build-thing-plate { display: flex; align-items: center; gap: 0.7rem; min-width: 13.6rem; padding: 0.4rem 0.9rem 0.45rem 0.5rem; background: var(--ink); color: var(--paper); border-top: 2px solid var(--sky); border-radius: var(--corner); box-shadow: 0 0 0 3px var(--bezel); text-align: left; text-shadow: none; }
+.build-thing-plate[hidden], #ui.is-open .build-thing-plate { display: none; }
+.build-thing-plate img { width: 3.2rem; height: 3.2rem; object-fit: contain; filter: brightness(1.45); }
+.build-thing-plate b { font: 700 var(--t-lg)/1.2 var(--font-tight); }
+.build-thing-plate p { display: flex; align-items: center; gap: 0.35rem; font-size: var(--t-sm); color: var(--paper-dim); }
+.build-thing-plate p .icon { color: var(--sky); }
+.build-thing-plate p .num { min-width: 2.7rem; }
+
+/* ── its form ────────────────────────────────────────────────────────────────────────────────────────────── */
+#panel-build-thing { --edge: var(--sky); }
+.build-thing-form { display: flex; flex-direction: column; gap: var(--s5); }
+.build-thing-form > header { display: flex; align-items: center; gap: var(--s4); }
+.build-thing-form > header img { flex: none; width: 5.2rem; height: 5.2rem; object-fit: contain; border-radius: var(--corner); background: var(--plate); filter: brightness(1.25); }
+.build-thing-form > header div { display: flex; flex-direction: column; min-width: 0; }
+.build-thing-form > header b { font: 600 1.3rem/1.2 var(--font-ui); }
+.build-thing-form > header span { font-size: var(--t-sm); color: var(--paper-dim); }
+.build-thing-form textarea { min-height: 7.5rem; }
+
+.build-thing-colors { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.35rem; }
+button.build-thing-swatch { width: 100%; height: 2.3rem; min-height: 0; margin: 0; padding: 0; background: var(--c); border: 1px solid var(--line-hi); box-shadow: none; }
+button.build-thing-swatch:hover { background: var(--c); border-color: var(--paper); }
+button.build-thing-swatch:active:not(:disabled) { transform: none; box-shadow: none; }
+button.build-thing-swatch[aria-pressed=true] { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--bulb); border-color: transparent; }
+.build-thing-colors > input[type=color] { grid-column: span 2; width: 100%; height: 2.3rem; min-height: 0; }
+
+.build-thing-number { display: flex; align-items: center; gap: 0.8rem; }
+.build-thing-number > input[type=number] { width: 7rem; }
+.build-thing-number.has-slide > input[type=number] { flex: none; width: 5.2rem; }
+.build-thing-world { display: flex; align-items: center; gap: 0.6rem; min-height: 3.1rem; padding: 0.35rem 0.5rem 0.35rem 0.8rem; background: var(--well); border: 1px solid var(--line-hi); border-radius: var(--corner); }
+.build-thing-world > div { flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; }
+.build-thing-world b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.build-thing-world div > span { font-size: var(--t-sm); color: var(--paper-dim); }
+.build-thing-world div > span:empty { display: none; }
+.build-thing-world button { margin-bottom: 0; }
+
+.build-thing-sizes { display: flex; flex-direction: column; gap: 0.4rem; padding-top: var(--s4); border-top: 1px solid var(--line); }
+.build-thing-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 3.6rem; align-items: center; gap: 0.8rem; }
+.build-thing-row output { text-align: right; font-weight: 600; }
+.build-thing-foot { justify-content: space-between; }
+/* fingers */
+@media (pointer: coarse) {
+  .build-shelf-top .tabs > button { min-height: var(--touch); }
+  .build-shelf-shapes > button { min-height: var(--touch); }
+  .build-shelf-chips > .chip { min-width: var(--touch); }
+}

@@ -1,5 +1,5 @@
 // Things that move, and things that move people. Owner: W06.4. Ids, ports and data keys are frozen; sizes, still colliders, lamps and words may change.
-// The colliders here are only the parts that never move (frames, rails). Moving parts go through colliders.mover on both sides.
+// Only launch pad and teleporter have fixed colliders here. The sizes of the others depend on their settings: shared/movers.js knows their boxes.
 import { port, whoField, whoRule } from '../ports.js';
 
 const num = (key, label, min, max) => ({ key, label, type: 'number', min, max });
@@ -12,7 +12,7 @@ const DOOR_PORTS = { ins: [port('toggle', 'Open or close'), port('open', 'Keep o
 export const MOVERS = [
   {
     id: 'logic:door', title: 'Sliding door', category: 'Movers', tags: ['open', 'gate'], size: [2, 3, 0.4], colliders: 'none', use: 'Open or close', ...DOOR,
-    gadget: { icon: 'door-open', blurb: 'Two leaves that slide apart.', ...DOOR_PORTS },
+    gadget: { icon: 'door-open', blurb: 'Two leaves that slide apart. Never closes on anybody.', ...DOOR_PORTS },
   },
   {
     id: 'logic:shutter', title: 'Roller shutter', category: 'Movers', tags: ['open', 'gate', 'garage'], size: [2, 3, 0.4], colliders: 'none', use: 'Open or close', ...DOOR,
@@ -21,21 +21,21 @@ export const MOVERS = [
   {
     id: 'logic:lift', title: 'Lift', category: 'Movers', tags: ['elevator', 'up'], size: [3, 0.3, 3], colliders: 'none',
     data: { rise: 6, speed: 3, auto: true, color: '#ffd27a' }, schema: { rise: 'num:1..64', speed: 'num:0.5..12', auto: 'bool', color: 'color' },
-    fields: [num('rise', 'Height', 1, 64), num('speed', 'Metres per second', 0.5, 12), { key: 'auto', label: 'Goes when somebody steps on', type: 'toggle' }, { key: 'color', label: 'Lights', type: 'color' }],
-    gadget: { icon: 'arrow-up-down', blurb: 'Carries people up and down.', ins: [port('go', 'Go to the other end'), port('up', 'Up while on', 'level')], outs: [port('top', 'At the top'), port('bottom', 'At the bottom')] },
+    fields: [num('rise', 'Height', 1, 64), num('speed', 'Metres per second', 0.5, 12), { key: 'auto', label: 'Goes by itself when people step on or wait', type: 'toggle' }, { key: 'color', label: 'Lights', type: 'color' }],
+    gadget: { icon: 'arrow-up-down', blurb: 'Carries people up and down. Comes when somebody waits for it.', ins: [port('go', 'Go to the other end'), port('up', 'Up while on', 'level')], outs: [port('top', 'At the top'), port('bottom', 'At the bottom')] },
   },
   {
     id: 'logic:platform', title: 'Moving platform', category: 'Movers', tags: ['parkour', 'path'], size: [2, 0.4, 2], colliders: 'none',
     data: { dx: 6, dy: 0, dz: 0, w: 2, d: 2, seconds: 3, wait: 0.6, shift: 0, color: '#ff7a3d' },
     schema: { dx: 'num:-48..48', dy: 'num:-48..48', dz: 'num:-48..48', w: 'num:0.5..8', d: 'num:0.5..8', seconds: 'num:0.5..60', wait: 'num:0..20', shift: 'num:0..1', color: 'color' },
     fields: [
-      num('dx', 'Goes sideways', -48, 48), num('dy', 'Goes up', -48, 48), num('dz', 'Goes forwards', -48, 48), num('seconds', 'Seconds one way', 0.5, 60), num('wait', 'Rests, seconds', 0, 20),
+      num('dx', 'Goes sideways, metres', -48, 48), num('dy', 'Goes up, metres', -48, 48), num('dz', 'Goes back, metres (minus: forwards)', -48, 48), num('seconds', 'Seconds one way', 0.5, 60), num('wait', 'Rests, seconds', 0, 20),
       num('shift', 'Starts at (0 to 1 of the round)', 0, 1), num('w', 'Width', 0.5, 8), num('d', 'Depth', 0.5, 8), { key: 'color', label: 'Lights', type: 'color' },
     ],
     gadget: { icon: 'move', blurb: 'Goes there and back. Always moving unless a wire tells it when.', ins: [port('run', 'Run', 'level')], outs: [] },
   },
   {
-    id: 'logic:spinner', title: 'Sweeper', category: 'Movers', tags: ['rotate', 'parkour', 'arm', 'turntable'], size: [1, 1.2, 1], colliders: [{ c: [0, 0.6, 0], h: [0.3, 0.6, 0.3] }],
+    id: 'logic:spinner', title: 'Sweeper', category: 'Movers', tags: ['rotate', 'parkour', 'arm', 'turntable'], size: [1, 1.3, 1], colliders: 'none',
     data: { kind: 'arm', length: 4, seconds: 4, back: false, color: '#ff4f7b' }, schema: { kind: ['arm', 'disc'], length: 'num:1..10', seconds: 'num:0.8..120', back: 'bool', color: 'color' },
     fields: [
       { key: 'kind', label: 'Shape', type: 'choice', options: [{ value: 'arm', label: 'Sweeping arm' }, { value: 'disc', label: 'Turning floor' }] },

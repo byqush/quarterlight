@@ -1,1 +1,56 @@
 /* Selection, stamp and mirrors. Owned by W05.2. Classes start with build-sel-. */
+
+/* the sign with the size: it stands in front of bright skies and dark floors, so it brings its own ground */
+.build-sel-label {
+  --edge: var(--sky); position: absolute; left: 0; top: 0; z-index: var(--z-hud); display: flex; flex-direction: column; align-items: center; pointer-events: none;
+  padding: 0.18rem 0.7rem 0.26rem; background: var(--ink); color: var(--paper); border-top: 2px solid var(--edge); border-radius: var(--corner); box-shadow: 0 0 0 1px var(--bezel); white-space: nowrap; will-change: transform;
+}
+.build-sel-label.is-aside { --shift: calc(-100% - 1.6rem); }
+.build-sel-label > b { font: 700 var(--t-lg)/1.2 var(--font-tight); font-variant-numeric: tabular-nums; }
+.build-sel-label > span { font: 500 var(--t-xs)/1.2 var(--font-ui); color: var(--paper-dim); }
+.build-sel-label[data-tone=teal] { --edge: var(--teal); }
+.build-sel-label[data-tone=rose] { --edge: var(--rose); }
+.build-sel-label[data-tone=rose] > span { color: var(--rose-text); }
+.build-sel-label[data-tone=paper] { --edge: var(--paper); }
+.build-sel-label.is-away, #ui.is-open .build-sel-label { visibility: hidden; }
+
+/* the plate */
+.build-sel { width: 13.6rem; background: var(--ink); color: var(--paper); border-top: 2px solid var(--sky); border-radius: var(--corner); box-shadow: 0 0 0 3px var(--bezel); text-align: left; }
+.build-sel.is-open { border-color: var(--bulb); }
+.build-sel > header { display: flex; flex-direction: column; padding: 0.45rem 0.8rem 0.4rem; border-bottom: 1px solid var(--line); }
+.build-sel > header > b { font: 700 var(--t-xl)/1.15 var(--font-tight); font-variant-numeric: tabular-nums; }
+.build-sel > header > span { min-height: 1.3em; font-size: var(--t-sm); line-height: 1.3; color: var(--paper-dim); }
+.build-sel-list { display: flex; flex-direction: column; padding: 0.25rem 0; }
+button.build-sel-do {
+  --face: transparent; --face-hi: var(--plate-hi); justify-content: flex-start; gap: 0.6rem; min-height: 1.95rem; margin: 0; padding: 0 0.6rem 0 0.8rem;
+  border-radius: 0; box-shadow: none; transform: none; font-size: var(--t-sm); font-weight: 500;
+}
+button.build-sel-do:active:not(:disabled) { transform: none; box-shadow: none; }
+.build-sel-do > .icon { width: 1.05rem; height: 1.05rem; color: var(--sky); }
+.build-sel.is-open .build-sel-do > .icon { color: var(--bulb); }
+.build-sel-word { flex: 1 1 auto; text-align: left; }
+.build-sel-do > i { font-style: normal; color: var(--paper-dim); }
+.build-sel-do > kbd { min-width: 1.6em; font-size: 0.72rem; background: transparent; color: var(--paper-dim); box-shadow: inset 0 0 0 1px var(--line-hi); }
+.build-sel.is-open .build-sel-do > kbd { background: var(--paper); color: var(--ink); box-shadow: 0 2px 0 var(--paper-low); }
+.build-sel-do > kbd.is-later { visibility: hidden; }
+.build-sel-swap { display: inline-flex; align-items: center; gap: 0.1rem; }
+.build-sel-swap img { width: 1.5rem; height: 1.5rem; object-fit: contain; }
+.build-sel-swap .icon { width: 0.8rem; height: 0.8rem; color: var(--ash); }
+.build-sel-foot { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.8rem 0.5rem; border-top: 1px solid var(--line); font-size: var(--t-xs); color: var(--paper-dim); }
+
+/* the reminder that mirrors stand */
+.build-sel-sign { display: flex; align-items: center; gap: 0.7rem; width: 13.6rem; padding: 0.45rem 0.8rem 0.5rem; background: var(--ink); color: var(--paper); border-top: 2px solid var(--paper); border-radius: var(--corner); box-shadow: 0 0 0 3px var(--bezel); text-align: left; }
+.build-sel-sign > div { display: flex; flex-direction: column; min-width: 0; }
+.build-sel-sign b { font: 700 var(--t-md)/1.2 var(--font-tight); }
+.build-sel-sign div > span { font-size: var(--t-xs); line-height: 1.3; color: var(--paper-dim); }
+
+/* fingers have no keys, and a phone has no room for words */
+@media (pointer: coarse) {
+  .build-sel-do > kbd, .build-sel-foot { display: none; }
+}
+@media (max-width: 760px), (max-height: 560px) {
+  .build-sel, .build-sel-sign { width: auto; }
+  .build-sel-list { display: grid; grid-template-columns: 1fr 1fr; padding: 0; }
+  .build-sel-word, .build-sel-swap, .build-sel-do > i, .build-sel-foot, .build-sel-sign > div { display: none; }
+  button.build-sel-do { justify-content: center; padding: 0; min-width: var(--touch); min-height: var(--touch); }
+}

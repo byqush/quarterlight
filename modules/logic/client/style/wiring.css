@@ -1,1 +1,89 @@
 /* The wiring tool, the inspector and the shelf. */
+
+/* ── under the crosshair, and the bar at the bottom ── */
+.logic-aim {
+  position: fixed; left: 50%; top: calc(50% + 1.9rem); transform: translateX(-50%); display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.1rem 0.5rem; width: max-content; max-width: min(26rem, 80vw);
+  padding: 0.45rem 0.85rem 0.5rem 0.7rem; background: var(--ink); border-left: 3px solid var(--kind, var(--paper-dim)); border-radius: var(--corner); box-shadow: var(--lift); text-align: left; text-shadow: none;
+}
+.logic-aim[hidden] { display: none; }
+.logic-aim > .icon { color: var(--kind, var(--bulb)); }
+.logic-aim > strong { justify-self: start; font: 600 var(--t-md)/1.2 var(--font-ui); }
+.logic-aim > span:last-child { grid-column: 1 / -1; color: var(--paper-dim); font-size: var(--t-sm); line-height: 1.3; }
+.logic-aim.is-wrong { --kind: var(--rose); }
+
+.logic-wiring { display: flex; flex-direction: column; align-items: center; gap: var(--s3); text-shadow: none; }
+.logic-wiring[hidden] { display: none; }
+.logic-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.2rem 0.35rem; padding: 0.4rem 0.6rem 0.4rem 0.9rem; background: var(--ink); border-left: 3px solid var(--teal); border-radius: var(--corner); box-shadow: var(--lift); }
+.logic-bar-name { display: inline-flex; align-items: center; gap: 0.5rem; margin-right: 0.7rem; }
+.logic-bar-name > .icon { color: var(--teal); }
+.logic-bar-name > strong { font: 600 var(--t-lg)/1.2 var(--font-ui); }
+.logic-bar-name > span:last-child { color: var(--paper-dim); font-size: var(--t-sm); white-space: nowrap; }
+button.logic-hint { --face: transparent; --face-hi: var(--plate-hi); min-height: 2.1rem; margin: 0; padding: 0.15rem 0.55rem; gap: 0.45rem; box-shadow: none; color: var(--paper); font-weight: 500; white-space: nowrap; }
+button.logic-hint:active:not(:disabled) { box-shadow: none; }
+
+.logic-plug { display: inline-block; flex: none; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--kind); box-shadow: 0 0 0.5rem color-mix(in srgb, var(--kind) 55%, transparent); }
+.logic-level > header > .logic-plug, .logic-level > .logic-plug { border-radius: 2px; }                    /* a shape for each kind, not only a colour */
+.logic-number > header > .logic-plug, .logic-number > .logic-plug { border-radius: 2px; transform: rotate(45deg) scale(0.88); }
+
+.logic-choice { display: flex; flex-direction: column; gap: 2px; min-width: 19rem; padding: 0.6rem; background: var(--ink); border-left: 3px solid var(--bulb); border-radius: var(--corner); box-shadow: var(--lift); text-align: left; }
+.logic-choice > p { padding: 0 0.4rem 0.3rem; color: var(--paper-dim); font-size: var(--t-sm); }
+button.logic-way { --face: transparent; --face-hi: var(--plate-hi); justify-content: flex-start; gap: 0.6rem; min-height: 2.1rem; margin: 0; padding: 0.2rem 0.5rem; box-shadow: none; font-weight: 500; text-align: left; }
+button.logic-way[aria-pressed=true] { background: var(--plate-hi); box-shadow: inset 0 0 0 1px var(--bulb); font-weight: 600; }
+
+/* ── settings of one machine ── */
+.logic-head { display: flex; align-items: center; gap: var(--s4); padding-bottom: var(--s4); }
+.logic-head > img { flex: none; width: 4.5rem; height: 4.5rem; background: var(--well); border-radius: var(--corner); }
+.logic-head h3 { margin-bottom: 0.2rem; overflow-wrap: anywhere; }
+.logic-head .sub { font-size: var(--t-sm); line-height: 1.35; }
+.logic-fields { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s4) 0 var(--s5); border-top: 1px solid var(--line); }
+.logic-ports { display: flex; flex-direction: column; gap: var(--s2); }
+.logic-ports > h4 { padding: var(--s3) 0 0.2rem; border-top: 1px solid var(--line); }
+.logic-port { padding: 0.55rem 0.7rem 0.6rem; background: var(--plate); border-left: 3px solid var(--kind); border-radius: var(--corner); }
+.logic-port > header { display: flex; align-items: center; gap: 0.5rem; }
+.logic-port > header > strong { flex: 1 1 0; min-width: 0; line-height: 1.2; }
+.logic-port > header > button { margin-bottom: 0; }
+.logic-port > p { padding-top: 0.25rem; font-size: var(--t-sm); color: var(--paper-dim); }
+.logic-wire { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.15rem 0.4rem; margin-top: 0.45rem; padding-top: 0.45rem; border-top: 1px solid var(--line); }
+.logic-wire-name { grid-column: 1 / -1; font-weight: 500; line-height: 1.25; }
+.logic-wire > select { min-height: 2.1rem; padding-top: 0.25rem; padding-bottom: 0.25rem; }
+.logic-wire > select:disabled { opacity: 1; padding-left: 0; border-color: transparent; background: none; color: var(--paper-dim); }
+.logic-wire > button { margin: 0; }
+
+/* ── the shelf ── */
+.panel-body.logic-shelf-body { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.logic-shelf-top { display: flex; align-items: center; gap: var(--s3); flex: none; }
+.logic-shelf-top > .search { flex: 1 1 0; min-width: 0; }
+.logic-shelf-top > .logic-undo { flex: none; margin: 0; }
+.logic-shelf-body > .tabs { flex: none; margin: var(--s3) 0 0; }
+.logic-shelf { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; margin: 0 calc(-1 * var(--pad)); padding: var(--s4) var(--pad) var(--pad); }
+.logic-shelf > section + section { margin-top: var(--s5); }
+.logic-shelf h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.7rem; margin-bottom: var(--s3); }
+.logic-shelf h3 > span { color: var(--paper-dim); font: 400 var(--t-sm)/1.2 var(--font-ui); }
+
+.logic-kits { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s3); }
+button.card.logic-kit { gap: 0.4rem; padding: 0 0.8rem 0.75rem; font-weight: 400; line-height: 1.35; }
+.logic-kit-picture { display: block; margin: 0 -0.8rem 0.2rem; background: var(--well); border-bottom: 2px solid var(--bezel); border-radius: var(--corner) var(--corner) 0 0; }
+.logic-kit-picture > canvas { width: 100%; aspect-ratio: 22 / 13; }
+.logic-kit:hover .logic-kit-picture, .logic-kit:focus-visible .logic-kit-picture { background: var(--dusk); }
+.logic-kit-title { font: 400 1.02rem/1.15 var(--font-sign); color: var(--bulb); }
+.logic-kit .card-meta { flex: 1 1 auto; }
+.logic-kit-facts { display: flex; flex-wrap: wrap; gap: 0.1rem 0.8rem; color: var(--paper); font-size: var(--t-sm); }
+.logic-kit-facts > span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.logic-kit-facts .icon { color: var(--ash); }
+
+.logic-machines { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.5rem; }
+button.logic-machine { --face: var(--plate); --face-hi: var(--plate-hi); --lip: var(--lip-plate); justify-content: flex-start; align-items: center; gap: 0.75rem; min-width: 0; padding: 0.4rem 0.7rem 0.4rem 0.4rem; text-align: left; }
+.logic-machine-picture { flex: none; width: 3.5rem; height: 3.5rem; background: var(--well); border-radius: var(--corner); }
+.logic-machine-picture > img { display: block; width: 100%; height: 100%; }
+.logic-machine-picture > img:not([src]) { visibility: hidden; }
+.logic-machine-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.logic-machine-text > span { color: var(--paper-dim); font-size: var(--t-sm); font-weight: 400; line-height: 1.3; }
+
+@media (max-width: 1100px) { .logic-bar { flex-wrap: nowrap; } .logic-bar-name { margin-right: 0.3rem; } .logic-bar-name > span:last-child { display: none; } }
+@media (max-width: 860px) { .logic-kits { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); } }
+@media (max-width: 760px) {
+  .logic-machines { grid-template-columns: minmax(0, 1fr); }
+  .logic-bar { flex-wrap: wrap; }
+  .logic-bar-name { display: none; }
+  .logic-choice { min-width: 0; max-width: 92vw; }
+}

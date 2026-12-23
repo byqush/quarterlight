@@ -106,7 +106,8 @@ export function createNet(kernel) {
     if (!line.allowed(t, h.rate)) { line.refuse(t, r, 'A little slower, please.'); return; }
     if (!roleAtLeast(line.user.role, h.role)) { line.refuse(t, r, h.role === 'user' ? 'Add a password to your name first, then this is open to you.' : 'You are not allowed to do that.'); return; }
     if (h.room && !line.player) { line.refuse(t, r, 'You have to be in a world for that.'); return; }
-    const input = check(h.schema, d);
+    let input;
+    try { input = check(h.schema, d); } catch (err) { kernel.modules._fail(h.owner, err, `schema of "${t}"`); line.refuse(t, r, NEUTRAL); return; }      // whatever a stranger sends, the server goes on
     if (!input.ok) { line.refuse(t, r, `${input.error[0].toUpperCase()}${input.error.slice(1)}.`); return; }
 
     const failed = err => {
@@ -264,6 +265,12 @@ export function createNet(kernel) {
       if (!socket) return fn();
       socket.cork();
       try { return fn(); } finally { socket.uncork(); }
+    },
+    /** The same for several people at once. */
+    _bundleAll(players, fn) {
+      const sockets = [];
+      for (const p of players) { const socket = lines.get(p.id)?.ws._socket; if (socket) { socket.cork(); sockets.push(socket); } }
+      try { fn(); } finally { for (const socket of sockets) socket.uncork(); }
     },
     _encode: encode,
     _sendText: (userId, bytes) => lines.get(userId)?.write(bytes) ?? false,

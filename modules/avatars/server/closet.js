@@ -85,7 +85,10 @@ export function createCloset(k) {
   k.bus.on('item:equip', ({ userId }) => sync(userId));
   k.bus.on('room:join', ({ player }) => { welcome(player.id); sync(player.id); });
   k.bus.on('user:update', ({ user, patch }) => {
-    if (patch.avatar?.kind && k.store.claim(`user:${user.id}`, 'chosen', true)) k.bus.emit('avatars:chosen', { userId: user.id });
+    if (patch.avatar?.kind && k.store.claim(`user:${user.id}`, 'chosen', true)) {
+      k.bus.emit('avatars:chosen', { userId: user.id });
+      k.rooms.ofUser(user.id)?.send('avatars.fresh', { user: user.id });      // everybody there sees the new body being put together
+    }
   });
 
   return { worn, dress, sync, owned, defOf, compose };

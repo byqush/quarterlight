@@ -100,6 +100,8 @@ export function createWorldStore({ db, log }) {
         if (performance.now() - since > 5) { await breathe(); since = performance.now(); }
       }
     },
+    /** The chunks as they are stored: data is run-length pairs (shared/protocol.js), deflated. */
+    chunks: id => db.all('SELECT cx, cy, cz, data FROM world_chunks WHERE world_id = ?', id).map(c => ({ ...c })),
     /** chunks: [{ cx, cy, cz, cells }], cells null or empty deletes the chunk. */
     saveChunks(id, chunks) {
       const packed = chunks.map(({ cx, cy, cz, cells }) => ({ cx, cy, cz, data: cells?.some(c => c !== 0) ? packCells(cells) : null }));

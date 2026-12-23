@@ -9,6 +9,7 @@ const INK = '#0d1020';
 const REQUEST_LIMIT = 45000;       // a world that nobody visited yet may have to be generated first
 const GROUND_LIMIT = 15000;        // after this long we land anyway: a slow computer beats a locked door
 const PROPS_LIMIT = 4000;
+const SHADERS_LIMIT = 5000;          // ms a slow graphics driver may take before we go in anyway
 const LEAVE_LIMIT = 5000;
 const NEAR = 40;                   // metres around the arrival point that must be drawn
 const VISITED = 'ql.visited';
@@ -69,6 +70,7 @@ export function createTravel(app) {
     return leaving;
   }
   function uncover(info) {
+    app.engine._curtain(false);
     leaving = null;
     travel.busy = false;
     app.player.hold('travel', false);
@@ -152,13 +154,17 @@ export function createTravel(app) {
     if (run !== runs) return;
     const again = room?.key === d.room;                         // the same place after a lost connection
     unload();
+    app.engine._curtain(true);
     load(d, opts);
     net._hold(HOLD.MODULES);
     const slow = setTimeout(() => { if (run === runs) app.ui.busy(true, `Opening ${d.world.name}`); }, 900);
     const { x, y, z } = d.you, t0 = performance.now();
+    const shaders = () => app.engine._warm().catch(err => app._report('kernel', err, 'shaders')), early = setInterval(shaders, 250);       // the driver can begin while the rest is still on its way
     let solid = await within(ready.promise, GROUND_LIMIT);
     if (run === runs && solid) solid = await within(app.voxels._settled(x, y, z, NEAR), Math.max(1000, GROUND_LIMIT - (performance.now() - t0)));
     if (run === runs) await within(app.props._settled(x, y, z, NEAR), PROPS_LIMIT);
+    if (run === runs) await within(shaders(), SHADERS_LIMIT);
+    clearInterval(early);
     clearTimeout(slow);
     if (run !== runs) return;
     if (!solid) app.log.warn('The ground was not finished in time, arriving anyway.');

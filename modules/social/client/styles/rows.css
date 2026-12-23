@@ -7,17 +7,17 @@
 
 /* a banner hangs from an iron arm with brass clips, here as in the world */
 .social-row-hang { position: relative; flex: none; padding-top: 0.95rem; }
-.social-row-hang::before { content: ''; position: absolute; top: 0.2rem; left: -0.5rem; right: -0.5rem; height: 0.35rem; border-radius: 0.2rem; background: linear-gradient(#6f6a7d, #35313f); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
-.social-row-hang::after { content: ''; position: absolute; top: 0.05rem; left: 8%; right: 8%; height: 1.1rem; background: repeating-linear-gradient(90deg, #c79a4e 0 0.3rem, transparent 0.3rem calc((100% - 0.3rem) / 3)); }
+.social-row-hang::before { content: ''; position: absolute; top: 0.2rem; left: -0.5rem; right: -0.5rem; height: 0.35rem; border-radius: 0.2rem; background: linear-gradient(var(--social-iron-hi), var(--social-iron)); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
+.social-row-hang::after { content: ''; position: absolute; top: 0.05rem; left: 8%; right: 8%; height: 1.1rem; background: repeating-linear-gradient(90deg, var(--social-brass) 0 0.3rem, transparent 0.3rem calc((100% - 0.3rem) / 3)); }
 .social-row-hang > canvas { width: 100%; height: auto; box-shadow: 0 0.8rem 1.4rem rgba(0, 0, 0, 0.55); }
 
 /* ── without a Row ───────────────────────────────────────────────────────────────────────────────────────── */
 .social-row-pitch { display: flex; flex-direction: column; align-items: center; gap: var(--s4); max-width: 40rem; margin: 0 auto; padding: var(--s2) 0 var(--s5); text-align: center; }
 .social-row-line { position: relative; display: flex; align-items: flex-start; justify-content: center; gap: 1.5rem; width: 100%; padding-top: 1rem; margin-bottom: var(--s3); }
-.social-row-line::before { content: ''; position: absolute; top: 0.2rem; left: 6%; right: 6%; height: 0.35rem; border-radius: 0.2rem; background: linear-gradient(#6f6a7d, #35313f); }
+.social-row-line::before { content: ''; position: absolute; top: 0.2rem; left: 6%; right: 6%; height: 0.35rem; border-radius: 0.2rem; background: linear-gradient(var(--social-iron-hi), var(--social-iron)); }
 .social-row-line > span { position: relative; width: 8.4rem; }
 .social-row-line > span:nth-child(2) { width: 9.8rem; }
-.social-row-line > span::before { content: ''; position: absolute; top: -0.95rem; left: 12%; right: 12%; height: 1.1rem; background: repeating-linear-gradient(90deg, #c79a4e 0 0.3rem, transparent 0.3rem calc((100% - 0.3rem) / 2)); }
+.social-row-line > span::before { content: ''; position: absolute; top: -0.95rem; left: 12%; right: 12%; height: 1.1rem; background: repeating-linear-gradient(90deg, var(--social-brass) 0 0.3rem, transparent 0.3rem calc((100% - 0.3rem) / 2)); }
 .social-row-line canvas { width: 100%; height: auto; box-shadow: 0 0.8rem 1.4rem rgba(0, 0, 0, 0.55); }
 .social-page .social-row-pitch h3 { padding: 0; font-size: var(--t-xl); }
 .social-row-pitch > p { max-width: 36rem; font-size: var(--t-lg); line-height: 1.45; text-wrap: pretty; }

@@ -1,0 +1,250 @@
+// Games that begin and end for everybody at once. "round": the most points win. "together": all win or nobody does.
+// Phases: idle, lobby (t0 is the moment of GO, everybody counts down to it), on, over (the result is read), and idle again.
+// States of a player: ready, run, home (together: has reached the finish), out (no lives left, looks on).
+import { TEAMS } from '../../shared/ports.js';
+import { Game, RESULT_MS } from './game.js';
+import { again, spent } from './sparks.js';
+
+const COUNT_MS = 3200;                   // the shortest way from "everybody is ready" to GO
+const LONGEST = 3600000;
+const CROWD = 30;                        // metres around the cabinet: who stands there plays when a clock or a machine starts the game
+
+const sideOf = P => P.team ?? P.id;
+
+export class Round extends Game {
+  constructor(hall, g) {
+    super(hall, g);
+    this.next = new Set();               // came too late, play in the next round
+    this.total = { a: 0, b: 0, all: 0 };
+    this.versus = false;                 // did it begin with somebody to play against?
+    this.wins = null;                    // { ids, team, tie, why } while the result is shown
+  }
+  /** The points of both teams, for screens. They stay on the wall until the next round begins. */
+  tally() { this.g.out('ember', this.total.a); this.g.out('teal', this.total.b); }
+  get teams() { return this.kind === 'round' && (this.data.teams || this.hall.partsOf(this, 'logic:team-pad').length > 0); }
+
+  // ── the lobby ───────────────────────────────────────────────────────────
+  join(player, team = null) {
+    const P = this.players.get(player.id);
+    if (!P && this.late) { this.enter(player, 'run').t0 = this.t0; this.say(player, 'go', { at: this.t0 }); return {}; }
+    if (this.phase === 'on' || this.phase === 'over') {
+      if (P && this.phase === 'on' && P.state !== 'out') return {};
+      this.next.add(player.id);
+      if (!P) { this.hall.gameOf(player)?.leave(player, 'other'); this.watch.add(player.id); }
+      this.say(player, 'wait');
+      this.dirty = true;
+      return {};
+    }
+    if (this.phase === 'idle') this.open();
+    if (P) { if (!team) this.ready(P); return {}; }
+    const fresh = this.enter(player, 'ready');
+    if (this.teams) this.side(player, fresh, team ?? this.lighter());
+    return {};
+  }
+  /** One more pair of hands is always welcome where all win together; in a round it would not be fair. */
+  get late() { return this.kind === 'together' && this.phase === 'on'; }
+  open() {
+    this.phase = 'lobby';
+    this.t0 = Math.round(this.now + Math.max(COUNT_MS, this.data.lobby * 1000));
+    this.wins = null;
+    this.dirty = true;
+  }
+  /** E once more: nobody has to wait when everybody is ready. */
+  ready(P) {
+    P.set = true;
+    for (const other of this.players.values()) if (!other.set) { this.dirty = true; return; }
+    this.t0 = Math.min(this.t0, Math.round(this.now + COUNT_MS));
+    this.dirty = true;
+  }
+  start(player) { if (!this.hall.gameOf(player) && (this.phase === 'idle' || this.phase === 'lobby' || this.late) && !this.watch.has(player.id)) this.join(player); }
+
+  size(team) { let n = 0; for (const P of this.players.values()) if (P.team === team) n++; return n; }
+  /** The team that needs somebody. */
+  lighter() { const a = this.size('a'), b = this.size('b'); return a <= b ? 'a' : 'b'; }
+  side(player, P, team) {
+    if (P.team === team) return;
+    P.team = team;
+    this.belong(player, P);
+    this.say(player, 'team', { team });
+    this.dirty = true;
+  }
+  /** Somebody steps on a team pad. True when they are in that team now. */
+  pad(player, team) {
+    if (!this.teams) return false;
+    const P = this.players.get(player.id);
+    if (P && this.phase === 'lobby') { this.side(player, P, team); return true; }
+    if (P && this.phase === 'on') { if (P.team !== team) this.miss(player, P, 'team'); return P.team === team; }
+    if (P || this.watch.has(player.id)) return false;
+    this.join(player, team);
+    return this.players.has(player.id);
+  }
+  /** Two people in one team are not a match: the last who came change over until the sides differ by one at most. */
+  balance() {
+    const list = [...this.players.values()].reverse();
+    for (;;) {
+      const a = this.size('a'), b = this.size('b');
+      if (Math.abs(a - b) < 2) return;
+      const from = a > b ? 'a' : 'b', P = list.find(x => x.team === from);
+      this.side(this.live(P), P, from === 'a' ? 'b' : 'a');
+    }
+  }
+
+  // ── it runs ─────────────────────────────────────────────────────────────
+  go() {
+    for (const P of [...this.players.values()]) if (!this.live(P)) this.players.delete(P.id);
+    if (!this.players.size) { this.rest(); return; }
+    if (this.teams) this.balance();
+    this.phase = 'on';
+    this.endsAt = this.data.seconds > 0 ? this.t0 + this.data.seconds * 1000 : 0;
+    this.total = { a: 0, b: 0, all: 0 };
+    this.versus = this.kind === 'round' && this.players.size > 1;
+    for (const P of this.players.values()) Object.assign(P, { state: 'run', t0: this.t0, points: 0, lives: this.data.lives, set: false });
+    this.reset();
+    this.dirty = true;
+    this.sayAll('go', { at: this.t0 });
+    this.tally();
+    this.g.out('started', 1, this.live(this.players.values().next().value));
+    this.g.out('running', true);
+  }
+  /** Sparks lie there again. */
+  reset() { for (const g of this.hall.partsOf(this, 'logic:pickup')) again(g); }
+
+  turn(now) {
+    if (this.phase === 'lobby') { if (!this.players.size) this.rest(); else if (now >= this.t0) this.go(); return; }
+    if (this.phase === 'over') { if (now >= this.endsAt) this.rest(); return; }
+    if (this.phase !== 'on') return;
+    const end = this.data.seconds > 0 ? this.t0 + this.data.seconds * 1000 : 0;
+    if (end !== this.endsAt) { this.endsAt = end; this.dirty = true; }               // the wright changed the limit in the middle
+    if (now >= (end || this.t0 + LONGEST)) this.judge('time');
+  }
+
+  point(player, n, from = null) {
+    const P = player && this.players.get(player.id), shared = this.kind === 'together';
+    if (this.phase !== 'on' || (P ? P.state !== 'run' && P.state !== 'home' : !shared) || (P && this.cheats(player))) return false;
+    if (P) P.points += n;
+    this.total.all += n;
+    if (P?.team) { this.total[P.team] += n; this.tally(); }
+    this.dirty = true;
+    if (P) this.say(player, 'point', { n, total: P.points, ...(P.team && { team: this.total[P.team] }), ...(shared && { all: this.total.all }), ...(from && { from }) });
+    const reached = shared ? this.total.all : P.team ? this.total[P.team] : P.points;
+    if (this.data.goal > 0 && reached >= this.data.goal) this.judge('goal', P);
+    return true;
+  }
+  /** A spark was taken: with nothing left to find there is nothing left to do. */
+  emptied() {
+    if (this.phase !== 'on' || this.data.goal > 0) return;
+    const sparks = this.hall.partsOf(this, 'logic:pickup').filter(g => g.data.points > 0 && !g.data.back);
+    if (sparks.length && sparks.every(g => spent(g, this))) this.judge('all');
+  }
+  finish(player, time) {
+    const P = this.players.get(player.id);
+    if (this.phase !== 'on' || P?.state !== 'run' || this.cheats(player)) return false;
+    if (this.missing(P)) { this.miss(player, P, 'gates'); return false; }
+    if (this.kind === 'round') { this.judge('finish', P, time); return true; }
+    P.state = 'home';
+    P.ms = Math.max(1, Math.round(time - this.t0));
+    this.dirty = true;
+    this.sayAll('home', { name: P.name, left: this.running() });
+    if (!this.running()) this.judge('finish', null, time);
+    return true;
+  }
+  running() { let n = 0; for (const P of this.players.values()) if (P.state === 'run') n++; return n; }
+
+  out(player, P) {
+    P.state = 'out';
+    this.dirty = true;
+    this.say(player, 'out');
+    if (!this.running()) { this.judge(this.kind === 'together' && [...this.players.values()].some(x => x.state === 'home') ? 'finish' : 'lives'); return; }
+    if (this.kind !== 'round' || !this.versus) return;
+    const sides = new Set();
+    for (const x of this.players.values()) if (x.state === 'run') sides.add(sideOf(x));
+    if (sides.size === 1) this.judge('last', [...this.players.values()].find(x => x.state === 'run'));
+  }
+  departed(P) {
+    this.next.delete(P.id);
+    if (this.shut || this.phase === 'over') return;
+    if (!this.players.size) { const was = this.phase === 'on'; this.rest(); if (was) this.g.out('ended'); return; }
+    if (this.phase !== 'on') return;
+    if (this.kind === 'together') { if (!this.running()) this.judge([...this.players.values()].some(x => x.state === 'home') ? 'finish' : 'lives'); return; }
+    const sides = new Set([...this.players.values()].filter(x => x.state === 'run').map(sideOf));
+    if (this.versus && sides.size === 1) this.judge('alone', [...this.players.values()].find(x => x.state === 'run'));
+    else if (!sides.size) this.judge('lives');
+  }
+
+  // ── who has won ─────────────────────────────────────────────────────────
+  /** why: goal, finish, win (a wire), all (every spark is found), last (nobody else has lives), alone (the others left), time, stop, lives. by: who decided it. */
+  judge(why, by = null, at = this.now) {
+    if (this.phase !== 'on') return;
+    const all = [...this.players.values()], ms = Math.max(1, Math.round(Math.min(at, this.endsAt || Infinity) - this.t0));
+    const points = P => (P.team ? this.total[P.team] : P.points);
+    let winners = [], tie = false;
+    if (this.kind === 'together') winners = ['goal', 'finish', 'win', 'all'].includes(why) ? all.filter(P => why !== 'finish' || P.state === 'home') : [];
+    else if (by) winners = all.filter(P => sideOf(P) === sideOf(by));
+    else if (why !== 'lives' && (this.versus || why === 'all')) {
+      const top = Math.max(...all.map(points));
+      winners = top > 0 ? all.filter(P => points(P) === top) : [];
+      tie = new Set(winners.map(sideOf)).size > 1;
+    }
+    this.phase = 'over';
+    this.endsAt = Math.round(this.now + RESULT_MS);
+    this.wins = { ids: winners.map(P => P.id), team: !tie && winners[0]?.team ? winners[0].team : null, tie, why };
+    this.dirty = true;
+    this.results(all, winners, { why, ms, tie, points });
+    for (const P of winners) this.won(P);
+    this.g.out('running', false);
+    this.g.out('ended', 1, by && this.live(by));
+  }
+  results(all, winners, { why, ms, tie, points }) {
+    const scores = new Map();
+    for (const P of all) {
+      if (this.unit === 'points') { if (P.points > 0) scores.set(P.id, this.score(P, P.points)); } else if (winners.includes(P)) scores.set(P.id, this.score(P, ms));
+    }
+    const order = [...all].sort((a, b) => points(b) - points(a)), rows = this.hall.best.top(this.board);
+    const table = order.slice(0, 6).map(P => ({ id: P.id, name: P.name, points: P.points, ...(P.team && { team: P.team }) }));
+    const common = { title: this.data.title, mode: this.kind, why, ms, tie, unit: this.unit, alone: this.kind === 'round' && !this.versus, table, rows, ...(this.teams && { teams: { a: this.total.a, b: this.total.b } }), ...(this.kind === 'together' && { all: this.total.all }) };
+    const names = winners.map(P => P.name).slice(0, 3), team = this.teams && winners.length && !tie ? TEAMS[winners[0].team].name : null;
+    for (const P of all) {
+      const player = this.live(P);
+      if (player) this.say(player, 'result', { ...common, won: winners.includes(P), names, winner: team, points: P.points, place: 1 + all.filter(x => points(x) > points(P)).length, ...(P.team && { team: P.team }), ...scores.get(P.id) });
+    }
+    for (const id of this.watch) { const player = this.room.players.get(id); if (player) this.say(player, 'result', { ...common, watching: true, won: false, names, winner: team }); }
+  }
+  /** Back to sleep, or straight into the lobby with those who are waiting. */
+  rest() {
+    for (const P of [...this.players.values()]) { const p = this.live(P); this.players.delete(P.id); if (p?.data.logicGame?.cabinet === this.id) p.data.logicGame = null; }
+    const waiting = [...this.next].map(id => this.room.players.get(id)).filter(p => p && !this.hall.gameOf(p));
+    this.next.clear();
+    this.watch.clear();
+    this.phase = 'idle';
+    this.t0 = this.endsAt = 0;
+    this.wins = null;
+    this.dirty = true;
+    this.g.out('running', false);
+    for (const p of waiting) this.join(p);
+  }
+
+  // ── wires ───────────────────────────────────────────────────────────────
+  input(port, player) {
+    if (port === 'start') {
+      if (this.phase !== 'idle') { if (player && (this.phase === 'lobby' || this.late) && !this.players.has(player.id)) this.join(player); return; }
+      const c = this.g.prop;
+      const crowd = player ? [player] : [...this.room.players.values()].filter(p => !this.hall.gameOf(p) && Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) < CROWD);
+      for (const p of crowd) this.join(p);
+      return;
+    }
+    if (port === 'stop') { if (this.phase === 'lobby') { this.sayAll('left', { why: 'stop' }); this.rest(); } else this.judge('stop'); return; }
+    if (port === 'point') { this.point(player, 1); return; }
+    if (port !== 'win' || this.phase !== 'on') return;
+    const P = player && this.players.get(player.id);
+    if (this.kind === 'together') this.judge('win'); else if (P?.state === 'run' && this.strict && this.missing(P)) this.miss(player, P, 'gates'); else if (P?.state === 'run') this.judge('win', P); else if (!player) this.judge('time');
+  }
+
+  describe() {
+    const d = super.describe();
+    if (this.teams) d.teams = { a: this.total.a, b: this.total.b };
+    if (this.kind === 'together') d.total = this.total.all;
+    if (this.wins) d.wins = this.wins;
+    if (this.next.size) d.waiting = [...this.next];
+    return d;
+  }
+}

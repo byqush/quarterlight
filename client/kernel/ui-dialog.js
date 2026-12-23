@@ -53,6 +53,18 @@ export function field(f, change = () => {}) {
   return { el: box(h('div.row.spread', null, label(), counter), el), read: () => el.value, input: el };
 }
 
+/** error: a sentence that stands under a field after the answer was refused, until something else is typed there. */
+function complain(rec, error) {
+  if (!error) return rec;
+  const id = `e-${Math.random().toString(36).slice(2, 9)}`, note = h('p.field-error', { id, role: 'alert' }, error), { input } = rec;
+  rec.wrong = true;
+  rec.el.append(note);
+  input?.setAttribute('aria-invalid', 'true');
+  input?.setAttribute('aria-describedby', id);
+  rec.el.addEventListener('input', () => { note.remove(); input?.removeAttribute('aria-invalid'); }, { once: true });
+  return rec;
+}
+
 export function createDialogs(app, layer, changed) {
   const stack = [];
 
@@ -64,7 +76,7 @@ export function createDialogs(app, layer, changed) {
 
   function dialog(d) {
     return new Promise(resolve => {
-      const fields = (d.fields ?? []).map(f => Object.assign(field(f), { key: f.key }));
+      const fields = (d.fields ?? []).map(f => complain(Object.assign(field(f), { key: f.key }), f.error));
       const actions = d.actions?.length ? d.actions : [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'OK', primary: true }];
       const main = actions.find(a => a.primary) ?? (fields.length ? actions.at(-1) : null);
       const from = document.activeElement, titleId = `dialog-${Date.now().toString(36)}-${stack.length}`, bodyId = `${titleId}-body`;
@@ -106,7 +118,7 @@ export function createDialogs(app, layer, changed) {
       seal();
       changed();
       const safe = main?.danger ? actions.findIndex(a => !a.danger) : actions.indexOf(main);       // Enter must not destroy anything by habit
-      const first = fields[0]?.input ?? el.querySelector('.dialog-body [data-autofocus]') ?? buttons[safe] ?? buttons.at(-1);
+      const first = (fields.find(f => f.wrong) ?? fields[0])?.input ?? el.querySelector('.dialog-body [data-autofocus]') ?? buttons[safe] ?? buttons.at(-1);
       first?.focus();
       if (first?.localName === 'input' && ['text', 'password', 'number'].includes(first.type)) first.select();
     });

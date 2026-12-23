@@ -281,7 +281,7 @@ export function createUsers(kernel) {
       write(user, { seen: t });
     });
     res.setHeader('Set-Cookie', cookie(token, SESSION_DAYS));
-    if (before && !same) lineOf(before, CLOSE.KICKED, `${user.name} signed in with this browser. Two people at one computer need two browsers, or a private window.`);
+    if (before && !same) lineOf(before, CLOSE.KICKED, `${user.name} signed in with this browser. Two people at one computer need two browsers, or a private window.`, false);
   }
   function endSession(req, res) {
     const session = sessionOf(req);
@@ -299,8 +299,8 @@ export function createUsers(kernel) {
 
   // ── ending a line ───────────────────────────────────────────────────────
   /** Closes the line and takes the body out of its room at once, without waiting for the browser to agree. With a reason the page shows it and stays away. */
-  function hangUp(id, code, reason = null) {
-    if (reason) kernel.net.toUser(id, 'kicked', { reason });
+  function hangUp(id, code, reason = null, final = true) {
+    if (reason) kernel.net.toUser(id, 'kicked', { reason, final });
     for (const ws of [...kernel.net._userSockets(id)]) {
       ws.close(code, reason ? 'kicked' : 'signed out');
       setTimeout(() => ws.terminate(), GOODBYE_MS).unref();
@@ -308,7 +308,7 @@ export function createUsers(kernel) {
     kernel.rooms?._disconnected(id, code);
   }
   /** The same, but only when the line belongs to this session. */
-  function lineOf(session, code, reason) { if (playing.get(session.user_id) === session.id) hangUp(session.user_id, code, reason); }
+  function lineOf(session, code, reason, final) { if (playing.get(session.user_id) === session.id) hangUp(session.user_id, code, reason, final); }
 
   // ── an account in the hands of its owner ────────────────────────────────
   /** Somebody who is signed in proves it again, before anything that cannot be taken back. Returns the saved hash that was right. */

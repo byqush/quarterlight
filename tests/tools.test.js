@@ -218,23 +218,23 @@ describe('a private server', () => {
     assert.equal(await isFree(s.port), true);
   });
   test('serve.mjs takes the server down even when it is killed itself', async () => {
-    const { port, release } = await claimPort();
-    release();
+    const { port, release } = await claimPort();                      // held to the end: other test files look for free ports at the same time
     const serve = start(['tools/serve.mjs', '--port', String(port), '--only', 'core']);
     await until(() => serve.text.includes(`READY http://127.0.0.1:${port}/`), 60000, 'READY', () => serve.text);
     assert.equal(await isFree(port), false);
     serve.kill('SIGKILL');
     await serve.ended;
     await until(() => isFree(port), 15000, 'the server leaving');
+    release();
   });
   test('data that is kept is saved, also when the tool is killed', async () => {
     const { port, release } = await claimPort(), data = path.join(WORK, 'kept');
-    release();
     const serve = start(['tools/serve.mjs', '--port', String(port), '--only', 'core', '--quiet', '--data', data]);
     await until(() => serve.text.includes('READY'), 60000, 'READY', () => serve.text);
     serve.kill('SIGKILL');
     await until(() => isFree(port), 15000, 'the server leaving');
     await until(() => fs.readdirSync(data).length === 1, 5000, 'closing the database', () => fs.readdirSync(data).join());
+    release();
   });
 });
 

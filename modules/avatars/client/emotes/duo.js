@@ -45,7 +45,7 @@ export function createDuo(app, parts, { defs, started }) {
     hud.show(true);
   }
   const key = id => { const g = app.input.device === 'touch' ? '' : app.input.glyph(id); return g ? h('kbd', null, g) : null; };
-  function clear() { waiting = asked = null; hud.show(false); card.replaceChildren(); }
+  function clear() { waiting = asked = null; app.store.set('avatars.asked', false); hud.show(false); card.replaceChildren(); }
   const open = q => q && app.net.now() < q.until + 1500;
 
   app.input.action('avatars.yes', { label: 'Say yes to a question', group: 'People', keys: ['KeyY'], pad: 'Right', when: () => !!asked }, { down: () => answer(true) });
@@ -75,6 +75,7 @@ export function createDuo(app, parts, { defs, started }) {
     const def = defs.get(q.id);
     if (!def) return;
     asked = q; waiting = null;
+    app.store.set('avatars.asked', true);                                  // other questions wait for their keys
     fill(q, q.name, app.players.get(q.from), def.ask, h('button.small.primary', { onclick: () => answer(true) }, 'Yes', key('avatars.yes')), h('button.small', { onclick: () => answer(false) }, 'No', key('avatars.no')));
     app.audio.play('avatars:ask');
   });

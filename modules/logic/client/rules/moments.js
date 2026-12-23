@@ -1,0 +1,153 @@
+// The moments of a game: the countdown, a checkpoint, a wrong gate, a point, and the prize ticket at the end. What must be right is in the state (now.js);
+// here it is made to be seen and heard.
+import { TEAMS } from '../../shared/ports.js';
+import { BULB, ROSE, TEAL } from './parts.js';
+import { clock, nth, points, said, seconds } from './now.js';
+
+const COUNT_MS = 3000;
+const GO_MS = 800;
+const TICKET_MS = 9000;
+const LEFT = {
+  far: 'You went too far away, so the game ended for you.', fly: 'Flying is not allowed in this game.', changed: 'The game was changed. Start it again at the cabinet.',
+  closed: 'The cabinet was taken away.', stop: 'The round was called off.', other: null, quit: null,
+};
+const LOST = { time: ['TIME IS UP', 'So close. Once more?'], lives: ['NO LIVES LEFT', 'Shake it off and try again.'], stop: ['STOPPED', 'Somebody pulled the plug.'] };
+
+/** The big sign over the world: what it says about a result. */
+export function headline(d) {
+  const who = d.names?.join(' and '), good = { tone: 'bulb', sound: true };
+  if (d.mode === 'run') {
+    if (!d.won) { const [title, sub] = LOST[d.why] ?? LOST.stop; return { title, sub, tone: 'ash' }; }
+    if (d.best && d.rank === 1 && d.of > 1) return { title: 'FASTEST OF ALL', sub: said(d.unit, d.value), ...good };
+    if (d.best && Number.isFinite(d.before)) return { title: 'NEW BEST', sub: `${said(d.unit, d.value)}, ${d.unit === 'time' ? `${seconds(d.before - d.value)} faster` : `${d.value - d.before} more`}`, ...good };
+    return { title: 'FINISH', sub: said(d.unit, d.value ?? d.ms), tone: 'ember' };
+  }
+  if (d.mode === 'together') return d.won || (d.watching && d.names?.length) ? { title: 'ALL HOME', sub: d.ms ? `Together in ${clock(d.ms)}` : 'Together', ...good } : { title: 'NOT THIS TIME', sub: (LOST[d.why] ?? LOST.stop)[1], tone: 'ash' };
+  if (d.tie) return { title: d.won ? 'A TIE' : 'A TIE UP THERE', sub: who ? `${who} share the prize` : 'Nobody was better', tone: d.won ? 'bulb' : 'ash' };
+  if (d.winner) return { title: `${d.winner.toUpperCase()} WINS`, sub: d.won ? 'Your team' : d.watching ? '' : 'The prize goes to the other team', tone: d.won ? 'bulb' : 'ash' };
+  if (d.won) return { title: d.alone ? 'WELL DONE' : 'YOU WIN', sub: d.why === 'alone' ? 'The others have left' : d.unit === 'points' ? points(d.points) : clock(d.ms), ...good };
+  if (who) return { title: `${who.toUpperCase()} WINS`, sub: d.watching ? '' : `You came ${nth(d.place)}`, tone: 'ash' };
+  return { title: 'TIME IS UP', sub: d.points ? points(d.points) : 'No points this time', tone: 'ash' };
+}
+
+export function createMoments(app, now) {
+  const { h } = app.ui;
+  let part = null, tear = 0, counted = 0, big = null, offMark = null, marked = '';
+  const here = (up = 1.6) => [app.player.x, app.player.y + up, app.player.z];
+  const place = (id, up) => { const p = id && app.props.get(id); return p ? [p.x, p.y + up, p.z] : here(); };
+  const sign = ({ title, sub, tone }, ms) => { const shell = app.tryUse('shell'); if (shell?.big) shell.big(title, sub, { tone, ms, sound: false }); else app.ui.banner(title, { sub, tone, ms }); };
+
+  // ── three, two, one ─────────────────────────────────────────────────────
+  /** Without the module shell: one number in the middle of the screen. */
+  function number(text) {
+    if (!text) { big?.remove(); big = null; return; }
+    let box = null;
+    big?.remove();
+    big = app.ui.hud({ id: 'logic.count', slot: 'center', order: 20, mount(root) { root.append(box = h('strong.logic-count', { role: 'timer', 'aria-live': 'assertive' }, text)); } });
+    box.classList.toggle('is-go', text === 'GO');
+    app.audio.play(text === 'GO' ? 'count:go' : 'count:beep');
+  }
+  function countdown() {
+    const { game, me } = now.mine, t0 = game?.phase === 'lobby' && me ? game.t0 : me?.state === 'count' ? me.t0 : 0, t = app.net.now();
+    if (!t0 || t0 === counted || t0 - t > COUNT_MS || t0 < t) return;
+    counted = t0;
+    closeTicket();
+    const shell = app.tryUse('shell');
+    if (shell?.count) { shell.count(3, { until: t0 }); return; }
+    const step = () => {
+      const left = t0 - app.net.now(), still = now.mine.game?.t0 === t0 || now.mine.me?.t0 === t0;
+      if (!still || left < -GO_MS) { number(null); return; }
+      const n = Math.ceil(left / 1000);
+      number(n > 0 ? String(n) : 'GO');
+      setTimeout(step, n > 0 ? left - (n - 1) * 1000 + 5 : GO_MS + left + 5);
+    };
+    step();
+  }
+  setInterval(countdown, 80);
+
+  // ── the next gate, on the compass and in the world ──────────────────────
+  now.on(() => {
+    const { me, game } = now.mine, id = me && (me.state === 'run' || me.state === 'ready') ? me.next[0] ?? '' : '', p = id && app.props.get(id);
+    const label = !p ? '' : p.type === 'logic:finish' ? 'Finish' : p.type === 'logic:start' ? 'Start' : `Gate ${Math.min(me.step + 1, game.of)}`, key = p ? `${id}:${label}` : '';
+    if (key === marked) return;
+    marked = key;
+    offMark?.();
+    offMark = p ? app.tryUse('shell')?.marker?.({ id: 'logic.next', at: () => { const q = app.props.get(id); return q ? [q.x, q.y + 2.2, q.z] : null; }, label, kind: 'goal' }) ?? null : null;
+  });
+
+  // ── the prize ticket ────────────────────────────────────────────────────
+  function closeTicket() { clearTimeout(tear); part?.remove(); part = null; }
+  function ticket(d) {
+    closeTicket();
+    const time = d.unit === 'time', main = d.value ?? (time ? d.ms : d.points), me = now.myId, rows = d.rows ?? [], versus = !d.alone && d.mode === 'round' && d.table?.length > 1;
+    const stamp = d.won ? (d.tie ? 'SHARED' : d.best ? (d.rank === 1 && d.of > 1 ? 'FIRST PLACE' : 'NEW BEST') : 'WINNER') : '';
+    const facts = [];
+    if (Number.isFinite(d.before) && !d.best) facts.push(`Your best is ${said(d.unit, d.before)}`);
+    if (d.rank && d.of > 1) facts.push(`${nth(d.rank)} of ${d.of} on the list`);
+    if (d.mode === 'together' && d.all) facts.push(`${points(d.all)} together`);
+    const line = (key, name, value, mine) => h('li', { class: mine ? 'is-me' : '' }, h('span', null, key), h('b', null, name), h('em', null, value));
+    const table = versus
+      ? d.table.map((r, i) => line(d.teams ? TEAMS[r.team]?.name.slice(0, 1) ?? '' : String(1 + d.table.filter(x => x.points > r.points).length), r.name, String(r.points), r.id === me))
+      : rows.slice(0, 5).map((r, i) => line(String(i + 1), r.name, time ? clock(r.s) : String(r.s), r.id === me));
+    part = app.ui.hud({
+      id: 'logic.ticket', slot: 'right', order: 20,
+      mount(root) {
+        root.append(h('div.logic-slot', null, h('article.logic-ticket', { role: 'status', class: d.won ? 'is-won' : '' },
+          h('header', null, d.title),
+          d.teams ? h('strong.logic-ticket-main', null, `${d.teams.a} : ${d.teams.b}`) : h('strong.logic-ticket-main', null, d.mode === 'round' && !time ? points(main ?? 0) : clock(main ?? d.ms)),
+          stamp ? h('i.logic-ticket-stamp', null, stamp) : null,
+          facts.map(t => h('p', null, t)),
+          table.length ? h('h4', null, versus ? 'THIS ROUND' : 'BEST LIST') : null,
+          table.length ? h('ol', null, table) : h('p', null, 'The best list is still empty.'),
+          h('footer', null, h('button.small.ghost', { type: 'button', onclick: closeTicket }, 'Tear it off')))));
+      },
+    });
+    app.audio.play('logic:game-ticket');
+    tear = setTimeout(closeTicket, TICKET_MS);
+  }
+
+  const kinds = {
+    go(d) {
+      closeTicket();
+      if (now.mine.game?.kind === 'run' && d.at !== counted) { app.audio.play('count:go'); app.fx.label('GO', here(2), { color: TEAL, size: 0.6 }); }
+      if (Number.isFinite(d.best) && now.mine.game?.kind === 'run') app.fx.label(`To beat: ${clock(d.best)}`, here(1.4), { ms: 1800, size: 0.3 });
+    },
+    split(d) {
+      now.passed.add(d.gate);
+      const at = place(d.gate, 2.2), fast = d.gap < 0, gap = Number.isFinite(d.gap) ? `${fast ? '-' : '+'}${seconds(d.gap)}` : clock(d.ms);
+      app.audio.play('logic:game-gate', { rate: 1 + Math.min(8, d.step) * 0.05 });
+      app.fx.burst('sparks', at, { color: BULB, count: 22 });
+      app.fx.label(gap, here(1.9), { color: Number.isFinite(d.gap) ? (fast ? TEAL : ROSE) : BULB, ms: 1500, size: 0.46 });
+    },
+    missed(d) {
+      app.audio.play('logic:game-miss');
+      const text = d.why === 'order' ? 'That is not the next gate. Follow the light.' : d.why === 'gates' ? `${d.left} ${d.left === 1 ? 'gate is' : 'gates are'} still missing. Follow the light.`
+        : d.why === 'points' ? `You still need ${points(d.points)}.` : 'Teams are fixed until the round is over.';
+      app.ui.toast(text, { kind: 'warn' });
+    },
+    point(d) {
+      const good = d.n > 0;
+      app.audio.play(good ? 'logic:game-spark' : 'logic:game-miss', { rate: 1 + (d.total % 8) * 0.045 });
+      const at = d.from ? place(d.from, 1.2) : here(2);
+      app.fx.label(`${good ? '+' : ''}${d.n}`, at, { color: good ? BULB : ROSE, size: 0.5 });
+      if (d.from) app.fx.burst('glow-motes', at, { color: good ? BULB : ROSE, count: 12 });
+    },
+    team(d) { app.audio.play('ui:tab'); app.ui.toast(`You are ${TEAMS[d.team].name}.`, { kind: 'good' }); },
+    fall(d) { app.audio.play('fight:respawn'); if (Number.isFinite(d.lives)) app.fx.label(d.lives ? `${d.lives} ${d.lives === 1 ? 'life' : 'lives'} left` : 'No lives left', here(2), { color: ROSE }); },
+    out() { app.audio.play('game:fail'); sign({ title: 'OUT', sub: 'You look on from here', tone: 'rose' }, 2600); },
+    home(d) { app.audio.play('game:success'); app.ui.toast(d.left ? `${d.name} is home. ${d.left} still to come.` : `${d.name} is home.`, { kind: 'good' }); },
+    wait() { app.audio.play('ui:tab'); app.ui.toast('A round is on. You play in the next one.'); },
+    left(d) { closeTicket(); if (LEFT[d.why]) { app.audio.play('ui:error'); app.ui.toast(LEFT[d.why], { kind: 'warn' }); } else app.audio.play('relay:click'); },
+    result(d) {
+      sign(headline(d), 4200);
+      ticket(d);
+      if (!d.won) { app.audio.play(d.watching ? 'crowd:cheer' : 'game:fail'); return; }
+      app.audio.play(d.best ? 'game:levelup' : 'game:success');
+      if (d.best || !d.alone) app.audio.play('crowd:cheer', { volume: 0.6 });
+      const f = app.player, dx = -Math.sin(f.yaw) * 2.4, dz = -Math.cos(f.yaw) * 2.4;
+      for (const s of [-1.6, 1.6]) app.fx.burst('confetti', [f.x + dx - dz * s * 0.4, f.y + 0.6, f.z + dz + dx * s * 0.4], { count: d.best ? 90 : 45 });
+    },
+  };
+  app.net.on('logic.moment', d => { if (Object.hasOwn(kinds, d.kind)) kinds[d.kind](d); });
+  app.bus.on('world:leave', () => { closeTicket(); number(null); offMark?.(); offMark = null; marked = ''; counted = 0; });
+}

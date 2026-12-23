@@ -5,7 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { server, sleep } from '../../../tools/testkit.mjs';
 import { makeCell } from '../../../shared/cells.js';
-import { BADGES, GROUPS, MOST_PER_EDIT, PROGRESS } from '../shared/badges.js';
+import { BADGES, GROUPS, MOST_PER_EDIT } from '../shared/badges.js';
+import { TELL } from '../shared/messages.js';
 import { RULES } from '../server/badge-rules.js';
 import { SECRETS, SECRET_RULES } from '../server/secret-badges.js';
 
@@ -33,7 +34,7 @@ test('the list: fifty and more, complete, and every one can be reached', () => {
 test('what the rules know by heart still stands in the modules it comes from', () => {
   const read = file => { const f = path.join(ROOT, '..', file); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null; };
   const letters = read('social/server/letters.js'), stage = read('worlds/shared/stage.js');
-  if (letters) assert.ok(letters.includes("'A gift in a letter'"), 'accounts:gift listens to this reason in the ledger');
+  if (letters) assert.ok(letters.includes("'social:gift'"), 'accounts:gift listens to this event');
   if (stage) for (const slug of ['picture-house', 'round-the-clock', 'model-room', 'desire-lines', 'night-bus', 'light-library']) assert.ok(stage.includes(`slug: '${slug}'`), slug);
 });
 
@@ -58,7 +59,7 @@ test('every badge is handed out by the events of the platform', async () => {
     emit('user:claim', { user }); emit('user:update', { user, patch: { bio: 'Hello.' } }); emit('avatars:chosen', { userId: me });
     many(50, i => emit('accounts:met', { a: me, b: `u_${i}` })); many(20, i => emit('social:friend', { a: `u_${i}`, b: me })); many(10, i => emit('avatars:duo', { a: me, b: `u_${i}`, id: 'x' }));
     emit('social:party', { id: 'p', leader: me, members: [me, 'a', 'b', 'c'], left: null }); emit('social:row', { rowId: 'r', userId: me, joined: true }); emit('social:rally', { rowId: 'r', userId: me, worldId: 'w' });
-    k.wallet.grant(me, 5, 'A start'); k.wallet.transfer(me, bob, 5, 'A gift in a letter');
+    k.wallet.grant(me, 5, 'A start'); k.wallet.transfer(me, bob, 5, 'A gift in a letter'); emit('social:gift', { from: me, to: bob });
 
     const lamp = k.reg.blocks.all().find(b => b.light).num, nums = k.reg.blocks.all().map(b => b.num).slice(0, 60);
     many(255, i => { const cells = []; for (let c = 0; c < MOST_PER_EDIT + 20; c++) cells.push(c % 64, i % 64, (c >> 6) + 4 * (i >> 6), makeCell(i ? lamp : nums[c % 60], c % 8)); emit('edit', { room: room(world({ id: `w_${i >> 6}` })), userId: me, cells, count: 1 }); });
@@ -114,7 +115,7 @@ test('true once, false afterwards, also after a restart; pins and progress stay'
     await soon();
     assert.equal(c.got('accounts.badge').length, 0, 'nobody hears of what was taken back');
     s.kernel.bus.emit('accounts:met', { a: id, b: 'u_1' });
-    assert.deepEqual(await c.next(PROGRESS), { progress: { met: 1 } });
+    assert.deepEqual(await c.next(TELL.progress), { progress: { met: 1 } });
     assert.deepEqual((await c.request('accounts.pins', { ids: ['accounts:introduced', 'accounts:introduced', 'accounts:made'] })).pins, ['accounts:introduced'], 'only what you own');
     await assert.rejects(c.request('accounts.pins', { ids: ['a', 'b', 'c', 'd'] }));
     await s.stop();

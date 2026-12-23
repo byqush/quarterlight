@@ -25,7 +25,7 @@ export function createUse(k, goods) {
   function forgetOld(now) { if (ready.size > 2000) for (const [key, t] of ready) if (t <= now) ready.delete(key); }
 
   k.net.on('economy.use', { schema: ASK['economy.use'], rate: [12, 5], room: true }, ({ player, room }, { stack: id, aim = null, target, pick = null }) => {
-    const stack = k.inventory.get(id), def = goods.defOf(stack?.item), h = handlers.get(stack?.item), now = k.now();
+    const stack = k.inventory.get(id), def = goods.defOf(stack?.item), h = handlers.get(stack?.item), own = def?.data ?? {}, now = k.now();
     if (!stack || stack.userId !== player.id) k.fail('You do not have that any more.');
     if (!h) k.fail(`${def?.title ?? 'That'} is not something you can use.`);
     if (of(room).quiet) k.fail(of(room).quiet);
@@ -33,12 +33,12 @@ export function createUse(k, goods) {
     if (until > now) k.fail(`${def.title} needs ${Math.ceil((until - now) / 1000)} more seconds.`);
     if (aim && Math.hypot(aim[0] - player.x, aim[1] - player.y, aim[2] - player.z) > REACH) aim = null;
     const who = target ? room.players.get(target) ?? null : null;
-    const out = h.run({ player, room, stack, def, aim, target: who, pick, now }) ?? {}, ms = out.ms ?? def.data.ms ?? 0, wait = out.wait ?? def.data.wait ?? 1000;
-    if (def.data.spend && !goods.spend(stack, out.how)) k.fail('You do not have that any more.');
+    const out = h.run({ player, room, stack, def, aim, target: who, pick, now }) ?? {}, ms = out.ms ?? own.ms ?? 0, wait = out.wait ?? own.wait ?? 1000;
+    if (own.spend && !goods.spend(stack, out.how)) k.fail('You do not have that any more.');
     forgetOld(now);
     ready.set(key, now + wait);
     const use = { id: k.uid('u'), by: player.id, item: def.id, no: stack.meta?.no ?? null, x: player.x, y: player.y, z: player.z, yaw: player.yaw, t: now, ms, data: out.data ?? null };
-    if (ms) of(room).going.push(use);
+    if (ms) { going(room); of(room).going.push(use); }          // a city that never closes must not collect the effects of weeks
     room.send(TELL.used, use);
     return { wait, use: use.id };
   });

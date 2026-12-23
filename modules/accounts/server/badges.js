@@ -1,7 +1,7 @@
 // Badges: listens to what happens, counts it and hands the pins out. Owner: W09.3.
 // The rules stand in badge-rules.js, the definitions in shared/badges.js and secret-badges.js.
 import { AIR, cellNum, cellShape } from '../../../shared/cells.js';
-import { MOST_PER_EDIT, PROGRESS } from '../shared/badges.js';
+import { MOST_PER_EDIT } from '../shared/badges.js';
 import { TELL } from '../shared/messages.js';
 import { RULES, openEyes, remembered, watchOwners } from './badge-rules.js';
 import { SECRETS, SECRET_RULES, VEILED } from './secret-badges.js';
@@ -10,6 +10,7 @@ const WRITE_MS = 4000;                        // what hands do is written down t
 const SEND_MS = 500;                          // counters reach the browser in bundles
 const GREET_MS = 700;                         // after coming online: first the world, then the news
 const TOGETHER_MS = 60000;                    // two people build side by side when both did something within a minute
+const LOOK_BACK_MS = 86400000;                // the long list of visits is read once a day for each person, not at every reload
 const CHUNKS = 256, SPOTS = 2000;             // how much of somebody's work is remembered, so that doing it over again does not count
 const WIRE = ['id', 'title', 'blurb', 'icon', 'tone', 'group', 'order', 'shape', 'goal', 'key', 'needs'];
 
@@ -65,7 +66,7 @@ export function createBadges(a) {
   const outbox = new Map();                   // userId -> { key: n }
   function send(userId, key, n) {
     if (!isPublic(key) || !k.users.isOnline(userId)) return;
-    if (!outbox.size) k.after(SEND_MS, () => { for (const [id, progress] of outbox) k.net.toUser(id, PROGRESS, { progress }); outbox.clear(); });
+    if (!outbox.size) k.after(SEND_MS, () => { for (const [id, progress] of outbox) k.net.toUser(id, TELL.progress, { progress }); outbox.clear(); });
     outbox.set(userId, { ...outbox.get(userId), [key]: n });
   }
   /** A counter stands at n now. before: what it was, so that only the steps in between are looked at. */
@@ -193,10 +194,11 @@ export function createBadges(a) {
   // ── coming, going, asking ───────────────────────────────────────────────
   /** Goals that were reached before anybody counted. */
   function catchUp(user) {
-    const me = user.id;
+    const me = user.id, scope = `user:${me}`, visits = k.now() - k.store.get(scope, 'looked', 0) > LOOK_BACK_MS;
     try {
       k.db.tx(() => {
-        remembered(k, user, { give: id => award(me, id), mark: (key, item) => mark(me, key, item), best: (key, n) => best(me, key, n) });
+        if (visits) k.store.set(scope, 'looked', k.now());
+        remembered(k, user, { visits, give: id => award(me, id), mark: (key, item) => mark(me, key, item), best: (key, n) => best(me, key, n) });
         for (const [key, n] of Object.entries(data.progress.of(me))) for (const d of ladder(key)) if (d.goal <= n) award(me, d.id);
       });
     } catch (err) { k.log.error(`what ${user.name} did before could not be looked up:`, err); }
@@ -217,10 +219,10 @@ export function createBadges(a) {
   const pins = userId => k.store.get(`user:${userId}`, 'pins', []).filter(id => { const def = defOf(id); return def && running(def) && data.badges.has(userId, id); });
 
   a.ask('accounts.badges', ctx => {
-    const me = ctx.user.id, mine = mineOf(me), waiting = hands.get(me)?.sum ?? {}, progress = {}, holders = {};
+    const me = ctx.user.id, mine = mineOf(me), waiting = hands.get(me)?.sum ?? {}, progress = {}, holders = {}, have = data.badges.holders();
     for (const [key, n] of Object.entries(data.progress.of(me))) if (isPublic(key)) progress[key] = n;
     for (const key in waiting) if (waiting[key]) progress[key] = (progress[key] ?? 0) + waiting[key];
-    for (const d of defs.all()) if (running(d)) holders[d.id] = data.badges.holders(d.id);
+    for (const d of defs.all()) if (running(d)) holders[d.id] = have[d.id] ?? 0;
     return { mine, progress, holders, secrets: mine.filter(b => secrets.has(b.id)).map(b => wire(secrets.get(b.id))), pins: pins(me) };
   });
   a.ask('accounts.pins', (ctx, { ids }) => {

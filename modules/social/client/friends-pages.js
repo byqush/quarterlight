@@ -158,7 +158,7 @@ export function createFriendPages(c, f) {
       if (!hint.hidden) hint.textContent = 'Nobody on your list has that name. Press Enter to look among everybody, with the whole name.';
       const lonely = f.loaded() && !total && !who && !word;
       if (lonely && !nobody.firstChild) {
-        nobody.append(kit.empty('heart-handshake', `No friends on your list yet. Walk up to somebody, press ${app.input.glyph('interact.use')} and choose Add friend, or type a name above.`,
+        nobody.append(kit.empty('heart-handshake', `No friends on your list yet. Walk up to somebody, ${app.input.device === 'touch' ? 'tap Use' : `press ${app.input.glyph('interact.use')}`} and choose Add friend, or type a name above.`,
           button('here', 'Who is here?', () => c.people.open('here'), { icon: 'footprints' })));
       } else if (!lonely && nobody.firstChild) nobody.replaceChildren();
       if (document.activeElement !== toggle) toggle.checked = f.share();
@@ -171,8 +171,6 @@ export function createFriendPages(c, f) {
 
   // ── the page "Here" ─────────────────────────────────────────────────────
   const others = () => app.players.all().filter(p => !p.me);
-  /** Somebody in the room, in the shape the kit draws. */
-  const personOf = p => ({ id: p.id, name: p.name, color: p.color, initials: p.initials, avatar: p.recipe ?? null, role: p.role, row: p.extra?.row ?? null });
 
   function mountHere(el) {
     const order = new Map(), title = h('h3.social-here-title'), count = h('p.social-here-count'), list = h('div'), nobody = h('div');
@@ -181,7 +179,7 @@ export function createFriendPages(c, f) {
     const sections = createSections(h, list, ['friends', 'others']);
 
     const hereRow = p => {
-      const person = personOf(p), bond = f.bond(p.id), party = !c.party.has(p.id);
+      const person = kit.personOf(p), bond = f.bond(p.id), party = !c.party.has(p.id);
       return { key: p.id, sig: `${looks(person)}|${bond}|${party}`, make: () => kit.personRow(person, {
         mark: bond === 'friend' ? 'on' : null,
         sub: h('span.social-here-way', null, h('i', { 'aria-hidden': 'true' }, icon('arrow-up', 14)), h('span')),

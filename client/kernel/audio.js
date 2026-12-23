@@ -73,7 +73,7 @@ export function createAudio(app) {
 
   const audio = {
     ctx: null, ready: false,
-    play: voices.play, loop: voices.loop, music: music.api,
+    play: voices.play, loop: voices.loop, onPlay: voices.onPlay, music: music.api,
     define(id, d) { sounds.add({ ...d, id }); },
     /** Reads, or with v (0..1) sets, a volume: master, music, ambience, sfx or ui. */
     volume(bus, v) {

@@ -25,6 +25,8 @@ const sum = (...people) => {
   for (const c of people) for (const x of k.inventory.list(c.me.id)) things[x.item] = (things[x.item] ?? 0) + x.qty;
   return { coins: people.reduce((n, c) => n + coins(c), 0), things: Object.fromEntries(Object.entries(things).sort()) };
 };
+/** Waits until the server knows that somebody is gone. */
+const gone = async c => { while (k.users.isOnline(c.me.id)) await sleep(10); };
 const quiet = () => { for (const c of [ann, bob, cat, gil]) c.clear(); };
 
 before(async () => {
@@ -78,18 +80,18 @@ test('what was sold during an absence is told once', async () => {
   earn(dan);
   give(dan, RELAY, 2);
   const first = offers.put(dan.me.id, BOARD, { stack: stackOf(dan, RELAY).id, qty: 1, price: 20 }), second = offers.put(dan.me.id, BOARD, { stack: stackOf(dan, RELAY).id, qty: 1, price: 22 });
-  await dan.close();
+  await dan.close(); await gone(dan);
   await bob.request('economy.take', { offer: first.id, price: 20 });
   await dan.reconnect();
   await dan.enter('overglass');
   const { sales, away } = await dan.next('economy.sold');
   assert.deepEqual([away, sales.map(x => [x.item, x.price, x.fee, x.buyer])], [true, [[RELAY, 20, 1, 'Bob']]]);
   await dan.enter('overglass');
-  await dan.close(); await dan.reconnect(); await dan.enter('overglass');
+  await dan.close(); await gone(dan); await dan.reconnect(); await dan.enter('overglass');
   await sleep(200);
   assert.equal(dan.got('economy.sold').length, 0);
 
-  await dan.drop();                                                      // a line that breaks for a moment keeps its place in the room
+  await dan.drop(); await gone(dan);                                                      // a line that breaks for a moment keeps its place in the room
   assert.ok(body(dan));
   await bob.request('economy.take', { offer: second.id, price: 22 });
   await dan.reconnect();
@@ -97,7 +99,7 @@ test('what was sold during an absence is told once', async () => {
   await dan.enter('overglass');
   await sleep(1700);
   assert.equal(dan.got('economy.sold').length, 0);
-  await dan.close();
+  await dan.close(); await gone(dan);
 });
 
 test('300 offers: pages, search, kinds and order, each answered within 10 ms', async () => {
@@ -122,13 +124,25 @@ test('300 offers: pages, search, kinds and order, each answered within 10 ms', a
   assert.equal((await bob.request('economy.offers', { kind: 'pet' })).offers.length, 0);
   assert.equal((await bob.request('economy.offers', { mine: true })).offers.length, 0);
 
-  const times = [];
-  for (const ask of [{}, { sort: 'cheap', from: 240 }, { search: 'e' }, { kind: 'tool', sort: 'dear' }, { mine: true }]) for (let i = 0; i < 4; i++) {
-    const t = performance.now(); await bob.request('economy.offers', ask); times.push(performance.now() - t);
-  }
-  times.sort((a, b) => a - b);
-  assert.ok(times[times.length >> 1] < 10, `half of the answers took longer than ${times[times.length >> 1]} ms, on the way there and back`);
+  for (const ask of [{}, { sort: 'cheap', from: 240 }, { search: 'e' }, { kind: 'tool', sort: 'dear' }, { mine: true }]) for (let i = 0; i < 4; i++) await cat.request('economy.offers', ask);
+  const { p95 } = k.metrics._snapshot().timings['net.economy.offers'];
+  assert.ok(p95 < 10, `19 of 20 answers should take less than 10 ms, it was ${p95} ms`);
   offers.clear(BOARD);
+});
+
+test('a sale in the moment a line breaks is news later, not lost', async () => {
+  const flo = await s.client({ name: 'Flo', password: PASS }), online = k.users.isOnline;
+  await flo.enter('overglass');
+  earn(flo);
+  give(flo, RELAY, 1);
+  const offer = offers.put(flo.me.id, BOARD, { stack: stackOf(flo, RELAY).id, qty: 1, price: 24 });
+  await flo.drop(); await gone(flo);
+  k.users.isOnline = () => true;                                          // the server has not noticed yet
+  try { await bob.request('economy.take', { offer: offer.id, price: 24 }); } finally { k.users.isOnline = online; }
+  await flo.reconnect(); await flo.enter('overglass');
+  assert.deepEqual((await flo.next('economy.sold')).sales.map(x => x.price), [24]);
+  k.wallet.grant(bob.me.id, 24, 'For the test');
+  await flo.close(); await gone(flo);
 });
 
 test('a counter sells only to people who stand at it', async () => {
@@ -152,8 +166,11 @@ test('a guest hears how to sell', async () => {
 });
 
 // ── face to face ──────────────────────────────────────────────────────────
-/** Two people at a table; returns its id. */
-async function table(a, b) {
+const asks = new Map();
+/** Two people at a table; returns its id. Questions are limited per person, so the two take turns with asking. */
+async function table(one, two) {
+  const [a, b] = (asks.get(one) ?? 0) <= (asks.get(two) ?? 0) ? [one, two] : [two, one];
+  asks.set(a, (asks.get(a) ?? 0) + 1);
   const { trade } = await a.request('economy.trade', { user: b.me.id });
   await b.next('economy.trade-asked', d => d.trade === trade);
   await b.request('economy.trade-answer', { trade, yes: true });
@@ -242,22 +259,22 @@ test('a line that breaks at any step loses and doubles nothing', async () => {
   give(ann, WIRE, 20);
   const start = sum(ann, bob), had = count(ann, WIRE), steps = ['asked', 'open', 'put', 'one ready', 'both ready'];
   for (const step of steps) {
-    const gone = steps.indexOf(step) % 2 ? ann : bob, stays = gone === ann ? bob : ann;
+    const leaver = steps.indexOf(step) % 2 ? ann : bob, stays = leaver === ann ? bob : ann;
     let trade;
     if (step === 'asked') {
-      ({ trade } = await stays.request('economy.trade', { user: gone.me.id }));
-      await gone.next('economy.trade-asked');
+      ({ trade } = await stays.request('economy.trade', { user: leaver.me.id }));
+      await leaver.next('economy.trade-asked');
     } else trade = await table(ann, bob);
     if (['put', 'one ready', 'both ready'].includes(step)) {
       const { version } = await put(ann, trade, [{ stack: stackOf(ann, WIRE).id, qty: 3 }], 5);
-      if (step !== 'put') await ready(gone, trade, version);
+      if (step !== 'put') await ready(leaver, trade, version);
       if (step === 'both ready') await ready(stays, trade, version);
     }
-    await gone.drop();
+    await leaver.drop();
     const end = await over(stays, trade);
     assert.equal(end.done, false, step);
     assert.match(end.reason, step === 'asked' ? /not here any more/ : /lost the connection\. Nothing changed hands/, step);
-    await gone.reconnect(); await gone.enter('overglass');
+    await leaver.reconnect(); await leaver.enter('overglass');
     together(ann, bob);
     assert.deepEqual(sum(ann, bob), start, step);
     quiet();
@@ -275,7 +292,7 @@ test('walking away or into another world ends it with a reason', async () => {
   await assert.rejects(ann.request('economy.trade', { user: bob.me.id }), /Step closer/);
   together(ann, bob);
   trade = await table(ann, bob);
-  const world = await k.worlds.create({ name: 'Elsewhere', template: 'studio', ownerId: bob.me.id, visibility: 'public' });
+  const world = await k.worlds.create({ name: 'Elsewhere', template: 'core:studio', ownerId: bob.me.id, visibility: 'public' });
   await bob.enter(world.id);
   assert.match((await over(ann, trade)).reason, /Bob went away/);
   await assert.rejects(ann.request('economy.trade', { user: bob.me.id }), /not here/);
@@ -321,4 +338,19 @@ test('a guest can be given something, and gives after adding a password', async 
   earn(gil);
   assert.ok((await put(gil, next, [], 1)).version);
   await gil.request('economy.trade-leave', { trade: next });
+});
+
+test('somebody who earns enough at the table may give from then on', async () => {
+  const eve = await s.client({ name: 'Eve', password: PASS });
+  await eve.enter('overglass');
+  together(cat, eve);
+  give(eve, WIRE, 2);
+  const trade = await table(cat, eve), lots = [{ stack: stackOf(eve, WIRE).id, qty: 1 }];
+  await assert.rejects(eve.request('economy.trade-put', { trade, lots, coins: 0 }), /earned/);
+  eve.clear();
+  earn(eve);
+  assert.equal((await eve.next('economy.trade-state')).give, null);
+  await eve.request('economy.trade-put', { trade, lots, coins: 0 });
+  await eve.request('economy.trade-leave', { trade });
+  await eve.close();
 });

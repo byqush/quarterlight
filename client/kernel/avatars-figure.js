@@ -18,12 +18,15 @@ const BULKY = { robot: 0.016, astronaut: 0.036, golem: 0.03, lantern: 0.012 };  
 const THICK = { bomber: 0.026, denim: 0.02, coat: 0.022, vest: 0.026, cloak: 0.03 }, SOFT = { hoodie: 0.03, sweater: 0.026 };      // what stands off the back: a jacket, or else the top
 
 export const MAX_TRIANGLES = 2500;
+const DETAILS = [1, 0.88, 0.76, 0.66, 0.56, 0.46, 0.36, 0.3, 0.24];
 /** Sculpts a recipe. Whoever wears everything at once gets slightly coarser curves, so no figure ever costs more than the budget. */
 export function sculpt(input) {
   let figure = null;
-  for (const detail of [1, 0.88, 0.76, 0.66, 0.56, 0.46, 0.36, 0.3, 0.24]) {
-    figure = build(normalizeRecipe(input), new Mesh(detail));
-    if (figure.mesh.triangles <= MAX_TRIANGLES) break;
+  for (let i = 0; i < DETAILS.length; i++) {
+    figure = build(normalizeRecipe(input), new Mesh(DETAILS[i]));
+    const over = figure.mesh.triangles / MAX_TRIANGLES;
+    if (over <= 1) break;
+    while (i + 2 < DETAILS.length && DETAILS[i + 2] > DETAILS[i] / over ** 0.5) i++;       // levels that cannot fit are not even tried: every try costs milliseconds
   }
   return figure;
 }

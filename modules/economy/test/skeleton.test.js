@@ -111,6 +111,24 @@ test('using a thing: owner, waiting time, one piece used up, everybody sees it, 
   assert.equal(k.inventory.equipped(ann.me.id).pocket.item, item);
 });
 
+test('a thing of another squad needs no numbers of its own, and old effects are not collected', async () => {
+  const { use } = (await import('../server/index.js')).default.eco, item = 'economy:test-plain', room = k.rooms.ofUser(ann.me.id);
+  k.reg.items.add({ id: item, title: 'Test plain', kind: 'tool', rarity: 'common', slot: 'pocket' });
+  use.usable(item, { run: () => ({ ms: 60000 }) });
+  const thing = eco.give(ann.me.id, item);
+  room.data.economy.going.push({ id: 'u-old', item, t: k.now() - 9000, ms: 1000 });
+  assert.equal((await ann.request('economy.use', { stack: thing.id })).wait, 1000);
+  assert.equal(count(ann, item), 1);
+  assert.ok(!room.data.economy.going.some(u => u.id === 'u-old'));
+  assert.ok(room.data.economy.going.some(u => u.item === item));
+});
+
+test('the handbook names only keys that exist', async () => {
+  const { HELP } = await import('../shared/help.js');
+  assert.ok(HELP.length >= 4);
+  for (const { id, title, group, body } of HELP) { assert.ok(id && title && group && body); for (const [, key] of body.matchAll(/\[\[([^\]]+)\]\]/g)) assert.ok(['panel.economy.bag', 'economy.use', 'interact.use'].includes(key), key); }
+});
+
 test('the six stalls have their places', () => {
   const room = k.rooms.ofUser(ann.me.id);
   for (const name of STALLS) { const p = stallAt(room, name); assert.ok(Number.isFinite(p.x + p.y + p.z + p.yaw), name); }

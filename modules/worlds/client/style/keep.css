@@ -1,1 +1,118 @@
 /* W07.2: world settings and invitations. Classes: worlds-keep-*, worlds-call-* */
+
+/* ── the panel: a rail of keys, and a page beside it ─────────────────────────────────────────────────────── */
+#panel-worlds-keep { width: min(100vw, 36rem); }
+#panel-worlds-keep .panel-head h2 { font-size: 1.25rem; }
+.panel-body.worlds-keep { display: grid; grid-template-columns: 6.4rem minmax(0, 1fr); padding: 0; overflow: hidden; }
+.worlds-keep-rail { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: auto; padding: var(--s3) var(--s2); background: var(--well); border-right: 1px solid var(--line); }
+.worlds-keep-rail > button {
+  --face: transparent; --face-hi: var(--plate-hi); position: relative; flex: none; flex-direction: column; gap: 0.3rem; min-height: 4.1rem; margin: 0; padding: 0.55rem 0.2rem 0.5rem;
+  box-shadow: none; transform: none; color: var(--paper-dim); font: 600 var(--t-sm)/1.1 var(--font-ui);
+}
+.worlds-keep-rail > button[aria-selected=true] { background: var(--plate-hi); color: var(--paper); box-shadow: inset 3px 0 0 var(--ember); }
+.worlds-keep-rail > button[aria-selected=true] > .icon { color: var(--bulb); }
+.worlds-keep-rail > button.is-last { margin-top: auto; }
+.worlds-keep-unsaved { position: absolute; top: 0.45rem; right: calc(50% - 1.25rem); width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--bulb); box-shadow: 0 0 0 2px var(--well), 0 0 8px var(--bulb); }
+
+.worlds-keep-page { --pad: var(--s5); min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--s5); padding: var(--pad); }
+.worlds-keep-page > * { flex: none; }
+.worlds-keep-page > .foot { margin-top: auto; }
+.worlds-keep-page section { display: flex; flex-direction: column; gap: var(--s3); }
+.worlds-keep-page .chip { min-height: 1.9rem; }
+.worlds-keep-page .empty { padding: var(--s6) var(--s3); }
+.worlds-keep-note { padding: 0.65rem 0.85rem; background: var(--plate); border-left: 3px solid var(--bulb); border-radius: var(--corner); color: var(--paper-dim); }
+.worlds-keep-note button { margin-bottom: 0; }
+.worlds-keep-word { color: var(--paper); user-select: text; }
+.worlds-keep-wrap { overflow-wrap: anywhere; }
+
+/* ── world ── */
+.worlds-keep-cover { display: flex; flex-direction: column; gap: var(--s3); }
+.worlds-keep-cover > .worlds-picture { box-shadow: 0 0 0 4px var(--bezel), 0 0 0 5px var(--line-hi); }
+.worlds-keep-own { max-width: 17rem; }
+.worlds-keep-own > button { margin-bottom: 0; }
+
+/* ── sky and rules ── */
+.worlds-keep-mini { overflow: hidden; border-radius: var(--corner); box-shadow: 0 0 0 4px var(--bezel), 0 0 0 5px var(--line-hi); line-height: 0; }
+.worlds-keep-mini > canvas { width: 100% !important; height: auto !important; }
+.worlds-keep-moods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
+button.worlds-keep-mood { --face: var(--plate); --face-hi: var(--plate-hi); --lip: var(--lip-plate); flex-direction: column; align-items: stretch; gap: 0; min-height: 0; margin: 0 0 3px; padding: 0; overflow: hidden; border: 1px solid transparent; font-size: var(--t-sm); }
+.worlds-keep-mood > i { height: 3rem; }
+.worlds-keep-mood > span { padding: 0.4rem 0.3rem 0.45rem; }
+.worlds-keep-mood[aria-pressed=true] { border-color: var(--bulb); color: var(--bulb); }
+
+.worlds-keep-line { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+.worlds-keep-line:last-child { border-bottom: 0; }
+.worlds-keep-line label, .worlds-keep-line.is-pick > span { font-weight: 600; }
+.worlds-keep-line output { font-weight: 600; color: var(--bulb); }
+.worlds-keep-line input[type=range]:disabled { opacity: 0.4; cursor: default; }
+.worlds-keep-line.is-toggle, .worlds-keep-line.is-pick { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 3.2rem; }
+.worlds-keep-line.is-pick > select { width: 13rem; max-width: 60%; }
+.worlds-keep-page section > .worlds-keep-line { margin-top: calc(-1 * var(--s2)); }
+
+/* ── people ── */
+.worlds-keep-access { display: flex; flex-direction: column; gap: var(--s2); }
+.worlds-keep-access > button { --face: var(--plate); --face-hi: var(--plate-hi); --lip: var(--lip-plate); justify-content: flex-start; gap: var(--s4); padding: 0.65rem 0.95rem 0.7rem; border: 1px solid transparent; text-align: left; font-weight: 400; }
+.worlds-keep-access > button > .icon { color: var(--ash); }
+.worlds-keep-access b { display: block; font-size: var(--t-lg); line-height: 1.25; }
+.worlds-keep-access span > span { color: var(--paper-dim); font-size: var(--t-sm); }
+.worlds-keep-access > button[aria-checked=true] { border-color: var(--bulb); opacity: 1; }
+.worlds-keep-access > button[aria-checked=true] > .icon { color: var(--bulb); }
+.worlds-keep-person { flex-wrap: wrap; padding-left: 0; padding-right: 0; }
+.worlds-keep-person .initials { min-width: 2.9rem; height: 2.1rem; font-size: 1.35rem; }
+.worlds-keep-person .item-main { flex-basis: 7rem; }
+.worlds-keep-person .dot { width: 0.5rem; height: 0.5rem; }
+.worlds-keep-acts { display: flex; gap: var(--s1); }
+.worlds-keep-acts > button { margin-bottom: 0; }
+.worlds-keep-add > button, .worlds-keep-page .field .row > button { flex: none; margin-bottom: 0; }
+
+/* ── invitations: a ticket torn from a roll ── */
+.worlds-keep-make { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.worlds-keep-make > .primary { margin-bottom: 0; }
+.worlds-keep-codes { display: flex; flex-direction: column; gap: var(--s3); }
+.worlds-keep-ticket { display: flex; flex-direction: column; gap: var(--s2); padding: 0.4rem 0.4rem 0.6rem; background: var(--plate); border-radius: var(--corner); }
+.worlds-keep-ticket > .row { padding: 0 0.4rem 0 0.6rem; }
+.worlds-keep-ticket button { margin-bottom: 0; }
+.worlds-keep-code { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); padding: 0.45rem 0.8rem 0.5rem; background: var(--glass); border-radius: 2px; box-shadow: inset 0 0 1rem var(--bezel); font: 400 1.2rem/1 var(--font-screen); color: var(--phosphor-dim); }
+.worlds-keep-code > .screen { font-size: 2.1rem; letter-spacing: 0.06em; user-select: all; }
+input.worlds-keep-type[type=text] { height: 4.2rem; border-color: var(--bezel); background: var(--glass); box-shadow: inset 0 0 1.4rem var(--bezel); color: var(--phosphor); font: 400 2.9rem/1 var(--font-screen); letter-spacing: 0.08em; text-align: center; text-transform: uppercase; }
+input.worlds-keep-type::placeholder { color: var(--phosphor-dim); opacity: 0.55; }
+
+/* ── visitors ── */
+.worlds-keep-stats { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: var(--s3) var(--s4); padding-bottom: var(--s4); border-bottom: 1px solid var(--line); }
+.worlds-keep-told { min-height: 1.45em; color: var(--paper-dim); }
+.worlds-keep-chart { position: relative; padding-top: 1.3rem; }
+.worlds-keep-chart::before { content: ''; position: absolute; left: 0; right: 0; top: 1.3rem; border-top: 1px solid var(--line); }
+.worlds-keep-top { position: absolute; right: 0; top: 0; font-size: var(--t-xs); line-height: 1.3rem; color: var(--ash); }
+.worlds-keep-plot { display: flex; align-items: stretch; height: 9rem; border-bottom: 1px solid var(--line-hi); }
+.worlds-keep-bar { flex: 1 1 0; display: flex; align-items: flex-end; padding: 0 1px; }
+.worlds-keep-bar > i { display: block; width: 100%; border-radius: 3px 3px 0 0; background: var(--bulb); opacity: 0.72; }
+.worlds-keep-bar.is-on { background: rgba(245, 236, 221, 0.07); }
+.worlds-keep-bar.is-on > i { opacity: 1; }
+.worlds-keep-axis { display: flex; justify-content: space-between; font-size: var(--t-xs); color: var(--ash); }
+
+/* ── somebody calls ── */
+.worlds-call-box { display: flex; justify-content: flex-end; }          /* on a telephone the slot is narrower than the card: it grows to the left */
+.worlds-call-face { flex: none; width: 5.4rem; }
+.worlds-call-face > i { display: block; aspect-ratio: 16 / 9; border-radius: var(--corner); }
+.worlds-call-face .worlds-picture { width: 100%; }
+.worlds-call { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 0.7rem; flex: none; width: min(20rem, 60vw); padding: 0.8rem 0.9rem 1rem; background: var(--ink); border: 1px solid var(--line); border-left: 3px solid var(--ember); border-radius: var(--corner); box-shadow: var(--lift); text-align: left; text-shadow: none; animation: worlds-call-in 240ms var(--ease); }
+.worlds-call > .row:first-child { align-items: flex-start; }
+.worlds-call strong { display: block; font-size: var(--t-lg); line-height: 1.25; overflow-wrap: anywhere; }
+.worlds-call p { color: var(--paper-dim); line-height: 1.35; }
+.worlds-call kbd { height: 1.4em; min-width: 1.4em; padding: 0 0.3em; }
+@keyframes worlds-call-in { from { opacity: 0; transform: translateX(2rem); } }
+.worlds-call-fuse { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: var(--ember); transform-origin: left; animation: worlds-call-fuse var(--fuse) linear forwards !important; animation-duration: var(--fuse) !important; }
+@keyframes worlds-call-fuse { to { transform: scaleX(0); } }
+
+/* ── narrow: the rail lies down, two rows of four ── */
+@media (max-width: 760px) {
+  .panel-body.worlds-keep { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .worlds-keep-rail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: var(--s1); border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+  .worlds-keep-rail > button { min-height: 3.3rem; padding: 0.35rem 0.1rem; font-size: var(--t-xs); }
+  .worlds-keep-rail > button[aria-selected=true] { box-shadow: inset 0 -3px 0 var(--ember); }
+  .worlds-keep-rail > button.is-last { margin-top: 0; }
+  .worlds-keep-page { --pad: var(--s4); }
+  .worlds-keep-stats { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-height: 480px) and (min-width: 761px) { .worlds-keep-rail > button { flex-direction: row; justify-content: flex-start; min-height: 2.4rem; padding: 0 0.6rem; } .panel-body.worlds-keep { grid-template-columns: 9rem minmax(0, 1fr); } }
+@media (pointer: coarse) { .worlds-keep-page .chip, .worlds-keep-rail > button { min-height: var(--touch); min-width: var(--touch); } }

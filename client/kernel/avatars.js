@@ -9,7 +9,7 @@ import { sculpt, sculptHeld } from './avatars-figure.js';
 import * as recipes from './avatars-recipe.js';
 import { definePiece, pieceOf, pieceIds, defineFinish, fits } from './avatars-pieces.js';
 import { defineEmote, emoteOf, EMOTES, POSE_KIT } from './avatars-emotes.js';
-import { Mesh } from './avatars-mesh.js';
+import { Mesh, rgb } from './avatars-mesh.js';
 import { Animator } from './avatars-motion.js';
 import { makeMaterials, setFace } from './avatars-shader.js';
 import { B, BONES, carry, skeleton } from './avatars-rig.js';
@@ -53,6 +53,24 @@ export function coarser({ position: p, skin, color, index }, cell) {
   return out;
 }
 
+const mark = (rough, metal) => (rough << 8) | metal;
+/**
+ * Draws the shine of a finish into the colours of a sculpted thing: dusk has too little light in it for chrome and lacquer to show by themselves.
+ * shades: by the rough and metal bytes of a finish, { stops: [[place, r, g, b, amount], ...], wave }. place runs from -1, a surface that looks down,
+ * to 1, one that looks up; amount is how much of that colour covers the own one; wave bends the bands across upright parts, as a reflection would.
+ */
+export function polish({ position: p, normal, color, mat }, shades) {
+  for (let v = 0, n = mat.length / 4; v < n; v++) {
+    const i = v * 4, shade = shades.get(mark(mat[i], mat[i + 1]));
+    if (!shade) continue;
+    const { stops, wave } = shade, place = normal[i + 1] / 127 + wave * Math.sin(p[v * 3 + 1] * 13 + normal[i] / 127 * 0.7);
+    let k = 1;
+    while (k < stops.length - 1 && place > stops[k][0]) k++;
+    const a = stops[k - 1], b = stops[k], t = Math.max(0, Math.min(1, (place - a[0]) / (b[0] - a[0]))), amount = a[4] + (b[4] - a[4]) * t;
+    for (let c = 0; c < 3; c++) color[i + c] += (a[c + 1] + (b[c + 1] - a[c + 1]) * t - color[i + c]) * amount;
+  }
+}
+
 /** The body that stands in until the real one is made: the right size and colours, hardly any work. */
 function standIn(r) {
   const m = new Mesh(0.7), worn = slot => r.worn?.[slot]?.c?.[0], coat = r.outer.style === 'none' || r.outer.style === 'scarf' ? null : r.outer.color;
@@ -78,8 +96,9 @@ export function createAvatars(app) {
   const { engine } = app, { THREE } = engine, eye = new THREE.Vector3(), centre = new THREE.Vector3(), view = new THREE.Frustum(), viewMatrix = new THREE.Matrix4();
   const ball = new THREE.Sphere(), spot = [0, 0, 0], tint = new THREE.Color();
   const shapes = new Map(), things = new Map();                             // geometry in use, by look and by thing
+  const shades = new Map();                                                // the shine of finishes, see polish()
   const waiting = new Set(), lazy = typeof engine.onUpdate === 'function';  // without a frame loop (tests, tools) everything is made at once
-  let provider = null, seenAt = -1;
+  let provider = null, seenAt = -1, workedAt = -1, shadowAt = -1, waitedOnce = false, usual = 6;                       // usual: ms one figure takes on this machine
 
   const clock = () => app.net?.now?.() ?? performance.now();
   const beat = () => app.audio?.music?.beat?.() ?? null;
@@ -108,7 +127,9 @@ export function createAvatars(app) {
 
   /** The geometry of a figure. parts: [start, count] of the three lists of corners in one index. */
   function bodyOf(figure, size) {
-    const a = figure.mesh.arrays(), g = attributes(a), scale = figure.recipe.height * size, lists = [a.index, ...CELLS.map(c => coarser(a, c))];
+    const a = figure.mesh.arrays(), scale = figure.recipe.height * size, lists = [a.index, ...CELLS.map(c => coarser(a, c))];
+    polish(a, shades);                                                     // after coarser(), which tells surfaces apart by their colour
+    const g = attributes(a);
     const index = new Uint16Array(lists.reduce((n, l) => n + l.length, 0)), parts = [];
     let at = 0;
     for (const l of lists) { index.set(l, at); parts.push([at, l.length]); at += l.length; }
@@ -140,7 +161,9 @@ export function createAvatars(app) {
   const thingOf = worn => share(things, JSON.stringify(worn.held), () => {
     const made = sculptHeld(worn);
     if (!made) return { geometry: null, refs: 0 };
-    const a = made.arrays(), geometry = attributes(a);
+    const a = made.arrays();
+    polish(a, shades);
+    const geometry = attributes(a);
     geometry.setIndex(new THREE.BufferAttribute(a.index, 1));
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
@@ -156,9 +179,16 @@ export function createAvatars(app) {
     for (const w of waiting) if (inWorld(w.object)) { w.far = w.object.getWorldPosition(centre).distanceTo(eye) + (w.object.visible ? 0 : 1000); line.push(w); }
     if (!line.length) return;
     line.sort((a, b) => a.far - b.far);
+    // The shadows are drawn every second or third picture. With a whole crowd to make, the pictures that draw them are left to themselves.
+    const shadowsNow = shadowAt >= 0 && shadowAt < workedAt && workedAt - shadowAt < 0.2 && line.length > FEW && !waitedOnce && budget === SCULPT_MS;
+    workedAt = engine.time;
+    waitedOnce = shadowsNow;
     let bare = 0, i = 0;
     for (const w of line) if (w.bare) bare++;
-    if (bare <= FEW) do line[i++].finish(); while (i < line.length && performance.now() - start < budget);       // in a rush everybody first gets a simple body
+    if (bare <= FEW && !shadowsNow) {                                        // in a rush everybody first gets a simple body
+      // The next one is only begun when it will probably fit as well.
+      do { const t = performance.now(); line[i++].finish(); usual += (performance.now() - t - usual) * 0.15; } while (i < line.length && performance.now() - start + (budget === SCULPT_MS ? usual : 0) < budget);
+    }
     const second = performance.now();
     for (; i < line.length && bare && performance.now() - second < STANDIN_MS; i++) line[i].cover();
   }
@@ -185,7 +215,7 @@ export function createAvatars(app) {
     const use = n => { const [start, count] = shape.parts[n]; shape.geometry.setDrawRange(start, count); };
     mesh.onBeforeRender = (renderer, scene) => use(scene === engine.scene ? level : 0);
     mesh.onAfterRender = () => use(0);
-    mesh.onBeforeShadow = () => use(Math.max(level, 1));
+    mesh.onBeforeShadow = () => { shadowAt = engine.time; use(Math.max(level, 1)); };
     mesh.onAfterShadow = () => use(0);
     object.add(mesh);
     engine.lit?.(mesh);
@@ -359,6 +389,7 @@ export function createAvatars(app) {
 
       /** Changes the look. In the world the new figure comes with one of the next pictures, until then the old one stays. */
       recipe(input) {
+        if (gone) return;                                                  // it would wait in the queue for ever
         next = look(input);
         if (lazy) waiting.add(job); else job.finish();
       },
@@ -395,7 +426,12 @@ export function createAvatars(app) {
     /** Registers a wearable piece under the id of its item, see avatars-pieces.js. Register before the first figure is made. */
     piece(id, def) { shapes.clear(); things.clear(); return definePiece(id, def); }, pieceOf, pieceIds,           // what was shared before may look different now
     fits: (recipe, id) => { const p = pieceOf(id); return !!p && fits(recipe?.kind ?? 'human', p); },
-    finish(id, tone) { shapes.clear(); things.clear(); defineFinish(id, tone); },
+    /** A finish: tone { rough, metal, glow }, any of them. shade: also draws its shine into the colours, see polish(); such a finish needs a rough and metal nobody else has. */
+    finish(id, { shade = null, ...tone }) {
+      shapes.clear(); things.clear();
+      defineFinish(id, tone);
+      if (shade) shades.set(mark(Math.floor(tone.rough * 255), Math.floor(tone.metal * 255)), { wave: shade.wave ?? 0, stops: shade.stops.map(([place, hex, amount]) => [place, ...rgb(hex), amount]) });
+    },
     /** Registers a move for play(), see defineEmote in avatars-emotes.js. pose: the tools to write it with. */
     emote: defineEmote, emotes: EMOTES, emoteOf, pose: POSE_KIT,
     /** Every choice of a plain recipe, colours included, and the function that makes any value a complete recipe. */

@@ -35,7 +35,7 @@ export const STEPS = [
     act: { service: 'worlds', call: 'create', label: 'Make a world' },
   },
   {
-    id: 'block', by: 'server', title: 'Place a block', keys: [], key: 'KeyB', mark: null, needs: { client: { build: 'start' } },
+    id: 'block', by: 'server', title: 'Place a block', keys: [], key: 'KeyB', mark: null, needs: { client: { build: 'start', worlds: 'create' }, server: 'worlds' },
     say: 'This world is yours. Start building and place a block.', away: 'Go back to your own world and place a block.', done: 'That is how cities start.',
     act: { service: 'build', call: 'start', label: 'Start building' },
   },
@@ -51,6 +51,8 @@ export const PRIZE = 25;
 
 /** Steps that happen in the player's own world, and nowhere else. */
 export const AT_HOME = ['block', 'coin'];
+/** What is said about those to somebody who has no world, or has none any more. */
+export const HOMELESS = 'First you need a world of your own.';
 
 export const stepOf = id => STEPS.find(s => s.id === id) ?? null;
 

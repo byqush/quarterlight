@@ -2,14 +2,19 @@
 //   c.ask(verb, data)        a question to the server, 'worlds.<verb>'; rejects with a sentence for people
 //   c.on(what, fn)           what the server tells on its own, names in TELL of shared/messages.js
 //   c.mini                   miniatures: mesh, show, still (view.js)
-//   c.thumb(idOrCard)        -> Promise<url> of a 16:9 picture: the owner's cover, or a miniature in the world's own light
+//   c.thumb(idOrCard)        -> Promise<url> of a 16:9 picture: the owner's cover, the poster of a house world (posters.js), or a miniature in the world's own light
 //   c.picture(card, attrs)   an element that shows this picture as soon as it can be seen
 //   c.heart(card)            the like button
 //   c.go(card)               closes everything and travels there
 //   c.changed(card)          tell the others that a card has news: bus event 'worlds:card' { card }
 //   c.say(err)               shows an error as a toast
+//   c.copy(text)             puts a text on the clipboard -> Promise<boolean>
+//   c.skies()                all moods to choose from: ours, then those of the atmosphere squad
+//   c.calm()                 true while nothing may fly or turn
 //   c.parts                  the other parts, filled by client/index.js: wish, keep, atlas, ignite, stage. Read it when you need it, not in setup
 import { ASK, TELL, COVER } from '../../shared/messages.js';
+import { MOODS } from '../../shared/moods.js';
+import { posterOf } from './posters.js';
 import { createMini } from './view.js';
 
 const PICTURES = 160;
@@ -26,6 +31,23 @@ export function createCore(app) {
     },
     on: (what, fn) => app.net.on(TELL[what], fn),
     say: err => ui.toast(err.message, { kind: 'bad' }),
+    calm: () => ui.root.classList.contains('calm'),
+    skies() {
+      const more = app.tryUse('atmos')?.skies?.() ?? [], known = new Set(MOODS.map(m => m.id));
+      return [...MOODS, ...more.filter(m => m?.id && m.env && !known.has(m.id)).map(m => ({ line: '', ...m }))];
+    },
+    /** On a page without a certificate, a computer in the same house for example, only the old way works. */
+    async copy(text) {
+      try { await navigator.clipboard.writeText(text); return true; } catch { /* the old way */ }
+      const box = h('textarea.sr-only', { value: text, readonly: true }), had = document.activeElement;
+      (had?.closest('.panel') ?? ui.root).append(box);
+      box.select();
+      let done = false;
+      try { done = document.execCommand('copy'); } catch { /* then by hand */ }
+      box.remove();
+      had?.focus?.({ preventScroll: true });
+      return done;
+    },
     changed: card => app.bus.emit('worlds:card', { card }),
     async go(card, opts) {
       ui.closeAll();
@@ -45,13 +67,18 @@ export function createCore(app) {
 
   // ── pictures ────────────────────────────────────────────────────────────
   // Drawn one after the other: each costs a few milliseconds, and a list of sixty worlds must not stop the game.
+  async function poster(paint) {
+    const canvas = Object.assign(document.createElement('canvas'), { width: COVER.w * 2, height: COVER.h * 2 });          // the page of a world shows it large
+    paint(canvas.getContext('2d'), canvas.width, canvas.height);
+    return new Promise((resolve, reject) => { canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('This browser cannot draw the picture.'))), 'image/webp', 0.9); });
+  }
   async function next() {
     if (drawing) return;
     drawing = true;
     while (queue.length) {
       const { card, resolve, reject } = queue.shift();
       try {
-        const blob = await c.mini.still({ world: card.id, updated: card.updated }, card.sky, { width: COVER.w / (globalThis.devicePixelRatio || 1), height: COVER.h / (globalThis.devicePixelRatio || 1), turn: 0.7 + (parseInt(card.id.slice(-3), 36) || 0) % 7 * 0.2, tilt: 0.36, near: 0.56 });
+        const paint = posterOf(card), blob = paint ? await poster(paint) : await c.mini.still({ world: card.id, updated: card.updated }, card.sky, { width: COVER.w / (globalThis.devicePixelRatio || 1), height: COVER.h / (globalThis.devicePixelRatio || 1), turn: 0.7 + (parseInt(card.id.slice(-3), 36) || 0) % 7 * 0.2, tilt: 0.36, near: 0.56 });
         resolve(URL.createObjectURL(blob));
       } catch (err) { reject(err); }
       await new Promise(r => { setTimeout(r, 30); });
@@ -100,7 +127,7 @@ export function createCore(app) {
       el.disabled = true;
       try {
         Object.assign(card, await c.ask('like', { world: card.id, on: !card.liked }));
-        app.audio.play(card.liked ? 'core:coin:one' : 'core:ui:click');
+        app.audio.play(card.liked ? 'coin:one' : 'ui:click');
         paint();
         c.changed(card);
       } catch (err) { c.say(err); }

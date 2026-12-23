@@ -79,7 +79,7 @@ export function createCloset(app, parts, room) {
       const stack = await room.buy(def);
       chosen = { def, id: stack.id };
       app.audio.play('avatars:mirror-coins');
-      app.ui.toast(`${def.title} is yours.`, { kind: 'good' });
+      app.ui.toast(`Yours now: ${def.title}.`, { kind: 'good' });
     } catch (err) { app.ui.toast(err.message, { kind: 'warn' }); }
     buying = false;
     if (el.isConnected) { detail(); (bar.querySelector('[data-act=dye]') ?? bar.querySelector('button'))?.focus(); }

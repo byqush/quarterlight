@@ -85,7 +85,7 @@ export function createSafety(a) {
   }
   function waiting(user) {
     if (user.role === 'admin') return data.reports.waiting();
-    return data.reports.open().filter(r => sees(user, r)).length;
+    return data.reports.openTargets().filter(r => sees(user, r)).length;
   }
   function tellStaff() {
     for (const user of k.users.online()) if (isStaff(user)) k.net.toUser(user.id, TELL.news, { open: waiting(user) });
@@ -219,7 +219,7 @@ export function createSafety(a) {
     const { user } = ctx, { name, evidence } = kind === 'user' ? aboutPerson(ctx, id) : aboutWorld(ctx, id);
     const watched = k.users.online().some(u => isStaff(u) && u.id !== user.id && u.id !== id);          // so the answer can say truthfully how soon somebody looks
     if (data.reports.same(user.id, id)) return { again: true, watched };
-    if (data.reports.open().filter(r => r.byId === user.id).length >= MOST_OPEN) k.fail(`${MOST_OPEN} of your reports are still waiting. Let somebody look at those first.`);
+    if (data.reports.openBy(user.id) >= MOST_OPEN) k.fail(`${MOST_OPEN} of your reports are still waiting. Let somebody look at those first.`);
     // The text of the reporter stays as it is: whoever reports an insult has to be able to repeat it. Only staff ever read it.
     data.reports.add({ by: user, kind, targetId: id, targetName: name, reason, text, evidence: { ...evidence, where: placeOf(ctx) } });
     tellStaff();

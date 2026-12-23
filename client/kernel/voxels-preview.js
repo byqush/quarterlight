@@ -77,6 +77,12 @@ export function createGhosts({ scene, looks }) {
       scene.add(group);
       ghosts.set(id, { group, material, strength: ok ? 0.3 : 0.7 });
     },
+    /** Shifts a finished ghost by whole or broken metres from where it was built. False when there is none. */
+    move(id, dx, dy, dz) {
+      const g = ghosts.get(id);
+      g?.group.position.set(dx, dy, dz);
+      return !!g;
+    },
     /** A slow breath, so nobody mistakes a ghost for a block. */
     frame(time) { for (const g of ghosts.values()) g.material.uniforms.uTint.value.w = g.strength + 0.12 * Math.sin(time * 4); },
     clear() { for (const id of [...ghosts.keys()]) clear(id); },

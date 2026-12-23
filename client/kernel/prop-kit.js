@@ -347,7 +347,7 @@ const curve = x => (x < 0.35 ? x : 0.35 + 0.65 * (1 - Math.exp(-(x - 0.35) / 0.6
 const encode = x => 255 * (x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055);
 
 /** One picture of a model in studio light as a data address, made at once: palettes need the address, not a promise. */
-export function photo(engine, view, px) {
+export function photo(engine, view, px, { async = false } = {}) {
   const { renderer, uniforms } = engine, scene = new THREE.Scene(), camera = new THREE.OrthographicCamera();
   const target = new THREE.WebGLRenderTarget(px, px, { type: THREE.HalfFloatType, samples: 4, stencilBuffer: false });
   const before = {}, clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), bound = renderer.getRenderTarget(), autoShadow = renderer.shadowMap.enabled;
@@ -368,6 +368,7 @@ export function photo(engine, view, px) {
   Object.assign(camera, { left: -half, right: half, top: half, bottom: -half, near: 0.1, far: far * 4 }).updateProjectionMatrix();
 
   const raw = new Uint16Array(px * px * 4);
+  let coming = null;
   for (const k of Object.keys(STUDIO)) { before[k] = uniforms[k].value; uniforms[k].value = STUDIO[k]; }
   try {
     renderer.shadowMap.enabled = false;
@@ -375,16 +376,22 @@ export function photo(engine, view, px) {
     renderer.setRenderTarget(target);
     renderer.clear();
     renderer.render(scene, camera);
-    renderer.readRenderTargetPixels(target, 0, 0, px, px, raw);
+    if (async) coming = renderer.readRenderTargetPixelsAsync(target, 0, 0, px, px, raw);
+    else renderer.readRenderTargetPixels(target, 0, 0, px, px, raw);
   } finally {
     for (const k of Object.keys(STUDIO)) uniforms[k].value = before[k];
     renderer.shadowMap.enabled = autoShadow;
     renderer.setRenderTarget(bound);
     renderer.setClearColor(clear, alpha);
-    target.dispose();
+    if (!coming) target.dispose();
     view.removeFromParent();
   }
+  if (coming) return coming.then(() => develop(raw, px)).finally(() => target.dispose());
+  return develop(raw, px);
+}
 
+/** The numbers of the graphics card as an address of a picture. */
+function develop(raw, px) {
   const canvas = document.createElement('canvas'), pen = canvas.getContext('2d'), out = pen.createImageData(px, px), half16 = THREE.DataUtils.fromHalfFloat;
   canvas.width = canvas.height = px;
   for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) {

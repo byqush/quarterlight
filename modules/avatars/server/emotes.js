@@ -7,7 +7,7 @@ import { BODY, FLAGS } from '../../../shared/constants.js';
 const LEAD = 300;                                    // ms between the word go and the first step: time for both to arrive in their places
 const STRAY = 0.7;                                   // metres a partner may be off his place before the dance is over
 const LEVEL = 0.03;                                  // the floor under both must be equally high, otherwise the hands miss each other
-const PAUSE = { no: 20000, late: 8000, top: 600000 };      // how long one waits before asking the same person again; doubles with every no
+const PAUSE = { no: 20000, late: 8000, back: 5000, top: 600000 };      // how long one waits before asking the same person again; doubles every time
 const TURNS = Array.from({ length: 8 }, (_, i) => (i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI / 4);
 const SPOTS = [[0, 0]];
 for (const r of [0.6, 1.2, 1.9]) for (let i = 0; i < 8; i++) SPOTS.push([Math.cos(i * Math.PI / 4) * r, Math.sin(i * Math.PI / 4) * r]);
@@ -88,14 +88,16 @@ export function createEmotes(k) {
   }
 
   // ── asking ──────────────────────────────────────────────────────────────
-  /** Ends a question. Both sides hear how: 'yes', 'no', 'late', 'left' or 'off' (it became impossible). */
+  /** Ends a question. Both sides hear how: 'yes', 'no', 'late', 'back' (taken back), 'left' or 'off' (it became impossible). */
   function settle(q, reason, text) {
     if (!asks.delete(q.ask)) return;
     q.stop();
     for (const id of [q.from, q.to]) k.net.toUser(id, 'avatars.told', { ask: q.ask, yes: reason === 'yes', reason, ...(id === q.from && text ? { text } : {}) });
-    if (reason !== 'no' && reason !== 'late') return;
+    if (!PAUSE[reason]) return;
     const key = `${q.from}>${q.to}`, times = (waits.get(key)?.times ?? 0) + 1;
-    waits.set(key, { times, until: k.now() + Math.min(PAUSE.top, PAUSE[reason] * 2 ** (times - 1)) });
+    // Changing one's mind once is free. Asking and taking it back over and over would only ring somebody's bell.
+    const pause = reason === 'back' && times === 1 ? 0 : PAUSE[reason] * 2 ** (times - 1);
+    waits.set(key, { times, until: k.now() + Math.min(PAUSE.top, pause) });
   }
 
   k.net.on('avatars.ask', { schema: { to: 'id', id: 'id' }, rate: [6, 20], room: true }, (ctx, { to, id }) => {
@@ -130,7 +132,7 @@ export function createEmotes(k) {
   /** The one who asked takes it back. */
   k.net.on('avatars.unask', { rate: [10, 10], room: true }, ctx => {
     const q = pending(ctx.player.id);
-    if (q?.from === ctx.player.id) settle(q, 'left');
+    if (q?.from === ctx.player.id) settle(q, 'back');
   });
 
   // ── together ────────────────────────────────────────────────────────────

@@ -20,7 +20,12 @@ export function createOffers(k, goods) {
 
   const single = def => (def?.stack ?? 1) === 1;
   const rowOf = id => db.get('SELECT * FROM economy_offers WHERE id = ?', id) ?? null;
-  const changed = place => k.net.toAll(TELL.offers, { place });
+  const watchers = new Set();
+  /** The swap board concerns everybody, a counter only those who stand in its world. */
+  function changed(place) {
+    if (place === BOARD) k.net.toAll(TELL.offers, { place });
+    for (const fn of watchers) fn(place);
+  }
   /** The goods of an offer as lots, or null when the owner has not enough of them any more. Things with a number are offered by their own id. */
   function lotsOf(row) {
     if (!row.stack) return goods.gather(row.user_id, row.item, row.qty);
@@ -72,22 +77,24 @@ export function createOffers(k, goods) {
     if (!row) k.fail('Somebody was faster, or it was taken back.');
     if (row.user_id === buyer) k.fail('That is your own offer.');
     if (row.price !== price) k.fail('The price has changed. Look again.');
-    if (k.tryUse('accounts')?.blocked?.(buyer, row.user_id)) k.fail('You two do not deal with each other.');
+    if (k.tryUse('accounts')?.blocked?.(buyer, row.user_id)) k.fail('Somebody was faster, or it was taken back.');
     const no = goods.mayPay(buyer);
     if (no) k.fail(no);
     const lots = lotsOf(row), def = goods.defOf(row.item);
     if (!lots) { db.run('DELETE FROM economy_offers WHERE id = ?', offerId); changed(row.place); k.fail('Its owner does not have it any more.'); }
     const fee = row.place === BOARD ? boardFee(price) : 0, piece = row.stack ? k.inventory.get(row.stack).meta?.no ?? null : null;
     const name = `${row.qty > 1 ? `${row.qty} × ` : ''}${def?.title ?? row.item}`;
-    db.tx(() => {
+    const sale = db.tx(() => {
       db.run('DELETE FROM economy_offers WHERE id = ?', offerId);        // first, so that handing over does not look like the goods went elsewhere
       if (!k.wallet.transfer(buyer, row.user_id, price, name)) k.fail(`You need ${price - k.wallet.balance(buyer)} more coins for that.`);
       if (fee) k.wallet.spend(row.user_id, fee, `The board keeps ${fee} of ${price}`);
       goods.handOver(row.user_id, buyer, lots, 'bought');
-      db.run('INSERT INTO economy_sales (item, no, qty, price, fee, seller, buyer, place, told, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        row.item, piece, row.qty, price, fee, row.user_id, buyer, row.place, k.users.isOnline(row.user_id), k.now());
+      return db.run('INSERT INTO economy_sales (item, no, qty, price, fee, seller, buyer, place, told, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)',
+        row.item, piece, row.qty, price, fee, row.user_id, buyer, row.place, k.now()).lastInsertRowid;
     });
-    k.net.toUser(row.user_id, TELL.sold, { sales: [{ item: row.item, qty: row.qty, price, fee, buyer: k.users.get(buyer)?.name ?? 'somebody' }], away: false });
+    // only what really left for the seller counts as told, otherwise it is news for the next visit
+    const heard = k.net.toUser(row.user_id, TELL.sold, { sales: [{ item: row.item, qty: row.qty, price, fee, buyer: k.users.get(buyer)?.name ?? 'somebody' }], away: false });
+    if (heard) db.run('UPDATE economy_sales SET told = 1 WHERE id = ?', sale);
     changed(row.place);
     k.bus.emit('economy:sale', { itemId: row.item, qty: row.qty, price, from: row.user_id, to: buyer });
     return { item: row.item, qty: row.qty, price };
@@ -131,5 +138,5 @@ export function createOffers(k, goods) {
     for (const { place } of db.all('SELECT DISTINCT place FROM economy_offers WHERE user_id = ?', user.id)) { db.run('DELETE FROM economy_offers WHERE user_id = ? AND place = ?', user.id, place); changed(place); }
   });
 
-  return { put, withdraw, take, at, byUser, clear, worth, news, get: rowOf, view };
+  return { put, withdraw, take, at, byUser, clear, worth, news, get: rowOf, view, /** fn(place) after every change of what is offered there. */ watch: fn => { watchers.add(fn); } };
 }

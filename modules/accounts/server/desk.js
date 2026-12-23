@@ -48,7 +48,7 @@ export function createDesk(a, safety) {
     return {
       ...r, by: { id: r.byId, name: r.byName }, world, person: user && face(user.id),
       before: user ? data.sanctions.of(user.id).slice(0, 3) : [],
-      others: data.reports.about(r.targetId).filter(o => o.id !== r.id && safety.sees(viewer, o)).length,
+      others: data.reports.countAbout(r.targetId) - 1,             // whoever sees one report about somebody sees them all
       first: user && !r.doneAt ? firstMeasure(r.reason, user.id) : null,
       whyNot: user ? whyNot(viewer, user) : null,
       reach: user ? safety.reach(user.id) : null,
@@ -130,7 +130,8 @@ export function createDesk(a, safety) {
   });
 
   a.heard.watch('world.settings', (ctx, { id, patch }) => {
-    asking = { user: ctx.user, id };
+    const mine = asking = { user: ctx.user, id };
+    queueMicrotask(() => { if (asking === mine) asking = null; });       // the handler has run by then, also when it refused
     const mark = patch?.visibility === 'public' && !isStaff(ctx.user) ? hiddenMark(id) : null;
     if (mark) k.fail(refusal(mark));
   });

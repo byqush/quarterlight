@@ -46,6 +46,11 @@ export function lightOf(env = {}) {
   out.up = out.up.map(v => v * ambient);
   out.down = out.down.map(v => v * ambient);
   out.power *= e.sunPower * dim;
+  // In a world without any light of its own the lamps do the work, and a miniature has none. It gets as much moon as it takes to make out the shapes.
+  const least = (v, n) => { const top = Math.max(...v); return top >= n ? v : top > 1e-4 ? v.map(x => x * n / top) : [n * 0.75, n * 0.8, n]; };
+  out.up = least(out.up, 0.26);
+  out.down = least(out.down, 0.1);
+  out.power = Math.max(out.power, 0.45);
   out.stars *= e.stars * dim;
   out.haze = Math.min(1, e.fogDensity * 60 * (e.weather === 'fog' ? 3 : 1));
   const low = Math.max(height > -4 ? height : 34, 15) * Math.PI / 180, turn = side * 1.25;

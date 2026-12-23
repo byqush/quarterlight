@@ -95,7 +95,8 @@ export function createAccount(a) {
       });
       put(recovery, h('h3', null, 'Recovery code'), status, asking
         ? [has && h('p.sub', null, 'The code you have now stops working as soon as the new one is printed.'), form()]
-        : h('button', { class: has ? '' : 'primary', onclick: () => { drawRecovery(true); recovery.querySelector('input:not([hidden])').focus(); } }, icon('printer', 18), has ? 'Print a new one' : 'Print a recovery code'));
+        : [has && h('p.sub', null, 'A new password does not change it. If somebody else may have seen it, print a new one: that ends the old one.'),
+          h('button', { class: has ? '' : 'primary', onclick: () => { drawRecovery(true); recovery.querySelector('input:not([hidden])').focus(); } }, icon('printer', 18), has ? 'Print a new one' : 'Print a recovery code')]);
     }
 
     function drawDevices() {

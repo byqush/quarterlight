@@ -17,6 +17,7 @@ export function createPrivacy(a) {
   function of(userId) {
     let mine = remembered.get(userId);
     if (!mine) {
+      if (!k.users.get(userId)) return START;               // other modules ask before they know whether there is such a person
       if (remembered.size >= KEEP) remembered.clear();
       remembered.set(userId, mine = { ...START, ...k.store.get(`user:${userId}`, 'privacy', {}) });
     }

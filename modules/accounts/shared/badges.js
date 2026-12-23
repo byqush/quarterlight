@@ -13,9 +13,6 @@ export const GROUPS = [
   { id: 'city', title: 'The city' },
 ];
 
-/** Server to browser, beside TELL.badge: { progress: { key: n } }, only what changed. */
-export const PROGRESS = 'accounts.progress';
-
 /** One edit of blocks, however large, counts as this many at most. The texts below say so too. */
 export const MOST_PER_EDIT = 200;
 
@@ -34,7 +31,7 @@ const people = [
   { id: 'accounts:party', title: 'Four Abreast', blurb: 'Be in a party of four.', icon: 'footprints', tone: 'sky', shape: 0, needs: 'social' },
   { id: 'accounts:row', title: 'Standing in a Row', blurb: 'Join a Row, or start one.', icon: 'flag', tone: 'bulb', shape: 2, needs: 'social' },
   { id: 'accounts:rally', title: 'Everybody, Over Here', blurb: 'Call your Row to a Rally.', icon: 'megaphone', tone: 'bulb', shape: 0, needs: 'social' },
-  { id: 'accounts:gift', title: 'No Return Address', blurb: 'Put coins in a letter to somebody.', icon: 'gift', tone: 'rose', shape: 2, needs: 'social' },
+  { id: 'accounts:gift', title: 'No Return Address', blurb: 'Put coins or a thing in a letter to somebody.', icon: 'gift', tone: 'rose', shape: 2, needs: 'social' },
 ];
 
 const strokes = `One stroke counts for ${MOST_PER_EDIT} at most.`;

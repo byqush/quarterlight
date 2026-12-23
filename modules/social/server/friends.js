@@ -17,7 +17,7 @@ const SOON = 120, LEAVING = 600, SIGNING_IN = 900;
 const GONE = 2500;                                   // somebody who only reloads the page never left
 
 export function createFriends(s) {
-  const { k } = s, { db } = k;
+  const { k, person, whereIs } = s, { db } = k;
   db.migrate(['ALTER TABLE social_asks ADD COLUMN state INTEGER NOT NULL DEFAULT 0']);
 
   const list = userId => db.all('SELECT b FROM social_friends WHERE a = ?', userId).map(r => r.b)      // every friendship is kept in both directions
@@ -27,21 +27,13 @@ export function createFriends(s) {
   const askOf = (from, to) => db.get('SELECT at, state FROM social_asks WHERE from_id = ? AND to_id = ?', from, to);
 
   // ── what one person may know ────────────────────────────────────────────
-  /** The card of a person without the world: only place says where somebody is. */
-  const person = id => { const p = s.person(id); return p && { ...p, worldId: null }; };
-  const shows = (viewer, id) => s.shares(id) && k.tryUse('accounts')?.allows?.(id, 'where', viewer) !== false;
-  function placeOf(viewer, id) {
-    const place = s.whereIs(viewer, id);
-    return place.state === 'online' && place.world && !shows(viewer, id) ? { ...place, world: null, join: false } : place;
-  }
-
   const told = new Map();                            // viewer -> Map(friend -> the place they were told last), only for those who have asked for their list
   const keyOf = p => `${p.state}|${p.world?.id ?? ''}|${p.world?.name ?? ''}|${p.join}${p.state === 'offline' ? `|${p.seen}` : ''}`;
 
   function stateFor(userId) {
     const mine = new Map(), reachable = id => k.users.get(id) && !s.blocked(userId, id);
     const friends = list(userId).map(id => {
-      const place = placeOf(userId, id);
+      const place = whereIs(userId, id);
       mine.set(id, keyOf(place));
       return { ...person(id), place };
     });
@@ -70,7 +62,7 @@ export function createFriends(s) {
   }
 
   function tellOne(viewer, id, looks) {
-    const place = placeOf(viewer, id), key = keyOf(place), known = told.get(viewer);
+    const place = whereIs(viewer, id), key = keyOf(place), known = told.get(viewer);
     if (!looks && known?.get(id) === key) return;
     known?.set(id, key);
     s.tell(viewer, 'social.presence', looks ? { id, place, person: person(id) } : { id, place });
@@ -183,7 +175,8 @@ export function createFriends(s) {
   });
 
   s.on('social.friend.find', (ctx, { name }) => {
-    const user = k.users.byName(name) ?? k.fail(`Nobody here is called "${name}". The name has to be complete.`);
+    const user = k.users.byName(name);
+    if (!user || s.blocked(ctx.user.id, user.id)) k.fail(`Nobody here is called "${name}". The name has to be complete.`);      // a block looks like a wrong name
     s.mayReach(ctx.user.id, user.id);
     return { person: person(user.id) };
   });
@@ -201,7 +194,7 @@ export function createFriends(s) {
     const there = k.rooms.ofUser(id), called = callAge(id, me) < CALL;
     if (there && there === k.rooms.ofUser(me)) {
       if (!s.mayEnter(me, there)) k.fail('There are no shortcuts in a private round.');
-    } else if (!together && !called && !shows(me, id)) k.fail(`${name} does not show where they are. Ask them to call you.`);
+    } else if (!together && !called && !s.shows(me, id)) k.fail(`${name} does not show where they are. Ask them to call you.`);
     const trip = await s.visit(me, id);
     calls.delete(`${id} ${me}`);
     const now = k.rooms.ofUser(id);

@@ -1,9 +1,5 @@
 # The contract
 
-> **23 December: the run was interrupted and continues now.** Packages W18.5, W04.2, W04.3, W04.5, W09.2, W09.4, W09.5, W11.1 to W11.5, W06.1 and W06.2 were half done when
-> it stopped. If you own one of them, the files you find on your paths are **your own earlier work**, not a colleague's: read them first, keep what is good, repair what
-> broke off in the middle, finish the brief, and test everything again, because nothing of it was reported as working. All other packages of W04, W09, W10 and W18 are done.
->
 > Work in few, well-prepared steps. Put several checks into one browser run and look at **one contact sheet or a few pictures**, not at dozens: every picture you open is sent
 > again with each of your later steps, and many agents share one line.
 
@@ -72,6 +68,10 @@ JSON frames `{ t, d, r? }`, replies `{ r, d }` or `{ r, e }`. Binary frames: `sh
 (`ql_<server id>`, HttpOnly, SameSite=Strict). `GET /healthz`, and `GET /metrics` for this computer and admins. Routes of modules start with `/api/`. Errors: status 4xx with `{ error: 'readable sentence' }`. The first account that signs up on a server is its admin.
 Static: `/` page, `/client/`, `/shared/`, `/modules/<id>/client|shared/`, `/vendor/<package>/`. Nothing under `server/` is ever served.
 
+Account, for whoever is signed in: `GET /api/account` gives `{ guest, created, hasRecovery, recoveryAt, recovered, worlds: [name], devices: [{ id, label, created, seen, current, online }] }`;
+`POST /api/account/password { current?, next }` and `/api/account/signout { id | others: true }` answer the same; `/api/account/recovery { password }` gives `{ code }`; `/api/account/delete { name, password? }` gives `{ me: null }`.
+`/api/login` takes a recovery code in place of the password, once.
+
 **Socket** `/ws` (session cookie, same origin only).
 
 | Client to server | Payload | Answer |
@@ -103,7 +103,7 @@ Static: `/` page, `/client/`, `/shared/`, `/modules/<id>/client|shared/`, `/vend
 | `world.update` | `{ patch }` |
 | `me` / `wallet` / `items` | `{ patch }` / `{ balance, amount, reason }` / `{ items: [Stack] }` |
 | `notice` | `{ text, kind }` shown as a toast |
-| `kicked` | `{ reason }`, then the socket closes with 4000 (another tab took over) or 4001 (sent away). 1001: the server stops |
+| `kicked` | `{ reason, final }`, `final`: there is no way back into the game from this page. Then the socket closes with 4000 (another tab took over) or 4001 (sent away). 1001: the server stops |
 
 P = `{ id, netId, name, color, initials, role, avatar, equipped, extra, x, y, z, yaw, pitch, mode, flags }`. E = `{ id, netId, type, owner, state, x, y, z, qx, qy, qz, qw }`.
 Marks whose name starts with `_` stay on the server. After `world.enter` the client ignores SNAP data older than its `room`. After `you.warp` the server ignores PSTATE frames whose `warp` is older.
@@ -118,6 +118,7 @@ Marks whose name starts with `_` stay on the server. After `world.enter` the cli
 
 **Keys.** W A S D and arrows move, Space jump and hold to glide, Shift sprint, Ctrl crouch, F fly (where allowed), V camera, E use, R rotate or reload, Q quick ability, G emotes, B build,
 M map and worlds, I bag, O people, J journal, K wardrobe, L world settings, H home, P photo, Tab scoreboard, Enter chat, 1-9 slots, Esc menu, F1 help, F3 performance, F8 hide the interface.
+Y and N answer a question of another player (a handshake, a trade), only while that question is open.
 A key means one thing at a time: use `when` in `input.action`.
 
 ## Squads and folders

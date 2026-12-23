@@ -110,7 +110,7 @@ function draw({ template, size, seed, chunks, props, spawn }) {
         fn(c.cx, c.cy, c.cz, new Uint16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)));
       }
     });
-    return pack(mini, JSON.parse(props), spawn);
+    return pack(mini, props, spawn);
   }
   const def = reg.templates.get(template);
   if (!def) throw new Error(`there is no template "${template}"`);

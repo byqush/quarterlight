@@ -62,7 +62,7 @@ export function stepAt(distance, now = -1) {
   return step;
 }
 
-export function createPlates(app) {
+export function createPlates(app, parts) {
   const { engine, ui, bus, store } = app, { THREE, camera } = engine, { h, root } = ui;
   const tags = new Map(), friends = new Set(), plates = new Map(), free = [], byElement = new Map(), view = new THREE.Matrix4(), from = [0, 0, 0], dir = [0, 0, 0];
   const layer = h('div.layer.is-hud.avatars-faces-plates', { 'aria-hidden': 'true' });
@@ -189,7 +189,7 @@ export function createPlates(app) {
     }
   }
   function show(plate, dt) {
-    const goal = plate.on && plate.seen && plate.w ? plate.clear * Math.min(1, Math.max(0, (SEEN - plate.p.distance) / FADE)) : 0, { style } = plate.el;
+    const goal = plate.on && plate.seen && plate.w && !parts.arrivals?.building(plate.p.id) ? plate.clear * Math.min(1, Math.max(0, (SEEN - plate.p.distance) / FADE)) : 0, { style } = plate.el;
     plate.alpha += (goal - plate.alpha) * Math.min(1, dt * (goal < plate.alpha ? 16 : 8));
     if (!plate.on) plate.alpha = 0;                                         // behind us: nothing to fade
     const shown = Math.round(plate.alpha * 20) / 20;

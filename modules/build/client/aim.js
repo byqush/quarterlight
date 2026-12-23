@@ -2,11 +2,14 @@
 import { LIMIT } from '../shared/ids.js';
 
 const SKIN = 0.02;
+const NEARLY = 90;                      // metres up to which a target counts as "too far away" for somebody who flies; beyond it there is only air
+
+const FAR_LOOK = { props: false };
 
 export function createAim(app) {
   const { THREE, camera } = app.engine, from = new THREE.Vector3(), dir = new THREE.Vector3(), eye = new THREE.Vector3(), o = [0, 0, 0], d = [0, 0, -1];
   const aim = {
-    /** 'block', 'prop', 'solid' (a platform or another body), 'air' (a free place in front of somebody who flies) or 'none'. */
+    /** 'block', 'prop', 'solid' (a platform; one looks past other people, who stand in the way all the time), 'air' (a free place in front of somebody who flies) or 'none'. */
     kind: 'none',
     t: 0,
     point: [0, 0, 0],               // where the ray ends, metres
@@ -62,7 +65,7 @@ export function createAim(app) {
         for (let i = 0; i < 3; i++) aim.cell[i] = aim.at[i];
       }
       aim.height = Math.min(1, Math.max(0, aim.point[1] - (aim.kind === 'block' ? aim.cell[1] : aim.at[1])));
-    } else if (app.player.mode === 'fly') {
+    } else if (app.player.mode === 'fly' && !app.physics.ray(o, d, NEARLY, FAR_LOOK)) {
       aim.kind = 'air'; aim.t = LIMIT.hand; aim.height = 0;
       for (let i = 0; i < 3; i++) { aim.point[i] = o[i] + d[i] * LIMIT.hand; aim.cell[i] = aim.at[i] = Math.floor(aim.point[i]); aim.normal[i] = i === 1 ? 1 : 0; }
     }

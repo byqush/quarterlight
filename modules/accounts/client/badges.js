@@ -1,6 +1,5 @@
 // Badges in the browser: what you have, the moment one falls into your hand, and the way to the tab. Owner: W09.3.
 import { TELL } from '../shared/messages.js';
-import { PROGRESS } from '../shared/badges.js';
 import { drawPin } from './badge-art.js';
 import { createBadgeTab } from './badge-tab.js';
 
@@ -8,6 +7,8 @@ const SHOW_MS = 4200, BUSY_MS = 2600;         // one pin, and one pin while othe
 const FALL_MS = 330;                          // from the top of the sign until it lands
 const ONE_BY_ONE = 4;                         // more than this at once and the rest comes on one sign
 const HANDFUL = 7;                            // pins on that sign
+const PATIENCE = 400;                         // ms between two looks whether there is room for a sign
+const HANDS_FULL = 3500;                      // ms after the last block, and after two people have met for a handshake
 
 const COIN = [[1, 0.9, 1], [1.48, 0.5, 0.75], [2.11, 0.42, 0.55], [2.58, 0.24, 0.4], [3.42, 0.12, 0.25]];
 
@@ -72,7 +73,7 @@ export function createBadges(a) {
   // ── the moment ──────────────────────────────────────────────────────────
   app.audio.define('accounts:pin', { bus: 'sfx', volume: 0.5, seconds: 1.1, variants: 2, jitter: 0.02, caption: 'a pin drops', make: clink });
   const waiting = [];
-  let signs = 0;
+  let signs = 0, later = 0;
 
   /** Hangs a small sign under the top edge. ui.banner(fn) keeps all signs of the platform in one line, one after another, and waits while travelling. */
   function sign(build, ms) {
@@ -96,9 +97,16 @@ export function createBadges(a) {
   const many = list => plate('NEW BADGES', list.slice(0, HANDFUL).map(b => icon(b.def, 52)), `${list.length} more at once`,
     `${list.slice(0, 3).map(b => b.def.title).join(', ')}${list.length > 3 ? ' and others' : ''}. They hang under You, Badges.`);
 
-  /** One sign at a time is asked for, so whatever arrives meanwhile can still be put together. */
+  let handsFull = 0;                          // until when somebody is in the middle of something
+  for (const evt of ['build:edit', 'build:thing']) app.bus.on(evt, () => { handsFull = performance.now() + HANDS_FULL; });
+  app.net.on('avatars.duo', d => { const me = app.store.get('me')?.id; if (d.a === me || d.b === me) handsFull = performance.now() + HANDS_FULL; });
+  const badMoment = () => ui.anyOpen() || Boolean(app.store.get('logic.game')) || performance.now() < handsFull;
+
+  /** One sign at a time is asked for, so whatever arrives meanwhile can still be put together. A sign never hangs over a panel somebody is reading, a game or a wall that is just going up. */
   function next() {
+    clearTimeout(later);
     if (signs || !waiting.length) return;
+    if (badMoment()) { later = setTimeout(next, PATIENCE); return; }
     const list = shown >= ONE_BY_ONE - 1 && waiting.length > 1 ? waiting.splice(0) : [waiting.shift()];
     shown = waiting.length ? shown + 1 : 0;
     sign(() => (list.length > 1 ? many(list) : one(list[0])), () => (waiting.length ? BUSY_MS : SHOW_MS));
@@ -114,7 +122,7 @@ export function createBadges(a) {
     waiting.push(news);
     next();
   });
-  app.net.on(PROGRESS, ({ progress }) => { Object.assign(own.progress, progress); changed('progress'); });
+  app.net.on(TELL.progress, ({ progress }) => { Object.assign(own.progress, progress); changed('progress'); });
 
   createBadgeTab(a, state, icon);
   return { icon, def };

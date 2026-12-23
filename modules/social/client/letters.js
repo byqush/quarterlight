@@ -5,6 +5,7 @@
 //   write(userId)     opens an empty letter to this person, or the choice of a person when none is given
 import { MOST } from '../shared/messages.js';
 import { createLettersPage } from './letters-page.js';
+import { tone } from './tones.js';
 
 const emptyDraft = () => ({ to: null, text: '', coins: 0, gifts: [], key: null });      // gifts: [{ stack, qty }], to: a person
 
@@ -107,7 +108,7 @@ export function createLetters(c) {
   /** The person as far as this browser knows them: from the lists, or from the world around us. */
   function personOf(id) {
     const listed = box.people().find(p => p.person.id === id)?.person, p = listed ? null : app.players.get(id);
-    return listed ?? (p && { id, name: p.name, color: p.color, initials: p.initials, avatar: p.recipe ?? null, row: p.extra.row ?? null });
+    return listed ?? (p && c.kit.personOf(p));
   }
   function write(userId) {
     c.people.open('letters', { write: true, to: userId ? personOf(userId) : null });
@@ -133,11 +134,7 @@ function defineSounds(app) {
       const run = (src, t, length) => { src.start(at + t); src.stop(at + t + length); };
       make({
         note(f, t, peak, d, type = 'sine') {
-          const o = ctx.createOscillator();
-          o.type = type;
-          o.frequency.value = f;
-          o.connect(level(peak, t, 0.004, d));
-          run(o, t, d + 0.05);
+          tone(ctx, out, at + t, f, { type, gain: peak, attack: 0.004, length: d });
         },
         paper(f, t, peak, d, q = 0.8) {
           const length = Math.ceil(ctx.sampleRate * (d + 0.06)), buffer = ctx.createBuffer(1, length, ctx.sampleRate), data = buffer.getChannelData(0);

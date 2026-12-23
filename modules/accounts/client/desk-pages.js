@@ -10,9 +10,9 @@ const TIMES = {
 const ICON = { warn: 'message-circle-warning', mute: 'mic-off', kick: 'door-open', ban: 'ban' };
 const EFFECT = {
   warn: name => `${name} reads this in a window and can play on.`,
-  mute: (name, end) => `${name} cannot speak or write ${end ? 'until then' : 'until somebody lifts it'}, but can play on.`,
+  mute: (name, time) => `${name} cannot speak or write${time}, but can play on.`,
   kick: name => `${name} is sent out now and may come back at once.`,
-  ban: (name, end) => `${name} is signed out now and cannot come back ${end ? 'until then' : 'unless somebody lifts it'}.`,
+  ban: (name, time) => `${name} is signed out now and cannot come back${time}.`,
 };
 const ACT = {
   warn: 'warned', mute: 'muted', kick: 'sent out', ban: 'banned', lift: 'lifted a measure for', settle: 'settled a report about', hide: 'took off the map', show: 'allowed on the map', role: 'changed the role of',
@@ -43,7 +43,8 @@ export function walkList(box, choose, enter) {
   return { mark, focus };
 }
 
-const radios = (h, label, options, value, pick) => {
+/** A row of choices of which one holds: arrows walk, options = [[id, ...content]], pick(id) hears about it. */
+export const radios = (h, label, options, value, pick) => {
   const box = h('div.seg.accounts-desk-seg', { role: 'radiogroup', 'aria-label': label, onkeydown: e => {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!step) return;
@@ -84,7 +85,8 @@ export function measureForm(d, { person, whyNot = null, reach = null, first = nu
     act.replaceChildren(icon(ICON[kind], 17), h('span.truncate', null, `${MEASURES[kind].label} ${person.name}${length()}`));
     act.classList.toggle('danger', kind === 'ban');
     act.disabled = why.value.trim().length < REASON.min;
-    effect.textContent = EFFECT[kind](person.name, minutes);
+    // On a low screen the field with the reason may be scrolled away behind the buttons. Nobody decides without seeing what will be read.
+    effect.replaceChildren(EFFECT[kind](person.name, length()), h('span.accounts-desk-echo', null, act.disabled ? ' Give a reason first.' : ` They read: ${why.value.trim()}`));
   }
   async function run() {
     const text = why.value.trim();
@@ -95,10 +97,10 @@ export function measureForm(d, { person, whyNot = null, reach = null, first = nu
     if (answer) d.done(`${person.name} was ${MEASURES[kind].past}${length()}.${answer.address ? ' The address is kept out too.' : ''}`);
   }
 
-  const form = h('section.accounts-desk-form', null, h('h4', null, report ? 'What to do' : 'Take a measure'),
+  const form = h('section.accounts-desk-form', null, h(report ? 'h4.sr-only' : 'h4', null, report ? 'What to do' : 'Take a measure'),
     radios(h, 'Measure', Object.entries(MEASURES).map(([id, m]) => [id, icon(ICON[id], 16), m.label]), kind, pick), times,
-    h('label.field', null, h('span.field-label', null, `The reason, which ${person.name} will read`), why), address, effect, problem,
-    h('div.accounts-desk-actions', null, beside, act));
+    h('label.field', null, h('span.field-label', null, `The reason, which ${person.name} will read`), why), address, problem,
+    h('div.accounts-desk-actions', null, effect, beside, act));
   pick(kind);
   return form;
 }
@@ -112,9 +114,9 @@ export function hideForm(d, { world, whyNot = null, reason = '', report, beside 
     problem.textContent = '';
     if (await parts.attempt(act, () => d.ask('accounts.hide', { world: world.id, reason: why.value.trim(), ...(report && { report }) }), message => { problem.textContent = message; })) d.done(`${world.name} is off the map.`);
   } }, icon('map-pin-off', 17), 'Take it off the map');
-  return h('section.accounts-desk-form', null, h('h4', null, report ? 'What to do' : `Take ${world.name} off the map`),
+  return h('section.accounts-desk-form', null, h(report ? 'h4.sr-only' : 'h4', null, report ? 'What to do' : `Take ${world.name} off the map`),
     h('label.field', null, h('span.field-label', null, `The reason, which ${world.by || 'its owner'} will read`), why),
-    h('p.sub', null, 'It stays as it is, but nobody finds it any more. Its owner cannot put it back, staff can.'), problem, h('div.accounts-desk-actions', null, beside, act));
+    problem, h('div.accounts-desk-actions', null, h('p.sub', null, 'It stays as it is, but nobody finds it any more. Its owner cannot put it back, staff can.'), beside, act));
 }
 
 const lengthOf = s => (MEASURES[s.kind]?.timed ? (s.until ? ` for ${span(s.until - s.at)}` : ' until lifted') : '');
@@ -143,8 +145,8 @@ function liftButton(d, s, name) {
 // ── people ────────────────────────────────────────────────────────────────
 export function peoplePage(d, el, startId) {
   const { a } = d, { app, parts } = a, { ui } = app, { h, icon } = ui;
-  let chosen = startId ?? null, timer = 0, run = 0, reads = 0;
-  const rows = h('div.accounts-desk-list', { role: 'listbox', 'aria-label': 'People' }), detail = h('div.accounts-desk-detail', { tabindex: '-1' }), note = h('p.accounts-desk-keys');
+  let chosen = startId ?? null, timer = 0, run = 0, reads = 0, touched = false;
+  const rows = h('div.accounts-desk-list', { role: 'listbox', 'aria-label': 'People' }), detail = h('div.accounts-desk-detail', { tabindex: '-1', oninput: () => { touched = true; }, onclick: () => { touched = true; } }), note = h('p.accounts-desk-keys');
   const input = h('input', { type: 'search', maxlength: 40, placeholder: 'Find a name', 'aria-label': 'Find a name', data: { autofocus: '' }, oninput: () => { clearTimeout(timer); timer = setTimeout(find, 180); } });
   el.append(h('div.accounts-desk-split', null, h('div.accounts-desk-side', null, h('label.search', null, icon('search'), input), rows, note), detail));
   const walk = walkList(rows, id => choose(id), () => detail.querySelector('[data-first], button')?.focus());
@@ -176,7 +178,7 @@ export function peoplePage(d, el, startId) {
     walk.mark(id);
     read(true);
   }
-  async function read(fresh) {
+  async function read(fresh, own = false) {
     const mine = ++reads, id = chosen;
     if (!id) { detail.replaceChildren(h('div.empty', null, icon('users'), h('p', null, 'Choose somebody to see what has happened so far.'))); return; }
     let page;
@@ -185,6 +187,8 @@ export function peoplePage(d, el, startId) {
     const top = detail.scrollTop;
     detail.replaceChildren(...personView(page));
     detail.scrollTop = fresh ? 0 : top;
+    touched = false;
+    if (own && document.activeElement === document.body) walk.focus();
   }
 
   function personView({ person, place, history, reports, worlds, whyNot, reach }) {
@@ -232,8 +236,8 @@ export function peoplePage(d, el, startId) {
   find();
   read(true);
   return {
-    // Somebody may be in the middle of a sentence: then only the list is read again.
-    refresh() { find(); if (!detail.contains(document.activeElement) || !detail.querySelector('input:focus')) read(false); },
+    // Somebody may be in the middle of choosing a measure: then news of others only renew the list, and nothing changes under the pointer.
+    refresh(own) { find(); if (own || !touched) read(false, own); },
     end() { clearTimeout(timer); run++; reads++; },
   };
 }
@@ -242,7 +246,7 @@ export function peoplePage(d, el, startId) {
 export function runningPage(d, el) {
   const { a } = d, { app, parts } = a, { h, icon } = app.ui, box = h('div.accounts-desk-wide');
   el.append(box);
-  const load = () => parts.fill(box, () => d.ask('accounts.desk', {}), ({ running }) => {
+  const table = () => parts.fill(box, () => d.ask('accounts.desk', {}), ({ running }) => {
     if (!running.length) return h('div.empty', null, icon('hourglass'), h('p', null, 'Nobody is muted or banned.'));
     const now = app.net.now(), me = app.store.get('me');
     return h('table.table.accounts-desk-table', null, h('thead', null, h('tr', null, ['Who', 'What', 'Reason', 'By', ''].map(t => h('th', null, t)))),
@@ -252,8 +256,13 @@ export function runningPage(d, el) {
         h('td', null, s.reason), h('td', { title: stamp(s.at) }, s.byName, h('span.sub', null, parts.ago(s.at))),
         h('td.end', null, s.userId !== me.id && (me.role === 'admin' || !BADGE[s.person?.role] || s.person.role === 'guest') ? liftButton(d, s, s.person?.name ?? 'somebody') : null)))));
   });
-  load();
-  return { refresh: load };
+  /** The button that was pressed is gone with its row, so the keyboard goes on at the next one. */
+  async function refresh(own) {
+    await table();
+    if (own && document.activeElement === document.body) (box.querySelector('td.end button') ?? box.querySelector('button'))?.focus();
+  }
+  table();
+  return { refresh };
 }
 
 // ── log ───────────────────────────────────────────────────────────────────

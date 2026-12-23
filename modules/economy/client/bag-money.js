@@ -47,7 +47,7 @@ export function createMoney(eco) {
   function line({ amount, balance, reason, other, at }) {
     const time = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     return h('li.item.economy-line', null, h('span.economy-way', { class: amount < 0 ? 'is-out' : 'is-in' }, icon(amount < 0 ? 'arrow-up-right' : 'arrow-down-left', 18)),
-      h('span.item-main', null, h('span.item-title', null, reason), h('span.item-sub', null, other ? `${time}, ${amount < 0 ? 'to' : 'from'} ${other}` : time)),
+      h('div.item-main', null, h('div.item-title', null, reason), h('div.item-sub', null, other ? `${time}, ${amount < 0 ? 'to' : 'from'} ${other}` : time)),
       h('span.economy-sum', null, h('b', { class: amount < 0 ? 'is-out' : 'is-in' }, `${amount < 0 ? '−' : '+'}${fmt(Math.abs(amount))}`), h('span', { title: 'What you had afterwards' }, fmt(balance))));
   }
 

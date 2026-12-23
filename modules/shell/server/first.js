@@ -8,8 +8,6 @@ import { MSG, SCHEMA } from '../shared/ids.js';
 import { PRIZE, STEPS, firstOpen, offered, stepOf } from '../shared/steps.js';
 
 const HUB = 'overglass';
-// The browser adds which services it really has, so that a part that failed over there never blocks the way.
-const HELLO = { ...SCHEMA.first, has: { opt: { list: 'id', max: 12 } } };
 
 export function create(k) {
   const tours = new Map(), browsers = new Map();       // of the people who are online: user id -> TOUR as saved, user id -> Set of services
@@ -109,7 +107,7 @@ export function create(k) {
 
   k.bus.on('prop:use', ({ prop, player }) => { if (!isDoor(prop.type)) reach(player.id, 'use'); });
   k.bus.on('user:update', ({ user, patch }) => { if (patch.avatar) reach(user.id, 'look'); });
-  k.bus.on('room:join', ({ room, player }) => { if (room.world.slug !== HUB) reach(player.id, 'door'); });
+  k.bus.on('room:join', ({ room, player }) => { if (room.world.slug !== HUB && !own(room.world, player.id)) reach(player.id, 'door'); });        // one's own world is no visit
   k.bus.on('world:create', ({ world }) => { if (world.ownerId) reach(world.ownerId, 'world'); });
   k.bus.on('edit', ({ room, userId, cells }) => { if (own(room.world, userId) && !load(userId).done.includes('block') && places(cells)) reach(userId, 'block'); });
   for (const event of ['worlds:ignite', 'worlds:publish']) k.bus.on(event, ({ world, userId }) => { if (own(world, userId)) reach(userId, 'coin'); });
@@ -120,7 +118,7 @@ export function create(k) {
   k.bus.on('user:offline', ({ user }) => { tours.delete(user.id); browsers.delete(user.id); });
 
   // ── what a browser may ask ──────────────────────────────────────────────
-  k.net.on(MSG.first, { schema: HELLO, role: 'guest', rate: [10, 10] }, (ctx, { has }) => {
+  k.net.on(MSG.first, { schema: SCHEMA.first, role: 'guest', rate: [10, 10] }, (ctx, { has }) => {
     const { id } = ctx.user, tour = load(id), before = JSON.stringify(tour);
     if (has) browsers.set(id, new Set(has));
     const ends = settle(id, tour);

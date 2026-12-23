@@ -36,6 +36,7 @@ export function createKits(app, placer) {
         app.fx.burst('confetti', [at[0] + 0.5, at[1] + 2, at[2] + 0.5]);
         app.ui.banner(name, { sub: 'Yours now. Play it, then change it.', tone: 'bulb' });
         if (cleared) app.ui.toast(`${cleared} ${cleared === 1 ? 'thing' : 'things'} made room for it. Taking the game back brings them back.`);
+        app.tryUse('shell')?.hint?.('logic.kit', 'shows how it is wired. The game itself starts at its cabinet.', { keys: ['logic.wires'] });
         app.bus.emit('logic:kit', { kit: id });
       },
     });

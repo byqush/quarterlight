@@ -176,7 +176,6 @@ export function create(eco) {
       turnPage();
       k.every(LOOK_AT_CLOCK, turnPage);
       stalls.start();
-      counters.start();
     },
   };
 }

@@ -14,8 +14,9 @@ export function createTouch(app, host) {
   const round = size => `position:absolute;display:none;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:50%;border:2px solid var(--bulb);`
     + 'background:rgba(13,16,32,.62);color:var(--paper);font:700 15px/1 var(--font-tight);letter-spacing:.06em;text-transform:uppercase;touch-action:none;user-select:none;';
 
-  function button(label, action, size, right, bottom, when) {
-    const el = h('div', { role: 'button', 'aria-label': label, style: `${round(size)}pointer-events:auto;right:calc(${right}px + env(safe-area-inset-right));bottom:calc(${bottom}px + env(safe-area-inset-bottom))` }, label);
+  /** Where each one sits is said in ui.css (.touch-key), so that small screens and modules can move it. */
+  function button(label, action, size, name, when) {
+    const el = h(`div.touch-key.is-${name}`, { role: 'button', 'aria-label': label, style: `${round(size)}pointer-events:auto` }, label);
     const up = () => { el.style.background = 'rgba(13,16,32,.62)'; host.release(action); };
     el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); el.style.background = 'rgba(255,122,61,.8)'; host.press(action); });
     el.addEventListener('pointerup', up);
@@ -29,9 +30,9 @@ export function createTouch(app, host) {
     ring = h('div', { style: `${round(2 * REACH)}margin:-${REACH}px 0 0 -${REACH}px;opacity:.75` });
     knob = h('div', { style: `${round(52)}margin:-26px 0 0 -26px;background:var(--bulb);opacity:.85` });
     layer.append(ring, knob);
-    button('Jump', 'jump', 84, 28, 36, () => true);
-    button('Use', 'interact.use', 68, 126, 30, () => !!app.interact?.current?.());
-    button('Down', 'crouch', 60, 44, 134, () => ['fly', 'swim', 'zero', 'climb'].includes(app.player?.mode));
+    button('Jump', 'jump', 84, 'jump', () => true);
+    button('Use', 'interact.use', 68, 'use', () => !!app.interact?.current?.());
+    button('Down', 'crouch', 60, 'down', () => ['fly', 'swim', 'zero', 'climb'].includes(app.player?.mode));
     app.ui.root.prepend(layer);
   }
 

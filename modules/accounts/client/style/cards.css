@@ -116,3 +116,10 @@
   .accounts-edit-preview { grid-row: 1; justify-self: center; width: min(100%, 18rem); }
   .accounts-edit-pair { grid-template-columns: minmax(0, 1fr) 8rem; }
 }
+/* colours look small and feel large under a finger */
+@media (pointer: coarse) {
+  .accounts-edit-colours { gap: 0.85rem; }
+  .accounts-edit-swatch { position: relative; }
+  .accounts-edit-swatch::before { content: ''; position: absolute; inset: -0.4rem; }
+  .accounts-edit-colours > input[type=color] { height: var(--touch); min-height: var(--touch); }
+}

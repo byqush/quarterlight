@@ -37,7 +37,7 @@ export default {
       badges: userId => a.data.badges.of(userId),
       clean,
       muted: userId => a.safety.muted(userId),
-      blocked: (x, y) => a.data.blocks.between(x, y),
+      blocked: (x, y) => a.privacy.blocked(x, y),           // whoever blocks a moderator still reads what that moderator says in the room
       allows: (toUserId, what, fromUserId) => a.privacy.allows(toUserId, what, fromUserId),
     });
   },

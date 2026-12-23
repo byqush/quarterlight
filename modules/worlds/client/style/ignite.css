@@ -1,1 +1,31 @@
 /* W07.4: the coin, the light and the way there. Classes: worlds-ignite-*, worlds-way-* */
+
+/* ── falling to another world ── */
+.worlds-way[hidden] { display: none; }
+.worlds-way { display: grid; justify-items: center; gap: var(--s2); margin-top: 24vh; max-width: min(46rem, 88vw); text-align: center; animation: worlds-way-in 260ms ease-out both; }
+.worlds-way-name { font: 400 clamp(1.7rem, 4.6vw, 3.6rem)/1.08 var(--font-sign); color: var(--bulb-hot); text-transform: uppercase; overflow-wrap: anywhere; text-shadow: 0 0 1.2rem var(--ember), 0 3px 0 var(--ink); }
+.worlds-way-sub { font: 400 clamp(1.1rem, 2vw, 1.5rem)/1 var(--font-screen); letter-spacing: 0.08em; color: var(--paper); text-shadow: 0 2px 0 var(--ink), 0 0 0.6rem var(--ink); }
+/* the names above people live in a HUD layer of their own, without columns */
+:is(#ui.worlds-falling, #ui.worlds-igniting) > .layer.is-hud:not(:has(.hud-col)) { visibility: hidden; }
+#ui.worlds-falling .busy { display: none; }                 /* the chute says the same, with its own words */
+@keyframes worlds-way-in { from { opacity: 0; transform: scale(0.82); } }
+
+/* ── the ceremony ── */
+#ui.worlds-igniting .crosshair { display: none; }
+#ui.worlds-igniting .hud-part:not([data-hud="worlds-ignite"]) { opacity: 0; transition: opacity var(--calm); }
+#ui.worlds-igniting .hud-slot.at-center { transform: none; }      /* on a phone the slot is shifted, and the bars would be shifted and cut with it */
+.worlds-ignite { position: fixed; inset: 0; pointer-events: none; }
+.worlds-ignite::before, .worlds-ignite::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: var(--bezel); animation: worlds-ignite-bar 700ms ease-out both; }
+.worlds-ignite::before { top: 0; transform-origin: top; }
+.worlds-ignite::after { bottom: 0; height: 14vh; transform-origin: bottom; }
+.worlds-ignite-words { position: absolute; z-index: 1; left: 6vw; right: 6vw; bottom: 0; height: 14vh; display: grid; align-content: center; justify-items: center; gap: var(--s1); text-align: center; }
+.worlds-ignite-title { font: 400 clamp(1.4rem, 3vw, 2.4rem)/1.1 var(--font-sign); color: var(--bulb-hot); text-shadow: 0 0 1rem var(--ember), 0 3px 0 var(--ink); }
+.worlds-ignite-sub { font: 400 clamp(1.15rem, 2vw, 1.6rem)/1.1 var(--font-screen); letter-spacing: 0.06em; color: var(--paper); text-shadow: 0 2px 0 var(--ink), 0 0 0.5rem var(--ink); }
+.worlds-ignite-title:empty, .worlds-ignite-sub:empty { display: none; }
+.worlds-ignite-words > * { animation: worlds-ignite-word 320ms ease-out both; }
+.worlds-ignite-skip { position: absolute; right: 2.5vw; top: calc(4.5vh - 1.15rem); z-index: 1; min-height: 2.3rem; padding: 0.3rem 0.9rem; pointer-events: auto; background: transparent; border: 0; box-shadow: none; color: var(--paper-dim); font: 600 var(--t-sm)/1 var(--font-ui); }
+.worlds-ignite-skip:hover, .worlds-ignite-skip:focus-visible { color: var(--paper); }
+@keyframes worlds-ignite-bar { from { transform: scaleY(0); } }
+@keyframes worlds-ignite-word { from { opacity: 0; transform: translateY(0.5rem); } }
+
+.calm .worlds-way, .calm .worlds-ignite::before, .calm .worlds-ignite::after, .calm .worlds-ignite-words > * { animation: none; }

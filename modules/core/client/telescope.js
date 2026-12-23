@@ -10,10 +10,12 @@ export function createTelescope(app) {
     if (end) return;
     const { camera } = app.engine, k = prop.scale || 1, eye = [prop.x, prop.y + HEIGHT * k, prop.z];
     let yaw = prop.yaw, pitch = 0.05, zoom = 20, shown = 20;
-    const lens = app.ui.h('div.core-lens');
+    const { h } = app.ui, words = 'display:flex;gap:.6rem;align-items:center;position:absolute;left:50%;bottom:max(1.2rem,var(--safe-b));transform:translateX(-50%);white-space:nowrap;color:var(--paper-dim);font-size:var(--t-sm)';
+    const lens = h('div.core-lens', null, h('p', { style: words }, app.input.device === 'touch' ? null : 'Mouse to look around, wheel to come closer',
+      h('button.small', { tabindex: '-1', style: { pointerEvents: 'auto' }, onclick: () => stop() }, 'Step back')));
     lens.style.cssText = 'position:fixed;inset:0;z-index:30;pointer-events:none;background:radial-gradient(circle at 50% 50%, transparent 0 41vmin, rgb(13 16 32 / .55) 43vmin, #0d1020 46vmin)';
     const leave = [
-      () => lens.remove(),
+      () => { lens.remove(); app.ui.root.classList.remove('cinema'); },               // the name for scenes nobody may talk over
       app.camera.push('core.telescope', {
         update(cam, dt) {
           shown += (zoom - shown) * Math.min(1, dt * 9);
@@ -35,6 +37,7 @@ export function createTelescope(app) {
       app.bus.on('world:leave', () => stop()),
     ];
     app.ui.root.append(lens);
+    app.ui.root.classList.add('cinema');
     app.player.hold('core.telescope', true);
     app.player.avatar?.visible(false);
     app.audio.play('relay:click', { volume: 0.5 });

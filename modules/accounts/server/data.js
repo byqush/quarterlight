@@ -2,6 +2,7 @@
 // What is asked for all the time (blocks, running mutes and bans) is remembered in memory.
 
 const PAGE = 50, KEEP = 5000;
+const DESK = 60;                          // open reports on the desk at once, the oldest first; the next ones move up
 
 const STEPS = [
   'CREATE TABLE accounts_badges (user_id TEXT NOT NULL, badge TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, badge)) STRICT, WITHOUT ROWID',
@@ -44,7 +45,8 @@ export function createData(k) {
     give: (userId, badge) => db.run('INSERT INTO accounts_badges VALUES (?, ?, ?) ON CONFLICT DO NOTHING', userId, badge, now()).changes === 1,
     /** Newest first: [{ id, at }]. */
     of: userId => db.all('SELECT badge AS id, at FROM accounts_badges WHERE user_id = ? ORDER BY at DESC, badge', userId).map(r => ({ ...r })),
-    holders: badge => db.get('SELECT count(*) AS n FROM accounts_badges WHERE badge = ?', badge).n,
+    /** { badge: how many people have it } */
+    holders: () => Object.fromEntries(db.all('SELECT badge, count(*) AS n FROM accounts_badges GROUP BY badge').map(r => [r.badge, r.n])),
   };
   const progress = {
     get: (userId, key) => db.get('SELECT n FROM accounts_progress WHERE user_id = ? AND key = ?', userId, key)?.n ?? 0,
@@ -120,7 +122,11 @@ export function createData(k) {
       return reports.get(Number(lastInsertRowid));
     },
     get: id => reportOf(db.get('SELECT * FROM accounts_reports WHERE id = ?', id)),
-    open: () => db.all('SELECT * FROM accounts_reports WHERE done_at IS NULL ORDER BY id LIMIT 200').map(reportOf),
+    open: () => db.all('SELECT * FROM accounts_reports WHERE done_at IS NULL ORDER BY id LIMIT ?', DESK).map(reportOf),
+    /** Only what is needed to count them: [{ kind, targetId }]. */
+    openTargets: () => db.all('SELECT kind, target_id AS targetId FROM accounts_reports WHERE done_at IS NULL'),
+    openBy: byId => db.get('SELECT count(*) AS n FROM accounts_reports WHERE by_id = ? AND done_at IS NULL', byId).n,
+    countAbout: targetId => db.get('SELECT count(*) AS n FROM accounts_reports WHERE target_id = ?', targetId).n,
     done: () => db.all('SELECT * FROM accounts_reports WHERE done_at IS NOT NULL ORDER BY done_at DESC LIMIT ?', PAGE).map(reportOf),
     waiting: () => db.get('SELECT count(*) AS n FROM accounts_reports WHERE done_at IS NULL').n,
     /** An open report by the same person about the same target, so nobody files it ten times. */

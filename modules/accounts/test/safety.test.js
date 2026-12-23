@@ -6,6 +6,7 @@ import path from 'node:path';
 import { server, sleep, call } from '../../../tools/testkit.mjs';
 import { ROOT } from '../../../tools/lib-args.mjs';
 import { isOwnAddress } from '../server/safety.js';
+import { createHeard } from '../server/heard.js';
 
 const r13 = s => s.replace(/[a-z]/gi, c => { const base = c <= 'Z' ? 65 : 97; return String.fromCharCode((c.charCodeAt(0) - base + 13) % 26 + base); });
 const HATE = r13('avttre'), RUDE = r13('shpx');
@@ -51,6 +52,44 @@ test('a report carries what the server heard, and nobody else\'s whispers', asyn
   assert.equal(r.by.name, 'Ann');
   assert.deepEqual(r.first, { kind: 'warn', minutes: null });
   assert.ok(!JSON.stringify(reports).includes('secret') && !JSON.stringify(reports).includes('invented'));
+});
+
+test('a letter counts as heard only when it arrived, and only for the one who got it', async () => {
+  const eve = await join('Eve'), fay = await join('Fay');
+  const letter = (text, key) => eve.request('social.letter.send', { to: fay.me.id, text, coins: 0, gifts: [], key });
+  await refused(letter('a letter that never arrives', 'k1'), /friends/);
+  await eve.request('social.friend.ask', { to: fay.me.id });
+  await fay.request('social.friend.answer', { from: eve.me.id, yes: true });
+  await letter('I know where you build', 'k2');
+  assert.equal((await letter('I know where you build', 'k2')).again, true);
+  await sleep(30);
+  await fay.request('accounts.report', { kind: 'user', id: eve.me.id, reason: 'threat' });
+  await bob.request('accounts.report', { kind: 'user', id: eve.me.id, reason: 'other' });
+  const reports = (await mod.request('accounts.desk', {})).reports.filter(r => r.targetId === eve.me.id);
+  const said = name => reports.find(r => r.by.name === name).evidence.said.map(l => [l.channel, l.text]);
+  assert.deepEqual(said('Fay'), [['letter', 'I know where you build']]);
+  assert.deepEqual(said('Bob'), []);
+  for (const r of reports) await mod.request('accounts.settle', { report: r.id, outcome: 'nothing' });
+  await eve.close(); await fay.close();
+});
+
+test('whispering a lot does not push out what was said aloud, and memory stays small', () => {
+  let hook = null, now = 0;
+  const room = { key: 'city', world: { name: 'Overglass', visibility: 'public' }, players: new Map() };
+  const heard = createHeard({
+    safety: { muted: () => false }, privacy: { allows: () => true }, data: { blocks: { between: () => false } },
+    k: { tryUse: () => null, now: () => now, every() {}, bus: { on() {} }, net: { use(fn) { hook = fn; } }, users: { isOnline: () => true, byName: () => null } },
+  });
+  const say = (channel, text, to) => { now += 10; hook({ user: { id: 'u_eve' }, room }, 'social.say', { channel, text, to }); };
+  say('here', 'nobody wants you here');
+  for (let i = 0; i < 40; i++) say('whisper', `line ${i}`, 'u_friend');
+  assert.deepEqual(heard.of('u_eve', 'u_ann').map(l => l.text), ['nobody wants you here']);
+  assert.deepEqual(heard.of('u_eve', 'u_friend').map(l => l.text), ['nobody wants you here', ...Array.from({ length: 12 }, (_, i) => `line ${28 + i}`)]);
+  for (let n = 0; n < 20; n++) for (let i = 0; i < 12; i++) say('whisper', 'more', `u_${n}`);
+  assert.ok(Array.from({ length: 20 }, (_, n) => heard.of('u_eve', `u_${n}`).length - 1).reduce((x, y) => x + y) < 72);
+  assert.deepEqual(heard.of('u_eve', 'u_ann').map(l => l.text), ['nobody wants you here']);
+  now += 700000;
+  assert.deepEqual(heard.of('u_eve', 'u_ann'), []);
 });
 
 test('one open report per person and target; odd targets are refused', async () => {
@@ -184,6 +223,10 @@ test('a world taken off the map stays there until staff allow it again', async (
   await refused(ann.request('world.settings', { id: world.id, patch: { visibility: 'public' } }), /off the map/);
   await refused(ann.request('worlds.ignite', { world: world.id }), /off the map/);
   s.kernel.worlds.update(world.id, { visibility: 'public' });            // another module by mistake
+  await sleep(50);
+  assert.equal(live.visibility, 'unlisted');
+  await refused(mod.request('world.settings', { id: world.id, patch: { visibility: 'public', name: 'much too long '.repeat(12) } }), /./);
+  s.kernel.worlds.update(world.id, { visibility: 'public' });            // a change by staff that was refused opens nothing
   await sleep(50);
   assert.equal(live.visibility, 'unlisted');
   await mod.request('world.settings', { id: world.id, patch: { visibility: 'public' } });

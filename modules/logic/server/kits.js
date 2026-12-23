@@ -1,7 +1,9 @@
 // Puts a ready-made game into a world in one stroke, and takes it away again if it was the wrong place.
 //   logic.kit { kit, at: [x, y, z], rot } -> { props, name, cleared }        logic.unkit {} -> { name }
+import { LIMITS } from '../../../shared/constants.js';
 import { createPlan, placePlan, wireUp } from '../shared/kit.js';
 import { KITS, kitById } from '../shared/kits/index.js';
+import { LIMIT } from '../shared/ports.js';
 
 const UNDO_MS = 15 * 60000;
 const REACH = 90;                        // metres between the wright and the entrance
@@ -19,12 +21,13 @@ export function createKits(k) {
     const within = p => p.x >= min[0] && p.x <= max[0] + 1 && p.z >= min[2] && p.z <= max[2] + 1 && p.y > min[1] + 0.5 && p.y <= max[1] + 1, [px, py, pz] = room.world.spawn;
     if (within({ x: px, y: py, z: pz })) k.fail('People arrive exactly there. Leave the arrival point free.');
     const before = [], cells = [], cleared = room.props.all().filter(within).map(p => structuredClone(p));     // what stands in the way comes back with undo
+    if (room.props.all().length - cleared.length + plan.props.length > LIMITS.propsPerWorld || (room.data.logic?.wires.size ?? 0) + plan.wires.length > LIMIT.wires) k.fail('This world is too full for a whole game. Take some things away first.');
     for (const p of cleared) room.props.remove(p.id);
     for (let i = 0; i < placed.cells.length; i += 4) {
       const [x, y, z, cell] = [placed.cells[i], placed.cells[i + 1], placed.cells[i + 2], placed.cells[i + 3]], old = room.voxels.get(x, y, z);
       if (old !== cell) { before.push(x, y, z, old); cells.push(x, y, z, cell); }
     }
-    room.edit(cells, { by, save });
+    room.edit(cells, { save });                                      // nobody's own hand laid these: no badge, no first block
     const props = wireUp(plan, placed.props.map(p => ({ ...p, id: k.uid('p'), by })));
     for (const p of props) room.props.add(p, { save });
     return { before, cleared, ids: props.map(p => p.id) };
@@ -47,7 +50,7 @@ export function createKits(k) {
     mayBuild(ctx);
     player.data.logicKit = null;
     for (const id of last.ids) room.props.remove(id);
-    room.edit(last.before, { by: player.id });
+    room.edit(last.before);
     for (const p of last.cleared) if (!room.props.get(p.id)) room.props.add(p);
     return { name: last.title };
   });

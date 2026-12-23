@@ -23,7 +23,7 @@
 .accounts-report-thanks > .icon { width: 2.4rem; height: 2.4rem; color: var(--teal); }
 .accounts-report-thanks > h3 { font-size: var(--t-xl); }
 .accounts-report-thanks > button { margin-top: var(--s3); min-width: 9rem; }
-.accounts-report-blocked { font-size: var(--t-sm); color: var(--paper-dim); }
+.accounts-report-blocked { display: flex; align-items: flex-start; justify-content: center; gap: var(--s2); text-align: left; text-wrap: wrap; font-size: var(--t-sm); color: var(--paper-dim); }
 
 .accounts-safety-reason, .accounts-desk-quote { margin: 0; padding: var(--s3) var(--s4); border-left: 3px solid var(--ash); border-radius: 0 var(--corner) var(--corner) 0; background: var(--well); color: var(--paper); overflow-wrap: anywhere; white-space: pre-line; }
 .accounts-safety-reason { margin: var(--s2) 0 var(--s4); border-left-color: var(--rose); font-size: var(--t-lg); }
@@ -68,7 +68,7 @@ button.accounts-desk-name:disabled { opacity: 1; }
 .accounts-desk-reason { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s4); font-size: var(--t-lg); font-weight: 600; }
 .accounts-desk-reason > .icon { color: var(--rose); }
 .accounts-desk-quote { margin-top: var(--s2); }
-.accounts-desk-form + button { margin-top: var(--s3); }
+.accounts-desk-maker { margin-top: var(--s3); }
 
 .accounts-desk-said { border-radius: var(--corner); background: var(--well); padding: var(--s2) 0; }
 .accounts-desk-said > li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) auto; gap: var(--s3); align-items: baseline; padding: 0.22rem var(--s4); }
@@ -88,7 +88,14 @@ button.accounts-desk-name:disabled { opacity: 1; }
 .accounts-desk-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s3); }
 /* the decision is always in sight, however long the evidence above it is */
 .accounts-desk-form > .accounts-desk-actions { position: sticky; bottom: calc(-1 * var(--s5)); z-index: 1; margin: 0 calc(-1 * var(--s4)) calc(-1 * var(--s4)); padding: var(--s3) var(--s4) var(--s4); border-top: 1px solid var(--line); border-radius: 0 0 var(--corner) var(--corner); background: var(--plate); }
+/* where there is room for it, the whole decision stays: nobody warns with a reason that is out of sight */
+@media (min-width: 821px) and (min-height: 800px) {
+  .accounts-desk-form:last-child { position: sticky; bottom: calc(-1 * var(--s5)); z-index: 1; margin-bottom: calc(-1 * var(--s5)); border-radius: var(--corner) var(--corner) 0 0; box-shadow: 0 -1px 0 var(--line-hi), 0 -1.2rem 1.2rem -0.6rem var(--ink); }
+  .accounts-desk-form:last-child > .accounts-desk-actions { position: static; }
+}
+.accounts-desk-actions > .sub { flex: 1 1 14rem; align-self: center; font-size: var(--t-sm); }
 .accounts-desk-actions > button { max-width: 100%; }
+@media (min-width: 821px) and (min-height: 800px) { .accounts-desk-echo { display: none; } }
 .accounts-desk-actions > button > .truncate { max-width: 26rem; }
 
 .accounts-desk-history > li { display: flex; align-items: center; gap: var(--s3); padding: 0.55rem 0; }
@@ -132,4 +139,5 @@ button.accounts-desk-name:disabled { opacity: 1; }
   .accounts-desk-head { flex-wrap: wrap; }
   .accounts-desk-head > div { flex-basis: calc(100% - 5rem); }
 }
+@media (pointer: coarse) { .accounts-report-reason { min-height: var(--touch); } }
 @media (pointer: coarse) { .accounts-desk-side > .accounts-desk-keys:has(kbd) { display: none; } }

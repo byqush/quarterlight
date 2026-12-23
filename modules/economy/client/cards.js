@@ -23,7 +23,7 @@ export function createCards(app, pictures) {
   function tile({ item, qty = 1, meta = null, price: cost = null, currency = null, sub = null, on = false, disabled = false, mark = null, onclick }) {
     const no = Number.isInteger(meta?.no) ? `No. ${meta.no}` : null;
     return h('button.economy-tile', { data: { rarity: defOf(item)?.rarity ?? 'common' }, 'aria-pressed': String(on), disabled, onclick, 'aria-label': `${title(item)}${qty > 1 ? `, ${qty}` : ''}` },
-      pictures.picture(item, 84), qty > 1 ? h('span.economy-qty.num', null, `×${fmt(qty)}`) : null, mark ? h('span.economy-mark', null, icon(mark, 16)) : null,
+      pictures.picture(item, 84, meta), qty > 1 ? h('span.economy-qty.num', null, `×${fmt(qty)}`) : null, mark ? h('span.economy-mark', null, icon(mark, 16)) : null,
       h('span.economy-name', null, title(item)), sub || no ? h('span.economy-sub', null, sub ?? no) : null, cost === null ? null : price(cost, currency));
   }
 

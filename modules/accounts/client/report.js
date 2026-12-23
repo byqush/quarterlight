@@ -15,7 +15,7 @@ export function createReport(a) {
       h('h3', null, answer.again ? 'You have told us already' : 'Thank you for speaking up'),
       h('p', null, next),
       h('p.sub', null, `You will hear when it was looked at, but not what was done. ${target.kind === 'user' ? `${target.name} is never told who reported them.` : 'Nobody is told who reported it.'}`),
-      blocked ? h('p.accounts-report-blocked', null, icon('ban', 16), ` ${target.name} is blocked. You can undo that under You, Privacy.`) : null,
+      blocked ? h('p.accounts-report-blocked', null, icon('ban', 16), h('span', null, `${target.name} is blocked. Undo it under You, Privacy.`)) : null,
       h('button.primary', { onclick: () => panel.close(), data: { autofocus: '' } }, 'Done')));
     el.querySelector('button').focus();
   }

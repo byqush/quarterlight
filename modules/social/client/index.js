@@ -28,6 +28,9 @@ export default {
       people: tab => c.people.open(tab),
       write: userId => c.letters.write(userId),
       ask: c.ask,
+      /** Is this person on my list? The bus event 'social:friends' { ids } tells when the list changes. */
+      isFriend: userId => c.friends.is(userId),
+      inParty: () => Boolean(c.party.get()),
     });
   },
 };

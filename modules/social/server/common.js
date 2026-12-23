@@ -17,10 +17,12 @@ export function createCommon(k) {
   const known = id => k.users.get(id) ?? k.fail('That person does not exist any more.');
   const nameOf = id => k.users.get(id)?.name ?? 'Somebody';
 
-  /** Safe to send to anyone: { id, name, color, avatar, initials, role, online, worldId, row }. null when there is no such person. */
+  /** Safe to send to anyone: { id, name, color, avatar, initials, role, online, row }, or null when there is no such person. Where somebody is, only whereIs says. */
   function person(id) {
     const card = k.users.card(id);
-    return card && { ...card, row: s.rows?.of(id) ?? null };
+    if (!card) return null;
+    const { worldId, ...rest } = card;
+    return { ...rest, row: s.rows.of(id) };
   }
 
   const blocked = (a, b) => Boolean(accounts()?.blocked?.(a, b));
@@ -38,11 +40,23 @@ export function createCommon(k) {
     if (r.ok === false) k.fail(r.reason || 'Please say that in another way.');
     return r.text ?? text;
   }
-  function mayTalk(userId) { if (accounts()?.muted?.(userId)) k.fail('You are muted for now. You can still read along.'); }
+  function mayTalk(userId) {
+    const muted = accounts()?.muted?.(userId);
+    if (muted) k.fail(muted.say ?? 'You are muted for now. You can still read along.');
+  }
+
+  /** False for a private round, where nobody drops in. */
+  const isOpen = room => OPEN_ROOM.test(room.instance);
+  /** Whether viewer may be taken to this room. */
+  const mayEnter = (viewerId, room) => isOpen(room) && k.worlds.can(known(viewerId), room.world, 'visit');
 
   const shares = id => k.store.get(`user:${id}`, 'share', true);
-  /** Whether viewer may be taken to this room. */
-  const mayEnter = (viewerId, room) => OPEN_ROOM.test(room.instance) && k.worlds.can(known(viewerId), room.world, 'visit');
+  function company(a, b) {
+    const row = s.rows.of(a);
+    return s.party.together(a, b) || Boolean(row && row.id === s.rows.of(b)?.id);
+  }
+  /** Whether this person lets the viewer know which world they are in. The choice "friends" on the privacy page of the account includes party and Row. */
+  const shows = (viewerId, id) => shares(id) && !blocked(viewerId, id) && (company(viewerId, id) || accounts()?.allows?.(id, 'where', viewerId) !== false);
 
   /**
    * Where somebody is, as far as the viewer may know. For friends, party and Row lists.
@@ -53,7 +67,7 @@ export function createCommon(k) {
     if (!k.users.isOnline(id)) return { state: 'offline', seen, world: null, join: false };
     const room = k.rooms.ofUser(id);
     if (room && room === k.rooms.ofUser(viewerId)) return { state: 'here', seen, world: { id: room.world.id, name: room.world.name }, join: false };
-    if (!room || !shares(id) || !mayEnter(viewerId, room)) return { state: 'online', seen, world: null, join: false };
+    if (!room || !shows(viewerId, id) || !mayEnter(viewerId, room)) return { state: 'online', seen, world: null, join: false };
     return { state: 'online', seen, world: { id: room.world.id, name: room.world.name }, join: true };
   }
 
@@ -72,7 +86,7 @@ export function createCommon(k) {
     const room = k.rooms.ofUser(targetId), other = k.rooms.playerOf(targetId), name = nameOf(targetId);
     if (!room || !other) k.fail(`${name} is between worlds right now. Try again in a moment.`);
     if (k.rooms.ofUser(userId) !== room) {
-      if (!OPEN_ROOM.test(room.instance)) k.fail(`${name} is in a private round. Try again when it is over.`);
+      if (!isOpen(room)) k.fail(`${name} is in a private round. Try again when it is over.`);
       if (!k.worlds.can(known(userId), room.world, 'visit')) k.fail(`${name} is in a private world. Its owner can invite you.`);
     }
     await k.rooms.send(userId, room.world.id, { instance: room.instance, at: beside(room, other) });
@@ -81,7 +95,7 @@ export function createCommon(k) {
 
   // The parts add themselves here (s.chat, s.friends, s.party, s.rows, s.letters, s.voice). Use each other only inside handlers, never while loading.
   const s = {
-    k, on, known, nameOf, person, blocked, mayReach, clean, mayTalk, shares, mayEnter, whereIs, beside, visit,
+    k, on, known, nameOf, person, blocked, mayReach, clean, mayTalk, shares, shows, isOpen, mayEnter, whereIs, beside, visit,
     tell: (userId, type, data) => k.net.toUser(userId, type, data),
     tellMany: (ids, type, data) => k.net.toUsers(ids, type, data),
     note: (userId, text, kind = 'info') => k.net.toUser(userId, 'notice', { text, kind }),

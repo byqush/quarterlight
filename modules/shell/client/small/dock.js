@@ -31,7 +31,7 @@ export function createDock({ app, device }) {
   // ── pressing ────────────────────────────────────────────────────────────
   /**
    * An imitated key makes the kernel believe in a keyboard, and stick and jump button go into hiding. A finger on the picture brings them back,
-   * so we lay one there that neither walks nor turns nor taps. Not needed any more once input.press exists (docs/requests/L18.md).
+   * so we lay one there that neither walks nor turns nor taps. Named actions go through input.press; only Escape, which is no action, is imitated.
    */
   function wake() {
     if (!asleep || ui.anyOpen()) return;

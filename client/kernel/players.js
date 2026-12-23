@@ -6,6 +6,7 @@ export const DELAY = 120;          // ms between the server clock and what is dr
 const CARRY = 200;                 // ms a body keeps its last speed when reports are late
 const TICK = 50;                   // ms between two reports of a moving body
 const RING = 24;
+const DEEP = -100000, AWAY = 1e6;  // where a hidden person stands, metres
 const PI2 = Math.PI * 2;
 
 /** Shortest way from angle a to angle b. */
@@ -104,7 +105,7 @@ export function createPlayers(app) {
   const byId = new Map(), byNet = new Map(), group = new THREE.Group();
   const motion = { mode: 'walk', speed: 0, vy: 0, flags: 0, yaw: 0, pitch: 0 };
   const body = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vy: 0, vz: 0, qx: 0, qy: 0, qz: 0, qw: 1, mode: 'walk', flags: 0 };
-  const plates = createPlates(app), clock = playhead(app.net);
+  const hidden = new Set(), plates = createPlates(app), clock = playhead(app.net);
   let list = [], frame = 0;
   group.name = 'players';
   scene.add(group);
@@ -140,7 +141,7 @@ export function createPlayers(app) {
       equipped: P.equipped ?? {}, extra: P.extra ?? {}, recipe: P.avatar, avatar: null, distance: 0,
     };
     const hidden = { value: null, writable: true };
-    Object.defineProperties(p, { _track: { value: me ? null : new Track() }, _wait: { ...hidden, value: 0 }, _plate: hidden, _open: { ...hidden, value: true } });
+    Object.defineProperties(p, { _track: { value: me ? null : new Track() }, _wait: { ...hidden, value: 0 }, _plate: hidden, _open: { ...hidden, value: true }, _y: { ...hidden, value: p.y } });
     p.avatar = figure({ ...p, avatar: P.avatar });
     p._track?.push(app.net.now() - DELAY * 2, p);
     byId.set(p.id, p);
@@ -169,6 +170,9 @@ export function createPlayers(app) {
     const { extra, avatar, ...rest } = d;
     for (const key of ['name', 'color', 'initials', 'role', 'equipped']) if (key in rest) p[key] = rest[key];
     if (extra) { p.extra = { ...p.extra, ...extra }; for (const k of Object.keys(p.extra)) if (p.extra[k] === null) delete p.extra[k]; }
+    // Who never chose a look is drawn from the name: a new name is a new figure, here as everywhere else.
+    const drawn = 'name' in rest && avatar === undefined && !p.recipe?.kind && !p.recipe?.from && !p.recipe?.mannequin;
+    if (drawn) try { p.avatar.recipe({ ...p.recipe, from: rest.name }); } catch (err) { app._report('avatars', err, 'recipe'); }
     if (avatar !== undefined) {
       p.recipe = avatar;
       try { p.avatar.recipe(avatar); } catch (err) { app._report('avatars', err, 'recipe'); }
@@ -202,12 +206,29 @@ export function createPlayers(app) {
     try { avatar.motion(motion); avatar.update(step); } catch (err) { app._report('avatars', err, 'update'); }
   }
 
+  /**
+   * Somebody this screen shall not show: no figure, no name, no E prompt, no steps. All of these go by height and distance, so a hidden person stands
+   * far below the world for everybody but the track, which needs the true height (_y) to measure the next movement.
+   */
+  function hide(id, on = true) {
+    if (on === hidden.has(id)) return;
+    const p = byId.get(id);
+    if (on) { hidden.add(id); if (p) p._y = p.y; } else { hidden.delete(id); if (p) { p.y = p._y; p.distance = Math.hypot(p.x - app.player.x, p.y - app.player.y, p.z - app.player.z); } }
+    if (p) plates.release(p);
+  }
+
   app.engine.onUpdate(dt => {
     const t = clock(dt), far = (app.engine.quality.get('view') ?? 288) * 0.9, { player } = app;
     frame++;
     for (let i = 0; i < list.length; i++) {
-      const p = list[i];
+      const p = list[i], gone = hidden.size > 0 && !p.me && hidden.has(p.id);
+      if (gone) p.y = p._y;
       move(p, dt, t);
+      if (gone) {
+        p._y = p.y; p.y = DEEP; p.distance = AWAY;
+        if (p._open) { p._open = false; p.avatar.visible(false); }
+        continue;
+      }
       p.distance = p.me ? 0 : Math.hypot(p.x - player.x, p.y - player.y, p.z - player.z);
       if (!p.me) {
         const near = p.distance < far;
@@ -223,6 +244,7 @@ export function createPlayers(app) {
     get: id => byId.get(id) ?? null,
     byNet: netId => byNet.get(netId) ?? null,
     all: () => list.slice(),
+    hide,
     near: (at, r) => list.filter(p => (p.x - at[0]) ** 2 + (p.y - at[1]) ** 2 + (p.z - at[2]) ** 2 <= r * r),
 
     _enter(people) { for (const P of people) add(P); },
@@ -315,7 +337,7 @@ function createPlates(app) {
   /** Every half second the nearest people get the plates; in between only positions change, and one wall check is done per frame. */
   function draw(list, camera, frame) {
     if (frame % 30 === 0 || used.size === 0) {
-      const on = app.settings.get('players.names');
+      const on = app.settings.get('players.names') && !app.tryUse('avatars')?.plates?.draws;        // a module may draw the names itself
       order = on ? list.filter(p => !p.me && p.distance < SEEN).sort((a, b) => a.distance - b.distance).slice(0, PLATES) : [];
       for (const p of [...used]) if (!order.includes(p)) release(p);
     }

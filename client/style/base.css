@@ -110,6 +110,7 @@ input[type=checkbox]:checked::after { transform: translateX(calc(100% + 2px)); b
 .field-help { font-size: var(--t-sm); color: var(--ash); }
 .field-error { display: flex; gap: 0.4rem; font-size: var(--t-sm); font-weight: 500; color: var(--rose-text); }
 .field-error:empty { display: none; }
+input::-ms-reveal, input::-ms-clear { display: none; }          /* Edge draws an eye of its own into password fields, next to ours */
 .search { position: relative; display: block; }
 .search > .icon { position: absolute; left: 0.7rem; top: 50%; width: 1.1rem; height: 1.1rem; margin-top: -0.55rem; color: var(--ash); pointer-events: none; }
 .search > input { padding-left: 2.2rem; }

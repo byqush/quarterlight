@@ -5,25 +5,14 @@
 //   is(userId)    true for a friend
 //   ask(userId)   sends a friend request. Returns a promise
 import { createFriendPages } from './friends-pages.js';
+import { notes } from './tones.js';
 
 const QUIET = 10 * 60000;                // ms between two notes about the same friend
 const CARD = 45, CALL = 50;              // seconds a card waits; the server keeps the way to a caller open a little longer
 const TOASTS = 'social.friendsOnline';
 
-/** Two soft tines, like the bell of a small shop. notes: [seconds, Hz, volume]. */
-const chime = notes => (ctx, out, at) => {
-  for (const [t, f, volume] of notes) for (const [ratio, part, length] of [[1, 1, 0.9], [2.76, 0.22, 0.25]]) {
-    const osc = ctx.createOscillator(), gain = ctx.createGain();
-    osc.frequency.value = f * ratio;
-    gain.gain.setValueAtTime(0, at + t);
-    gain.gain.linearRampToValueAtTime(volume * part, at + t + 0.006);
-    gain.gain.exponentialRampToValueAtTime(0.0004, at + t + length);
-    gain.gain.linearRampToValueAtTime(0, at + t + length + 0.01);
-    osc.connect(gain).connect(out);
-    osc.start(at + t);
-    osc.stop(at + t + length + 0.02);
-  }
-};
+/** Two soft tines, like the bell of a small shop. list: [seconds, Hz, volume]. */
+const chime = list => notes(list.map(n => [...n, 0.9]), [[1, 1], [2.76, 0.22, 0.28]]);
 
 export function createFriends(c) {
   const { app, kit } = c, { net, ui } = app;
@@ -53,6 +42,7 @@ export function createFriends(c) {
     loaded = true;
     for (const [id, close] of cards) if (!asks.has(id)) { cards.delete(id); close(); }      // answered somewhere else, or taken back
     c.people.badge('friends', asks.size);
+    if (friends.size !== before.friends.size || [...friends.keys()].some(id => !before.friends.has(id))) app.bus.emit('social:friends', { ids: [...friends.keys()] });
     tellPages();
   }
 

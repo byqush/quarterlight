@@ -202,6 +202,8 @@ export function createEngine(app) {
 
     /** Tileable noise texture, see makeNoiseTexture. */
     _noise: noise,
+    _curtain(on) { post.curtain = on; },
+    _warm: () => post.warm(),
     /** The sky of the world we are in. instant is for arriving, otherwise it fades. */
     _env: (next, instant) => env.world(next, instant),
     _start() {

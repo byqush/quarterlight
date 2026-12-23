@@ -1,0 +1,399 @@
+// Taking back and bringing back, among friends. The rule: I only ever undo what is still mine.
+//
+// A cell goes back only while it holds what I wrote and nobody else has built there since. The server puts all edits into one order, and
+// two people can hit the same cell within one trip of the line, so this file listens to the raw edit frames:
+//   - a friend's cell that arrives while my own write is still on its way was there BEFORE mine: taking mine back has to bring theirs back;
+//   - if the write on its way was itself an undo, theirs has just been painted over by it, and is put back as soon as mine is confirmed.
+import { LIMITS } from '../../../../shared/constants.js';
+import { OP as WIRE, decodeEdits } from '../../../../shared/protocol.js';
+import { LIMIT, TONE } from '../../shared/ids.js';
+import { bodiesNow, bodyIn } from '../bodies.js';
+
+const PACE = 60;                          // ms between two slices, as in client/edit.js
+const SLICE = 4096;                       // changed cells of one slice: half of what an edit takes, because looking them up comes on top
+const LOOK = 24576;                       // cells looked at in one go, changed or not
+const ANSWER_MS = 4000;                   // the line may be slow, but nobody waits for ever
+const KEEP = 4_000_000;                   // cells all steps together may hold; the oldest go first
+const REMEMBER = 600_000;                 // cells of friends that are remembered by name
+const FAR = 48;                           // metres from which a step happened out of sight and is told in words
+const HINT_MS = 2500;
+const SHOW_MS = 420;
+// What the server lets one person change per minute (server/kernel/room-edits.js), a little less to be safe.
+const VOLUME = { owner: 5_800_000, editor: 2_900_000, visitor: 194_000 };
+const THINGS = { place: [100, 10000], update: [260, 10000], remove: [50, 10000] };
+const TOGETHER = 8;                       // things that are asked for at the same time
+const BUSY = /slower|one minute/;         // refusals that only mean: later
+
+const wait = ms => new Promise(done => setTimeout(done, ms));
+const words = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+const list = names => (names.length < 3 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and others`);
+
+/** So many per time, and how long to wait until n more are allowed. */
+function meter(max, ms) {
+  let left = max, at = performance.now();
+  const fill = () => { const now = performance.now(); left = Math.min(max, left + (now - at) * max / ms); at = now; };
+  return { use(n) { fill(); left -= n; }, wait(n) { fill(); return Math.max(0, Math.ceil((Math.min(n, max) - left) * ms / max)); } };
+}
+
+/**
+ * One row per cell out of everything an entry wrote: what stood there before my first write and what my last one left. Where a friend came
+ * in between two of my writes, their cell is what counts as "before". Rows with before = after were refused and are skipped.
+ * cells: [x, y, z, before, after, ...] in the order written. Returns { n, at: [x, y, z, ...], from, to, out }; out[i] = 1 while row i is taken back.
+ */
+export function condense(cells) {
+  const most = cells.length / 5, at = new Uint16Array(most * 3), from = new Uint16Array(most), to = new Uint16Array(most), seen = new Map();
+  let n = 0;
+  for (let i = 0; i < cells.length; i += 5) {
+    const x = cells[i], y = cells[i + 1], z = cells[i + 2], before = cells[i + 3], after = cells[i + 4];
+    if (before === after) continue;
+    const chunk = (x >> 5) | (y >> 5) << 6 | (z >> 5) << 12, k = (x & 31) | (z & 31) << 5 | (y & 31) << 10;
+    let rows = seen.get(chunk);
+    if (!rows) seen.set(chunk, rows = new Int32Array(32768));        // row + 1; far quicker than a Map over a quarter of a million cells
+    const old = rows[k] - 1;
+    if (old >= 0) { if (before !== to[old]) from[old] = before; to[old] = after; continue; }
+    rows[k] = n + 1;
+    at[n * 3] = x; at[n * 3 + 1] = y; at[n * 3 + 2] = z; from[n] = before; to[n] = after;
+    n++;
+  }
+  return { n, at, from, to, out: new Uint8Array(n) };
+}
+
+export function createHistory(app, core, sounds) {
+  const { bus } = app;
+  let undos = [], redos = [], jobs = [], lost = [], running = false, seq = 0, trip = 0, hintAt = 0, showUntil = 0, budget = null, budgetRole = '';
+  const flights = new Map();              // operation id -> what of mine is on its way to the server
+  const theirs = new Map();               // cell key -> name of the friend who built there after me ('' when nobody knows)
+  const covered = new WeakMap();          // entry -> cells of friends that it wrote over: key -> { name, cell }
+  const alias = new Map();                // id of a thing -> the id it has since it was put back
+  const meters = Object.fromEntries(Object.entries(THINGS).map(([k, v]) => [k, meter(...v)]));
+
+  const news = () => bus.emit('build:history', {});
+  const say = (text, kind = 'info') => app.ui.toast(text, { kind });
+  const now = id => { while (alias.has(id)) id = alias.get(id); return id; };
+  const keyOf = (x, y, z) => { const { size } = app.voxels.world; return x + size[0] * (z + size[2] * y); };
+  /** Whose block an entry covered: when mine goes, theirs is theirs again. */
+  const cover = (entry, key, name, cell) => { let map = covered.get(entry); if (!map) covered.set(entry, map = new Map()); map.set(key, { name, cell }); };
+  const myNet = () => app.players.get(app.store.get('me')?.id)?.netId ?? -1;
+
+  // ── what is on its way ────────────────────────────────────────────────
+  function launch(op, flight) {
+    if (!op) return;
+    if (flights.size > 400) flights.delete(flights.keys().next().value);       // only after a broken line: nobody answers those any more
+    flights.set(op, flight);
+  }
+  function land(op) {
+    const f = flights.get(op);
+    if (!f) return;
+    flights.delete(op);
+    f.landed?.();
+  }
+  /** Key of a cell -> its place in the flight. Made only when a friend builds in the same moment. */
+  function index(f) {
+    if (f.map) return f.map;
+    f.map = new Map();
+    if (f.step) for (let i = 0; i < f.rows.length; i++) { const r = f.rows[i] * 3, { at } = f.step.sum; f.map.set(keyOf(at[r], at[r + 1], at[r + 2]), i); }
+    else for (let i = f.start, end = f.start + f.count * 5; i < end; i += 5) f.map.set(keyOf(f.entry.cells[i], f.entry.cells[i + 1], f.entry.cells[i + 2]), i);
+    return f.map;
+  }
+
+  bus.on('build:edit', ({ entry, cells }) => {
+    const count = cells.length / 4;
+    const start = (entry?.cells.length ?? 0) - count * 5;
+    if (entry?.ops?.length && start >= 0) {
+      for (const { key, name, i } of lost) cover(entry, key, name, entry.cells[start + i * 5 + 3]);
+      launch(entry.ops.at(-1), { entry, start, count, map: null });
+    }
+    lost = [];
+  });
+  bus.on('edit', ({ cells, mine }) => {
+    if (!mine) return;
+    meterFor().use(cells.length / 4);
+    lost = [];                                             // client/edit.js says right after this which entry it was
+    if (theirs.size) for (let i = 0; i < cells.length; i += 4) {
+      const key = keyOf(cells[i], cells[i + 1], cells[i + 2]), name = theirs.get(key);
+      if (name !== undefined) { lost.push({ key, name, i: i / 4 }); theirs.delete(key); }
+    }
+  });
+
+  app.net.binary(WIRE.EDITS, bytes => {
+    if (!app.voxels.world || (!flights.size && !undos.length && !redos.length)) return;
+    const by = bytes.getUint16(2, true), op = bytes.getUint32(4, true);
+    if (by === myNet()) { land(op); return; }
+    if (!by) return;                                       // the world itself, or the true cells after a refusal: the block that is there says enough
+    const { cells } = decodeEdits(bytes), name = app.players.byNet(by)?.name ?? '', known = [...flights.values()].map(index);
+    for (let i = 0; i < cells.length; i += 4) {
+      const key = keyOf(cells[i], cells[i + 1], cells[i + 2]);
+      let mine = null, place = 0, k = 0;
+      for (const f of flights.values()) { const at = known[k++].get(key); if (at !== undefined) { mine = f; place = at; break; } }       // the first of my writes on its way is the one that covers theirs
+      if (!mine) theirs.set(key, name);
+      else if (mine.step) (mine.heal ??= new Map()).set(place, { cell: cells[i + 3], name });
+      else { mine.entry.cells[place + 3] = cells[i + 3]; cover(mine.entry, key, name, cells[i + 3]); }
+    }
+    if (theirs.size > REMEMBER) { let spare = theirs.size - REMEMBER; for (const key of theirs.keys()) { if (spare-- <= 0) break; theirs.delete(key); } }
+  });
+
+  app.net.on('edit.reject', ({ op, reason }) => {
+    const f = flights.get(op);
+    if (!f) return;
+    if (f.step) f.refused = BUSY.test(reason ?? '') ? 'later' : 'never';
+    else strike(f);
+    land(op);
+    if (!f.step && !alive(f.entry)) { const { entry } = f; undos = undos.filter(s => s.entry !== entry); redos = redos.filter(s => s.entry !== entry); news(); }
+  });
+
+  /** The server did not take these cells: they never happened. A later write of the same action on the same cell began from what was really there. */
+  function strike({ entry, start, count }) {
+    const { cells } = entry, end = start + count * 5, gone = end < cells.length ? new Map() : null;
+    for (let i = start; i < end; i += 5) { gone?.set(keyOf(cells[i], cells[i + 1], cells[i + 2]), i); }
+    if (gone) for (let i = end; i < cells.length; i += 5) {
+      const key = keyOf(cells[i], cells[i + 1], cells[i + 2]), old = gone.get(key);
+      if (old === undefined) continue;
+      if (cells[i + 3] === cells[old + 4]) cells[i + 3] = cells[old + 3];
+      gone.delete(key);
+    }
+    for (let i = start; i < end; i += 5) cells[i + 4] = cells[i + 3];
+  }
+  function alive(entry) {
+    if (entry.things.length || core.editor?.busy) return true;
+    for (let i = 0; i < entry.cells.length; i += 5) if (entry.cells[i + 3] !== entry.cells[i + 4]) return true;
+    return false;
+  }
+
+  function meterFor() {
+    const mine = app.store.get('me')?.role, role = mine === 'admin' || mine === 'mod' ? 'owner' : app.store.get('role') ?? 'visitor';
+    if (!budget || role !== budgetRole) { budgetRole = role; budget = meter(VOLUME[role] ?? VOLUME.visitor, 60000); }
+    return budget;
+  }
+
+  // ── the blocks of one step ────────────────────────────────────────────
+  /** Waits until everything an action does has been done and answered. */
+  async function settle(step) {
+    const { entry } = step, t0 = performance.now(), here = trip;
+    let done;
+    do { done = entry.done; await done; } while (entry.done !== done);
+    while (here === trip && performance.now() - t0 < ANSWER_MS && [...flights.values()].some(f => f.entry === entry)) await wait(8);
+    if (here !== trip) return false;
+    step.sum ??= condense(entry.cells);
+    step.things ??= entry.things.map(what => ({ what, out: false, dead: false }));
+    return true;
+  }
+
+  const widen = (box, x, y, z) => {
+    box.min[0] = Math.min(box.min[0], x); box.min[1] = Math.min(box.min[1], y); box.min[2] = Math.min(box.min[2], z);
+    box.max[0] = Math.max(box.max[0], x); box.max[1] = Math.max(box.max[1], y); box.max[2] = Math.max(box.max[2], z);
+  };
+
+  /** Turns the cells of a step over, last written first when taking back. Returns false when the world is gone. */
+  async function swing(step, back, told) {
+    const { sum } = step, { at, from, to, out } = sum, here = trip, solid = app.voxels.info.solid;
+    let i = 0, late = false;
+    while (i < sum.n) {
+      const cells = [], rows = [], bodies = bodiesNow(app), { world } = app.voxels, until = Math.min(sum.n, i + LOOK);
+      for (; i < until && rows.length < SLICE; i++) {
+        const r = back ? sum.n - 1 - i : i;
+        if (out[r] !== (back ? 0 : 1)) continue;
+        const x = at[r * 3], y = at[r * 3 + 1], z = at[r * 3 + 2], is = world.get(x, y, z), should = back ? to[r] : from[r], next = back ? from[r] : to[r];
+        if (is === next) { out[r] = back ? 1 : 0; continue; }
+        const friend = theirs.size ? theirs.get(keyOf(x, y, z)) : undefined;
+        if (is !== should || friend !== undefined) { told.stay++; if (friend) told.names.add(friend); continue; }
+        const body = next ? bodyIn(x, y, z, next, bodies, solid) : null;
+        if (body) { told.room ??= body; continue; }
+        cells.push(x, y, z, next); rows.push(r);
+        widen(told.box, x, y, z);
+      }
+      if (!rows.length) continue;
+      const pause = meterFor().wait(rows.length);
+      if (pause > 400 && !late) { late = true; say(`That is a lot at once. The rest follows within ${words(Math.ceil((pause + (sum.n - i) / VOLUME[budgetRole] * 60000) / 1000), 'second', 'seconds')}.`); }
+      if (pause) { await wait(pause); if (here !== trip) return false; }
+      for (const r of rows) out[r] = back ? 1 : 0;
+      show(told.box);
+      send(step, cells, rows, back, told);
+      if (i < sum.n) { await wait(PACE); if (here !== trip) return false; }
+    }
+    const t0 = performance.now();
+    while (here === trip && performance.now() - t0 < ANSWER_MS && [...flights.values()].some(f => f.step === step)) await wait(8);
+    return here === trip;
+  }
+
+  function send(step, cells, rows, back, told) {
+    const { sum } = step, flight = { step, rows, map: null, heal: null, refused: null };
+    flight.landed = () => {
+      if (flight.refused) { for (const r of rows) sum.out[r] = flight.refused === 'never' ? 2 : back ? 0 : 1; if (flight.refused === 'later') told.again = true; return; }
+      if (!flight.heal) return;
+      // A friend was quicker by a blink, and my undo has painted over it. Theirs comes back.
+      const cure = [];
+      for (const [i, { cell, name }] of flight.heal) {
+        const r = rows[i], x = sum.at[r * 3], y = sum.at[r * 3 + 1], z = sum.at[r * 3 + 2];
+        if (cell === cells[i * 4 + 3] || app.voxels.get(x, y, z) !== cells[i * 4 + 3]) continue;
+        cure.push(x, y, z, cell);
+        sum.out[r] = back ? 0 : 1;
+        told.stay++;
+        if (name) told.names.add(name);
+      }
+      if (!cure.length) return;
+      app.voxels.edit(cure);
+      for (const [i, { name }] of flight.heal) { const r = rows[i] * 3; theirs.set(keyOf(sum.at[r], sum.at[r + 1], sum.at[r + 2]), name); }
+    };
+    launch(app.voxels.edit(cells), flight);
+  }
+
+  /** What I had built over is there again, and it belongs to whoever put it there: the next step back must not take it for mine. */
+  function giveBack(step) {
+    const map = covered.get(step.entry), { world } = app.voxels, [sx, , sz] = world.size;
+    if (map) for (const [key, { name, cell }] of map) if (world.get(key % sx, Math.floor(key / (sx * sz)), Math.floor(key / sx) % sz) === cell) theirs.set(key, name);
+  }
+
+  // ── the things of one step ────────────────────────────────────────────
+  async function ask(kind, fn, told) {
+    const here = trip;
+    for (let tries = 0; here === trip; tries++) {
+      const pause = meters[kind].wait(1);
+      if (pause) await wait(pause);
+      if (here !== trip) return null;
+      meters[kind].use(1);
+      try { return await fn(); } catch (err) {
+        if (BUSY.test(err.message) && tries < 8) { await wait(1200); continue; }
+        told.error ??= err.message;
+        return null;
+      }
+    }
+    return null;
+  }
+
+  const near = (a, b) => Math.abs(a - b) < 1e-4;
+  const equal = (a, b) => (typeof a === 'number' && typeof b === 'number' ? near(a, b) : JSON.stringify(a) === JSON.stringify(b));
+  /** Does a thing still look the way this patch left it? */
+  const holds = (live, patch) => Object.entries(patch).every(([k, v]) => (k === 'data' ? Object.entries(v ?? {}).every(([q, w]) => equal(live.data?.[q], w)) : equal(live[k], v)));
+  const spot = ({ x, y, z, yaw, scale }) => ({ x, y, z, yaw, scale });
+
+  async function putBack(t, told) {
+    const { id, ...p } = t.what.prop, prop = await ask('place', () => app.props.place(p), told);
+    if (!prop) { t.dead = true; return; }
+    alias.set(now(id), prop.id);
+    t.out = !t.out;
+    widen(told.box, Math.floor(p.x), Math.floor(p.y), Math.floor(p.z));
+  }
+  async function change(t, back, told) {
+    const { before, after } = t.what, id = now(t.what.id), live = app.props.get(id);
+    if (!live) { told.gone++; t.dead = true; return; }
+    if (!holds(live, back ? after : before)) { told.things++; return; }
+    if (await ask('update', () => app.props.update(id, back ? before : after), told)) { t.out = back; widen(told.box, Math.floor(live.x), Math.floor(live.y), Math.floor(live.z)); } else t.dead = true;
+  }
+  async function takeAway(group, told) {
+    const ids = [];
+    for (const t of group) {
+      const id = now(t.what.prop.id), live = app.props.get(id);
+      if (live && !holds(live, spot(t.what.prop))) { told.things++; t.stays = true; continue; }
+      if (live) { ids.push(id); widen(told.box, Math.floor(live.x), Math.floor(live.y), Math.floor(live.z)); }
+    }
+    const ok = !ids.length || await ask('remove', () => app.props.remove(ids).then(() => true), told);
+    for (const t of group) { if (t.stays) t.stays = false; else if (ok) t.out = !t.out; else t.dead = true; }
+  }
+
+  /** The things in the order in which they were touched, or against it. Neighbours of one kind go together. */
+  async function swingThings(step, back, told) {
+    const here = trip, todo = step.things.filter(t => !t.dead && t.out !== back), kind = t => (t.what.do === 'update' ? 'change' : (t.what.do === 'place') === back ? 'away' : 'put');
+    if (back) todo.reverse();
+    for (let i = 0; i < todo.length && here === trip;) {
+      const now_ = kind(todo[i]), group = [], ids = new Set();
+      while (i < todo.length && kind(todo[i]) === now_ && group.length < (now_ === 'away' ? LIMITS.propsPerWorld : TOGETHER)) {
+        const id = todo[i].what.id ?? todo[i].what.prop.id;
+        if (ids.has(id)) break;                                            // the same thing twice: one after the other
+        ids.add(id); group.push(todo[i++]);
+      }
+      if (now_ === 'away') await takeAway(group, told); else await Promise.all(group.map(t => (now_ === 'put' ? putBack(t, told) : change(t, back, told))));
+    }
+  }
+
+  // ── one press of the key ──────────────────────────────────────────────
+  async function run({ step, back }) {
+    const here = trip, told = { stay: 0, names: new Set(), room: null, things: 0, gone: 0, error: null, again: false, box: { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] } };
+    const slow = setTimeout(() => { if (here === trip) say('One moment, the last step is still being finished.'); }, 900), ready = await settle(step);
+    clearTimeout(slow);
+    if (!ready) return;
+    for (let tries = 0; tries < 6; tries++) {                              // refused for its speed only: a pause, and what is missing once more
+      told.again = false;
+      told.stay = 0;
+      if (!(await swing(step, back, told))) return;
+      if (!told.again) break;
+      await wait(2000 * (tries + 1));
+      if (here !== trip) return;
+    }
+    if (back) giveBack(step);
+    await swingThings(step, back, told);
+    if (here === trip) report(step, back, told);
+  }
+
+  function report(step, back, told) {
+    const names = list([...told.names]), done = told.box.min[0] <= told.box.max[0];
+    if (told.stay) say(`${words(told.stay, 'block stays as it is', 'blocks stay as they are')}: ${names ? `${names} worked there after you` : 'something changed there after you'}.`);
+    else if (told.things) say(`${words(told.things, 'thing stays', 'things stay')}: somebody moved ${told.things === 1 ? 'it' : 'them'} after you.`);
+    else if (told.room) say(told.room.me ? 'Left room for you. Step aside and try again.' : `Left room for ${told.room.name}.`);
+    else if (told.gone && !done) say(told.gone === 1 ? 'That thing is no longer there.' : 'Those things are no longer there.');
+    if (told.error) say(told.error, 'warn');
+    if (!done || told.stay) return;
+    const p = app.player, { min, max } = told.box, away = Math.hypot(Math.max(min[0] - p.x, 0, p.x - max[0]), Math.max(min[1] - p.y, 0, p.y - max[1]), Math.max(min[2] - p.z, 0, p.z - max[2]));
+    if (away > FAR) say(`${back ? 'Took back' : 'Brought back'}: ${step.entry.label}, ${Math.round(away)} metres from here.`);
+  }
+
+  async function work() {
+    if (running) return;
+    running = true;
+    while (jobs.length) { const job = jobs.shift(), here = trip; try { await run(job); } catch (err) { app.log.error('A step could not be taken back', err); if (here === trip) say('That step could not be taken back.', 'warn'); } }
+    running = false;
+  }
+
+  function turn(back) {
+    const stack = back ? undos : redos;
+    if (!stack.length) {
+      sounds.none();
+      if (performance.now() - hintAt > HINT_MS) { hintAt = performance.now(); say(back ? 'There is nothing left to take back.' : 'There is nothing to bring back.'); }
+      return;
+    }
+    if (!app.player.can('build')) { say(core.why(), 'warn'); return; }
+    const step = stack.pop();
+    (back ? redos : undos).push(step);
+    if (back) sounds.undo(); else sounds.redo();
+    jobs.push({ step, back });
+    news();
+    work();
+  }
+
+  /** For a moment, a pale frame around what has just changed: the eye finds it even at the edge of the picture. */
+  function show(box) {
+    if (box.min[0] > box.max[0]) return;
+    core.frames.set('company:step', box, { color: TONE.paper, width: 0.8 });
+    showUntil = performance.now() + SHOW_MS;
+  }
+
+  function trim() {
+    if (undos.length > LIMIT.steps) undos.splice(0, undos.length - LIMIT.steps);
+    let held = 0;
+    for (let i = undos.length - 1; i >= 0; i--) { held += undos[i].entry.cells.length / 5; if (held > KEEP && i < undos.length - 1) { undos.splice(0, i + 1); break; } }
+  }
+  function clear() {
+    undos = []; redos = []; jobs = [];
+    theirs.clear();
+    news();
+  }
+  bus.on('world:leave', () => { trip++; flights.clear(); alias.clear(); core.frames.set('company:step', null); showUntil = 0; clear(); });
+
+  return {
+    history: {
+      push(entry) {
+        undos.push({ entry, n: ++seq, sum: null, things: null });
+        redos = [];
+        trim();
+        news();
+      },
+      undo: () => turn(true),
+      redo: () => turn(false),
+      clear,
+      get undos() { return undos.length; },
+      get redos() { return redos.length; },
+      /** Resolves when every step that was asked for has been carried out. */
+      async quiet() { while (running || jobs.length) await wait(5); },
+    },
+    frame() { if (showUntil && performance.now() > showUntil) { showUntil = 0; core.frames.set('company:step', null); } },
+  };
+}

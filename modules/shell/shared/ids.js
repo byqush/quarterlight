@@ -3,7 +3,8 @@
 /** Messages. The first three travel in both directions: a request from the browser, and the same answer pushed when something changed. */
 export const MSG = {
   company: 'shell.company',    // {} -> COMPANY { party: { id, leader, members: [MEMBER] } | null, friends: [userId] }
-  first: 'shell.first',        // {} -> TOUR { state: 'on' | 'skipped' | 'finished', done: [stepId], step: stepId | null }
+  first: 'shell.first',        // { has?: [service names the browser really has] } -> TOUR { state: 'on' | 'skipped' | 'finished', done: [stepId], step: stepId | null,
+                               //   steps: [stepId] that can be taken here, home: { id, name } of the newest own world or null, paid }
   tour: 'shell.tour',          // { on } -> TOUR   skip the first steps, or take them up again
   did: 'shell.did',            // { step } -> TOUR  only for steps with by: 'client' in steps.js
 };
@@ -11,7 +12,7 @@ export const MSG = {
 
 export const SCHEMA = {
   company: {},
-  first: {},
+  first: { has: { opt: { list: 'id', max: 12 } } },
   tour: { on: 'bool' },
   did: { step: 'id' },
 };

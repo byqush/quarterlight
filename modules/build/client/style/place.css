@@ -1,7 +1,122 @@
-/* The bar at the bottom and everything the Blocks tool shows. Owned by W05.1. Classes start with build-. */
-.build-bar { display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
-.build-tools, .build-slots { display: flex; gap: var(--s1); padding: var(--s1); background: var(--ink); border: 1px solid var(--bezel); border-radius: var(--corner); }
-.build-slot { position: relative; width: 3.5rem; height: 3.5rem; min-height: 0; padding: 0.2rem; }
-.build-slot img { width: 100%; height: 100%; object-fit: contain; }
-.build-slot kbd { position: absolute; left: 2px; top: 2px; font-size: 0.6875rem; }
-.build-slot.is-on, .build-tools .is-on { outline: 2px solid var(--bulb); }
+/* The bar at the bottom and everything the Blocks tool shows. Owned by W05.1. Classes start with build-.
+   One dark edge of a cabinet with an ember line on top. What is in the hand is lit like a bulb. */
+
+.build-bar { --slot: 3.25rem; display: flex; flex-direction: column; align-items: center; gap: var(--s2); max-width: 100%; animation: build-in 200ms var(--ease); }
+@keyframes build-in { from { opacity: 0; transform: translateY(1.5rem); } }
+
+.build-cabinet {
+  display: flex; flex-direction: column; gap: 0.4rem; max-width: 100%; padding: 0.45rem 0.55rem 0.5rem;
+  background: var(--ink); border-top: 2px solid var(--ember); border-radius: var(--corner); box-shadow: 0 0 0 4px var(--bezel), var(--lift); text-shadow: none;
+}
+.build-cabinet button { margin: 0; min-height: 0; padding: 0; box-shadow: none; --face: var(--plate); --face-hi: var(--plate-hi); }
+.build-cabinet button:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+
+/* ── tools, the name of what is in the hand, taking back ─────────────────────────────────────────────────── */
+.build-top { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
+.build-tools { display: flex; gap: 2px; min-width: 0; }
+.build-cabinet .build-tool { --face: transparent; flex: none; height: 2.1rem; min-width: 2.3rem; padding: 0 0.5rem; gap: 0.4rem; color: var(--paper-dim); font: 600 var(--t-md)/1 var(--font-tight); }
+.build-cabinet .build-tool > span:last-child { display: none; }
+.build-cabinet .build-tool[aria-pressed=true] { background: var(--ember); color: var(--on-ember); }
+.build-cabinet .build-tool[aria-pressed=true] > span:last-child { display: inline; }
+.build-held { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; padding: 0 0.35rem; color: var(--bulb); font: 600 var(--t-md)/1.2 var(--font-ui); }
+.build-steps { display: flex; gap: 2px; flex: none; }
+/* the key of a button, in small */
+.build-cap { flex: none; height: 1.15rem; min-width: 1.15rem; padding: 0 0.3em; background: transparent; box-shadow: inset 0 0 0 1px var(--line-hi); color: var(--paper-dim); font: 700 0.8125rem/1.15rem var(--font-tight); }
+.build-cap:empty { display: none; }
+.build-shelf-key .build-cap { position: absolute; left: 3px; top: 3px; padding: 0; box-shadow: none; }
+.build-cabinet .build-done { flex: none; height: 2.1rem; padding: 0 0.45rem 0 0.6rem; gap: 0.4rem; font: 600 var(--t-md)/1 var(--font-tight); }
+.build-cabinet .build-step { width: 2.3rem; height: 2.1rem; }
+.build-cabinet .build-step:disabled { opacity: 1; color: var(--knob); }
+
+/* ── slots, shape, shelf ─────────────────────────────────────────────────────────────────────────────────── */
+.build-row { display: flex; align-items: stretch; gap: 0.55rem; min-width: 0; }
+.build-slots { display: flex; gap: 0.25rem; min-width: 0; }
+.build-cabinet .build-slot { position: relative; flex: 0 1 var(--slot); width: var(--slot); height: var(--slot); min-width: 0; background: var(--dusk-hi); border: 1px solid var(--line); }
+.build-cabinet .build-slot:hover { background: var(--plate-hi); }
+.build-slot img { width: 100%; height: 100%; padding: 0.3rem 0.15rem 0.05rem; object-fit: contain; pointer-events: none; }
+.build-slot img.is-thing { filter: brightness(1.7) drop-shadow(0 0 1px var(--paper)); }          /* thin dark things on a dark slot */
+.build-slot kbd { position: absolute; left: 2px; top: 2px; min-width: 0; height: auto; padding: 0 0.15em; background: none; box-shadow: none; color: var(--paper-dim); font: 700 0.8125rem/1 var(--font-tight); text-shadow: 0 0 3px var(--bezel), 0 1px 2px var(--bezel); }
+.build-cabinet .build-slot[aria-pressed=true] { background: var(--bulb-well); border-color: var(--bulb); box-shadow: 0 0 0 1px var(--bulb), 0 0 0.9rem rgba(255, 210, 122, 0.45); }
+.build-slot[aria-pressed=true] kbd { color: var(--bulb-hot); }
+
+.build-styles { display: flex; gap: 0.25rem; flex: none; }
+.build-cabinet :is(.build-style, .build-shelf-key) { position: relative; flex: none; width: var(--slot); height: var(--slot); flex-direction: column; gap: 0.1rem; }
+.build-style img { width: 100%; height: calc(100% - 1rem); object-fit: contain; pointer-events: none; }
+.build-under { font: 600 0.8125rem/1 var(--font-tight); color: var(--paper); }
+.build-shelf-key .icon { color: var(--bulb); }
+.build-shelf-key:has(.build-cap:not(:empty)) .icon { margin-left: 0.7rem; }
+.build-dials { display: flex; flex-direction: column; gap: 0.25rem; }
+.build-cabinet :is(.build-dial, .build-tip) { flex: 1 1 0; width: 2.1rem; }
+.build-dial .icon, .build-tip .icon { width: 1rem; height: 1rem; }
+.build-needle { display: inline-flex; color: var(--bulb); transition: transform var(--calm) var(--ease); }
+.build-cabinet .build-tip[aria-pressed=true] { background: var(--bulb); color: var(--ink); }
+
+/* ── the strip: what the keys do now ─────────────────────────────────────────────────────────────────────── */
+.build-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; max-width: 100%; text-shadow: none; }
+.build-strip button.build-key { --face: var(--ink); --face-hi: var(--plate-hi); min-height: 0; height: 1.95rem; margin: 0; padding: 0 0.6rem 0 0.35rem; gap: 0.4rem; border: 1px solid var(--line); box-shadow: none; font: 500 var(--t-sm)/1 var(--font-ui); white-space: nowrap; touch-action: none; }
+.build-strip button.build-key:active { transform: none; box-shadow: none; background: var(--plate-hi); }
+.build-strip button.is-word { cursor: default; }
+.build-strip button.is-word:hover { background: var(--face); }
+.build-keys { display: inline-flex; gap: 0.2rem; }
+.build-keys:empty { display: none; }
+.build-strip button:has(.build-keys:empty) { padding-left: 0.6rem; }
+.build-strip kbd { height: 1.45rem; min-width: 1.45rem; font-size: 0.8125rem; box-shadow: none; padding-bottom: 0; }
+
+/* ── under the crosshair ─────────────────────────────────────────────────────────────────────────────────── */
+.build-tag { position: absolute; left: 50%; top: calc(50% + 2.1rem); z-index: var(--z-hud); transform: translateX(-50%); display: flex; align-items: baseline; gap: 0.6rem; padding: 0.3rem 0.7rem 0.35rem; pointer-events: none; white-space: nowrap;
+  background: var(--ink); border-radius: var(--corner); border-bottom: 2px solid var(--bulb); color: var(--paper); font: 500 var(--t-sm)/1.2 var(--font-ui); font-variant-numeric: tabular-nums; }
+.build-tag b { font-size: var(--t-lg); }
+.build-tag span { color: var(--paper-dim); }
+.build-tag span:empty { display: none; }
+.build-tag.is-no { border-color: var(--rose); }
+.build-tag.is-no b { font: 600 var(--t-md)/1.2 var(--font-ui); }
+.hidden-hud .build-tag, #ui.is-open .build-tag { display: none; }
+
+.calm .build-bar { animation: none; }
+.calm .build-needle { transition: none; }
+
+/* ── fingers ─────────────────────────────────────────────────────────────────────────────────────────────── */
+.build-bar.is-touch :is(.build-slot kbd, .build-keys, .build-done) { display: none; }                 /* the dock has a key for leaving */
+/* an entry that goes two ways: its left half is less, its right half is more */
+.build-bar.is-touch .is-pair::before { content: '\2212'; color: var(--bulb); font-weight: 700; }
+.build-bar.is-touch .is-pair::after { content: '+'; color: var(--bulb); font-weight: 700; }
+.build-bar.is-touch .build-strip button.build-key { height: var(--touch); padding: 0 0.7rem; font-size: var(--t-sm); }
+
+/* A narrow window or an upright phone: the bar takes the whole lower edge, in three rows that a thumb can hit. */
+@media (max-width: 760px) {
+  .build-bar, .build-cabinet { width: 100%; }
+  .build-bar { --slot: 2.9rem; }
+  .build-cabinet { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.35rem; padding: 0.4rem; }
+  .build-top, .build-row { display: contents; }
+  .build-tools { grid-area: 1 / 1 / 2 / 4; gap: 0; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+  .build-cabinet .build-tool { flex: 1 0 auto; min-width: 2.75rem; height: var(--touch); }
+  .build-held, .build-done, .build-cap { display: none; }
+  .build-styles { grid-area: 2 / 1; }
+  .build-steps { grid-area: 2 / 2; justify-content: center; }
+  .build-shelf-key { grid-area: 2 / 3; }
+  .build-dials { flex-direction: row; }
+  .build-cabinet :is(.build-dial, .build-tip, .build-step) { flex: none; width: 2.9rem; height: var(--slot); }
+  .build-slots { grid-area: 3 / 1 / 4 / 4; gap: 2px; }
+  .build-cabinet .build-slot { flex: 1 1 0; width: auto; }
+}
+
+/* Upright, everything that lives at the lower edge stands on top of the bar: the round touch buttons of the kernel, the dock, the chat. */
+@media (max-width: 760px) and (orientation: portrait) {
+  #ui[data-mode=build] .layer.is-hud.is-hud { padding-bottom: max(var(--s2), var(--safe-b)); }
+  #ui[data-mode=build] > [aria-label='Touch controls'] { bottom: calc(var(--build-lift, 12rem) - 0.75rem) !important; }
+  #ui[data-mode=build][data-device=touch] [data-hud='shell.dock'] { bottom: calc(196px + var(--build-lift, 12rem)); }
+  #ui[data-mode=build] .shell-dock.shell-dock { grid-template-columns: 1fr 1fr; }
+  #ui[data-mode=build][data-device=touch] .at-bottom-left.at-bottom-left { padding-bottom: 134px; }
+}
+
+/* A phone held sideways: no height to give away. The bar gets as flat as it can, between the two thumbs. */
+@media (max-height: 480px) and (min-width: 761px), (max-height: 480px) and (orientation: landscape) {
+  .build-bar { --slot: 2.4rem; gap: 0.3rem; }
+  .build-cabinet { gap: 0.25rem; padding: 0.3rem; }
+  .build-row { gap: 0.3rem; }
+  .build-slots { gap: 2px; }
+  .build-held, .build-under, .build-done, .build-cap { display: none; }
+  .build-tools { overflow-x: auto; scrollbar-width: none; flex: 1 1 0; }
+  .build-style img { height: 100%; }
+  .build-tag { top: calc(50% + 1.2rem); }
+}

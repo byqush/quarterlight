@@ -4,6 +4,7 @@
 import { KINDS, POCKET, RARITIES, tradable } from '../shared/rules.js';
 import { createMoney } from './bag-money.js';
 import { createPocket } from './pocket.js';
+import { soundsOf } from './synth.js';
 
 const NARROW = '(max-width: 760px)';             // the same limit as in ui.css: here the two halves become two pages
 const MONEY = '~money', ALL = '~all';
@@ -69,31 +70,17 @@ export function createShelf(eco, el, pick, markOf = s => (s.equipped === POCKET 
 
 // ── sounds ────────────────────────────────────────────────────────────────
 function defineSounds(audio) {
-  const ping = (ctx, out, at, f, gain, long, type = 'sine') => {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type; o.frequency.value = f;
-    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(gain, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, at + long);
-    o.connect(g).connect(out);
-    o.start(at); o.stop(at + long + 0.02);
-  };
-  const brush = (ctx, out, at, from, to, gain, long) => {
-    const n = Math.ceil(ctx.sampleRate * long), buffer = ctx.createBuffer(1, n, ctx.sampleRate), d = buffer.getChannelData(0), src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n) ** 2;
-    src.buffer = buffer; f.type = 'bandpass'; f.Q.value = 0.8; g.gain.value = gain;
-    f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to, at + long);
-    src.connect(f).connect(g).connect(out);
-    src.start(at);
-  };
+  const def = soundsOf(audio, 'ui');
   // cloth, then something small that falls to the bottom of it
-  audio.define('economy:pocket', { bus: 'ui', volume: 0.5, seconds: 0.45, make(ctx, out, at) { brush(ctx, out, at, 700, 2400, 0.55, 0.16); ping(ctx, out, at + 0.13, 1174, 0.16, 0.14, 'triangle'); ping(ctx, out, at + 0.17, 2637, 0.06, 0.12); } });
-  audio.define('economy:unpocket', { bus: 'ui', volume: 0.45, seconds: 0.35, make(ctx, out, at) { brush(ctx, out, at, 2300, 800, 0.5, 0.18); } });
-  audio.define('economy:ready', { bus: 'ui', volume: 0.3, seconds: 0.4, make(ctx, out, at) { ping(ctx, out, at, 880, 0.22, 0.16, 'triangle'); ping(ctx, out, at + 0.07, 1174.7, 0.2, 0.3, 'triangle'); } });
+  def('pocket', { volume: 0.5, seconds: 0.45 }, k => { k.noise({ f: 700, to: 2400, gain: 0.5, a: 0.07, d: 0.1 }); k.tone({ f: 1174, gain: 0.16, d: 0.14, t: 0.13, type: 'triangle' }); k.tone({ f: 2637, gain: 0.06, d: 0.12, t: 0.17 }); });
+  def('unpocket', { volume: 0.45, seconds: 0.35 }, k => k.noise({ f: 2300, to: 800, gain: 0.5, a: 0.07, d: 0.12 }));
+  def('ready', { volume: 0.3, seconds: 0.4 }, k => { k.tone({ f: 880, gain: 0.22, d: 0.16, type: 'triangle' }); k.tone({ f: 1174.7, gain: 0.2, d: 0.3, t: 0.07, type: 'triangle' }); });
 }
 
 // ── the panel ─────────────────────────────────────────────────────────────
 export function create(eco) {
   const { app, cards, pictures, use } = eco, { h, icon } = app.ui, { defOf } = cards;
-  const view = { tab: ALL, sort: 'new', search: '', picked: null };              // stays while the bag is closed
+  const view = { tab: ALL, sort: 'new', search: '', picked: null, last: null };              // stays while the bag is closed
   const money = createMoney(eco);
   defineSounds(app.audio);
 
@@ -248,13 +235,18 @@ export function create(eco) {
     if (data?.stack) {
       const stack = items().find(s => s.id === data.stack);
       if (stack) { Object.assign(view, { picked: stack.id, tab: ALL, search: '' }); search.value = ''; if (narrow.matches) root.classList.add('is-detail'); }
-    } else if (view.tab === MONEY) view.tab = ALL;
+    } else {
+      const newest = items().at(-1)?.id ?? null;
+      if (view.last && newest !== view.last) Object.assign(view, { picked: newest, tab: ALL, search: '' });         // something came in since the last look: that is what one opens the bag for
+      else if (view.tab === MONEY) view.tab = ALL;
+      search.value = view.search;
+    }
     el.replaceChildren(root);
     el.classList.add('economy-bag-body');
     const off = app.store.on('items', draw, true);
     if (data?.stack) shelf.reveal(view.picked);
     spell = setInterval(() => side.tick(list.find(s => s.id === view.picked)), LOOK_EVERY);
-    return () => { off(); clearInterval(spell); closeMoney?.(); side.drop(); };
+    return () => { view.last = items().at(-1)?.id ?? null; off(); clearInterval(spell); closeMoney?.(); side.drop(); };
   }
 
   const panel = app.ui.panel({ id: 'economy.bag', title: 'Bag', icon: 'backpack', size: 'lg', key: 'KeyI', menu: { label: 'Bag', order: 20 }, when: () => app.store.get('mode') !== 'title', mount });

@@ -1,1 +1,55 @@
-/* Names at the cursors of friends, history and brush. Owned by W05.5. Classes start with build-co-. */
+/* Names at the cursors of friends, and the plate of the brush and the earth tool. Owned by W05.5. Classes start with build-co-. */
+
+/* whose cursor that is: a sign in their colour that hangs over the cell they look at */
+.build-co-names { position: absolute; inset: 0; z-index: var(--z-hud); pointer-events: none; overflow: hidden; }
+.build-co-name {
+  --who: var(--sky); position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 0.35rem; padding: 0.14rem 0.55rem 0.18rem 0.4rem;
+  background: var(--ink); color: var(--paper); border-bottom: 2px solid var(--who); border-radius: var(--corner); box-shadow: 0 0 0 1px var(--bezel); white-space: nowrap; will-change: transform;
+}
+.build-co-name[hidden] { display: none; }
+.build-co-name > b { font: 600 var(--t-sm)/1.3 var(--font-ui); }
+.build-co-name > span { display: inline-flex; color: var(--who); }
+.build-co-name .icon { width: 0.95rem; height: 0.95rem; }
+.build-co-names.is-away, #ui.is-open .build-co-names { visibility: hidden; }
+
+/* the plate */
+.build-co { width: 13.6rem; padding-bottom: 0.7rem; background: var(--ink); color: var(--paper); border-top: 2px solid var(--bulb); border-radius: var(--corner); box-shadow: 0 0 0 3px var(--bezel); text-align: left; text-shadow: none; }
+.build-co[hidden], .build-co [hidden] { display: none; }
+.build-co > header { display: flex; align-items: baseline; justify-content: space-between; padding: 0.4rem 0.8rem; border-bottom: 1px solid var(--line); }
+.build-co > header > b { font: 700 var(--t-xl)/1.15 var(--font-tight); }
+.build-co > header > span { font-size: var(--t-sm); color: var(--paper-dim); font-variant-numeric: tabular-nums; }
+.build-co-head { display: flex; align-items: center; justify-content: space-between; min-height: 1.5rem; padding: 0.45rem 0.8rem 0.3rem; font: 600 var(--t-sm)/1.2 var(--font-ui); color: var(--paper-dim); }
+.build-co-keys { display: inline-flex; gap: 0.2rem; }
+.build-co-keys kbd { min-width: 1.6em; font-size: 0.72rem; background: transparent; color: var(--paper-dim); box-shadow: inset 0 0 0 1px var(--line-hi); }
+.build-co-ways, .build-co-forms { display: grid; gap: 0.25rem; padding: 0 0.8rem; }
+.build-co-ways { grid-template-columns: 1fr 1fr; }
+.build-co-forms { grid-template-columns: repeat(3, 1fr); }
+.build-co button { --face: var(--plate); --face-hi: var(--plate-hi); min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+.build-co button:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+.build-co button.build-co-way { justify-content: flex-start; gap: 0.45rem; height: 2rem; padding: 0 0.5rem; font: 500 var(--t-sm)/1 var(--font-ui); }
+.build-co-forms button.build-co-way { gap: 0.3rem; padding: 0 0.35rem; }
+.build-co-way .icon { width: 1rem; height: 1rem; color: var(--bulb); }
+.build-co button.build-co-way[aria-pressed=true] { background: var(--bulb); color: var(--on-bulb); font-weight: 600; }
+.build-co-way[aria-pressed=true] .icon { color: inherit; }
+.build-co-note { margin: 0; padding: 0.45rem 0.8rem 0.1rem; min-height: 3.4em; font-size: var(--t-xs); line-height: 1.35; color: var(--paper-dim); }
+.build-co-size { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.8rem; }
+.build-co button.build-co-step { flex: none; width: 2rem; height: 1.8rem; }
+.build-co button.build-co-step:disabled { opacity: 1; color: var(--knob); }
+.build-co-track { flex: 1 1 0; height: 0.4rem; background: var(--track); border-radius: var(--corner); overflow: hidden; }
+.build-co-track > i { display: block; height: 100%; background: var(--bulb); transition: width var(--quick) var(--ease); }
+.calm .build-co-track > i { transition: none; }
+
+/* fingers have no keys, and a phone has no room for words */
+@media (pointer: coarse) {
+  .build-co-keys { display: none; }
+  .build-co button.build-co-way, .build-co button.build-co-step { height: var(--touch); }
+  .build-co button.build-co-step { width: var(--touch); }
+}
+@media (max-width: 760px), (max-height: 560px) {
+  .build-co { width: auto; padding: 0.3rem 0; }
+  .build-co > header, .build-co-head, .build-co-note, .build-co-way > span:last-child, .build-co-track { display: none; }
+  .build-co-ways, .build-co-forms { grid-template-columns: repeat(2, auto); gap: 2px; padding: 0 0.3rem 2px; }
+  .build-co-forms { grid-template-columns: repeat(3, auto); }
+  .build-co button.build-co-way, .build-co-forms button.build-co-way { justify-content: center; min-width: 2.4rem; padding: 0; }
+  .build-co-size { justify-content: space-between; padding: 0 0.3rem; }
+}

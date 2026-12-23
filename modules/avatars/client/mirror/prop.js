@@ -1,6 +1,6 @@
 // The dressing mirror as a thing in the world. Whoever comes close sees himself in the glass, live and from the right angle:
 // a small preview draws a copy of the own figure from where the eye would be behind the glass, through the frame as a window.
-const NEAR = 5, FAR = 5.8;                           // metres: where the glass wakes up, and where it goes to sleep again
+const NEAR = 6.5, FAR = 7.3;                          // metres: where the glass wakes up, and where it goes to sleep again
 const W = 1.56, H = 2.3, BOTTOM = 0.34, FRONT = 0.135;      // the glass: size, height above the ground, distance from the middle of the prop
 const PX = 336, PY = 496;
 

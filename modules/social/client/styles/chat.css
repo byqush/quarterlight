@@ -25,7 +25,7 @@ button.social-who:active:not(:disabled) { transform: none; box-shadow: none; }
 .social-line .icon { margin: 0 0.1rem; color: var(--bulb); }
 .social-line.is-system { color: var(--bulb); border-left-color: var(--bulb); }
 .social-line.is-note { color: var(--paper-dim); }
-.social-line.is-note[data-tone=bad] { color: #ffb3c5; border-left-color: var(--rose); }
+.social-line.is-note[data-tone=bad] { color: var(--rose-text); border-left-color: var(--rose); }
 .social-place { display: none; }
 
 .social-write, .social-keys { display: none; }
@@ -50,7 +50,7 @@ button.social-channel:active:not(:disabled) { transform: none; box-shadow: none;
 .social-field > input[type=text]:focus-visible { outline-color: var(--tone); }
 .social-left { position: absolute; right: 0.6rem; bottom: calc(100% + 0.2rem); padding: 0 0.4rem; border-radius: var(--corner); background: var(--ink); font: 700 var(--t-sm)/1.5 var(--font-tight); color: var(--bulb); font-variant-numeric: tabular-nums; }
 .social-left:empty { display: none; }
-.social-left.is-out { color: #ff8fab; }
+.social-left.is-out { color: var(--rose-text); }
 .is-open > .social-keys { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; margin-top: 0.55rem; font-size: var(--t-sm); color: var(--paper-dim); }
 .social-keys kbd { height: 1.45em; min-width: 1.45em; padding: 0 0.35em; background: transparent; color: var(--paper-dim); box-shadow: inset 0 0 0 1px var(--line-hi); }
 

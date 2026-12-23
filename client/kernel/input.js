@@ -212,9 +212,10 @@ export function createInput(app) {
     e.preventDefault();
     if (pass('wheel', e)) return;
     // One notch of a wheel is one press. A trackpad sends a stream of small moves, which add up to notches.
-    if (e.timeStamp - wheel.at > 250 || wheel.sum * e.deltaY < 0) wheel.sum = 0;
+    const delta = e.deltaY || (e.shiftKey ? e.deltaX : 0);          // with Shift held Chromium turns the wheel sideways
+    if (e.timeStamp - wheel.at > 250 || wheel.sum * delta < 0) wheel.sum = 0;
     wheel.at = e.timeStamp;
-    wheel.sum += e.deltaY * (e.deltaMode === 0 ? 1 : 33);
+    wheel.sum += delta * (e.deltaMode === 0 ? 1 : 33);
     if (Math.abs(wheel.sum) < 45) return;
     const code = wheel.sum < 0 ? 'WheelUp' : 'WheelDown';
     wheel.sum = 0;
@@ -297,6 +298,18 @@ export function createInput(app) {
     tap(e) { press('Mouse0', e); release('Mouse0', e); },
   });
 
+  /** One short press of a named action from a button on the screen, as if its key had been hit. False when it does not apply now. */
+  const called = { type: 'call', preventDefault() {}, stopPropagation() {} };
+  function call(id) {
+    const rec = actions.get(id), code = `Call:${id}`;
+    if (!rec || !wants(rec)) return false;
+    press(code, called, rec);
+    release(code, called);
+    return true;
+  }
+  /** Whether an action applies here, open panels aside. */
+  function fits(rec) { try { return !rec.when || !!rec.when(); } catch { return false; } }
+
   // ── once per frame ────────────────────────────────────────────────────
   const count = id => (actions.get(id)?.count > 0 ? 1 : 0);
 
@@ -344,16 +357,19 @@ export function createInput(app) {
     /** Turn of the view in this frame in radians, sensitivity included: x to the right, y downwards. */
     look,
     get locked() { return locked; },
+    /** Also true while the browser is still being asked for the mouse. */
+    get _locking() { return locked || asking; },
     lock, unlock, capture,
+    press: call,
     /** True once for every new press of an action. For movement modes and vehicles: cleared after each fixed step. */
     pressed: id => fresh.has(id),
     /** 'keys', 'pad' or 'touch': whatever was used last. */
     get device() { return device; },
-    actions: () => [...actions.values()].map(a => ({ id: a.id, label: a.label, group: a.group, keys: a.keys.slice(), defaults: a.defaults.slice(), pad: a.pad, hidden: a.hidden })),
-    /** New keys for an action, or null for its own ones. pad: gamepad button, undefined leaves it. */
+    actions: () => [...actions.values()].map(a => ({ id: a.id, label: a.label, group: a.group, keys: a.keys.slice(), defaults: a.defaults.slice(), pad: a.pad, defaultPad: a.defaultPad, hidden: a.hidden, get usable() { return fits(a); } })),
+    /** New keys for an action, null for its own ones, undefined leaves them. pad: gamepad button, undefined leaves it. */
     rebind(id, keys, pad) {
       if (!actions.has(id)) throw new Error(`There is no action "${id}".`);
-      save(id, { keys: keys === null ? undefined : texts(keys), ...(keys === null ? { pad: undefined } : pad === undefined ? {} : { pad }) });
+      save(id, { ...(keys === undefined ? {} : { keys: keys === null ? undefined : texts(keys) }), ...(keys === null ? { pad: undefined } : pad === undefined ? {} : { pad }) });
     },
     conflicts,
     _poll: poll,

@@ -118,3 +118,14 @@ test('what the wardrobe sells', () => {
   assert.equal(forSale(null), false);
   assert.equal(SLOTS.length, 10);
 });
+
+test('a first look is put together before everybody\'s eyes, later ones are not', async () => {
+  const cleo = await s.client({ name: 'Cleo' });
+  await cleo.enter('overglass');
+  const { id } = k.users.byName('Cleo'), seen = bob.next('avatars.fresh', d => d.user === id, 2000);
+  await cleo.request('avatars.dress', { look: { kind: 'robot' } });
+  assert.deepEqual(await seen, { user: id });
+  const again = bob.next('avatars.fresh', d => d.user === id, 300).then(() => true, () => false);
+  await cleo.request('avatars.dress', { look: { kind: 'cat' } });
+  assert.equal(await again, false);
+});

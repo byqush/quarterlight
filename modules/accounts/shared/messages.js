@@ -62,9 +62,10 @@ export const ASK = {
 
 /** Server to browser. */
 export const TELL = {
-  badge: 'accounts.badge',         // { def, at, count }                a badge was earned; def is complete, also for secret ones
-  muted: 'accounts.muted',         // { until, reason } or { until: null, reason: null } when it is over; until 0 = until it is lifted
-  warned: 'accounts.warned',       // { reason }
+  badge: 'accounts.badge',         // { def, at, count, away }          a badge was earned, away = while its owner was not here; def is complete, also for secret ones
+  progress: 'accounts.progress',   // { progress: { key: n } }          counters of badges, only what changed
+  muted: 'accounts.muted',         // { id, until, reason } or { until: null, reason: null } when it is over; until 0 = until it is lifted
+  warned: 'accounts.warned',       // { id, reason, at }                the browser shows each id once
   news: 'accounts.news',           // { open }                          to staff: how many reports are waiting
   blocked: 'accounts.blocked',     // { ids }                           your own list, after signing in and after every change
 };

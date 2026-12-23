@@ -5,7 +5,7 @@ import { h, icon, isTyping, paintRange } from './ui-dom.js';
 import { createPanels } from './ui-panels.js';
 import { createDialogs } from './ui-dialog.js';
 import { createHud, createCrosshair, addStatus } from './ui-hud.js';
-import { createToasts, createBanners, createFade, createBusy, createScreens } from './ui-feedback.js';
+import { createToasts, createBanners, createFade, createBusy, createScreens, filming } from './ui-feedback.js';
 import { createMenu, createPlayerMenu } from './ui-menu.js';
 import { createSettingsPanel } from './ui-settings.js';
 import { createHelp, createPerf } from './ui-overlays.js';
@@ -46,10 +46,11 @@ export function createUi(app) {
   function changed() {
     const open = anyOpen();
     root.classList.toggle('is-open', open);
+    placeToasts();
     if (open === wasOpen) return;
     wasOpen = open;
     if (!app.input) return;
-    if (open) { unlockedByUs = Boolean(app.input.locked); app.input.unlock(); }
+    if (open) { unlockedByUs = Boolean(app.input._locking); app.input.unlock(); }
     else if (unlockedByUs && !['title', 'travel'].includes(mode)) { unlockedByUs = false; app.input.lock(); }
   }
 
@@ -68,6 +69,7 @@ export function createUi(app) {
     dialog: dialogs.dialog,
     confirm: dialogs.confirm,
     toast(text, opts) { rawToast(text, opts); if (!root.classList.contains('hidden-hud')) sound(TOAST_SOUNDS[opts?.kind] ?? 'ui:notice'); },
+    help: page => ui._help.open(page ? { page } : undefined),
     playerMenu: e => people.playerMenu(e),
     closeAll() { dialogs.cancelAll(); panels.closeAll(); },
     /** Follows the store value "mode": title, travel, play, build or one of a module's own. */
@@ -83,6 +85,7 @@ export function createUi(app) {
     _cover: coverUp,
     _panelOpen: () => dialogs.any() || panels.any(),
     _calm: isCalm,
+    _filming: () => filming(root),
     /** Every registered panel, for tools that look at all of them: [{ id, title, size, side, owner, usable, open(data), close() }]. */
     _panels: panels.list,
     _sound: sound,
@@ -109,8 +112,20 @@ export function createUi(app) {
   calmQuery.addEventListener('change', motion);
 
   // ── room on the page ────────────────────────────────────────────────────
+  /** Over a panel, messages stand in its head between the name and the buttons, where nothing has to be read. Without room there they go to the quiet corner. */
+  function toastsInHead() {
+    const head = layers.panel.querySelector('.panel.side-center:not([hidden]):not(.is-bare) > .panel-head'), wide = head?.offsetWidth ?? 0;
+    if (!wide || root.querySelector('.dialog')) return false;
+    const box = head.getBoundingClientRect(), name = head.querySelector('h2').getBoundingClientRect(), rem = name.height ? parseFloat(getComputedStyle(document.documentElement).fontSize) : 16;
+    const ends = [...head.children].flatMap(el => (el.classList.contains('panel-tools') ? [...el.children] : [el])).filter(el => el.offsetWidth && el.getBoundingClientRect().left > name.right).map(el => el.getBoundingClientRect().left), from = name.right + rem, to = Math.min(box.right, ...ends) - rem;
+    if (to - from < 20 * rem) return false;
+    for (const [key, value] of [['left', Math.max(from, to - 30 * rem)], ['width', Math.min(to - from, 30 * rem)], ['head', box.top + 0.45 * rem]]) root.style.setProperty(`--toast-${key}`, `${Math.round(value)}px`);
+    return true;
+  }
+
   /** Toasts begin below whatever stands over them: a banner always, the compass on a narrow screen. */
   function placeToasts() {
+    root.classList.toggle('toasts-in-head', toastsInHead());
     const left = lane.offsetLeft, right = left + lane.offsetWidth;
     let low = 0;
     const sign = layers.banner.lastElementChild;                    // while it hangs there, the compass is not to be seen
@@ -120,11 +135,15 @@ export function createUi(app) {
       if (from < right && from + el.offsetWidth > left) low = Math.max(low, el.offsetTop + el.offsetHeight);
     }
     root.style.setProperty('--toast-top', low ? `${low + 12}px` : '0px');
+    // And whatever stands at the right edge, such as an invitation, begins below the toasts when there is no room for both side by side.
+    const box = lane.getBoundingClientRect(), beside = box.height > 0 && box.left > innerWidth / 2;
+    root.style.setProperty('--toast-room', beside ? `${Math.max(0, Math.round(box.bottom - rightSlot.getBoundingClientRect().top))}px` : '0px');
   }
-  const topSlot = layers.hud.querySelector('.at-top');
-  new ResizeObserver(placeToasts).observe(topSlot);
+  const topSlot = layers.hud.querySelector('.at-top'), rightSlot = layers.hud.querySelector('.at-right'), sizes = new ResizeObserver(placeToasts);
+  for (const el of [topSlot, lane]) sizes.observe(el);
   new MutationObserver(placeToasts).observe(layers.banner, { childList: true });
   window.addEventListener('resize', placeToasts);
+  layers.panel.addEventListener('animationend', e => { if (e.animationName === 'panel-in') placeToasts(); });
 
   /** The keyboard of a phone lies over the page without telling the layout. The interface moves into the part that is left. */
   function makeRoom() {

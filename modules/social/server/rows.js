@@ -159,6 +159,7 @@ export function createRows(s) {
   k.bus.on('room:leave', ({ player }) => walked(player.id));
   k.bus.on('user:online', ({ user }) => walked(user.id));
   k.bus.on('user:offline', ({ user }) => walked(user.id));
+  k.bus.on('social:share', ({ userId }) => walked(userId));
   k.bus.on('user:update', ({ user, patch }) => {
     const row = standing.get(user.id);
     if (row && ['name', 'color', 'avatar', 'initials'].some(key => key in patch)) touch(row);

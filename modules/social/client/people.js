@@ -16,6 +16,12 @@ export function createPeople(app) {
     }));
   }
 
+  /** Where the panel opens when nobody says so: at what waits for an answer, or where it was left. */
+  function start() {
+    const waits = tabs.find(t => badges.has(t.id));
+    return waits && !badges.has(last) ? waits.id : last ?? tabs[0]?.id;
+  }
+
   function leave() {
     const { off } = open;
     open.off = null;
@@ -47,7 +53,7 @@ export function createPeople(app) {
       el.append(rail, page);
       open = { page, rail, id: null, off: null };
       try { last ??= sessionStorage.getItem(LAST); } catch { /* the first page then */ }
-      show(data?.tab ?? last ?? tabs[0]?.id, data?.data);
+      show(data?.tab ?? start(), data?.data);
       return () => { leave(); open = null; };
     },
   });
@@ -56,7 +62,7 @@ export function createPeople(app) {
     /** tab({ id, title, icon, order, mount(el, data) -> off }). mount runs each time the page is shown; data is what open() was given. */
     tab(t) { tabs.push(t); tabs.sort((a, b) => a.order - b.order); draw(); },
     /** Opens the panel, on a certain page when named. */
-    open(id, data) { if (id || data !== undefined) show(id ?? last ?? tabs[0]?.id, data); else panel.open(); },
+    open(id, data) { if (id || data !== undefined) show(id ?? start(), data); else panel.open(); },
     close: () => panel.close(),
     /** Draws a page again if it is the one on screen. Prefer to change only what changed: a redrawn page loses focus and scroll position. */
     refresh(id, data) { if (open?.id === id) show(id, data); },

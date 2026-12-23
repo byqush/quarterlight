@@ -58,7 +58,8 @@ export function mirrorClip(clip, axis) {
   if (axis === 'y') out.props = [];
   return out;
 }
-const wrap = a => { let r = a % (Math.PI * 2); if (r > Math.PI) r -= Math.PI * 2; else if (r <= -Math.PI) r += Math.PI * 2; return Math.abs(r) < 1e-9 ? 0 : r; };
+/** An angle between minus and plus half a turn. */
+export const wrap = a => { let r = a % (Math.PI * 2); if (r > Math.PI) r -= Math.PI * 2; else if (r <= -Math.PI) r += Math.PI * 2; return Math.abs(r) < 1e-9 ? 0 : r; };
 
 // ── as text, for messages and the database ────────────────────────────────
 

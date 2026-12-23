@@ -9,12 +9,25 @@ export const COLORS = [
   '#33466b', '#24344d', '#4b3b52', '#3a2738', '#6a4a3a', '#4a2c2a', '#262433', '#14121c',
 ];
 
-/** tone goes to app.avatars.finish(). `plain` is what every thing starts with and needs no pot. */
+/**
+ * tone goes to app.avatars.finish(): how rough, how metallic, how much light of its own, and its shine as bands from the underside (-1) to the top (1):
+ * [place, colour, how much of it]. rough and metal are odd numbers on purpose, no other surface has the same pair. `plain` is what every thing starts with and needs no pot.
+ */
 export const FINISHES = [
   { id: 'plain', title: 'As made', tone: null },
-  { id: 'velvet', title: 'Velvet', tone: { rough: 1, metal: 0 }, rarity: 'common', price: 30, color: '#a43f5f' },
-  { id: 'lacquer', title: 'Lacquer', tone: { rough: 0.12, metal: 0.05 }, rarity: 'uncommon', price: 60, color: '#d9483b' },
-  { id: 'chrome', title: 'Chrome', tone: { rough: 0.16, metal: 0.9 }, rarity: 'rare', price: 140, color: '#c6bdb6' },
+  {
+    id: 'velvet', title: 'Velvet', rarity: 'common', price: 30, color: '#a43f5f',
+    tone: { rough: 1, metal: 0.02, shade: { wave: 0.1, stops: [[-1, '#120a1c', 0.6], [-0.15, '#120a1c', 0.42], [0.3, '#120a1c', 0.2], [0.75, '#ffe9dc', 0.14], [1, '#ffe9dc', 0.2]] } },
+  },
+  {
+    id: 'lacquer', title: 'Lacquer', rarity: 'uncommon', price: 60, color: '#d9483b',
+    tone: { rough: 0.12, metal: 0.06, shade: { wave: 0.42, stops: [[-1, '#120a1c', 0.35], [0.05, '#120a1c', 0.08], [0.22, '#ffffff', 0], [0.34, '#ffffff', 0.62], [0.44, '#ffffff', 0.5], [0.56, '#ffffff', 0], [1, '#ffffff', 0.18]] } },
+  },
+  {
+    // The horizon is what makes chrome: night below it, bright sky above.
+    id: 'chrome', title: 'Chrome', rarity: 'rare', price: 140, color: '#c6bdb6',
+    tone: { rough: 0.16, metal: 0.93, shade: { wave: 0.5, stops: [[-1, '#cfd6ee', 0.55], [-0.5, '#7d86a8', 0.6], [-0.14, '#141a33', 0.82], [-0.02, '#141a33', 0.86], [0.1, '#ffffff', 0.86], [0.34, '#dfe6fa', 0.62], [0.7, '#93a0c6', 0.5], [1, '#ffffff', 0.72]] } },
+  },
   { id: 'glow', title: 'Neon glow', tone: { rough: 0.6, metal: 0, glow: 0.55 }, rarity: 'epic', price: 260, color: '#38d6c4' },
 ];
 export const finishOf = id => FINISHES.find(f => f.id === (id ?? 'plain')) ?? null;

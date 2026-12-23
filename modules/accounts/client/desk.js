@@ -1,9 +1,9 @@
 // The Front desk of the staff: the panel with its four pages, and the page Reports. People, Running and Log are in desk-pages.js. Owner: W09.4.
 //
-// Every page is page(d, el, arg) and returns { refresh?(), end?() }. d is what they share:
+// Every page is page(d, el, arg) and returns { refresh?(own), end?() }; own = after an act of this person, not of somebody else. d is what they share:
 //   d.a, d.go(page, arg)   d.ask(type, data)   d.done(text) a measure was taken: say so and refresh
 import { REPORT_REASONS, TELL } from '../shared/messages.js';
-import { peoplePage, runningPage, logPage, measureForm, hideForm, historyRows, walkList, clock } from './desk-pages.js';
+import { peoplePage, runningPage, logPage, measureForm, hideForm, historyRows, walkList, radios, clock } from './desk-pages.js';
 
 const TABS = [
   { id: 'reports', label: 'Reports', icon: 'inbox', page: reportsPage },
@@ -28,12 +28,12 @@ export function createDesk(a) {
   let waiting = 0, told = false;
 
   function mount(el, want) {
-    let page = null, open = null;
+    let page = null, open = null, looked = 0, timer = 0;
     const count = h('b.accounts-desk-count'), body = h('div.accounts-desk-page', { role: 'tabpanel' });
     const buttons = new Map(TABS.map(t => [t.id, h('button', { role: 'tab', onclick: () => go(t.id) }, icon(t.icon, 17), t.label, t.id === 'reports' ? count : null)]));
     const d = {
       a, go, ask: (type, data = {}) => app.net.request(type, data),
-      done(text) { ui.toast(text, { kind: 'good', icon: 'check' }); refresh(); },
+      done(text) { ui.toast(text, { kind: 'good', icon: 'check' }); refresh(true); },
     };
     const showCount = () => { count.textContent = waiting; count.hidden = !waiting; count.setAttribute('aria-label', `${waiting} waiting`); };
     function leave() { try { page?.end?.(); } catch (err) { app.log.error('the desk did not close cleanly', err); } page = null; }
@@ -45,7 +45,17 @@ export function createDesk(a) {
       body.replaceChildren();
       page = TABS.find(t => t.id === id).page(d, body, arg);
     }
-    function refresh() { showCount(); page?.refresh?.(); }
+    function refresh(own = false) {
+      clearTimeout(timer);
+      timer = 0;
+      looked = performance.now();
+      page?.refresh?.(own);
+    }
+    /** News can come in bursts. One look every half second is quick enough, and stays far below the limit of the server. */
+    function news() {
+      showCount();
+      if (!timer) timer = setTimeout(refresh, Math.max(0, looked + 500 - performance.now()));
+    }
 
     el.classList.add('accounts-desk');
     el.append(h('div.tabs', { role: 'tablist', 'aria-label': 'Front desk', onkeydown: e => {
@@ -57,9 +67,9 @@ export function createDesk(a) {
       buttons.get(next).focus();
     } }, [...buttons.values()]), body);
     showCount();
-    mounted.add(refresh);
+    mounted.add(news);
     go(want?.page ?? 'reports', want?.arg);
-    return () => { mounted.delete(refresh); leave(); };
+    return () => { mounted.delete(news); clearTimeout(timer); leave(); };
   }
 
   const panel = ui.panel({
@@ -74,7 +84,7 @@ export function createDesk(a) {
       ui.toast(!told && open > 1 ? `${open} reports are waiting at the Front desk.` : 'A report is waiting at the Front desk.', { kind: 'warn', icon: 'concierge-bell' });
     }
     told = true;
-    for (const refresh of [...mounted]) refresh();
+    for (const news of [...mounted]) news();
   });
   app.store.on('me', () => { if (panel.isOpen && !isStaff()) panel.close(); });
   app.bus.once('ready', () => { if (isStaff()) app.tryUse('ops')?.tab?.({ id: 'accounts.desk', title: 'Front desk', mount: el => mount(el) }); });
@@ -85,14 +95,9 @@ export function createDesk(a) {
 // ── reports ───────────────────────────────────────────────────────────────
 function reportsPage(d, el) {
   const { a } = d, { app, parts } = a, { ui } = app, { h, icon } = ui;
-  let state = 'open', list = [], chosen = null, drawn = null, run = 0;
+  let state = 'open', list = [], chosen = null, drawn = null, run = 0, retry = 0;
   const rows = h('div.accounts-desk-list', { role: 'listbox', 'aria-label': 'Reports' }), detail = h('div.accounts-desk-detail', { tabindex: '-1' });
-  const seg = h('div.seg', { role: 'radiogroup', 'aria-label': 'Which reports' }, [['open', 'Waiting'], ['done', 'Settled']].map(([id, label]) =>
-    h('button', { role: 'radio', 'aria-checked': String(id === state), onclick: e => {
-      state = id; chosen = null; drawn = null;
-      for (const b of seg.children) b.setAttribute('aria-checked', String(b === e.currentTarget));
-      refresh();
-    } }, label)));
+  const seg = radios(h, 'Which reports', [['open', 'Waiting'], ['done', 'Settled']], state, id => { state = id; list = []; chosen = drawn = null; refresh(); });
   el.append(h('div.accounts-desk-split', null, h('div.accounts-desk-side', null, seg, rows, h('p.accounts-desk-keys', { 'aria-hidden': 'true' }, h('kbd', null, '↑'), h('kbd', null, '↓'), ' choose ', h('kbd', null, 'Enter'), ' decide')), detail));
 
   function row(r) {
@@ -113,19 +118,33 @@ function reportsPage(d, el) {
     detail.scrollTop = 0;
   }
 
-  async function refresh() {
+  /** A colleague was quicker. The next report never slides under the pointer of somebody who is just about to press a button. */
+  function taken(hadFocus) {
+    chosen = drawn = null;
+    const next = list.length ? h('button', { onclick: () => { choose(list[0].id); walk.focus(); } }, 'Next report') : null;
+    detail.replaceChildren(h('div.empty', { role: 'status' }, icon('check'), h('p', null, 'Somebody else has just settled this report.'), next));
+    if (hadFocus) (next ?? detail).focus();
+  }
+
+  async function refresh(own = false) {
     const mine = ++run;
+    clearTimeout(retry);
     let answer;
     try { answer = await d.ask('accounts.desk', { state }); } catch (err) {
-      if (mine === run) { drawn = null; detail.replaceChildren(h('div.empty', null, icon('unplug'), h('p', null, err.message), h('button', { onclick: refresh }, 'Try again'))); }
+      if (mine !== run || !el.isConnected) return;
+      if (drawn !== null) { retry = setTimeout(refresh, 3000, own); return; }             // what is being read stays, and so does a half written reason
+      detail.replaceChildren(h('div.empty', null, icon('unplug'), h('p', null, err.message), h('button', { onclick: () => refresh() }, 'Try again')));
       return;
     }
     if (mine !== run || !el.isConnected) return;
-    const before = list.findIndex(r => r.id === chosen), hadFocus = rows.contains(document.activeElement) || (before >= 0 && detail.contains(document.activeElement));
+    // A button that sleeps while the server answers has already lost the focus, so after an act of one's own it always goes on to the next report.
+    const before = list.findIndex(r => r.id === chosen), hadFocus = own || rows.contains(document.activeElement) || (before >= 0 && detail.contains(document.activeElement));
     list = answer.reports;
     rows.replaceChildren(...list.map(row));
+    if (!own && state === 'open' && chosen !== null && !list.some(r => r.id === chosen)) { taken(hadFocus); return; }
     if (!list.length) {
       chosen = drawn = null;
+      if (hadFocus) detail.focus();
       detail.replaceChildren(h('div.empty', null, icon(state === 'open' ? 'check' : 'inbox'), h('p', null, state === 'open' ? 'Nothing is waiting. Quiet evening.' : 'No report has been settled yet.')));
       return;
     }
@@ -143,7 +162,9 @@ function reportsPage(d, el) {
   }
   function reportView(r) {
     const { where } = r.evidence, person = r.person;
-    const go = where?.id ? h('button.small', { onclick: () => { ui.closeAll(); app.travel.to(where.id, { at: where.at }).catch(() => {}); } }, icon('map-pinned', 16), 'Go to the place') : null;
+    // To the spot where the reporter stood; a world is worth a look also when it was reported from outside.
+    const spot = r.world && where?.id !== r.world.id ? { id: r.world.id } : where?.id ? where : null;
+    const go = spot ? h('button.small', { onclick: () => { ui.closeAll(); app.travel.to(spot.id, spot.at && { at: spot.at }).catch(() => {}); } }, icon('map-pinned', 16), r.world ? 'Go to the world' : 'Go to the place') : null;
     const title = r.kind === 'user'
       ? h('button.accounts-desk-name', { onclick: () => d.go('people', r.targetId), disabled: !person, title: 'Open the page of this person' }, h('span.truncate', null, r.targetName))
       : h('span.accounts-desk-name', null, h('span.truncate', null, r.world?.name ?? r.targetName));
@@ -168,8 +189,8 @@ function reportsPage(d, el) {
     const nothing = h('button', { onclick: e => settle(e.currentTarget, r) }, 'Nothing to do');
     if (r.kind === 'user' && person) blocks.push(measureForm(d, { person, whyNot: r.whyNot, reach: r.reach, first: r.first, reason: SAY[r.reason] ?? '', report: r.id, beside: nothing }));
     else if (r.world && !r.world.system && !r.world.hidden) {
+      if (person) blocks.push(h('button.small.accounts-desk-maker', { onclick: () => d.go('people', person.id) }, icon('user', 16), `Look at ${person.name}`));
       blocks.push(hideForm(d, { world: r.world, whyNot: r.whyNot, reason: SAY[r.reason] ?? '', report: r.id, beside: nothing }));
-      if (person) blocks.push(h('button.ghost.small', { onclick: () => d.go('people', person.id) }, icon('user', 16), `Look at ${person.name}`));
     } else {
       blocks.push(h('p.sub', null, r.world?.hidden ? 'This world is off the map already.' : r.world ? 'This world belongs to the house. An admin can change what stands in it.' : 'Nothing is left to act on.'));
       nothing.dataset.first = '';
@@ -182,5 +203,5 @@ function reportsPage(d, el) {
   }
 
   refresh();
-  return { refresh };
+  return { refresh, end() { run++; clearTimeout(retry); } };
 }

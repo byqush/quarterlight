@@ -1,7 +1,7 @@
 // Little boxes that think. Owner: W06.1. Ids, ports and data keys are frozen; sizes, colliders, lamps and words may change.
 import { port } from '../ports.js';
 
-const BOX = { category: 'Circuits', size: [0.8, 0.9, 0.5], colliders: 'box' };
+const BOX = { category: 'Circuits', size: [0.8, 0.95, 0.5], colliders: [{ c: [0, 0.42, 0], h: [0.36, 0.42, 0.2] }] };
 
 export const CIRCUITS = [
   {

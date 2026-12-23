@@ -2,17 +2,20 @@
 
 /* ── hint: a quiet plate above the use prompt ────────────────────────────────────────────────────────────── */
 .shell-hint {
-  display: inline-flex; align-items: center; gap: 0.7rem; max-width: min(34rem, 86vw); padding: 0.55rem 1rem 0.6rem 0.8rem; background: var(--ink); border-left: 3px solid var(--sky); border-radius: var(--corner);
-  box-shadow: var(--lift); color: var(--paper); font: 500 var(--t-lg)/1.5 var(--font-ui); text-align: left; text-shadow: none; text-wrap: balance; animation: shell-hint-in 260ms var(--ease);
+  display: inline-flex; align-items: center; gap: 0.7rem; width: max-content; max-width: min(40rem, 86vw); padding: 0.55rem 1rem 0.6rem 0.8rem; background: var(--ink); border-left: 3px solid var(--sky); border-radius: var(--corner);
+  box-shadow: var(--lift); color: var(--paper); font: 500 var(--t-lg)/1.5 var(--font-ui); text-align: left; text-shadow: none; text-wrap: pretty; animation: shell-hint-in 260ms var(--ease);
 }
 .shell-hint-keys { display: inline-flex; flex: none; gap: 0.3rem; }
 .shell-hint kbd { margin: 0 0.1em; }
 .shell-hint b { font-weight: 700; color: var(--bulb); }
 @keyframes shell-hint-in { from { opacity: 0; transform: translateY(0.6rem); } }
-/* the middle column of the HUD is narrow on a phone, a sentence needs the whole width */
-#ui[data-screen=small] .hud-part:has(> .shell-hint) { max-width: none; }
-#ui[data-screen=small] .shell-hint { width: max-content; font-size: var(--t-md); line-height: 1.45; }
+/* the middle column of the HUD is narrow, a sentence may stand out of it */
+.hud-part:has(> .shell-hint) { max-width: none; }
+#ui[data-screen=small] .shell-hint { font-size: var(--t-md); line-height: 1.45; }
 #ui[data-device=touch] .shell-hint { margin-bottom: 8.6rem; }
+/* upright the keys of the dock stand at the right edge: the sentence stays left of them */
+#ui[data-device=touch][data-screen=small][data-shape=tall] .hud-part:has(> .shell-hint) { align-self: flex-start; margin-right: var(--dock); }
+#ui[data-device=touch][data-screen=small][data-shape=tall] .shell-hint { max-width: calc(100vw - var(--dock) - 2rem); }
 
 /* ── big: a marquee with a rim of bulbs ──────────────────────────────────────────────────────────────────── */
 .shell-big {

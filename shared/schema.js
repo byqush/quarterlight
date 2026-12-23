@@ -33,6 +33,15 @@ function parse(rule) {
   return p;
 }
 
+const DEEPEST = 32;            // levels of lists and objects inside a json value; a thousand times more would break JSON.stringify itself
+/** True when a value is nested deeper than that. It never goes deeper itself, so nothing a stranger sends can exhaust the stack. */
+function deeper(v, left) {
+  if (v === null || typeof v !== 'object') return false;
+  if (left === 0) return true;
+  for (const x of Array.isArray(v) ? v : Object.values(v)) if (deeper(x, left - 1)) return true;
+  return false;
+}
+
 class Bad extends Error {}
 const bad = (path, msg) => { throw new Bad(`${path || 'value'} ${msg}`); };
 
@@ -63,6 +72,7 @@ function one(rule, v, path) {
         if (!Array.isArray(v) || v.length !== 3 || !v.every(n => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e5)) bad(path, 'must be [x, y, z]');
         return v.slice();
       case 'json': {
+        if (deeper(v, DEEPEST)) bad(path, 'is nested too deeply');
         const s = JSON.stringify(v);
         if (s === undefined) bad(path, 'must be JSON');
         if (s.length > (hi === Infinity ? 16384 : hi)) bad(path, 'is too large');

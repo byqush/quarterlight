@@ -1,5 +1,5 @@
 // The panel "First steps": every step with its bulb, a button that really does it, and the switch that sends the guide away or calls it back.
-import { AT_HOME, PRIZE, stepOf } from '../../shared/steps.js';
+import { AT_HOME, HOMELESS, PRIZE, stepOf } from '../../shared/steps.js';
 
 export function createPanel(shell, { guide, turn }) {
   const { app } = shell, { h, icon } = app.ui;
@@ -12,7 +12,7 @@ export function createPanel(shell, { guide, turn }) {
 
   function row(id, i) {
     const step = stepOf(id), done = tour.done.includes(id), now = tour.step === id, act = done ? null : guide.button(step, tour.home);
-    const words = done ? step.done : AT_HOME.includes(id) && !tour.home ? 'First you need a world of your own.' : step.away;
+    const words = done ? step.done : AT_HOME.includes(id) && !tour.home ? HOMELESS : step.away;
     return h('li.shell-first-row', { class: done ? 'is-done' : now ? 'is-now' : '', 'aria-current': now ? 'step' : null },
       h('span.shell-first-bulb', { 'aria-hidden': 'true' }, done ? icon('check', 18) : String(i + 1)),
       h('div.shell-first-words', null, h('div.item-title', null, step.title, h('span.sr-only', null, done ? ', done' : now ? ', next' : '')), h('div.item-sub', null, words)),

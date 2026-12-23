@@ -7,7 +7,7 @@
 // Everything lives in memory: a party is a thing of one evening. Each member has at most one trip on the way, and each timer belongs to a
 // member, an invitation, a check or a party, so that whatever ends takes its timers along.
 import { MOST, TIME } from '../shared/messages.js';
-import { createRally, groundUnder, hasSpace, isOpen, placeAround } from './rally.js';
+import { createRally, groundUnder, hasSpace, placeAround } from './rally.js';
 
 const LEAD_WAIT = 20000;                 // a leader who reloads the page keeps the lead; one who stays away longer passes it on
 const SHOW_RESULT = 7000;                // how long the outcome of a ready check stays on screen
@@ -15,7 +15,7 @@ const REFUSED = 60000;                   // nobody is asked again right after sa
 const BUNDLE = 40;                       // ms: a party that arrives together is told about it once
 
 export function createParty(s) {
-  const { k } = s, { fail } = k, rally = createRally(s);
+  const { k, isOpen } = s, { fail } = k, rally = createRally(s);
   const parties = new Map();             // id -> party
   const mine = new Map();                // user id -> party
   const asked = new Map();               // "party>user" -> invitation. The party may not exist yet: it begins with the first yes
@@ -216,6 +216,7 @@ export function createParty(s) {
     touch(p);
   });
   k.bus.on('user:update', ({ user }) => { const p = mine.get(user.id); if (p) touch(p); });
+  k.bus.on('social:share', ({ userId }) => { const p = mine.get(userId); if (p) touch(p); });
 
   k.bus.on('user:remove', ({ user }) => {                    // the account is being deleted
     for (const i of [...asked.values()]) if (i.to === user.id || i.from === user.id) withdraw(i);

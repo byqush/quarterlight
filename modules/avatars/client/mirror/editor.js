@@ -202,7 +202,7 @@ export function createPlain(app, { tab, get, change, focus, thumbs, memory = {},
     if (!SAME_PLACE[g.id]) return null;
     const cover = hidden(SAME_PLACE[g.id]), on = l[g.id].style !== 'none' && !(g.id === 'shoes' && l.shoes.style === 'bare');
     return [
-      cover ? h('p.avatars-mirror-note', null, icon('layers', 18), h('span', null, `Right now ${cover} from your closet covers this. `), uncover ? h('button.small', { onclick: () => uncover(SAME_PLACE[g.id]) }, 'Take it off') : null) : null,
+      cover ? h('p.avatars-mirror-note', null, icon('layers', 18), h('span', null, `Covered by something from your closet: ${cover}. `), uncover ? h('button.small', { onclick: () => uncover(SAME_PLACE[g.id]) }, 'Take it off') : null) : null,
       on ? partColor(g.id, 'color', 'Colour', g.view) : null,
       on && TWO[g.id].includes(l[g.id].style) ? partColor(g.id, 'color2', 'Second colour', g.view) : null,
     ];

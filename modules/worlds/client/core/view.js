@@ -133,10 +133,11 @@ export function createMini(app) {
    * opts: width, height (CSS pixels), source, env, canvas, sky = true (otherwise the ground is transparent), spin = 0.12 (radians per second, 0 in calm mode),
    *       turn (first angle), tilt = 0.42 (height of the camera as an angle), near = 0.62 (distance as a share of the width of the world),
    *       onReady(mini), onError(err), onDraw() right before each picture with the world in it
-   * -> { canvas, set({ source, env }), drag(dx, dy), ready: Promise, stop() }     the old world stays until the new one is there
+   * -> { canvas, set({ source, env, near, over }), drag(dx, dy), ready: Promise, stop() }     the old world stays until the new one is there
+   *    near: another distance, reached after `over` seconds
    */
   function show({ width, height, source, env = {}, canvas, sky = true, spin = 0.12, turn = 0.7, tilt = 0.42, near = 0.62, onReady, onError, onDraw } = {}) {
-    let now = null, wanted = 0, stopped = false, light = lightOf(env), sight = null, over = null, grow = 1, shown = false;
+    let now = null, wanted = 0, stopped = false, light = lightOf(env), sight = null, over = null, grow = 1, shown = false, way = null;
     const calm = () => app.ui.root.classList.contains('calm'), stage = new THREE.Group(), target = new THREE.Vector3(), first = Promise.withResolvers();
     first.promise.catch(() => {});
     const air = sky ? new THREE.ShaderMaterial({ vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT, side: THREE.BackSide, depthWrite: false, uniforms: {
@@ -151,6 +152,7 @@ export function createMini(app) {
       return dt => {
         turn += calm() ? 0 : spin * dt;
         grow = Math.min(1, grow + dt * (calm() ? 20 : 2.2));
+        if (way) { way.t = Math.min(1, way.t + dt / way.over); near = way.from + (way.to - way.from) * way.t * way.t * (3 - 2 * way.t); if (way.t === 1) way = null; }
         if (!now) return;
         const e = 1 - (1 - grow) ** 3, dist = sight.reach * near * (1.35 - 0.35 * e) / Math.min(1, camera.aspect * 0.75);
         stage.scale.y = 0.02 + 0.98 * e;                                          // a new world rises out of the table
@@ -171,6 +173,7 @@ export function createMini(app) {
 
     async function set(next = {}) {
       if (next.env) { env = next.env; light = lightOf(env); now?.light(env); if (air) shineOn(air.uniforms, light); }
+      if (next.near) { if (next.over > 0) way = { from: near, to: next.near, over: next.over, t: 0 }; else { way = null; near = next.near; } }
       if (!next.source) return;
       const turnNo = ++wanted;
       try {

@@ -61,7 +61,7 @@ export function createPartyPage(c, party) {
     for (const f of c.friends.list()) if (f.place && f.place.state !== 'offline') people.set(f.id, { person: f, sub: capital(['friend', placeText(f)].join(', ')), mark: markOf(f) });
     for (const p of app.players.all()) {
       if (p.me || people.has(p.id)) continue;
-      people.set(p.id, { person: { id: p.id, name: p.name, color: p.color, initials: p.initials, avatar: p.recipe ?? null, row: p.extra?.row ?? null }, sub: 'Here with you', mark: 'here' });
+      people.set(p.id, { person: kit.personOf(p), sub: 'Here with you', mark: 'here' });
     }
     return [...people.values()].filter(e => !party.has(e.person.id)).map(e => ({ ...e, waits: waiting.has(e.person.id) }));
   }

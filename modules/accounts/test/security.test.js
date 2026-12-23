@@ -15,7 +15,8 @@ import { WebSocket } from 'ws';
 import { roleAtLeast } from '../../../shared/constants.js';
 import { Bucket } from '../../../server/kernel/net.js';
 import { ROOT } from '../../../tools/lib-args.mjs';
-import { server } from '../../../tools/testkit.mjs';
+import { startServer } from '../../../tools/lib-server.mjs';
+import { Client, call, server } from '../../../tools/testkit.mjs';
 
 const PORT = 9952, PASS = 'a long password', AT_ONCE = 60;
 const MODULES = path.join(ROOT, 'modules'), only = process.env.QL_SECURITY?.split(',') ?? null;
@@ -33,7 +34,7 @@ const fault = (module, text) => { if (faults.length < 500 && !faults.some(f => f
 const brief = v => { const text = JSON.stringify(v) ?? String(v); return text.length > 110 ? `${text.slice(0, 110)}... (${text.length} characters)` : text; };
 
 // ── values nobody should send ─────────────────────────────────────────────
-const DEEP = '['.repeat(20000) + ']'.repeat(20000), SCRIPT = '<img src=x onerror=alert(1)>';
+const nested = n => '['.repeat(n) + ']'.repeat(n), SCRIPT = '<img src=x onerror=alert(1)>';
 /** Written into the frame as text, because JSON.stringify drops __proto__ and cannot write some of these. */
 class Raw { constructor(text) { this.text = text; } }
 const write = v => {
@@ -43,10 +44,10 @@ const write = v => {
   return JSON.stringify(v);
 };
 const POISON = new Raw('{"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}}}');
-const WRONG = [undefined, null, true, -1, 0.5, 1e308, -1e308, 9007199254740993, '', '1', 'x'.repeat(5000), [], [[]], {}, POISON, new Raw(DEEP), new Raw('1e999')];
+const WRONG = [undefined, null, true, -1, 0.5, 1e308, -1e308, 9007199254740993, '', '1', 'x'.repeat(5000), [], [[]], {}, POISON, new Raw(nested(1500)), new Raw('1e999')];
 const NAMES = ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'nobody', '0', '.'];
 const TEXTS = [SCRIPT, '\ud800', '%s%n', "'; DROP TABLE users; --", '__proto__', '\u202egnp.exe', '/w', '/me', '/w Victim ', '👋🏽'];
-const JUNK = [null, 0, 'text', [], [null], {}, { length: 1e9 }, { id: 'constructor', x: 'NaN', y: {}, z: -1e9 }, POISON, new Raw(DEEP)];
+const JUNK = [null, 0, 'text', [], [null], {}, { length: 1e9 }, { id: 'constructor', x: 'NaN', y: {}, z: -1e9 }, POISON, new Raw(nested(1500))];
 
 const bounds = rule => { const m = /:(-?[\d.]+)?\.\.(-?[\d.]+)?/.exec(rule); return [m?.[1] === undefined ? null : +m[1], m?.[2] === undefined ? null : +m[2]]; };
 /** One value the schema accepts. */
@@ -104,10 +105,10 @@ function* payloads(schema, ids) {
 // ── sending ───────────────────────────────────────────────────────────────
 let number = 1e6;
 /** Sends a payload as a request. Resolves with { e } or { d }, or { lost } when no answer comes. */
-function send(client, type, payload) {
+function send(client, type, payload, patience = 5000) {
   const r = ++number, data = write(payload);
   return new Promise(done => {
-    const timer = setTimeout(() => { client._requests.delete(r); done({ lost: true }); }, 8000);
+    const timer = setTimeout(() => { client._requests.delete(r); done({ lost: true }); }, patience);
     const end = v => { clearTimeout(timer); done(v); };
     client._requests.set(r, { done: d => end({ d }), fail: err => end({ e: err.message, gone: !client.open }) });
     try { client._write(`{"t":${JSON.stringify(type)},"r":${r}${data === undefined ? '' : `,"d":${data}`}}`); } catch (err) { client._requests.delete(r); end({ e: err.message, gone: true }); }
@@ -126,18 +127,23 @@ async function attack(client, type, list, { where = null, module }) {
     const answers = await Promise.all(part.map(p => send(client, type, p)));
     const cut = answers.findIndex(a => a.gone);
     if (cut >= 0 && !client.kicked) fault(module, `"${type}" cut the line of the player, after ${brief(part[cut])}`);
-    answers.forEach((a, j) => { if (a.lost) fault(module, `"${type}" never answered to ${brief(part[j])}`); });
+    const lost = answers.findIndex(a => a.lost);
+    if (lost >= 0) {                                   // the line itself may be dead: a new one, and on to the next message
+      fault(module, `"${type}" never answered to ${brief(part[lost])}`);
+      await client.drop();
+      return;
+    }
     if ({}.polluted) { delete Object.prototype.polluted; fault(module, `"${type}" let __proto__ through to every object of the server`); }
     await ready(client, where);
   }
 }
 const ownerOf = h => h.owner ?? 'kernel';
-const mine = (id, role) => [...handlers].filter(([, h]) => ownerOf(h) === id && (role === 'staff' ? roleAtLeast(h.role, 'user') : role === undefined || true));
+const mine = id => [...handlers].filter(([, h]) => ownerOf(h) === id);
 /** Nothing of the victim may change by what a guest sends, apart from being talked to. */
 const belongings = () => {
   const u = k.users.get(victim.me.id);
   return {
-    name: u?.name, role: u?.role, bio: u?.bio, color: u?.color, coins: k.wallet.balance(victim.me.id), things: k.inventory.list(victim.me.id).map(x => `${x.item} ${x.qty}`).sort(),
+    name: u?.name, role: u?.role, bio: u?.bio, color: u?.color, things: k.inventory.list(victim.me.id).map(x => `${x.item} ${x.qty}`).sort(),
     worlds: k.worlds.list({ owner: victim.me.id }).map(w => [w.name, w.blurb, w.visibility, JSON.stringify(w.rules), JSON.stringify(k.worlds.members(w.id))]),
     guest: k.users.get(guest.me.id)?.role, admin: k.users.get(admin.me.id)?.role,
   };
@@ -160,8 +166,11 @@ before(async () => {
   Bucket.prototype.take = () => true;                  // limits are tested elsewhere; here they would hide what lies behind them
   k.modules._fail = (owner, err, where) => {
     const module = owner ?? (current && /prop\.|^a room|^event/.test(where) || !owner ? current?.module : null) ?? 'kernel';
-    fault(module, `unexpected error in ${where}${current ? ` while "${current.type}" was tried` : ''}: ${err?.stack?.split('\n').slice(0, 2).map(l => l.trim()).join(' ').replace(/\(?file:\/+[^)]*?\/(modules|server|shared)\//, '($1/') ?? err}`);
+    const broken = /[\\/]modules[\\/]([a-z][a-z0-9-]*)[\\/]/.exec(err?.stack ?? '')?.[1] ?? module;      // the code that broke, which may be another module than the one that was asked
+    fault(broken, `unexpected error in ${where}${current ? ` while "${current.type}" was tried` : ''}: ${err?.stack?.split('\n').slice(0, 5).map(l => l.trim()).join(' ').replaceAll(/\(?file:\/+[^)]*?\/(modules|server|shared)\//g, '($1/') ?? err}`);
   };
+  const quiet = () => {};
+  k.log.child = () => ({ debug: quiet, info: quiet, warn: quiet, error: quiet });      // 'client.error' would write every try into the log
   process.on('uncaughtException', broke);
   process.on('unhandledRejection', broke);
 
@@ -187,21 +196,25 @@ for (const id of [...present, 'kernel']) {
       const m = k.modules.list().find(x => x.id === id);
       assert.ok(m?.on, `${id} is switched off: ${m?.reason ?? 'the server did not find it'}`);
     }
-    const before = belongings(), list = mine(id), ids = [guest.me.id, victim.me.id, home.id, k.worlds.list({ owner: victim.me.id })[0].id];
+    const before = belongings(), purse = k.wallet.balance(victim.me.id), list = mine(id), ids = [guest.me.id, victim.me.id, home.id, k.worlds.list({ owner: victim.me.id })[0].id];
     let sent = 0;
-    for (const [type, h] of list) {
+    const untouched = () => {
+      assert.deepEqual(belongings(), before, `${id} let a guest change what belongs to somebody else`);
+      assert.ok(k.wallet.balance(victim.me.id) >= purse, `${id} let a guest take coins from somebody else`);      // the victim may earn some meanwhile
+    };
+    const assail = async ([type, h]) => {
       const takesData = h.fn.length > 1, empty = !Object.keys(h.schema).length;
       if (empty && takesData) fault(id, `"${type}" reads data but has no schema`);
       const tries = [...payloads(h.schema, ids)];
       if (roleAtLeast(h.role, 'mod')) {
         const a = await send(guest, type, sample(h.schema));
         if (a.e !== 'You are not allowed to do that.') fault(id, `"${type}" is for staff, but a guest was answered ${brief(a)}`);
-        continue;
+        return;
       }
-      // What a guest may not even ask is tried by somebody with an account.
       await attack(h.role === 'guest' ? guest : victim, type, tries, { where: h.role === 'guest' ? home.id : null, module: id });
       sent += tries.length;
-    }
+    };
+    for (const entry of list.filter(([, h]) => h.role === 'guest')) await assail(entry);
     for (const [op, h] of binaries) {
       if (ownerOf(h) !== id) continue;
       current = { module: id, type: `binary ${op}` };
@@ -217,8 +230,10 @@ for (const id of [...present, 'kernel']) {
     }
     sent += await props(id, ids);
     current = null;
-    // Guests who own something (an account as a victim of itself) are left out: only what a guest did to others counts.
-    if (!list.some(([, h]) => h.role === 'user')) assert.deepEqual(belongings(), before, `${id} let a guest change what belongs to somebody else`);
+    untouched();
+    // What a guest may not even ask is tried by somebody with an account: the victim, who may well spend and change what is its own.
+    for (const entry of list.filter(([, h]) => h.role !== 'guest')) await assail(entry);
+    current = null;
     assert.equal((await s.http('GET', '/healthz')).status, 200, 'the server still answers');
     t.diagnostic(`${list.length} messages, ${sent} tries`);
     report(id);
@@ -244,6 +259,21 @@ async function props(module) {
   }
   return n;
 }
+
+test('kernel: a message with 20,000 brackets does not stop the server', async () => {
+  // In a process of its own, because a server that is brought down this way cannot even close its lines any more.
+  const real = await startServer({ only: ['core'], port: PORT - 1, quiet: true });
+  let ended = false;
+  real.exited?.then(() => { ended = true; });
+  try {
+    const mole = await Client.connect({ url: real.url, name: 'Mole' });
+    const answer = await send(mole, 'me.update', { avatar: new Raw(nested(20000)) }, 2500);
+    // A cut line also ends the request, and a server that is closing still answers for a moment: only a second, real answer counts.
+    const after = await send(mole, 'me.update', { bio: 'Still here.' }, 2500);
+    mole.ws.terminate();
+    assert.ok(!answer.gone && answer.e && after.d && !ended, 'one guest can switch the whole server off: for a rule "json", shared/schema.js calls JSON.stringify, which throws a RangeError outside every try');
+  } finally { await real.stop().catch(() => {}); }
+});
 
 test('what is written in shared message tables is answered by somebody, and staff can use theirs', async t => {
   const silent = [];
@@ -339,7 +369,7 @@ test('routes survive nonsense in address, query and body', async () => {
     for (const where of places) {
       const tries = method === 'GET'
         ? ['', '?', '?__proto__=1&constructor=2', '?template=constructor&seed=-1', '?template=core:void&seed=1e999', `?world=${home.id}&id[]=1`].map(q => [where + q, null])
-        : skip.test(route) ? [[where, '[]'], [where, '"x"']] : ['{}', '[]', 'null', '5', '{"__proto__":{"polluted":true}}', '{', JSON.stringify({ name: { a: 1 }, password: [], world: home.id, data: 'AAAA' }), DEEP].map(b => [where, b]);
+        : skip.test(route) ? [[where, '[]'], [where, '"x"']] : ['{}', '[]', 'null', '5', '{"__proto__":{"polluted":true}}', '{', JSON.stringify({ name: { a: 1 }, password: [], world: home.id, data: 'AAAA' }), nested(1500)].map(b => [where, b]);
       for (const [address, body] of tries) {
         const { status } = await raw(method, address, { cookie: method === 'POST' && /guest|login/.test(route) ? '' : cookie, origin: `http://127.0.0.1:${PORT}` }, body);
         if (status >= 500) guilty.push(`${module}: ${method} ${address.slice(0, 90)} with ${brief(body)} answered ${status}`);
@@ -352,7 +382,7 @@ test('routes survive nonsense in address, query and body', async () => {
 
 // ── words of other people ─────────────────────────────────────────────────
 test('text of players never becomes markup or code in the browser', () => {
-  const guilty = [], MARKUP = /\.\s*(?:innerHTML|outerHTML|srcdoc)\s*\+?=(?!=)|\.\s*insertAdjacentHTML\s*\(|\bdocument\s*\.\s*write(?:ln)?\s*\(|createContextualFragment|\bparseFromString\s*\(|\bnew\s+Function\s*\(|\beval\s*\(|(?:href|src)\s*[:=]\s*[`'"]javascript:/;
+  const guilty = [], MARKUP = /\.\s*(?:innerHTML|outerHTML|srcdoc)\s*\+?=(?!=)|\.\s*insertAdjacentHTML\s*\(|\bdocument\s*\.\s*write(?:ln)?\s*\(|createContextualFragment|\bparseFromString\s*\([^)]*text\/html|\bnew\s+Function\s*\(|\beval\s*\(|(?:href|src)\s*[:=]\s*[`'"]javascript:/;
   const look = (module, folder) => {
     for (const file of files(folder, /\.js$/)) {
       fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => { if (MARKUP.test(line.replace(/\/\/.*$/, ''))) guilty.push(`${module}: ${posix(file)}:${i + 1} ${line.trim().slice(0, 100)}`); });

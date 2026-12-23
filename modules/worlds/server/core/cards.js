@@ -18,10 +18,15 @@ export function createCards(k, w) {
     const list = userId ? k.tryUse('social')?.friends?.(userId) : null;
     return list ? [...list].map(f => (typeof f === 'string' ? f : f?.id)).filter(Boolean) : [];
   }
-  /** Friends of userId who are in this world right now: [user id]. */
+  /** The same without those who do not want to be found. A friend may keep to themselves where they are, and then no card and no light gives it away. */
+  function placesOf(userId) {
+    const accounts = k.tryUse('accounts');
+    return friendsOf(userId).filter(id => accounts?.allows?.(id, 'where', userId) !== false);
+  }
+  /** Friends of userId who are in this world right now, as far as userId may know: [user id]. */
   function friendsIn(worldId, userId) {
     const rooms = k.rooms.byWorld(worldId);
-    return rooms.length ? friendsOf(userId).filter(id => rooms.some(r => r.players.has(id))) : [];
+    return rooms.some(r => r.players.size) ? placesOf(userId).filter(id => rooms.some(r => r.players.has(id))) : [];
   }
 
   /**
@@ -53,5 +58,5 @@ export function createCards(k, w) {
     return out.map(x => card(x));
   }
 
-  return { card, peopleIn, friendsOf, friendsIn, featured, skyOf };
+  return { card, peopleIn, friendsOf, placesOf, friendsIn, featured, skyOf };
 }

@@ -26,10 +26,12 @@ export function createUse(app, cards) {
     return best;
   }
 
+  let busy = false;                              // a question is open, or the answer is on its way
   async function use(stack) {
-    if (!stack) return false;
+    if (!stack || busy) return false;
     const left = waiting(stack);
     if (left > 0) { app.ui.toast(`${cards.title(stack.item)} needs ${Math.ceil(left / 1000)} more seconds.`, { kind: 'info', icon: 'hourglass' }); return false; }
+    busy = true;
     try {
       const ask = questions.get(stack.item), pick = ask ? await ask(stack) : undefined;
       if (pick === null) return false;
@@ -38,7 +40,7 @@ export function createUse(app, cards) {
       waits.set(keyOf(stack), { until: app.net.now() + wait, wait });
       for (const fn of listeners) fn(stack);
       return true;
-    } catch (err) { app.ui.toast(err.message, { kind: 'warn' }); return false; }
+    } catch (err) { app.ui.toast(err.message, { kind: 'warn' }); return false; } finally { busy = false; }
   }
 
   const equip = stackId => app.net.request('economy.equip', { stack: stackId });
@@ -68,14 +70,17 @@ export function createUse(app, cards) {
     if (use.ms && left <= 0) return;
     let off = null;
     try { off = fn({ ...use, age }); } catch (err) { app.log.error(`the effect of ${use.item} failed`, err); }
-    if (use.ms) live.set(use.id, { off, timer: setTimeout(stop, left, use.id) });
+    if (use.ms) live.set(use.id, { use, off, timer: setTimeout(stop, left, use.id) });
     else if (typeof off === 'function') off();
   }
 
   app.net.on(TELL.used, show);
   app.net.on(TELL.going, ({ list }) => list.forEach(show));
   app.net.on(TELL.ended, ({ id }) => stop(id));
-  app.bus.on('world:leave', () => { for (const id of [...live.keys()]) stop(id); });
+  // After a broken line the browser enters the same room anew, but for the server nobody has left it, so it does not tell again what is going on.
+  let here = null, left = { world: null, uses: [] };
+  app.bus.on('world:leave', () => { left = { world: here, uses: [...live.values()].map(u => u.use) }; for (const id of [...live.keys()]) stop(id); });
+  app.bus.on('world:enter', ({ world }) => { here = world.id; if (left.world === here) left.uses.forEach(show); left.uses = []; });
 
   app.input.action('economy.use', { label: 'Use what is in your pocket', group: 'Playing', keys: ['KeyQ'], when: () => !!ready() && app.store.get('mode') === 'play' && app.player.mode !== 'seat' }, { down: () => use(ready()) });
 

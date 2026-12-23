@@ -163,8 +163,8 @@ export function create(eco) {
     return { item: spot.item, left: round.list.length - foundHere(player.id, round.day, world.id).size };
   });
 
+  // When a world goes, its finds stay in the book for the days it is kept: otherwise deleting worlds would empty the count of the day.
   k.bus.on('user:remove', ({ user }) => { db.run('DELETE FROM economy_finds WHERE user_id = ?', user.id); });
-  k.bus.on('world:remove', ({ world }) => { db.run('DELETE FROM economy_finds WHERE world_id = ?', world.id); });
 
   return { roundOf: room => rounds.get(room) ?? null };
 }

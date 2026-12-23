@@ -1,9 +1,108 @@
 // W07.3: the lists and the night sky of the atlas.
-import { MOST } from '../shared/messages.js';
+// One rule stands above everything else here: a world that is not public is shown to its owner and to nobody else, not even as a number.
+//
+// A light of the sky is a small record; whatever is false, empty or zero is left out:
+//   { id, name, by, owner, glow, lit, people, friends: [name], mine, house, hub, closed: 'private' | 'unlisted' (own worlds only) }
+import { HUB, MOST } from '../shared/messages.js';
+import { stageOf } from '../shared/stage.js';
+
+const SKY_FRESH = 3000;                                        // ms the common part of the sky is good for
+const NAMES = 3;                                               // friends named with a light, the rest is a number on the page
 
 export function createAtlas(k, w) {
-  w.on('list', { rate: [40, 10] }, (ctx, { tab, search, tag, offset = 0, limit = MOST.page }) => {
-    const all = k.worlds.list({ visibility: tab === 'mine' ? undefined : 'public', owner: tab === 'mine' ? ctx.user.id : undefined, search, tag, sort: tab === 'new' ? 'new' : 'glow', limit: MOST.lights });
-    return { cards: all.slice(offset, offset + limit).map(x => w.card(x, ctx.user)), total: all.length };
+  let open = null, common = null, commonAt = 0;                // open: every public world. common: their lights, the same for everybody
+
+  // Forgotten at the very moment something changes, so a world that closes its door is gone with the next answer.
+  const forget = () => { open = null; common = null; };
+  for (const event of ['world:create', 'world:update', 'world:remove', 'server:ready']) k.bus.on(event, forget);
+
+  const isOpen = world => world.visibility === 'public';
+  const allOpen = () => (open ??= k.worlds.list({ visibility: 'public' })).filter(isOpen);
+  /** Nobody is shown a door that will not open for them. */
+  const mayGo = (world, user) => k.worlds.role(user.id, world.id) !== 'banned';
+  const tagsOf = world => stageOf(world.template)?.tags ?? world.tags;
+
+  // ── lists ───────────────────────────────────────────────────────────────
+  /** What a tab holds, in the order that is natural for it. */
+  function shelf(tab, user) {
+    switch (tab) {
+      case 'mine': return k.worlds.list({ owner: user.id });
+      case 'liked': return w.life.likedBy(user.id).map(id => k.worlds.get(id)).filter(x => x && isOpen(x) && mayGo(x, user));
+      case 'house': return allOpen().filter(x => !x.ownerId && mayGo(x, user));
+      case 'new': return allOpen().filter(x => x.ownerId && mayGo(x, user));
+      case 'friends': {
+        const there = new Map();
+        for (const id of w.cards.placesOf(user.id)) { const world = k.rooms.ofUser(id)?.world; if (world) there.set(world.id, (there.get(world.id) ?? 0) + 1); }
+        return allOpen().filter(x => there.has(x.id) && mayGo(x, user)).sort((a, b) => there.get(b.id) - there.get(a.id) || b.glow - a.glow);
+      }
+      default: return allOpen().filter(x => mayGo(x, user));
+    }
+  }
+  const NATURAL = { bright: 'glow', new: 'new', mine: 'new', house: 'glow' };               // friends and liked bring their own order
+  const later = (a, b) => b.created - a.created || (a.id < b.id ? -1 : 1);
+  const ORDER = {
+    glow: (a, b) => b.glow - a.glow || b.visits - a.visits || later(a, b),
+    new: later,
+    likes: (a, b) => w.life.likes(b.id) - w.life.likes(a.id) || later(a, b),
+    visits: (a, b) => b.visits - a.visits || later(a, b),
+    name: (a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base', numeric: true }) || later(a, b),
+  };
+
+  w.on('list', { rate: [40, 10] }, (ctx, { tab, search = '', tag, sort, offset = 0, limit = MOST.page }) => {
+    const words = search.toLowerCase().split(/\s+/).filter(Boolean), wanted = tag?.toLowerCase(), order = ORDER[sort ?? NATURAL[tab]];
+    let found = shelf(tab, ctx.user);
+    if (wanted) found = found.filter(x => tagsOf(x).includes(wanted));
+    if (words.length) {
+      found = found.filter(x => {
+        const text = `${x.name} ${x.blurb} ${x.ownerName} ${tagsOf(x).join(' ')}`.toLowerCase();
+        return words.every(word => text.includes(word));
+      });
+    }
+    if (order) found.sort(order);
+    return { cards: found.slice(offset, offset + limit).map(x => w.card(x, ctx.user)), total: found.length };
+  });
+
+  // ── the sky ─────────────────────────────────────────────────────────────
+  function lightOf(world, people) {
+    const light = { id: world.id, name: world.name, glow: Math.round(world.glow * 100) / 100 };
+    if (world.ownerId) { light.by = world.ownerName; light.owner = world.ownerId; } else light.house = true;
+    if (!world.ownerId || w.life.lit(world.id)) light.lit = true;
+    if (people) light.people = people;
+    if (world.slug === HUB) light.hub = true;
+    return light;
+  }
+  /** People by world, counted once for all lights. */
+  function crowd() {
+    const n = new Map();
+    for (const room of k.rooms.all()) if (room.players.size) n.set(room.world.id, (n.get(room.world.id) ?? 0) + room.players.size);
+    return n;
+  }
+  function commonSky() {
+    if (common && k.now() - commonAt < SKY_FRESH) return common;
+    const people = crowd();
+    // When there are more worlds than room in the sky: the city, then wherever somebody is, then the brightest.
+    const rank = x => (x.slug === HUB ? 4 : 0) + (people.has(x.id) ? 2 : 0) + x.glow;
+    common = allOpen().sort((a, b) => rank(b) - rank(a) || later(a, b)).map(x => lightOf(x, people.get(x.id)));
+    commonAt = k.now();
+    return common;
+  }
+
+  w.on('sky', { rate: [12, 10] }, ctx => {
+    const me = ctx.user.id, sky = commonSky(), people = crowd(), friends = new Map();
+    for (const id of w.cards.placesOf(me)) {
+      const world = k.rooms.ofUser(id)?.world, name = world && k.users.get(id)?.name;
+      if (!name) continue;
+      if (friends.has(world.id)) friends.get(world.id).push(name); else friends.set(world.id, [name]);
+    }
+    const lights = k.worlds.list({ owner: me }).map(x => {
+      const light = { ...lightOf(x, people.get(x.id)), mine: true };
+      if (!isOpen(x)) light.closed = x.visibility;
+      return light;
+    });
+    for (const light of sky) {
+      if (lights.length >= MOST.lights) break;
+      if (light.owner !== me && mayGo(light, ctx.user)) lights.push(light);
+    }
+    return { lights: lights.map(l => (friends.has(l.id) ? { ...l, friends: friends.get(l.id).slice(0, NAMES) } : l)), at: k.now() };
   });
 }

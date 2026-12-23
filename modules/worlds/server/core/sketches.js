@@ -86,10 +86,7 @@ export function createSketches(k, w) {
     if (good) return Promise.resolve({ data: Buffer.from(old.data), made: old.made });
     return once(id, async () => {
       const made = k.now();
-      // The kernel has no public way to read a closed world, see docs/requests/L07.md. Reading never disturbs it.
-      const chunks = db.all('SELECT cx, cy, cz, data FROM world_chunks WHERE world_id = ?', id).map(c => ({ ...c }));
-      const props = db.get('SELECT props FROM world_props WHERE world_id = ?', id)?.props ?? '[]';
-      const data = await draw({ size: target.size, chunks, props, spawn: target.spawn });
+      const data = await draw({ size: target.size, chunks: k.worlds.chunks(id), props: k.worlds.props(id), spawn: target.spawn });
       if (k.worlds.get(id)) db.run('INSERT INTO worlds_sketches VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET version = excluded.version, made = excluded.made, data = excluded.data', id, VERSION, made, data);
       return { data, made };
     });

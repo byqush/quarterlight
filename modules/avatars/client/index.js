@@ -19,7 +19,7 @@ export default {
     parts.emotes = createEmotes(app, parts);
     parts.mirror = createMirror(app, parts);
     parts.plates = createPlates(app, parts);
-    createArrivals(app, parts);
+    parts.arrivals = createArrivals(app);
 
     app.provide('avatars', {
       portrait: parts.portraits.portrait,            // (look, size, { name }) -> Promise<url>

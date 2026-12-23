@@ -67,19 +67,19 @@ export function createObjective(shell, marks) {
     drawSteps(next.step);
     if (next.text === last) return;                                   // the same words again, after a journey for example, are no news
     last = next.text;
-    app.audio.play('shell:next');
+    if (next.sound) app.audio.play(next.sound);
     box.classList.remove('is-new');
     if (calm()) return;
     void box.offsetWidth;                                             // starts the animation again
     box.classList.add('is-new');
   }
 
-  /** step: [n, of], n is the step that is being done now, counted from 1. */
-  function objective(text, { id = 'main', at = null, label = '', keys: ids = [], step = null, priority = 0 } = {}) {
+  /** step: [n, of], n is the step that is being done now, counted from 1. sound: null when something else is heard at the same moment. */
+  function objective(text, { id = 'main', at = null, label = '', keys: ids = [], step = null, priority = 0, sound = 'shell:next' } = {}) {
     lines.delete(id);
     if (!text) { draw(); return () => {}; }
     const [n, of] = Array.isArray(step) ? step : [0, 0];
-    const line = { text: String(text), at, label, keys: Array.isArray(ids) ? ids : [ids], step: n > 0 && of >= n ? [n, of] : null, priority, serial: ++serial };
+    const line = { text: String(text), at, label, keys: Array.isArray(ids) ? ids : [ids], step: n > 0 && of >= n ? [n, of] : null, priority, sound, serial: ++serial };
     lines.set(id, line);
     draw();
     return () => { if (lines.get(id) === line) { lines.delete(id); draw(); } };

@@ -280,6 +280,9 @@ export function createWorlds(kernel) {
       return () => guards.delete(g);
     },
     snapshot, snapshots: store.snapshots, restore,
+    /** What is saved of a world, open or not: for pictures and copies. Reading disturbs nobody; what was built in the last two seconds may be missing. */
+    chunks: id => (byId.has(id) ? store.chunks(id) : []),
+    props: id => (byId.has(id) ? store.props(id) : []),
 
     _forClients: forClients,
     _visit: visit,

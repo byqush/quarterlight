@@ -298,7 +298,9 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
   net.on('notice', d => app.ui?.toast(String(d.text ?? ''), { kind: d.kind }));
   net.on('kicked', d => {
     stop();
-    app._halt('THE GAME GOES ON WITHOUT THIS PAGE', d.reason || 'The server closed this connection.', 'Continue here');
+    // final: sent away or signed out, so there is nothing here to go on with. Otherwise another tab has taken over, and this one may take it back.
+    if (d.final) app._halt('YOUR GAME ENDS HERE', d.reason || 'The server closed this connection.', 'Back to the title');
+    else app._halt('THE GAME GOES ON WITHOUT THIS PAGE', d.reason || 'The server closed this connection.', 'Continue here');
   });
   return net;
 }

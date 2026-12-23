@@ -152,9 +152,10 @@ test('blocked people do not reach each other and vanish from the lists, without 
   assert.deepEqual((await listOf(c)).sent, []);
   assert.deepEqual(k.use('social').friends(a.me.id), []);
   for (const [who, whom] of [[a, b], [b, a]]) {
-    for (const [type, data] of [['social.friend.ask', { to: whom.me.id }], ['social.join', { id: whom.me.id }], ['social.call', { id: whom.me.id }], ['social.friend.find', { name: whom.me.name }]]) {
+    for (const [type, data] of [['social.friend.ask', { to: whom.me.id }], ['social.join', { id: whom.me.id }], ['social.call', { id: whom.me.id }]]) {
       await refused(who.request(type, data), new RegExp(`^${whom.me.name} cannot be reached\\.$`));
     }
+    await refused(who.request('social.friend.find', { name: whom.me.name }), /^Nobody here is called/);
   }
   await quiet(b);
   await a.enter((await world('Behind the Wall')).id);
@@ -184,7 +185,7 @@ test('people are found by their whole name', async () => {
   const [a, b] = [await person(), await person()];
   const { person: found } = await a.request('social.friend.find', { name: ` ${b.me.name.toUpperCase()} ` });
   assert.equal(found.id, b.me.id);
-  assert.equal(found.worldId, null);
+  assert.equal('worldId' in found, false);
   await refused(a.request('social.friend.find', { name: b.me.name.slice(0, 3) }), /Nobody here is called/);
   await refused(a.request('social.friend.find', { name: a.me.name }), /That is you/);
 });
@@ -234,7 +235,7 @@ test('with sharing off, or in a closed world, no name and no id of the world lea
   await b.enter(open.id);
   await sleep(500);
   const hidden = (await listOf(a)).friends[0];
-  assert.deepEqual([hidden.place.state, hidden.place.world, hidden.place.join, hidden.worldId], ['online', null, false, null]);
+  assert.deepEqual([hidden.place.state, hidden.place.world, hidden.place.join, 'worldId' in hidden], ['online', null, false, false]);
   await a.request('social.friend.find', { name: b.me.name });
   silent(open, 'sharing is off');
   await refused(a.request('social.join', { id: b.me.id }), /does not show where they are/);
@@ -295,7 +296,7 @@ test('a call brings the friend over, even when places are not shown', async () =
   await refused(a.request('social.join', { id: b.me.id }), /does not show/);
   await b.request('social.call', { id: a.me.id });
   const call = await a.next('social.called', null, 1000);
-  assert.deepEqual([call.from.id, call.from.worldId, call.world], [b.me.id, null, { id: there.id, name: 'Glass Attic' }]);
+  assert.deepEqual([call.from.id, 'worldId' in call.from, call.world], [b.me.id, false, { id: there.id, name: 'Glass Attic' }]);
   await refused(b.request('social.call', { id: a.me.id }), /just called/);
   await a.request('social.join', { id: b.me.id });
   assert.equal(k.rooms.ofUser(a.me.id), k.rooms.ofUser(b.me.id));
@@ -313,5 +314,5 @@ test('a new name reaches the friends', async () => {
   await quiet(a);
   await b.request('me.update', { name: 'Marigold' });
   const m = await a.next('social.presence', null, 2000);
-  assert.deepEqual([m.id, m.person.name, m.person.worldId, m.place.state], [b.me.id, 'Marigold', null, 'here']);
+  assert.deepEqual([m.id, m.person.name, 'worldId' in m.person, m.place.state], [b.me.id, 'Marigold', false, 'here']);
 });

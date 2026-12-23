@@ -7,7 +7,7 @@
 [data-rarity=legendary] { --economy-tone: var(--legendary); }
 [data-rarity=unique] { --economy-tone: var(--unique); }
 
-.economy-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.2rem, 1fr)); gap: var(--s3); align-content: start; }
+.economy-tiles { display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(auto-fill, minmax(8.2rem, 1fr)); gap: var(--s3); align-content: start; }
 
 button.economy-tile {
   --face: var(--plate); --face-hi: var(--plate-hi); --lip: #0a0c18;

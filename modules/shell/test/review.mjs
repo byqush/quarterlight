@@ -1,7 +1,9 @@
 // The consistency review, run by hand:  node modules/shell/test/review.mjs [--only core,shell] [--panel settings] [--world slug]
-// Opens every registered panel of the platform on a desktop and on a phone, both ways up, saves a picture of each and lists what is wrong:
+// Opens every registered panel of the platform on a desktop and on a phone, both ways up, saves a picture of each and lists what is wrong. What the
+// city does not offer is opened in a world of our own, while building, by somebody who works at the front desk. It reports
 // things that stick out, text under 12 px, targets under 40 px for a finger, buttons without a name, contrast under 4.5:1 and colours that are
 // no token. Faults are sorted by the module that registered the panel. Exit code 1 when a panel of the kernel or the shell has one.
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { TMP, main, rel, sleep } from '../../../tools/lib-args.mjs';
@@ -131,13 +133,49 @@ function inspect({ selector, touch }) {
   return found;
 }
 
-/** Runs inside the page: parts of the HUD, and the touch controls, that lie on each other. */
+/** Runs inside the page: parts of the HUD, and the touch controls, that lie on each other or cannot be reached. owner: whose part it is. */
 function crowded() {
   const parts = [...document.querySelectorAll('.layer.is-hud .hud-part, [aria-label="Touch controls"] > [role=button]')].filter(el => el.checkVisibility({ opacityProperty: true }))
-    .map(el => ({ name: el.dataset.hud ?? el.getAttribute('aria-label'), r: el.getBoundingClientRect() })).filter(p => p.r.width > 2 && p.r.height > 2);
-  const out = parts.filter(p => p.r.left < -1 || p.r.top < -1 || p.r.right > innerWidth + 1 || p.r.bottom > innerHeight + 1).map(p => ({ kind: 'sticks out', what: p.name, more: `${Math.round(p.r.left)},${Math.round(p.r.top)} to ${Math.round(p.r.right)},${Math.round(p.r.bottom)}` }));
+    .map(el => ({ el, name: el.dataset.hud ?? el.getAttribute('aria-label'), r: el.getBoundingClientRect() })).filter(p => p.r.width > 2 && p.r.height > 2);
+  const ownerOf = name => { const id = /^([\w]+)[.-]/.exec(name)?.[1]; return !id || id === 'ui' ? 'kernel' : id; };
+  const out = parts.filter(p => p.r.left < -1 || p.r.top < -1 || p.r.right > innerWidth + 1 || p.r.bottom > innerHeight + 1).map(p => ({ owner: ownerOf(p.name), kind: 'sticks out', what: p.name, more: `${Math.round(p.r.left)},${Math.round(p.r.top)} to ${Math.round(p.r.right)},${Math.round(p.r.bottom)}` }));
   parts.forEach((a, i) => { for (const b of parts.slice(i + 1)) if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 2 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 2) out.push({ kind: 'overlap', what: `${a.name} and ${b.name}`, more: 'lie on each other' }); });
+  for (const p of parts) {
+    const lost = [...p.el.querySelectorAll('button')].filter(b => {
+      const r = b.getBoundingClientRect();
+      for (let e = b.parentElement; e !== p.el; e = e.parentElement) if (/auto|scroll/.test(getComputedStyle(e).overflowX)) return false;
+      return r.width > 0 && (r.left < -4 || r.right > innerWidth + 4 || r.top < -4 || r.bottom > innerHeight + 4);
+    });
+    if (lost.length) out.push({ owner: ownerOf(p.name), kind: 'out of reach', what: p.name, more: `${lost.length} buttons lie outside the window` });
+  }
   return out;
+}
+
+/** Runs inside the page: opens a panel with something to show. Gives its selector, or why there is nothing to look at. */
+function openPanel(id) {
+  const { app } = window, panel = app.ui._panels().find(x => x.id === id), me = app.store.get('me'), world = app.store.get('world');
+  const subject = {
+    player: () => ({ ...app.players.all()[0], me: false }),
+    'accounts.card': () => ({ id: me.id }),
+    'accounts.report': () => ({ kind: 'user', id: me.id, name: me.name }),
+    'worlds-page': () => world?.id,
+    'economy.case': () => { const prop = app.props.all().find(p => p.type === 'economy:case'); return prop && { prop: prop.id }; },
+  }[id];
+  app.ui.closeAll();
+  for (const t of document.querySelectorAll('.toast')) t.click();                    // what the panel before had to say
+  const data = subject?.();
+  if (subject && !data) return { why: 'there is nothing here that it could show' };
+  panel.open(data);
+  return { selector: `#panel-${id.replace(/[^\w-]/g, '-')}` };
+}
+
+/** Runs inside the page: a world of our own to build in. False when the modules for it are not loaded. */
+async function goBuild(name) {
+  const { app } = window;
+  if (!app.tryUse('worlds')) return false;
+  const { card } = await app.net.request('worlds.create', { name, template: 'core:studio', seed: 7 });
+  await app.travel.to(card.id);
+  return true;
 }
 
 const SAMPLE = {
@@ -147,11 +185,12 @@ const SAMPLE = {
 };
 
 await main('node modules/shell/test/review.mjs [--only core,shell] [--panel settings,help] [--world slug]', SPEC, async opts => {
-  const started = Date.now(), faults = new Map(), skipped = new Map(), broken = [];
+  let started = Date.now();
+  const faults = new Map(), skipped = new Map(), seen = new Set(), broken = [];
   fs.rmSync(opts.out, { recursive: true, force: true });
   fs.mkdirSync(opts.out, { recursive: true });
   const server = await startServer({ only: opts.only, port: opts.port || undefined });
-  let browser = null, pictures = 0;
+  let browser = null, pictures = 0, session;
 
   function note(owner, where, size, list) {
     if (!faults.has(owner)) faults.set(owner, new Map());
@@ -171,31 +210,33 @@ await main('node modules/shell/test/review.mjs [--only core,shell] [--panel sett
     }, selector);
   }
 
-  async function look(page, { name, touch }) {
+  /** place: '' in the city, 'build' in a world of our own, where only the panels are opened that the city did not offer. */
+  async function look(page, { name, touch }, place = '') {
     const wants = id => !opts.panel || opts.panel.includes(id);
     const shot = async id => { await page.screenshot({ path: path.join(opts.out, `${id.replace(/[^\w-]/g, '-')}-${name}.png`) }); pictures++; };
-    if (wants('hud')) { note('shell', 'the HUD', name, await page.evaluate(crowded)); await shot('hud'); }
+    if (wants('hud')) {
+      note('shell', 'the HUD', name, []);
+      for (const f of await page.evaluate(crowded)) note(f.owner ?? 'shell', place ? 'the HUD, building' : 'the HUD', name, [f]);
+      await shot(place ? 'hud-build' : 'hud');
+    }
 
     for (const p of await page.evaluate(() => window.app.ui._panels().map(({ id, owner, usable }) => ({ id, owner, usable })))) {
-      if (!wants(p.id)) continue;
+      if (!wants(p.id) || seen.has(`${p.id} ${name}`)) continue;
       if (!p.usable) { skipped.set(p.id, 'cannot be opened here'); continue; }
-      const drawn = await page.evaluate(id => {
-        const { app } = window, panel = app.ui._panels().find(x => x.id === id);
-        app.ui.closeAll();
-        for (const t of document.querySelectorAll('.toast')) t.click();            // what the panel before had to say
-        panel.open(id === 'player' ? { ...app.players.all()[0], me: false } : undefined);
-        return `#panel-${id.replace(/[^\w-]/g, '-')}`;
-      }, p.id).catch(err => { note(p.owner, p.id, name, [{ kind: 'does not open', what: p.id, more: err.message.split('\n')[0] }]); return null; });
+      const { selector: drawn, why } = await page.evaluate(openPanel, p.id).catch(err => { note(p.owner, p.id, name, [{ kind: 'does not open', what: p.id, more: err.message.split('\n')[0] }]); return {}; });
+      if (why) skipped.set(p.id, why);
       if (!drawn) continue;
       await settle(page, drawn);
       const state = await page.evaluate(sel => { const el = document.querySelector(sel); return !el ? 'gone' : el.querySelector('.panel-body').childElementCount ? 'drawn' : 'empty'; }, drawn);
-      if (state !== 'drawn') { skipped.set(p.id, state === 'gone' ? 'closes itself without a subject' : 'is empty without a subject'); continue; }
+      if (state !== 'drawn') { skipped.set(p.id, state === 'gone' ? 'closes itself' : 'stays empty'); continue; }
+      seen.add(`${p.id} ${name}`);
+      skipped.delete(p.id);
       note(p.owner, p.id, name, await page.evaluate(inspect, { selector: drawn, touch }));
       await shot(p.id);
     }
     await page.evaluate(() => window.app.ui.closeAll());
 
-    if (!wants('dialog')) return;
+    if (place || !wants('dialog')) return;
     await page.evaluate(d => { window.app.ui.dialog(d); }, SAMPLE);
     await settle(page, '.dialog');
     note('kernel', 'dialog', name, await page.evaluate(inspect, { selector: '.dialog', touch }));
@@ -205,20 +246,34 @@ await main('node modules/shell/test/review.mjs [--only core,shell] [--panel sett
 
   try {
     browser = await openBrowser();
+    started = Date.now();                                            // waiting for a free place among the browsers of this machine does not count
     for (const touch of [false, true]) {
       const sizes = SIZES.filter(s => s.touch === touch);
-      const context = await browser.newContext({ viewport: { width: sizes[0].size[0], height: sizes[0].size[1] }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
+      const context = await browser.newContext({ viewport: { width: sizes[0].size[0], height: sizes[0].size[1] }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1, storageState: session });
       const page = await context.newPage();
       page.on('pageerror', err => broken.push(err.message));
       page.on('console', m => { if (m.type() === 'error') broken.push(m.text().split('\n')[0].slice(0, 220)); });
       await page.goto(pageUrl(server.url, { name: 'Ann', world: opts.world, quality: 0 }), { waitUntil: 'commit' });
       await page.waitForFunction(() => window.QL_READY === true, null, { timeout: 90000 });
-      for (const s of sizes) {
-        await page.setViewportSize({ width: s.size[0], height: s.size[1] });
-        await sleep(700);
-        if (touch) await page.touchscreen.tap(s.size[0] * 0.55, s.size[1] * 0.3);        // the kernel draws its stick and buttons after the first touch
-        await sleep(300);
-        await look(page, s);
+      if (!session) {                                               // the first account of a server is its admin, and only staff see the front desk
+        await page.evaluate(password => fetch('/api/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) }), randomUUID());
+        session = await context.storageState();
+      }
+      const everySize = async place => {
+        for (const s of sizes) {
+          await page.setViewportSize({ width: s.size[0], height: s.size[1] });
+          await sleep(700);
+          if (touch) await page.touchscreen.tap(s.size[0] * 0.55, s.size[1] * 0.3);      // the kernel draws its stick and buttons after the first touch
+          await sleep(300);
+          if (place) await page.evaluate(() => window.app.tryUse('build')?.start());
+          await sleep(place ? 400 : 0);
+          await look(page, s, place);
+        }
+      };
+      await everySize('');
+      if (await page.evaluate(goBuild, touch ? 'Yard by Hand' : 'Yard').catch(err => { broken.push(`No world to build in: ${err.message.split('\n')[0]}`); return false; })) {
+        await page.waitForFunction(() => window.QL_READY === true && window.app.player.can('build'), null, { timeout: 60000 });
+        await everySize('build');
       }
       await context.close();
     }

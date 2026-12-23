@@ -1,0 +1,264 @@
+// Games from joining to the result, played by clients that only say where their body is.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import blocks from '../../../shared/blocks.js';
+import { Registries } from '../../../shared/registry.js';
+import { sleep } from '../../../tools/testkit.mjs';
+import core from '../../core/shared/index.js';
+import logic from '../shared/index.js';
+import { crossing } from '../server/rules/gates.js';
+import { createPlan } from '../shared/kit.js';
+import race from '../shared/kits/race.js';
+import { stage } from './stage.js';
+
+const Y = 8, PACE = 8;                   // floor of the studio, metres per second
+
+/** Runs a client along points on the floor, 20 reports a second. */
+async function run(c, ...points) {
+  for (const [x, z] of points) {
+    const from = { ...c.you }, far = Math.hypot(x - from.x, z - from.z), steps = Math.max(1, Math.ceil(far / PACE / 0.05)), vx = (x - from.x) / far * PACE, vz = (z - from.z) / far * PACE;
+    for (let i = 1; i <= steps; i++) { await sleep(50); c.move(from.x + (x - from.x) * i / steps, Y, from.z + (z - from.z) * i / steps, { vx, vz }); }
+  }
+}
+const moment = (c, kind, ms = 6000) => c.next('logic.moment', d => d.kind === kind, ms);
+const stateOf = (st, cabinet) => st.room.state.get(`logic.game.${cabinet.id}`);
+const wins = st => { const list = []; st.kernel.bus.on('logic:win', e => list.push(e.userId)); return list; };
+async function second(st, x, z, name = 'Bob') {
+  const bob = await st.s.client({ name });
+  await bob.enter(st.world.slug);
+  await st.walk(bob, x, Y, z);
+  return bob;
+}
+async function withStage(fn, opts) { const st = await stage(opts); try { await fn(st); } finally { await st.stop(); } }
+
+test('a gate is crossed between its posts, from either side, and never beside them', () => {
+  const gate = { type: 'logic:checkpoint', x: 10, y: 8, z: 10, yaw: 0, scale: 1, data: { w: 3 } }, p = (x, z, y = 8) => ({ x, y, z });
+  assert.deepEqual(crossing(gate, p(10, 11), p(10, 9)), { f: 0.5, way: 1 });
+  assert.equal(crossing(gate, p(10, 9), p(10, 11)).way, -1);
+  assert.equal(crossing(gate, p(12.5, 11), p(12.5, 9)), null);
+  assert.equal(crossing(gate, p(10, 11, 14), p(10, 9, 14)), null);
+  assert.equal(crossing(gate, p(10, 12), p(10, 11)), null);
+  assert.equal(crossing({ ...gate, yaw: Math.PI / 2 }, p(11, 10), p(9, 10)).f, 0.5);
+});
+
+test('a run: own clock, order of the checkpoints, falling, best list, and exactly one win', () => withStage(async st => {
+  const { ann } = st, won = wins(st);
+  const cab = st.put('logic:game', 60, Y, 60, { data: { title: 'SPRINT', kind: 'run' } });
+  st.put('logic:start', 50, Y, 58); st.put('logic:finish', 50, Y, 40);
+  const one = st.put('logic:checkpoint', 50, Y, 54, { data: { n: 1 } }), two = st.put('logic:checkpoint', 50, Y, 46, { data: { n: 2 } });
+  const list = st.put('logic:board', 55, Y, 62);
+  await st.tick(4);
+  assert.deepEqual(st.shown(list).rows, []);
+
+  // past the first checkpoint: the finish does not count
+  await st.walk(ann, 50, Y, 60);
+  await sleep(250);
+  await run(ann, [50, 57], [53, 56], [53, 51], [50, 50]);
+  const go = await moment(ann, 'go');
+  assert.ok(Math.abs(go.at - st.kernel.now()) < 3000);
+  await run(ann, [50, 45]);
+  assert.equal((await moment(ann, 'missed')).why, 'order');
+  await run(ann, [50, 38]);
+  await sleep(200);
+  assert.equal(stateOf(st, cab).players[0].state, 'run');
+  assert.deepEqual(st.shown(list).rows, []);
+  assert.equal(won.length, 0);
+
+  // again from the start line, this time properly
+  await ann.request('logic.join', { id: cab.id });
+  const warp = await ann.next('you.warp', d => d.reason === 'again');
+  assert.ok(warp.z > 58, 'in front of the line, on the side of the cabinet');
+  ann.clear();
+  await sleep(250);
+  await run(ann, [50, 53]);
+  const started = await moment(ann, 'go');
+  const split = await moment(ann, 'split');
+  assert.deepEqual([split.gate, split.step, split.of], [one.id, 1, 2]);
+  await st.until(() => stateOf(st, cab).players[0].next[0] === two.id);
+
+  // a fall goes on from the last checkpoint, and the clock runs on
+  await ann.request('respawn', {});
+  const back = await ann.next('you.warp', d => d.reason === 'checkpoint');
+  assert.ok(Math.abs(back.x - 50) < 0.1 && Math.abs(back.z - 54) < 0.1);
+  await moment(ann, 'fall');
+  await sleep(250);
+  await run(ann, [50, 39]);
+  const crossed = st.kernel.now(), result = await moment(ann, 'result');
+  assert.equal(result.won, true);
+  assert.equal(result.best, true);
+  assert.equal(result.rank, 1);
+  assert.ok(Math.abs(crossed - 125 - started.at - result.ms) < 250, `measured ${result.ms}`);
+  assert.deepEqual(won, [ann.me.id]);
+  await st.until(() => st.shown(list).rows.length === 1);
+  assert.equal(st.shown(list).rows[0].s, result.ms);
+  assert.equal(st.shown(cab).best.s, result.ms);
+
+  // running back through the line and out: nothing is won twice
+  await run(ann, [50, 42], [50, 38]);
+  await sleep(200);
+  assert.equal(won.length, 1);
+  await ann.request('logic.quit', {});
+  assert.equal(st.room.players.get(ann.me.id).data.logicGame, null);
+  await st.until(() => !stateOf(st, cab));
+}));
+
+test('a round: lobby, sparks, a tie with two winners, late arrivals, leaving in the middle', () => withStage(async st => {
+  const { ann } = st, won = wins(st), bob = await second(st, 56, 50);
+  const cab = st.put('logic:game', 60, Y, 60, { data: { title: 'CHANGE', kind: 'round', seconds: 0, lobby: 1 } });
+  st.put('logic:pickup', 50, Y, 50); st.put('logic:pickup', 56, Y, 46); st.put('logic:board', 55, Y, 62);
+  await st.walk(ann, 50, Y, 54);
+  await st.tick(3);
+  await ann.request('logic.join', { id: cab.id });
+  await bob.request('logic.join', { id: cab.id });
+  await st.until(() => stateOf(st, cab)?.players.length === 2);
+  const { t0, phase } = stateOf(st, cab);
+  assert.equal(phase, 'lobby');
+  assert.ok(t0 > st.kernel.now() + 1500, 'time to count down');
+  await run(ann, [50, 49.5]);
+  assert.equal(st.room.players.get(ann.me.id).data.logicGame.cabinet, cab.id);
+  await moment(ann, 'go');
+  const cat = await second(st, 62, 60, 'Cat');
+  await cat.request('logic.join', { id: cab.id });
+  await moment(cat, 'wait');
+  await moment(ann, 'point');
+  await run(bob, [56, 45]);
+  const [a, b] = [await moment(ann, 'result'), await moment(bob, 'result')];
+  assert.deepEqual([a.why, a.tie, a.won, b.won, a.points, b.points], ['all', true, true, true, 1, 1]);
+  assert.deepEqual([...won].sort(), [ann.me.id, bob.me.id].sort());
+  assert.equal((await moment(cat, 'result')).watching, true);
+
+  // the late one plays the next round alone at first, then the others come back
+  st.room.data.logicHall.games.get(cab.id).endsAt = 0;
+  await st.until(() => stateOf(st, cab)?.phase === 'lobby');
+  assert.deepEqual(stateOf(st, cab).players.map(p => p.name), ['Cat']);
+  await ann.request('logic.join', { id: cab.id });
+  await bob.request('logic.join', { id: cab.id });
+  await st.until(() => stateOf(st, cab)?.phase === 'on');
+  ann.clear();
+  await cat.close();
+  await st.until(() => stateOf(st, cab).players.length === 2);
+  assert.equal(stateOf(st, cab).phase, 'on', 'two can go on without the third');
+  await bob.request('logic.quit', {});
+  const last = await moment(ann, 'result');
+  assert.deepEqual([last.why, last.won], ['alone', true]);
+  assert.equal(won.length, 3);
+}));
+
+test('teams are balanced, pads change them, a hold point scores for the team', () => withStage(async st => {
+  const { ann } = st, won = wins(st), bob = await second(st, 70, 50);
+  const cab = st.put('logic:game', 60, Y, 60, { data: { title: 'HOLD', kind: 'round', goal: 2, lobby: 0, teams: true } });
+  st.put('logic:hold', 50, Y, 50, { data: { radius: 2, every: 0.5 } });
+  const pad = st.put('logic:team-pad', 56, Y, 56, { data: { team: 'b' } });
+  await st.walk(ann, 60, Y, 56);
+  await st.tick(3);
+  await ann.request('logic.join', { id: cab.id });
+  assert.equal(st.room.players.get(ann.me.id).data.logicGame.team, 'a');
+  await run(ann, [56, 56]);
+  await st.until(() => st.room.players.get(ann.me.id).data.logicGame.team === 'b', 2000, 'the pad');
+  await bob.request('logic.join', { id: cab.id });
+  assert.equal(st.room.players.get(bob.me.id).data.logicGame.team, 'a');
+  await run(ann, [51, 51]);
+  const result = await moment(ann, 'result', 9000);
+  assert.deepEqual([result.won, result.team, result.teams.b, result.winner], [true, 'b', 2, 'Teal']);
+  assert.equal((await moment(bob, 'result')).won, false);
+  assert.deepEqual(won, [ann.me.id]);
+  assert.ok(pad);
+}));
+
+test('together: all have to arrive; a lost life ends it for everybody', () => withStage(async st => {
+  const { ann } = st, won = wins(st), bob = await second(st, 51, 54);
+  const cab = st.put('logic:game', 60, Y, 60, { data: { title: 'HAND IN HAND', kind: 'together', lobby: 0 } });
+  st.put('logic:finish', 50, Y, 50);
+  await st.walk(ann, 49, Y, 54);
+  await st.tick(3);
+  for (const c of [ann, bob]) await c.request('logic.join', { id: cab.id });
+  await moment(ann, 'go');
+  await run(ann, [49, 48]);
+  assert.equal((await moment(bob, 'home')).left, 1);
+  assert.equal(won.length, 0, 'one is not all');
+  await run(bob, [51, 48]);
+  assert.equal((await moment(ann, 'result')).won, true);
+  assert.deepEqual([...won].sort(), [ann.me.id, bob.me.id].sort());
+
+  st.room.props.update(cab.id, { data: { lives: 1 } });
+  st.room.data.logicHall.games.get(cab.id).endsAt = 0;
+  await st.until(() => !stateOf(st, cab));
+  ann.clear();
+  await ann.request('logic.join', { id: cab.id });
+  await moment(ann, 'go');
+  const zone = st.put('logic:reset', ann.you.x, Y, ann.you.z, { data: { w: 3, h: 2, d: 3 } });
+  const lost = await moment(ann, 'result');
+  assert.deepEqual([lost.won, lost.why], [false, 'lives']);
+  assert.equal(won.length, 2);
+  assert.ok(zone);
+}));
+
+test('two cabinets, a cabinet that changes and one that is taken away', () => withStage(async st => {
+  const { ann } = st;
+  const a = st.put('logic:game', 40, Y, 60, { data: { title: 'A', kind: 'round', lobby: 30 } }), b = st.put('logic:game', 80, Y, 60, { data: { title: 'B', kind: 'round', lobby: 30 } });
+  const spark = st.put('logic:pickup', 74, Y, 60);
+  await st.walk(ann, 60, Y, 60);
+  await st.tick(3);
+  const hall = st.room.data.logicHall, me = st.room.players.get(ann.me.id);
+  assert.equal(hall.gameOfPart(spark.id).id, b.id, 'the nearest one');
+  await ann.request('logic.join', { id: a.id });
+  await ann.request('logic.join', { id: b.id });
+  assert.equal(me.data.logicGame.cabinet, b.id);
+  await st.until(() => !stateOf(st, a) || stateOf(st, a).phase === 'idle');
+  st.room.props.update(b.id, { data: { kind: 'together' } });
+  assert.equal((await moment(ann, 'left', 3000)).why, 'other');
+  assert.equal((await moment(ann, 'left', 3000)).why, 'changed');
+  assert.equal(me.data.logicGame, null);
+  await ann.request('logic.join', { id: b.id });
+  st.room.props.remove(b.id);
+  assert.equal((await moment(ann, 'left', 3000)).why, 'closed');
+  assert.equal(me.data.logicGame, null);
+  assert.equal(stateOf(st, b), undefined);
+  await st.tick(3);
+  assert.equal(hall.gameOfPart(spark.id).id, a.id, 'things go over to the next cabinet');
+  await assert.rejects(ann.request('logic.join', { id: b.id }), /no longer there/);
+}));
+
+test('the best list survives a restart', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ql-rules-'));
+  try {
+    let cab, list, world;
+    await withStage(async st => {
+      cab = st.put('logic:game', 60, Y, 60, { data: { title: 'SPRINT', kind: 'run' } });
+      st.put('logic:start', 50, Y, 58); st.put('logic:finish', 50, Y, 54);
+      list = st.put('logic:board', 55, Y, 62);
+      world = st.world.id;
+      await st.walk(st.ann, 50, Y, 60);
+      await sleep(300);
+      await run(st.ann, [50, 52]);
+      await moment(st.ann, 'result');
+    }, { data: dir });
+    await withStage(async st => {
+      const room = await st.kernel.rooms.open(world);
+      const { rows, title } = await st.until(() => room.state.get(`logic.s.${list.id}`));
+      assert.equal(title, 'SPRINT');
+      assert.deepEqual(rows.map(r => r.name), ['Ann']);
+      assert.ok(rows[0].s > 300 && rows[0].s < 2000);
+    }, { data: dir });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Street Sprint is a complete course', () => {
+  const reg = new Registries();
+  blocks(reg); core(reg); logic(reg);
+  const { props, size, cells } = createPlan(race, reg), of = type => props.filter(p => p.type === type);
+  for (const type of ['logic:game', 'logic:start', 'logic:finish', 'logic:board']) assert.equal(of(type).length, 1, type);
+  const order = of('logic:checkpoint').map(p => p.data.n).sort((a, b) => a - b);
+  assert.ok(order.length >= 5);
+  assert.deepEqual(order, order.map((_, i) => i + 1));
+  const [w, h] = size, solid = new Map();
+  for (let i = 0; i < cells.length; i += 4) if (cells[i + 3]) solid.set(`${cells[i]},${cells[i + 1]},${cells[i + 2]}`, cells[i + 3]);
+  for (const p of [...of('logic:checkpoint'), ...of('logic:start'), ...of('logic:finish')]) {
+    assert.ok(solid.has(`${Math.floor(p.x)},${Math.ceil(p.y) - 1},${Math.floor(p.z)}`), `${p.type} ${p.data.n ?? ''} stands on something`);
+    for (const up of [0, 1]) assert.ok(!solid.has(`${Math.floor(p.x)},${Math.round(p.y) + up},${Math.floor(p.z)}`), `${p.type} ${p.data.n ?? ''} is free`);
+  }
+  assert.ok(w <= 60 && h <= 24);
+});

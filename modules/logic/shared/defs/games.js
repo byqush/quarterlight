@@ -13,7 +13,7 @@ export const GAME_KINDS = [
 export const GAMES = [
   {
     id: 'logic:game', title: 'Game cabinet', category: 'Games', tags: ['rules', 'score', 'timer', 'lobby'],
-    size: [1, 2.1, 1], colliders: [{ c: [0, 1, 0], h: [0.46, 1, 0.42] }], light: { rgb: [12, 8, 4], at: [0, 1.6, 0.9] }, use: 'Play',
+    size: [1, 2.1, 1], colliders: [{ c: [0, 1, 0], h: [0.46, 1, 0.42] }], light: { rgb: [10, 7, 4], at: [0, 1.6, 0.9] },   // E belongs to client/rules.js, because what it does changes with the game
     data: { title: 'MY GAME', kind: 'run', seconds: 0, goal: 0, teams: false, lives: 0, lobby: 6, color: '#ff7a3d' },
     schema: { title: 'string:1..24', kind: GAME_KINDS.map(k => k.value), seconds: 'int:0..3600', goal: 'int:0..9999', teams: 'bool', lives: 'int:0..99', lobby: 'int:0..60', color: 'color' },
     fields: [
@@ -24,24 +24,25 @@ export const GAMES = [
     gadget: {
       icon: 'gamepad-2', blurb: 'Every game needs one. It gathers players, counts, and says who won.',
       ins: [port('start', 'Start'), port('point', 'One point for whoever did it'), port('win', 'Whoever did it wins'), port('stop', 'Stop')],
-      outs: [port('started', 'Game starts'), port('running', 'Game is on', 'level'), port('won', 'Somebody won'), port('ended', 'Game over')],
+      outs: [port('started', 'Game starts'), port('running', 'Game is on', 'level'), port('won', 'Somebody won'), port('ended', 'Game over'),
+        port('ember', 'Ember points', 'number'), port('teal', 'Teal points', 'number')],
     },
   },
   {
-    id: 'logic:start', title: 'Start line', category: 'Games', tags: ['race', 'run'], size: [6, 4.2, 0.6],
-    colliders: [{ c: [-2.8, 2, 0], h: [0.2, 2, 0.25] }, { c: [2.8, 2, 0], h: [0.2, 2, 0.25] }], light: { rgb: [4, 12, 11], at: [0, 3.4, 0.6] },
+    id: 'logic:start', title: 'Start line', category: 'Games', tags: ['race', 'run'], size: [6.2, 5, 0.7],
+    colliders: [{ c: [-2.85, 2, 0], h: [0.22, 2, 0.28] }, { c: [2.85, 2, 0], h: [0.22, 2, 0.28] }], light: { rgb: [4, 12, 11], at: [0, 3.4, 0.6] },
     data: {}, schema: {},
     gadget: { icon: 'flag', blurb: 'In a run, your clock starts when you pass under it.', ins: [], outs: [port('passed', 'Somebody starts')] },
   },
   {
-    id: 'logic:checkpoint', title: 'Checkpoint', category: 'Games', tags: ['race', 'respawn', 'save'], size: [3, 2.6, 0.5], colliders: 'none',
+    id: 'logic:checkpoint', title: 'Checkpoint', category: 'Games', tags: ['race', 'respawn', 'save'], size: [3, 3.4, 0.5], colliders: 'none',
     data: { n: 1, w: 3 }, schema: { n: 'int:0..99', w: 'num:1..12' },
     fields: [num('n', 'Order (0: any time)', 0, 99), num('w', 'Width', 1, 12)],
     gadget: { icon: 'map-pin', blurb: 'If you fall, you come back here. A run counts them in order.', ins: [], outs: [port('reached', 'Reached')] },
   },
   {
-    id: 'logic:finish', title: 'Finish line', category: 'Games', tags: ['race', 'win'], size: [6, 4.2, 0.6],
-    colliders: [{ c: [-2.8, 2, 0], h: [0.2, 2, 0.25] }, { c: [2.8, 2, 0], h: [0.2, 2, 0.25] }], light: { rgb: [13, 10, 5], at: [0, 3.4, 0.6] },
+    id: 'logic:finish', title: 'Finish line', category: 'Games', tags: ['race', 'win'], size: [6.2, 5, 0.7],
+    colliders: [{ c: [-2.85, 2, 0], h: [0.22, 2, 0.28] }, { c: [2.85, 2, 0], h: [0.22, 2, 0.28] }], light: { rgb: [13, 10, 5], at: [0, 3.4, 0.6] },
     data: {}, schema: {},
     gadget: { icon: 'trophy', blurb: 'Stops your clock once you have passed every checkpoint.', ins: [], outs: [port('finished', 'Somebody finished')] },
   },
@@ -70,7 +71,7 @@ export const GAMES = [
     gadget: { icon: 'rotate-ccw', blurb: 'An invisible box. Whoever falls into it is back at the last checkpoint.', ins: [port('run', 'Active', 'level')], outs: [port('caught', 'Caught somebody')] },
   },
   {
-    id: 'logic:board', title: 'Best list', category: 'Games', tags: ['score', 'leaderboard', 'records'], mount: 'wall', size: [2.4, 3, 0.2], colliders: 'none', light: { rgb: [10, 7, 3], at: [0, 1.5, 0.9] },
+    id: 'logic:board', title: 'Best list', category: 'Games', tags: ['score', 'leaderboard', 'records'], mount: 'wall', size: [2.4, 3, 0.25], colliders: 'none', light: { rgb: [10, 7, 3], at: [0, 1.5, 0.9] },
     data: {}, schema: {},
     gadget: { icon: 'list-ordered', blurb: 'The five best of the nearest game, for as long as the world stands.', ins: [], outs: [] },
   },

@@ -1,48 +1,64 @@
-// Stub of W05.3: a searchable shelf of blocks and things, the eyedropper, and a tool that puts a thing down.
+// W05.3: what lies in the slots and where it comes from.
+//   panel.js     the shelf (Q)          pictures.js, shapes.js   its pictures             keep.js   slots, favourites and what was used last, per person
+//   things.js    the tool "Things"      spot.js                  where a thing stands     form.js, fields.js   changing a thing
 import { cellNum, cellShape } from '../../../../shared/cells.js';
+import { createForm } from './form.js';
+import { createKeep } from './keep.js';
+import { createShelf } from './panel.js';
+import { createThings } from './things.js';
+import { degrees } from './spot.js';
+
+/** Words under the crosshair. hold: as long as they are true, say: for a moment, over the others. */
+function createTag(app) {
+  const { h } = app.ui, el = h('div.build-thing-tag', { hidden: true, role: 'status' });
+  let held = '', wrong = false, timer = 0;
+  app.ui.root.append(el);
+  const draw = (text, warn) => { if (el.textContent !== text) el.textContent = text; el.classList.toggle('is-no', warn); el.hidden = !text; };
+  const back = () => { timer = 0; draw(held, wrong); };
+  return {
+    hold(text, warn) { if (text === held && warn === wrong) return; held = text; wrong = warn; if (!timer) back(); },
+    say(text, warn, ms) { clearTimeout(timer); draw(text, warn); timer = setTimeout(back, ms); },
+    hide() { clearTimeout(timer); held = ''; wrong = false; back(); },
+  };
+}
+
+/** The plate at the right edge: which thing is selected, how it is turned and how large it is. */
+function createPlate(app) {
+  const { h, icon } = app.ui, img = h('img', { alt: '' }), name = h('b'), turn = h('span.num'), size = h('span.num');
+  const el = h('div.build-thing-plate', { hidden: true, role: 'status' }, img, h('div', null, name, h('p', null, icon('rotate-cw', 14), turn, icon('scaling', 14), size)));
+  app.ui.hud({ id: 'build.thing', slot: 'right', order: 31, modes: ['build'], mount(slot) { slot.append(el); } });
+  let of = null;
+  return {
+    show(prop, s) {
+      if (of !== prop.id) { of = prop.id; const def = app.reg.props.get(prop.type); name.textContent = def?.title ?? 'Thing'; img.src = app.props.icon(prop.type); }
+      const a = `${degrees(s.yaw)}°`, b = `${Math.round(s.scale * 100)} %`;
+      if (turn.textContent !== a) turn.textContent = a;
+      if (size.textContent !== b) size.textContent = b;
+      el.hidden = false;
+    },
+    hide() { of = null; el.hidden = true; },
+  };
+}
 
 export function create(app, core) {
-  const { aim } = core, { h } = app.ui;
+  const looks = new Map();             // type -> { data, scale } of the thing in the hand, when it is not to come as new
+  const keep = createKeep(app, core), tag = createTag(app), plate = createPlate(app);
+  let things = null;
+  const form = createForm(app, core, { tool: () => things });
+  createShelf(app, core, keep, looks);
+  things = createThings(app, core, { looks, tag, form, plate });
+  core.addTool(things.tool);
 
-  const panel = app.ui.panel({
-    id: 'build.shelf', title: 'The shelf', icon: 'library-big', side: 'right', size: 'md', key: 'KeyQ', when: () => core.active,
-    mount(el) {
-      const list = h('div.build-shelf'), find = h('input', { type: 'search', placeholder: 'Find a block or a thing', oninput: () => draw() });
-      const draw = () => {
-        const q = find.value.trim().toLowerCase(), fits = d => !d.hidden && `${d.title} ${d.category ?? ''} ${(d.tags ?? []).join(' ')}`.toLowerCase().includes(q);
-        const tile = (kind, d) => h('button.build-tile', { title: d.title, onclick: () => core.putSlot(core.slot, { kind, id: d.id }) },
-          h('img', { alt: '', loading: 'lazy', src: kind === 'prop' ? app.props.icon(d.id) : app.voxels.icon(d.num, 0) }), h('span', null, d.title));
-        list.replaceChildren(...app.reg.blocks.where(fits).slice(0, 60).map(d => tile('block', d)), ...app.reg.props.where(fits).slice(0, 30).map(d => tile('prop', d)));
-      };
-      el.append(h('div.search', null, find), list);
-      draw();
-    },
-  });
-  app.bus.on('build:shelf', () => panel.toggle());
-
-  /** Shared with the other tools: takes what the crosshair rests on into the hand. True when there was something. */
+  /** The eyedropper, shared with the other tools: takes what the crosshair rests on into the hand. True when there was something. */
   core.pick = () => {
-    if (aim.kind === 'prop') return core.putSlot(core.slot, { kind: 'prop', id: aim.prop.type });
-    const def = aim.kind === 'block' && app.voxels.info.defs[cellNum(aim.value)];
+    const { aim } = core;
+    if (aim.kind === 'prop') return things.take(aim.prop);
+    const def = aim.kind === 'block' ? app.voxels.info.defs[cellNum(aim.value)] : null;
     if (!def) return false;
+    if (def.hidden) { app.ui.toast('This block belongs to the house and cannot be picked up.', { kind: 'info' }); return false; }
     core.setStyle({ shape: cellShape(aim.value) });
-    return core.putSlot(core.slot, { kind: 'block', id: def.id });
+    const i = core.slots().findIndex(s => s?.kind === 'block' && s.id === def.id);
+    if (i >= 0) core.setSlot(i); else core.putSlot(core.slot, { kind: 'block', id: def.id });
+    return true;
   };
-
-  core.addTool({
-    id: 'things', title: 'Things', icon: 'armchair', order: 40, takes: 'prop',
-    exit() { app.props.ghost(null); },
-    frame() {
-      const s = core.selected();
-      if (s?.kind === 'prop' && aim.inside) app.props.ghost(s.id, { x: aim.point[0], y: aim.point[1], z: aim.point[2], yaw: core.turn * Math.PI / 2, ok: true }); else app.props.ghost(null);
-    },
-    pointer(e) {
-      if (!e.down) return;
-      const s = core.selected();
-      if (e.button === 'main' && s?.kind === 'prop' && aim.inside) core.things.place({ type: s.id, x: aim.point[0], y: aim.point[1], z: aim.point[2], yaw: core.turn * Math.PI / 2, scale: 1, data: {} });
-      if (e.button === 'alt' && aim.kind === 'prop') core.things.remove([aim.prop.id]);
-      if (e.button === 'pick') core.pick();
-    },
-    hud: () => [{ keys: ['build.main'], text: 'Put down' }, { keys: ['build.alt'], text: 'Take away' }, { keys: ['build.turn'], text: 'Turn' }],
-  });
 }

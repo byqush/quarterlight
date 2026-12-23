@@ -1,0 +1,94 @@
+// The line that says what the keys do right now. It asks the tool in the hand, tool.hud(), and every entry is a button as well:
+// on a touch screen it is the only way to take away, to turn, or to hold "Place" with one thumb while the other one looks around.
+
+const MOST = 8;
+const NAMES = new Set(['turn', 'turnBack', 'tip', 'shape', 'shapeBack', 'copy', 'cut', 'paste', 'all', 'remove', 'up', 'down', 'left', 'right', 'further', 'closer', 'extra']);
+const POINTER = new Set(['main', 'alt', 'pick']);
+const EVENT = { shift: false, ctrl: false, alt: false, cancelled: false };
+
+/** Presses an action the way its key would. down: true or false. Returns false for one that nobody here knows. */
+export function pressAction(app, core, id, down) {
+  const name = id.startsWith('build.') ? id.slice(6) : null;
+  if (POINTER.has(name)) core.pointer({ ...EVENT, button: name, down });
+  else if (NAMES.has(name)) core.key(name, down);
+  else if (!down) return true;
+  else if (name === 'next' || name === 'prev') core.wheel(name === 'next' ? 1 : -1, EVENT);
+  else if (name === 'undo' || name === 'redo') core.history[name]();
+  else if (name === 'tool' || name === 'toolBack') core.nextTool(name === 'tool' ? 1 : -1);
+  else if (name === 'toggle') core.toggle();
+  else if (/^slot[1-9]$/.test(name)) core.setSlot(Number(name[4]) - 1);
+  else if (id === 'panel.build.shelf') app.bus.emit('build:shelf', {});
+  else return imitate(app, id);
+  return true;
+}
+
+/** An action of another module: its own key is pressed for it. */
+function imitate(app, id) {
+  return app.input.press(id);
+}
+
+/** Entries that go two ways: the wheel, or a pair of actions. Returns [less, more], what the left and the right half of the button do, or null. */
+function bothWays(app, core, e) {
+  const keys = e.keys ?? [], turn = (step, down) => { if (down) core.wheel(step, { ...EVENT, shift: keys.includes('Shift'), ctrl: keys.includes('Ctrl'), alt: keys.includes('Alt') }); };
+  if (e.press) return null;
+  if (keys.at(-1) === 'Wheel') return [down => turn(1, down), down => turn(-1, down)];
+  const pair = keys.filter(isAction);
+  return pair.length === 2 ? [down => pressAction(app, core, pair[1], down), down => pressAction(app, core, pair[0], down)] : null;
+}
+
+const isAction = key => /^[a-z][\w-]*\.[\w.-]+$/i.test(key);
+
+export function createStrip(app, core) {
+  const { h } = app.ui, el = h('div.build-strip', { role: 'toolbar', 'aria-label': 'What the keys do' }), cells = [];
+  let shown = '';
+
+  // The buttons are made once and only change their words. So the one under a thumb stays the same button while its text changes.
+  for (let i = 0; i < MOST; i++) {
+    const keys = h('span.build-keys'), text = h('span'), cell = { run: null, held: null, pointer: null };
+    const down = (more = true) => { if (cell.run === null || cell.held !== null) return; cell.held = Array.isArray(cell.run) ? cell.run[more ? 1 : 0] : cell.run; cell.held(true); };
+    const up = () => { if (cell.held === null) return; const run = cell.held; cell.held = null; cell.pointer = null; run(false); };
+    const right = e => { const r = e.currentTarget.getBoundingClientRect(); return e.clientX > r.left + r.width / 2; };
+    cell.button = h('button.build-key', {
+      hidden: true, tabindex: '-1',
+      onpointerdown(e) { if (e.button !== 0) return; e.preventDefault(); cell.pointer = e.pointerId; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* a finger that is gone already */ } down(right(e)); },
+      onpointerup: e => { if (e.pointerId === cell.pointer) up(); }, onpointercancel: e => { if (e.pointerId === cell.pointer) up(); }, onlostpointercapture: e => { if (e.pointerId === cell.pointer) up(); },
+      onclick(e) { e.currentTarget.blur(); if (e.detail === 0) { down(); up(); } },                  // pressed without a pointer: by a gamepad, a screen reader, a script
+      oncontextmenu: e => e.preventDefault(),
+    }, keys, text);
+    Object.assign(cell, { keys, text, up });
+    cells.push(cell);
+    el.append(cell.button);
+  }
+
+  function entries() {
+    const tool = core.tool();
+    if (!tool) return [];
+    let list = null;
+    try { list = tool.hud?.(); } catch (err) { if (!tool.hudFailed) { tool.hudFailed = true; app.log.error(`hud() of the build tool "${tool.id}" failed`, err); } }
+    return Array.isArray(list) ? list.slice(0, MOST) : [];
+  }
+
+  return {
+    el,
+    /** Writes only what is different, so it may be called often. */
+    refresh() {
+      const list = entries(), now = list.map(e => `${(e.keys ?? []).map(k => (isAction(k) ? app.input.glyph(k) : k)).join('+')}|${e.text}|${e.press ?? e.keys?.[0]}`).join('\n');
+      if (now === shown) return;
+      shown = now;
+      cells.forEach((cell, i) => {
+        const e = list[i];
+        cell.button.hidden = !e;
+        if (!e) { cell.up(); cell.run = null; return; }
+        const glyphs = (e.keys ?? []).map(k => (isAction(k) ? app.input.glyph(k) : k)).filter(Boolean), press = e.press ?? (e.keys ?? []).find(isAction) ?? null;
+        const both = bothWays(app, core, e);
+        cell.run = both ?? (press === null ? null : down => pressAction(app, core, press, down));
+        cell.button.classList.toggle('is-word', cell.run === null);
+        cell.button.classList.toggle('is-pair', both !== null);
+        cell.keys.replaceChildren(...glyphs.map(g => h('kbd', null, g)));
+        cell.text.textContent = e.text;
+      });
+    },
+    /** Lets go of everything, for when the bar goes away under a finger. */
+    release() { for (const cell of cells) cell.up(); },
+  };
+}

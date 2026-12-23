@@ -227,8 +227,15 @@ export function createArrivals(app) {
     windows.flush();
   }, ORDER.FX);
 
+  /** Seen by everybody the moment somebody has chosen who he is. In the first person one would only stand inside of the light. */
+  app.net.on('avatars.fresh', ({ user }) => { const p = app.players.get(user); if (p && !(p.me && app.camera.mode === 'first')) arrive(p, p.me ? LANDING : 0); });
   bus.on('player:join', ({ player }) => arrive(player));
   bus.on('player:leave', ({ player }) => depart(player));
   bus.on('world:enter', () => { if (app.camera.mode !== 'first') arrive(app.players.get(app.store.get('me')?.id), LANDING); });
   bus.on('world:leave', () => { for (const show of [...shows.values()]) end(show); windows.flush(); });
+
+  return {
+    /** Is this body still being put together? Then its name waits as well. */
+    building(userId) { const show = shows.get(userId); return !!show && show.kind === 'come' && !show.quick && show.t < 0.95; },
+  };
 }

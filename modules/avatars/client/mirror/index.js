@@ -43,7 +43,7 @@ export function createMirror(app, parts) {
   const me = () => app.store.get('me'), chosen = () => !!me()?.avatar?.kind, skipKey = () => `avatars.skipped:${me()?.id}`;
   const memory = {};                                 // colours of the kinds of bodies that were looked at
   let parked = null;                                 // a draft whose panel was closed before anybody decided about it
-  let room = null;
+  let room = null, guard = null;                     // guard: asks before the open panel may be closed
 
   defineSounds(app);
   registerMoves(app);
@@ -165,6 +165,8 @@ export function createMirror(app, parts) {
   const panel = app.ui.panel({
     id: 'avatars', title: 'Wardrobe', icon: 'shirt', size: 'full', key: 'KeyK', menu: { label: 'Wardrobe', order: 20, group: 'play' }, bare: true,
     when: () => !!me(),
+    /** K, the cross or a click beside it while something was changed: ask first, and stay where one is until there is an answer. */
+    before: () => guard?.() !== false,
     mount(el, data) { return openRoom(el, { first: !!data?.first, tab: data?.tab }); },
   });
 
@@ -196,7 +198,7 @@ export function createMirror(app, parts) {
     const root = h('div.avatars-mirror', { class: first ? 'is-first' : '' }, left, h('div.avatars-mirror-right', null, head, tabs, body, foot));
     const thumbs = createThumbs(app, root);
 
-    const hidden = place => { const e = room.entry(place); return e ? `your ${e.def.title}` : null; };
+    const hidden = place => room.entry(place)?.def.title ?? null;
     const MAKE = { closet: () => createCloset(app, parts, room), outfits: () => createOutfits(app, parts, room) };
     function show(id) {
       if (!tabsHere.some(t => t.id === id)) id = tabsHere[0].id;
@@ -230,7 +232,7 @@ export function createMirror(app, parts) {
       const dirty = room.dirty(), tried = room.tried(), odd = SLOTS.map(s => room.entry(s.id)).filter(e => e?.stack && !app.avatars.fits(room.look(), e.def.id)).map(e => e.def.title);
       if (first) return;
       foot.querySelector('[data-act=reset]').hidden = !dirty;
-      status.textContent = odd.length ? `${BODY[room.look().kind] ?? 'This body'} cannot wear ${names(odd)}. ${odd.length > 1 ? 'They stay' : 'It stays'} out of sight.`
+      status.textContent = odd.length ? `${BODY[room.look().kind] ?? 'This body'} cannot wear this: ${names(odd)}. Out of sight until you change.`
         : tried.length ? `Only trying on: ${names(tried)}.` : dirty ? 'Nobody has seen this yet.' : '';
     }
 
@@ -252,11 +254,11 @@ export function createMirror(app, parts) {
         done = ok = true;
         if (parked) { clearTimeout(parked.timer); parked = null; }               // the panel was closed while the answer was on its way
         app.audio.play('avatars:mirror-bulbs');
-        if (tried.length) app.ui.toast(`${names(tried)} ${tried.length > 1 ? 'stay' : 'stays'} here: you only tried ${tried.length > 1 ? 'them' : 'it'} on.`);
+        if (tried.length) app.ui.toast(`Left at the mirror, because it was only tried on: ${names(tried)}.`);
       } catch (err) { if (err) app.ui.toast(err.message, { kind: 'warn' }); }
       busy = false;
       go.disabled = false;
-      if (ok) { panel.close(); arrive(first); }
+      if (ok) { panel.close(); if (!first) arrive(); }       // a first look is put together by faces/arrivals.js, for everybody to see
       return ok;
     }
     async function leave() {
@@ -282,6 +284,7 @@ export function createMirror(app, parts) {
       if (letter === 'y' || e.shiftKey) room.redo(); else room.undo();
     };
     frame.addEventListener('keydown', keys);
+    guard = () => { if (done || busy || !(room.dirty() || first)) return true; leave(); return false; };
     const offs = [app.store.on('items', () => { room.items(); tab?.items?.(); buttons(); }), app.store.on('coins', () => tab?.update())];
 
     el.append(root);
@@ -295,7 +298,7 @@ export function createMirror(app, parts) {
       tab?.off();
       thumbs.dispose();
       stage.dispose();
-      room = null;
+      room = guard = null;
       if (done) return;
       if (draft) park({ draft, first, tab: tabId }); else if (first) skipped();
     };
@@ -306,7 +309,7 @@ export function createMirror(app, parts) {
     actions: [{ id: 'back', label: 'Back to the mirror' }, { id: 'drop', label: 'Throw it away', danger: true }, { id: 'keep', label: 'Wear it', primary: true }],
   }).then(a => a?.action ?? 'back');
 
-  /** The panel was closed from outside (K, a click beside it, a journey) while something was changed: ask as soon as there is somebody to answer. */
+  /** The panel was closed from outside (a journey, another module) while something was changed: ask as soon as there is somebody to answer. */
   function park(p) {
     parked = p;
     const later = () => { p.timer = setTimeout(decide, 0); };
@@ -324,7 +327,7 @@ export function createMirror(app, parts) {
   }
   function sendParked(draft) {
     const nothing = () => {}, r = createRoom({ stage: { set: nothing, focus: nothing, react: nothing }, start: draft, changed: nothing });
-    r.send({ always: !chosen() }).then(() => arrive(false), err => app.ui.toast(err.message, { kind: 'warn' }));
+    r.send({ always: !chosen() }).then(arrive, err => app.ui.toast(err.message, { kind: 'warn' }));
   }
 
   function skipped() {
@@ -334,9 +337,9 @@ export function createMirror(app, parts) {
   function wasSkipped() { try { return localStorage.getItem(skipKey()) === '1'; } catch { return false; } }
 
   /** A small flourish where you stand, after the mirror has let you go. */
-  function arrive(first) {
+  function arrive() {
     const p = app.player;
-    app.fx.burst(first ? 'warp' : 'sparks', [p.x, p.y + (first ? 0.1 : 1), p.z], { color: me().color });
+    app.fx.burst('sparks', [p.x, p.y + 1, p.z], { color: me().color });
   }
 
   app.bus.on('ready', () => { if (!app.params.auto && me() && !chosen() && !wasSkipped()) panel.open({ first: true }); });

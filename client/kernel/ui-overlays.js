@@ -5,7 +5,7 @@ const GRAPH = 120;             // frames shown in the little curve
 const WALK = ['forward', 'left', 'back', 'right'];
 const FIRST_GROUP = 'Start here';
 const LAST_KEYS = ['Panels', 'Interface'];
-const TOUCH_NAMES = { jump: 'Jump', crouch: 'Down', 'interact.use': 'Use', walk: 'the left thumb' };
+const TOUCH_NAMES = { jump: 'Jump', crouch: 'Down', 'interact.use': 'Use', walk: 'the left thumb', view: 'View', 'shell.people': 'People' };
 const NARROW = '(max-width: 760px)';
 const PARTS = { engine: 'Drawing', kernel: 'Everything else' };
 const DEVICE_LOOK = 400;       // ms between two looks at what the player holds in the hands
@@ -104,7 +104,7 @@ export function createHelp(app, ui) {
     if (onTouch() && TOUCH_NAMES[id]) return h('b', null, TOUCH_NAMES[id]);
     if (id === 'walk') return walkKeys().map((k, i) => [i ? ' ' : null, kbd(k)]);
     const action = app.input.actions().find(a => a.id === id), glyph = action && !onTouch() ? app.input.glyph(id) : '';
-    return glyph ? kbd(glyph) : h('b', null, action?.label ?? lastWord(id));
+    return glyph ? kbd(glyph) : h('b', null, action?.label.split(',')[0] ?? lastWord(id));
   }
   const inline = parts => parts.map(p => (typeof p === 'string' ? p : keyInText(p.key)));
 

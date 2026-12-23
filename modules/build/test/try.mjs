@@ -16,6 +16,8 @@ export async function studio(fn, { only = ['core', 'build'], template = 'core:st
   try {
     const world = await s.kernel.worlds.create({ name: 'Studio', template, ownerId: null, visibility: 'public', rules: { build: 'everyone', fly: true } });
     return await play({ server: s, world: world.slug, at, hud: true, ...opts }, async p => {
+      // The real mouse of the machine reaches a page that has locked the pointer, and would turn the view between two steps.
+      await p.app(() => window.addEventListener('mousemove', e => { if (document.pointerLockElement) e.stopImmediatePropagation(); }, true));
       await p.look(0, 0);
       await p.app((app, v) => app.settings.set('camera.view', v), view);          // through the own eyes aim() is exact
       if (build) await p.app((app, id) => { app.use('build').start(); app.use('build').use(id); }, start);

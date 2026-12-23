@@ -189,6 +189,7 @@ export function createVoxels(app) {
     edit, emitter, icon,
     onEdit(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     ghost: (id, cells, opts) => ghosts.set(id, cells, opts),
+    ghostMove: (id, dx, dy, dz) => ghosts.move(id, dx, dy, dz),
 
     _setInfo(blockInfo) {
       info = blockInfo;

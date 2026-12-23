@@ -21,10 +21,23 @@
 .hud-mid > .hud-slot { align-items: center; text-align: center; }
 .hud-slot.at-left, .hud-slot.at-right { flex: 1 1 auto; justify-content: center; }
 .hud-slot.at-bottom-left, .hud-slot.at-bottom, .hud-slot.at-bottom-right { justify-content: flex-end; }
+@media (min-width: 761px) {
+  /* in the middle, but never under the toasts */
+  .hud-slot.at-right::before, .hud-slot.at-right::after { content: ''; flex: 1 1 0; }
+  .hud-slot.at-right::before { min-height: var(--toast-room, 0px); }
+}
 .hud-part { max-width: 100%; }
+.at-right > .hud-part { max-width: none; }          /* wider than its column in a small window: it grows inwards, not out of the picture */
 .hud-part :is(button, input, select, textarea, a, .takes-clicks) { pointer-events: auto; }
 .hud-slot.at-top { transition: opacity var(--calm); }
 .has-banner .hud-slot.at-top { opacity: 0; }
+.cinema .crosshair { display: none; }
+.cinema .hud-part { opacity: 0; transition: opacity var(--calm); }
+
+/* the round buttons under the right thumb, client/kernel/player-touch.js */
+.touch-key.is-jump { right: calc(28px + env(safe-area-inset-right)); bottom: calc(36px + env(safe-area-inset-bottom)); }
+.touch-key.is-use { right: calc(126px + env(safe-area-inset-right)); bottom: calc(30px + env(safe-area-inset-bottom)); }
+.touch-key.is-down { right: calc(44px + env(safe-area-inset-right)); bottom: calc(134px + env(safe-area-inset-bottom)); }
 
 .world-sign { display: inline-flex; flex-direction: column; gap: 0.2rem; max-width: 100%; }
 .world-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 1.15rem/1.1 var(--font-sign); color: var(--paper); }
@@ -188,6 +201,9 @@ button.round:focus-visible { outline-offset: 6px; border-radius: 50%; }
 /* a centre panel has its buttons on the right, so messages move to the quiet corner */
 #ui:has(.has-centre, .dialog) .toast-lane { top: auto; bottom: var(--s5); right: auto; left: var(--s5); align-items: flex-start; }
 #ui:has(.has-centre, .dialog) .toasts { align-items: flex-start; }
+/* or into the head of the panel, when there is room between its name and its buttons, see toastsInHead in ui.js */
+#ui.toasts-in-head:has(.has-centre) .toast-lane { top: var(--toast-head); bottom: auto; left: var(--toast-left); width: var(--toast-width); align-items: flex-end; transition: none; }
+#ui.toasts-in-head:has(.has-centre) .toasts { align-items: flex-end; }
 .toasts { display: flex; flex-direction: column; align-items: flex-end; gap: var(--s2); }
 .toasts:empty { display: none; }
 .toast { --tone: var(--sky); display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.65rem 1rem 0.7rem 0.8rem; pointer-events: auto; cursor: pointer; background: var(--ink); border: 1px solid var(--line); border-left: 3px solid var(--tone); border-radius: var(--corner); box-shadow: var(--lift); font-weight: 500; line-height: 1.35; animation: toast-in 200ms var(--ease); }
@@ -199,7 +215,8 @@ button.round:focus-visible { outline-offset: 6px; border-radius: 50%; }
 .toast.is-leaving { opacity: 0; transform: translateX(1rem); transition: opacity 180ms, transform 180ms; }
 @keyframes toast-in { from { opacity: 0; transform: translateX(1.5rem); } }
 
-.layer.is-banner { z-index: var(--z-banner); }
+.layer.is-banner { z-index: var(--z-banner); transition: opacity var(--quick); }
+#ui:has(.has-centre) .layer.is-banner { opacity: 0; }                    /* a sign that already hangs makes room for whoever starts to read */
 .layer.is-banner > * { pointer-events: none; }
 .banner { --tone: var(--bulb); --letters: var(--on-bulb); position: absolute; left: 50%; top: 9vh; width: max-content; max-width: min(92vw, 62rem); transform: translateX(-50%); padding: 0 0.6rem; background: var(--bezel); border-radius: var(--corner); box-shadow: var(--lift); text-align: center; animation: banner-in 340ms var(--ease); }
 .banner .bulbs { --size: 1.15rem; margin: 0.15rem auto; }
@@ -302,6 +319,7 @@ button.round:focus-visible { outline-offset: 6px; border-radius: 50%; }
 /* a panel fills a phone, so messages go to its upper edge, away from the buttons at the lower one */
 @media (max-width: 760px), (max-height: 480px) {
   #ui:has(.has-centre, .dialog) .toast-lane { top: calc(var(--safe-t) + 0.6rem); bottom: auto; left: 0; right: 0; margin: 0 auto; align-items: center; }
+  #ui:has(.has-centre) .toast-lane { width: min(24rem, calc(100vw - 8.5rem)); }                    /* never over the way back or the cross of the panel */
   #ui:has(.has-centre, .dialog) .toasts { align-items: center; }
 }
 @media (pointer: coarse) {

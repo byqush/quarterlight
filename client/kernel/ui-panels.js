@@ -11,18 +11,20 @@ export function createPanels(app, layer, hooks) {
   const order = [];            // visible panels, oldest first: Escape closes from the end
   const unbound = new Set();   // panels with a key registered before app.input existed
   const cells = { left: h('div.panel-cell.is-left'), center: h('div.panel-cell.is-center'), right: h('div.panel-cell.is-right') };
-  const scrim = h('div.scrim', { onclick: () => { if (centre.length) closeRec(centre.at(-1)); } });
+  const scrim = h('div.scrim', { onclick: () => { if (centre.length && mayClose(centre.at(-1))) closeRec(centre.at(-1)); } });
   layer.append(scrim, h('div.panel-grid', null, cells.left, cells.center, cells.right));
   const sizes = new ResizeObserver(layout);
   let queued = false;
 
   const sideOf = rec => rec.d.side ?? 'center';
   const roots = () => [sides.left, centre.at(-1), sides.right].filter(Boolean).map(rec => rec.el);
+  /** A panel with before() may keep people from closing it by key, cross, Escape or a click beside it, for example to ask first. Code that closes it is obeyed. */
+  function mayClose(rec) { try { return rec.d.before?.() !== false; } catch (err) { app._report(rec.owner, err, `before of "${rec.d.id}"`); return true; } }
   const visible = rec => rec.el !== null && (sideOf(rec) !== 'center' || centre.at(-1) === rec);
 
   function build(rec) {
     const { d } = rec, side = sideOf(rec), titleId = `panel-${d.id.replace(/[^\w-]/g, '-')}-title`;
-    rec.back = h('button.ghost.square.small.panel-back', { hidden: true, onclick: () => closeRec(rec), 'aria-label': 'Back' }, icon('arrow-left'));
+    rec.back = h('button.ghost.square.small.panel-back', { hidden: true, onclick: () => { if (mayClose(rec)) closeRec(rec); }, 'aria-label': 'Back' }, icon('arrow-left'));
     rec.body = h('div.panel-body');
     rec.el = h('section.panel', { class: `size-${d.size ?? 'md'} side-${side}`, id: `panel-${d.id.replace(/[^\w-]/g, '-')}`, role: 'dialog', 'aria-labelledby': titleId, tabindex: '-1' },
       h('header.panel-head', null, rec.back, d.icon ? icon(d.icon, 22) : null, h('h2', { id: titleId }, d.title), h('div.panel-tools'),
@@ -42,7 +44,7 @@ export function createPanels(app, layer, hooks) {
   }
 
   /** The close cross ends the whole stack of centre panels, the back arrow only one step. */
-  function closeAllLike(rec) { if (sideOf(rec) === 'center') closeCentre(); else closeRec(rec); }
+  function closeAllLike(rec) { if (!mayClose(rec)) return; if (sideOf(rec) === 'center') closeCentre(); else closeRec(rec); }
   function closeCentre() { while (centre.length) closeRec(centre.at(-1), true); settle(); }
 
   function raise(rec) {
@@ -143,6 +145,7 @@ export function createPanels(app, layer, hooks) {
   function toggleRec(rec) {
     if (visible(rec)) { closeAllLike(rec); return; }
     if (rec.d.when && !rec.d.when()) return;
+    if (sideOf(rec) === 'center' && centre.length && !mayClose(centre.at(-1))) return;
     openRec(rec, undefined, true);
   }
 
@@ -152,7 +155,8 @@ export function createPanels(app, layer, hooks) {
     if (!app.input) { unbound.add(rec); return; }
     app.input.action(`panel.${d.id}`, {
       label: d.menu?.label ?? d.title, group: 'Panels', keys: [d.key], allowInUi: true,
-      when: () => !isTyping() && !hooks.blocked() && (rec.el !== null || !d.when || d.when()),
+      // An F key writes nothing, so it may close its own panel even from a line of text in there.
+      when: () => (!isTyping() || (/^F\d+$/.test(d.key) && visible(rec) && rec.el.contains(document.activeElement))) && !hooks.blocked() && (rec.el !== null || !d.when || d.when()),
     }, { down: () => toggleRec(rec) });
   }
 
@@ -181,7 +185,7 @@ export function createPanels(app, layer, hooks) {
     any: () => order.length > 0,
     /** What can be reached now, from left to right. */
     roots,
-    closeTop() { const rec = order.at(-1); if (!rec) return false; closeRec(rec); return true; },
+    closeTop() { const rec = order.at(-1); if (!rec) return false; if (mayClose(rec)) closeRec(rec); return true; },
     closeAll() { for (const s of ['left', 'right']) if (sides[s]) closeRec(sides[s], true); while (centre.length) closeRec(centre.at(-1), true); settle(); document.activeElement?.blur?.(); },
     tab(e) { trapTab(e, roots()); },
   };

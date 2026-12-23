@@ -7,23 +7,11 @@
 //   invite(userId)    returns a promise
 import { createPartyPage } from './party-page.js';
 import { createRally } from './rally.js';
+import { notes } from './tones.js';
 import { MOST } from '../shared/messages.js';
 
-/** Struck reeds of a small harmonium. notes: [seconds, Hz, volume, length]. */
-const reeds = notes => (ctx, out, at) => {
-  for (const [t, f, volume, length] of notes) for (const [ratio, part] of [[1, 1], [2.003, 0.3], [3.01, 0.12]]) {
-    const osc = ctx.createOscillator(), gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.value = f * ratio;
-    gain.gain.setValueAtTime(0, at + t);
-    gain.gain.linearRampToValueAtTime(volume * part, at + t + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0004, at + t + length);
-    gain.gain.linearRampToValueAtTime(0, at + t + length + 0.01);
-    osc.connect(gain).connect(out);
-    osc.start(at + t);
-    osc.stop(at + t + length + 0.02);
-  }
-};
+/** Struck reeds of a small harmonium. list: [seconds, Hz, volume, length]. */
+const reeds = list => notes(list, [[1, 1], [2.003, 0.3], [3.01, 0.12]], { type: 'triangle', attack: 0.03 });
 const D4 = 293.66, FS4 = 369.99, A4 = 440, B4 = 493.88, D5 = 587.33, E5 = 659.26;
 
 export function createParty(c) {

@@ -8,9 +8,11 @@
 // and gets larger with the distance, so that it can be read from three metres and from fifteen. Everything about its place is worked out on the
 // screen, because it has to stand above the name of its speaker and clear of other names and signs. Walls hide it like any other thing.
 import { ORDER } from '../../../shared/constants.js';
+import { notes } from './tones.js';
 
 const POOL = 24, EACH = 2, CROWD = 5;          // signs in all, for one person, and the number of speakers from which everybody gets only one
 const LIFE = [4200, 62, 15000];                // ms: at least, for each character, at most
+const OWN = [2600, 26, 6000];                  // the same for your own words: you know them, and they stand in front of the answer
 const SEEN = 46;                               // metres
 const NEAREST = 0.9;                           // closer than this it would fill the view, as your own does when you look through your own eyes
 const POST = 0.62, LINK = 0.3;                 // length of the post, and of the piece between two signs of one person
@@ -92,7 +94,14 @@ async function paintSign(THREE, line) {
   g.textAlign = middle ? 'center' : 'left';
   if (coin) paintCoin(g, SIDE * EM + EM * 0.45, h / 2, EM * 0.5);
   g.fillStyle = '#05060d';                                                    // a shade under ink, because the glow of the plate lifts it
-  lines.forEach((l, i) => g.fillText(l, middle ? (w + room) / 2 : SIDE * EM, (TOP + LEADING * i + 0.98) * EM));
+  g.strokeStyle = g.fillStyle;                                                // a little bolder: seen from afar the letters shrink to a third and would turn grey
+  g.lineWidth = EM * 0.045;
+  g.lineJoin = 'round';
+  lines.forEach((l, i) => {
+    const x = middle ? (w + room) / 2 : SIDE * EM, y = (TOP + LEADING * i + 0.98) * EM;
+    g.strokeText(l, x, y);
+    g.fillText(l, x, y);
+  });
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.minFilter = THREE.LinearMipmapNearestFilter;                            // crisper than a blend of two sizes, which matters for small letters
@@ -127,27 +136,10 @@ export function createBubbles(c) {
   app.settings.on('social.bubbles', on => { if (!on) clear(); });
   app.audio.define('social:pop', {
     bus: 'sfx', volume: 0.3, seconds: 0.16, near: 3, far: 26, jitter: 0.05,
-    make(ctx, out, at) {                       // a knuckle on a small enamel sign
-      for (const [f, gain, d] of [[587, 0.5, 0.07], [1540, 0.16, 0.035], [2790, 0.07, 0.02]]) note(ctx, out, at, f, gain, d, 0.001);
-    },
+    make: notes([[0, 587, 0.5, 0.07]], [[1, 1], [2.62, 0.32, 0.5], [4.75, 0.14, 0.3]], { type: 'triangle', attack: 0.001 }),       // a knuckle on a small enamel sign
   });
-  app.audio.define('social:line', { bus: 'ui', volume: 0.22, seconds: 0.5, make(ctx, out, at) { note(ctx, out, at, 587.3, 0.4, 0.3); note(ctx, out, at + 0.07, 880, 0.3, 0.32); } });
-  app.audio.define('social:whisper', {
-    bus: 'ui', volume: 0.3, seconds: 0.8,
-    make(ctx, out, at) { note(ctx, out, at, 880, 0.34, 0.3); note(ctx, out, at + 0.09, 740, 0.34, 0.32); note(ctx, out, at + 0.2, 1174.7, 0.26, 0.45); },
-  });
-
-  function note(ctx, out, at, f, gain, d, a = 0.006) {
-    const osc = ctx.createOscillator(), g = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.value = f;
-    g.gain.setValueAtTime(0, at);
-    g.gain.linearRampToValueAtTime(gain, at + a);
-    g.gain.exponentialRampToValueAtTime(gain * 0.001, at + a + d);
-    osc.connect(g).connect(out);
-    osc.start(at);
-    osc.stop(at + a + d + 0.01);
-  }
+  app.audio.define('social:line', { bus: 'ui', volume: 0.22, seconds: 0.5, make: notes([[0, 587.3, 0.4, 0.3], [0.07, 880, 0.3, 0.32]], [[1, 1]], { type: 'triangle' }) });
+  app.audio.define('social:whisper', { bus: 'ui', volume: 0.3, seconds: 0.8, make: notes([[0, 880, 0.34, 0.3], [0.09, 740, 0.34, 0.32], [0.2, 1174.7, 0.26, 0.45]], [[1, 1]], { type: 'triangle' }) });
 
   // ── making and shaping ──────────────────────────────────────────────────
   function makeSign() {
@@ -155,7 +147,7 @@ export function createBubbles(c) {
     add('position', 3); add('normal', 3); add('uv', 2); add('color', 3);
     geometry.setIndex(makeIndex());
     geometry.boundingSphere = new THREE.Sphere();
-    const material = engine.material({ map: new THREE.Texture(), rough: 0.6, glow: '#ffffff', glowPower: 0.1, vertexColors: true, rim: 0, name: 'social bubble' });
+    const material = engine.material({ map: new THREE.Texture(), rough: 1, glow: '#ffffff', glowPower: 0.12, vertexColors: true, rim: 0, name: 'social bubble' });
     const place = new THREE.Group(), mesh = new THREE.Mesh(geometry, material);
     place.add(mesh);
     group.add(place);
@@ -256,7 +248,8 @@ export function createBubbles(c) {
     sign.material.map = map;
     sign.stack = stack;
     sign.born = now;
-    sign.until = now + Math.min(LIFE[2], LIFE[0] + line.text.length * LIFE[1]);
+    const [least, each, most] = p.me ? OWN : LIFE;
+    sign.until = now + Math.min(most, least + line.text.length * each);
     sign.size = app.ui.root.classList.contains('calm') ? 1 : 0.25;
     sign.speed = 0;
     sign.y = 0;
@@ -289,12 +282,27 @@ export function createBubbles(c) {
   app.bus.on('player:leave', ({ player }) => without([player.id]));
 
   // ── every frame ─────────────────────────────────────────────────────────
+  // The module avatars draws plates instead of the plain names of the kernel (faces/plates.js). Height and width of both, in pixels.
+  const PLATE_SIZES = [[9, 1.02], [18, 0.92], [28, 0.82], [Infinity, 0.74]];
+  let plates = false;
+  function nameHigh(p) {
+    if (!plates) return Math.max(11, 17 - p.distance * 0.17) * 1.25;
+    let i = 0;
+    while (p.distance > PLATE_SIZES[i][0]) i++;
+    return PLATE_SIZES[i][1] * rem * 1.64;
+  }
+  function nameWide(p, tall) {
+    const tag = plates ? p.extra?.row?.tag : null;
+    return (plates ? p.name.length * 0.33 + 1.3 + (tag ? tag.length * 0.3 + 0.8 : 0) : p.name.length * 0.45 + 0.8) * tall;
+  }
+
   const names = Array.from({ length: 10 }, () => ({ x: 0, y: 0, wide: 0, high: 0, id: '' }));
   let named = 0, around = [], askAgain = 0;
 
   /** Where the names of the people near by are on the screen, as players.js in the kernel draws them. */
   function readNames(scale, wide, high) {
     named = 0;
+    plates = app.ui.root.classList.contains('avatars-faces-on');
     if (!app.settings.get('players.names')) return;
     if (--askAgain <= 0) { askAgain = 12; around = app.players.near(from, 26); }
     for (let i = 0; i < around.length && named < names.length; i++) {
@@ -302,15 +310,14 @@ export function createBubbles(c) {
       if (p.me) continue;
       const x = p.x - eye.x, y = p.y + p.avatar.height + 0.28 - eye.y, z = p.z - eye.z, depth = x * ahead.x + y * ahead.y + z * ahead.z;
       if (depth < 0.5) continue;
-      const k = scale / depth, n = names[named++], size = nameSize(p);
+      const k = scale / depth, n = names[named++], tall = nameHigh(p);
       n.x = wide / 2 + (x * right.x + y * right.y + z * right.z) * k;
       n.y = high / 2 - (x * up.x + y * up.y + z * up.z) * k;
-      n.wide = (p.name.length * 0.56 + 1) * size;
-      n.high = size * 1.25;
+      n.wide = nameWide(p, tall);
+      n.high = tall;
       n.id = p.id;
     }
   }
-  const nameSize = p => Math.max(11, 17 - p.distance * 0.17);
 
   function measure(stack, scale, wide, high) {
     const { p } = stack, mine = p.me || !app.settings.get('players.names');
@@ -320,7 +327,7 @@ export function createBubbles(c) {
     if (!stack.shown) return;
     const k = scale / stack.depth;
     stack.sx = wide / 2 + (x * right.x + y * right.y + z * right.z) * k;
-    stack.base = high / 2 - (x * up.x + y * up.y + z * up.z) * k - (mine ? 0 : nameSize(p) * 1.2 + 3);      // screen y of the foot of the post
+    stack.base = high / 2 - (x * up.x + y * up.y + z * up.z) * k - (mine ? 0 : nameHigh(p) + 2);      // screen y of the foot of the post
     stack.letter = sizeAt(stack.depth) * rem;
     stack.wide = 0;
     stack.high = 0;

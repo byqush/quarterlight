@@ -134,6 +134,7 @@ const LDR = { ...HDR, type: THREE.UnsignedByteType, depthBuffer: false };
 export function createPost({ renderer, scene, camera, noise, uniforms, report, owner }) {
   const draw = createScreen(renderer);
   const main = new THREE.WebGLRenderTarget(4, 4, HDR);
+  let curtain = false;
   main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
   const spares = { hdr: [], ldr: [] }, mips = [];
   let width = 4, height = 4, steps = 5, passes = [], current = main, stage = 'hdr';
@@ -239,6 +240,14 @@ export function createPost({ renderer, scene, camera, noise, uniforms, report, o
       tone.uniforms.uAspect.value = w / h;
     },
 
+    /** While a curtain hangs in front of everything the world behind it is not drawn, only what the curtain itself paints. */
+    set curtain(on) { curtain = on; },
+    /** Makes all shaders of the scene at the same moment, so that the graphics driver works on them side by side. Resolves when they are ready to draw. */
+    warm() {
+      renderer.setRenderTarget(main);                              // the shaders depend on where they draw to
+      try { return renderer.compileAsync(scene, camera); } finally { renderer.setRenderTarget(null); }
+    },
+
     render(dt, time) {
       ctx.dt = dt;
       ctx.time = time;
@@ -246,7 +255,7 @@ export function createPost({ renderer, scene, camera, noise, uniforms, report, o
       stage = 'hdr';
       tone.uniforms.uFrame.value = (tone.uniforms.uFrame.value + 1) % 64;
       renderer.setRenderTarget(main);
-      renderer.render(scene, camera);
+      if (curtain) renderer.clear(); else renderer.render(scene, camera);
       for (const p of passes) {
         try {
           if (p.enabled && !p.enabled()) continue;

@@ -15,7 +15,7 @@ export const counterKey = propId => `economy.counter:${propId}`;
 /** What the four stalls are called and how they are painted. The keys are names of STALLS in rules.js. */
 export const STALL_LOOKS = {
   parts: { shop: 'economy:parts', title: 'Bits & Bulbs', blurb: 'Loose parts, all of them working. The mending bench turns them into something.', paint: '#17786d', light: '#ffd27a' },
-  fireworks: { shop: 'economy:fireworks', title: 'Small Fireworks', blurb: 'Stand it up, step back, look up. Q lets off whatever is in your pocket.', paint: '#a43f3a', light: '#ff9a5c' },
+  fireworks: { shop: 'economy:fireworks', title: 'Small Fireworks', blurb: 'Stand it up, step back, look up. What you keep in your pocket is one key away.', paint: '#a43f3a', light: '#ff9a5c' },
   hatstand: { shop: 'economy:hatstand', title: 'The Hatstand', blurb: 'Eight things to wear, and eight others tomorrow.', paint: '#3b2c5e', light: '#ffd9a0' },
   lost: { shop: 'economy:lost', title: 'Lost & Found', blurb: 'One of Ida\'s own things turns up every day. One, for the whole city.', paint: '#24344d', light: '#ffc27a' },
 };

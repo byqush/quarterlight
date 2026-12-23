@@ -6,7 +6,7 @@ Overglass, the city in which everybody arrives: system world `overglass`, 384 x 
 
 The street level is y = 40, the terrace y = 56, the centre of the Glass 192 / 192. The coin shows its face to the terrace, in the east.
 
-**Doorways.** `server/ring.js` puts the brightest public worlds of players behind the twelve doors and fills up with the starter worlds. A world keeps its door while it is among the brightest. Doors without a world stay dark.
+**Doorways.** `server/ring.js` asks the service `worlds` (`featured`) which worlds stand behind the twelve doors, and without that module takes the brightest public ones of players and the starter worlds. A world keeps its door while it is among the brightest. Doors without a world stay dark.
 
 **Marks.** All marks of `docs/SQUADS.md`. Their data is `{ w, h, d, yaw }`: free space, and the yaw of a prop that faces visitors. `folk-*` are named after the place, not the person: `lamplighter`, `flower-seller`, `map-seller`, `ferryman`, `clockmaker`, `night-nurse`, `pigeon-keeper`, `tailor`, `noodle-cook`, `old-champion`, `newspaper-boy`, `violin-maker`, `signwriter`, `mechanic`. The middle of each hall is marked too: `arcade`, `club`, `arena`, `race`, `repair-shop`, `market`; also `glass` and `underglass`. `*-door` marks stand in front of a curtain at the back of the hall. `board` is the lower middle of a slate 24 x 10 m; the name IDA is chalked on it in blocks, a prop in front of the wall covers it.
 

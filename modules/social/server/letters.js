@@ -99,6 +99,7 @@ export function createLetters(s) {
       if (coins && !k.wallet.transfer(from, to, coins, 'A gift in a letter', `social:letter:${id}`)) k.fail('You do not have that many coins.');
       put(id, to, { from, name: ctx.user.name, text: words, coins, gifts: gifts.map(g => hand(from, to, g)), world, once });
     });
+    if (coins || gifts.length) k.bus.emit('social:gift', { from, to });
     return { id };
   });
 

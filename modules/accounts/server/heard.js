@@ -6,7 +6,8 @@
 //   watch(type, fn)          runs fn(ctx, data) before the handler of one kind of message; throw to refuse it. Other kinds cost one look into a Map
 import { clean } from './clean.js';
 
-const KEEP = 12, KEEP_MS = 600000;
+const KEEP = 12, KEEP_MS = 600000;         // lines of one person to one audience: whispering a lot does not push out what was said aloud
+const MOST = 72;                          // lines of one person altogether
 const LONGEST_NAME = 20;
 const BLOB = 64;                          // a longer text without any space inside free data is a picture or a tune, not words
 const PIECE = 4000;                       // as much as clean() reads at once
@@ -31,11 +32,21 @@ export function createHeard(a) {
   });
 
   // ── what people say ─────────────────────────────────────────────────────
+  const forgetOne = (list, group) => { list.splice(list.findIndex(e => e.group === group), 1); };
+  /** The audience that heard most. */
+  function longest(list) {
+    const n = new Map();
+    for (const e of list) n.set(e.group, (n.get(e.group) ?? 0) + 1);
+    return [...n].reduce((x, y) => (y[1] > x[1] ? y : x))[0];
+  }
+
   function remember(ctx, text, more) {
     const id = ctx.user.id, r = clean(text);
     if (!r.ok || !r.text || a.safety.muted(id)) return;            // nobody will read it, so nobody has heard it
-    const at = k.now(), list = (lines.get(id) ?? []).filter(e => at - e.at < KEEP_MS).slice(1 - KEEP);
-    list.push({ text: r.text, at, world: ctx.room?.world.name ?? '', ...more });
+    const at = k.now(), list = (lines.get(id) ?? []).filter(e => at - e.at < KEEP_MS), group = more.to ?? (more.channel === 'here' ? ctx.room.key : more.channel);
+    list.push({ text: r.text, at, world: ctx.room?.world.name ?? '', group, ...more });
+    if (list.filter(e => e.group === group).length > KEEP) forgetOne(list, group);
+    if (list.length > MOST) forgetOne(list, longest(list));
     lines.set(id, list);
   }
 
@@ -68,7 +79,13 @@ export function createHeard(a) {
     // What is said in a public world is public. In any other world only those who stood there have heard it.
     if (ctx.room) remember(ctx, text, { channel: 'here', ears: ctx.room.world.visibility === 'public' ? null : new Set(ctx.room.players.keys()) });
   });
-  watch('social.letter.send', (ctx, { to, text }) => { if (reaches(ctx.user.id, to)) remember(ctx, text, { channel: 'letter', to }); });
+  // The handler may still refuse a letter (to a stranger, into a full box, with coins that are not there). It counts once it lies in the box.
+  const inTheBox = once => { try { return !!k.db.get('SELECT 1 FROM social_letters WHERE once = ?', once); } catch { return false; } };
+  watch('social.letter.send', (ctx, { to, text, key }) => {
+    const once = `${ctx.user.id}:${key}`;
+    if (!reaches(ctx.user.id, to) || inTheBox(once)) return;
+    k.after(0, () => { if (inTheBox(once)) remember(ctx, text, { channel: 'letter', to }); });
+  });
 
   function audible(e, listener) {
     if (e.to) return e.to === listener;

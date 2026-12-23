@@ -1,5 +1,5 @@
-// Which world is behind which door of the Glass. The brightest public worlds of players get a door; the rest open into the house copies of
-// the starter worlds. A world keeps its door as long as it stays among the brightest, so that people find it again.
+// Which world is behind which door of the Glass. The worlds of players that "worlds" recommends come first, then the brightest other public ones;
+// a third of the doors belongs to the showcase worlds of the house, and what is left opens into house copies of the starter worlds. A world keeps its door as long as it stays among the brightest, so that people find it again.
 
 const HUB = 'overglass', SHOW = 'show:', SETTLE_MS = 1500;
 
@@ -11,8 +11,10 @@ export function createRing(k) {
 
   /** `now` is what the doors show; the answer has the same length and moves as few doors as possible. */
   function assign(now) {
-    const best = k.worlds.list({ visibility: 'public', system: false, sort: 'glow' }).filter(w => w.ownerId).slice(0, now.length).map(w => w.id);
-    const fill = shows(), wanted = new Set([...best, ...fill].slice(0, now.length)), taken = new Set();
+    const n = now.length, cards = k.tryUse('worlds')?.featured?.(n) ?? [], house = cards.filter(c => c.house).map(c => c.id);
+    const bright = k.worlds.list({ visibility: 'public', system: false, sort: 'glow' }).filter(w => w.ownerId).slice(0, n).map(w => w.id);
+    const best = [...new Set([...cards.filter(c => !c.house).map(c => c.id), ...bright])], most = Math.max(n - house.length, Math.ceil(n * 2 / 3));
+    const wanted = new Set([...new Set([...best.slice(0, most), ...house, ...shows()])].slice(0, n)), taken = new Set();
     const next = now.map(ref => { if (!wanted.has(ref) || taken.has(ref)) return ''; taken.add(ref); return ref; });
     const waiting = [...wanted].filter(ref => !taken.has(ref));
     return next.map(ref => ref || waiting.shift() || '');

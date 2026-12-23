@@ -24,7 +24,7 @@
 .social-friend-page .social-actions button:not(.square), .social-here-page .social-actions button:not(.square) { margin-right: var(--s2); }
 .social-friend-end { opacity: 0.55; }
 .social-person:hover .social-friend-end, .social-friend-end:focus-visible { opacity: 1; }
-.social-friend-end:hover { --text: #ffb3c5; color: #ffb3c5; }
+.social-friend-end:hover { --text: var(--rose-text); color: var(--rose-text); }
 
 .social-friend-foot { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--s5); margin: 0 calc(-1 * var(--s5)); padding: var(--s4) var(--s5); background: var(--ink); border-top: 1px solid var(--line); }
 .social-friend-foot label { cursor: pointer; }

@@ -12,11 +12,11 @@ export function createMenu(app, ui, panels) {
   }
 
   async function savePassword() {
-    let note = 'With a password this name is yours. You can come back to it from any browser.';
+    let wrong = '';
     for (;;) {
       const answer = await ui.dialog({
-        title: `Keep the name ${app.store.get('me').name}`, body: note,
-        fields: [{ key: 'password', label: 'Password, at least 8 characters', type: 'password', autocomplete: 'new-password', max: 200 }],
+        title: `Keep the name ${app.store.get('me').name}`, body: 'With a password this name is yours. You can come back to it from any browser.',
+        fields: [{ key: 'password', label: 'Password, at least 8 characters', type: 'password', autocomplete: 'new-password', max: 200, error: wrong }],
         actions: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Save password', primary: true }],
       });
       if (answer?.action !== 'ok') return false;
@@ -25,7 +25,7 @@ export function createMenu(app, ui, panels) {
         app.store.set('me', me);
         ui.toast(`${me.name} is yours now.`, { kind: 'good' });
         return true;
-      } catch (err) { note = err.message; }
+      } catch (err) { wrong = err.message; }
     }
   }
 
@@ -39,7 +39,7 @@ export function createMenu(app, ui, panels) {
       if (answer?.action === 'keep') { await savePassword(); return; }
       if (answer?.action !== 'out') return;
     }
-    try { await app.http.post('/api/logout'); goodbye(); } catch (err) { ui.toast(err.message, { kind: 'bad' }); }
+    try { await app.http.post('/api/logout'); app.net._stop(); goodbye(); } catch (err) { ui.toast(err.message, { kind: 'bad' }); }
   }
 
   // Leaving a world leads back to the one you came from, step by step, and to the city when there is none.

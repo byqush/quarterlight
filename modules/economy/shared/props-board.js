@@ -8,7 +8,7 @@ export const SLIPS = 12;
 
 export const PROPS = [
   {
-    id: SWAP_BOARD, title: 'Swap board', category: 'Street', tags: ['market', 'shop', 'sell', 'buy', 'trade', 'offers', 'cork', 'notice'],
+    id: SWAP_BOARD, title: 'Swap board', category: 'Furniture', tags: ['market', 'shop', 'sell', 'buy', 'trade', 'offers', 'cork', 'notice'],
     size: [4.5, 3.1, 0.9], colliders: [{ c: [0, 1.25, 0], h: [2.2, 1.25, 0.14] }],
     light: { rgb: [13, 10, 6], at: [0, 2.2, 0.8] },
     use: 'Look at the swap board', range: 2.2,

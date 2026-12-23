@@ -33,10 +33,12 @@ export function createOutfits(app, parts, room) {
       actions: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: old ? 'Replace it' : 'Keep it', primary: true }],
     });
     if (answer?.action !== 'ok' || gone) return;
+    const tried = room.tried();
     await ask(async () => {
       await room.send();                                                       // the server saves what is really worn
       ({ outfits } = await app.net.request('avatars.outfit.save', { slot, name: answer.values.name }));
       app.audio.play('avatars:mirror-cloth');
+      if (tried.length) app.ui.toast(`Kept without ${list(tried)}: only tried on, not yours yet.`);
     });
     focusOn(slot);
   }

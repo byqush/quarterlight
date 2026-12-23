@@ -1,5 +1,5 @@
 // Where the current step can be done, what to say about it, and what its button does. It looks at the world and decides; it draws nothing.
-import { AT_HOME, STEPS } from '../../shared/steps.js';
+import { AT_HOME, HOMELESS, STEPS, stepOf } from '../../shared/steps.js';
 import { actionOn } from '../lib.js';
 
 const HUB = 'overglass';
@@ -9,12 +9,14 @@ const STAIRS = 3;                 // a metre up or down counts as much as this m
 const CLOSE_BY = 30;              // for the walk: something farther away is no destination for the first steps
 const TAKEN = new Set(STEPS.map(s => s.prop).filter(Boolean));
 
-export function createGuide({ app }) {
+export function createGuide(shell) {
+  const { app } = shell;
   const spot = [0, 0, 0];          // where the mark stands; one array for ever, because the mark reads it every frame
   let target = null, targetOf = null, looked = 0, desk = null;
 
   // ── where am I ──────────────────────────────────────────────────────────
   const world = () => app.store.get('world') ?? null;
+  const inCity = () => world()?.slug === HUB;
   const atHome = () => app.store.get('role') === 'owner' && !world()?.system;
 
   const service = (step, member) => { const { act } = step, api = act ? app.tryUse(act.service) : null; return typeof api?.[member ?? act?.call] === 'function' ? api : null; };
@@ -43,13 +45,13 @@ export function createGuide({ app }) {
   }
 
   function find(step) {
-    if (AT_HOME.includes(step.id) && !atHome()) return null;
+    if ((AT_HOME.includes(step.id) && !atHome()) || (step.id === 'walk' && !inCity())) return null;
     const prop = step.prop || !step.mark ? nearest(app.props.all(), p => fits(step, p)) : null;
     if (prop && (step.id !== 'walk' || far(prop) < CLOSE_BY)) {
       const def = app.reg.props.get(prop.type);
       return { source: prop, kind: 'prop', title: def?.title ?? '', high: Math.min(6, (def?.size?.[1] ?? 1) * (prop.scale || 1)) + 0.3 };
     }
-    const marks = step.mark && world()?.slug === HUB ? world().marks?.[step.mark] : null;
+    const marks = step.mark && inCity() ? world().marks?.[step.mark] : null;
     const mark = marks?.length ? nearest(marks) : null;
     return mark && { source: mark, kind: 'mark', title: '', high: 2.4 };
   }
@@ -72,6 +74,9 @@ export function createGuide({ app }) {
     desk = want && { key: want, off: app.interact.add({ id: 'shell.first', at: [spot[0], spot[1] - 1.2, spot[2]], range: 4, label: step.act.label, run: () => act(step) }) };
   }
 
+  /** A step for the own world, and there is none: it was never made, or taken down again. */
+  const homeless = (step, home) => AT_HOME.includes(step.id) && !home && !atHome();
+
   // ── what to say ─────────────────────────────────────────────────────────
   const at = () => (target ? spot : null);
   const known = ids => ids.filter(id => id === 'walk' || app.input.glyph(id));
@@ -85,8 +90,9 @@ export function createGuide({ app }) {
   }
 
   /** The line for a step as it is right now. at stays the same function, so the mark follows without a new line. */
-  function line(step, now) {
+  function line(step, now, home) {
     look(step, now);
+    if (homeless(step, home)) return { text: HOMELESS, label: '', keys: onKey('KeyM'), at: null };
     const here = AT_HOME.includes(step.id) ? atHome() : !!target;
     return {
       text: here ? step.say.replace('{thing}', target?.title.toLowerCase() ?? '') : step.away,
@@ -97,6 +103,7 @@ export function createGuide({ app }) {
   // ── what the button does ────────────────────────────────────────────────
   /** { label, run } for the button of a step in the panel, or null when there is nothing to press. */
   function button(step, home) {
+    if (homeless(step, home)) { if (step.id !== shell.tour.step) return null; step = stepOf('world'); }        // one button for it is enough
     if (AT_HOME.includes(step.id) && !atHome()) return home ? { label: `Go to ${home.name}`, run: () => app.travel.to(home.id).catch(() => {}) } : null;      // travel says itself what went wrong
     if (!service(step)) return null;
     return { label: step.act.label, run: () => act(step) };

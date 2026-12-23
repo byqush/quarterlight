@@ -1,1 +1,9 @@
-/* Triggers and answers. */
+/* What an announcer says. */
+
+.logic-says { display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
+.logic-say { display: flex; align-items: center; gap: 0.75rem; max-width: min(40rem, 84vw); padding: 0.7rem 1.1rem 0.7rem 0.9rem; color: var(--paper); background: var(--ink); border-left: 3px solid var(--bulb); border-radius: var(--corner); box-shadow: var(--lift); animation: logic-say 0.24s ease-out; }
+.logic-say svg, .logic-say .icon { flex: none; color: var(--bulb); }
+.logic-say p { margin: 0; font: 600 var(--t-lg)/1.35 var(--font-ui); text-align: left; overflow-wrap: anywhere; }
+
+@keyframes logic-say { from { opacity: 0; transform: translateY(-0.6rem); } }
+@media (prefers-reduced-motion: reduce) { .logic-say { animation: none; } }

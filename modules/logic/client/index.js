@@ -14,8 +14,8 @@ export default {
   setup(app) {
     styles(app, ['common', 'circuits', 'wiring', 'triggers', 'movers', 'rules']);
     const placer = createPlacer(app);
-    /** What every part gets: models of gadgets, carrying things, ready-made games. later(fn) runs fn(app) once the services of all modules exist. */
-    const tools = { later: fn => later.push(fn), gadgets: createGadgets(app), placer, kits: createKits(app, placer) };
+    /** What every part gets: models of gadgets, carrying things, ready-made games, and later the view of the wires (wiring.on). later(fn) runs fn(app) once the services of all modules exist. */
+    const tools = { later: fn => later.push(fn), gadgets: createGadgets(app), placer, kits: createKits(app, placer), wiring: null };
     circuits(app, tools);
     triggers(app, tools);
     answers(app, tools);

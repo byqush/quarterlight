@@ -1,0 +1,373 @@
+// Building in company: the real server, two players with the real history and the real door to the world (client/edit.js), and a slow line between them.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { server, sleep } from '../../../tools/testkit.mjs';
+import { makeCell } from '../../../shared/cells.js';
+import { Bus } from '../../../shared/bus.js';
+import { buildBlockInfo, VoxelWorld } from '../../../shared/voxel.js';
+import { decodeEdits, encodeEdits, view } from '../../../shared/protocol.js';
+import { LIMIT, OP } from '../shared/ids.js';
+import { FRAME_MAX, decodeCursor, encodeCursor } from '../shared/cursor.js';
+import { OPS, sculpt } from '../shared/sculpt.js';
+import { boxCells } from '../shared/volume.js';
+import { createEdit } from '../client/edit.js';
+import { condense, createHistory } from '../client/company/history.js';
+import { brushCells, brushOffsets, cast, createMemory, createPath } from '../client/company/stroke.js';
+
+const RED = makeCell(3), BLUE = makeCell(2), GREEN = makeCell(1, 1, 2);
+const SIZE = [256, 96, 256];
+
+/** A line that keeps the order but not the time. */
+function slowLine(ms, fn) {
+  const queue = [];
+  let last = 0;
+  return arg => { if (!ms) { fn(arg); return; } queue.push(arg); const at = last = Math.max(last, performance.now() + Math.random() * ms); setTimeout(() => fn(queue.shift()), at - performance.now()); };
+}
+
+/** One player: what client/kernel/voxels.js and props.js do with predictions and answers, without pictures, and the history on top. */
+async function builder(s, world, name, { lag = 0 } = {}) {
+  const c = await s.client({ name });
+  await c.enter(world.slug);
+  const { info } = s.kernel.blockInfo ? { info: s.kernel.blockInfo } : { info: buildBlockInfo(s.kernel.reg) }, room = s.kernel.rooms.byWorld(world.id)[0];
+  const cells = new VoxelWorld(room.voxels.size, info), bus = new Bus(), pending = new Map(), ops = new Map(), binaries = [], rejects = [], toasts = [], props = new Map(c.room.props.map(p => [p.id, p]));
+  for (let y = 0; y < cells.chunks[1]; y++) for (let z = 0; z < cells.chunks[2]; z++) for (let x = 0; x < cells.chunks[0]; x++) { const k = room.voxels.getChunk(x, y, z); if (k) cells.setChunk(x, y, z, k.slice()); }
+  const key = (x, y, z) => `${x},${y},${z}`, me = c.room.you.netId;
+  let nextOp = Math.floor(Math.random() * 1e9);
+  const out = slowLine(lag, f => c.sendBinary(f));
+  const tell = (list, by, mine, opId) => { if (list.length) bus.emit('edit', { cells: list, by, mine, opId }); };
+
+  const incoming = slowLine(lag, bytes => {
+    if (bytes[0] === 2) {
+      const { by, opId, cells: list } = decodeEdits(bytes), op = by === me ? ops.get(opId) : undefined, fresh = [];
+      for (let i = 0; i < list.length; i += 4) {
+        const k = key(list[i], list[i + 1], list[i + 2]), p = pending.get(k);
+        if (p && !(op && p.op === opId)) { p.truth = list[i + 3]; continue; }
+        if (p) pending.delete(k);
+        if (cells.set(list[i], list[i + 1], list[i + 2], list[i + 3]) !== list[i + 3]) fresh.push(...list.subarray(i, i + 4));
+      }
+      ops.delete(opId);
+      tell(fresh, by, false, opId);
+    }
+    for (const [op, fn] of binaries) if (op === bytes[0]) fn(view(bytes));
+  });
+  const old = c._binary.bind(c), oldJson = c._json.bind(c);
+  c._binary = bytes => { old(bytes); if (bytes[0] === 2 || bytes[0] >= 32) incoming(Buffer.from(bytes)); };
+  c._json = m => {
+    oldJson(m);
+    if (m.t === 'prop.add') { props.set(m.d.prop.id, m.d.prop); } else if (m.t === 'prop.remove') m.d.ids.forEach(id => props.delete(id));
+    else if (m.t === 'prop.update') { const p = props.get(m.d.id), { data, ...rest } = m.d.patch; Object.assign(p, rest); if (data) p.data = { ...p.data, ...data }; }
+    else if (m.t === 'edit.reject') {
+      for (const [k, p] of pending) if (p.op === m.d.op) { pending.delete(k); cells.set(...k.split(',').map(Number), p.truth); }
+      ops.delete(m.d.op);
+      rejects.push(m.d);
+      app.rejected?.(m.d);
+    }
+  };
+
+  const app = {
+    bus, store: { get: k => ({ me: { id: c.me.id, role: c.me.role }, role: c.room.role })[k] }, log: { error: (...a) => { throw new Error(a.join(' ')); } },
+    ui: { toast: (text, o) => toasts.push(text) }, player: { can: () => true, x: 100, y: 45, z: 90, crouching: false },
+    players: {
+      all: () => [{ me: true, name }], get: () => ({ netId: me }),
+      byNet: id => { const p = room.list.find(q => q.netId === id); return p ? { name: p.name, me: id === me } : null; },
+    },
+    net: { binary: (op, fn) => binaries.push([op, fn]), on: (t, fn) => { if (t === 'edit.reject') app.rejected = fn; } },
+    voxels: {
+      world: cells, info, get: (x, y, z) => cells.get(x, y, z),
+      edit(list) {
+        const op = nextOp = (nextOp + 1) >>> 0;
+        for (let i = 0; i < list.length; i += 4) { const k = key(list[i], list[i + 1], list[i + 2]), p = pending.get(k); pending.set(k, { op, truth: p ? p.truth : cells.get(list[i], list[i + 1], list[i + 2]) }); cells.set(list[i], list[i + 1], list[i + 2], list[i + 3]); }
+        ops.set(op, true);
+        out(encodeEdits(op, 0, list));
+        tell(list, me, true, op);
+        return op;
+      },
+    },
+    props: {
+      get: id => props.get(id) ?? null,
+      async place(p) { const { prop } = await c.request('prop.place', p); return props.get(prop.id) ?? prop; },
+      async update(id, patch) { const { prop } = await c.request('prop.update', { id, patch }); return props.get(id) ?? prop; },
+      remove: ids => c.request('prop.remove', { ids }),
+    },
+  };
+  const core = { symmetry: null, why: () => 'no', frames: { set() {} } }, silent = { undo() {}, redo() {}, none() {} };
+  core.editor = createEdit(app, core); core.edit = core.editor.edit; core.things = core.editor.things;
+  core.history = createHistory(app, core, silent).history;
+  return {
+    c, app, core, cells, props, toasts, rejects, pending,
+    history: core.history,
+    async undoAll() { while (core.history.undos) { core.history.undo(); await core.history.quiet(); } },
+    async settled() { await core.history.quiet(); for (let i = 0; i < 400 && (pending.size || ops.size); i++) await sleep(5); await sleep(lag * 2 + 30); },
+  };
+}
+
+async function studio(fn, opts = {}) {
+  const s = await server({ only: ['core', 'build'] });
+  try { return await fn(s, await s.kernel.worlds.create({ name: 'Company', template: 'core:void', ownerId: null, visibility: 'public', rules: { build: 'everyone', fly: true }, ...opts })); } finally { await s.stop(); }
+}
+const WALL = { min: [100, 30, 100], max: [109, 37, 100] };
+const each = fn => { for (let y = WALL.min[1]; y <= WALL.max[1]; y++) for (let x = WALL.min[0]; x <= WALL.max[0]; x++) fn(x, y, 100); };
+const wallOf = v => { const out = []; each((x, y, z) => out.push(v.get(x, y, z))); return out; };
+
+test('two people build on one wall and take everything back: nobody loses a block of the other', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann', { lag: 14 }), bob = await builder(s, world, 'Bob', { lag: 14 }), room = s.kernel.rooms.byWorld(world.id)[0];
+    ann.core.edit(boxCells(WALL, RED));
+    await ann.settled(); await bob.settled();
+    ann.history.clear();
+    const start = wallOf(room.voxels), last = new Map();                       // what Bob left in a cell, in the order of the server
+    s.kernel.bus.on('edit', ({ userId, cells }) => { if (userId === bob.c.me.id) for (let i = 0; i < cells.length; i += 4) last.set(`${cells[i]},${cells[i + 1]}`, cells[i + 3]); });
+
+    const kinds = [0, RED, BLUE, GREEN];
+    const hands = async who => {
+      for (let n = 0; n < 40; n++) {
+        const x = 100 + Math.floor(Math.random() * 8), y = 30 + Math.floor(Math.random() * 6), cell = kinds[Math.floor(Math.random() * 4)];
+        const entry = who.core.editor.entry('Stroke');
+        for (let k = 0; k < 1 + n % 3; k++) who.core.edit(boxCells({ min: [x + k, y, 100], max: [x + k, y + n % 2, 100] }, k === 2 ? RED : cell), { into: entry });
+        if (entry.cells.length) who.history.push(entry);
+        await sleep(Math.random() * 12);
+      }
+    };
+    await Promise.all([hands(ann), hands(bob)]);
+    await ann.settled(); await bob.settled();
+    assert.deepEqual(wallOf(ann.cells), wallOf(room.voxels), 'both see the same before anything is taken back');
+
+    await ann.undoAll(); await ann.settled(); await bob.settled();
+    let i = 0;
+    each((x, y) => { const now = room.voxels.get(x, y, 100), want = last.get(`${x},${y}`) ?? start[i]; assert.equal(now, want, `cell ${x},${y} is what Bob left there, or what was there first`); i++; });
+    assert.deepEqual(wallOf(ann.cells), wallOf(room.voxels)); assert.deepEqual(wallOf(bob.cells), wallOf(room.voxels));
+    assert.ok(ann.toasts.some(t => /stays? as (it is|they are): Bob worked there after you/.test(t)), `Bob is named: ${ann.toasts}`);
+
+    await bob.undoAll(); await ann.settled(); await bob.settled();
+    assert.deepEqual(wallOf(ann.cells), wallOf(room.voxels)); assert.deepEqual(wallOf(bob.cells), wallOf(room.voxels));
+
+    // And once more with both of them taking back at the same moment.
+    await Promise.all([hands(ann), hands(bob)]);
+    await Promise.all([ann.undoAll(), bob.undoAll()]);
+    await ann.settled(); await bob.settled(); await ann.settled();
+    assert.deepEqual(wallOf(ann.cells), wallOf(room.voxels), 'Ann sees the truth'); assert.deepEqual(wallOf(bob.cells), wallOf(room.voxels), 'Bob sees the truth');
+    assert.equal(ann.rejects.length + bob.rejects.length, 0);
+  });
+});
+
+test('a block that a friend puts down in the very moment of an undo survives it', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann', { lag: 30 }), bob = await builder(s, world, 'Bob'), room = s.kernel.rooms.byWorld(world.id)[0];
+    for (let n = 0; n < 12; n++) {
+      const x = 100 + n;
+      ann.core.edit([x, 30, 100, RED]);
+      await ann.settled();
+      bob.core.edit([x, 30, 100, BLUE]);                                       // Ann cannot have seen it yet
+      ann.history.undo();
+      await ann.settled(); await bob.settled(); await ann.settled();
+      assert.equal(room.voxels.get(x, 30, 100), BLUE, `round ${n}`);
+      assert.equal(ann.cells.get(x, 30, 100), BLUE); assert.equal(bob.cells.get(x, 30, 100), BLUE);
+    }
+  });
+});
+
+test('things come back under new names, three steps back and three forward', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann'), room = s.kernel.rooms.byWorld(world.id)[0], { things } = ann.core, base = room.props.all().length;
+    const state = () => room.props.all().slice(base).map(({ type, x, y, z, yaw, scale, data }) => ({ type, x, y, z, yaw, scale, data }));
+    const p = await things.place({ type: 'core:lamp-street', x: 100.5, y: 30, z: 100.5, yaw: 0.5, scale: 1 });
+    await things.update(p.id, { x: 104.5, yaw: 2 });
+    const moved = state();
+    await things.remove([p.id]);
+    const steps = [];
+    for (const go of ['undo', 'undo', 'undo', 'redo', 'redo', 'redo', 'undo']) { ann.history[go](); await ann.history.quiet(); await sleep(20); steps.push(state()); }
+    assert.deepEqual(steps[0], moved, 'the removed lamp stands where it had been moved to');
+    assert.equal(steps[1][0].x, 100.5); assert.equal(steps[1][0].yaw, 0.5);
+    assert.deepEqual(steps[2], []);
+    assert.deepEqual(steps[3], steps[1]); assert.deepEqual(steps[4], moved); assert.deepEqual(steps[5], []); assert.deepEqual(steps[6], moved);
+    assert.notEqual(room.props.all().at(-1).id, p.id);
+    assert.deepEqual(ann.toasts, []);
+  });
+});
+
+test('a thing that somebody else has moved stays where it is', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann'), bob = await builder(s, world, 'Bob'), room = s.kernel.rooms.byWorld(world.id)[0], base = room.props.all().length;
+    const p = await ann.core.things.place({ type: 'core:lamp-street', x: 100.5, y: 30, z: 100.5, yaw: 0, scale: 1 });
+    await sleep(30);
+    await bob.core.things.update(p.id, { x: 110.5 });
+    await sleep(30);
+    ann.history.undo(); await ann.history.quiet();
+    assert.equal(room.props.all().length, base + 1);
+    assert.match(ann.toasts.at(-1), /1 thing stays/);
+  });
+});
+
+test('200,000 blocks go back and forth without a refused message', async () => {
+  await studio(async (s, world) => {
+    s.kernel.rooms.byWorld(world.id);
+    const ann = await builder(s, world, 'Ann'), room = s.kernel.rooms.byWorld(world.id)[0];
+    s.kernel.worlds.setRole(world.id, ann.c.me.id, 'editor');
+    ann.c.room.role = 'editor';
+    const box = { min: [40, 20, 15], max: [89, 59, 114] };                    // 50 x 40 x 100
+    const entry = ann.core.edit(boxCells(box, RED), { label: 'Placing' });
+    await entry.done;
+    await ann.settled();
+    assert.deepEqual(ann.rejects, []);
+    assert.equal(room.voxels.get(80, 40, 100), RED);
+    ann.history.undo(); await ann.history.quiet(); await ann.settled();
+    assert.equal(room.voxels.get(40, 20, 15), 0); assert.equal(room.voxels.get(89, 59, 114), 0); assert.equal(room.voxels.get(80, 40, 100), 0);
+    ann.history.redo(); await ann.history.quiet(); await ann.settled();
+    let n = 0;
+    for (let x = 40; x < 90; x++) for (let y = 20; y < 60; y++) for (let z = 15; z < 115; z++) if (room.voxels.get(x, y, z) === RED) n++;
+    assert.equal(n, 200000);
+    assert.deepEqual(ann.rejects, []);
+  });
+});
+
+test('refused edits leave the history', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann');
+    ann.core.edit([100, 30, 100, RED]);
+    await ann.settled();
+    let no = true;
+    s.kernel.worlds.guard(({ action }) => !(action === 'build' && no));
+    ann.core.edit([101, 30, 100, RED]);
+    await ann.settled();
+    assert.equal(ann.rejects.length, 1); assert.equal(ann.history.undos, 1); assert.equal(ann.cells.get(101, 30, 100), 0);
+    no = false;
+    ann.history.undo(); await ann.settled();
+    assert.equal(ann.cells.get(100, 30, 100), 0); assert.equal(ann.history.redos, 1);
+  });
+});
+
+test('several writes on one cell become one row; a friend in between counts as what was there before', () => {
+  const sum = condense([1, 2, 3, 0, RED, 1, 2, 3, RED, BLUE, 4, 5, 6, GREEN, GREEN, 40, 5, 6, 0, RED, 40, 5, 6, GREEN, BLUE]);
+  assert.equal(sum.n, 2);
+  assert.deepEqual([...sum.at], [...[1, 2, 3, 40, 5, 6], ...new Array(9).fill(0)]);
+  assert.deepEqual([sum.from[0], sum.to[0], sum.from[1], sum.to[1]], [0, BLUE, GREEN, BLUE]);
+});
+
+// ── cursors ─────────────────────────────────────────────────────────────────
+const CURSOR = { tool: 'blocks', cell: [10, 20, 30], normal: [0, 0, -1], work: { min: [1, 2, 3], max: [4, 5, 6] }, selection: null };
+const frameOf = c => { const out = new Uint8Array(FRAME_MAX); return out.slice(0, encodeCursor(c, out)); };
+
+test('a cursor survives the way through its frame, and nothing broken does', () => {
+  const good = frameOf(CURSOR), back = decodeCursor(good, SIZE);
+  assert.deepEqual(back, { netId: 0, tool: 'blocks', cell: [10, 20, 30], normal: [0, 0, -1], box: CURSOR.work, working: true });
+  assert.deepEqual(decodeCursor(frameOf({}), SIZE), { netId: 0, tool: '', cell: null, normal: null, box: null, working: false });
+  const bad = (what, change) => { const b = Uint8Array.from(good); change(b); assert.equal(decodeCursor(b, SIZE), null, what); };
+  bad('unknown bits', b => { b[1] = 0xff; }); bad('a face that does not exist', b => { b[4] = 6; }); bad('a wrong length of the name', b => { b[5] = 3; });
+  bad('a cell outside of the world', b => { b[7] = 9; }); bad('a box turned inside out', b => { b[12] = 200; }); bad('a name with a bracket', b => { b[24] = 60; });
+  bad('a cell without its bit', b => { b[1] = 2; });
+  for (const n of [0, 1, 23, good.length - 1]) assert.equal(decodeCursor(good.slice(0, n), SIZE), null, `only ${n} bytes`);
+  assert.equal(decodeCursor(new Uint8Array(100000).fill(32), SIZE), null);
+});
+
+test('the server passes on good cursors under the right name and drops all others', async () => {
+  await studio(async (s, world) => {
+    const [ann, bob] = [await s.client({ name: 'Ann' }), await s.client({ name: 'Bob' })];
+    await ann.enter(world.slug); await bob.enter(world.slug);
+    const forged = frameOf(CURSOR);
+    forged[2] = bob.room.you.netId;                                            // Ann says that she is Bob
+    ann.sendBinary(forged);
+    const got = decodeCursor(await bob.next(OP.CURSOR), SIZE);
+    assert.equal(got.netId, ann.room.you.netId); assert.deepEqual(got.cell, CURSOR.cell);
+    bob.clear();
+    for (const b of [forged.slice(0, 9), new Uint8Array([32]), new Uint8Array(5000).fill(32), Uint8Array.from(forged, (v, i) => (i === 7 ? 200 : v))]) ann.sendBinary(b);
+    await sleep(120);
+    assert.equal(bob.got(OP.CURSOR).length, 0);
+    s.kernel.rooms.byWorld(world.id)[0].setRules({ build: 'owner' });          // whoever may not build has nothing to point at
+    ann.sendBinary(forged);
+    await sleep(80);
+    assert.equal(bob.got(OP.CURSOR).length, 0); assert.ok(ann.open);
+  });
+});
+
+// ── brush ───────────────────────────────────────────────────────────────────
+const INFO = await (async () => { const { Registries } = await import('../../../shared/registry.js'), reg = new Registries(); (await import('../../../shared/blocks.js')).default(reg); return buildBlockInfo(reg); })();
+const flat = (size = [128, 64, 128], top = 10) => { const w = new VoxelWorld(size, INFO); for (let y = 0; y < top; y++) for (let z = 0; z < size[2]; z++) for (let x = 0; x < size[0]; x++) w.set(x, y, z, y === top - 1 ? 3 : y > top - 4 ? 2 : 1); return w; };
+const put = (w, cells) => { for (let i = 0; i < cells.length; i += 4) w.set(cells[i], cells[i + 1], cells[i + 2], cells[i + 3]); };
+
+test('a stroke swept across the floor in a few pictures leaves no gap, and holding still builds no tower', () => {
+  for (const radius of [0, 1, 3]) {
+    const w = flat(), memory = createMemory(w), offsets = brushOffsets('ball', radius);
+    const path = createPath({
+      spacing: Math.max(1, radius / 2), find: (o, d) => { const hit = cast(memory, INFO.solid, o, d, 60); return hit && hit.cell.map((v, i) => v + hit.normal[i]); },
+      dab(c) { const cells = []; for (let i = 0; i < offsets.length; i += 3) cells.push(c[0] + offsets[i], c[1] + offsets[i + 1], c[2] + offsets[i + 2], RED); const list = brushCells(cells, 'add', { world: w, info: INFO }); memory.note(list); put(w, list); },
+    });
+    const o = [64, 11.6, 90], look = a => { const d = [Math.sin(a) * 0.96, -0.28, -Math.cos(a) * 0.96], l = Math.hypot(...d); return d.map(v => v / l); };
+    for (let i = 0; i < 60; i++) path.move(o, look(-1));
+    let high = 0;
+    for (let y = 10; y < 64; y++) for (let z = 60; z < 100; z++) for (let x = 30; x < 100; x++) if (w.get(x, y, z)) high = Math.max(high, y);
+    assert.ok(high <= 10 + radius, `radius ${radius}: held still it stays ${high - 9} high`);
+    for (let i = 1; i <= 4; i++) path.move(o, look(-1 + i * 0.5));            // 115 degrees in four pictures
+    for (let a = -1; a <= 1; a += 0.01) { const hit = cast(memory, INFO.solid, o, look(a), 60), near = [0, 1, -1].some(i => [0, 1, -1].some(k => w.get(hit.cell[0] + i, 10, hit.cell[2] + k))); assert.ok(near, `radius ${radius}: a gap at ${a.toFixed(2)}`); }
+  }
+});
+
+test('add keeps what stands, paint colours only what shows, replace takes one kind and both keep shapes', () => {
+  const w = flat(), at = (x, y, z) => w.get(x, y, z);
+  w.set(20, 10, 20, GREEN);
+  const box = boxCells({ min: [18, 6, 18], max: [22, 12, 22] }, BLUE);
+  const added = brushCells(box, 'add', { world: w, info: INFO });
+  assert.equal(added.length / 4, 25 * 3 - 1);
+  const painted = brushCells(box, 'paint', { world: w, info: INFO });
+  assert.ok(painted.length / 4 >= 25 && painted.length / 4 <= 27, `${painted.length / 4} painted`);
+  put(w, painted);
+  assert.equal(at(20, 10, 20), makeCell(2, 1, 2)); assert.equal(at(20, 9, 19), 2); assert.equal(at(20, 6, 20), 1);
+  const swapped = brushCells(box, 'replace', { world: w, info: INFO, from: 1 });
+  assert.equal(swapped.length / 4, 25);
+  assert.equal(brushCells(box, 'add', { world: w, info: INFO, blocked: () => true }).length, 0);
+  assert.equal(brushOffsets('disc', 3, 0).length / 3, brushOffsets('disc', 3, 1).length / 3);
+  assert.ok(brushOffsets('disc', 3, 0).every((v, i) => i % 3 !== 0 || v === 0));
+  assert.ok(brushOffsets('ball', LIMIT.brush).length / 3 <= LIMIT.slice * 2, 'one dab of the largest ball is two messages at most');
+});
+
+// ── earth ───────────────────────────────────────────────────────────────────
+/** Heights of an area; fails when anything floats or a single cell sticks out by two or more. */
+function survey(w, x0, z0, x1, z1) {
+  const h = (x, z) => w.top(x, z);
+  let high = -Infinity, low = Infinity, steep = 0;
+  for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+    const t = h(x, z), around = [h(x + 1, z), h(x - 1, z), h(x, z + 1), h(x, z - 1)];
+    high = Math.max(high, t); low = Math.min(low, t); steep = Math.max(steep, ...around.map(v => Math.abs(v - t)));
+    for (let y = 0; y < t; y++) if (!w.solid(x, y, z)) assert.fail(`a hole under ${x}, ${y}, ${z}`);
+    assert.ok(t - Math.max(...around) < 1 && Math.min(...around) - t < 1, `a needle at ${x}, ${z}`);
+  }
+  return { high, low, steep };
+}
+
+test('a hill raised for a long time is wide and walkable, and lowering takes it away again', () => {
+  for (const radius of [2, 4, 9]) {
+    const w = flat([160, 64, 160]), field = new Map();
+    for (let i = 0; i < 60; i++) put(w, sculpt('raise', w, [80, 10, 80], radius, { strength: 0.3, field }));
+    const hill = survey(w, 40, 40, 120, 120);
+    assert.ok(hill.high >= 13, `radius ${radius}: ${hill.high}`); assert.ok(hill.steep <= 2, `radius ${radius}: steps of ${hill.steep}`);
+    assert.equal(w.get(80, w.top(80, 80) - 1, 80), 3, 'grass on top'); assert.equal(w.get(80, w.top(80, 80) - 2, 80), 2, 'and earth below');
+    const dig = new Map();
+    for (let i = 0; i < 40; i++) put(w, sculpt('lower', w, [80, w.top(80, 80), 80], radius, { strength: 0.3, field: dig }));
+    survey(w, 40, 40, 120, 120);
+  }
+});
+
+test('smoothing rounds a rough field, flattening makes it level, and what is built stays', () => {
+  const w = flat();
+  let seed = 7;
+  for (let z = 40; z < 80; z++) for (let x = 40; x < 80; x++) { seed = (seed * 16807) % 2147483647; for (let y = 10; y < 10 + seed % 5; y++) w.set(x, y, z, 3); }
+  const rough = () => { let n = 0; for (let z = 50; z < 70; z++) for (let x = 50; x < 70; x++) n += Math.abs(w.top(x, z) - w.top(x + 1, z)); return n; }, before = rough(), field = new Map();
+  for (let i = 0; i < 12; i++) put(w, sculpt('smooth', w, [60, 12, 60], 10, { strength: 0.5, field }));
+  assert.ok(rough() < before * 0.3, `${before} -> ${rough()}`);
+  for (let y = 9; y < 20; y++) w.set(60, y, 60, makeCell(40));                 // a trunk
+  const level = new Map();
+  for (let i = 0; i < 20; i++) put(w, sculpt('flatten', w, [56, 12, 56], 9, { strength: 0.4, level: 12, field: level }));
+  for (let z = 52; z <= 58; z++) for (let x = 52; x <= 58; x++) assert.equal(w.top(x, z), 12);
+  assert.equal(w.top(60, 60), 20);
+  for (let y = 9; y < 20; y++) assert.equal(w.get(60, y, 60), makeCell(40));
+  for (const op of OPS) assert.doesNotThrow(() => put(w, sculpt(op, w, [0, 10, 0], 6, {})), `${op} in the corner of the world`);
+});
+
+test('a hole beside a pond fills with water, and flowers go down with their ground', () => {
+  const w = flat(), water = INFO.defs.findIndex(d => d && INFO.liquid[d.num]), cell = makeCell(water);
+  for (let y = 7; y < 10; y++) for (let z = 50; z < 60; z++) for (let x = 50; x < 60; x++) w.set(x, y, z, cell);
+  const field = new Map();
+  for (let i = 0; i < 12; i++) put(w, sculpt('lower', w, [62, 10, 55], 3, { strength: 0.4, field }));
+  let wet = 0;
+  for (let y = 7; y < 10; y++) for (let x = 60; x < 65; x++) { const c = w.get(x, y, 55); if (c === cell) wet++; else if (c === 0) assert.ok(w.get(x - 1, y, 55) !== cell, `water stands like a wall at ${x}, ${y}`); }
+  assert.ok(wet > 0);
+});

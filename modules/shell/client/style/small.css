@@ -31,6 +31,11 @@ button.shell-dock-key[aria-pressed=true] > .icon { color: inherit; }
   #ui[data-device=touch] :is(.at-bottom-left, .at-bottom-right) { padding-bottom: 0; }
   #ui[data-device=touch] .at-bottom-left { margin-right: var(--dock); }
   [data-hud='shell.wide'] { align-self: flex-start; margin-right: var(--dock); }
+  /* while building, the bar of Build Tools lies along the lower edge and lifts dock, chat and round buttons itself (its place.css).
+     What is left above it is too low for a strip, so the dock doubles its width */
+  #ui[data-device=touch][data-mode=build] { --dock: 7.6rem; }
+  [data-mode=build] .shell-dock { grid-template-columns: 1fr 1fr; }
+  [data-mode=build] button.shell-dock-key:last-child:nth-child(odd) { grid-column: span 2; width: 100%; }
 }
 @media (max-width: 760px) and (orientation: portrait) and (max-height: 640px) {
   .shell-dock { grid-template-columns: 1fr 1fr; }
@@ -43,7 +48,8 @@ button.shell-dock-key[aria-pressed=true] > .icon { color: inherit; }
   .shell-dock { grid-template-columns: 1fr 1fr; }
   button.shell-dock-key:last-child:nth-child(odd) { grid-column: span 2; width: 100%; }
   #ui[data-device=touch] { --dock: 8.3rem; }
-  #ui[data-device=touch] .at-top-right { margin-right: var(--dock); }
+  #ui[data-device=touch] .at-top-right { margin-left: -6rem; margin-right: var(--dock); }      /* a wide middle must not push the coins under the dock */
+  #ui[data-device=touch] [data-hud='ui.coins'] { max-width: none; }                            /* a fortune grows to the left */
   #ui[data-device=touch] .at-right { padding-top: 7rem; }                    /* below the dock, above the jump button */
   #ui[data-device=touch] :is(.at-right, .at-bottom-right) { margin-right: 0; }
   #ui[data-device=touch]:not(:has(.has-centre)) .toast-lane { right: calc(max(var(--s5), var(--safe-r)) + var(--dock) + var(--inset-right)); width: 19rem; }

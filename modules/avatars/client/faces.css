@@ -1,8 +1,5 @@
 /* Styles of client/faces: the names above people. Class names start with avatars-faces. */
 
-/* While our names are drawn, the kernel's layer (players.js, known only by its inline style) is not. The class is taken away when ours stop. */
-#ui.avatars-faces-on > .layer.is-hud[style*="contain: strict"] { display: none !important; }
-
 .layer.is-hud.avatars-faces-plates { display: block; z-index: 0; padding: 0; overflow: hidden; contain: strict; text-shadow: none; }
 #ui[data-mode=title] .avatars-faces-plates, #ui[data-mode=travel] .avatars-faces-plates, #ui[data-mode=photo] .avatars-faces-plates { visibility: hidden; }
 

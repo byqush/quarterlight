@@ -42,8 +42,8 @@ export function createCore(app) {
     why() {
       const world = store.get('world');
       if (!world) return 'There is no ground under you yet.';
+      if (world.system) return 'This place belongs to everybody, so nobody can change it.';
       if (world.rules?.build === 'none') return 'Building is switched off in this world.';
-      if (world.system) return 'This place belongs to everybody, so nobody can change it. Build in a world of your own.';
       return 'Only its wrights can build in this world. Ask the owner to let you in.';
     },
     start() {

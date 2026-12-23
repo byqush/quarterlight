@@ -1,22 +1,41 @@
 // Pages for the handbook. A body is plain text: an empty line starts a new paragraph, "- " a line of a list,
-// and [[action.id]] becomes the key of that action on the device in use.
+// and [[action.id]] becomes the key of that action on the device in use ([[walk]] all four, or the stick). On a touch screen the name of
+// the action stands there, so a sentence must read well with "Jump" in place of a key.
 
 export default function (reg) {
   reg.kind('help').addAll([
     {
       id: 'shell:start', title: 'Getting around', group: 'Start here',
-      body: 'Walk with the four walking keys and look around with the mouse. [[jump]] jumps; keep it held in the air and you glide. [[sprint]] runs.\n\n'
-        + 'Look at something close by. If it can be used, a sign names the key, usually [[interact.use]].\n\n'
-        + 'The strip at the top is a compass. It shows doors, friends, and where you are headed.',
+      body: 'You walk with [[walk]]. Your view follows the mouse, the right stick, or your right thumb.\n\n'
+        + 'Press [[jump]] to jump. Keep it held while you fall and you glide. A fall does no harm.\n\n'
+        + 'Look at something close by. If it can be used, a sign names the way, usually [[interact.use]].\n\n'
+        + 'Lost? The menu has a button called Go home. It always works, and it is always free.',
+    },
+    {
+      id: 'shell:first', title: 'Your first steps', group: 'Start here',
+      body: 'A line at the top tells you what you could do next, and a lamp in the world stands where it can be done. That is the guide.\n\n'
+        + '- What you do counts in any order, and only when you really do it.\n- Every step lights a bulb. When all of them are lit, there are 25 coins for you.\n'
+        + '- You can send the guide away: open the menu and choose First steps. The same page calls it back.\n\n'
+        + 'Steps you take without the guide still count.',
     },
     {
       id: 'shell:screen', title: 'What is on the screen', group: 'Start here',
-      body: '- Top left: the world you are in, and the people you travel with.\n- Top: the compass and what to do next.\n- Top right: your coins.\n- Bottom: the thing you can use right now.\n\n'
-        + 'Hold [[shell.people]] to see everybody who is here. [[ui.hide]] hides the whole interface, and shows it again.',
+      body: '- Top left: the world you are in and who made it. Below it the people of your party.\n- Top: the compass, and under it what to do next.\n- Top right: your coins.\n- Bottom: the thing you can use right now.\n\n'
+        + '[[shell.people]] shows everybody who is here. On a keyboard, hold it.\n\nYou can also have the world without all of this: [[ui.hide]].',
+    },
+    {
+      id: 'shell:compass', title: 'Signs and what they mean', group: 'Start here',
+      body: 'The compass shows what lies in front of you. The same shapes hang in the world, and at the edge of the screen when the way leads out of the picture.\n\n'
+        + '- A diamond is where you are headed.\n- A door is a lit door into somebody\'s world.\n- A full disc is a friend, a ring is somebody of your party.\n- A cross is danger.\n- A square is any other place worth finding.\n\n'
+        + 'A number on a shape means that several stand in the same direction. Turn until a shape is in the middle, and its name and distance appear below.\n\n'
+        + 'You would rather find your own way? The compass can be switched off in the settings, under Interface.',
     },
     {
       id: 'shell:comfort', title: 'Make it comfortable', group: 'Start here',
-      body: 'Open the menu and choose Settings. You can change the size of the text, the colours, the captions for sounds, how much the picture moves, and every single key.',
+      body: 'Open the menu and choose Settings. Changes apply at once, and every one can be taken back.\n\n'
+        + '- Interface: the size of the text, stronger contrast, the compass, the hints.\n- Comfort: captions for speech and sounds, colours for eyes that mix some of them up, less movement, no flashing light.\n'
+        + '- Keys: every key and every button of a gamepad can be another one.\n\n'
+        + 'With a gamepad you can write too: press A on a line of text.',
     },
   ]);
 }

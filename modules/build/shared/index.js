@@ -11,5 +11,5 @@ export default function (reg) {
   reg.blocks.addAll(BLOCKS);
   reg.props.addAll(RAISING_PROPS);
   reg.kind('blueprints').addAll(STARTERS);
-  reg.kind('help').add(HELP);
+  reg.kind('help').addAll(HELP);
 }

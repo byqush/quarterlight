@@ -19,8 +19,14 @@ All coins go through `k.wallet`, all things through `k.inventory`. Design, files
 **Service `economy`, browser:** `bag()`, `shop(id)`, `trade(userId)`, `itemIcon(itemId) -> url`, `picture(itemId, size) -> <img>` that fills in by itself, `tile({ item, qty, meta, price, onclick })`,
 `look(itemId, (kit, def, meta) => Object3D)` registers the model of your item (half a metre, standing on y = 0, front to +Z), `model(itemId)` builds it, `usable(itemId, use => off)` draws an effect.
 
+**Sounds in the browser:** `client/synth.js`, `soundsOf(audio)` is the one place where sounds are made. `client/models/press.js` melts a stall into few draw calls.
+
+**Limits it keeps:** 300 coins a day from one source and 1,000 from all, dealing with others from 50 earned coins on, a password before handing anything over, 12 offers on the board and 8 on a counter, 12 counters in a world.
+
 **Events:** emits `economy:sale { itemId, qty, price, from, to }`. Listens to `room:join`, `build:first`, `worlds:ignite`, `worlds:like`, `social:friend` and pays for them itself: nobody else needs to.
 
-**Keys:** I bag, Q uses what is in the pocket (item slot `pocket`; it goes before the thing in the hand).
+**Keys:** I bag, Q uses what is in the pocket (item slot `pocket`; it goes before the thing in the hand), J follows a bell, Y and N answer a question to trade when the social module is off.
 
-**Test:** `node --test "modules/economy/test/*.test.js"`, `node tools/check.mjs economy`.
+**Handbook:** five pages in the group "Things and coins", `shared/help.js`.
+
+**Test:** `node tools/test.mjs economy`, `node tools/check.mjs economy`.

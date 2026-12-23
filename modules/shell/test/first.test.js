@@ -19,6 +19,8 @@ function pretend(kernel, { modules = ['avatars', 'worlds', 'build'], services = 
 const tour = (c, has) => c.request(MSG.first, has ? { has } : {});
 const news = (c, step) => c.next(MSG.first, t => t.done.includes(step));
 const createWorld = (s, c, more = {}) => s.kernel.worlds.create({ name: `World of ${c.me.name}`, template: 'core:void', ownerId: c.me.id, ...more });
+/** Goes into a world of somebody else. */
+const visit = async (s, c) => c.enter((await s.kernel.worlds.create({ name: 'Elsewhere', template: 'core:void', ownerId: null, visibility: 'public' })).id);
 const coins = (s, c) => s.kernel.wallet.balance(c.me.id);
 
 async function onServer(fn, opts = {}) {
@@ -38,7 +40,7 @@ test('the steps are sound data', () => {
   assert.deepEqual(ALL, ['walk', 'use', 'look', 'door', 'world', 'block', 'coin']);
   for (const s of STEPS) for (const key of ['title', 'say', 'away', 'done']) assert.ok(s[key]?.length > 3 && s[key].length < 80, `${s.id}.${key}`);
   assert.deepEqual(offered(() => false).map(s => s.id), PLAIN);
-  assert.deepEqual(offered((name, side) => side === 'client').map(s => s.id), ['walk', 'use', 'look', 'door', 'block']);
+  assert.deepEqual(offered((name, side) => side === 'client').map(s => s.id), ['walk', 'use', 'look', 'door']);       // nobody can place a block in a world that cannot be made
   assert.equal(firstOpen(STEPS, ['walk', 'look'])?.id, 'use');
   assert.equal(firstOpen(STEPS, ALL), null);
 });
@@ -161,11 +163,13 @@ test('a browser that hides its services ends early, but the prize waits for the 
   await telescope(s, ann);
   const mine = await createWorld(s, ann);
   await ann.enter(mine.id);
+  assert.ok(!(await tour(ann, [])).done.includes('door'), 'to come home is no visit');
+  await visit(s, ann);
   const early = await news(ann, 'door');
   assert.deepEqual([early.state, early.paid], ['finished', false]);
   assert.equal(coins(s, ann), 1);
   await ann.request('me.update', { avatar: { kind: 'person' } });
-  s.kernel.bus.emit('edit', { room: s.kernel.rooms.ofUser(ann.me.id), userId: ann.me.id, cells: Uint16Array.of(1, 1, 1, 1), count: 1 });
+  s.kernel.bus.emit('edit', { room: { world: mine }, userId: ann.me.id, cells: Uint16Array.of(1, 1, 1, 1), count: 1 });
   s.kernel.bus.emit('worlds:ignite', { world: mine, userId: ann.me.id });
   assert.equal((await news(ann, 'coin')).paid, true);
   assert.equal(coins(s, ann), 1 + PRIZE);
@@ -198,6 +202,7 @@ test('the economy pays when it is there, and nothing is paid twice after a resta
       await ann.enter(mine.id);
       s.kernel.bus.emit('edit', { room: s.kernel.rooms.ofUser(ann.me.id), userId: ann.me.id, cells: Uint16Array.of(1, 1, 1, 1), count: 1 });
       s.kernel.bus.emit('worlds:ignite', { world: mine, userId: ann.me.id });
+      await visit(s, ann);
       assert.equal((await ann.request(MSG.did, { step: 'walk' })).state, 'finished');
       assert.deepEqual(paid, [[1, `shell:marquee:${ann.me.id}`], [PRIZE, `shell:tour:${ann.me.id}`]]);
       return { cookie: ann.cookie, id: ann.me.id };

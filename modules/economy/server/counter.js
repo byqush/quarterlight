@@ -1,9 +1,8 @@
 // W11.2: the counter somebody sets up in a world of their own. What is on it are offers (offers.js) with the place 'prop:<id>'; the things stay in
 // the bag of their owner until somebody pays, so it sells while the owner is away. Everybody in the room sees the goods through the room state.
-import { ASK } from '../shared/rules.js';
+import { ASK, TELL } from '../shared/rules.js';
 import { COUNTER, COUNTERS, counterKey, placeOf } from '../shared/props-shops.js';
 
-const LOOK_MS = 400;                             // between two looks at the offers. They change in many ways, also from the bag of an owner who is elsewhere
 const SETTLE_MS = 1000;
 const META_MOST = 2000;                          // characters; more is not needed to draw a thing
 
@@ -23,7 +22,10 @@ export function createCounters(eco, { standing }) {
     });
     room.state.set(counterKey(prop.id), list.length ? list : null);
   }
-  const syncProp = propId => { for (const entry of live.values()) if (entry.prop.id === propId) sync(entry); };
+  // offers change in many ways, also from the bag of an owner who is elsewhere
+  offers.watch(place => {
+    for (const entry of live.values()) if (placeOf(entry.prop.id) === place) { sync(entry); entry.room.send(TELL.offers, { place }); }
+  });
 
   function view(player, propId) {
     const { room } = player, prop = room.props.get(propId), { world } = room;
@@ -40,7 +42,6 @@ export function createCounters(eco, { standing }) {
     if (room.props.get(id)?.type !== COUNTER) k.fail('That counter is no longer there.');
     if (room.world.ownerId !== user.id) k.fail('Only the owner of this world can put things on its counters.');
     offers.put(user.id, placeOf(id), { stack, qty, price });
-    syncProp(id);
     return view(player, id);
   });
 
@@ -80,5 +81,5 @@ export function createCounters(eco, { standing }) {
   /** A world that changes hands comes with empty counters. */
   k.bus.on('world:update', ({ world, patch }) => { if (patch.ownerId !== undefined) for (const id of inWorld(world.id)) offers.clear(placeOf(id)); });
 
-  return { view, start() { k.every(LOOK_MS, () => live.forEach(sync)); } };
+  return { view };
 }

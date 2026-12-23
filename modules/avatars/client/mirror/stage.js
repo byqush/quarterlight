@@ -142,7 +142,7 @@ function scenery(app) {
  * name: for people who have not chosen a look. hint: says how to turn the figure. label: what a screen reader calls the picture.
  */
 export function createStage(app, { look, name, hint = true, label = 'You, on a turntable. Left and right turn, up and down come closer.' }) {
-  const { h } = app.ui, { THREE } = app.engine, canvas = h('canvas.avatars-mirror-canvas'), el = h('div.avatars-mirror-stage', { tabindex: '0', role: 'img', 'aria-label': label }, canvas, h('i.avatars-mirror-shade', { 'aria-hidden': 'true' }),
+  const { h } = app.ui, { THREE } = app.engine, canvas = h('canvas.avatars-mirror-canvas', { style: { width: '100%', height: '100%' } }), el = h('div.avatars-mirror-stage', { tabindex: '0', role: 'img', 'aria-label': label }, canvas, h('i.avatars-mirror-shade', { 'aria-hidden': 'true' }),
     hint ? h('p.avatars-mirror-hint', { 'aria-hidden': 'true' }, 'Drag to turn, wheel to come closer') : null);
   const room = scenery(app), figure = app.avatars.create(look, { name }), calm = () => app.ui.root.classList.contains('calm');
   const now = { y: VIEWS.full[0], span: VIEWS.full[1], turn: VIEWS.full[2] - (calm() ? 0 : 1.6) }, goal = { y: now.y, span: now.span, turn: VIEWS.full[2] };
@@ -197,6 +197,7 @@ export function createStage(app, { look, name, hint = true, label = 'You, on a t
       return dt => frame(camera, dt);
     } });
   }
+  // the size stands on the canvas itself: the engine would otherwise write its first size there, and the picture would not follow the window
   const sizes = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(draw, size ? 140 : 0); });
   sizes.observe(el);
 

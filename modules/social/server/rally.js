@@ -8,7 +8,6 @@
 // came counts arrivals and last is the place of the newest one, so that every browser in the room can greet it.
 import { TIME } from '../shared/messages.js';
 
-const OPEN_ROOM = /^main(-\d+)?$/;       // instances anybody may walk into; others are private rounds
 const STAFF = ['mod', 'admin'];          // the kernel lets them into full rooms
 const DROP = 60;                         // metres down to the ground for somebody who calls or leads from the air
 const TURN = 2.39996;                    // the golden angle spreads arrivals evenly, however many there are
@@ -16,7 +15,6 @@ const RINGS = 90;                        // places that are tried around a point
 const ELBOW = 0.9;                       // metres between two people who arrive
 const LEVELS = [0, 1, -1, 2, -2];        // steps up and down at which a place still counts as beside
 
-export const isOpen = room => OPEN_ROOM.test(room.instance);
 export const hasSpace = (room, user) => room.players.has(user.id) || room.players.size < room.world.rules.maxPlayers || STAFF.includes(user.role);
 
 /** Height of the ground, or the water, under a point. null over the void. */
@@ -70,7 +68,7 @@ export function createRally(s) {
 
   s.on('social.rally', ctx => {
     const { user, player, room } = ctx, row = s.rows.of(user.id) ?? fail('You do not stand in a Row yet. A Rally calls the people of your Row.');
-    if (!isOpen(room)) fail('This is a private round. Call the Rally from a world with an open door.');
+    if (!s.isOpen(room)) fail('This is a private round. Call the Rally from a world with an open door.');
     s.mayTalk(user.id);
     const now = k.now(), rest = readyAt(row.id) - now;
     if (rest > 0) fail(`Your Row was called a moment ago. The next Rally can start in ${minutes(rest)}.`);

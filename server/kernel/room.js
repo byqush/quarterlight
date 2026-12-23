@@ -102,7 +102,7 @@ export class Room {
       this.kernel.net._sendText(p.id, bytes ??= this.kernel.net._encode(type, data));
     }
   }
-  sendBinary(buffer) { for (const p of this.list) if (p._joined && !p._lostAt) this.kernel.net._sendRaw(p, buffer); }
+  sendBinary(buffer, { except } = {}) { for (const p of this.list) if (p._joined && !p._lostAt && p.id !== except) this.kernel.net._sendRaw(p, buffer); }
 
   // ── the world ───────────────────────────────────────────────────────────
   edit(cells, opts) { return editByModule(this, cells, opts); }
@@ -205,11 +205,14 @@ export class Room {
     const t0 = performance.now(), now = this.now;
     this.tick++;
     this.colliders.seek(now);
-    for (const rec of this._ticks) this.timed(rec.owner, () => rec.fn(dt, now));
-    this.props.step(dt);
-    this.ents.step(now);
-    sendSnapshots(this, this.now);
-    this.stream();
+    // Everything one tick says to a person leaves in one piece: thirty small writes to a line cost many times as much as one.
+    this.kernel.net._bundleAll(this.list, () => {
+      for (const rec of this._ticks) this.timed(rec.owner, () => rec.fn(dt, now));
+      this.props.step(dt);
+      this.ents.step(now);
+      sendSnapshots(this, this.now);
+      this.stream();
+    });
     const ms = performance.now() - t0;
     if (ms > SLOW_TICK_MS) this.slow(ms);
     return ms;

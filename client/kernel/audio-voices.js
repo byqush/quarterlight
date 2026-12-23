@@ -14,7 +14,7 @@ const idle = () => new Promise(go => (globalThis.requestIdleCallback ? requestId
 export function createVoices(app, sounds, onDuck) {
   let ctx = null, lanes = null, frame = 0, seed = 1;
   const bank = new Map();           // id -> { takes, wait, last, lastTake }
-  const shots = [], loops = [], unknown = new Set();
+  const shots = [], loops = [], unknown = new Set(), hearers = new Set();
 
   // ── the ear ─────────────────────────────────────────────────────────────
   const ear = { x: 0, y: 0, z: 0, rx: 1, rz: 0, ry: 0, bx: 0, by: 0, bz: 1 };
@@ -143,9 +143,14 @@ export function createVoices(app, sounds, onDuck) {
     if (def.duck && gain > 0.2) onDuck(def.duck);
   }
 
+  /** Whoever wants to know what is asked for, for example to write it down for people who cannot hear it. */
+  function tell(id, o, loop) { for (const fn of hearers) try { fn(id, o, loop); } catch (err) { app.log.error('somebody who listens to the sounds failed', err); } }
+
   function play(id, o = {}) {
     const def = find(id);
-    if (!def || !ctx) return;
+    if (!def) return;
+    if (hearers.size) tell(id, o, null);
+    if (!ctx) return;
     const e = entry(id), now = performance.now();
     if (now - e.last < TWIN_MS || e.broken) return;
     e.last = now;
@@ -164,6 +169,8 @@ export function createVoices(app, sounds, onDuck) {
       if (o.at) [this.x, this.y, this.z] = o.at;
       this.score = 0; this.level = 0; this.voice = null; this.over = false;
     }
+    /** Where it sounds from, null when it is everywhere. */
+    get at() { return this.placed ? [this.x, this.y, this.z] : null; }
     set(o) {
       if (o.at) { this.placed = true; this.x = o.at[0]; this.y = o.at[1]; this.z = o.at[2]; }
       if (o.volume !== undefined) this.volume = o.volume;
@@ -225,12 +232,14 @@ export function createVoices(app, sounds, onDuck) {
     if (!def) return { stop() {}, set() {} };
     const l = new Loop(def, o);
     loops.push(l);
+    if (hearers.size) tell(id, o, l);
     return l;
   }
   app.engine.onUpdate(update, ORDER.LATE);
 
   return {
     play, loop, prepare, update,
+    onPlay(fn) { hearers.add(fn); return () => hearers.delete(fn); },
     /** Rendered takes of a sound, or null while it is being made. The sequencer plays its drums from here. */
     takes(id) { const def = find(id); if (!def) return null; const e = entry(id); if (!e.takes) prepare(def); return e.takes?.length ? e.takes : null; },
     open(context, inputs) { ctx = context; lanes = inputs; return warmUp(); },

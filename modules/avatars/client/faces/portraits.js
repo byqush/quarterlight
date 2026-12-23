@@ -20,6 +20,12 @@ const SHOTS = {
   bottom: { turn: 0.42, lift: 0.05, least: 0.8, air: 0.12 }, shoes: { turn: 0.85, lift: 0.3, least: 0.42, air: 0.12 }, back: { turn: Math.PI - 0.55, lift: 0.1, least: 0.7, air: 0.12 },
 };
 
+// Pieces that are not seen best the way their place on the body is. above: only what lies higher counts, in metres.
+const SPECIAL = {
+  'avatars:repair-bomber': { turn: Math.PI - 0.5 },                          // the cog is on its back
+  'avatars:here-sign': { above: 1.45, turn: 0.4, lift: 0 },                  // the sign, not the long pole
+};
+
 // ── the camera ────────────────────────────────────────────────────────────
 /**
  * What a camera must see. For points seen along one direction this finds how far away it has to stand, exactly and without trying:
@@ -254,11 +260,11 @@ export function createPortraits(app, { keep = KEEP } = {}) {
   function shotOf(piece, itemId) {
     let shot = shots.get(itemId);
     if (shot) return shot;
-    const how = SHOTS[piece.slot] ?? SHOTS.top, hands = [['avatars:~right', 1, [B.handR, B.foreR, B.armR]], ['avatars:~left', -1, [B.handL, B.foreL, B.armL]]];
+    const how = { ...(SHOTS[piece.slot] ?? SHOTS.top), ...SPECIAL[itemId] }, low = how.above ?? -1, hands = [['avatars:~right', 1, [B.handR, B.foreR, B.armR]], ['avatars:~left', -1, [B.handL, B.foreL, B.armL]]];
     for (const [move, side, bones] of piece.slot === 'hands' ? hands : [['', 1, null]]) {
       const turn = Math.PI + how.turn * side, a = doll(piece, itemId, ['#00ff00', '#00ff00', '#00ff00'], null, '#ff00ff', move);
       try {
-        const points = pointsOf(a.object, turn, (bone, y, tone, i) => tone[i + 1] > 0.3 * Math.min(tone[i], tone[i + 2]) && (!bones || bones.includes(bone)));
+        const points = pointsOf(a.object, turn, (bone, y, tone, i) => y > low && tone[i + 1] > 0.3 * Math.min(tone[i], tone[i + 2]) && (!bones || bones.includes(bone)));
         shot = { move, turn, lift: how.lift, ...fitAll(points.length ? points : pointsOf(a.object, turn, () => true), how.lift, how) };
         if (points.length) break;
       } finally { a.dispose(); }
