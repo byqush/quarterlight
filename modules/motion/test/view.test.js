@@ -21,6 +21,7 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { ge
 const buzzes = [];
 
 const { createBoom } = await import('../../../client/kernel/camera-boom.js');
+const { VIEWS, lookUp } = await import('../../../client/kernel/camera.js');
 const { createFade, nearness, teach } = await import('../../../client/kernel/camera-fade.js');
 const { createInput } = await import('../../../client/kernel/input.js');
 const { bend } = await import('../../../client/kernel/input-pad.js');
@@ -85,6 +86,44 @@ test('the camera walks through streets, corners, stairs, doors and tunnels witho
     assert.equal(seen.inside, 0, `${what}: the lens was in a block`);
     assert.ok(seen.jump <= 0.25, `${what}: ${seen.jump.toFixed(3)} m between two frames at ${seen.at}`);
   }
+});
+
+test('what nobody can foresee does not cut the picture: jumps and turns in a field of blocks and low beams', () => {
+  let seed = 7, over = 0, frames = 0;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  const field = t => {
+    t.box(0, 0, 0, 127, 3, 127, STONE);
+    for (let i = 0; i < 900; i++) {
+      const x = 10 + rnd() * 100 | 0, z = 10 + rnd() * 100 | 0, h = 1 + rnd() * 5 | 0;
+      if (rnd() < 0.3) t.box(x, 6, z, x + (rnd() * 4 | 0), 6, z + (rnd() * 4 | 0), STONE); else t.box(x, 4, z, x + (rnd() * 2 | 0), 3 + h, z, STONE);
+    }
+  };
+  const b = bench({ build: field }), seen = follow(b, createBoom());
+  let turn = 0, nod = 0;
+  for (let i = 0; i < 12000; i++) {
+    if (i % 3000 === 0) { b.at(20 + rnd() * 80, 14, 20 + rnd() * 80, 0); seen.cut = true; }
+    if (i % 40 === 0) { turn = (rnd() - 0.5) * 5; nod = (rnd() - 0.5) * 1.5; }
+    b.p.yaw += turn / 60; b.p.pitch = Math.max(-0.9, Math.min(0.7, b.p.pitch + nod / 60));
+    seen.jump = 0;
+    b.run(1 / 60, { forward: rnd() < 0.95 ? 1 : 0, sprint: i % 600 > 300, jump: i % 200 < 8 });
+    frames++;
+    if (seen.jump > 0.35) over++;
+  }
+  assert.equal(seen.inside, 0, 'the lens was in a block');
+  assert.ok(over <= 3, `${over} jumps in ${frames} frames`);                  // a floor that comes between head and lens is the one case left
+});
+
+test('looking up from the ground the lens comes beside the head, and does not lie on the floor behind the legs', () => {
+  for (const id of ['walk', 'air', 'slide', 'climb', 'swim', 'seat']) for (const shoulder of [-1, 0, 1]) {
+    const arm = pitch => { const want = { up: 0, side: shoulder * 0.8, back: VIEWS[id].back }; lookUp(want, VIEWS[id], pitch, shoulder); return want; };
+    assert.equal(arm(0.5).back, VIEWS[id].back, `${id}: nothing changes below`);
+    const up = arm(1.2);
+    assert.ok(up.back < 0.7, `${id}: ${up.back} m behind the head`);
+    assert.ok(shoulder === 0 ? up.side === 0 : up.side * shoulder >= 0.9, `${id}: ${up.side} m beside it`);
+  }
+  const far = { up: 0, side: 1, back: VIEWS.fly.back };
+  lookUp(far, VIEWS.fly, 1.2, 1);
+  assert.equal(far.back, VIEWS.fly.back, 'in the open sky there is room below');
 });
 
 test('open ground gives the whole arm, a narrow street the middle, a wall behind a short one', () => {
@@ -153,16 +192,17 @@ test('whoever stands between lens and head thins out, with everything they carry
 
 // ── the controls ──────────────────────────────────────────────────────────
 function hands() {
-  const updates = [], values = new Map(), state = new Map([['mode', 'play']]), toasts = [], made = [];
+  const updates = [], values = new Map(), state = new Map([['mode', 'play']]), toasts = [], made = [], watchers = [], hears = new Map();
   const canvas = target(), camera = { position: { x: 0, y: 1.6, z: 0 }, matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } };
   const ui = { open: false, anyOpen: () => ui.open, toast: text => toasts.push(text), root: target(), h: (name, attrs, text) => { const el = Object.assign(target(), { name, text }); made.push(el); return el; } };
   const app = {
     bus: new Bus(), ui, owner: 'test', log: { warn() {} }, _report(owner, err) { throw err; },
-    engine: { canvas, camera, onUpdate: fn => updates.push(fn) }, store: { get: k => state.get(k) }, interact: { at: null, current: () => app.interact.at && { at: app.interact.at } }, player: { mode: 'walk' }, players: { all: () => [] },
-    settings: { get: k => values.get(k), set: (k, v) => values.set(k, v), define: (k, d) => values.set(k, d.default), on() {} },
+    engine: { canvas, camera, onUpdate: fn => updates.push(fn) }, store: { get: k => state.get(k), on: (k, fn) => watchers.push(fn) }, interact: { at: null, current: () => app.interact.at && { at: app.interact.at } }, player: { mode: 'walk' }, players: { all: () => [] },
+    settings: { get: k => values.get(k), set(k, v) { values.set(k, v); hears.get(k)?.(v); }, define: (k, d) => values.set(k, d.default), on: (k, fn) => hears.set(k, fn) },
   };
   const input = createInput(app);
-  return { app, ui, input, canvas, toasts, made, values, state, frame(n = 1) { for (let i = 0; i < n; i++) for (const fn of updates) fn(1 / 60); } };
+  const mode = m => { state.set('mode', m); for (const fn of watchers) fn(m); };
+  return { app, ui, input, canvas, toasts, made, values, state, mode, frame(n = 1) { for (let i = 0; i < n; i++) for (const fn of updates) fn(1 / 60); } };
 }
 const gamepad = index => ({ index, connected: true, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0], shakes: [], vibrationActuator: { type: 'dual-rumble', playEffect(type, o) { gamepad.last.push(o); return Promise.resolve(); } } });
 gamepad.last = [];
@@ -264,6 +304,102 @@ test('an action that yields gets its key only while nobody else wants it', () =>
   assert.ok(s.input.held('t.line'));
   key('keyup');
   assert.ok(!s.input.wins('t.nothing'));
+});
+
+// ── keys that come together ───────────────────────────────────────────────
+function keyboard(s) {
+  const down = new Set();
+  const send = (type, code) => window.dispatchEvent({ type, code, key: code, ctrlKey: down.has('ControlLeft'), shiftKey: down.has('ShiftLeft'), altKey: down.has('AltLeft'), preventDefault() {} });
+  return {
+    hold(...codes) { for (const c of codes) { down.add(c); send('keydown', c); } s.frame(); },
+    free(...codes) { for (const c of codes) { down.delete(c); send('keyup', c); } s.frame(); },
+  };
+}
+
+test('while somebody builds Ctrl moves nobody, and a letter with it is a shortcut or nothing', () => {
+  const s = hands(), k = keyboard(s), seen = [];
+  let selected = false;
+  s.input.action('t.undo', { label: 'Undo', keys: ['Ctrl+KeyZ'], when: () => s.state.get('mode') === 'build' }, { down: () => seen.push('undo') });
+  s.input.action('t.tool', { label: 'Tool', keys: ['KeyZ'], when: () => s.state.get('mode') === 'build' }, { down: () => seen.push('tool') });
+  s.input.action('t.copy', { label: 'Copy', keys: ['Ctrl+KeyC'], when: () => selected }, { down: () => seen.push('copy') });
+  s.input.action('t.view', { label: 'View', keys: ['KeyV'] }, { down: () => seen.push('view') });
+  const still = () => !s.input.held('crouch') && !s.input.pressed('crouch') && s.input.move.x === 0 && s.input.move.z === 0;
+
+  k.hold('ControlLeft');
+  assert.ok(s.input.held('crouch') && s.input.glyph('crouch') === 'Ctrl', 'in play it crouches as ever');
+  s.mode('build');
+  s.input._stepped();
+  assert.ok(still(), 'held when building begins');
+  k.free('ControlLeft');
+  k.hold('ControlLeft');
+  for (const code of ['KeyZ', 'KeyC', 'KeyV', 'KeyD', 'KeyS']) { k.hold(code); assert.ok(still(), code); k.free(code); }
+  selected = true; k.hold('KeyC'); k.free('KeyC');
+  assert.deepEqual(seen, ['undo', 'copy']);
+  k.free('ControlLeft');
+
+  k.hold('KeyC');
+  assert.ok(s.input.held('crouch') && s.input.glyph('crouch') === 'C', 'the other key sinks, and is the one that prompts name');
+  k.free('KeyC');
+  k.hold('ControlLeft', 'AltLeft', 'KeyV'); k.free('KeyV', 'AltLeft', 'ControlLeft');
+  assert.equal(seen.at(-1), 'view', 'AltGr is no shortcut');
+  s.mode('play');
+  k.hold('ControlLeft');
+  assert.ok(s.input.held('crouch'));
+  k.free('ControlLeft');
+});
+
+test('whoever gave crouch no key but Ctrl can still sink while building', () => {
+  const s = hands(), k = keyboard(s);
+  s.mode('build');
+  s.input.rebind('crouch', ['ControlLeft']);
+  k.hold('ControlLeft');
+  assert.ok(s.input.held('crouch') && s.input.glyph('crouch') === 'Ctrl');
+  k.free('ControlLeft');
+  s.input.rebind('crouch', null);
+  k.hold('ControlLeft');
+  assert.ok(!s.input.held('crouch') && s.input.glyph('crouch') === 'C');
+  k.free('ControlLeft');
+});
+
+test('whoever walks goes on walking through an undo', () => {
+  const s = hands(), k = keyboard(s);
+  s.mode('build');
+  k.hold('KeyW'); k.hold('ControlLeft'); k.hold('KeyZ');
+  assert.equal(s.input.move.z, -1);
+  k.free('KeyZ', 'ControlLeft');
+  assert.equal(s.input.move.z, -1);
+  k.free('KeyW');
+  k.hold('ControlLeft'); k.hold('KeyD');
+  assert.equal(s.input.move.x, 0);
+  k.free('ControlLeft');
+  assert.equal(s.input.move.x, 1, 'held on after Ctrl it is a step again');
+  k.free('KeyD');
+  assert.equal(s.input.move.x, 0);
+  s.ui.open = true; s.frame(); s.ui.open = false; s.frame();
+});
+
+test('the view turns with keys alone: a tap aims, holding on is quicker, and up is up', () => {
+  const s = hands(), k = keyboard(s);
+  const ids = s.input.actions().filter(a => a.id.startsWith('look.'));
+  assert.deepEqual(ids.map(a => [a.id, a.group, a.hidden]), ['left', 'right', 'up', 'down'].map(d => [`look.${d}`, 'Moving', false]));
+  assert.deepEqual(s.input.conflicts(), []);
+  k.hold('Period');
+  const first = s.input.look.x;
+  s.frame(40);
+  assert.ok(first > 0 && first < 0.03 && s.input.look.x > first * 2, `${first} ${s.input.look.x}`);
+  k.free('Period');
+  assert.equal(s.input.look.x, 0);
+  k.hold('Comma'); assert.ok(s.input.look.x < 0); k.free('Comma');
+  for (const flip of [false, true]) {
+    s.values.set('camera.invert', flip);
+    k.hold('Semicolon'); assert.ok(s.input.look.y < 0, 'up'); k.free('Semicolon');
+    k.hold('Numpad2'); assert.ok(s.input.look.y > 0, 'down'); k.free('Numpad2');
+  }
+  s.values.set('camera.invert', false);
+  s.ui.open = true;
+  k.hold('Period');
+  assert.equal(s.input.look.x, 0, 'a panel is open');
+  k.free('Period');
 });
 
 test('advice comes to the hands it is for', () => {

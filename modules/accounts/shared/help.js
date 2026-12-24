@@ -23,16 +23,18 @@ export const HELP = [
   {
     id: 'accounts:report', title: 'Reporting somebody', group: 'Peace and quiet',
     body: 'If blocking is not enough, choose Report. Pick what happened and send it. There is no need to copy what was said: the server adds what you heard from that person in the last ten minutes, and nobody can invent a quote.\n\n'
-      + 'The report lands on the Front desk, where the people who look after this place decide. You hear when it was looked at, but not what was done. The other person is never told who reported them.\n\n'
+      + 'The report lands on the Front desk, where the people who look after this place decide. You hear when it was looked at, but not what was done.\n\n'
+      + 'Nobody is ever shown a report about themselves, or told that there was one, not even whoever runs this place. If nobody else could read yours, the form says so before you send it.\n\n'
       + 'Whoever is warned, muted, sent out or banned always reads the reason, and until when.',
   },
   {
     id: 'accounts:desk', title: 'Looking after this place', group: 'Peace and quiet',
-    body: 'The first account on a server is its admin. An admin can make others moderators: open the Front desk in the menu, look somebody up under People, and choose a role at the foot of their page. A guest needs a password first.\n\n'
+    body: 'Whoever makes the first account on the very computer this place runs on looks after it, as its admin. Accounts made on other computers never get that by themselves. An admin can make others moderators: open the Front desk in the menu, look somebody up under People, and choose a role at the foot of their page. A guest needs a password first.\n\n'
       + '- Reports shows what is waiting, with what the server heard, and offers a measure to begin with.\n'
       + '- People finds anybody by name: what happened so far, their worlds, and what can be done.\n'
       + '- Running lists every mute and ban that still holds. Lift ends it early.\n'
       + '- Log keeps everything staff have done. Nobody can change or delete a line, not even an admin.\n\n'
+      + 'A report about yourself is not on your desk, not in your count and not in your log, whatever your role. So it is good to be two: ask somebody you trust to be a moderator.\n\n'
       + 'Moderators cannot act against each other. Only an admin can, and nobody can act on themselves.',
   },
 ];

@@ -137,8 +137,8 @@ function together(b) {
   PEOPLE.forEach((row, i) => [...row].forEach((c, x) => { if (c !== '.') b.block(x + 1, 7 - i, 0, { e: 'neon-ember', t: 'neon-teal', h: 'neon-bulb' }[c]); }));
   b.prop('goal', 'logic:zone', 10, 1, 4.5, { data: { w: 18, h: 4, d: 7 } });
   b.prop('left', 'logic:confetti', 3, 1, 3.5, { yaw: RIGHT }).prop('right', 'logic:confetti', 17, 1, 3.5, { yaw: LEFT }).prop('song', 'logic:chime', 2, 1, 1.8, { data: { sound: 'win' } });
-  b.prop('voice', 'logic:announcer', 18, 1, 1.8, { data: { text: 'Nobody opens these doors alone. Well done, all of you.', to: 'all' } });
-  b.wire('goal.entered', 'game.win').wire('goal.entered', 'song.play').wire('goal.entered', 'left.fire').wire('goal.entered', 'right.fire').wire('game.won', 'voice.say');
+  b.prop('voice', 'logic:announcer', 18, 1, 1.8, { data: { text: 'Every door is open and everybody is home. Well done.', to: 'all' } });
+  b.wire('goal.entered', 'game.home').wire('game.won', 'song.play').wire('game.won', 'left.fire').wire('game.won', 'right.fire').wire('game.won', 'voice.say');       // the feast begins when the last one is here
   b.prop('back', 'logic:telepad', 10, 1, 3, { data: { color: BULB } }).wire('back.sent', 'home.arrive');
   b.prop(null, 'logic:board', 1.02, 1.2, 6, { yaw: RIGHT }).prop(null, 'core:bench', 17.6, 1, 6, { yaw: LEFT });
 }
@@ -156,7 +156,7 @@ function shutAgain(b) {
 
 export default {
   id: 'together', title: 'Hand in Hand', icon: 'users', players: '2, or 1 with patience', minutes: 5, size: [20, 9, 54],
-  blurb: 'Three rooms that open only when you help each other.',
+  blurb: 'Three rooms that open when you help each other.',
   build(b) {
     house(b);
     front(b);

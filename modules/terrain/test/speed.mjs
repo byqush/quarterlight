@@ -7,7 +7,7 @@
 //   node modules/terrain/test/speed.mjs --look .tmp/W01.4/look            also saves a picture of every view per version
 //   node modules/terrain/test/speed.mjs --only-counts                     calls and triangles alone, which do not depend on the neighbours
 //
-// --base and --with take a folder that holds some of voxels*.js and voxel.js: the page gets those files instead of the ones in the project.
+// --base and --with take a folder that holds some of voxels*.js, voxel.js and blocks.js: the page gets those files instead of the ones in the project.
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, TMP, isMain, main, sleep } from '../../../tools/lib-args.mjs';
@@ -27,7 +27,7 @@ const SPEC = {
   port: ['number', 9240, 'port of the private server'],
   name: ['text', 'speed', 'name of the result file in .tmp/bench'],
 };
-const OWN = /^(voxels[\w-]*|voxel)\.js$/;
+const OWN = /^(voxels[\w-]*|voxel|blocks)\.js$/;
 
 /** A browser whose pages get some kernel files from another folder. */
 export function patched(browser, folder) {
@@ -36,7 +36,7 @@ export function patched(browser, folder) {
   return {
     async newContext(opts) {
       const context = await browser.newContext(opts);
-      await context.route(/\/(client\/kernel|shared)\/voxel[\w-]*\.js(\?.*)?$/, async route => {
+      await context.route(/^https?:\/\/[^/]+\/(client\/kernel|shared)\/(voxel[\w-]*|blocks)\.js(\?.*)?$/, async route => {
         const body = files.get(new URL(route.request().url()).pathname.split('/').at(-1));
         if (body === undefined) await route.continue(); else await route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body });
       });

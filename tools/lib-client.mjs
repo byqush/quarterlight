@@ -63,7 +63,8 @@ export class Client {
       if (!this.me) throw new Error('This session cookie is not signed in any more');
       return;
     }
-    const body = { name: this.name, ...(password && { password }) };
+    // A tester is no person who could be asked "Is that you?": when the name has a password, the number behind it is right.
+    const body = { name: this.name, ...(password ? { password } : { another: true }) };
     let res = await call(`${this.url}/api/${password ? 'signup' : 'guest'}`, { method: 'POST', body });
     if (password && res.status >= 400) {
       const login = await call(`${this.url}/api/login`, { method: 'POST', body });

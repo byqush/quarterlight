@@ -20,13 +20,13 @@ export const HELP = [
     body: 'Quarterlight runs on one computer, in the window that opens with START.bat. Leave that window open while you play. Close it to stop: everything is saved first.\n\n'
       + '- Double-click START.bat again, and only the browser opens. Nothing starts twice.\n- If the server falls over, the window starts it again within seconds, and everybody stands where they stood.\n'
       + '- If it falls three times in five minutes, the window stops trying, says why, and offers the newest good copy.\n\n'
-      + 'Whoever makes the first account on a server runs it, and finds the Control room in the menu.\n\n'
+      + 'Whoever makes the first account on that computer runs the place, and finds the Control room in the menu. An account made from another device plays like everybody else.\n\n'
       + 'Something does not start? Open a terminal in the folder of Quarterlight and type: node tools/doctor.mjs. The doctor looks at everything, changes nothing, and names one thing to do.',
   },
   {
     id: 'ops:friends', title: 'Friends on your network', group: GROUP,
     body: 'The doors are closed at first: only the computer Quarterlight runs on can play. There are two ways to open them.\n\n'
-      + '- In the game: open the menu and choose Bring friends.\n- From outside: double-click START-LAN.bat instead of START.bat. It waits until this server has its first account.\n\n'
+      + '- In the game: open the menu and choose Bring friends.\n- From outside: double-click START-LAN.bat instead of START.bat. It waits until somebody has made an account on this computer.\n\n'
       + 'Then point the camera of a telephone at the code, or type the address into any browser in the same network. A name is enough to play.\n\n'
       + 'Do this at home, not on public Wi-Fi: whoever is in the network can come in.\n\n'
       + 'A friend cannot get in? Both devices have to be in the same network, and Windows has to allow Node.js for private networks. It asks once, on the computer Quarterlight runs on.\n\n'

@@ -116,7 +116,8 @@ export function checkWorlds(dataDir, copies) {
   return bad('Worlds', `The file with all worlds (${file}) cannot be used. ${why}`.trim(), 'Start Quarterlight: it offers you the newest good copy.');
 }
 
-/** Is there an account that is more than a guest? Only reads, and never fails: when in doubt the answer is no, and the doors stay closed. */
+/** Does somebody run this place? An account alone is not enough: one that was made over the network belongs to a player like all others.
+ * Only reads, and never fails: when in doubt the answer is no, and the doors stay closed. */
 export async function hasOwner(dataDir) {
   const file = databaseOf(dataDir);
   let db = null;
@@ -126,7 +127,7 @@ export async function hasOwner(dataDir) {
     const at = pathToFileURL(file);
     if (!fs.existsSync(`${file}-wal`)) at.search = '?immutable=1';                   // nobody has it open: leave no traces beside it either
     db = new DatabaseSync(at, { readOnly: true });
-    return !!db.prepare("SELECT 1 FROM users WHERE role <> 'guest' LIMIT 1").get();
+    return !!db.prepare("SELECT 1 FROM users WHERE role = 'admin' LIMIT 1").get();
   } catch { return false; } finally { try { db?.close(); } catch { /* it was never open */ } }
 }
 
@@ -272,7 +273,7 @@ export function createSupervisor(o) {
     await halt();
     if (wish.do === 'restart') done = { ok: await bring(was), text: 'Quarterlight was restarted.' };
     else if (wish.do === 'restore') done = await goBack(wish.file, was);
-    else if (wish.open && !await hasOwner(dataDir)) { done = { ok: false, text: 'The doors stay closed: nobody has an account here yet.' }; await bring(false); }
+    else if (wish.open && !await hasOwner(dataDir)) { done = { ok: false, text: 'The doors stay closed: nobody runs this place yet. Create an account on this computer first.' }; await bring(false); }
     else if (await bring(wish.open)) done = { ok: true, text: wish.open ? 'The doors are open. Friends on your network can join.' : 'The doors are closed. Only this computer can play.' };
     else { done = { ok: false, text: `That did not work: ${reasonOf(gone.tail) || 'the server did not start'}. The doors are as they were before.` }; await bring(was); }
     if (gone && done.ok === false && wish.do === 'restart') done.text = `Quarterlight did not start again: ${reasonOf(gone.tail) || 'it gives no reason'}`;

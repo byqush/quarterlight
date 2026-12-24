@@ -114,7 +114,7 @@
 .cab-glass span:last-child { flex: none; }
 .cab-glass .cab-coins { color: var(--bulb); }
 .cab-where { color: var(--phosphor-dim); font-size: 1.25rem; }
-.cab-groups { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: block; padding: var(--s4) var(--s5) var(--s2);
+.cab-groups { flex: 1 1 auto; min-height: 0; overflow: hidden auto; scroll-padding: 0.5rem 0 2.6rem; overscroll-behavior: contain; display: block; padding: var(--s4) var(--s5) var(--s2);
   /* a warm edge wherever the list goes on: two lids in the colour of the panel travel with the text and cover it at both ends */
   background: linear-gradient(var(--ink) 40%, transparent) 0 0 / 100% 2.6rem local, linear-gradient(transparent, var(--ink) 60%) 0 100% / 100% 2.6rem local,
     linear-gradient(rgba(255, 210, 122, 0.22), transparent) 0 0 / 100% 0.8rem scroll, linear-gradient(transparent, rgba(255, 210, 122, 0.22)) 0 100% / 100% 0.8rem scroll;
@@ -129,8 +129,33 @@ button.cab-entry:active:not(:disabled) { transform: none; box-shadow: none; }
 .cab-entry > .icon { color: var(--ash); }
 .cab-entry:hover > .icon, .cab-entry:focus-visible > .icon { color: var(--bulb); }
 .cab-entry > kbd { font-size: 0.8rem; background: transparent; color: var(--paper-dim); box-shadow: inset 0 0 0 1px var(--line-hi); }
+/* many worlds, games and tools: a wider cabinet with three columns, so that everything is seen at once. A long group may go on in the next column */
+#panel-menu.is-many { max-width: 56rem; }
+.is-many .cab-columns { columns: 3; }
+.is-many .cab-groups section { padding-bottom: 0.7rem; }
+.is-many .cab-groups section.is-long { break-inside: auto; }
+.is-many .cab-groups section > * { break-inside: avoid; }
+.is-many .cab-groups h3 { padding-bottom: 0.15rem; }
+.is-many button.cab-entry { min-height: 2.15rem; }
+/* big text on a low screen: the sign and the buttons give their room to the list */
+@media (min-height: 481px) {
+  .is-low .cab-marquee { padding: 0.15rem 1.2rem; }
+  .is-low .cab-marquee .bulbs { display: none; }
+  .is-low .cab-marquee strong { font-size: 1.4rem; }
+  .is-low .cab-glass { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s4); padding-top: 0.25rem; padding-bottom: 0.3rem; font-size: 1.2rem; }
+  .is-low .cab-where { font-size: 1.1rem; }
+  .is-low .cab-marquee, .is-low .cab-glass { border-bottom-width: 3px; }
+  .is-low .cab-groups { padding-top: var(--s2); }
+  .is-low button.cab-entry { min-height: 2rem; }
+  .is-low .cab-deck { padding-top: 0.5rem; padding-bottom: 0.45rem; border-top-width: 3px; }
+  .is-low button.round { width: 2.3rem; height: 2.3rem; }
+}
+/* a strip over the last line while the list goes on below it */
+button.cab-more { --face: transparent; --face-hi: transparent; position: sticky; bottom: calc(-1 * var(--s2)); z-index: 1; display: flex; gap: 0.35rem; width: calc(100% + 2 * var(--s5)); min-height: 2.1rem; margin: -2.1rem calc(-1 * var(--s5)) 0; padding: 0.35rem 0 0; border-radius: 0; box-shadow: none; transform: none; background: linear-gradient(transparent, var(--ink) 38%); font-size: var(--t-sm); font-weight: 700; color: var(--bulb); }
+button.cab-more:hover, button.cab-more:active:not(:disabled) { background: linear-gradient(transparent, var(--ink) 38%); box-shadow: none; transform: none; color: var(--bulb-hot); }
 .cab-deck { flex: none; display: flex; justify-content: space-between; gap: var(--s2); padding: var(--s4) var(--s5) 0.9rem; background: var(--dusk); border-top: 6px solid var(--bezel); }
-.deck-key { flex: 1 1 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 0.45rem; font-size: var(--t-sm); font-weight: 600; text-align: center; line-height: 1.15; }
+.deck-key { flex: 1 1 0; min-width: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 0.45rem; font-size: var(--t-sm); font-weight: 600; text-align: center; line-height: 1.15; }
+.deck-key > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; overflow-wrap: anywhere; }
 /* arcade buttons: a dark ring, a coloured plunger, a rim of light */
 button.round { --cap: var(--ember); --cap-low: var(--ember-deep); width: 3.4rem; height: 3.4rem; min-height: 0; margin: 0; padding: 0; border-radius: 50%; background: radial-gradient(circle at 50% 38%, var(--cap) 0 58%, var(--cap-low) 60%); color: rgba(20, 10, 8, 0.85); box-shadow: 0 0 0 4px var(--bezel), 0 4px 0 4px var(--bezel), inset 0 2px 1px rgba(255, 255, 255, 0.35); }
 button.round:hover { background: radial-gradient(circle at 50% 38%, var(--cap) 0 58%, var(--cap-low) 60%); filter: brightness(1.13); }
@@ -142,6 +167,14 @@ button.round:focus-visible { outline-offset: 6px; border-radius: 50%; }
 .round.is-ash { --cap: var(--ash-hi); --cap-low: var(--ash-deep); }
 
 .player-card { margin-bottom: var(--s4); }
+.player-greet { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); gap: var(--s2); margin-bottom: var(--s3); }
+.player-greet > button { flex-direction: column; gap: 0.3rem; min-height: 4.4rem; margin: 0; padding: 0.5rem 0.3rem 0.45rem; font-size: var(--t-sm); line-height: 1.15; overflow-wrap: anywhere; }
+.player-greet > button > .icon { color: var(--bulb); }
+.player-more { color: var(--paper-dim); }
+.player-more > .icon:last-child { transition: transform var(--quick); }
+.player-more[aria-expanded=true] > .icon:last-child { transform: rotate(180deg); }
+.player-rest { margin-left: var(--s3); border-left: 1px solid var(--line-hi); }
+.player-rest[hidden] { display: none; }
 .initials { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 3.4rem; height: 2.4rem; padding: 0 0.5rem; border-radius: var(--corner); background: var(--well); border: 2px solid var(--tone, var(--ash)); font: 400 1.6rem/1 var(--font-screen); color: var(--paper); }
 
 /* ── settings ────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -198,12 +231,14 @@ button.round:focus-visible { outline-offset: 6px; border-radius: 50%; }
 .layer.is-toast { z-index: var(--z-toast); }
 .toast-lane { position: absolute; top: max(calc(var(--hud-tr, 3rem) + 1.2rem), var(--toast-top, 0px)); right: calc(max(var(--s5), var(--safe-r)) + var(--inset-right)); transition: top var(--calm) var(--ease); display: flex; flex-direction: column; align-items: flex-end; gap: var(--s2); width: min(24rem, calc(100vw - 3rem)); pointer-events: none; }
 /* --toast-top: the lower edge of the compass or the banner when one of them is in the way, measured by ui.js */
-/* a centre panel has its buttons on the right, so messages move to the quiet corner */
+/* a dialog, or a panel that fills the window without a title bar: messages move to the quiet corner */
 #ui:has(.has-centre, .dialog) .toast-lane { top: auto; bottom: var(--s5); right: auto; left: var(--s5); align-items: flex-start; }
 #ui:has(.has-centre, .dialog) .toasts { align-items: flex-start; }
-/* or into the head of the panel, when there is room between its name and its buttons, see toastsInHead in ui.js */
-#ui.toasts-in-head:has(.has-centre) .toast-lane { top: var(--toast-head); bottom: auto; left: var(--toast-left); width: var(--toast-width); align-items: flex-end; transition: none; }
-#ui.toasts-in-head:has(.has-centre) .toasts { align-items: flex-end; }
+/* over every other panel: the free part of its title bar, the room beside it, or the line below the title bar, measured by ui-lane.js */
+#ui:is([data-toasts=head], [data-toasts=beside], [data-toasts=below]):has(.has-centre) .toast-lane { top: var(--toast-y); bottom: auto; left: var(--toast-x); right: auto; width: var(--toast-width); margin: 0; transition: none; }
+#ui[data-toasts=beside]:has(.has-centre) .toast-lane { bottom: var(--s5); }
+#ui[data-toasts=head]:has(.has-centre) :is(.toast-lane, .toasts) { align-items: flex-end; }
+#ui[data-toasts=head]:has(#panel-menu) :is(.toast-lane, .toasts), #ui[data-toasts=below]:has(.has-centre) :is(.toast-lane, .toasts) { align-items: center; }
 .toasts { display: flex; flex-direction: column; align-items: flex-end; gap: var(--s2); }
 .toasts:empty { display: none; }
 .toast { --tone: var(--sky); display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.65rem 1rem 0.7rem 0.8rem; pointer-events: auto; cursor: pointer; background: var(--ink); border: 1px solid var(--line); border-left: 3px solid var(--tone); border-radius: var(--corner); box-shadow: var(--lift); font-weight: 500; line-height: 1.35; animation: toast-in 200ms var(--ease); }
@@ -248,7 +283,7 @@ button.round:focus-visible { outline-offset: 6px; border-radius: 50%; }
   .panel-head { padding-left: var(--s4); }
   .panel-body { --pad: var(--s4); }
   .cab-marquee strong { font-size: 1.7rem; }
-  .cab-columns { columns: auto; }
+  .cab-columns, .is-many .cab-columns { columns: auto; }
   #panel-settings .panel-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .set-side { flex-flow: row wrap; gap: var(--s1); padding: var(--s3); border-right: 0; border-bottom: 1px solid var(--line); }
   .set-side .search { flex: 1 0 100%; margin: 0 0 var(--s1); }
@@ -307,9 +342,18 @@ button.round:focus-visible { outline-offset: 6px; border-radius: 50%; }
   .cab-glass { grid-area: 2 / 1; display: flex; flex-direction: column; justify-content: center; }
   .cab-deck { grid-area: 3 / 1; border-top: 0; }
   .cab-groups { grid-area: 1 / 2 / 4 / 3; padding: var(--s3) var(--s4) 0; border-left: 6px solid var(--bezel); }
-  .cab-columns, .is-single > .cab-columns { columns: 11.5rem 2; column-gap: var(--s4); }
+  .cab-columns, .is-single > .cab-columns, .is-many .cab-columns { columns: 11.5rem 2; column-gap: var(--s4); }
   .cab-groups section { padding-bottom: var(--s2); }
   button.cab-entry { gap: 0.6rem; font-size: var(--t-md); }
+}
+@media (max-height: 760px) and (min-height: 481px) {
+  .is-many .cab-marquee .bulbs:last-child { display: none; }
+  .is-many .cab-marquee strong { font-size: 1.9rem; }
+  .is-many .cab-glass { padding-top: 0.45rem; padding-bottom: 0.5rem; }
+  .is-many .cab-groups { padding-top: var(--s3); }
+  .is-many button.cab-entry { min-height: 2rem; }
+  .is-many .cab-deck { padding-top: 0.75rem; }
+  .is-many button.round { width: 2.9rem; height: 2.9rem; }
 }
 @media (max-height: 620px) {
   .cab-marquee strong { font-size: 1.6rem; }
@@ -319,7 +363,6 @@ button.round:focus-visible { outline-offset: 6px; border-radius: 50%; }
 /* a panel fills a phone, so messages go to its upper edge, away from the buttons at the lower one */
 @media (max-width: 760px), (max-height: 480px) {
   #ui:has(.has-centre, .dialog) .toast-lane { top: calc(var(--safe-t) + 0.6rem); bottom: auto; left: 0; right: 0; margin: 0 auto; align-items: center; }
-  #ui:has(.has-centre) .toast-lane { width: min(24rem, calc(100vw - 8.5rem)); }                    /* never over the way back or the cross of the panel */
   #ui:has(.has-centre, .dialog) .toasts { align-items: center; }
 }
 @media (pointer: coarse) {

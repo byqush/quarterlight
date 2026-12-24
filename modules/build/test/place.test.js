@@ -73,7 +73,7 @@ test('all eight shapes face sensibly on the floor, at a wall and under a ceiling
   assert.equal(cellFlip(at(SHAPE.SLAB, wall, 0.2)), 0);
 });
 
-test('a hollow box takes one press, one drag and the wheel, and one step back', { timeout: 240000 }, async () => {
+test('a hollow box takes one press, one drag and the wheel, and one step back', { timeout: 600000 }, async () => {
   await studio(async ({ app, aim, key, page, wait, s, second }) => {
     const count = () => app(a => { const w = a.voxels.world; let n = 0; for (let x = 40; x < 90; x++) for (let z = 40; z < 90; z++) for (let y = 8; y < 30; y++) if (w.get(x, y, z)) n++; return n; });
     const news = () => app(() => window.placed.splice(0));

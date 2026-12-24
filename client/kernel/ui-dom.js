@@ -96,6 +96,17 @@ export function icon(name, size) {
   return el;
 }
 
+/** The button beside a password that shows what was typed. */
+export function eyeButton(input, size) {
+  const b = h('button.ghost.square', { 'aria-label': 'Show the password', 'aria-pressed': false, onclick: () => {
+    const on = input.type === 'password';
+    input.type = on ? 'text' : 'password';
+    b.setAttribute('aria-pressed', on);
+    b.replaceChildren(icon(on ? 'eye-off' : 'eye', size));
+  } }, icon('eye', size));
+  return b;
+}
+
 // ── focus ─────────────────────────────────────────────────────────────────
 const FOCUSABLE = 'button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"]), [contenteditable=true], summary';
 

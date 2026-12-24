@@ -9,7 +9,7 @@ const SOURCES = {
   daily: 'First visit of the day', visit: 'Visitors in your worlds', like: 'Likes for your worlds', friend: 'New friends', ignite: 'A lit marquee', build: 'Building', race: 'Racing', combat: 'The Breakers', arena: 'The Breakers',
   arcade: 'The Tuppenny', hunt: 'The Hunt', folk: 'Townsfolk', logic: 'Games in worlds', club: 'The Float', motion: 'Courses', other: 'Everything else',
 };
-const nameOf = source => SOURCES[source] ?? `${source[0].toUpperCase()}${source.slice(1)}`;
+export const nameOf = source => SOURCES[source] ?? `${source[0].toUpperCase()}${source.slice(1)}`;
 export const capOf = (source, each) => (source === 'all' ? each : DAY_CAP[source] ?? each);
 
 const dayKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;

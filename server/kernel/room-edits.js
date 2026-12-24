@@ -6,6 +6,8 @@ import { cellIndex } from '../../shared/voxel.js';
 import { Bucket } from './net.js';
 
 const HEAD = 12, CELL = 8;               // bytes of the frame head and of one cell
+const AGAIN = 1, FRESH = 2, WAS = 2;     // second byte of a frame with two more bytes per cell, what stood there when it was built: sent after a broken line, or for the first time and then with its time
+const LATE = 1500;                       // ms after which such a frame has been stuck in a broken line
 // Blocks a person may change per minute. Wrights work with large brushes, visitors with their hands.
 const VOLUME = { owner: [6000000, 60], editor: [3000000, 60], visitor: [200000, 60] };
 const FRAMES = [160, 4];                 // edit messages per person
@@ -108,11 +110,29 @@ export function editByModule(room, input, { by = null, save = room.saves } = {})
   return changed;
 }
 
-/** A frame of block edits from a browser. Everything in it happens, or nothing. */
+/** What stood in the cells when the builder saw them last, for a frame that comes late; null for all others. */
+function stoodThere(bytes, count, now) {
+  const d = view(bytes), kind = d.getUint8(1), age = (Math.round(now) - d.getUint16(2, true)) & 0xffff;
+  if (kind !== AGAIN && !(kind === FRESH && age > LATE && age < 0x8000)) return null;
+  const was = new Uint16Array(count);
+  for (let i = 0; i < count; i++) was[i] = d.getUint16(HEAD + count * CELL + i * WAS, true);
+  return was;
+}
+/** Sorts the cells of such a frame: those nobody has touched since, and the true state of the others. What is already as wished counts as untouched. */
+function sortOut(room, cells, was) {
+  const mine = [], theirs = [];
+  for (let i = 0; i < cells.length; i += 4) {
+    const x = cells[i], y = cells[i + 1], z = cells[i + 2], now = room.voxels.get(x, y, z);
+    if (now === was[i / 4] || now === cells[i + 3]) mine.push(x, y, z, cells[i + 3]); else theirs.push(x, y, z, now);
+  }
+  return { mine: Uint16Array.from(mine), theirs };
+}
+
+/** A frame of block edits from a browser. Everything in it happens, or nothing. Only of one that comes late cells may be left out: where somebody else has built meanwhile. */
 export function editByPlayer(room, player, bytes) {
   const { kernel } = room, { net, worlds, now } = kernel;
-  if (bytes.byteLength < HEAD || view(bytes).getUint32(8, true) !== (bytes.byteLength - HEAD) / CELL) kernel.fail('short EDITS');
-  const { opId, cells } = decodeEdits(bytes), count = cells.length / 4, { user } = player;
+  if (bytes.byteLength < HEAD || view(bytes).getUint32(8, true) !== (bytes.byteLength - HEAD) / (view(bytes).getUint8(1) ? CELL + WAS : CELL)) kernel.fail('short EDITS');
+  const { opId, cells } = decodeEdits(bytes), count = cells.length / 4, was = stoodThere(bytes, count, now()), { user } = player;
   if (!count) return;
 
   /** The cells of this edit as they are now. */
@@ -147,12 +167,19 @@ export function editByPlayer(room, player, bytes) {
   player._volume ??= new Bucket(VOLUME[roleAtLeast(user.role, 'mod') ? 'owner' : worlds.role(player.id, room.world.id)] ?? VOLUME.visitor, now());
   if (!player._volume.take(now(), count)) { refuse('That is a lot of blocks for one minute. Take a breath and go on.'); return; }
 
-  const frame = Buffer.allocUnsafe(HEAD + count * CELL);     // the same bytes with the author written in, and air made plain
+  let good = cells, all = true;
+  if (was) {
+    const { mine, theirs } = sortOut(room, cells, was);
+    if (theirs.length) { good = mine; all = false; net._sendRaw(player, encodeEdits(0, 0, theirs)); }      // first the truth, then the answer: the page takes back whatever the answer leaves out
+  }
+  const frame = Buffer.allocUnsafe(HEAD + good.length * 2);  // the same bytes with the author written in, and air made plain
   frame.set(bytes.subarray(0, HEAD));
   frame[1] = 0;
   frame.writeUInt16LE(player.netId, 2);
-  Buffer.from(cells.buffer, cells.byteOffset, cells.byteLength).copy(frame, HEAD);
-  apply(room, cells, { save: room.savesFor(user), by: player.id, frame, asker: player });
+  frame.writeUInt32LE(good.length / 4, 8);
+  Buffer.from(good.buffer, good.byteOffset, good.byteLength).copy(frame, HEAD);
+  apply(room, good, { save: room.savesFor(user), by: player.id, frame, asker: player });
+  if (!all) return;                                          // should it come once more, it is told the same again
   player._edits.add(name);
   if (player._edits.size > KNOWN) player._edits.delete(player._edits.values().next().value);
 }

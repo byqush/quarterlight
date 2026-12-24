@@ -33,6 +33,8 @@ On the server, `k.tryUse('ops')`: `stat(name, fn)`, a number or a short text. `f
 
 All messages, what they answer, and who may send them: `shared/ids.js`. Two are told to everybody without being asked: `ops.closing` (the lights go off at this time) and `ops.rewinding` (the tape of this world runs).
 
+A copy does not know anybody who came after it was made. When the line breaks after an announcement with `back: true`, `client/closing.js` asks `/api/boot` until the server answers; whoever is not known any more reads what happened and gets a button to the title.
+
 On the server bus: `ops:rewound { world, userId, moment }` and `ops:copied { file, bytes, kind }`.
 
 One address: `GET /api/ops/tape/<world>/<moment>`, a world from above as it was. Only for whoever may manage that world.
@@ -44,7 +46,7 @@ Keys: none. Everything is in the menu: *Control room*, *Bring friends*, *Rewind 
 `START.bat` runs `tools/lib-start.mjs`, a process of its own, and that one runs the server. A server cannot restart itself or swap its own database, so it writes a wish and the launcher carries it out.
 Both talk through small files in `<data>/ops/`, see `server/files.js`. Started without the launcher (`npm start`, tools, tests), the buttons that need it say so.
 
-- `launcher.json` has `want: true` when START-LAN.bat was used and the server has no owner yet. The first account is then asked in the game, with 30 seconds to say no.
+- `launcher.json` has `want: true` when START-LAN.bat was used and nobody runs the place yet. The first account made on this computer is then asked in the game, with 30 seconds to say no.
 - Nothing here opens the network unless a person has just said so, in the window or in the game.
 - A copy has the password hashes in it. So it never leaves through the browser; the tab only says where the copies lie.
 

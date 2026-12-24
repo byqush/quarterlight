@@ -166,10 +166,19 @@ async function boot(app, broken) {
   }
 }
 
-/** Into the world of the address, or the city when that door is closed. */
+/** Into the world of the address, to the spot where this player was last, or into the city. A door that has closed meanwhile leads to the city, and one sentence says so. */
 async function arrive(app) {
-  const { world, at } = app.params;
-  const opts = at ? { at: [at.x, at.y, at.z], yaw: at.yaw, pitch: at.pitch } : {};
-  if (!world || world === HOME) { await app.travel.to(HOME, opts); return; }
-  try { await app.travel.to(world, opts); } catch { await app.travel.home(); }
+  const { auto, world: linked, at: spot } = app.params;
+  const { world, name, at, yaw, pitch, instance } = (auto ? null : app.title._goal()) ?? { world: linked ?? HOME, at: spot && [spot.x, spot.y, spot.z], yaw: spot?.yaw, pitch: spot?.pitch };
+  try { await app.travel.to(world, { at, yaw, pitch, instance }); } catch (err) {
+    if (world === HOME) throw err;
+    await app.travel.home();
+    const door = name ?? 'The world of your link', closed = /does not exist/.test(err.message) ? `${door} is gone. You are in the city now.` : `${door} did not open, so you are in the city now. ${err.message}`;
+    app.ui.toast(closed, { kind: 'warn', instead: err.message });
+  }
+  if (!linked || auto) return;
+  // The link has done its work. Left in the address, it would win over the place where somebody presses F5.
+  const rest = new URLSearchParams(location.search);
+  for (const key of ['world', 'at']) rest.delete(key);
+  history.replaceState(null, '', location.pathname + (rest.size ? `?${rest}` : ''));
 }

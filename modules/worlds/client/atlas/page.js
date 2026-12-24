@@ -9,8 +9,8 @@ export const addressOf = card => `${location.origin}/?world=${encodeURIComponent
 
 const names = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 
-/** find({ tag }) or find({ search }): opens the list with it. */
-export function mountPage(app, c, el, ref, { find }) {
+/** find({ tag }) or find({ search }): opens the list with it. at: 'book' shows the guest book first. */
+export function mountPage(app, c, el, ref, { find, at }) {
   const { ui } = app, { h, icon } = ui;
   let card = null, closed = false, mini = null, shot = '', turning = false, offBook = null, focused = null, seen = '';
   const picture = h('div.worlds-page-picture'), head = h('div.worlds-page-head'), facts = h('div.worlds-page-facts'), book = h('section.worlds-page-book', { 'aria-label': 'Guest book' });
@@ -54,7 +54,7 @@ export function mountPage(app, c, el, ref, { find }) {
   function maker() {
     if (card.house) return h('p.worlds-page-by.is-house', null, 'Built by the house');
     if (card.mine) return h('p.worlds-page-by.is-mine', null, 'Yours');
-    if (!card.by) return h('p.worlds-page-by', null, 'Its wright has left');
+    if (!card.by) return h('p.worlds-page-by', null, 'Whoever built it has left');
     const accounts = app.tryUse('accounts');
     return h('p.worlds-page-by', null, 'by ', accounts?.profile ? h('button.ghost.worlds-page-link', { data: { do: 'wright' }, onclick: () => accounts.profile(card.ownerId) }, card.by) : h('b', null, card.by),
       h('button.ghost.worlds-page-link.is-quiet', { data: { do: 'more' }, onclick: () => find({ search: card.by }) }, 'More worlds'));
@@ -111,6 +111,8 @@ export function mountPage(app, c, el, ref, { find }) {
     stopMini(); offBook?.(); offBook = null; card = null;
     el.replaceChildren(h('div.empty', null, icon('telescope'), h('p', null, err.message), h('button', { onclick: () => find({}) }, 'Look at the others')));
   }
+  /** The lines arrive a moment after the page, so it goes there twice. */
+  function toBook() { for (const ms of [0, 350]) setTimeout(() => { if (!closed) book.scrollIntoView({ block: ms ? 'nearest' : 'start' }); }, ms); }
   async function again() {
     try {
       const { card: next } = await c.ask('card', { world: card?.id ?? ref });
@@ -122,6 +124,7 @@ export function mountPage(app, c, el, ref, { find }) {
         book.append(lines);
         paint(next);
         offBook = c.parts.wish.book(lines, next);
+        if (at === 'book') { book.tabIndex = -1; book.focus({ preventScroll: true }); toBook(); }
         if (!el.contains(document.activeElement) && el.closest('.panel')?.contains(document.activeElement)) el.querySelector('[data-autofocus]')?.focus({ preventScroll: true });
       } else paint(next);
     } catch (err) {

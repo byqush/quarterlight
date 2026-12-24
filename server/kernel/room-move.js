@@ -22,7 +22,7 @@ const FAST_MS = 1500;                    // speed from a jump, a hook or a vehic
 const EDIT_GRACE_MS = 1000;              // blocks that appear around somebody do not count against them for this long
 const RIDE = 6;                          // metres between a seated person and the vehicle at most, and
 const RIDE_LAG = 0.35;                   // seconds of its speed on top: passengers see it a little in the past
-const UPDRAFT = 60;                      // metres a rising wind may carry somebody
+const UPDRAFT = 60;                      // metres a rising wind may carry somebody at least; to its top in any case
 const BOUNCE = 42;                       // metres the bounciest block throws somebody up
 const OUTSIDE = 256;                     // metres beyond the borders of the world
 
@@ -185,16 +185,17 @@ export class MoveCheck {
 
   /** Nobody climbs through the air or hangs in it. */
   airborne(s, dy, touching) {
-    const { now } = this.room;
+    const { now } = this.room, special = RISES[s.mode];
     if (touching && this.carried(s)) { this.land(s); return null; }
+    if (special > this.rise) this.rise = special;            // stays until the next ground: the way up goes on for a moment when the mode ends
     if (touching) {                                          // a wall: it stops a fall and throws one a little higher, but nobody walks up a tower
       this.held = this.airAt = now;
       this.airY = s.y;
       this.touchAt ||= now;
-      return dy > 0 && s.y - this.topY > Math.max(this.rise, RISES[s.mode] ?? 0) + this.lift + this.kicks() ? 'rise' : null;
+      return dy > 0 && s.y - this.topY > this.rise + this.lift + this.kicks() ? 'rise' : null;
     }
     this.touchAt = 0;
-    if (this.room.zoneAt(s.x, s.y + 0.9, s.z).y > 0) this.lift = Math.max(this.lift, UPDRAFT);
+    if (this.room.zoneAt(s.x, s.y + 0.9, s.z).y > 0) this.lift = Math.max(this.lift, UPDRAFT, this.windTop(s) - this.topY);
     // Whoever jumps into a place with less gravity keeps the speed of the heavy jump and rises much higher with it. Paid once per flight and gravity.
     const pull = this.gravity();
     if (pull < this.pull) {
@@ -202,8 +203,6 @@ export class MoveCheck {
       this.lift = Math.min(Math.max(this.lift, 2 * UPDRAFT), this.lift * this.pull / pull);
       this.pull = pull;
     }
-    const special = RISES[s.mode];
-    if (special > this.rise) this.rise = special;            // stays until the next ground: the way up goes on for a moment when the mode ends
     if (dy > 0 && s.y - this.topY > this.rise + this.lift) return 'rise';
     if (special !== undefined || this.lift > 0 || this.gravity() < 6) {
       this.airAt = now; this.airY = s.y;
@@ -215,6 +214,15 @@ export class MoveCheck {
       this.airAt = now; this.airY = s.y;
     }
     return null;
+  }
+
+  /** The upper end of the rising winds around a body. */
+  windTop({ x, y, z }) {
+    let top = -Infinity;
+    for (const q of this.room.colliders.zones.values()) {
+      if (q.push?.[1] > 0 && Math.abs(x - q.x) <= q.hx && Math.abs(y + 0.9 - q.y) <= q.hy && Math.abs(z - q.z) <= q.hz) top = Math.max(top, q.y + q.hy);
+    }
+    return top;
   }
 
   /** The middle of a body is never inside a full solid block, unless it was built around it. */

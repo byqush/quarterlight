@@ -15,6 +15,7 @@ export function createLife(k, w) {
     'CREATE INDEX worlds_book_world ON worlds_book (world_id, at)',
     'CREATE TABLE worlds_stays (world_id TEXT NOT NULL, user_id TEXT NOT NULL, day INTEGER NOT NULL, times INTEGER NOT NULL, ms INTEGER NOT NULL, PRIMARY KEY (world_id, user_id)) STRICT, WITHOUT ROWID',
     'CREATE TABLE worlds_days (world_id TEXT NOT NULL, day INTEGER NOT NULL, people INTEGER NOT NULL, times INTEGER NOT NULL, ms INTEGER NOT NULL, PRIMARY KEY (world_id, day)) STRICT, WITHOUT ROWID',
+    'ALTER TABLE worlds_stays ADD COLUMN last INTEGER NOT NULL DEFAULT 0',                  // when the last visit began, for "while you were away"
   ]);
   const TABLES = ['worlds_lit', 'worlds_likes', 'worlds_book', 'worlds_stays', 'worlds_days'];
 
@@ -29,7 +30,7 @@ export function createLife(k, w) {
     if (room.world.ownerId === player.id) return;
     const day = today(), known = db.get('SELECT day FROM worlds_stays WHERE world_id = ? AND user_id = ?', room.world.id, player.id);
     db.tx(() => {
-      db.run('INSERT INTO worlds_stays VALUES (?, ?, ?, 1, 0) ON CONFLICT DO UPDATE SET day = excluded.day, times = times + 1', room.world.id, player.id, day);
+      db.run('INSERT INTO worlds_stays (world_id, user_id, day, times, ms, last) VALUES (?, ?, ?, 1, 0, ?) ON CONFLICT DO UPDATE SET day = excluded.day, times = times + 1, last = excluded.last', room.world.id, player.id, day, now());
       db.run('INSERT INTO worlds_days VALUES (?, ?, 1, 1, 0) ON CONFLICT DO UPDATE SET people = people + ?, times = times + 1', room.world.id, day, known?.day === day ? 0 : 1);
     });
   });

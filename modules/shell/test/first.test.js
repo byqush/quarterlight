@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { server, sleep } from '../../../tools/testkit.mjs';
 import { MSG } from '../shared/ids.js';
-import { PRIZE, STEPS, firstOpen, offered } from '../shared/steps.js';
+import { OWN_DOOR, PRIZE, STEPS, VISIT, VISIT_BOOK, nextStep, offered } from '../shared/steps.js';
 
 const ALL = STEPS.map(s => s.id), PLAIN = ['walk', 'use', 'door'];
 const TMP = path.resolve(import.meta.dirname, '../../../.tmp/W18.2');
@@ -39,17 +39,73 @@ async function telescope(s, c) {
 test('the steps are sound data', () => {
   assert.deepEqual(ALL, ['walk', 'use', 'look', 'door', 'world', 'block', 'coin']);
   for (const s of STEPS) for (const key of ['title', 'say', 'away', 'done']) assert.ok(s[key]?.length > 3 && s[key].length < 80, `${s.id}.${key}`);
+  for (const s of [VISIT, VISIT_BOOK, OWN_DOOR]) for (const key of ['title', 'say', 'away']) assert.ok(s[key]?.length > 3 && s[key].length < 80, `${s.id}.${key}`);
+  const door = STEPS.find(s => s.id === 'door');
+  assert.notEqual(door.away, door.say, 'where no door stands, nobody may be sent to one');
   assert.deepEqual(offered(() => false).map(s => s.id), PLAIN);
   assert.deepEqual(offered((name, side) => side === 'client').map(s => s.id), ['walk', 'use', 'look', 'door']);       // nobody can place a block in a world that cannot be made
-  assert.equal(firstOpen(STEPS, ['walk', 'look'])?.id, 'use');
-  assert.equal(firstOpen(STEPS, ALL), null);
 });
+
+/** Takes one step after the other: at(done) says where somebody stands. Returns the order in which the guide speaks of them. */
+function road(at, from = []) {
+  const done = [...from], said = [];
+  for (let step; (step = nextStep(STEPS, done, at(done))) && said.length < 20;) { said.push(step.id); done.push(step.id); }
+  assert.equal(nextStep(STEPS, done, at(done)), null);
+  return said;
+}
+
+test('the next step follows where somebody stands', () => {
+  assert.deepEqual(road(() => ''), ALL, 'who follows the guide hears it in its order');
+  assert.equal(nextStep(STEPS, ['walk', 'look'])?.id, 'use');
+  // a world first, from the menu: at home the block and the coin, then in the city a door, and the small things last
+  assert.deepEqual(road(done => (done.includes('coin') ? '' : 'home'), ['world']), ['block', 'coin', 'door', 'walk', 'use', 'look']);
+  assert.equal(nextStep(STEPS, ['world'], '')?.id, 'door', 'back in the city before anything was built');
+  // a door first
+  assert.deepEqual(road(() => '', ['door']), ['world', 'block', 'coin', 'walk', 'use', 'look']);
+  // past the mirror: nobody is held up by it, and it is not forgotten
+  assert.equal(nextStep(STEPS, ['walk', 'use'])?.id, 'look');
+  assert.equal(nextStep(STEPS, ['walk', 'use', 'door'])?.id, 'world');
+  assert.equal(nextStep(STEPS, ALL.filter(id => id !== 'look'), 'home')?.id, 'look');
+});
+
+test('at home the guide speaks of the block, elsewhere of the way on', () => onServer(async s => {
+  pretend(s.kernel);
+  const ann = await s.client({ name: 'Ann' });
+  await ann.enter('overglass');
+  const mine = await createWorld(s, ann);
+  assert.equal((await news(ann, 'world')).step, 'door');
+  await ann.enter(mine.id);
+  assert.equal((await tour(ann)).step, 'block', 'and not a door that does not stand there');
+  await ann.enter('overglass');
+  assert.equal((await tour(ann)).step, 'door');
+}));
+
+test('the own door is shown until somebody stood in front of it, also after the last step', () => onServer(async s => {
+  pretend(s.kernel);
+  const ann = await s.client({ name: 'Ann' }), hub = s.kernel.worlds.bySlug('overglass');
+  await ann.enter('overglass');
+  const mine = await createWorld(s, ann);
+  const dark = await tour(ann);
+  assert.deepEqual([dark.lit, dark.seen, dark.liked], [[], false, false]);
+  assert.deepEqual(new Set(dark.novisit), new Set(['overglass', hub.id, mine.id]), 'doors that do not count as a visit');
+  await s.kernel.worlds.update(mine.id, { visibility: 'public' });
+  assert.deepEqual((await tour(ann)).lit, [mine.id]);
+  s.kernel.bus.emit('worlds:like', { worldId: 'w_other', userId: ann.me.id });
+  assert.equal((await tour(ann)).liked, true);
+  const seen = await ann.request(MSG.did, { step: 'own' });
+  assert.equal(seen.seen, true);
+  assert.ok(!seen.done.includes('own') && !seen.paid, 'it is no step and earns nothing');
+  await ann.close();
+  const again = await s.client({ name: 'Ann', cookie: ann.cookie });
+  await again.enter('overglass');
+  assert.equal((await tour(again)).seen, true, 'never again');
+}));
 
 test('without the other squads three steps remain, each by its real event, and the prize is paid once', () => onServer(async s => {
   const ann = await s.client({ name: 'Ann' }), toured = [];
   s.kernel.bus.on('shell:toured', e => toured.push(e.userId));
   await ann.enter('overglass');
-  assert.deepEqual(await tour(ann, []), { state: 'on', done: [], step: 'walk', steps: PLAIN, home: null, paid: false });
+  assert.deepEqual(await tour(ann, []), { state: 'on', done: [], step: 'walk', steps: PLAIN, home: null, paid: false, liked: false, seen: false, lit: [], novisit: ['overglass', s.kernel.worlds.bySlug('overglass').id] });
 
   assert.equal((await ann.request(MSG.did, { step: 'walk' })).step, 'use');
   await telescope(s, ann);
@@ -123,16 +179,17 @@ test('steps count in any order, and publishing counts as lighting', () => onServ
   const ann = await s.client({ name: 'Ann' });
   await ann.enter('overglass');
   const mine = await createWorld(s, ann);
-  assert.equal((await news(ann, 'world')).step, 'walk');
+  assert.equal((await news(ann, 'world')).step, 'door');
   s.kernel.bus.emit('worlds:publish', { world: mine.id, userId: ann.me.id });
   assert.deepEqual((await news(ann, 'coin')).done, ['world', 'coin']);
-  assert.equal((await ann.request(MSG.did, { step: 'walk' })).step, 'use');
+  assert.equal((await ann.request(MSG.did, { step: 'walk' })).step, 'door');
 }));
 
 test('skipping is respected, steps still count, and taking up again goes on where it was', () => onServer(async s => {
   const ann = await s.client({ name: 'Ann' });
   await ann.enter('overglass');
-  assert.deepEqual(await ann.request(MSG.tour, { on: false }), { state: 'skipped', done: [], step: null, steps: PLAIN, home: null, paid: false });
+  const off = await ann.request(MSG.tour, { on: false });
+  assert.deepEqual([off.state, off.done, off.step, off.steps, off.paid], ['skipped', [], null, PLAIN, false]);
   await ann.request(MSG.did, { step: 'walk' });
   await telescope(s, ann);
   assert.equal((await news(ann, 'use')).state, 'skipped');

@@ -11,6 +11,8 @@ const LIGHTS_PER_FRAME = 48;       // still props whose block light is measured 
 const ICON = 128;
 const LONGEST_SHADOW = 12;         // times the height of a thing: by then even the light of a low sun has lost it
 const CRUMBS_FROM = 26, CRUMB = 0.4;       // metres from the camera on, and radius: parts whose shadow is a few dots wide
+const MINE_MS = 10000;             // how long I remember what I changed: a server that is cut off loses about its last second
+const BACK_MS = 12000;             // how long a thing waits for the line, as long as every other request
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** A point given relative to a prop, in the world. */
@@ -395,6 +397,14 @@ export function createProps(app) {
     return promise;
   }
 
+  // ── what I changed last ───────────────────────────────────────────────
+  const mine = new Map();                                       // id -> when I placed, changed or removed it
+  const forget = () => { const t = performance.now() - MINE_MS; for (const [id, at] of mine) { if (at > t) break; mine.delete(id); } };
+  const note = id => { forget(); mine.delete(id); mine.set(id, performance.now()); };
+  app.bus.on('net:lost', forget);
+  /** True when the line is back in time. */
+  const lineBack = () => new Promise(done => { const off = app.bus.on('net:back', () => { off(); clearTimeout(timer); done(true); }), timer = setTimeout(() => { off(); done(false); }, BACK_MS); });
+
   // ── the part modules see ──────────────────────────────────────────────
   const props = {
     model(type, h) {
@@ -414,11 +424,19 @@ export function createProps(app) {
       return rec.view;
     },
     async place({ type, x, y, z, yaw = 0, scale = 1, data }) {
-      const { prop } = await app.net.request('prop.place', { type, x, y, z, yaw, scale, data: dataOf(defOf(type), data) });
+      const ask = () => app.net.request('prop.place', { type, x, y, z, yaw, scale, data: dataOf(defOf(type), data) }), here = app.store.get('world')?.id;
+      let prop;
+      try { ({ prop } = await ask()); } catch (err) {
+        if (!err.offline || !(await lineBack()) || app.store.get('world')?.id !== here) throw err;
+        // It left just before the line broke, and nobody knows whether it arrived. By now the page has everything that stands here.
+        const me = app.store.get('me')?.id;
+        prop = props.all(type).find(p => p.by === me && Math.hypot(p.x - x, p.y - y, p.z - z) < 1e-4) ?? (await ask()).prop;
+      }
+      note(prop.id);
       return props.get(prop.id) ?? prop;
     },
-    async update(id, d) { const { prop } = await app.net.request('prop.update', { id, patch: d }); return props.get(id) ?? prop; },
-    async remove(ids) { await app.net.request('prop.remove', { ids }); },
+    async update(id, d) { const { prop } = await app.net.request('prop.update', { id, patch: d }); note(id); return props.get(id) ?? prop; },
+    async remove(ids) { await app.net.request('prop.remove', { ids }); for (const id of ids) note(id); },
     use: (id, payload) => app.net.request('prop.use', payload === undefined ? { id } : { id, payload }),
     ghost: setGhost,
     icon, picture,
@@ -430,6 +448,19 @@ export function createProps(app) {
     },
     kit,
 
+    /** The server was cut off. list: the things in its world now. Answers the requests that make it as I left it. */
+    _redo(list) {
+      const there = new Map(list.map(p => [p.id, p])), jobs = [], { request } = app.net;
+      for (const id of mine.keys()) {
+        const now = recs.get(id)?.prop, old = there.get(id);
+        if (!now) { if (old) jobs.push(() => request('prop.remove', { ids: [id] })); continue; }
+        const { type, x, y, z, yaw, scale, data } = now, at = { x, y, z, yaw, scale, data: structuredClone(data) };
+        if (!old) jobs.push(() => request('prop.place', { type, ...at }));
+        else if (['x', 'y', 'z', 'yaw', 'scale'].some(k => old[k] !== now[k]) || JSON.stringify(old.data) !== JSON.stringify(data)) jobs.push(() => request('prop.update', { id, patch: at }));
+      }
+      mine.clear();
+      return jobs;
+    },
     _enter(all) { for (const p of all) add(p); },
     _add(prop) { app.bus.emit('prop:add', { prop: add(prop).prop }); },
     _patch: patch,

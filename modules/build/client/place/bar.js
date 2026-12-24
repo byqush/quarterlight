@@ -1,8 +1,10 @@
 // The bar of the build mode: tools, what is in the hand, nine slots, shape and turn, taking back, the shelf, and the strip with the keys.
 // Everything is made once; news on the bus only changes what is different.
+import { signOf } from './signs.js';
 import { createStrip } from './strip.js';
 
 const ASK = 12;                        // frames between two questions to the tool whether its keys mean something else by now
+const STEP_MS = 1300;                  // so long the tools before and after have a name, once somebody goes through them
 const cap = word => word[0].toUpperCase() + word.slice(1);
 
 export function createBar(app, core) {
@@ -13,26 +15,52 @@ export function createBar(app, core) {
   const button = (cls, name, run, ...inside) => h(`button.${cls}`, { title: name, 'aria-label': name, tabindex: '-1', onclick(e) { e.currentTarget.blur(); byHand = true; try { run(); } finally { byHand = false; } } }, ...inside);
   /** A hint with the key in it, for the mouse that rests on a button. */
   const hint = (el, words, action) => {
-    const key = action && app.input.device !== 'touch' ? app.input.glyph(action) : '', text = key ? `${words} (${key})` : words;
+    const key = action && app.input.device !== 'touch' ? signOf(app, action) : '', text = key ? `${words} (${key})` : words;
     if (el.title !== text) { el.title = text; el.setAttribute('aria-label', words); }
   };
   /** The key itself, in small, on what is used most: while building the mouse belongs to the view, so nobody can point at a button to learn it. */
   const caps = [];
   const keyCap = action => { const el = h('kbd.build-cap', { 'aria-hidden': 'true' }); caps.push({ el, action }); return el; };
-  const drawCaps = () => { for (const { el, action } of caps) { const key = app.input.device === 'touch' ? '' : app.input.glyph(action); if (el.textContent !== key) el.textContent = key; } };
+  // Two buttons of a gamepad are too wide for the row of tools, and the strip above says the same.
+  const drawCaps = () => { for (const { el, action } of caps) { let key = app.input.device === 'touch' ? '' : signOf(app, action); if (action === 'build.tool' && key.length > 3) key = ''; if (el.textContent !== key) { el.textContent = key; el.classList.toggle('is-long', key.length > 3); } } };
   const src = (img, url) => { if (img.getAttribute('src') !== url) img.setAttribute('src', url); };
 
   // ── tools ─────────────────────────────────────────────────────────────
-  const tools = h('div.build-tools', { role: 'toolbar', 'aria-label': 'Tools' });
-  let keys = [];
+  const tools = h('div.build-tools', { role: 'toolbar', 'aria-label': 'Tools', onscroll: () => edges() });
+  // A tool that is reached from inside another one, such as the stamp, has no button. While it is in the hand it is named here.
+  const doing = h('span.build-doing', { role: 'status', hidden: true });
+  let keys = [], stepping = 0;
+  /** Where the row goes on beyond its edge, it fades out there. */
+  function edges() {
+    const over = tools.scrollWidth - tools.clientWidth;
+    tools.classList.toggle('goes-left', over > 2 && tools.scrollLeft > 2);
+    tools.classList.toggle('goes-right', over > 2 && tools.scrollLeft < over - 2);
+  }
+  function press(tool) { core.setTool(tool.id); if (core.tool() === tool) try { tool.press?.(); } catch (err) { app.log.error(`press() of the build tool "${tool.id}" failed`, err); } }
   function drawTools() {
-    keys = core.tools().filter(t => !t.hidden).map(tool => ({ tool, el: button('build-tool', tool.title, () => core.setTool(tool.id), icon(tool.icon), h('span', null, tool.title)) }));
-    tools.replaceChildren(...keys.map(k => k.el));
+    keys = core.tools().filter(t => !t.hidden).map(tool => ({ tool, el: button('build-tool', tool.title, () => press(tool), icon(tool.icon), h('span', null, tool.title)) }));
+    keys.forEach(({ tool, el }, i) => { if (i < 9) hint(el, tool.title, `build.tool${i + 1}`); });
+    tools.replaceChildren(doing, ...keys.map(k => k.el));
     markTool();
   }
   function markTool() {
-    const now = core.tool(), up = now?.hidden ? core.tools().filter(t => !t.hidden && t.order <= now.order).at(-1) : now;       // a tool inside another one lights the one it belongs to
-    for (const { tool, el } of keys) { el.setAttribute('aria-pressed', tool === up); if (tool === up) el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }
+    const now = core.tool(), at = keys.findIndex(k => k.tool === now), inside = !!now?.hidden;
+    doing.hidden = !inside;
+    root.classList.toggle('is-doing', inside);
+    if (inside) { let text = ''; try { text = now.doing?.(); } catch (err) { app.log.error(`doing() of the build tool "${now.id}" failed`, err); } doing.replaceChildren(icon(now.icon), h('span', null, text || now.title)); tools.scrollLeft = 0; }
+    keys.forEach(({ el }, i) => {
+      el.setAttribute('aria-pressed', i === at);
+      el.classList.toggle('is-near', at >= 0 && keys.length > 2 && (i === (at + 1) % keys.length || i === (at + keys.length - 1) % keys.length));
+      if (i === at) el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    });
+    edges();
+  }
+  /** Going through the tools one by one: for a moment the neighbours have names too, so one sees where the next press leads. */
+  function step() {
+    clearTimeout(stepping);
+    root.classList.add('is-stepping');
+    stepping = setTimeout(() => { root.classList.remove('is-stepping'); edges(); }, STEP_MS);
+    edges();
   }
 
   // ── slots ─────────────────────────────────────────────────────────────
@@ -42,12 +70,12 @@ export function createBar(app, core) {
   });
   const held = h('span.build-held', { role: 'status' });
   function drawSlots() {
-    const list = core.slots();
+    const list = core.slots(), styles = core.styles();
     slots.forEach(({ el, img }, i) => {
       const s = list[i], def = s && (s.kind === 'prop' ? app.reg.props : app.reg.blocks).get(s.id);
       img.hidden = !def;
       img.classList.toggle('is-thing', s?.kind === 'prop');
-      if (def) src(img, s.kind === 'prop' ? app.props.icon(s.id) : app.voxels.icon(def.num, core.shape));
+      if (def) src(img, s.kind === 'prop' ? app.props.icon(s.id) : app.voxels.icon(def.num, styles[i].shape));
       el.setAttribute('aria-pressed', i === core.slot);
       hint(el, def?.title ?? 'Empty', `build.slot${i + 1}`);
     });
@@ -113,6 +141,7 @@ export function createBar(app, core) {
     },
     'build:tools': later(drawTools),
     'build:tool': ({ old }) => { later(markTool)(); if (old && core.tool() && !byHand) app.audio.play('ui:tab'); },
+    'build:step': later(step),
     'build:slots': later(() => {
       drawSlots(); drawStyle();
       if (core.slot !== lastSlot && !byHand) app.audio.play('ui:tab', { volume: 0.6 });
@@ -129,7 +158,7 @@ export function createBar(app, core) {
       el.append(root);
       const offs = Object.entries(NEWS).map(([evt, fn]) => bus.on(evt, fn));
       // On a phone the bar takes the lower edge; whatever stood there moves up by its height, see place.css.
-      const size = new ResizeObserver(() => app.ui.root.style.setProperty('--build-lift', `${Math.ceil(root.offsetHeight)}px`));
+      const size = new ResizeObserver(() => { app.ui.root.style.setProperty('--build-lift', `${Math.ceil(root.offsetHeight)}px`); edges(); });
       size.observe(root);
       all();
       return () => { offs.forEach(off => off()); size.disconnect(); strip.release(); };

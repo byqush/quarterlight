@@ -1,13 +1,13 @@
 // What the player reads while the wires are visible: the name of what the crosshair rests on, what each key does right now,
 // and for a few seconds after connecting the other ways these two machines could be connected.
+import { cap as capOf } from '../caps.js';
 import { nameOf, pairs, sentence, tryPort } from './words.js';
 
 export function createBar(app, now) {
   const { ui, input, bus } = app, { h, icon } = ui;
   let label = null, box = null, seen = {};
 
-  const caps = id => h('kbd', null, input.glyph(id));
-  const hint = (id, text, run) => h('button.logic-hint', { tabindex: '-1', onclick: run }, caps(id), h('span', null, text));
+  const hint = (id, text, run) => h('button.logic-hint', { tabindex: '-1', onclick: run }, capOf(app, id), h('span', null, text));
 
   function hints() {
     const { view } = now, { machine, wire, source } = view, list = [];
@@ -42,7 +42,7 @@ export function createBar(app, now) {
 
   function choiceList() {
     const { choice } = now, { options, made } = choice, next = (options.indexOf(made) + 1) % options.length;
-    const cap = i => (input.device !== 'pad' ? input.glyph(`logic.choice${i + 1}`) || String(i + 1) : i === next ? input.glyph('logic.other') : '');      // a pad steps through them with one button
+    const cap = i => (input.device === 'touch' ? '' : input.device !== 'pad' ? input.glyph(`logic.choice${i + 1}`) || String(i + 1) : i === next ? input.glyph('logic.other') : '');      // a pad steps through them with one button
     return h('div.logic-choice', { role: 'group', 'aria-label': 'Other ways to connect' }, h('p', null, 'Connected. Something else instead?'),
       options.map((w, i) => h(`button.logic-way.logic-${w.kind}`, { tabindex: '-1', 'aria-pressed': String(w === made), onclick: () => now.pick(i) },
         cap(i) ? h('kbd', null, cap(i)) : null, h('i.logic-plug', { 'aria-hidden': 'true' }), h('span', null, w.text))));

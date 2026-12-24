@@ -15,6 +15,7 @@ const LIFE = [4200, 62, 15000];                // ms: at least, for each charact
 const OWN = [2600, 26, 6000];                  // the same for your own words: you know them, and they stand in front of the answer
 const SEEN = 46;                               // metres
 const NEAREST = 0.9;                           // closer than this it would fill the view, as your own does when you look through your own eyes
+const SHOULDERS = 0.35;                        // metres from the middle of somebody to their side
 const POST = 0.62, LINK = 0.3;                 // length of the post, and of the piece between two signs of one person
 const EDGE = 0.13, RIM = 0.055, ROUND = 0.42, BEND = 5;   // coloured edge, dark rim outside of it, radius of the corners, steps per corner
 const STIFF = 260, DAMP = 17;                  // the spring of the arrival
@@ -34,7 +35,15 @@ function sizeAt(d) {
 const EM = 44;                                 // pixels of a letter on the canvas
 const LEADING = 1.26, SIDE = 0.66, TOP = 0.4;  // line height and margins, in letters
 const NARROW = 13, WIDE = 25;                  // a text longer than NARROW is broken into lines, never wider than WIDE
+const MOST = 120;                              // letters on one sign: a longer one would grow over the name of the world and the line of the guide
 const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/** As much of a text as fits on a sign, up to the end of a word. The chat has all of it. */
+function shorten(text) {
+  if (text.length <= MOST) return text;
+  const cut = [...text].slice(0, MOST).join(''), at = cut.lastIndexOf(' ');
+  return `${(at > MOST * 0.6 ? cut.slice(0, at) : cut).trimEnd()}\u2026`;
+}
 
 /** Breaks a text into lines no wider than max pixels. Words that are too long are broken between two letters. */
 function wrap(g, text, max) {
@@ -75,7 +84,7 @@ function paintCoin(g, x, y, r) {
 /** Paints what a line says on cream enamel. Resolves with { map, w, h }, the size in letters. */
 async function paintSign(THREE, line) {
   const coin = line.kind === 'coin', font = `${line.kind === 'me' ? 'italic ' : ''}700 ${EM}px Barlow`;
-  const text = coin ? line.text[0].toUpperCase() + line.text.slice(1) : line.kind === 'me' ? `${line.from.name} ${line.text}` : line.text;
+  const said = shorten(line.text), text = coin ? line.text[0].toUpperCase() + line.text.slice(1) : line.kind === 'me' ? `${line.from.name} ${said}` : said;
   await document.fonts.load(font, text).catch(() => {});                      // without it the letters of the system do
   const canvas = document.createElement('canvas'), g = canvas.getContext('2d');
   g.font = font;
@@ -248,8 +257,8 @@ export function createBubbles(c) {
     sign.material.map = map;
     sign.stack = stack;
     sign.born = now;
-    const [least, each, most] = p.me ? OWN : LIFE;
-    sign.until = now + Math.min(most, least + line.text.length * each);
+    const [least, each, most] = p.me ? OWN : LIFE, letters = Math.min(MOST, line.text.length);
+    sign.until = now + Math.min(most, least + letters * each);
     sign.size = app.ui.root.classList.contains('calm') ? 1 : 0.25;
     sign.speed = 0;
     sign.y = 0;
@@ -325,9 +334,12 @@ export function createBubbles(c) {
     stack.depth = x * ahead.x + y * ahead.y + z * ahead.z;
     stack.shown = stack.depth > NEAREST && stack.depth < SEEN;
     if (!stack.shown) return;
-    const k = scale / stack.depth;
+    const k = scale / stack.depth, body = SHOULDERS * k, head = high / 2 - (x * up.x + y * up.y + z * up.z) * k;
     stack.sx = wide / 2 + (x * right.x + y * right.y + z * right.z) * k;
-    stack.base = high / 2 - (x * up.x + y * up.y + z * up.z) * k - (mine ? 0 : nameHigh(p) + 2);      // screen y of the foot of the post
+    // A sign without its speaker says nothing: at the edge of the picture it would only cover other things. What was said stands in the chat.
+    stack.shown = stack.sx > -body && stack.sx < wide + body && head < high && head + p.avatar.height * k > 0;
+    if (!stack.shown) return;
+    stack.base = head - (mine ? 0 : nameHigh(p) + 2);      // screen y of the foot of the post
     stack.letter = sizeAt(stack.depth) * rem;
     stack.wide = 0;
     stack.high = 0;

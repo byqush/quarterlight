@@ -24,6 +24,19 @@ A **gadget** is a prop with ports. A **wire** leads from an output of one to an 
 
 A gadget of another module: `reg.kind('gadgets').add({ id, title, group, icon, blurb, ins: [{ id, label, kind }], outs: [...] })` with the id of the prop type, `kind` = `pulse`, `level` or `number`.
 
+## Company
+
+Whoever begins a game at its cabinet rings for company (`server/rules/ring.js`): people within 15 m and the party, wherever it is in this world, are asked for eight seconds and join with one key (`client/rules/ring.js`, on the card of `social`). Nobody is asked who is away, plays already, has blocked the caller or takes no invitations, and nobody is asked twice within a minute by the same person. Whoever was asked may join from afar and is brought to the cabinet.
+
+A game waits until enough people are there. The setting `people` says how many; 0 means two for `together` and `teams` with a lobby, otherwise one. While it waits, a press on "ready" starts it with those who are there, unless `alone` is off. Reaching the goal while it waits counts too.
+
+The input `win` of a cabinet ends a game `together` for everybody at once. The input `home` is a finish line for one person: the game ends when the last one has arrived, and from the first arrival on nobody joins any more.
+
+- Browser to server: `logic.join { id }`, `logic.decline { id }`, `logic.quit {}`, `logic.lastkit {} -> { name }`.
+- Server to browser: `logic.ring { game, title, by, kind, waits, seconds }` or `{ game, off: true }`.
+
+People who finish `together` are one line in the best list, with `ids` of everybody on it. People who are brought to the same point stand side by side (`server/spots.js`).
+
 ## Events
 
 In the browser the store value `logic.game` is the id of the cabinet you are playing at, or null. Whoever has small talk waits while it is set.
@@ -39,8 +52,8 @@ The blocks of a kit are laid by nobody: the `edit` event of a kit has no `userId
 | --- | --- |
 | always | N: wires and the shelf of machines |
 | the wires are visible | click connects, right click lets go or cuts, E settings, T tries, X cuts, Q shelf |
-| something is carried | click puts it down, R turns it, right click or Q puts it away |
-| in a game | R ready, or the run again, Backspace leaves |
+| something is carried | click puts it down, R turns it, right click or Q puts it away. The bar has a button for each of the three, for fingers |
+| in a game | R ready, start without more people, once more, or the run again; Backspace leaves |
 
 ## Limits
 

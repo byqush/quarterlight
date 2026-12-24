@@ -1,4 +1,4 @@
-// What the shelf remembers for each person in this browser: the nine slots, the favourites and what was used last.
+// What the shelf remembers for each person in this browser: the nine slots with their shapes, the favourites and what was used last.
 // Whatever cannot be read is left out piece by piece: a damaged entry never costs the good ones beside it.
 import { cellNum } from '../../../../shared/cells.js';
 
@@ -6,16 +6,17 @@ export const RECENT = 16, FAVOURITES = 96;
 const SLOTS = 9, SOON = 400;           // ms until a change is written
 const KINDS = new Set(['block', 'prop']);
 
-const list = v => (Array.isArray(v) ? v : []);
+const list = v => (Array.isArray(v) ? v : []), whole = (v, n) => (Number.isInteger(v) && v >= 0 && v < n ? v : 0);
 export const nameOf = e => `${e.kind} ${e.id}`;
 
-/** raw: whatever was in the storage. known(kind, id): may this be shown. Returns { slots: nine entries or null, slot, favourites, recent }. */
+/** raw: whatever was in the storage. known(kind, id): may this be shown. Returns { slots: nine entries or null, styles, slot, favourites, recent }. */
 export function clean(raw, known) {
   const entry = v => (Array.isArray(v) && KINDS.has(v[0]) && typeof v[1] === 'string' && known(v[0], v[1]) ? { kind: v[0], id: v[1] } : null);
   const many = (v, most) => { const seen = new Set(); return list(v).map(entry).filter(e => e && !seen.has(nameOf(e)) && seen.add(nameOf(e))).slice(0, most); };
   const from = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, slots = list(from.slots).slice(0, SLOTS).map(entry);
   return {
-    slots: slots.some(Boolean) ? Array.from({ length: SLOTS }, (_, i) => slots[i] ?? null) : null,          // nothing usable: the slots a new wright starts with
+    slots: slots.some(Boolean) ? Array.from({ length: SLOTS }, (_, i) => slots[i] ?? null) : null,          // nothing usable: the slots a new builder starts with
+    styles: Array.from({ length: SLOTS }, (_, i) => { const [shape, turn, tip] = list(list(from.styles)[i]); return { shape: whole(shape, 8), turn: whole(turn, 4), tip: tip === 1 }; }),
     slot: Number.isInteger(from.slot) && from.slot >= 0 && from.slot < SLOTS ? from.slot : 0,
     favourites: many(from.favourites, FAVOURITES), recent: many(from.recent, RECENT),
   };
@@ -35,7 +36,7 @@ export function createKeep(app, core) {
     clearTimeout(timer);
     timer = 0;
     if (!who) return;
-    try { localStorage.setItem(key(), JSON.stringify({ v: 1, slots: core.slots().map(pack), slot: core.slot, favourites: favourites.map(pack), recent: recent.map(pack) })); } catch { /* a private window forgets it, building goes on */ }
+    try { localStorage.setItem(key(), JSON.stringify({ v: 1, slots: core.slots().map(pack), styles: core.styles().map(s => [s.shape, s.turn, s.tip ? 1 : 0]), slot: core.slot, favourites: favourites.map(pack), recent: recent.map(pack) })); } catch { /* a private window forgets it, building goes on */ }
   }
   const soon = () => { if (!loading && who && !timer) timer = setTimeout(save, SOON); };
 
@@ -49,7 +50,7 @@ export function createKeep(app, core) {
     recent = kept.recent;
     loading = true;
     try {
-      (kept.slots ?? start).forEach((e, i) => core.putSlot(i, e));
+      (kept.slots ?? start).forEach((e, i) => core.putSlot(i, e, kept.styles[i]));
       core.setSlot(kept.slot);
     } finally { loading = false; }
     tell('all');
@@ -57,6 +58,7 @@ export function createKeep(app, core) {
 
   store.on('me', me => { if (me?.id && me.id !== who) load(me.id); }, true);
   bus.on('build:slots', soon);
+  bus.on('build:style', soon);
   window.addEventListener('pagehide', () => { if (timer) save(); });
 
   function used(entry) {

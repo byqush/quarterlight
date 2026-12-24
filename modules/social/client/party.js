@@ -82,15 +82,39 @@ export function createParty(c) {
     endTrip();
     if (d.off || !d.world) return;
     const left = () => Math.max(0, Math.ceil((d.at - net.now()) / 1000)), count = h('b.social-party-count', { 'aria-hidden': 'true' }, left());
-    const over = then => () => { clearInterval(trip?.timer); trip = null; return then?.(); }, leader = party?.leader;
+    const over = then => () => { clearInterval(trip?.timer); trip = null; return then?.(); };
     trip = {
       timer: setInterval(() => { count.textContent = left(); }, 200),
       close: c.ask({
         id: 'party.move', face: count, title: `Following ${d.by} to ${d.world.name}`, text: 'Your party moves on together.', tone: 'bulb', sound: 'social:party-move',
         yes: 'Go now', no: 'Stay', seconds: Math.max(1, (d.at - net.now()) / 1000),
-        onYes: over(() => (leader ? net.request('social.join', { id: leader }) : null)), onNo: over(() => request('stay')), onGone: over(),
+        onYes: over(() => request('go')), onNo: over(() => request('stay')), onGone: over(),
       }),
     };
+  });
+
+  /** I lead, and somebody could not follow: who, why, and the one thing that helps. */
+  net.on('social.party.behind', d => {
+    const names = d.who.map(p => p.name), title = `${list(names)} could not come along`, only = names.length === 1;
+    const act = d.call.length ? { yes: only ? `Call ${names[0]}` : 'Call them', onYes: () => callAll(d.who.filter(p => d.call.includes(p.id))) }
+      : d.join ? { yes: `Back to ${d.who.find(p => p.id === d.join).name}`, onYes: () => net.request('social.join', { id: d.join }) } : null;
+    if (!act) { ui.toast(`${title}. ${d.text}`, { icon: 'users-round', kind: 'warn', ms: 8000 }); return; }
+    c.ask({ id: 'party.behind', face: kit.face(d.who[0], 44), title, text: d.text, tone: 'bulb', no: 'Go on alone', seconds: 40, ...act });
+  });
+  async function callAll(people) {
+    for (const p of people) {
+      try { await c.friends.call(p.id, p.name); } catch (err) { ui.toast(err.message, { kind: 'bad' }); }
+    }
+  }
+
+  /** The party went on or ended while I was away. */
+  net.on('social.party.over', d => {
+    if (!d.who.length) { ui.toast(d.text, { icon: 'users-round', ms: 8000 }); return; }
+    c.ask({
+      id: 'party.over', icon: 'users-round', title: d.text, text: `You travelled with ${list(d.who)}.`, tone: 'teal', sound: 'social:party-ask', seconds: 60,
+      yes: d.going ? 'Go back in' : 'Form it again', no: 'Not now',
+      onYes: async () => { if ((await request('back')).asked) ui.toast('The question is on its way.', { kind: 'good', icon: 'users-round' }); },
+    });
   });
 
   // ── everybody ready? ────────────────────────────────────────────────────

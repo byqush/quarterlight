@@ -24,8 +24,8 @@ export function createShelf(app, core, keep, looks) {
     let tile = tiles.get(key);
     if (!tile) {
       const img = h('img', { alt: '', draggable: 'false' });
-      tile = h('div.build-shelf-tile', { class: r.kind === 'prop' ? 'is-thing' : null }, h('button.build-shelf-take', null, img, h('span', null, r.def.title)),
-        h('button.build-shelf-star', { tabindex: '-1', title: 'Favourite (Shift + Enter)', 'aria-label': `Favourite: ${r.def.title}` }, icon('star', 14)), h('i.build-shelf-in'));
+      tile = h('div.build-shelf-tile', { class: r.kind === 'prop' ? 'is-thing' : null }, h('button.build-shelf-take', { 'aria-keyshortcuts': 'Shift+Enter' }, img, h('span', null, r.def.title)),
+        h('button.build-shelf-star', { tabindex: '-1', title: 'Favourite', 'aria-label': `Favourite: ${r.def.title}` }, icon('star', 14)), h('i.build-shelf-in'));
       tiles.set(key, tile);
       pictures.add(img, r.kind, r.def);
     }
@@ -48,7 +48,7 @@ export function createShelf(app, core, keep, looks) {
       el.setAttribute('aria-pressed', i === core.slot);
       el.setAttribute('aria-label', `Slot ${i + 1}: ${def?.title ?? 'empty'}`);
       img.hidden = !def;
-      if (def && narrow.matches) img.src = s.kind === 'prop' ? app.props.icon(s.id) : app.voxels.icon(def.num, 0);
+      if (def && narrow.matches) img.src = s.kind === 'prop' ? app.props.icon(s.id) : app.voxels.icon(def.num, core.styles()[i].shape);
     });
     say();
   }
@@ -114,7 +114,7 @@ export function createShelf(app, core, keep, looks) {
   function say() {
     const r = pointed && entries.get(pointed), touch = input.device === 'touch';
     footTitle.textContent = r ? r.def.title : `Into slot ${core.slot + 1}`;
-    footText.textContent = r ? about(r) : touch ? 'Tap a picture to put it there.' : 'Click a picture. Point and press 1 to 9 for another slot, or drag it there.';
+    footText.textContent = r ? about(r) : touch ? 'Tap a picture to put it there.' : input.device === 'pad' ? 'Choose a picture to put it there.' : 'Click a picture. Point and press a number for another slot, or drag it there.';
   }
   function point(tile) { if (tile === pointed) return; pointed = tile; say(); }
 
@@ -122,8 +122,7 @@ export function createShelf(app, core, keep, looks) {
 
   // ── taking ────────────────────────────────────────────────────────────
   function put(r, i = core.slot) {
-    if (!r || !core.putSlot(i, { kind: r.kind, id: r.id })) return false;
-    if (r.shape !== null && r.shape !== undefined) core.setStyle({ shape: r.shape });
+    if (!r || !core.putSlot(i, { kind: r.kind, id: r.id }, r.shape === null || r.shape === undefined ? null : { shape: r.shape })) return false;
     if (r.kind === 'prop') looks.delete(r.id);                           // from the shelf everything comes as new
     return true;
   }
@@ -222,7 +221,7 @@ export function createShelf(app, core, keep, looks) {
       restyle();
       pictures.resume();
       window.addEventListener('keydown', onKey, true);
-      const offs = [bus.on('build:slots', mark), bus.on('build:style', restyle), keep.watch(what => { if (what === 'favourites') { stale = true; mark(); } })];
+      const offs = [bus.on('build:slots', () => { mark(); restyle(); }), bus.on('build:style', () => { restyle(); if (narrow.matches) mark(); }), keep.watch(what => { if (what === 'favourites') { stale = true; mark(); } })];
       return () => {
         scroll = list.scrollTop;
         dragEnd(false);

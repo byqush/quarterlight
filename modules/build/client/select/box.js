@@ -2,7 +2,7 @@
 import { moveBox, sizeText, volumeOf } from '../../shared/volume.js';
 import { STOP, boxFits, fitBox, stretchBox } from '../../shared/transform.js';
 import { propsIn } from '../../shared/clip.js';
-import { TONE } from '../../shared/ids.js';
+import { FAR, TONE } from '../../shared/ids.js';
 import { AXIS_TONE } from '../handles.js';
 
 const OFF = 0.3;                        // metres between a face and its arrow
@@ -144,7 +144,7 @@ export function createSelect(app, core, label, work, plate) {
       if (e.button === 'alt') { if (e.down) { if (from) drop(); else if (core.selection) { core.select(null); app.audio.play('ui:close'); } } return; }
       if (!e.down) { if (from && e.cancelled) drop(); else if (from && dragged()) finish(); return; }
       if (from) { finish(); return; }
-      if (aim.kind !== 'none' && pointed()) begin(); else app.audio.play('ui:error');
+      if (aim.kind !== 'none' && pointed()) begin(); else core.say(FAR.place);
     },
     wheel(step) {
       if (!from) return false;
@@ -152,6 +152,7 @@ export function createSelect(app, core, label, work, plate) {
       return true;
     },
     arrows: () => !!core.selection && !from,
+    keeps: () => !!core.selection || !!from,                      // the block in the hand is what Fill and Replace take
     key(name, down) {
       if (name === 'paste') { if (down) { if (core.clip) core.setTool('stamp', { clip: core.clip, title: 'Copy' }); else app.ui.toast(`Nothing is copied yet. Select something and press ${app.input.glyph('build.copy')}.`); } return true; }
       if (name === 'all' && from) { if (down) drop(); return true; }

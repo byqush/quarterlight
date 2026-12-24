@@ -27,12 +27,12 @@ export function create(eco) {
 
   // ── what the two of them see ────────────────────────────────────────────
   const show = side => ({ lots: side.lots.map(({ stack, item, qty }) => ({ stack, item, qty, meta: k.inventory.get(stack)?.meta ?? null })), coins: side.coins, ready: side.ready });
-  /** give: a sentence when this person cannot hand over anything yet. note: why the table changed by itself. */
+  /** give: a sentence when this person cannot hand over anything yet. other.may: whether the other one can. note: why the table changed by itself. */
   function push(t, note = null) {
     for (const id of t.people) {
       const other = otherOf(t, id), give = goods.mayGive(id);
       t.sides.get(id).no = give;
-      k.net.toUser(id, TELL.trade, { trade: t.id, version: t.version, you: show(t.sides.get(id)), other: { ...show(t.sides.get(other)), ...faceOf(other) }, closes: t.closes, give, note });
+      k.net.toUser(id, TELL.trade, { trade: t.id, version: t.version, you: show(t.sides.get(id)), other: { ...show(t.sides.get(other)), ...faceOf(other), may: !goods.mayGive(other) }, closes: t.closes, give, note });
     }
   }
   /** Ends a trade or a question. reason: a sentence for both, or a function from user id to sentence or null. */
@@ -77,15 +77,18 @@ export function create(eco) {
     if (tableOf(to)) k.fail(`${name} is trading with somebody else right now.`);
     const asked = ofUser(user.id), back = asked.find(t => t.people[0] === to);
     if (back) { begin(back); return { trade: back.id, open: true }; }                    // they had asked for the same
+    // a table where neither can put anything down is no table: say what is missing before anybody is asked
+    const mine = goods.mayGive(user.id), may = { from: !mine, to: !goods.mayGive(to) };
+    if (!may.from && !may.to) return { trade: null, open: false, name, why: mine };
     const again = asked.find(t => t.people[1] === to);
-    if (again) return { trade: again.id, open: false, until: again.until };
+    if (again) return { trade: again.id, open: false, until: again.until, may, why: mine };
     if ((refused.get(`${user.id}|${to}`) ?? 0) > k.now()) k.fail(`${name} said no a moment ago. Give it a little time.`);
     for (const t of asked) if (t.people[0] === user.id) end(t, null);                    // one question at a time
     const side = () => ({ lots: [], coins: 0, ready: false, no: null });      // no: why this person cannot give yet, as last told
     const t = { id: k.uid('t'), people: [user.id, to], open: false, until: k.now() + ANSWER_MS, version: 0, closes: null, stop: null, sides: new Map([[user.id, side()], [to, side()]]) };
     trades.set(t.id, t);
-    k.net.toUser(to, TELL.asked, { trade: t.id, from: faceOf(user.id), until: t.until });
-    return { trade: t.id, open: false, until: t.until };
+    k.net.toUser(to, TELL.asked, { trade: t.id, from: faceOf(user.id), until: t.until, may });
+    return { trade: t.id, open: false, until: t.until, may, why: mine };
   });
 
   k.net.on('economy.trade-answer', { schema: ASK['economy.trade-answer'], rate: [20, 10], room: true }, ({ user }, { trade, yes }) => {

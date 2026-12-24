@@ -9,7 +9,8 @@ const KEYS = 'Keys';
 const BINDINGS = 'input.bindings';                      // where app.input keeps the player's own keys
 const STICK = new Set(['forward', 'back', 'left', 'right']);     // on a gamepad these are the left stick, whatever else is chosen
 const PAD_WIDE = '10rem';
-const padName = b => ({ LS: 'Press left stick', RS: 'Press right stick' })[b] ?? padLabel(b);
+/** Pressing a stick is not moving it. */
+export const padName = b => ({ LS: 'Press left stick', RS: 'Press right stick' })[b] ?? padLabel(b);
 const PATIENCE = 12000;                                 // ms to press the new key before everything stays as it was
 
 /** A slider's value in words: shares as percent, whole steps as they are. */

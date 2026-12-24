@@ -11,6 +11,7 @@ const LENGTH = 8;
 const USES = { editor: 1, visitor: 25 };                    // people one code lets in
 const KEEP = 30 * DAY;                                      // an ended code can still say why it does not work any more
 const CALL_MS = 120000, REST_MS = 45000, MOST_CALLS = 5;
+const HIDDEN = 'That world is not here, or it is private.';   // a private world is not even admitted to exist
 const BESIDE = [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]];
 
 /** rights: { builder(world, user), welcome(world, userId, by) } from keep.js. welcome makes somebody a builder. */
@@ -100,13 +101,25 @@ export function createInvites(k, w, rights) {
   /** Who may call people into this world: everybody where everybody may come, otherwise its builders. */
   const mayCall = (world, user) => rights.builder(world, user) || (world.visibility !== 'private' && k.worlds.can(user, world, 'visit'));
 
-  w.on('call', { rate: [10, 30] }, (ctx, { world: ref, userId }) => {
-    const world = w.need(ref, ctx.user), me = ctx.user.id, to = k.users.get(userId), key = `${me} ${userId}`;
-    if (!mayCall(world, ctx.user)) fail('Only the builders of a private world can call people into it.');
+  /** May this host bring this guest into that world? null, or a sentence for the host that says why not. Changes nothing and tells nobody. */
+  function bring(ref, hostId, guestId) {
+    const world = k.worlds.get(ref) ?? k.worlds.bySlug(ref), host = k.users.get(hostId), guest = k.users.get(guestId);
+    if (!world || !host || (!k.worlds.can(host, world, 'visit') && k.rooms.ofUser(hostId)?.world.id !== world.id)) return HIDDEN;
+    if (!mayCall(world, host)) return 'Only the builders of a private world can call people into it.';
+    if (!guest) return 'That person is not here any more.';
+    if (apart(guestId, hostId) || apart(guestId, world.ownerId)) return `${guest.name} cannot be reached.`;
+    if (k.worlds.role(guestId, world.id) === 'banned') return `${guest.name} is not allowed in ${world.name}. ${world.ownerId === hostId ? 'Let them back in first.' : 'Only the owner can change that.'}`;
+    return null;
+  }
+
+  /** Sends somebody the card with Come and Not now. Throws a sentence for the host when it cannot be sent. */
+  function call(ref, me, userId) {
+    const no = bring(ref, me, userId);
+    if (no) fail(no);
+    const world = k.worlds.get(ref) ?? k.worlds.bySlug(ref), to = k.users.get(userId), key = `${me} ${userId}`;
     if (userId === me) fail('You can go there yourself.');
-    if (!to || !k.users.isOnline(userId)) fail(`${to?.name || 'That person'} is not here right now.`);
+    if (!k.users.isOnline(userId)) fail(`${to.name} is not here right now.`);
     if (!reachable(userId, me)) fail(`${to.name} cannot be reached.`);
-    if (k.worlds.role(userId, world.id) === 'banned') fail(`${to.name} is not allowed in ${world.name}. Let them back in first.`);
     if (k.rooms.ofUser(userId)?.world.id === world.id) fail(`${to.name} is in ${world.name} already.`);
     const open = [...calls.values()].filter(c => c.to === userId);
     if (open.some(c => c.from === me)) fail(`${to.name} has your call already.`);
@@ -114,14 +127,14 @@ export function createInvites(k, w, rights) {
     if (open.length >= MOST_CALLS) fail(`${to.name} has a lot of calls to answer. Try again in a moment.`);
     if (rests.size > 500) for (const [old, until] of rests) if (until < now()) rests.delete(old);
 
-    const call = { id: k.uid('c'), from: me, to: userId, worldId: world.id, until: now() + CALL_MS, off: null };
-    call.off = k.after(CALL_MS, () => { end(call, true); note(me, `${nameOf(userId)} did not answer.`); });
-    calls.set(call.id, call);
+    const ring = { id: k.uid('c'), from: me, to: userId, worldId: world.id, until: now() + CALL_MS, off: null };
+    ring.off = k.after(CALL_MS, () => { end(ring, true); note(me, `${nameOf(userId)} did not answer.`); });
+    calls.set(ring.id, ring);
     rests.set(key, now() + REST_MS);
-    const { id, name, color, initials } = ctx.user;
-    k.net.toUser(userId, TELL.called, { call: call.id, until: call.until, from: { id, name, color, initials }, card: w.card(world, to) });
-    return {};
-  });
+    const { id, name, color, initials } = k.users.get(me);
+    k.net.toUser(userId, TELL.called, { call: ring.id, until: ring.until, from: { id, name, color, initials }, card: w.card(world, to) });
+  }
+  w.on('call', { rate: [10, 30] }, (ctx, { world, userId }) => { call(world, ctx.user.id, userId); return {}; });
 
   /** Beside the one who called, when there is ground to stand on; otherwise null, and it is the arrival point. */
   function spotBeside(room, p) {
@@ -138,8 +151,8 @@ export function createInvites(k, w, rights) {
     if (!call || call.to !== me) fail('That call is over.');
     end(call);
     if (!yes) { note(call.from, `${ctx.user.name} cannot come right now.`); return {}; }
-    const world = k.worlds.get(call.worldId), host = k.users.get(call.from);
-    if (!world || !host || !mayCall(world, host) || apart(me, call.from) || k.worlds.role(me, world.id) === 'banned') fail('That door has closed in the meantime.');
+    const world = k.worlds.get(call.worldId);
+    if (!world || bring(world.id, call.from, me)) fail('That door has closed in the meantime.');
     const room = k.rooms.ofUser(call.from), there = room?.world.id === world.id && !room.members ? room : null;
     const at = there && spotBeside(there, k.rooms.playerOf(call.from));
     await k.rooms.send(me, world.id, { ...(there && { instance: there.instance }), ...(at && { at }) });
@@ -153,9 +166,10 @@ export function createInvites(k, w, rights) {
     for (const call of [...calls.values()]) if (call.to === user.id) note(call.from, `${user.name} has left.`);
     drop(c => c.from === user.id || c.to === user.id, true);
   });
+  k.bus.on('room:join', ({ room, player }) => drop(c => c.to === player.id && c.worldId === room.world.id, true));      // they found the way without the card
   k.bus.on('world:remove', ({ world }) => { drop(c => c.worldId === world.id, true); forget('world_id = ?', world.id); });
   k.bus.on('world:role', ({ world, userId, role }) => { if (role === 'banned') drop(c => c.worldId === world.id && c.to === userId, true); });
   k.bus.on('user:remove', ({ user }) => db.run('DELETE FROM worlds_invited WHERE user_id = ?', user.id));
 
-  return { list, reachable, apart };
+  return { list, reachable, apart, bring, call };
 }

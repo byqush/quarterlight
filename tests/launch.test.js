@@ -100,11 +100,13 @@ describe('the checks', () => {
       assert.equal(await whoAnswers(port), 'ours');
     } finally { other.closeAllConnections(); other.close(); }
   });
-  test('an owner is an account, not a guest, and looking leaves no files behind', async () => {
+  test('an owner is an admin, not a guest and not any account, and looking leaves no files behind', async () => {
     const dir = folder('owner');
     assert.equal(await hasOwner(dir), false);
     people(dir, 'guest', 'guest');
     assert.equal(await hasOwner(dir), false);
+    people(dir, 'user');
+    assert.equal(await hasOwner(dir), false, 'an account made over the network runs nothing');
     people(dir, 'admin');
     assert.equal(await hasOwner(dir), true);
     assert.deepEqual(fs.readdirSync(dir), ['quarterlight.db']);
@@ -143,6 +145,9 @@ describe('open doors', () => {
     people(s.dir, 'guest');
     await sleep(120);
     assert.deepEqual(s.hosts, ['127.0.0.1'], 'a guest is no owner');
+    people(s.dir, 'user');
+    await sleep(120);
+    assert.deepEqual(s.hosts, ['127.0.0.1'], 'and neither is an account that runs nothing');
     people(s.dir, 'admin');
     await until(() => /THE DOORS ARE OPEN/.test(s.text()), 5000, 'the doors');
     assert.deepEqual(s.hosts, ['127.0.0.1', '0.0.0.0']);
@@ -210,7 +215,7 @@ describe('wishes', () => {
     s.wish({ do: 'network', open: true });
     const o = await until(s.outcome, 3000, 'the outcome');
     assert.equal(o.ok, false);
-    assert.match(o.text, /nobody has an account/);
+    assert.match(o.text, /nobody runs this place/);
     assert.ok(s.hosts.every(h => h === '127.0.0.1'));
     s.leave();
     await s.done;
@@ -355,30 +360,40 @@ describe('the real program', () => {
     assert.match(out, /go back to the copy|There is no copy to go back to/);
     assert.equal(await whoAnswers(port, 500), null);
   });
-  test('closing the window saves the worlds', async () => {
-    if (boss.exitCode === null) { const { server } = launcherOf(dir); boss.kill(); await until(() => !alive(server), 16000, 'the end of the one before'); }
+  async function open() {
     out = '';
     boss = spawn(process.execPath, args, { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     boss.stdout.setEncoding('utf8').on('data', t => { out += t; });
     await until(() => /IS RUNNING/.test(out), 30000, 'the start');
-    const r = await fetch(`http://127.0.0.1:${port}/api/signup`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Ann', password: 'a test password' }) });
-    assert.equal(r.status, 200, await r.text());
+  }
+  /** Closes the window, if there is one, and waits until the server has saved and left. */
+  async function shut() {
+    if (boss.exitCode !== null || boss.signalCode !== null) return;
     const { server } = readJson(deskOf(dir).launcher);
     boss.kill();
     await until(() => !alive(server), 16000, 'the server to save and leave');
+  }
+  /** Ann has an account, and everything is written down. */
+  async function withAnn() {
+    await shut();
+    await open();
+    const r = await fetch(`http://127.0.0.1:${port}/api/signup`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Ann', password: 'a test password' }) });
+    assert.equal(r.status, 200, await r.text());
+    await shut();
+  }
+  test('closing the window saves the worlds', async () => {
+    await withAnn();
     assert.equal(fs.existsSync(path.join(dir, 'quarterlight.db-wal')), false, 'closed cleanly');
     assert.equal(await hasOwner(dir), true);
   });
   test('going back to a real copy, and back again from one that does not start', async () => {
+    if (await hasOwner(dir)) await shut(); else await withAnn();               // a file that a server still writes to is no copy, and this test may run alone
     const live = path.join(dir, 'quarterlight.db'), { copies, outcome, wish } = deskOf(dir);
     const make = (name, sql) => { fs.mkdirSync(copies, { recursive: true }); fs.copyFileSync(live, path.join(copies, name)); const db = new DatabaseSync(path.join(copies, name)); db.exec(`PRAGMA journal_mode = DELETE; PRAGMA foreign_keys = OFF; ${sql}`); db.close(); };
     make('hand-broken.db', 'DROP TABLE server_info');                          // whole, but no server starts with it
     make('hand-early.db', 'DELETE FROM sessions; DELETE FROM users');          // from before Ann had her account
     fs.rmSync(outcome, { force: true });
-    out = '';
-    boss = spawn(process.execPath, args, { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
-    boss.stdout.setEncoding('utf8').on('data', t => { out += t; });
-    await until(() => /IS RUNNING/.test(out), 30000, 'the start');
+    await open();
     const go = file => { writeJson(wish, { id: file, do: 'restore', file, by: 'Ann', at: Date.now() }); return until(() => { const o = readJson(outcome); return o?.id === file && o; }, 40000, file); };
 
     const bad = await go('hand-broken.db');

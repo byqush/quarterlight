@@ -45,15 +45,20 @@ export const ASK = {
   redeem: { code: 'string:4..16' },                          // -> { card } and the server moves you there
   call: { world: WORLD, userId: 'id' },                      // asks an online player to come -> {}; they get 'worlds.called'
   answer: { call: 'id', yes: 'bool' },                       // -> {}; yes moves you there
+  ask: { world: WORLD },                                     // a visitor would like to build here -> {}; the owner, who is there too, gets 'worlds.asked'
+  grant: { ask: 'id', yes: 'bool' },                         // the owner's answer -> {}; yes makes a builder
   save: { world: WORLD, label: 'string:1..60' },             // -> { states }
   restore: { world: WORLD, state: 'id' },                    // -> { states }
   remove: { world: WORLD, name: `string:1..${LIMITS.worldName}` },   // the name typed again -> {}
+
+  away: {},                                                  // -> { news: { text, world: { id, name }, open: 'book' | 'page' | 'go' } or null }   once per absence, see server/away.js
 
   // ── W07.3, the atlas ──
   list: { tab: TABS, search: 'string:0..60?', tag: 'string:1..24?', sort: { opt: SORTS }, offset: 'int:0..100000?', limit: `int:1..${MOST.page}?` },   // -> { cards, total }
   sky: {},                                                   // -> { lights: [light], at }   small records, see server/atlas.js
 
   // ── W07.4, the coin ──
+  door: { world: WORLD },                                    // sends me in front of the door of this world in the ring of the city -> { at: [x, y, z] }
   ignite: { world: WORLD },                                  // -> { card, again, house }   again: it was lit before, no coin taken; house: the house lent the coin
 
   // ── W07.5, the showcase worlds: one verb for all of them, the set decides what it means ──
@@ -63,6 +68,8 @@ export const ASK = {
 /** What the server says without being asked, always with 'worlds.' in front. */
 export const TELL = {
   called: 'worlds.called',      // { call, from: { id, name, color }, card }                  W07.2
+  asked: 'worlds.asked',        // { ask, until, from: { id, name, color, initials }, world: name } or { ask, off: true }     W07.2
+  welcomed: 'worlds.welcomed',  // { card, by: name, here }  you are a builder now; here: you stand in that world                W07.2
   ignited: 'worlds.ignited',    // { card, by: { id, name }, at }  to everybody in Overglass   W07.4
   lit: 'worlds.lit',            // { card, by }                    to everybody in that world  W07.4
   stage: 'worlds.stage',        // { act, data }                                               W07.5

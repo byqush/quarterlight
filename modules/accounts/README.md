@@ -12,6 +12,9 @@ Design, files and data flow: `docs/squads/L09.md`. The kernel files `server/kern
 | Esc, **Front desk** (staff only) | *Reports*, *People*, *Running*, *Log* |
 | F1, Handbook | five pages: names, cards and badges, blocking, reporting, looking after a place |
 
+**Who looks after the place:** the first account made on the computer the server runs on (its own address, see `accountRole` in `server/kernel/users.js`). A card tells that person once what it means.
+Accounts made over the network never get the role by themselves; the server window then says once how the owner of the computer takes it.
+
 **Keys:** none of its own.
 
 ## Service `accounts`
@@ -43,6 +46,8 @@ Every message with its schema, role and limit stands in `shared/messages.js`.
 
 - A message that reaches one person belongs into the table of `server/gate.js`: then blocks and privacy settings hold for it without another line of code.
 - Reports quote only what the server heard: twelve lines for each audience, ten minutes, in memory. Nobody can invent a quote.
+- Nobody sees, counts, settles or hears of a report about themselves or a world they made, whatever their role: `sees()` in `server/safety.js` decides it for the desk, the count, the news and the log.
+  `accounts.readers` tells the form when nobody else could read a report, so that it can say so before sending.
 - The log of staff can only grow. The database refuses changes, and an entry keeps the name also after the account was deleted.
 - Badges of modules that are not running are hidden, also from people who have them, and return with the module.
 - The sign for a new badge waits until no panel is open.

@@ -1,7 +1,7 @@
 // The tool "Blocks". A click changes one block at once. Holding the button and looking elsewhere draws a rectangle in the plane of the
 // face where the press began; the wheel makes it thick. Both together are one entry of the history.
 import { SHAPE } from '../../../../shared/cells.js';
-import { LIMIT, TONE } from '../../shared/ids.js';
+import { FAR as SAY, LIMIT, TONE } from '../../shared/ids.js';
 import { orient } from '../../shared/orient.js';
 import { sizeText, volumeOf } from '../../shared/volume.js';
 import { bodiesNow, bodyIn } from '../bodies.js';
@@ -19,6 +19,9 @@ export function createBlocks(app, core, { tag, feel, redraw }) {
   const { aim } = core, point = [0, 0, 0], reach = [0, 0, 0], hover = { x: NaN, y: 0, z: 0, cell: 0, at: 0, face: -1 };
   let drag = null, mode = 0, lingers = 0, fresh = 0;
 
+  /** Where a click works: a flower or a tuft of grass in the crosshair comes first, then whatever stands behind it. */
+  const spot = () => aim.plant ?? aim;
+
   // ── who stands where ──────────────────────────────────────────────────
   const bodies = () => bodiesNow(app);
   const refuse = text => { feel.refuse(); tag.say(text); };
@@ -34,6 +37,10 @@ export function createBlocks(app, core, { tag, feel, redraw }) {
 
   /** The face that the crosshair rests on, as a flat square of light. */
   function face(tone) {
+    if (aim.plant) {                                                                  // the whole cell: right takes the plant, left puts the block into its place
+      core.frames.set('place:face', { min: [...aim.plant.cell], max: aim.plant.cell.map(v => v + 1) }, { color: tone, exact: true, width: 0.8 });
+      return;
+    }
     if (aim.kind !== 'block') { core.frames.set('place:face', null); return; }
     const axis = aim.normal[0] ? 0 : aim.normal[1] ? 1 : 2, box = { min: [...aim.cell], max: aim.cell.map(v => v + 1) };
     box.min[axis] = box.max[axis] = aim.point[axis] + aim.normal[axis] * 0.004;       // a slab has its top half way up
@@ -41,8 +48,8 @@ export function createBlocks(app, core, { tag, feel, redraw }) {
   }
 
   function look() {
-    const now = performance.now(), cell = aim.inside ? core.cell() : 0, [x, y, z] = aim.at;
-    const code = aim.kind === 'block' ? aim.normal[0] + 2 * aim.normal[1] + 3 * aim.normal[2] + aim.height * 10 : -1;
+    const now = performance.now(), on = spot(), cell = on.inside ? core.cell(on) : 0, [x, y, z] = on.at;
+    const code = on !== aim ? -2 : aim.kind === 'block' ? aim.normal[0] + 2 * aim.normal[1] + 3 * aim.normal[2] + aim.height * 10 : -1;
     if (hover.x === x && hover.y === y && hover.z === z && hover.cell === cell && hover.face === code && now - hover.at < LOOK_MS) return;
     Object.assign(hover, { x, y, z, cell, at: now, face: code });
     const blocked = cell !== 0 && bodyIn(x, y, z, cell, bodies(), app.voxels.info.solid) !== null;
@@ -63,14 +70,14 @@ export function createBlocks(app, core, { tag, feel, redraw }) {
 
   // ── a press ───────────────────────────────────────────────────────────
   function press(button) {
-    const remove = button === 'alt';
-    if (remove ? aim.kind !== 'block' : !aim.inside) {
-      if (aim.kind === 'none') refuse('Too far away.');
+    const remove = button === 'alt', on = spot();
+    if (on === aim && (remove ? aim.kind !== 'block' : !aim.inside)) {
+      if (aim.kind === 'none') refuse(remove ? SAY.take : SAY.place);
       else if (remove) refuse(aim.kind === 'prop' ? 'That is a thing. Take the tool for things.' : 'There is no block.');
-      else refuse('The world ends here.');
+      else refuse(SAY.edge);
       return;
     }
-    const cell = remove ? 0 : core.cell(), start = [...(remove ? aim.cell : aim.at)];
+    const cell = remove ? 0 : core.cell(on), start = [...(remove ? on.cell : on.at)];
     if (!remove && !cell) { refuse('Your bar holds no block.'); return; }
     const entry = core.editor.entry(remove ? 'Taking away' : 'Placing'), { cells, met } = cut([...start, cell], remove);
     if (cells.length) {
@@ -78,8 +85,8 @@ export function createBlocks(app, core, { tag, feel, redraw }) {
       if (!remove) show(cells);
     } else if (met) refuse(standing(met));
     drag = {
-      button, remove, entry, start, end: [...start], plane: planeOf(aim, remove), from: aim.point.map(Math.floor), depth: 1, cell, at: performance.now(),
-      view: { look: [...aim.dir], normal: aim.kind === 'air' ? null : [...aim.normal], height: aim.height }, moved: false, dirty: false, box: null, count: 0,
+      button, remove, entry, start, end: [...start], plane: planeOf(on, remove), from: on.point.map(Math.floor), depth: 1, cell, at: performance.now(),
+      view: { look: [...aim.dir], normal: on.kind === 'air' ? null : [...on.normal], height: on.height }, moved: false, dirty: false, box: null, count: 0,
     };
     hover.dirty = true;
     redraw();

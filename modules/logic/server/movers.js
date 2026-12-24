@@ -9,6 +9,7 @@
 import { BODY } from '../../../shared/constants.js';
 import { LEAD_MS } from '../shared/ports.js';
 import { arrival, headFor, progress, switched } from '../shared/motion.js';
+import { beside } from './spots.js';
 import { ARM, DECK, LEAF, TILE, createRig, doorMs, liftMs, shutterMs, tileAt } from '../shared/movers.js';
 
 const CLEAR_MS = 600;                    // a door that somebody stopped waits this long after the way is free
@@ -139,7 +140,8 @@ export function movers(k, { engine, who }) {
       const q = from(g.prop, p);
       if (Math.abs(q.x) > r || Math.abs(q.z) > r) continue;
       if (!up && q.y < top - DECK.h - 0.2 && q.y + HEAD / q.k > Math.min(soon, top) - DECK.h - 0.15) return true;
-      if (up && onDeck(g, p, top) && !g.room.space.fits(p.x, p.y + 0.15 + Math.max(0, soon - top) * q.k, p.z, BODY.width - 0.1, HEAD - 0.1)) return true;
+      // Their word is a little old: they stand on the deck, however far below it they last said they were.
+      if (up && onDeck(g, p, top) && !g.room.space.fits(p.x, p.y + Math.max(0, top - q.y) * q.k + 0.15 + Math.max(0, soon - top) * q.k, p.z, BODY.width - 0.1, HEAD - 0.1)) return true;
     }
     return false;
   }
@@ -285,7 +287,8 @@ export function movers(k, { engine, who }) {
       if (!at || at[1] - y > 3) { player.send('notice', { text: 'The other end is walled in. Nobody can arrive there.', kind: 'warn' }); return; }
       player.data.logicBeam = g.now;
       mind(g).stay.add(player.id);
-      player.teleport(at[0], at[1], at[2], yaw, 'teleporter');
+      const spot = beside(g.room, { x: at[0], y: at[1], z: at[2], yaw }, player);          // two who arrive together stand side by side
+      player.teleport(spot.x, spot.y, spot.z, yaw, 'teleporter');
       g.show({ came: g.now });
     },
     tick(g, dt, now) {

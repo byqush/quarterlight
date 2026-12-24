@@ -128,6 +128,7 @@ export function createAccount(a) {
       const info = await parts.attempt(button, fresh);       // the list of worlds should be true at this moment
       if (!info || !await forms.remove(info)) return;
       const { name } = app.store.get('me');
+      app.net._stop();                                       // the line ends with the account; left alone it would dial again and say "you are signed out" over the farewell
       ui.closeAll();
       ui.banner(`GOODNIGHT, ${name.toUpperCase()}`, { sub: 'Your light is out. Thank you for playing.', tone: 'ash', ms: GOODBYE_MS + 1000 });
       ui.fade(1, GOODBYE_MS).then(() => location.assign(location.pathname));       // a fresh page is the way back to the title

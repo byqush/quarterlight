@@ -191,3 +191,21 @@ test('speed above what a flight may have melts, below it stays', () => {
   assert.ok(flat(b) > 11);
   assert.deepEqual(b.refused, []);
 });
+
+test('builders stop in flight where they let go, in height as well while they fly on; everybody else glides on', () => {
+  const stop = (mode, after) => {
+    const b = bench({ rules: { build: 'everyone', fly: true } });
+    b.app.store.set('mode', mode);
+    b.at(64.5, 30, 64.5);
+    b.p.setMode('fly');
+    b.run(0.9, { forward: after.forward, jump: true });
+    const y = b.p.y;
+    b.run(1.5, after);
+    assert.equal(b.p.mode, 'fly');
+    assert.deepEqual(b.refused, []);
+    return b.p.y - y;
+  };
+  assert.ok(stop('build', {}) < 0.65, `${stop('build', {})} m too high`);
+  assert.ok(stop('build', { forward: 1 }) < 0.65);
+  assert.ok(stop('play', {}) > 1.1);
+});

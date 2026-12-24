@@ -1,4 +1,8 @@
 // Small things several parts of this module use.
+import { colourName } from '../shared/colours.js';
+
+/** Fingers instead of a mouse: then no sentence may speak of keys or wheels. */
+export const byTouch = app => app.input.device === 'touch' || (app.input.device !== 'pad' && matchMedia('(hover: none) and (pointer: coarse)').matches);
 
 export function loadCss(app, file) {
   const href = app.url(file);
@@ -23,7 +27,7 @@ export function swatches(app, { colors, value = null, label, onPick, onHover = n
     if (own) { own.classList.toggle('is-on', !!hex && !buttons.has(hex)); if (hex) own.value = hex; }
   }
   for (const c of colors) {
-    const b = h('button.avatars-swatch', { type: 'button', role: 'radio', title: c, 'aria-label': `${label} ${c}`, onclick: () => pick(c) });
+    const name = colourName(c), b = h('button.avatars-swatch', { type: 'button', role: 'radio', title: name, 'aria-label': `${label}: ${name}`, 'data-colour': c, onclick: () => pick(c) });
     b.style.setProperty('--c', c);
     if (onHover) { b.addEventListener('pointerenter', () => onHover(c)); b.addEventListener('pointerleave', () => onHover(null)); }
     buttons.set(c, b);

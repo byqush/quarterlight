@@ -2,11 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createEnv, heldSun, holdSky, holdGround } from '../../../client/kernel/engine-env.js';
+import { createEnv, heldSun, holdSky, holdGround, holdFog, liftNight } from '../../../client/kernel/engine-env.js';
 import { QLMaterial, createLit } from '../../../client/kernel/engine-material.js';
 import { createShadow } from '../../../client/kernel/engine-shadow.js';
 import { setupContact, spot, untilEdge } from '../client/contact/index.js';
 import { LEVELS } from '../../../client/kernel/engine-quality.js';
+import { createLoop } from '../../../client/kernel/engine-loop.js';
+import { createFall } from '../client/weather/fall.js';
+import { SKIES } from '../shared/skies.js';
 
 const lum = c => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
 function look(env) {
@@ -32,6 +35,52 @@ test('more sun is always more light, also where it is held back', () => {
   const dir = [0.6, 0.7, 0.39];
   let last = 0;
   for (let p = 0.1; p < 14; p += 0.1) { const v = heldSun(p, [1, 0.95, 0.85], dir); assert.ok(v > last, `at ${p}`); last = v; }
+});
+
+const floorOf = l => lum(l.up) + lum(l.sun) * l.light * l.sunDir[1];
+
+test('no sky is so dark that the ground, the walls and the haze behind them are gone', () => {
+  const black = { ambient: 0, sunPower: 0, zenith: '#000000', horizon: '#000000', ground: '#000000', fog: '#000000' };
+  for (let time = 0; time < 24; time += 0.5) {
+    const l = look({ time, ...black });
+    assert.ok(floorOf(l) >= 0.129, `ground at ${time}: ${floorOf(l).toFixed(3)}`);
+    assert.ok(lum(l.down) >= 0.0149 && lum(l.fog) >= 0.0079, `walls and haze at ${time}`);
+  }
+  for (const s of SKIES) assert.ok(floorOf(look(s.env)) >= 0.13, s.title);
+  assert.ok(floorOf(look({ time: 0.5, ambient: 0.3 })) < floorOf(look({ time: 0.5, ambient: 0.6 })), 'darker stays darker');
+});
+
+test('the dusk of the city gets none of that: not from the night, not from the bright day', () => {
+  const l = look({ time: 18.6, fogDensity: 0.0032, stars: 0.8, clouds: 0.4 }), up = [...l.up], down = [...l.down], fog = [...l.fog];
+  liftNight(l.up, l.down, l.fog, lum(l.sun) * l.light * l.sunDir[1]); holdFog(l.fog);
+  assert.deepEqual([l.up, l.down, l.fog], [up, down, fog]);
+  assert.equal(l.pale, 0);
+  assert.equal(look({ time: 12.6 }).pale, 1);
+});
+
+test('a pale land has a horizon: its haze is darker than the sky above it', () => {
+  const l = look({ time: 7.4, zenith: '#b9c6e6', horizon: '#ffe3d2', ground: '#d9d5df', sun: '#ffdcb8', sunPower: 0.8, ambient: 0.5, fog: '#e9dce2', fogDensity: 0.008 });
+  assert.ok(lum(l.fog) < 0.75 * lum(l.horizon), `${lum(l.fog).toFixed(2)} under ${lum(l.horizon).toFixed(2)}`);
+});
+
+test('what falls asks nobody for the light of the lamps: the graphics card reads it where the ground reads it', () => {
+  const uniform = { value: new THREE.Vector3() }, lamps = { uVolRgb: { value: null }, uVolSd: { value: null }, uVolSize: uniform }, camera = new THREE.PerspectiveCamera();
+  const uniforms = { uWind: { value: new THREE.Vector2(1, 0) }, uPale: { value: 0 }, uSkyLight: uniform, uGroundLight: uniform, uFogColor: uniform, uFogSun: uniform, uSunDir: uniform, uSunColor: uniform, uFogDensity: { value: 0 } };
+  const app = { engine: { THREE, uniforms, camera, quality: { get: () => 1 } }, voxels: { lightUniforms: lamps, light() { throw new Error('asked'); } } };
+  const fall = createFall(app, { columns: { GLSL: '', uniforms: {} } }, 'rain');
+  for (let i = 0; i < 5; i++) fall.frame(0.016, i * 0.016, { amount: 1, rough: 0, pixel: 0.001, floor: 0 });
+  assert.equal(fall.mesh.material.uniforms.uVolRgb, lamps.uVolRgb, 'shared by reference, so it follows into the next world');
+  assert.equal(fall.mesh.material.uniforms.uPale, uniforms.uPale);
+  assert.ok(fall.mesh.geometry.instanceCount > 1000);
+});
+
+test('the loop charges every handler its own time and asks the clock once for each', () => {
+  let t = 0, asked = 0, who = 'a';
+  const loop = createLoop({ owner: () => who, report() {}, now: () => { asked++; return t; } });
+  loop.onUpdate(() => { t += 2; }); who = 'b'; loop.onUpdate(() => { t += 5; });
+  for (let i = 0; i < 30; i++) { t += 100; loop.frame(0.001, i); }                 // what happens between two pictures belongs to nobody
+  assert.deepEqual(loop.costs(), [{ id: 'b', ms: 5 }, { id: 'a', ms: 2 }]);
+  assert.equal(asked, 30 * 3);
 });
 
 test('every level says how far the world can be seen', () => {

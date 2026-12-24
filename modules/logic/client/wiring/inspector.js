@@ -56,7 +56,7 @@ export function createInspector(app, tools, { view, act }) {
     return h(`section.logic-port.logic-${p.kind}`, null,
       h('header', null, h('i.logic-plug', { 'aria-hidden': 'true' }), h('strong', null, p.label),
         h('button.small', { onclick: () => act.tryPort(m.id, p.id), data: { keep: `${side} ${p.id} try` }, title: side === 'out' ? 'Send this signal now' : 'Do this now' }, 'Try'),
-        h('button.small', { onclick: () => { panel.close(); act.grab(m.id, { side, id: p.id }); }, data: { keep: `${side} ${p.id} wire` }, title: 'Lead a wire from here to another machine' }, icon('cable', 15), 'Wire')),
+        h('button.small', { onclick: () => { ui.closeAll(); act.grab(m.id, { side, id: p.id }); }, data: { keep: `${side} ${p.id} wire` }, title: 'Lead a wire from here to another machine' }, icon('cable', 15), 'Wire')),
       wires.length ? h('ul', null, wires.map(w => wireRow(w, side))) : h('p.dim', null, side === 'out' ? 'Nothing listens to this yet.' : 'No wire leads here yet.'));
   }
 

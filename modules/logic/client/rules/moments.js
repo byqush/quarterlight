@@ -1,5 +1,6 @@
 // The moments of a game: the countdown, a checkpoint, a wrong gate, a point, and the prize ticket at the end. What must be right is in the state (now.js);
 // here it is made to be seen and heard.
+import { names } from '../../shared/names.js';
 import { TEAMS } from '../../shared/ports.js';
 import { BULB, ROSE, TEAL } from './parts.js';
 import { clock, nth, points, said, seconds } from './now.js';
@@ -15,14 +16,14 @@ const LOST = { time: ['TIME IS UP', 'So close. Once more?'], lives: ['NO LIVES L
 
 /** The big sign over the world: what it says about a result. */
 export function headline(d) {
-  const who = d.names?.join(' and '), good = { tone: 'bulb', sound: true };
+  const who = names(d.names ?? []), good = { tone: 'bulb', sound: true };
   if (d.mode === 'run') {
     if (!d.won) { const [title, sub] = LOST[d.why] ?? LOST.stop; return { title, sub, tone: 'ash' }; }
     if (d.best && d.rank === 1 && d.of > 1) return { title: 'FASTEST OF ALL', sub: said(d.unit, d.value), ...good };
     if (d.best && Number.isFinite(d.before)) return { title: 'NEW BEST', sub: `${said(d.unit, d.value)}, ${d.unit === 'time' ? `${seconds(d.before - d.value)} faster` : `${d.value - d.before} more`}`, ...good };
     return { title: 'FINISH', sub: said(d.unit, d.value ?? d.ms), tone: 'ember' };
   }
-  if (d.mode === 'together') return d.won || (d.watching && d.names?.length) ? { title: 'ALL HOME', sub: d.ms ? `Together in ${clock(d.ms)}` : 'Together', ...good } : { title: 'NOT THIS TIME', sub: (LOST[d.why] ?? LOST.stop)[1], tone: 'ash' };
+  if (d.mode === 'together') return d.won || (d.watching && d.names?.length) ? { title: d.names?.length > 1 ? 'ALL HOME' : 'HOME', sub: `${who || 'Everybody'} in ${clock(d.ms)}`, ...good } : { title: 'NOT THIS TIME', sub: (LOST[d.why] ?? LOST.stop)[1], tone: 'ash' };
   if (d.tie) return { title: d.won ? 'A TIE' : 'A TIE UP THERE', sub: who ? `${who} share the prize` : 'Nobody was better', tone: d.won ? 'bulb' : 'ash' };
   if (d.winner) return { title: `${d.winner.toUpperCase()} WINS`, sub: d.won ? 'Your team' : d.watching ? '' : 'The prize goes to the other team', tone: d.won ? 'bulb' : 'ash' };
   if (d.won) return { title: d.alone ? 'WELL DONE' : 'YOU WIN', sub: d.why === 'alone' ? 'The others have left' : d.unit === 'points' ? points(d.points) : clock(d.ms), ...good };
@@ -79,8 +80,8 @@ export function createMoments(app, now) {
   function closeTicket() { clearTimeout(tear); part?.remove(); part = null; }
   function ticket(d) {
     closeTicket();
-    const time = d.unit === 'time', main = d.value ?? (time ? d.ms : d.points), me = now.myId, rows = d.rows ?? [], versus = !d.alone && d.mode === 'round' && d.table?.length > 1;
-    const stamp = d.won ? (d.tie ? 'SHARED' : d.best ? (d.rank === 1 && d.of > 1 ? 'FIRST PLACE' : 'NEW BEST') : 'WINNER') : '';
+    const time = d.unit === 'time', main = d.value ?? (time ? d.ms : d.points), me = now.myId, rows = d.rows ?? [], crew = d.mode === 'together' && d.won ? d.names ?? [] : [], versus = !d.alone && d.mode === 'round' && d.table?.length > 1;
+    const stamp = d.won ? (d.tie ? 'SHARED' : d.best ? (d.rank === 1 && d.of > 1 ? 'FIRST PLACE' : 'NEW BEST') : d.mode === 'together' ? 'MADE IT' : 'WINNER') : '';
     const facts = [];
     if (Number.isFinite(d.before) && !d.best) facts.push(`Your best is ${said(d.unit, d.before)}`);
     if (d.rank && d.of > 1) facts.push(`${nth(d.rank)} of ${d.of} on the list`);
@@ -88,13 +89,14 @@ export function createMoments(app, now) {
     const line = (key, name, value, mine) => h('li', { class: mine ? 'is-me' : '' }, h('span', null, key), h('b', null, name), h('em', null, value));
     const table = versus
       ? d.table.map((r, i) => line(d.teams ? TEAMS[r.team]?.name.slice(0, 1) ?? '' : String(1 + d.table.filter(x => x.points > r.points).length), r.name, String(r.points), r.id === me))
-      : rows.slice(0, 5).map((r, i) => line(String(i + 1), r.name, time ? clock(r.s) : String(r.s), r.id === me));
+      : rows.slice(0, 5).map((r, i) => line(String(i + 1), r.name, time ? clock(r.s) : String(r.s), r.ids ? r.ids.includes(me) : r.id === me));
     part = app.ui.hud({
       id: 'logic.ticket', slot: 'right', order: 20,
       mount(root) {
         root.append(h('div.logic-slot', null, h('article.logic-ticket', { role: 'status', class: d.won ? 'is-won' : '' },
           h('header', null, d.title),
           d.teams ? h('strong.logic-ticket-main', null, `${d.teams.a} : ${d.teams.b}`) : h('strong.logic-ticket-main', null, d.mode === 'round' && !time ? points(main ?? 0) : clock(main ?? d.ms)),
+          crew.length > 1 ? h('strong.logic-ticket-crew', null, names(crew)) : null,
           stamp ? h('i.logic-ticket-stamp', null, stamp) : null,
           facts.map(t => h('p', null, t)),
           table.length ? h('h4', null, versus ? 'THIS ROUND' : 'BEST LIST') : null,
@@ -122,7 +124,8 @@ export function createMoments(app, now) {
     missed(d) {
       app.audio.play('logic:game-miss');
       const text = d.why === 'order' ? 'That is not the next gate. Follow the light.' : d.why === 'gates' ? `${d.left} ${d.left === 1 ? 'gate is' : 'gates are'} still missing. Follow the light.`
-        : d.why === 'points' ? `You still need ${points(d.points)}.` : 'Teams are fixed until the round is over.';
+        : d.why === 'points' ? `You still need ${points(d.points)}.` : d.why === 'people' ? `It cannot begin yet: ${d.left} more ${d.left === 1 ? 'player is' : 'players are'} needed. Ask somebody to come.`
+        : d.why === 'start' ? 'The game has not begun yet, so this does not count. It still waits for company.' : 'Teams are fixed until the round is over.';
       app.ui.toast(text, { kind: 'warn' });
     },
     point(d) {
@@ -135,7 +138,8 @@ export function createMoments(app, now) {
     team(d) { app.audio.play('ui:tab'); app.ui.toast(`You are ${TEAMS[d.team].name}.`, { kind: 'good' }); },
     fall(d) { app.audio.play('fight:respawn'); if (Number.isFinite(d.lives)) app.fx.label(d.lives ? `${d.lives} ${d.lives === 1 ? 'life' : 'lives'} left` : 'No lives left', here(2), { color: ROSE }); },
     out() { app.audio.play('game:fail'); sign({ title: 'OUT', sub: 'You look on from here', tone: 'rose' }, 2600); },
-    home(d) { app.audio.play('game:success'); app.ui.toast(d.left ? `${d.name} is home. ${d.left} still to come.` : `${d.name} is home.`, { kind: 'good' }); },
+    home(d) { if (!d.left) return; app.audio.play('game:success'); app.ui.toast(`${d.name} is home. ${d.left} still to come.`, { kind: 'good' }); },         // the last one is on the big sign and on the ticket
+    declined(d) { app.ui.toast(`${d.name} cannot come now.`); },
     wait() { app.audio.play('ui:tab'); app.ui.toast('A round is on. You play in the next one.'); },
     left(d) { closeTicket(); if (LEFT[d.why]) { app.audio.play('ui:error'); app.ui.toast(LEFT[d.why], { kind: 'warn' }); } else app.audio.play('relay:click'); },
     result(d) {

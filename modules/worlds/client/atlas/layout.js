@@ -84,6 +84,22 @@ export function fit(sky, w, h, share = sky.n < 60 ? 1 : 0.9) {
   return Math.min(most, ...own.slice(0, 200));
 }
 
+/**
+ * The first look: { x, y, z } with Overglass and everything of one's own in a window of w by h pixels. Overglass stays in the middle as long as
+ * one's own worlds are in the picture, then the eye moves just far enough. It goes further out than `least` only when nothing else helps.
+ */
+export function view(sky, w, h, least, most) {
+  let x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+  for (let i = 0; i < sky.n; i++) {
+    if (!sky.lights[i].mine) continue;
+    x0 = Math.min(x0, sky.x[i]); x1 = Math.max(x1, sky.x[i]); y0 = Math.min(y0, sky.y[i]); y1 = Math.max(y1, sky.y[i]);
+  }
+  const wide = Math.max(60, w / 2 - 50), high = Math.max(60, h / 2 - 46);
+  const z = Math.min(Math.max(least, Math.min(most, fit(sky, w, h))), 2 * wide / Math.max(1, x1 - x0), 2 * high / Math.max(1, y1 - y0));
+  const move = (a, b, reach) => (b > reach ? b - reach : a < -reach ? a + reach : 0);
+  return { x: move(x0, x1, wide / z), y: move(y0, y1, high / z), z };
+}
+
 /** The next light in a direction, seen from x, y: near and straight ahead beats far and to the side. -1 when there is none. */
 export function nextLight(sky, from, x, y, dx, dy) {
   let best = -1, least = Infinity;

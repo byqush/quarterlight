@@ -123,15 +123,17 @@ export function createOffers(k, goods) {
   // An offer never promises more than its owner has.
   k.bus.on('item:remove', ({ userId, item }) => {
     let have = k.inventory.count(userId, item);
-    const places = new Set();
+    const places = new Set(), down = [];
     for (const row of db.all('SELECT * FROM economy_offers WHERE user_id = ? AND item = ? ORDER BY at', userId, item)) {
       const ok = row.stack ? k.inventory.get(row.stack)?.userId === userId : row.qty <= have;
       if (!row.stack && ok) have -= row.qty;
       if (ok) continue;
       db.run('DELETE FROM economy_offers WHERE id = ?', row.id);
       places.add(row.place);
+      down.push(row);
     }
     places.forEach(changed);
+    if (down.length) k.net.toUser(userId, 'notice', { kind: 'info', text: `${goods.defOf(item)?.title ?? 'Something'} is no longer for sale: you do not have as many as you offered. ${down.length > 1 ? `${down.length} offers were` : 'The offer was'} taken down.` });
   });
 
   k.bus.on('user:remove', ({ user }) => {

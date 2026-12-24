@@ -44,10 +44,12 @@ export function createPay(k, goods) {
     const list = parcel(items), source = key?.includes(':') ? key.slice(0, key.indexOf(':')) : 'other';
     const result = db.tx(() => {
       if (key && !db.run('INSERT INTO economy_paid VALUES (?, ?, ?) ON CONFLICT DO NOTHING', key, userId, k.now()).changes) return { coins: 0, items: [], capped: false, repeated: true };
-      let pay = coins;
+      let pay = coins, full = null;               // full: 'all' or the source, whichever has paid all it can today
       if (!once && pay) {
         const spent = today(userId), all = Object.values(spent).reduce((a, b) => a + b, 0);
-        pay = Math.max(0, Math.min(pay, capOf(source) - (spent[source] ?? 0), DAY_CAP.all - all));
+        const one = capOf(source) - (spent[source] ?? 0), any = DAY_CAP.all - all;
+        pay = Math.max(0, Math.min(pay, one, any));
+        if (pay < coins) full = any <= one ? 'all' : source;
         if (pay) db.run('INSERT INTO economy_days VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET coins = coins + excluded.coins', userId, dayOf(k.now()), source, pay);
       }
       if (pay) {
@@ -56,9 +58,11 @@ export function createPay(k, goods) {
       }
       const given = [];
       for (const { item, qty } of list) { const stack = goods.give(userId, item, qty, { how: reason }); if (stack) given.push({ item, qty, meta: stack.meta }); }
-      return { coins: pay, items: given, capped: pay < coins, repeated: false };
+      return { coins: pay, items: given, capped: pay < coins, repeated: false, full };
     });
-    if (!result.repeated && (result.coins || result.items.length || result.capped)) k.net.toUser(userId, TELL.paid, { coins: result.coins, items: result.items, capped: result.capped, reason });
+    const { full = null } = result;
+    delete result.full;
+    if (!result.repeated && (result.coins || result.items.length || result.capped)) k.net.toUser(userId, TELL.paid, { coins: result.coins, items: result.items, full, reason });
     return result;
   }
 
@@ -82,7 +86,7 @@ export function createPay(k, goods) {
   const ownerOf = ref => { const world = typeof ref === 'string' ? k.worlds.get(ref) : ref; return world && !world.system && world.ownerId ? world : null; };
 
   k.bus.on('room:join', ({ room, player }) => { greet(player.id); visited(room.world, player); });
-  k.bus.on('build:first', ({ userId }) => reward(userId, { coins: PAY.built, once: true }, 'Your first block. You are a wright now', `build:first:${userId}`));
+  k.bus.on('build:first', ({ userId }) => reward(userId, { coins: PAY.built, once: true }, 'Your first block', `build:first:${userId}`));
   k.bus.on('worlds:ignite', ({ world: ref }) => {
     const world = ownerOf(ref);
     if (world) reward(world.ownerId, { coins: PAY.ignite }, `The marquee of ${world.name} is lit`, `ignite:${world.ownerId}:${dayOf(k.now())}`);

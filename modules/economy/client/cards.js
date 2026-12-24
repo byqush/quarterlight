@@ -1,6 +1,9 @@
 // The pieces every panel of the economy is made of: a tile, a price, a rarity mark, the description of a thing. Styles in style/economy.css.
 import { KINDS, RARITY } from '../shared/rules.js';
 
+/** A phone or tablet: no sentence names a key there. The page knows it from the start, the input only after the first touch. */
+export const onTouch = app => (app.ui.root.dataset.device ?? app.input.device) === 'touch';
+
 export const fmt = n => Math.round(Number(n) || 0).toLocaleString('en-US');
 
 export function createCards(app, pictures) {

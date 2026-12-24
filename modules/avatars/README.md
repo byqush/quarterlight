@@ -8,12 +8,16 @@ so everything that can draw `user.avatar` shows the right clothes. Prices, owner
 **What a player finds here**
 
 - *Mirror room* (K, or a dressing mirror): body, face, hair and everyday clothes for free; a closet to try on, buy and dye; six saved outfits. The first visit opens it by itself and can be skipped.
+  What is not decided yet waits in the browser (`client/mirror/keep.js`): after F5 the first visit goes on where it was, and a change of clothes is asked about. A look that could not be sent waits there too.
+  On a phone colour and initials have a tab of their own, "Name tag", so that Skip and Step through are always whole.
 - *Sixty wearables* and *twelve things for the hand*, each of which does something. Two pieces of clothing and a lantern belong to everybody from the first day.
 - *Dyes*: colours are free, a finish (velvet, lacquer, chrome, neon glow) takes one pot. Both stay with the thing when it changes hands.
 - *24 emotes* in a wheel, four of them for two people. Those only start after the other person has said yes.
 - *Arrivals*: whoever comes, and whoever has just chosen a first look, is put together in front of a lit window; whoever leaves folds into a line of light.
 
 **A new wearable**: an entry in `shared/wearables.js` and a shape under the same id in `client/wear/`. The drawing tools are explained in `client/kernel/avatars-pieces.js`. Other modules register a shape with `app.avatars.piece(itemId, def)`.
+
+**Colours** have names: `colourName(hex)` in `shared/colours.js`. A new colour in any field needs an entry there, the test says so. **Gestures for two** stand in the person menu under the group `greet`.
 
 ## Services
 
@@ -48,6 +52,6 @@ Setting *Wheel of emotes*: hold the key, or press it once. **Prop** `avatars:mir
 
 ## Tests
 
-- `node tools/test.mjs avatars` closet, dyes, emotes, faces, gear, mirror, wear; `node --test tests/avatars.test.js` the kernel's figures
+- `node tools/test.mjs avatars` closet, colours, dyes, emotes, faces, gear, layers, mirror, phone (a real browser, a minute), wear; `node --test tests/avatars.test.js` the kernel's figures
 - `node tools/check.mjs avatars` loads both sides
 - `node modules/avatars/test/crowd.mjs` half a minute in a real browser: what sixty dressed people cost, and how smoothly they come in

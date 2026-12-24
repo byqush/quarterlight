@@ -31,6 +31,8 @@ const pack = promisify(gzip);
 
 const plainAddress = a => String(a ?? '').replace(/^::ffff:/, '').replace(/%.*$/, '');
 const ownAddresses = () => Object.values(networkInterfaces()).flat().map(i => plainAddress(i.address));
+/** Somebody who sits at the computer this server runs on: loopback, or one of its own addresses. */
+export const isThisComputer = ip => LOOPBACK.has(plainAddress(ip)) || ownAddresses().includes(plainAddress(ip));
 
 /** One segment of a file path: plain names only. This refuses dotfiles, "..", backslashes, streams, short names and trailing dots of Windows. */
 const SEGMENT = /^[A-Za-z0-9_@](?:[A-Za-z0-9_.@+-]*[A-Za-z0-9_@+-])?$/;
@@ -257,7 +259,7 @@ export function createHttp(kernel) {
   function refuse(req, res, err) {
     if (err.code === 'ECONNRESET' || req.destroyed && !req.complete) return;       // the browser went away
     if (err.hangUp) res.setHeader('Connection', 'close');
-    if (err.expose) return json(req, res, err.status ?? 400, { error: err.message });
+    if (err.expose) return json(req, res, err.status ?? 400, { ...err.more, error: err.message });          // more: what a page needs to offer a way on, see users.js
     metrics.count('http.errors');
     if (!err.reported) log.error(`${req.method} ${req.url.split('?')[0]}:`, err);
     if (res.headersSent) res.destroy(); else json(req, res, 500, { error: 'The server stumbled over that. Try again in a moment.' });
@@ -278,13 +280,13 @@ export function createHttp(kernel) {
     if (c.user) users._renewSession(c.req, c.res);
     return { server: { name: NAME, version: VERSION, protocol: PROTOCOL }, me: c.user && users._me(c.user), modules: kernel.modules._boot() };
   });
-  signIn('/api/guest', [240, 60], { name: NAME_RULE }, c => users._guest(c.body.name, c.ip));
+  signIn('/api/guest', [240, 60], { name: NAME_RULE, another: 'bool?' }, c => users._guest(c.body.name, c.ip, c.body.another));
   signIn('/api/signup', [30, 60], { name: NAME_RULE, password: PASSWORD_RULE }, c => users._signup(c.body.name, c.body.password, c.ip));
   add('POST', '/api/login', { rate: [60, 60], schema: { name: NAME_RULE, password: PASSWORD_RULE } }, async c => {
     const { user, recovered } = await users._enter(c.body.name, c.body.password, c.ip);
     return welcome(c, user, { recovered });
   });
-  signIn('/api/claim', [30, 60], { password: PASSWORD_RULE }, c => users._claim(c.user ?? fail('Please sign in first.', 401), c.body.password));
+  signIn('/api/claim', [30, 60], { password: PASSWORD_RULE }, c => users._claim(c.user ?? fail('Please sign in first.', 401), c.body.password, c.ip));
   add('POST', '/api/logout', {}, c => { users._endSession(c.req, c.res); return { me: null }; });
 
   // The own account. users.js checks passwords, with the same brakes as signing in.

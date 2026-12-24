@@ -1,8 +1,9 @@
 // W07.3: the lists and the night sky of the atlas.
-// One rule stands above everything else here: a world that is not public is shown to its owner and to nobody else, not even as a number.
+// One rule stands above everything else here: a world that is not public is shown to its owner and its builders and to nobody else, not even as a number.
 //
 // A light of the sky is a small record; whatever is false, empty or zero is left out:
-//   { id, name, by, owner, glow, lit, people, friends: [name], mine, house, hub, closed: 'private' | 'unlisted' (own worlds only) }
+//   { id, name, by, owner, glow, lit, people, friends: [name], mine, builds (one is a builder there), house, hub,
+//     closed: 'private' | 'unlisted' (only where one owns or builds) }
 import { HUB, MOST } from '../shared/messages.js';
 import { stageOf } from '../shared/stage.js';
 
@@ -20,13 +21,15 @@ export function createAtlas(k, w) {
   const allOpen = () => (open ??= k.worlds.list({ visibility: 'public' })).filter(isOpen);
   /** Nobody is shown a door that will not open for them. */
   const mayGo = (world, user) => k.worlds.role(user.id, world.id) !== 'banned';
+  /** Worlds of others in which this person is a builder. */
+  const buildsAt = userId => k.db.all("SELECT world_id FROM world_members WHERE user_id = ? AND role = 'editor'", userId).map(r => k.worlds.get(r.world_id)).filter(x => x?.ownerId && x.ownerId !== userId);
   const tagsOf = world => stageOf(world.template)?.tags ?? world.tags;
 
   // ── lists ───────────────────────────────────────────────────────────────
   /** What a tab holds, in the order that is natural for it. */
   function shelf(tab, user) {
     switch (tab) {
-      case 'mine': return k.worlds.list({ owner: user.id });
+      case 'mine': return [...k.worlds.list({ owner: user.id }), ...buildsAt(user.id)];
       case 'liked': return w.life.likedBy(user.id).map(id => k.worlds.get(id)).filter(x => x && isOpen(x) && mayGo(x, user));
       case 'house': return allOpen().filter(x => !x.ownerId && mayGo(x, user));
       case 'new': return allOpen().filter(x => x.ownerId && mayGo(x, user));
@@ -59,6 +62,7 @@ export function createAtlas(k, w) {
       });
     }
     if (order) found.sort(order);
+    if (tab === 'mine' && !sort) found.sort((a, b) => (b.ownerId === ctx.user.id) - (a.ownerId === ctx.user.id));      // one's own come first
     return { cards: found.slice(offset, offset + limit).map(x => w.card(x, ctx.user)), total: found.length };
   });
 
@@ -99,9 +103,14 @@ export function createAtlas(k, w) {
       if (!isOpen(x)) light.closed = x.visibility;
       return light;
     });
+    const known = new Set();
+    for (const x of buildsAt(me)) {
+      known.add(x.id);
+      lights.push({ ...lightOf(x, people.get(x.id)), builds: true, ...(!isOpen(x) && { closed: x.visibility }) });
+    }
     for (const light of sky) {
       if (lights.length >= MOST.lights) break;
-      if (light.owner !== me && mayGo(light, ctx.user)) lights.push(light);
+      if (light.owner !== me && !known.has(light.id) && mayGo(light, ctx.user)) lights.push(light);
     }
     return { lights: lights.map(l => (friends.has(l.id) ? { ...l, friends: friends.get(l.id).slice(0, NAMES) } : l)), at: k.now() };
   });

@@ -6,13 +6,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
 import { Client, server, sleep } from '../../../tools/testkit.mjs';
-import { OP, encodeEdits, opOf, sumOf } from '../../../shared/protocol.js';
+import { OP, decodeEdits, encodeEdits, opOf, sumOf } from '../../../shared/protocol.js';
 import { CHUNK_CELLS } from '../../../shared/constants.js';
 import { VoxelWorld } from '../../../shared/voxel.js';
 import { HOLD_MS } from '../../../server/kernel/rooms-line.js';
 import * as stream from '../../../server/kernel/room-stream.js';
 import * as travel from '../../../client/kernel/travel.js';
-import { Silence, createNet } from '../../../client/kernel/net.js';
+import { Silence, createNet, editFrame } from '../../../client/kernel/net.js';
 import { createStore } from '../../../client/kernel/store.js';
 import { Bus } from '../../../shared/bus.js';
 import { TIME } from '../shared/messages.js';
@@ -120,19 +120,19 @@ test('silence: asked after a moment, given up after four seconds, and only wakin
 });
 
 /** The network part of the page with a line made of paper. */
-function paper() {
-  const lines = [], rejected = [], quiet = { info() {}, warn() {}, error() {} };
+function paper(voxels = {}) {
+  const lines = [], rejected = [], told = [], quiet = { info() {}, warn() {}, error() {} };
   class Line {
     constructor() { this.readyState = 0; this.sent = []; lines.push(this); }
     send(d) { this.sent.push(d); const m = typeof d === 'string' ? JSON.parse(d) : null; if (m?.t === 'clock' && !this.dead) this.say({ r: m.r, d: { c: m.d.c, s: Date.now() } }); }
     say(m) { if (!this.dead) this.onmessage?.({ data: m instanceof ArrayBuffer ? m : JSON.stringify(m) }); }
-    open() { this.readyState = 1; this.say({ t: 'hello', d: { now: Date.now(), me: { id: 'u1' } } }); }
+    open(run) { this.readyState = 1; this.say({ t: 'hello', d: { now: Date.now(), run, me: { id: 'u1' } } }); }
     close() { this.readyState = 3; }
     ops() { return this.sent.filter(d => typeof d !== 'string' && opOf(d) === OP.EDITS).map(d => new DataView(d).getUint32(4, true)); }
   }
-  const app = { log: quiet, bus: new Bus(), store: createStore(), owner: null, travel: { _resume: async () => {} }, http: { get: async () => ({ me: {} }) }, voxels: { _reject: op => rejected.push(op) }, _report: (o, err) => { throw err; }, _halt() {} };
+  const app = { log: quiet, bus: new Bus(), store: createStore(), owner: null, travel: { _resume: async () => {} }, http: { get: async () => ({ me: {} }) }, voxels: { _reject: op => rejected.push(op), ...voxels }, ui: { toast: text => told.push(text) }, _report: (o, err) => { throw err; }, _halt() {} };
   app.net = createNet(app, { Socket: Line, url: 'ws://test/ws' });
-  return { app, net: app.net, lines, rejected };
+  return { app, net: app.net, lines, rejected, told };
 }
 
 test('a line that stays open but says nothing is given up within five seconds, and edits it swallowed are sent again', async t => {
@@ -179,6 +179,89 @@ test('hundreds of edits made without a line go out no faster than the server tak
   assert.equal(lines[1].ops().length, 100, 'what is built now waits behind the others');
   await sleep(1150);
   assert.deepEqual(lines[1].ops(), Array.from({ length: 130 }, (_, i) => i + 1));
+});
+
+const was = (...cells) => Uint16Array.from(cells);
+const kinds = line => line.sent.filter(d => typeof d !== 'string' && opOf(d) === OP.EDITS).map(d => [new DataView(d).getUint32(4, true), new DataView(d).getUint8(1)]);
+/** Connected, with the edits 1 and 2 answered and 3 on its way; then the line ends with this code and comes back to this start of the server. */
+async function broken(t, code, run, voxels) {
+  const p = paper(voxels), { net, lines } = p;
+  t.after(() => net._stop());
+  const up = net._connect();
+  lines[0].open('monday');
+  await up;
+  for (const op of [1, 2, 3]) net.sendBinary(encodeEdits(op, 0, [op, 2, 3, 4]), was(9));
+  for (const op of [1, 2]) lines[0].say(encodeEdits(op, 5, [op, 2, 3, 4]));
+  lines[0].onclose({ code });
+  await until(() => lines.length === 2, 'the next line');
+  lines[1].open(run);
+  await until(() => lines[1].ops().length, 'the edits');
+  return p;
+}
+
+test('a server that was cut off is asked again for what it had answered last; one that said goodbye, or was never away, is not', async t => {
+  const _revive = list => list.filter(e => e.op !== 1);        // where somebody else has built since, voxels.js leaves it out
+  assert.deepEqual(kinds((await broken(t, 1006, 'tuesday', { _revive })).lines[1]), [[2, 1], [3, 1]]);
+  assert.deepEqual(kinds((await broken(t, 1001, 'tuesday', { _revive })).lines[1]), [[3, 1]]);
+  assert.deepEqual(kinds((await broken(t, 1006, 'monday', { _revive })).lines[1]), [[3, 1]]);
+});
+
+test('what did not make it over a break is said once, with its number and the reason, and "slower" only means later', async t => {
+  let net;
+  const p = await broken(t, 1006, 'monday', { _reject: op => net._missed(op, 3) });
+  net = p.net;
+  const [, line] = p.lines;
+  net.sendBinary(encodeEdits(4, 0, [4, 2, 3, 4]), was(9));
+  line.say({ t: 'edit.reject', d: { op: 3, reason: 'A little slower, please.' } });
+  assert.equal(net._unanswered().length, 2, 'it goes on waiting');
+  await until(() => line.ops().filter(op => op === 3).length === 2, 'the second attempt', 5000);
+  assert.deepEqual(p.told, []);
+  p.app.net.on('edit.reject', d => p.app.voxels._reject(d.op));                       // as travel.js does
+  line.say({ t: 'edit.reject', d: { op: 3, reason: 'Only the owner builds here.' } });
+  assert.deepEqual(p.told, ['3 blocks did not make it. Only the owner builds here.']);
+  line.say({ t: 'edit.reject', d: { op: 4, reason: 'Only the owner builds here.' } });
+  assert.equal(p.told.length, 1, 'an ordinary refusal is said by travel.js');
+});
+
+test('edits of a world one has left wait until one is there again, and it is said', async t => {
+  const shown = [], p = await broken(t, 1006, 'monday', { _expect: list => shown.push(list.map(e => e.op)) }), { net, lines } = p;
+  net._leaveWorld({ id: 'w1', name: 'Yard' });
+  net._enterWorld('w2');
+  net._enterWorld('w3');
+  assert.deepEqual(p.told, ['The line broke over one block. It waits in Yard until you are back there.']);
+  lines[1].sent.length = 0;
+  net._enterWorld('w1');
+  assert.deepEqual(shown.at(-1), [3]);
+  assert.deepEqual(kinds(lines[1]), [[3, 1]]);
+});
+
+test('an edit that comes late leaves alone what somebody else has built meanwhile', async t => {
+  const s = await server({ only: ONLY });
+  t.after(() => s.stop());
+  const ann = await page(s, 'Ann', { password: 'long enough' }), room = await world(s, ann), { x, y, z } = ann.you;
+  const at = i => [Math.floor(x) + i, Math.floor(y) + 5, Math.floor(z)], row = cell => [0, 1, 2, 3].flatMap(i => [...at(i), cell]), now = () => [0, 1, 2, 3].map(i => room.voxels.get(...at(i)));
+  const say = async (op, cells, before, time) => {
+    ann.ws.send(new Uint8Array(editFrame(encodeEdits(op, 0, cells), was(...before), time)));
+    const { cells: answer } = await ann.next('edits', e => e.opId === op);
+    return answer.length / 4;
+  };
+  assert.equal(await say(1, row(1), [0, 0, 0, 0], null), 4);
+  room.edit([...at(1), 2, ...at(2), 0]);                       // a friend changes one and takes one away
+  assert.equal(await say(2, row(3), [1, 1, 1, 1], null), 2, 'the answer names what was taken');
+  assert.deepEqual(now(), [3, 2, 0, 3]);
+  assert.ok(ann.got('edits').some(e => e.opId === 0 && [...e.cells].join() === [...at(1), 2, ...at(2), 0].join()), 'and before it came the truth about the others');
+  assert.equal(await say(3, row(3), [1, 1, 1, 1], null), 2, 'what is already there counts as done');
+  // On a good line the last one wins, as always. A frame that was stuck for seconds is late as well.
+  assert.equal(await say(4, row(1), [9, 9, 9, 9], s.kernel.now()), 4);
+  assert.equal(await say(5, row(4), [1, 1, 9, 9], s.kernel.now() - 5000), 2);
+  assert.equal(await say(6, row(1), [9, 9, 9, 9], s.kernel.now() + 300), 4, 'a clock that is a little ahead is not late');
+  // The same number once more: asked again while something was left out, told how it is once everything was taken.
+  assert.equal(await say(2, row(3), [8, 8, 8, 8], null), 0);
+  assert.deepEqual(now(), [1, 1, 1, 1]);
+  ann.ws.send(new Uint8Array(editFrame(encodeEdits(7, 0, row(1)), was(1, 1, 1, 1), null)).subarray(0, 40));      // cut short
+  await sleep(60);
+  assert.deepEqual(now(), [1, 1, 1, 1]);
+  assert.equal(decodeEdits(editFrame(encodeEdits(7, 0, row(1)), was(1, 1, 1, 1))).cells.length, 16);
 });
 
 test('patches: only what is different, whatever the order of the keys', () => {
@@ -319,6 +402,13 @@ test('in doubt everything comes anew: other role, other world, sums that make no
   await s.kernel.worlds.remove(other.id);
   await ben.reconnect();
   await assert.rejects(ben.request('resume', q), /does not exist/);
+  // Taken down while the server still believes in the line: he has been sent to the city, and is told why.
+  await ben.enter(room.world.id);
+  await ann.enter('overglass');
+  const lastSeen = ben.question();
+  await s.kernel.worlds.remove(room.world.id);
+  await until(() => s.kernel.rooms.ofUser(ben.me.id)?.world.slug === 'overglass', 'the way home');
+  assert.deepEqual(await ben.request('resume', lastSeen), { way: 'enter', gone: true });
 });
 
 test('without asks=1 nothing changes, and a journey ends an echo too', async t => {

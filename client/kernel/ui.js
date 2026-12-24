@@ -10,6 +10,7 @@ import { createMenu, createPlayerMenu } from './ui-menu.js';
 import { createSettingsPanel } from './ui-settings.js';
 import { createHelp, createPerf } from './ui-overlays.js';
 import { createNav } from './ui-nav.js';
+import { createLane } from './ui-lane.js';
 
 const LAYERS = ['hud', 'screen', 'panel', 'banner', 'dialog', 'fade', 'toast'];
 const TOAST_SOUNDS = { info: 'ui:notice', good: 'ui:notice', warn: 'ui:notice', bad: 'ui:error', coin: 'coin:one' };
@@ -29,7 +30,8 @@ export function createUi(app) {
   createCrosshair(app, layers.hud);
   const lane = h('div.toast-lane');
   layers.toast.append(lane);
-  const rawToast = createToasts(lane), banner = createBanners(layers.banner, root), busy = createBusy(layers.toast), coverUp = createFade(layers.fade);
+  const places = createLane(root, layers, lane, () => rawToast.fit());
+  const rawToast = createToasts(lane, places.room), banner = createBanners(layers.banner, root), busy = createBusy(layers.toast), coverUp = createFade(layers.fade);
   const screens = createScreens(app, layers.screen, () => changed());
   const dialogs = createDialogs(app, layers.dialog, () => changed());
   const panels = createPanels(app, layers.panel, {
@@ -46,7 +48,7 @@ export function createUi(app) {
   function changed() {
     const open = anyOpen();
     root.classList.toggle('is-open', open);
-    placeToasts();
+    places.place();
     if (open === wasOpen) return;
     wasOpen = open;
     if (!app.input) return;
@@ -112,44 +114,6 @@ export function createUi(app) {
   calmQuery.addEventListener('change', motion);
 
   // ── room on the page ────────────────────────────────────────────────────
-  /** Over a panel, messages stand in its head between the name and the buttons, where nothing has to be read. Without room there they go to the quiet corner. */
-  function toastsInHead() {
-    const head = layers.panel.querySelector('.panel.side-center:not([hidden]):not(.is-bare) > .panel-head'), wide = head?.offsetWidth ?? 0;
-    if (!wide || root.querySelector('.dialog')) return false;
-    const box = head.getBoundingClientRect(), name = head.querySelector('h2').getBoundingClientRect(), rem = name.height ? parseFloat(getComputedStyle(document.documentElement).fontSize) : 16;
-    const ends = [...head.children].flatMap(el => (el.classList.contains('panel-tools') ? [...el.children] : [el])).filter(el => el.offsetWidth && el.getBoundingClientRect().left > name.right).map(el => el.getBoundingClientRect().left), from = name.right + rem, to = Math.min(box.right, ...ends) - rem;
-    if (to - from < 20 * rem) return false;
-    for (const [key, value] of [['left', Math.max(from, to - 30 * rem)], ['width', Math.min(to - from, 30 * rem)], ['head', box.top + 0.45 * rem]]) root.style.setProperty(`--toast-${key}`, `${Math.round(value)}px`);
-    return true;
-  }
-
-  /** Toasts begin below whatever stands over them: a banner always, the compass on a narrow screen. */
-  function placeToasts() {
-    root.classList.toggle('toasts-in-head', toastsInHead());
-    const left = lane.offsetLeft, right = left + lane.offsetWidth;
-    let low = 0;
-    const sign = layers.banner.lastElementChild;                    // while it hangs there, the compass is not to be seen
-    // The slot itself is a row of the grid and half as high as the window, so its parts are asked.
-    for (const el of sign ? [sign] : topSlot.children) {
-      if (!el.offsetHeight) continue;
-      const from = el === sign ? el.offsetLeft - el.offsetWidth / 2 : el.offsetLeft;             // a banner is centred by a transform
-      if (from < right && from + el.offsetWidth > left) low = Math.max(low, el.offsetTop + el.offsetHeight);
-    }
-    root.style.setProperty('--toast-top', low ? `${low + 12}px` : '0px');
-    // And whatever stands at the right edge, such as an invitation, begins below the toasts when there is no room for both side by side.
-    const box = lane.getBoundingClientRect(), beside = box.height > 0 && box.left > innerWidth / 2;
-    root.style.setProperty('--toast-room', beside ? `${Math.max(0, Math.round(box.bottom - rightSlot.getBoundingClientRect().top))}px` : '0px');
-  }
-  const topSlot = layers.hud.querySelector('.at-top'), rightSlot = layers.hud.querySelector('.at-right'), sizes = new ResizeObserver(placeToasts);
-  for (const el of [topSlot, lane, ...topSlot.children]) sizes.observe(el);
-  new MutationObserver(list => {
-    for (const { addedNodes, removedNodes } of list) { for (const el of addedNodes) sizes.observe(el); for (const el of removedNodes) sizes.unobserve(el); }
-    placeToasts();
-  }).observe(topSlot, { childList: true });
-  new MutationObserver(placeToasts).observe(layers.banner, { childList: true });
-  window.addEventListener('resize', placeToasts);
-  layers.panel.addEventListener('animationend', e => { if (e.animationName === 'panel-in') placeToasts(); });
-
   /** The keyboard of a phone lies over the page without telling the layout. The interface moves into the part that is left. */
   function makeRoom() {
     const view = window.visualViewport, lost = innerHeight - view.height, on = lost > 120 && view.scale < 1.01 && isTyping();

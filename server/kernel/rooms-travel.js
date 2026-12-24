@@ -89,7 +89,7 @@ export function createTravel(kernel, r) {
     const world = worlds.get(ref) ?? worlds.bySlug(ref) ?? fail('That world does not exist.');
     const invited = instance && rooms.get(`${world.id}:${instance}`)?.members?.has(user.id);
     if (!invited && !worlds.can(user, world, 'visit', { instance })) {
-      fail(worlds.role(user.id, world.id) === 'banned' ? 'You are not welcome in this world any more.' : 'This world is private. Its owner can invite you.');
+      fail(worlds._why() || (worlds.role(user.id, world.id) === 'banned' ? 'You are not welcome in this world any more.' : 'This world is private. Its owner can invite you.'));
     }
     // Whoever is in one copy and wishes for another one that is full stays, instead of arriving anew where they are.
     const here = r.where.get(user.id), wished = instance && OPEN.test(instance) ? rooms.get(`${world.id}:${instance}`) : null;

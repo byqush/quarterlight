@@ -181,7 +181,7 @@ export function create(o) {
     if (copier.busy) k.fail('A copy is being made right now. One moment.');
     const whole = await hand.ask('check', { file: path.join(deskOf(dataDir).copies, file) });
     if (!whole.ok) k.fail(`${whole.text} Nothing was changed.`);
-    return { at: o.closing.ask({ do: 'restore', file }, { by: ctx.user, why: `Everything here goes back to ${spoken(at)}.`, seconds }) };
+    return { at: o.closing.ask({ do: 'restore', file }, { by: ctx.user, why: `Everything here goes back to ${spoken(at)}.`, to: spoken(at), seconds }) };
   });
 
   return {

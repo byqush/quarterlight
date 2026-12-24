@@ -11,11 +11,19 @@ const out = process.argv[2] ?? '.tmp/atmos-shows';
 fs.mkdirSync(out, { recursive: true });
 
 /** What a screen shows of a spectacle: the time that the shaders use, how much there is, and the light. */
-const look = app => {
+const look = async app => {
+  // Whoever has just come through a door has long frames, and between two of them the picture is old: of a dozen frames the one that is least behind counts.
+  let now = app.net.now(), t = null;
+  for (let i = 0, least = Infinity; i < 12; i++) {
+    await new Promise(done => requestAnimationFrame(done));
+    const at = app.net.now(), shown = app.engine.scene.getObjectByName('atmos-aurora')?.material.uniforms.uNow.value ?? null;
+    if (shown === null) break;
+    if (at - shown * 1000 < least) { least = at - shown * 1000; now = at; t = shown; }
+  }
   const { scene, uniforms: u, env } = app.engine, aurora = scene.getObjectByName('atmos-aurora'), rockets = scene.getObjectByName('atmos-rockets'), hex = c => c.value.toArray().map(v => +v.toFixed(4));
   return {
-    now: app.net.now(), kind: window.seen?.kind ?? null, name: window.seen?.name ?? null, began: window.seenAt ?? null,
-    t: aurora?.material.uniforms.uNow.value ?? null, level: aurora?.visible ? aurora.material.uniforms.uLevel.value : 0, stars: rockets.visible ? rockets.geometry.instanceCount : 0,
+    now, t, kind: window.seen?.kind ?? null, name: window.seen?.name ?? null, began: window.seenAt ?? null,
+    level: aurora?.visible ? aurora.material.uniforms.uLevel.value : 0, stars: rockets.visible ? rockets.geometry.instanceCount : 0,
     sign: document.querySelector('.atmos-show .banner-title')?.textContent ?? null,
     scene: scene.children.length, env: env.get(), light: [hex(u.uSunColor), hex(u.uSkyLight), hex(u.uGroundLight), hex(u.uFogColor), +u.uFogDensity.value.toFixed(6), +u.uNight.value.toFixed(4)],
   };

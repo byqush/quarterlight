@@ -1,5 +1,5 @@
 // Runs the tests: everything, or only what is named.
-//   node tools/test.mjs                     tests/ and the test folder of every module
+//   node tools/test.mjs                     tests/, the test folder of every module, and tests that lie beside the kernel
 //   node tools/test.mjs race hub            the tests of two modules
 //   node tools/test.mjs tests/net.test.js   one file; "net" alone finds it too
 //
@@ -20,10 +20,11 @@ const SPEC = {
   names: ['text', null, 'write the names of all tests that ran into this file'],
   memory: ['text', undefined, 'where the times of earlier runs are kept'],
 };
+const besideKernel = () => ['client', 'server', 'shared'].flatMap(dir => filesUnder(ROOT, dir)).filter(isTest);
 const testsOf = id => filesUnder(ROOT, `modules/${id}/test`).filter(isTest);
 
 function find(names) {
-  if (!names.length) return [...filesUnder(ROOT, 'tests').filter(isTest), ...moduleIds().flatMap(testsOf)];
+  if (!names.length) return [...filesUnder(ROOT, 'tests').filter(isTest), ...besideKernel(), ...moduleIds().flatMap(testsOf)];
   return [...new Set(names.flatMap(name => {
     const direct = path.resolve(name);
     if (fs.existsSync(direct) && fs.statSync(direct).isFile()) return [rel(direct)];

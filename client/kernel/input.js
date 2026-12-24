@@ -1,6 +1,7 @@
 // Everything the player presses: keyboard, mouse, gamepad and touch, seen by the game only as named actions.
 // A key means one thing at a time: of all actions on a key exactly one gets it, first those with a fitting modifier (Ctrl+Z),
 // then those whose when() holds, then the one with the higher priority, then the one registered last. One that yields comes after all others.
+// While somebody builds, Ctrl belongs to the shortcuts: it moves nobody, and a letter with it is a shortcut or nothing at all.
 // Nothing reaches the game while somebody types or a panel is open.
 import { ORDER } from '../../shared/constants.js';
 import { keyCode, keyLabel, padButton, padLabel, parseBinding } from './player-keys.js';
@@ -11,12 +12,17 @@ const SAVED = 'input.bindings';
 const MOUSE = 0.0022;            // radians per pixel at sensitivity 1
 const SPIKE = 400;               // browsers sometimes report an absurd jump of the mouse right after locking it
 const LOCK_PAUSE = 1300;         // after Escape the browser refuses to lock the mouse again for a moment
+const TURN = 0.9, RUSH = 2.6, RUSH_MS = 450;       // radians per second a key turns the view: at the first touch, and after a moment
 const KEEP = new Set(['F5', 'F11', 'F12']);       // these always belong to the browser
 
 const MOVES = [
   ['forward', 'Walk forward', ['KeyW', 'ArrowUp']], ['back', 'Walk back', ['KeyS', 'ArrowDown']], ['left', 'Step left', ['KeyA', 'ArrowLeft']], ['right', 'Step right', ['KeyD', 'ArrowRight']],
   ['jump', 'Jump, hold to glide', ['Space'], 'A'], ['sprint', 'Sprint', ['ShiftLeft'], 'LS'], ['crouch', 'Crouch, slide, dive', ['ControlLeft', 'KeyC'], 'B'],
+  // Keys that every keyboard has and nobody else wants. The number pad does the same.
+  ['look.left', 'Turn the view left', ['Comma', 'Numpad4']], ['look.right', 'Turn the view right', ['Period', 'Numpad6']], ['look.up', 'Turn the view up', ['Semicolon', 'Numpad8']], ['look.down', 'Turn the view down', ['Slash', 'Numpad2']],
 ];
+
+const WALK = new Set(['forward', 'back', 'left', 'right']);
 
 /** True while the keyboard belongs to a text field. */
 function typing(el = document.activeElement) {
@@ -28,7 +34,7 @@ function typing(el = document.activeElement) {
 export function createInput(app) {
   const { canvas } = app.engine;
   const actions = new Map(), byCode = new Map(), down = new Map(), captures = [], onGlass = [], fresh = new Set(), warned = new Set();
-  const move = { x: 0, z: 0 }, look = { x: 0, y: 0 }, mouse = { x: 0, y: 0 }, turned = { x: 0, y: 0 };
+  const move = { x: 0, z: 0 }, look = { x: 0, y: 0 }, mouse = { x: 0, y: 0 }, turned = { x: 0, y: 0 }, keyed = { x: 0, y: 0, ms: 0 }, waiting = new Set();
   let dirty = true, serial = 0, device = 'keys', locked = false, ours = false, wanted = false, lostAt = -Infinity, wasOpen = false, dragging = false, failures = 0, padRun = false, asking = false;
 
   // ── actions and their keys ────────────────────────────────────────────
@@ -103,11 +109,21 @@ export function createInput(app) {
     try { rec.h[step]?.(e); } catch (err) { app._report(rec.owner, err, `action "${rec.id}" ${step}`); }
   }
 
+  // ── Ctrl while somebody builds ────────────────────────────────────────
+  const building = () => app.store.get('mode') === 'build';
+  const isCtrl = key => key === 'ControlLeft';
+  /** A letter together with Ctrl. With Alt as well it is the AltGr of many keyboards, which writes and is no shortcut. */
+  const shortcut = (code, e) => (e.ctrlKey || e.metaKey) && !e.altKey && /^Key[A-Z]$/.test(code) && building();
+  /** Whoever presses Ctrl to take something back does not want to sink. Every other key of the same action does it still; if somebody gave it no other, Ctrl it is. */
+  const stepsAside = (rec, code) => rec.id === 'crouch' && isCtrl(code) && building() && rec.keys.some(k => !isCtrl(k));
+
   function choose(code, e) {
     if (dirty) index();
+    const only = shortcut(code, e);
     let best = null, most = -Infinity;
     for (const { rec, bind } of byCode.get(code) ?? []) {
       if (bind && ((bind.ctrl && !(e.ctrlKey || e.metaKey)) || (bind.shift && !e.shiftKey) || (bind.alt && !e.altKey))) continue;
+      if ((only && !bind?.ctrl) || stepsAside(rec, code)) continue;
       if (!wants(rec)) continue;
       const rank = (bind?.mods ?? 0) * 1e7 + (rec.yields ? -1e6 : rec.when ? 1e6 : 0) + rec.priority * 1e4 + rec.serial;
       if (rank > most) { most = rank; best = rec; }
@@ -119,10 +135,18 @@ export function createInput(app) {
   function press(code, e, rec = choose(code, e)) {
     if (down.has(code)) return down.get(code) !== null;
     down.set(code, rec);
-    if (!rec) return false;
+    if (!rec) { if (shortcut(code, e)) waiting.add(code); return false; }
     rec.count++;
     if (rec.count === 1) { fresh.add(rec.id); tell(rec, 'down', e); }
     return true;
+  }
+  /** A walking key that was pressed while Ctrl was down, and is held still, counts from the moment Ctrl is let go of. */
+  function walkOn(e) {
+    for (const code of [...waiting]) {
+      const rec = choose(code, e);
+      if (rec && WALK.has(rec.id)) { down.delete(code); press(code, e, rec); }
+    }
+    waiting.clear();
   }
   function release(code, e) {
     const rec = down.get(code);
@@ -133,10 +157,12 @@ export function createInput(app) {
     for (const [code, r] of down) if (r === rec) down.set(code, null);
     if (rec.count > 0) { rec.count = 0; tell(rec, 'up', { type: 'released' }); }
   }
+  // Ctrl that was held when building began or ended means nothing until it is pressed anew.
+  app.store.on?.('mode', () => { if (down.get('ControlLeft')?.id === 'crouch') { release('ControlLeft', { type: 'released' }); down.set('ControlLeft', null); } });
   /** Lets go of everything: focus left, a panel opened, somebody took over. A key still held counts again only when pressed anew. */
   function releaseAll() {
     for (const rec of actions.values()) if (rec.count > 0) letGo(rec);
-    fresh.clear();
+    fresh.clear(); waiting.clear();
     padRun = false;
   }
 
@@ -179,6 +205,8 @@ export function createInput(app) {
     const code = keyCode(e.code || e.key);
     if (top() && !typing()) pass('key', e);
     release(code, e);
+    waiting.delete(code);
+    if (isCtrl(code)) walkOn(e);
   });
   // Ctrl is crouch and W is forward: together they would close the page, so the browser asks first.
   window.addEventListener('beforeunload', e => { if (locked && down.has('ControlLeft')) e.preventDefault(); });
@@ -317,6 +345,14 @@ export function createInput(app) {
   // ── once per frame ────────────────────────────────────────────────────
   const count = id => (actions.get(id)?.count > 0 ? 1 : 0);
 
+  /** Keys that turn the view: slowly at first, so that a tap aims, and faster when held. Up is up, whatever the mouse is set to. */
+  function turnByKeys(dt) {
+    const x = count('look.right') - count('look.left'), y = count('look.down') - count('look.up');
+    keyed.ms = x || y ? Math.min(RUSH_MS, keyed.ms + dt * 1000) : 0;
+    const speed = (TURN + (RUSH - TURN) * (keyed.ms / RUSH_MS) ** 2) * dt;
+    keyed.x = x * speed; keyed.y = y * speed * 0.7;
+  }
+
   function poll(dt = 0) {
     pad.read(dt);
     const open = uiOpen();
@@ -337,8 +373,9 @@ export function createInput(app) {
     }
     const k = app.settings.get('camera.sensitivity') ?? 1, flip = app.settings.get('camera.invert') ? -1 : 1;
     if (on) {
-      look.x = (mouse.x * MOUSE + pad.turn.x + turned.x) * k;
-      look.y = (mouse.y * MOUSE + pad.turn.y + turned.y) * k * flip;
+      turnByKeys(dt);
+      look.x = (mouse.x * MOUSE + pad.turn.x + turned.x + keyed.x) * k;
+      look.y = ((mouse.y * MOUSE + pad.turn.y + turned.y) * flip + keyed.y) * k;
     } else look.x = look.y = 0;
     mouse.x = mouse.y = turned.x = turned.y = 0;
   }
@@ -354,7 +391,8 @@ export function createInput(app) {
       if (device === 'pad' && rec.pad) return padLabel(rec.pad);
       if (device === 'touch' && (id === 'jump' || id === 'crouch' || id === 'interact.use')) return 'Tap';
       if (device === 'touch' && rec.touch) return rec.touch.label;
-      return rec.keys.length ? keyLabel(rec.keys[0]) : rec.pad ? padLabel(rec.pad) : '';
+      const key = rec.keys.find(k => !stepsAside(rec, k)) ?? rec.keys[0];
+      return key ? keyLabel(key) : rec.pad ? padLabel(rec.pad) : '';
     },
     /** Wished direction: x -1 left .. 1 right, z -1 forward .. 1 back, at most one long. */
     move,

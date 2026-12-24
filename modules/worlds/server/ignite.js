@@ -142,7 +142,7 @@ export function createIgnite(k, w) {
 
   w.on('ignite', { rate: [4, 20] }, (ctx, { world: ref }) => {
     const me = ctx.user, world = w.own(ref, me);
-    if (world.ownerId !== me.id) k.fail('Only the wright of this world can light it.');
+    if (world.ownerId !== me.id) k.fail('Only the owner of this world can light it. In a world of your own the coin is yours to drop.');
     const again = !!w.life.lit(world.id), house = again ? false : pay(world, me.id);
     if (world.visibility !== 'public') {
       k.worlds.update(world.id, { visibility: 'public' });
@@ -160,6 +160,19 @@ export function createIgnite(k, w) {
     if (k.rooms.ofUser(me.id)?.world.slug === HUB) announce(world.id, 1200);
     try { k.tryUse('atmos')?.spectacle?.('ignite', { color: '#ffd27a', name: world.name }); } catch (err) { k.log.warn('The sky did not answer the coin:', err); }
     return { card: w.card(world, me), again, house };
+  });
+
+  // ── my door ───────────────────────────────────────────────────────────
+  const leads = p => k.reg.props.get(p.type)?.tags?.includes('portal') && p.data?.world;
+  w.on('door', { rate: [6, 60] }, async ({ user }, { world: ref }) => {
+    const world = w.need(ref, user), hub = k.worlds.bySlug(HUB), mine = k.rooms.ofUser(user.id);
+    const room = mine?.world.id === hub?.id ? mine : hub && await k.rooms.open(hub.id);
+    const door = room?.props.all().find(p => [world.id, world.slug].includes(leads(p)));
+    if (!door) k.fail(`${world.name} has no door in the ring right now. The atlas shows the way to it.`);
+    const free = [7.5, 6, 5, 4, 3].map(d => [door.x + Math.sin(door.yaw) * d, door.y, door.z + Math.cos(door.yaw) * d]).find(([x, y, z]) => room.roomAt(x, y, z));
+    const [x, y, z] = free ?? [door.x, door.y, door.z];
+    await k.rooms.send(user.id, hub.id, { at: [x, y, z, door.yaw], instance: room.instance });
+    return { at: [door.x, door.y, door.z] };
   });
 
   // ── dark doors ────────────────────────────────────────────────────────

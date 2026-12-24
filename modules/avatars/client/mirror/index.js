@@ -7,11 +7,15 @@ import { createEditor, createPlain, createThumbs, somebody, SAME_PLACE, TABS } f
 import { createCloset, BODY, VIEW_OF } from './closet.js';
 import { createOutfits } from './outfits.js';
 import { mirrorModel } from './prop.js';
+import { createKeep } from './keep.js';
+import { byTouch } from '../parts.js';
+import { NAME_COLORS, colourName } from '../../shared/colours.js';
 
 const MORE_TABS = [{ id: 'closet', title: 'Closet', icon: 'door-open' }, { id: 'outfits', title: 'Outfits', icon: 'layout-grid' }];
-/** The colours the server gives to new people, so everybody can have any of them. */
-const NAME_COLORS = ['#ff7a3d', '#ffd27a', '#ff4f7b', '#38d6c4', '#6aa8ff', '#b98cff', '#8fd65c', '#ff9ec4', '#f2a541', '#5fd0ff'];
+/** On a phone the colour and the initials would push the buttons off the glass, or leave no room for the choices: there they have a tab of their own. */
+const SIGN = { id: 'sign', title: 'Name tag', icon: 'id-card' }, SMALL = '(max-height: 480px), (max-width: 560px)';
 const STEPS = 80, JOIN_MS = 700;                     // steps back; quick changes of one kind closer than this are one step
+const ARRIVAL_MS = 2600;                             // so long the picture of an arrival lies over the world
 const copy = v => JSON.parse(JSON.stringify(v)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const names = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 
@@ -42,7 +46,8 @@ export function createMirror(app, parts) {
   const { h, icon } = app.ui;
   const me = () => app.store.get('me'), chosen = () => !!me()?.avatar?.kind, skipKey = () => `avatars.skipped:${me()?.id}`;
   const memory = {};                                 // colours of the kinds of bodies that were looked at
-  let parked = null;                                 // a draft whose panel was closed before anybody decided about it
+  const keep = createKeep(app);
+  let parked = null;                                 // a draft whose panel was closed, or whose page was loaded anew, before anybody decided about it: { draft, first, tab, sign }
   let room = null, guard = null;                     // guard: asks before the open panel may be closed
 
   defineSounds(app);
@@ -175,15 +180,16 @@ export function createMirror(app, parts) {
     parked = null;
     clearTimeout(from?.timer);
     first ||= !!from?.first;
-    const frame = el.closest('[role=dialog]') ?? el, tabsHere = first ? TABS : [...TABS, ...MORE_TABS];
-    let tab = null, tabId = '', done = false, busy = false, colour = me().color;
+    const frame = el.closest('[role=dialog]') ?? el, tabsHere = first ? [...TABS, SIGN] : [...TABS, ...MORE_TABS];
+    let tab = null, tabId = '', done = false, busy = false, colour = from?.sign?.colour ?? me().color;
     const start = from?.draft ?? null, stage = createStage(app, { look: me().avatar, name: me().name });
-    room = createRoom({ stage, start, changed: () => { tab?.update(); buttons(); } });
+    room = createRoom({ stage, start, changed: () => { tab?.update(); buttons(); remember(); } });
     stage.set(room.full());
 
     // left: the stage and what works on the whole figure
     const tool = (id, name, label, run) => h('button.square', { 'data-act': id, 'aria-label': label, title: label, onclick: run }, icon(name, 20));
-    const undo = tool('undo', 'undo-2', 'Undo (Ctrl+Z)', () => room.undo()), redo = tool('redo', 'redo-2', 'Redo (Ctrl+Y)', () => room.redo());
+    const keyed = (label, keys) => (byTouch(app) ? label : `${label} (${keys})`);
+    const undo = tool('undo', 'undo-2', keyed('Undo', 'Ctrl+Z'), () => room.undo()), redo = tool('redo', 'redo-2', keyed('Redo', 'Ctrl+Y'), () => room.redo());
     const shuffle = h('button', { 'data-act': 'shuffle', 'data-autofocus': first, onclick: () => room.change(somebody(app, room.full()), { focus: 'full', react: 'full' }) }, icon('dices', 20), 'Somebody else');
     const strip = first ? null : tool('strip', 'archive-restore', 'Everything from the closet off', () => room.strip());
     const left = h('div.avatars-mirror-left', null, stage.el, h('div.avatars-mirror-tools', null, shuffle, undo, redo, strip));
@@ -199,7 +205,8 @@ export function createMirror(app, parts) {
     const thumbs = createThumbs(app, root);
 
     const hidden = place => room.entry(place)?.def.title ?? null;
-    const MAKE = { closet: () => createCloset(app, parts, room), outfits: () => createOutfits(app, parts, room) };
+    const signPage = h('div.avatars-mirror-sections');
+    const MAKE = { closet: () => createCloset(app, parts, room), outfits: () => createOutfits(app, parts, room), sign: () => ({ el: signPage, update() {}, view: () => 'full', off() { signPage.remove(); } }) };
     function show(id) {
       if (!tabsHere.some(t => t.id === id)) id = tabsHere[0].id;
       tab?.off();
@@ -210,19 +217,29 @@ export function createMirror(app, parts) {
       body.scrollTop = 0;
       stage.focus(tab.view());
       buttons();
+      remember();
     }
 
     // the line at the bottom
     const status = h('p.sub.grow', { 'aria-live': 'polite' }), go = h('button.primary.big', { 'data-act': 'done', onclick: () => finish() });
-    const initials = first ? h('input.avatars-mirror-initials', { type: 'text', maxlength: 3, value: me().initials ?? '', 'aria-label': 'Your three initials', autocomplete: 'off', spellcheck: 'false',
-      oninput: () => { initials.value = initials.value.toUpperCase(); wrong.textContent = ''; initials.removeAttribute('aria-invalid'); }, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finish(); } } }) : null;
-    const wrong = h('p.field-error', { role: 'alert' });
+    const initials = first ? h('input.avatars-mirror-initials', { type: 'text', maxlength: 3, value: from?.sign?.initials ?? me().initials ?? '', 'aria-label': 'Your three initials', autocomplete: 'off', spellcheck: 'false',
+      oninput: () => { initials.value = initials.value.toUpperCase(); wrong.textContent = ''; initials.removeAttribute('aria-invalid'); remember(); }, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finish(); } } }) : null;
+    const wrong = h('p.field-error', { role: 'alert' }), small = matchMedia(SMALL);
+    let fold = null;
     if (first) {
-      const dots = h('div.avatars-mirror-dots', { role: 'radiogroup', 'aria-label': 'Your colour' }, NAME_COLORS.map(c => h('button.avatars-swatch', { type: 'button', role: 'radio', 'aria-label': `Your colour ${c}`, 'data-colour': c, style: { '--c': c }, onclick: () => { colour = c; paintDots(); } })));
+      const dots = h('div.avatars-mirror-dots', { role: 'radiogroup', 'aria-label': 'Your colour' }, NAME_COLORS.map(c => h('button.avatars-swatch', { type: 'button', role: 'radio', title: colourName(c), 'aria-label': `Your colour: ${colourName(c)}`, 'data-colour': c, style: { '--c': c }, onclick: () => { colour = c; paintDots(); remember(); } })));
       const paintDots = () => { for (const b of dots.children) b.setAttribute('aria-checked', String(b.dataset.colour === colour)); initials.style.setProperty('--tone', colour); };
       paintDots();
       go.append('Step through');
-      foot.append(h('div.avatars-mirror-sign', null, h('div.field', null, h('span.field-label', null, 'Your colour'), dots), h('div.field', null, h('span.field-label', null, 'Your initials'), initials)), h('div.avatars-mirror-go', null, wrong, h('button.ghost', { 'data-act': 'skip', onclick: leave }, 'Skip'), go));
+      const sign = h('div.avatars-mirror-sign', null, h('div.field', null, h('span.field-label', null, 'Your colour'), dots), h('div.field', null, h('span.field-label', null, 'Your initials'), initials));
+      foot.append(h('div.avatars-mirror-go', null, wrong, h('button.ghost', { 'data-act': 'skip', onclick: leave }, 'Skip'), go));
+      fold = () => {
+        tabs.querySelector('[data-tab=sign]').hidden = !small.matches;
+        if (small.matches) signPage.append(sign); else foot.prepend(sign);
+        if (!small.matches && tabId === 'sign') show('body');
+      };
+      fold();
+      small.addEventListener('change', fold);
     } else { go.append('Done'); foot.append(status, h('button.ghost', { 'data-act': 'reset', onclick: () => room.reset() }, 'Throw changes away'), go); }
 
     function buttons() {
@@ -236,38 +253,50 @@ export function createMirror(app, parts) {
         : tried.length ? `Only trying on: ${names(tried)}.` : dirty ? 'Nobody has seen this yet.' : '';
     }
 
+    const signNow = () => (first ? { colour, initials: initials.value.trim() } : null);
+    /** Is there anything here that would be missed? */
+    const unsaved = () => room.dirty() || (first && (room.canUndo() || Object.keys(signNews(signNow())).length > 0));
+    /** What is not decided yet outlives F5. */
+    function remember() {
+      if (!room || done || !tabId) return;
+      if (unsaved()) keep.save({ draft: room.draft(), first, tab: tabId, sign: signNow() }); else keep.drop();
+    }
+
     /** Sends everything and leaves. Returns true when it worked. */
     async function finish() {
       if (busy) return false;
       busy = true;
       go.disabled = true;
+      const fresh = !chosen();                       // whoever skipped the first visit and is happy as they are has chosen now, too
       let ok = false;
       try {
         if (first) {
-          const letters = initials.value.trim(), patch = { ...(letters !== me().initials ? { initials: letters } : {}), ...(colour !== me().color ? { color: colour } : {}) };
+          const patch = signNews(signNow());
           if (Object.keys(patch).length) {
-            try { await app.net.request('me.update', patch); } catch (err) { wrong.textContent = err.message; initials.setAttribute('aria-invalid', 'true'); initials.focus(); initials.select(); throw null; }
+            try { await app.net.request('me.update', patch); } catch (err) { if (small.matches) show('sign'); wrong.textContent = err.message; initials.setAttribute('aria-invalid', 'true'); initials.focus(); initials.select(); throw null; }
           }
         }
         const tried = room.tried();
-        await room.send({ always: first });
+        await room.send({ always: first || fresh });
         done = ok = true;
+        keep.drop();
         if (parked) { clearTimeout(parked.timer); parked = null; }               // the panel was closed while the answer was on its way
         app.audio.play('avatars:mirror-bulbs');
         if (tried.length) app.ui.toast(`Left at the mirror, because it was only tried on: ${names(tried)}.`);
       } catch (err) { if (err) app.ui.toast(err.message, { kind: 'warn' }); }
       busy = false;
       go.disabled = false;
-      if (ok) { panel.close(); if (!first) arrive(); }       // a first look is put together by faces/arrivals.js, for everybody to see
+      if (ok) { panel.close(); if (!fresh) arrive(); }       // a first look is put together by faces/arrivals.js, for everybody to see
       return ok;
     }
     async function leave() {
       if (!room.dirty() && !first) { panel.close(); return; }
-      if (first && !room.canUndo()) { done = true; skipped(); panel.close(); return; }
+      if (first && !unsaved()) { done = true; skipped(); panel.close(); return; }
       const answer = await ask();
       if (!panel.isOpen || answer === 'back') return;
       if (answer === 'keep') { await finish(); return; }
       done = true;
+      keep.drop();
       if (first) skipped();
       panel.close();
     }
@@ -288,19 +317,20 @@ export function createMirror(app, parts) {
     const offs = [app.store.on('items', () => { room.items(); tab?.items?.(); buttons(); }), app.store.on('coins', () => tab?.update())];
 
     el.append(root);
-    show(from?.tab ?? wanted);
+    show(wanted ?? (from?.tab === 'sign' && !small.matches ? 'body' : from?.tab));
     if (!from && !first) stage.react('full');
 
     return () => {
-      const draft = room.dirty() || (first && room.canUndo()) ? room.draft() : null;
+      const draft = !done && unsaved() ? room.draft() : null, sign = signNow();
       for (const off of offs) off();
+      if (fold) small.removeEventListener('change', fold);
       frame.removeEventListener('keydown', keys);
       tab?.off();
       thumbs.dispose();
       stage.dispose();
       room = guard = null;
       if (done) return;
-      if (draft) park({ draft, first, tab: tabId }); else if (first) skipped();
+      if (draft) park({ draft, first, tab: tabId, sign }); else if (first) skipped();
     };
   }
 
@@ -310,9 +340,8 @@ export function createMirror(app, parts) {
   }).then(a => a?.action ?? 'back');
 
   /** The panel was closed from outside (a journey, another module) while something was changed: ask as soon as there is somebody to answer. */
-  function park(p) {
+  function park(p, wait = 0) {
     parked = p;
-    const later = () => { p.timer = setTimeout(decide, 0); };
     const decide = async () => {
       if (parked !== p) return;
       if (['travel', 'title'].includes(app.store.get('mode'))) { app.bus.once('world:enter', () => { if (parked === p) p.timer = setTimeout(decide, 900); }); return; }
@@ -320,19 +349,35 @@ export function createMirror(app, parts) {
       if (parked !== p) return;
       if (answer === 'back') { panel.open(); return; }
       parked = null;
+      if (answer === 'keep') { sendParked(p); return; }
+      keep.drop();
       if (p.first) skipped();
-      if (answer === 'keep') sendParked(p.draft);
     };
-    later();
+    p.timer = setTimeout(decide, wait);
   }
-  function sendParked(draft) {
-    const nothing = () => {}, r = createRoom({ stage: { set: nothing, focus: nothing, react: nothing }, start: draft, changed: nothing });
-    r.send({ always: !chosen() }).then(arrive, err => app.ui.toast(err.message, { kind: 'warn' }));
+  async function sendParked(p) {
+    const { draft, sign } = p, nothing = () => {}, r = createRoom({ stage: { set: nothing, focus: nothing, react: nothing }, start: draft, changed: nothing }), fresh = !chosen();
+    try {
+      const patch = signNews(sign);
+      if (Object.keys(patch).length) await app.net.request('me.update', patch);
+      await r.send({ always: fresh });
+      if (!room) keep.drop();
+      if (!fresh) arrive();
+    } catch (err) {
+      if (!room && !parked) parked = p;              // it did not get through: the mirror opens with it next time, also after F5
+      app.ui.toast(parked === p ? `${err.message} Your look waits at the mirror.` : err.message, { kind: 'warn' });
+    }
+  }
+  /** What the server has to hear about colour and initials. */
+  function signNews(sign) {
+    return { ...(sign?.initials !== undefined && sign.initials !== null && sign.initials !== (me().initials ?? '') ? { initials: sign.initials } : {}), ...(sign?.colour && sign.colour !== me().color ? { color: sign.colour } : {}) };
   }
 
   function skipped() {
+    keep.drop();
     try { localStorage.setItem(skipKey(), '1'); } catch { /* private window: then the question comes again next time */ }
-    app.ui.toast(`As you are, then. ${app.input.glyph('panel.avatars') || 'K'} opens the mirror whenever you like.`);
+    const key = app.input.device === 'keys' && !byTouch(app) ? app.input.glyph('panel.avatars') : '';       // typing the name on a phone counts as keys
+    app.ui.toast(key ? `As you are, then. ${key} opens the mirror whenever you like.` : 'As you are, then. The mirror is in the menu, under Wardrobe, whenever you like.');
   }
   function wasSkipped() { try { return localStorage.getItem(skipKey()) === '1'; } catch { return false; } }
 
@@ -342,7 +387,13 @@ export function createMirror(app, parts) {
     app.fx.burst('sparks', [p.x, p.y + 1, p.z], { color: me().color });
   }
 
-  app.bus.on('ready', () => { if (!app.params.auto && me() && !chosen() && !wasSkipped()) panel.open({ first: true }); });
+  app.bus.on('ready', () => {
+    if (app.params.auto || !me()) return;
+    const left = keep.load(), first = !chosen() && !wasSkipped();
+    if (first) { if (left) parked = { ...left, first }; panel.open({ first: true }); }
+    else if (left && !left.first) park(left, ARRIVAL_MS);                // a change of clothes in the wardrobe: asked about as soon as one stands in a world and can see it
+    else keep.drop();
+  });
   app.props.model('avatars:mirror', mirrorModel(app, { open: () => panel.open(), isOpen: () => panel.isOpen }));
 
   return {

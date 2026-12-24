@@ -1,7 +1,10 @@
 // The line that says what the keys do right now. It asks the tool in the hand, tool.hud(), and every entry is a button as well:
 // on a touch screen it is the only way to take away, to turn, or to hold "Place" with one thumb while the other one looks around.
 
-const MOST = 8;
+import { isAction, signsOf } from './signs.js';
+
+const MOST = 9;
+const NEXT = { keys: ['build.tool'], text: 'Next tool' };
 const NAMES = new Set(['turn', 'turnBack', 'tip', 'shape', 'shapeBack', 'copy', 'cut', 'paste', 'all', 'remove', 'up', 'down', 'left', 'right', 'further', 'closer', 'extra']);
 const POINTER = new Set(['main', 'alt', 'pick']);
 const EVENT = { shift: false, ctrl: false, alt: false, cancelled: false };
@@ -36,10 +39,9 @@ function bothWays(app, core, e) {
   return pair.length === 2 ? [down => pressAction(app, core, pair[1], down), down => pressAction(app, core, pair[0], down)] : null;
 }
 
-const isAction = key => /^[a-z][\w-]*\.[\w.-]+$/i.test(key);
-
 export function createStrip(app, core) {
-  const { h } = app.ui, el = h('div.build-strip', { role: 'toolbar', 'aria-label': 'What the keys do' }), cells = [];
+  // On a phone the tools are signs without words, so their line begins with the name of the one in the hand (place.css shows it only there).
+  const { h } = app.ui, name = h('b.build-strip-name'), el = h('div.build-strip', { role: 'toolbar', 'aria-label': 'What the keys do' }, name), cells = [];
   let shown = '';
 
   // The buttons are made once and only change their words. So the one under a thumb stays the same button while its text changes.
@@ -65,21 +67,25 @@ export function createStrip(app, core) {
     if (!tool) return [];
     let list = null;
     try { list = tool.hud?.(); } catch (err) { if (!tool.hudFailed) { tool.hudFailed = true; app.log.error(`hud() of the build tool "${tool.id}" failed`, err); } }
-    return Array.isArray(list) ? list.slice(0, MOST) : [];
+    if (!Array.isArray(list)) return [];
+    // A gamepad has no Shift for the wheel. And how to reach the other tools is said as long as nothing is half done.
+    if (app.input.device === 'pad') list = list.filter(e => !(e.keys?.includes('Shift') && e.keys.includes('Wheel')));
+    return app.input.device !== 'touch' && list.length && !tool.hidden && !core.work ? [...list.slice(0, MOST - 1), NEXT] : list.slice(0, MOST);
   }
 
   return {
     el,
     /** Writes only what is different, so it may be called often. */
     refresh() {
-      const list = entries(), now = list.map(e => `${(e.keys ?? []).map(k => (isAction(k) ? app.input.glyph(k) : k)).join('+')}|${e.text}|${e.press ?? e.keys?.[0]}`).join('\n');
+      const list = entries(), now = `${core.tool()?.title}\n${list.map(e => `${(e.keys ?? []).flatMap(k => signsOf(app, k)).join('+')}|${e.text}|${e.press ?? e.keys?.[0]}`).join('\n')}`;
       if (now === shown) return;
       shown = now;
+      name.textContent = core.tool()?.title ?? '';
       cells.forEach((cell, i) => {
         const e = list[i];
         cell.button.hidden = !e;
         if (!e) { cell.up(); cell.run = null; return; }
-        const glyphs = (e.keys ?? []).map(k => (isAction(k) ? app.input.glyph(k) : k)).filter(Boolean), press = e.press ?? (e.keys ?? []).find(isAction) ?? null;
+        const glyphs = (e.keys ?? []).flatMap(k => signsOf(app, k)), press = e.press === false ? null : e.press ?? (e.keys ?? []).find(isAction) ?? null;       // press: false is only a word
         const both = bothWays(app, core, e);
         cell.run = both ?? (press === null ? null : down => pressAction(app, core, press, down));
         cell.button.classList.toggle('is-word', cell.run === null);

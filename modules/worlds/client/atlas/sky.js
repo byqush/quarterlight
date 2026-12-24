@@ -6,11 +6,12 @@
 //
 // The picture is drawn only while something moves: the eye, a name that fades in, or a light that breathes because people are there.
 // A frame makes no objects. Everything that needs a gradient is painted once into small pictures (sprites) and copied from there.
-import { COIN, arrange, chance, fit, nextLight } from './layout.js';
+import { COIN, arrange, chance, nextLight, view } from './layout.js';
 
 const ZOOM = [0.1, 3], START = [0.22, 1.05];    // how far out and in; and what the first look may choose. On a phone it never starts further out than SMALL
 const SMALL = 0.32;
 const NAMES = 26;                                // names written into the sky at once
+const OWN_NAMES = 8;                             // names of one's own worlds that are written whatever is in the way
 const REACH = 46, TAP = 36;                      // pixels from a light that still count as pointing at it
 const HOLD = 0.24;                               // seconds after which a held arrow stops hopping and glides
 const FLIGHT = 520;                              // ms from Enter to the page
@@ -165,7 +166,8 @@ export function createSky(app, host, { open, about }) {
 
   let sky = arrange([]), kind = [], W = 0, H = 0, dpr = 1, roof = 90, midX = 0, midY = 0, air = null, roofs = null, font = '', sign = '', line = 16;
   let born = new Float32Array(0), names = new Float32Array(0), wide = new Float32Array(0);         // when a light appeared, how visible its name is, how wide it is
-  const shown = new Uint8Array(4096), taken = new Float32Array((NAMES + 2) * 4);                    // boxes of the names in this frame
+  let nameX = new Float32Array(0), nameY = new Float32Array(0);                                     // where a name stands, seen from its light
+  const shown = new Uint8Array(4096), taken = new Float32Array((NAMES + OWN_NAMES + 3) * 4);                    // boxes of the names in this frame
   const eye = { x: 0, y: 0, z: 1 }, want = { x: 0, y: 0, z: 1 }, edge = { x0: 0, y0: 0, x1: 0, y1: 0 };
   let raf = 0, last = 0, drawn = 0, until = 0, stopped = false, looked = false;
   let aim = 'centre', px = 0, py = 0, chosen = -1, noted = 0, tagX = 0, tagY = 0, tagW = 0, tagH = 0;                    // aim: what chooses a light, the pointer or the middle of the picture
@@ -257,8 +259,9 @@ export function createSky(app, host, { open, about }) {
   }
   function goTo(i, z = want.z) { aim = 'centre'; speed = 9; want.x = sky.x[i]; want.y = sky.y[i]; want.z = z; keep(); wake(); }
   function hop(dx, dy) {
+    const fresh = !touched;
     touch();
-    if (aim === 'centre' && chosen < 0) chosen = nearest(midX, midY, Math.max(W, H), want);
+    if (aim === 'centre' && chosen < 0) chosen = fresh && sky.hub >= 0 ? sky.hub : nearest(midX, midY, Math.max(W, H), want);
     const from = aim === 'centre' ? chosen : -1, i = nextLight(sky, from, from >= 0 ? sky.x[from] : want.x, from >= 0 ? sky.y[from] : want.y, dx, dy);
     aim = 'centre';
     if (i >= 0) goTo(i); else wake();
@@ -270,15 +273,15 @@ export function createSky(app, host, { open, about }) {
     want.x = ax - (x - midX) / want.z; want.y = ay - (y - midY) / want.z;
     keep(); wake();
   }
-  const first = () => clamp(fit(sky, W, H - roof), W < 760 ? SMALL : START[0], START[1]);
+  const first = () => view(sky, W, H - roof, W < 760 ? SMALL : START[0], START[1]);
   function look() {
     looked = true;
-    want.x = want.y = 0;
-    want.z = first();
-    eye.x = 0; eye.y = 0; eye.z = calm() ? want.z : want.z * 1.12;
+    Object.assign(want, first());
+    keep();
+    eye.x = want.x; eye.y = want.y; eye.z = calm() ? want.z : want.z * 1.12;
     speed = 3.2;
   }
-  function home() { if (sky.hub >= 0) goTo(sky.hub, first()); }
+  function home() { if (sky.hub >= 0) goTo(sky.hub, first().z); }
 
   // ── which light is meant ──────────────────────────────────────────────────
   const coinSize = z => clamp(COIN * 1.15 * z ** 0.55, 24, 92);
@@ -292,8 +295,10 @@ export function createSky(app, host, { open, about }) {
     }
     return best;
   }
+  /** What the middle of the picture means. Until somebody moves it is Overglass, also when the first look stands a little beside it. */
+  const middle = () => (!touched && sky.hub >= 0 ? sky.hub : nearest(midX, midY, Math.max(W, H)));
   function choose(now) {
-    const i = flight ? flight.i : drag?.moved && aim !== 'centre' ? chosen : aim === 'centre' ? nearest(midX, midY, Math.max(W, H)) : py > H - roof * 0.62 ? -1 : nearest(px, py, REACH);
+    const i = flight ? flight.i : drag?.moved && aim !== 'centre' ? chosen : aim === 'centre' ? middle() : py > H - roof * 0.62 ? -1 : nearest(px, py, REACH);
     if (i === chosen) return;
     chosen = i;
     tag.hidden = i < 0 || !touched;
@@ -422,6 +427,8 @@ export function createSky(app, host, { open, about }) {
 
   let boxes = 0;
   function claim(x0, y0, x1, y1) { const b = boxes++ * 4; taken[b] = x0; taken[b + 1] = y0; taken[b + 2] = x1; taken[b + 3] = y1; }
+  function free(x0, y0, x1, y1) { for (let b = 0; b < boxes * 4; b += 4) if (x0 < taken[b + 2] && x1 > taken[b] && y0 < taken[b + 3] && y1 > taken[b + 1]) return false; return true; }
+  const measure = i => (wide[i] ||= pen.measureText(sky.lights[i].name).width);
   /** Names, as many as fit without touching each other. True while one of them fades. */
   function writeNames(now, dt, z, scale, ox, oy) {
     const { n, x, y, size, order, lights, hub } = sky, tall = line * 1.15, limit = clamp(Math.round(W * H / 42000), 7, NAMES);
@@ -433,23 +440,34 @@ export function createSky(app, host, { open, about }) {
     pen.textAlign = 'center'; pen.textBaseline = 'top'; pen.lineJoin = 'round';
     pen.font = font;
     if (n <= shown.length) shown.fill(0, 0, n);
+    // First my own worlds, whose names I look for: they step inwards at the edge and above their light when there is no room below.
+    for (let k = 0, left = OWN_NAMES; k < n && left; k++) {
+      const i = order[k], gap = (size[i] + 7) * scale;
+      if (!lights[i].mine || i === chosen && touched || i >= shown.length || now < born[i] + 300) continue;
+      const sx = x[i] * z + ox, sy = y[i] * z + oy;
+      if (sx < -gap || sx > W + gap || sy < -gap || sy > H - roof * 0.4) continue;
+      const half = measure(i) / 2 + 7, at = clamp(sx, Math.min(half + 4, W / 2), Math.max(W - half - 4, W / 2)), below = sy + gap, above = sy - gap - tall;
+      const top = above > 4 && (below + tall > H - roof * 0.62 || (!free(at - half, below, at + half, below + tall) && free(at - half, above, at + half, above + tall))) ? above : Math.max(4, below);
+      nameX[i] = at - sx; nameY[i] = top - sy;
+      shown[i] = 1; left--;
+      claim(at - half, top, at + half, top + tall);
+    }
     for (let k = 0; k < n && boxes <= limit; k++) {
       const i = order[k];
-      if (i === hub || i === chosen || i >= shown.length || now < born[i] + 300) continue;
+      if (i === hub || i === chosen || i >= shown.length || shown[i] || now < born[i] + 300) continue;
       const sx = x[i] * z + ox, sy = y[i] * z + oy + (size[i] + 7) * scale;
       if (sx < 0 || sx > W || sy < 0 || sy > H - roof) continue;
-      if (!wide[i]) wide[i] = pen.measureText(lights[i].name).width;
-      const half = wide[i] / 2 + 7, x0 = sx - half, x1 = sx + half, y1 = sy + tall;
-      if (x0 < 4 || x1 > W - 4) continue;
-      let free = true;
-      for (let b = 0; b < boxes * 4; b += 4) if (x0 < taken[b + 2] && x1 > taken[b] && sy < taken[b + 3] && y1 > taken[b + 1]) { free = false; break; }
-      if (free) { shown[i] = 1; claim(x0, sy, x1, y1); }
+      const half = measure(i) / 2 + 7, x0 = sx - half, x1 = sx + half, y1 = sy + tall;
+      if (x0 < 4 || x1 > W - 4 || !free(x0, sy, x1, y1)) continue;
+      nameX[i] = 0; nameY[i] = (size[i] + 7) * scale;
+      shown[i] = 1;
+      claim(x0, sy, x1, y1);
     }
     for (let i = 0; i < n; i++) {
       const to = shown[i] ? 1 : 0;
       if (names[i] !== to) { names[i] = calm() ? to : to ? Math.min(1, names[i] + dt * 5) : Math.max(0, names[i] - dt * 7); fading = true; }
       if (names[i] <= 0) continue;
-      const l = lights[i], sx = x[i] * z + ox, sy = y[i] * z + oy + (size[i] + 7) * scale;
+      const l = lights[i], sx = x[i] * z + ox + nameX[i], sy = y[i] * z + oy + nameY[i];
       // brighter with more life in it, but never too dim to read
       pen.globalAlpha = names[i] * (l.mine || l.friends || l.people ? 0.95 : l.lit ? 0.72 + 0.2 * l.glow : 0.6);
       pen.strokeStyle = color.ink; pen.lineWidth = 3; pen.strokeText(l.name, sx, sy);
@@ -578,17 +596,17 @@ export function createSky(app, host, { open, about }) {
     /** New lights come up one after the other, from the city outwards; one that was not there before gets a moment of its own. */
     set(lights) {
       const next = arrange(lights), now = performance.now(), first = !sky.n, was = chosen >= 0 ? sky.lights[chosen]?.id : null, quiet = calm();
-      const b = new Float32Array(next.n), a = new Float32Array(next.n), w = new Float32Array(next.n);
+      const b = new Float32Array(next.n), a = new Float32Array(next.n), w = new Float32Array(next.n), dx = new Float32Array(next.n), dy = new Float32Array(next.n);
       Object.assign(edge, { x0: 0, y0: 0, x1: 0, y1: 0 });
       for (let i = 0; i < next.n; i++) {
         const old = first ? undefined : sky.at.get(lights[i].id);
         b[i] = quiet ? -1e4 : old !== undefined ? born[old] : first ? now + 60 + Math.hypot(next.x[i], next.y[i]) * 0.34 : now;
-        if (old !== undefined) { a[i] = names[old]; if (sky.lights[old].name === lights[i].name) w[i] = wide[old]; }
+        if (old !== undefined) { a[i] = names[old]; dx[i] = nameX[old]; dy[i] = nameY[old]; if (sky.lights[old].name === lights[i].name) w[i] = wide[old]; }
         edge.x0 = Math.min(edge.x0, next.x[i]); edge.x1 = Math.max(edge.x1, next.x[i]); edge.y0 = Math.min(edge.y0, next.y[i]); edge.y1 = Math.max(edge.y1, next.y[i]);
       }
       kind = lights.map(l => (l.friends ? sprite.friends : l.mine ? sprite.mine : l.house ? sprite.house : sprite.other[Math.floor(chance(l.id, 9) * 3)]));
       thick = clamp((250 / Math.max(1, next.n)) ** 0.22, 0.6, 1.35);         // few lights may be large, many must not blind
-      sky = next; born = b; names = a; wide = w;
+      sky = next; born = b; names = a; wide = w; nameX = dx; nameY = dy;
       chosen = -1;                                                           // choose() looks again and writes the tag anew
       if (was && next.at.has(was)) noted = now;                              // the same light with news makes no sound
       if (flight) { const i = next.at.get(was); if (i === undefined) abort(); else flight.i = i; }
@@ -597,6 +615,8 @@ export function createSky(app, host, { open, about }) {
     },
     /** Where a light is in the picture, for tests: { x, y } or null. */
     where(id) { const i = sky.at.get(id); return i === undefined ? null : { x: (sky.x[i] - eye.x) * eye.z + midX, y: (sky.y[i] - eye.y) * eye.z + midY }; },
+    /** Where the name of a light stands in the picture, for tests: { x0, x1, y } or null while it is not written. */
+    named(id) { const i = sky.at.get(id), p = this.where(id); return i === undefined || !shown[i] ? null : { x0: p.x + nameX[i] - wide[i] / 2, x1: p.x + nameX[i] + wide[i] / 2, y: p.y + nameY[i] }; },
     get chosen() { return chosen >= 0 ? sky.lights[chosen] : null; },
     zoom, home,
     focus() { canvas.focus({ preventScroll: true }); },

@@ -89,7 +89,7 @@ export function createTravel(app) {
   let runs = 0, ready = null, state = {}, landed = false;            // runs counts arrivals; an older one that is still waiting gives up
   let landing = 0;                                                    // the run that reached the ground last
   let warp = 0;                                                       // number of the last teleport we obeyed
-  let sums = null, mend = null, own = null, rest = 0, returning = false;      // for the way back after a broken line, see below
+  let sums = null, mend = null, own = null, rest = 0, returning = false, gone = false;      // for the way back after a broken line, see below
 
   // ── covering and uncovering the picture ───────────────────────────────
   const plain = { leave: () => app.ui.fade(1, 320, INK), arrive: () => app.ui.fade(0, 520, INK) };
@@ -207,11 +207,12 @@ export function createTravel(app) {
     const run = ++runs, info = trip?.info ?? { to: d.world.id, from: room?.world ?? null, world: null, instance: null }, opts = trip?.opts;
     info.world = d.world;
     mend?.done(false);
-    if (room?.world.id !== d.world.id) net._dropEdits();           // they belong to the world we come from
+    if (room && room.world.id !== d.world.id) net._leaveWorld(room.world);       // what still waits for an answer belongs to the world we come from
     net._hold(HOLD.ALL);
     await cover(info);
     if (run !== runs) return;
     const again = room?.key === d.room;                         // the same place after a lost connection
+    if (room?.world.id === d.world.id) redo(d.props ?? []);
     unload();
     app.engine._curtain(true);
     load(d, opts);
@@ -220,6 +221,7 @@ export function createTravel(app) {
     const { x, y, z } = d.you, t0 = performance.now();
     const shaders = () => app.engine._warm().catch(err => app._report('kernel', err, 'shaders')), early = setInterval(shaders, 250);       // the driver can begin while the rest is still on its way
     let solid = await within(ready.promise, GROUND_LIMIT);
+    if (run === runs) safely('edits again', () => net._enterWorld(d.world.id));
     if (run === runs && solid) solid = await within(app.voxels._settled(x, y, z, NEAR), Math.max(1000, GROUND_LIMIT - (performance.now() - t0)));
     if (run === runs) await within(app.props._settled(x, y, z, NEAR), PROPS_LIMIT);
     if (run === runs) await within(shaders(), SHADERS_LIMIT);
@@ -299,6 +301,17 @@ export function createTravel(app) {
     }
     app.players._snap(list, net.now());                         // those who stand still would be told about only once a second
   }
+  /** The server was cut off and may have lost the things I placed, moved or took away last. They are asked for once more. */
+  function redo(list) {
+    if (!net._cut) return;
+    const jobs = app.props._redo(list);
+    if (!jobs.length) return;
+    const off = bus.on('net:back', async () => {
+      off();
+      const n = (await Promise.allSettled(jobs.map(job => job()))).filter(r => r.status === 'rejected').length;
+      if (n) app.ui.toast(`${n === 1 ? 'One thing' : `${n} things`} you changed last did not make it. Have a look around.`, { kind: 'warn' });
+    });
+  }
   function things(list) {
     const there = new Set(list.map(p => p.id)), gone = app.props.all().filter(p => !there.has(p.id)).map(p => p.id);
     if (gone.length) app.props._remove(gone);
@@ -334,7 +347,7 @@ export function createTravel(app) {
     safely('world again', () => { const patch = changes(room.world, d.world); if (patch) renew(patch); });
     safely('players again', () => people(d.players ?? []));
     safely('ents again', () => beings(d.ents ?? []));
-    safely('props again', () => things(d.props ?? []));
+    safely('props again', () => { redo(d.props ?? []); things(d.props ?? []); });
     safely('state again', () => facts(d.state ?? {}));
     if (d.you.warp === warp) return;
     warp = d.you.warp;                                          // it could not leave us where we are
@@ -378,6 +391,8 @@ export function createTravel(app) {
     const t0 = performance.now();
     while (landing <= run && net.online && performance.now() - t0 < GROUND_LIMIT * 2) await sleep(50);
   }
+  /** The world on the screen was taken down while the line was gone. */
+  function worldGone() { gone = true; net._dropEdits(); }
   /** Asks to go on in the room that is on the screen. False when the server cannot, or not in time. */
   async function goOn(run) {
     const q = await question();
@@ -385,7 +400,8 @@ export function createTravel(app) {
     const m = mend = {};
     m.promise = new Promise(done => { m.done = done; });
     try {
-      const { way } = await net.request('resume', q, { direct: true, timeout: REQUEST_LIMIT });
+      const { way, gone: taken } = await net.request('resume', q, { direct: true, timeout: REQUEST_LIMIT });
+      if (taken) worldGone();
       if (way !== 'back') { await arrival(run); return true; }
       const done = await Promise.race([m.promise, sleep(GROUND_LIMIT).then(() => null)]);
       if (done === false && net.online) await arrival(run);     // another world came in between
@@ -415,7 +431,7 @@ export function createTravel(app) {
     if (snap.players.length) app.players._snap(snap.players, snap.serverTime);
     if (snap.ents.length) app.ents._snap(snap.ents, snap.serverTime);
   });
-  net.on('edit.reject', d => { app.voxels._reject(d.op, d.reason); if (d.reason) app.ui.toast(d.reason, { kind: 'warn' }); });
+  net.on('edit.reject', d => { app.voxels._reject(d.op, d.reason); if (d.reason && !net._mending(d.op)) app.ui.toast(d.reason, { kind: 'warn' }); });
   net.on('you.warp', d => { warp = d.warp ?? warp; app.player._warp(d); });
   net.on('you.impulse', d => app.player.impulse(d.x, d.y, d.z));
   net.on('player.join', d => app.players._join(d.player));
@@ -448,6 +464,7 @@ export function createTravel(app) {
       if (!room && !trip) return;
       const run = runs;
       returning = true;
+      gone = false;
       try {
         if (trip) {
           const mine = trip, { instance, at } = mine.opts;
@@ -468,11 +485,13 @@ export function createTravel(app) {
         }
         try { await anew(here(), run); } catch (err) {
           if (err.offline) throw err;
-          app.ui.toast(err.message, { kind: 'warn' });
+          if (/does not exist/.test(err.message)) worldGone();         // app.js reads it the same way
           await home(run);
+          if (!gone) app.ui.toast(`${err.message} You are in the city.`, { kind: 'warn' });
         }
       } finally {
         returning = false;
+        if (gone && net.online) app.ui.toast(`That world is gone.${arrivedAt(HOME) ? ' You are in the city.' : ''}`, { kind: 'warn' });
         if (net.online) lineBack();
         if (landed && !leaving) window.QL_READY = true;
       }

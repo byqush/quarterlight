@@ -16,6 +16,7 @@ export function createPartyPage(c, party) {
     const mine = p.leader === me, leads = m.id === p.leader, actions = [];
     if (m.id !== me) {
       if (m.place.join) actions.push(kit.button('Join', () => app.net.request('social.join', { id: m.id }), { kind: 'good', title: `Go to ${m.name}` }));
+      else if (m.place.state === 'online') actions.push(kit.button(null, () => c.friends.call(m.id, m.name), { icon: 'megaphone', kind: 'ghost', title: `Ask ${m.name} to come here` }));
       if (mine && m.place.state !== 'offline') actions.push(kit.button(null, () => party.request('lead', { id: m.id }), { icon: 'crown', kind: 'ghost', title: `Let ${m.name} lead` }));
       if (mine) actions.push(kit.button(null, async () => {
         if (await app.ui.confirm(`Take ${m.name} out of the party?`, { yes: 'Take out', no: 'Keep' })) await party.request('kick', { id: m.id });
@@ -45,7 +46,7 @@ export function createPartyPage(c, party) {
   function travel(p, me) {
     const self = p.members.find(m => m.id === me);
     if (!self) return null;
-    if (p.leader === me) return h('p.social-party-note', null, icon('footprints', 20), 'Go through any door: the others follow six seconds later, unless they choose to stay.');
+    if (p.leader === me) return h('p.social-party-note', null, icon('footprints', 20), 'Go through any door, also into your own private worlds: the others follow six seconds later, unless they choose to stay.');
     const box = h('input', { type: 'checkbox', checked: self.follow, data: { keep: 'follow' } });
     box.addEventListener('change', async () => {
       try { await party.request('follow', { on: box.checked }); } catch (err) { box.checked = !box.checked; app.ui.toast(err.message, { kind: 'bad' }); }
@@ -59,8 +60,8 @@ export function createPartyPage(c, party) {
     const people = new Map(), waiting = new Map(party.asked().map(a => [a.id, a]));
     for (const a of waiting.values()) people.set(a.id, { person: a, sub: 'Has been asked', mark: 'on' });
     for (const f of c.friends.list()) if (f.place && f.place.state !== 'offline') people.set(f.id, { person: f, sub: capital(['friend', placeText(f)].join(', ')), mark: markOf(f) });
-    for (const p of app.players.all()) {
-      if (p.me || people.has(p.id)) continue;
+    for (const p of kit.around()) {
+      if (people.has(p.id)) continue;
       people.set(p.id, { person: kit.personOf(p), sub: 'Here with you', mark: 'here' });
     }
     return [...people.values()].filter(e => !party.has(e.person.id)).map(e => ({ ...e, waits: waiting.has(e.person.id) }));
@@ -82,7 +83,9 @@ export function createPartyPage(c, party) {
       out.push(h('div.social-party-alone', null, icon('users-round', 34), h('div', null, h('h3', null, 'You are on your own right now'),
         h('p.sub', null, 'A party of up to eight goes through every door together. Ask somebody, and it begins with the first yes.'))));
       out.push(people.length ? h('div', null, h('h3', null, 'Ask somebody along'), h('div.list', null, people.map(askRow)))
-        : kit.empty('door-open', 'Nobody is around, and none of your friends are online. Somebody in the city may like company.', kit.button('Go to Overglass', () => app.travel.home(), { icon: 'house' })));
+        : app.store.get('world')?.slug === 'overglass'
+          ? kit.empty('footprints', 'The streets are yours right now. Ask a friend to come over.', kit.button('Friends', () => c.people.open('friends'), { icon: 'heart-handshake' }))
+          : kit.empty('door-open', 'Nobody is around, and none of your friends are online. Somebody in the city may like company.', kit.button('Go to Overglass', () => app.travel.home(), { icon: 'house' })));
     }
     // A redraw must not take the keyboard away from somebody who walks through the list with it.
     const held = el.contains(document.activeElement) ? document.activeElement.dataset.keep : null;

@@ -2,6 +2,7 @@
 import { TELL } from '../shared/messages.js';
 import { createReport } from './report.js';
 import { createDesk } from './desk.js';
+import { createHost } from './host.js';
 
 const READ = 'ql.accounts.warned';        // the last warning this browser has shown and somebody has closed with the button
 const DAY = 86400000;
@@ -17,6 +18,7 @@ export function clockTime(at, now = Date.now()) {
 export function createSafety(a) {
   const { app } = a, { ui } = app, { h } = ui;
   const report = createReport(a), desk = createDesk(a);
+  createHost(a, desk);
 
   // ── being told ──────────────────────────────────────────────────────────
   const shown = new Set();                // measures this page has already explained: a line that drops and returns must not ask twice
@@ -56,8 +58,8 @@ export function createSafety(a) {
   });
 
   // ── the menu on a person ────────────────────────────────────────────────
-  ui.playerMenu({ id: 'accounts.report', label: 'Report', icon: 'flag', order: 90, run: p => report({ kind: 'user', id: p.id, name: p.name }) });
-  ui.playerMenu({ id: 'accounts.staff', label: 'Look up at the Front desk', icon: 'concierge-bell', order: 95, when: () => desk.isStaff(), run: p => desk.person(p.id) });
+  ui.playerMenu({ id: 'accounts.report', label: 'Report', icon: 'flag', group: 'more', order: 90, run: p => report({ kind: 'user', id: p.id, name: p.name }) });
+  ui.playerMenu({ id: 'accounts.staff', label: 'Look up at the Front desk', icon: 'concierge-bell', group: 'more', order: 95, when: () => desk.isStaff(), run: p => desk.person(p.id) });
 
   return { report };
 }

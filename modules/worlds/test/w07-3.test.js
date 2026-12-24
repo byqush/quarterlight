@@ -25,7 +25,7 @@ test('worlds: the atlas', async t => {
   const pier = await make(bob, 'Abandoned Pier', 'public', { tags: ['calm', 'Tide Pools'] });
   const list = (who, d) => who.request('worlds.list', { tab: 'bright', ...d }), hidden = [attic, cellar];
 
-  await t.test('private and unlisted worlds are seen by their owner only', async () => {
+  await t.test('private and unlisted worlds are seen by their owner and their builders only', async () => {
     for (const search of ['', 'secret', 'attic', 'cellar', 'ann', 'nobody']) {
       const eye = await s.client({ name: `Looks for ${search || 'all'}` });                   // one each, because nobody may ask this fast for long
       for (const tab of TABS) for (const tag of [undefined, 'town']) {
@@ -38,9 +38,15 @@ test('worlds: the atlas', async t => {
     assert.equal((await list(bob, { search: 'attic' })).total, 0, 'not even as a number');
     const seen = JSON.stringify(await bob.request('worlds.sky'));
     for (const world of hidden) assert.ok(!seen.includes(world.id) && !seen.includes(world.name), world.name);
-    // An editor is let in, but the atlas shows a private world to its owner alone.
+    // A builder finds the world again, under Mine and in the sky, marked as somebody else's.
     k.worlds.setRole(attic.id, cleo.me.id, 'editor');
+    const hers = (await cleo.request('worlds.sky')).lights.filter(l => l.id === attic.id);
+    assert.deepEqual(hers.map(l => [l.builds, l.mine, l.closed]), [[true, undefined, 'private']]);
+    assert.deepEqual((await list(cleo, { tab: 'mine' })).cards.map(x => [x.id, x.mine, x.role]), [[attic.id, false, 'editor']]);
+    assert.equal((await list(cleo, { search: 'attic' })).total, 0, 'only there, never on the open shelves');
+    k.worlds.setRole(attic.id, cleo.me.id, 'visitor');
     assert.ok(!JSON.stringify(await cleo.request('worlds.sky')).includes(attic.id));
+    k.worlds.setRole(attic.id, cleo.me.id, 'editor');
     // For Ann they stay out of the open shelves, but they are hers.
     assert.equal((await list(ann, { search: 'attic' })).total, 0);
     assert.deepEqual(names(await list(ann, { tab: 'mine' })), ['Quiet Cellar', 'Secret Attic', 'Kiln Street']);

@@ -25,16 +25,18 @@ function shell(w, b) {
     w.set(x, top, z, b('plate-cream'));
   }
   for (const x of [x0 - 1, x1]) for (const z of [z0 - 1, z1]) w.box(x, y - 1, z, x, top, z, b('plate-red'));
-  for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) w.set(x, top, z, b('plate-cream', PLATE));
-  for (let z = z0 + 2; z < z1 - 1; z += 4) for (const x of [x0 + 1, x1 - 2]) w.set(x, top, z, b('lamp-warm', PLATE));
+  // The ceiling is dark enamel: a light one would be the brightest thing in the picture, and the city outside is what people came for.
+  for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) w.set(x, top, z, b('plate-teal', PLATE));
+  // One row of tired tubes, far apart: it is darker in here than outside, so that one looks out.
+  for (let z = z0 + 5; z < z1; z += 8) w.set(32, top, z, b('lamp-old', PLATE));
 }
 
 export default {
   ...stageTemplate('worlds:night-bus'),
-  version: 1,
+  version: 3,
   size: [2, 1, 2],
   env: {
-    time: 0.5, zenith: '#070a1c', horizon: '#241b3a', ground: '#0a0a16', sun: '#8ea2dc', sunPower: 0.2, ambient: 0.42,
+    time: 0.5, zenith: '#070a1c', horizon: '#241b3a', ground: '#0a0a16', sun: '#8ea2dc', sunPower: 0.2, ambient: 0.3,
     fog: '#1a1530', fogDensity: 0.013, stars: 0, clouds: 0, weather: 'clear', wind: [0, 0], bloom: 1.15, music: 'music:memory', ambience: 'bed:rain',
   },
   rules: { gravity: 24, build: 'none', fly: false, glide: false, voidY: -10, maxPlayers: 30 },

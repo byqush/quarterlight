@@ -42,6 +42,7 @@
 
 .logic-game-keys { display: flex; flex-wrap: wrap; gap: 0.2rem; padding: 0.35rem 0.4rem 0.4rem; }
 .logic-game-keys button { gap: 0.4rem; }
+@media (pointer: coarse) { .logic-game-keys button { min-height: var(--touch); } }
 
 .logic-count { display: block; font: 400 9rem/1 var(--font-sign); color: var(--bulb); text-shadow: 0 6px 0 var(--bezel), 0 0 2rem var(--ember-deep); }
 .logic-count.is-go { color: var(--teal); }
@@ -56,12 +57,13 @@
 @keyframes logic-print { from { transform: translateY(-101%); } to { transform: none; } }
 .logic-ticket header { font: 400 var(--t-md)/1.2 var(--font-sign); overflow-wrap: anywhere; }
 .logic-ticket-main { display: block; font: 400 3.4rem/1 var(--font-screen); }
+.logic-ticket-crew { display: block; font: 600 var(--t-lg)/1.2 var(--font-ui); overflow-wrap: anywhere; }
 .logic-ticket-stamp { display: inline-block; margin: 0.15rem 0 0.35rem; padding: 0.1rem 0.6rem 0.15rem; border: 3px solid var(--rose-deep); border-radius: var(--corner); color: var(--rose-deep); font: 400 var(--t-lg)/1.2 var(--font-sign); transform: rotate(-4deg); }
 .logic-ticket p { margin: 0.1rem 0; font: 500 var(--t-md)/1.3 var(--font-ui); }
 .logic-ticket h4 { margin: 0.6rem 0 0.2rem; padding-top: 0.5rem; border-top: 2px dashed var(--paper-low); font: 700 var(--t-sm)/1.2 var(--font-ui); color: var(--ink); }
 .logic-ticket ol { margin: 0; padding: 0; list-style: none; }
 .logic-ticket li { display: grid; grid-template-columns: 1.2rem minmax(0, 1fr) auto; gap: 0.4rem; align-items: baseline; padding: 0 0.3rem; text-align: left; font: 500 var(--t-md)/1.4 var(--font-ui); }
-.logic-ticket li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.logic-ticket li b { overflow-wrap: anywhere; font-weight: 600; }
 .logic-ticket li em { font: 400 1.3rem/1 var(--font-screen); }
 .logic-ticket .is-me { background: var(--bulb); }
 .logic-ticket footer { margin-top: 0.4rem; }

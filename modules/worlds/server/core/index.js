@@ -20,8 +20,8 @@ export function createCore(k) {
     },
     need(ref, user) {
       const world = k.worlds.get(ref) ?? k.worlds.bySlug(ref);
-      // A private world is not even admitted to exist, so nobody can find out its name by guessing.
-      if (!world || (user && !k.worlds.can(user, world, 'visit'))) k.fail('That world is not here, or it is private.');
+      // A private world is not even admitted to exist, so nobody can find out its name by guessing. Whoever was called in stands in it and knows.
+      if (!world || (user && !k.worlds.can(user, world, 'visit') && k.rooms.ofUser(user.id)?.world.id !== world.id)) k.fail('That world is not here, or it is private.');
       return world;
     },
     own(ref, user) {

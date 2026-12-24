@@ -182,8 +182,8 @@ export function createFriends(s) {
   });
 
   // ── going to each other ─────────────────────────────────────────────────
-  const calls = new Map();                           // 'from to' -> when it was made
-  const callAge = (from, to) => k.now() - (calls.get(`${from} ${to}`) ?? -Infinity);
+  const calls = new Map();                           // 'from to' -> { at: when it was made, world: where to }
+  const callAge = (from, to) => k.now() - (calls.get(`${from} ${to}`)?.at ?? -Infinity);
 
   s.on('social.join', async (ctx, { id }) => {
     const me = ctx.user.id, name = s.nameOf(id);
@@ -195,25 +195,31 @@ export function createFriends(s) {
     if (there && there === k.rooms.ofUser(me)) {
       if (!s.mayEnter(me, there)) k.fail('There are no shortcuts in a private round.');
     } else if (!together && !called && !s.shows(me, id)) k.fail(`${name} does not show where they are. Ask them to call you.`);
-    const trip = await s.visit(me, id);
+    const trip = await s.visit(me, id, { called: called && calls.get(`${id} ${me}`).world === there?.world.id });
     calls.delete(`${id} ${me}`);
     const now = k.rooms.ofUser(id);
     if (now && now === there && k.rooms.ofUser(me) !== now) s.note(me, `There was no space left beside ${name}, so this is another copy of ${trip.world.name}.`);
     return trip;
   });
 
-  s.on('social.call', (ctx, { id }) => {
+  s.on('social.call', async (ctx, { id }) => {
     const me = ctx.user.id, name = s.nameOf(id), { room } = ctx;
     s.mayReach(me, id);
     if (!are(me, id) && !s.party.together(me, id)) k.fail('You can only call friends and your party.');
     if (k.tryUse('accounts')?.allows?.(id, 'invite', me) === false) k.fail(`${name} cannot be reached.`);
     if (!k.users.isOnline(id)) k.fail(`${name} is not here right now.`);
     if (!room) k.fail('You are between worlds right now. Try again in a moment.');
-    if (!k.worlds.can(s.known(id), room.world, 'visit')) k.fail(`${room.world.name} is closed to ${name}. Its owner can invite them.`);
-    if (!s.mayEnter(id, room)) k.fail('You are in a private round. Call when it is over.');
+    if (!s.isOpen(room)) k.fail('You are in a private round. Call when it is over.');
+    if (k.rooms.ofUser(id) === room) k.fail(`${name} is here already.`);
+    const no = s.refusal(me, id, room.world);
+    if (no) k.fail(no);
+    if (!k.worlds.can(s.known(id), room.world, 'visit')) {                             // one's own private world: the call that opens doors belongs to modules/worlds
+      const worlds = k.tryUse('worlds');
+      if (worlds?.call) { await worlds.call(room.world.id, me, id); return {}; }
+    }
     if (callAge(me, id) < CALL_REST) k.fail(`You have just called ${name}. Give it a moment.`);
-    if (calls.size > 500) for (const [key, at] of calls) if (k.now() - at > CALL) calls.delete(key);
-    calls.set(`${me} ${id}`, k.now());
+    if (calls.size > 500) for (const [key, { at }] of calls) if (k.now() - at > CALL) calls.delete(key);
+    calls.set(`${me} ${id}`, { at: k.now(), world: room.world.id });
     s.tell(id, 'social.called', { from: person(me), world: { id: room.world.id, name: room.world.name } });
     return {};
   });

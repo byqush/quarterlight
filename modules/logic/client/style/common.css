@@ -1,9 +1,13 @@
 /* Shared by all parts of no-code logic. */
 
-.logic-carry { display: flex; align-items: center; gap: var(--s4); padding: 0.55rem 1rem; background: var(--ink); border-left: 3px solid var(--bulb); border-radius: var(--corner); box-shadow: var(--lift); }
+.logic-carry { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.2rem var(--s4); max-width: 100%; padding: 0.4rem 0.6rem 0.4rem 1rem; background: var(--ink); border-left: 3px solid var(--bulb); border-radius: var(--corner); box-shadow: var(--lift); }
 .logic-carry[hidden] { display: none; }
 .logic-carry strong { font: 600 var(--t-lg)/1.2 var(--font-ui); }
-.logic-carry span { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--paper-dim); }
+.logic-carry-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.2rem 0.35rem; }
+.logic-carry.is-touch { width: fit-content; margin-inline: auto; padding: 0.5rem 0.6rem; }
+@media (orientation: portrait) and (max-width: 500px) { .logic-carry.is-touch { flex-flow: column; margin: 0 auto 1.8rem; translate: -0.8rem 0; } }      /* clear of the thumb buttons below and at the right */
+.logic-carry.is-touch button.logic-hint { --face: var(--plate); --face-hi: var(--plate-hi); min-height: var(--touch); padding: 0 0.8rem; font-weight: 600; }
+.logic-carry.is-touch button.logic-hint:first-child { --face: var(--ember); --face-hi: var(--ember-hi); color: var(--on-ember); }
 
 /* The three kinds of signal, everywhere the same colours. */
 .logic-pulse { --kind: var(--bulb); }

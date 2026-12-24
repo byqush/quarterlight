@@ -7,16 +7,17 @@ const DOOR = {
   data: { color: '#38d6c4', w: 2, h: 3, hand: true, start: false }, schema: { color: 'color', w: 'num:1..12', h: 'num:2..12', hand: 'bool', start: 'bool' },
   fields: [num('w', 'Width', 1, 12), num('h', 'Height', 2, 12), { key: 'color', label: 'Paint', type: 'color' }, { key: 'hand', label: 'Opens by hand', type: 'toggle' }, { key: 'start', label: 'Open at the beginning', type: 'toggle' }],
 };
+// No `use` here: E belongs to client/movers.js, because only some doors open by hand.
 const DOOR_PORTS = { ins: [port('toggle', 'Open or close'), port('open', 'Keep open', 'level')], outs: [port('opened', 'Has opened'), port('closed', 'Has closed')] };
 
 export const MOVERS = [
   {
-    id: 'logic:door', title: 'Sliding door', category: 'Movers', tags: ['open', 'gate'], size: [2, 3, 0.4], colliders: 'none', use: 'Open or close', ...DOOR,
-    gadget: { icon: 'door-open', blurb: 'Two leaves that slide apart. Never closes on anybody.', ...DOOR_PORTS },
+    id: 'logic:door', title: 'Sliding door', category: 'Doors', tags: ['open', 'gate'], size: [2, 3, 0.4], colliders: 'none', ...DOOR,
+    gadget: { group: 'Movers', icon: 'door-open', blurb: 'Two leaves that slide apart. Never closes on anybody.', ...DOOR_PORTS },
   },
   {
-    id: 'logic:shutter', title: 'Roller shutter', category: 'Movers', tags: ['open', 'gate', 'garage'], size: [2, 3, 0.4], colliders: 'none', use: 'Open or close', ...DOOR,
-    gadget: { icon: 'panel-top-close', blurb: 'Rattles up out of the way. Good for wide openings.', ...DOOR_PORTS },
+    id: 'logic:shutter', title: 'Roller shutter', category: 'Doors', tags: ['open', 'gate', 'garage'], size: [2, 3, 0.4], colliders: 'none', ...DOOR,
+    gadget: { group: 'Movers', icon: 'panel-top-close', blurb: 'Rattles up out of the way. Good for wide openings.', ...DOOR_PORTS },
   },
   {
     id: 'logic:lift', title: 'Lift', category: 'Movers', tags: ['elevator', 'up'], size: [3, 0.3, 3], colliders: 'none',

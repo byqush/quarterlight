@@ -224,7 +224,7 @@ export function createSlot(app, c) {
     const lit = litBy();
     if (lit) return `Lit by ${lit.by === app.store.get('me')?.id ? 'you' : lit.name}, ${c.ago(lit.at)}`;
     if (isLit()) return 'Lit by the house';
-    return isMine() ? 'Drop a coin in' : `Dark until ${world()?.ownerName || 'its wright'} drops a coin in`;
+    return isMine() ? 'Drop a coin in' : `Dark until ${world()?.ownerName || 'its builder'} drops a coin in`;
   }
   async function press() {
     const here = world();

@@ -36,7 +36,7 @@ export const MESSAGES = {
   'social.friend.drop': { schema: { id: user }, rate: [20, 10] },
   'social.friend.find': { schema: { name: 'string:2..20' }, rate: [10, 10] },
   'social.join': { schema: { id: user }, rate: [6, 10] },                    // take me to this friend, party member or Row member
-  'social.call': { schema: { id: user }, rate: [6, 30] },                    // ask a friend to come here
+  'social.call': { schema: { id: user }, rate: [10, 30] },                   // ask a friend to come here, or a whole party one after the other
   'social.share': { schema: { on: 'bool' }, rate: [10, 10] },                // may friends see which world I am in
 
   // ── parties (W10.3) ───────────────────────────────────────────────────
@@ -48,6 +48,8 @@ export const MESSAGES = {
   'social.party.lead': { schema: { id: user }, rate: [10, 10] },
   'social.party.follow': { schema: { on: 'bool' }, rate: [10, 10] },         // travel along with the leader, on by default
   'social.party.stay': { schema: none, rate: [10, 10] },                     // not this time
+  'social.party.go': { schema: none, rate: [10, 10] },                       // at once, without the rest of the six seconds
+  'social.party.back': { schema: none, rate: [6, 10] },                      // my place was lost while I was away: back in, or everybody asked again
   'social.party.check': { schema: none, rate: [4, 30] },                     // the leader asks: everybody ready?
   'social.party.ready': { schema: { yes: 'bool' }, rate: [10, 10] },
 

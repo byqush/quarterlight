@@ -5,7 +5,8 @@ import registerBlocks, { PATTERNS } from '../../../shared/blocks.js';
 import { Registries } from '../../../shared/registry.js';
 import { SOUNDS, VoxelWorld, buildBlockInfo } from '../../../shared/voxel.js';
 import { PADDED, meshChunk, meshTable, padChunk } from '../../../client/kernel/voxels-mesh.js';
-import { LAYERS, PLANTS, PLANT_SHEETS, SIZE, layersOf, paintLayer } from '../../../client/kernel/voxels-patterns.js';
+import { LAYERS, PLANTS, PLANT_SHEETS, SIZE, SPAN, layersOf, paintLayer } from '../../../client/kernel/voxels-patterns.js';
+import { VARY, varyOf } from '../../../client/kernel/voxels-vary.js';
 
 // Worlds are saved as numbers. This is every number that was in use before, written down once and never to be edited.
 const BEFORE = `
@@ -100,8 +101,8 @@ test('a plant is two crossed pictures and leaves the ground below it whole', () 
   }
 });
 
-test('at most twelve layers were added, and every pattern has one', () => {
-  assert.ok(LAYERS.length <= 53 + 12, `${LAYERS.length} layers`);
+test('at most thirteen layers were added, and every pattern has one', () => {
+  assert.ok(LAYERS.length <= 53 + 13, `${LAYERS.length} layers`);
   for (const p of PATTERNS) for (const layer of layersOf(p)) assert.ok(layer >= 0 && layer < LAYERS.length, `${p} has no layer`);
 });
 
@@ -120,7 +121,7 @@ test('pictures of plants have clean margins and enough to see', () => {
 });
 
 test('the new and the reworked surfaces join at their edges and keep their average', () => {
-  for (const name of ['snow', 'sand', 'plaster', 'panel', 'books', 'timber', 'herringbone', 'wallpaper', 'leaded', 'mosaic', 'rubble', 'fans', 'star-board']) {
+  for (const name of ['snow', 'sand', 'plaster', 'panel', 'bands', 'books', 'timber', 'herringbone', 'wallpaper', 'leaded', 'mosaic', 'rubble', 'fans', 'star-board']) {
     const px = paintLayer(LAYERS.indexOf(name)), at = (x, y) => px[(y * SIZE + x) * 4 + 1];
     const step = (get, i) => { let sum = 0; for (let k = 0; k < SIZE; k++) sum += Math.abs(get(i, k) - get((i + 1) % SIZE, k)); return sum / SIZE; };
     for (const get of [(i, k) => at(i, k), (i, k) => at(k, i)]) {
@@ -133,4 +134,30 @@ test('the new and the reworked surfaces join at their edges and keep their avera
     light /= SIZE * SIZE;
     if (['snow', 'sand', 'plaster', 'panel'].includes(name)) assert.ok(Math.abs(light - 1) < 0.06, `${name} is ${light.toFixed(3)} times as bright as its colour`);
   }
+});
+
+test('grass hangs over more than half of a step, so a hill is green and not striped with soil', () => {
+  const px = paintLayer(LAYERS.indexOf('grass-side')), half = SIZE / 2;
+  const green = (from, to) => { let n = 0, all = 0; for (let y = 0; y < SIZE; y++) { const deep = 1 - (y % half + 0.5) / half; if (deep < from || deep >= to) continue; for (let x = 0; x < SIZE; x++) { all++; if (px[(y * SIZE + x) * 4] < 64) n++; } } return n / all; };
+  assert.ok(green(0, 1) > 0.5 && green(0, 1) < 0.8, `${green(0, 1).toFixed(2)} of the side is grass`);
+  assert.ok(green(0, 0.5) > 0.85, 'half steps, which show the upper half, are not nearly all green');
+  assert.ok(green(0.92, 1) < 0.05, 'no soil is left at the foot');
+  assert.equal(varyOf(LAYERS.indexOf('grass-side'))[2], VARY.HANGS, 'the grass of a slab no longer starts at its top');
+});
+
+test('a picture moved to another place fits on itself: joints of bricks, tiles and slabs stay where they are', () => {
+  for (const [name, m] of [['brick', 200], ['tile', 200], ['slab', 200], ['roof', 128], ['checker', 128], ['plate', 200], ['plank', 200]]) {
+    const layer = LAYERS.indexOf(name), px = paintLayer(layer), [du, dv] = varyOf(layer), sx = Math.round(du / SPAN * SIZE), sy = Math.round(dv / SPAN * SIZE);
+    // Joints are where the second colour is strong. Moved by one step they must fall on joints again.
+    let joints = 0, kept = 0;
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+      if (px[(y * SIZE + x) * 4] < m) continue;
+      joints++;
+      if (px[((y + sy) % SIZE * SIZE + (x + sx) % SIZE) * 4] >= m * 0.6) kept++;
+    }
+    assert.ok(joints > 500, `${name} shows ${joints} texels of joint`);
+    assert.ok(kept / joints > 0.9, `${name}: only ${(kept / joints).toFixed(2)} of the joints fit after a step`);
+  }
+  for (let i = 0; i < LAYERS.length; i++) { const [du, dv, kind] = varyOf(i); assert.ok(du > 0 && dv > 0 && Number.isInteger(kind), `${LAYERS[i]}: ${du} ${dv} ${kind}`); }
+  for (const b of all.filter(b => ['redrock', 'sandstone', 'clay'].includes(b.id.slice(5)))) assert.equal(b.pattern, 'bands', `${b.id} looks like planks again`);
 });

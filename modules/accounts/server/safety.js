@@ -6,7 +6,7 @@
 //   lift(by, sanctionId)       ends a mute or a ban
 //   settle(by, report, ...)    closes a report; thank(by, report) then tells the reporter that somebody has looked at it
 //   reach(userId)              { known, own }: whether an address could be kept out
-//   tellStaff(), waiting(user), sees(user, report), later(userId, text, kind)
+//   tellStaff(about?), waiting(user), sees(user, report), later(userId, text, kind)
 import { networkInterfaces } from 'node:os';
 import { roleAtLeast } from '../../../shared/constants.js';
 import { MEASURES, TELL } from '../shared/messages.js';
@@ -78,17 +78,28 @@ export function createSafety(a) {
     k.after(3000, () => { for (const note of notes) later(player.id, note.text, note.kind); });         // once the city is on the screen
   });
 
-  /** A moderator does not see what is said about themselves. An admin sees everything: somebody has to. */
+  /**
+   * Nobody sees, counts, settles or hears of a report about themselves, whatever their role: the reporter was promised that.
+   * A world counts for whoever made it, also after it was given away or deleted: the report remembers its owner.
+   */
   function sees(user, report) {
-    if (user.role === 'admin') return true;
-    return report.targetId !== user.id && !(report.kind === 'world' && k.worlds.get(report.targetId)?.ownerId === user.id);
+    if (report.kind === 'user') return report.targetId !== user.id;
+    return (report.ownerId ?? report.evidence?.world?.ownerId) !== user.id && k.worlds.get(report.targetId)?.ownerId !== user.id;
   }
-  function waiting(user) {
-    if (user.role === 'admin') return data.reports.waiting();
-    return data.reports.openTargets().filter(r => sees(user, r)).length;
+  const waiting = user => data.reports.openTargets().filter(r => sees(user, r)).length;
+  /** about: a report that has just come in. Whoever it is about gets no message at all, not even one with an unchanged number. */
+  function tellStaff(about = null) {
+    for (const user of k.users.online()) if (isStaff(user) && (!about || sees(user, about))) k.net.toUser(user.id, TELL.news, { open: waiting(user) });
   }
-  function tellStaff() {
-    for (const user of k.users.online()) if (isStaff(user)) k.net.toUser(user.id, TELL.news, { open: waiting(user) });
+  /**
+   * Could anybody but the reporter read this report? { alone: null } when somebody could. 'them': only the person it is about looks after this place,
+   * who = their name. 'nobody': there is no staff at all. Somebody who looks after the place themselves finds their own report on their own desk.
+   */
+  function readers(reporter, report) {
+    const staff = k.db.all("SELECT id FROM users WHERE role IN ('mod', 'admin') AND gone IS NULL").map(r => k.users.get(r.id)).filter(u => u && !data.sanctions.active(u.id, 'ban'));
+    const them = staff.find(u => !sees(u, report));
+    if (staff.some(u => u.id !== reporter.id && sees(u, report)) || (isStaff(reporter) && !them)) return { alone: null };
+    return them ? { alone: 'them', who: them.name } : { alone: 'nobody' };
   }
   const tellMuted = (userId, s) => k.net.toUser(userId, TELL.muted, s ? { id: s.id, until: s.until, reason: s.reason } : { until: null, reason: null });
 
@@ -103,10 +114,22 @@ export function createSafety(a) {
     const warning = data.sanctions.of(user.id).find(s => s.kind === 'warn');
     if (warning && k.now() - warning.at < WARNED_DAYS * DAY) k.net.toUser(user.id, TELL.warned, { id: warning.id, reason: warning.reason, at: warning.at });
     if (isStaff(user)) k.net.toUser(user.id, TELL.news, { open: waiting(user) });
+    if (user.role === 'admin' && k.store.get(`user:${user.id}`, 'host')) k.net.toUser(user.id, TELL.host, { now: false });
   }
   heard.watch('clock', greet);
   heard.watch('travel', greet);
   k.bus.on('user:update', ({ user, patch }) => { if ('role' in patch && isStaff(user)) k.net.toUser(user.id, TELL.news, { open: waiting(user) }); });
+
+  // ── the first one here ──────────────────────────────────────────────────
+  /** The role comes with the first password on this computer (server/kernel/users.js), so the person has to hear what they have just become. */
+  function welcomeHost({ user }) {
+    if (user.role !== 'admin') return;
+    k.store.set(`user:${user.id}`, 'host', 1);
+    k.net.toUser(user.id, TELL.host, { now: true });
+  }
+  k.bus.on('user:claim', welcomeHost);
+  k.bus.on('user:signup', welcomeHost);
+  a.ask('accounts.host', ctx => { k.store.del(`user:${ctx.user.id}`, 'host'); return {}; });
 
   // ── measures end by themselves ──────────────────────────────────────────
   const ends = new Map();                 // sanction id -> { userId, kind, until }
@@ -207,7 +230,7 @@ export function createSafety(a) {
     const world = k.worlds.get(id);
     if (!world || !k.worlds.can(ctx.user, world, 'visit')) k.fail('That world is not here, or it is private.');
     if (world.ownerId === ctx.user.id) k.fail('That is your own world. You can change it, or delete it.');
-    return { name: world.name, evidence: { world: { name: world.name, blurb: world.blurb, by: world.ownerName, visibility: world.visibility } } };
+    return { name: world.name, evidence: { world: { name: world.name, blurb: world.blurb, by: world.ownerName, ownerId: world.ownerId, visibility: world.visibility } } };
   }
   /** Where the reporter stood, so that staff can go and look. */
   function placeOf({ room, player }) {
@@ -215,15 +238,22 @@ export function createSafety(a) {
     return { id: room.world.id, name: room.world.name, at: [player.x, player.y, player.z].map(v => Math.round(v * 10) / 10) };
   }
 
+  /** What the form has to say before anything is sent. The same people are refused here as below, so nobody fills in a form for nothing. */
+  a.ask('accounts.readers', (ctx, { kind, id }) => {
+    const { evidence } = kind === 'user' ? aboutPerson(ctx, id) : aboutWorld(ctx, id);
+    return { ...readers(ctx.user, { kind, targetId: id, evidence }), staff: kind === 'user' && isStaff(k.users.get(id)) };
+  });
+
   a.ask('accounts.report', (ctx, { kind, id, reason, text = '' }) => {
-    const { user } = ctx, { name, evidence } = kind === 'user' ? aboutPerson(ctx, id) : aboutWorld(ctx, id);
-    const watched = k.users.online().some(u => isStaff(u) && u.id !== user.id && u.id !== id);          // so the answer can say truthfully how soon somebody looks
-    if (data.reports.same(user.id, id)) return { again: true, watched };
+    const { user } = ctx, { name, evidence } = kind === 'user' ? aboutPerson(ctx, id) : aboutWorld(ctx, id), about = { kind, targetId: id, evidence };
+    const watched = k.users.online().some(u => isStaff(u) && u.id !== user.id && sees(u, about));          // so the answer can say truthfully how soon somebody looks
+    const { alone } = readers(user, about);
+    if (data.reports.same(user.id, id)) return { again: true, watched, alone };
     if (data.reports.openBy(user.id) >= MOST_OPEN) k.fail(`${MOST_OPEN} of your reports are still waiting. Let somebody look at those first.`);
     // The text of the reporter stays as it is: whoever reports an insult has to be able to repeat it. Only staff ever read it.
     data.reports.add({ by: user, kind, targetId: id, targetName: name, reason, text, evidence: { ...evidence, where: placeOf(ctx) } });
-    tellStaff();
-    return { again: false, watched };
+    tellStaff(about);
+    return { again: false, watched, alone };
   });
 
   const safety = { muted, refuse, may, punish, lift, settle, thank, openReport, reasonOf, reach, tellStaff, waiting, sees, later };

@@ -10,9 +10,10 @@ const BANG_GAP = 110;                        // ms between two bangs, or the las
 
 const VERT = /* glsl */`
 attribute vec4 aStart, aMove, aFirst, aLast, aForm, aKind;
-uniform float uNow, uPixel, uFogDensity, uCalm;
+uniform float uNow, uPixel, uFogDensity, uCalm, uNight;
 varying vec3 vAt;       // across, along the tail, life 0..1
 varying vec4 vTint;     // light, kind
+varying float vCover;   // how much of what lies behind it a star hides
 vec3 rest() { return vec3(0.0, -aForm.y / aForm.x, 0.0); }
 vec3 way(float t) { return aStart.xyz + rest() * t + (aMove.xyz - rest()) * (1.0 - exp(-aForm.x * t)) / aForm.x; }
 void main() {
@@ -36,29 +37,31 @@ void main() {
     p = home + way(back);
     vec3 v = rest() + (aMove.xyz - rest()) * exp(-aForm.x * back), along = normalize(v + vec3(0.0, 1e-4, 0.0));
     eye = cameraPosition - p;
-    float wide = max(aForm.w, length(eye) * uPixel * 0.8);
+    float wide = max(aForm.w, length(eye) * uPixel * 0.8) * mix(1.9, 1.0, uNight);
     vec3 side = normalize(cross(along, eye) + vec3(1e-4, 0.0, 0.0));
     p += side * position.x * wide * (position.y < 0.01 ? 0.45 : 1.08 - 0.85 * position.y) + along * wide * (1.0 - 2.0 * position.y);
     shine = kind > 1.5 ? 1.0 : (1.0 - k * k * k) * mix(1.0, mix(1.0, 0.15 + 2.1 * step(0.55, glitter), smoothstep(0.42, 0.6, k)), aKind.y * (1.0 - uCalm));
   }
   float dist = length(eye), low = -eye.y / max(dist, 1e-3);
-  shine *= mix(exp(-pow(dist * uFogDensity * 0.7, 1.35)), smoothstep(-0.02, 0.13, low), inSky);     // what is far away comes out of the haze of the horizon
+  shine *= mix(exp(-pow(dist * uFogDensity * mix(0.35, 0.7, uNight), 1.35)), smoothstep(-0.02, 0.13, low), inSky);     // what is far away comes out of the haze of the horizon
   vec3 c = mix(aFirst.rgb, aLast.rgb, smoothstep(0.3, 0.72, k));
   c = mix(vec3(max(max(c.r, c.g), c.b)) * vec3(1.0, 0.95, 0.85), c, kind < 0.5 || kind > 2.5 ? smoothstep(0.0, 0.1, k) * 0.94 + 0.06 : 1.0);     // white hot at first
   vAt = vec3(position.xy, k);
   vTint = vec4(c * aFirst.w * shine, kind);
+  vCover = (ball && kind < 2.5 ? (aKind.y > 0.5 ? 0.0 : 0.6 * (1.0 - k)) : min(shine * 1.4, 1.0)) * (1.0 - uNight);          // by day light added to a bright sky is nothing: there a star stands before it like a lamp
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 
 const FRAG = /* glsl */`
 varying vec3 vAt;
 varying vec4 vTint;
+varying float vCover;
 void main() {
   float a;
   if (vTint.a > 2.5) { vec2 q = vec2(vAt.x, vAt.y * 2.0 - 1.0); float r = dot(q, q); a = smoothstep(0.24, 0.1, r) + 0.3 * max(0.0, exp(-r * 4.0) - 0.02); }
   else if (vTint.a > 0.5 && vTint.a < 1.5) { vec2 q = vec2(vAt.x, vAt.y * 2.0 - 1.0); float r = dot(q, q); a = max(0.0, 0.7 * exp(-r * 6.0) + 0.5 * exp(-r * 30.0) - 0.004); }
   else { float x = 1.0 - abs(vAt.x), s = 1.0 - vAt.y; a = x * (0.35 + 0.65 * x) * s * s * smoothstep(0.0, 0.08, vAt.y + 0.03); }
-  gl_FragColor = vec4(vTint.rgb * a, 0.0);
+  gl_FragColor = vec4(vTint.rgb * a, min(a * 1.6, 1.0) * vCover);
 }`;
 
 export function createRockets(app, a) {
@@ -67,8 +70,8 @@ export function createRockets(app, a) {
   buffer.setUsage(THREE.DynamicDrawUsage);
   const mesh = new THREE.Mesh(tail(THREE, buffer), new THREE.ShaderMaterial({
     name: 'atmos-rockets', vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-    uniforms: { uNow: { value: 0 }, uPixel: { value: 0.001 }, uCalm: { value: 0 }, uFogDensity: engine.uniforms.uFogDensity },
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    uniforms: { uNow: { value: 0 }, uPixel: { value: 0.001 }, uCalm: { value: 0 }, uFogDensity: engine.uniforms.uFogDensity, uNight: engine.uniforms.uNight },
   }));
   Object.assign(mesh, { name: 'atmos-rockets', frustumCulled: false, renderOrder: DRAW.rockets, visible: false });
   a.add(mesh);

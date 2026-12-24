@@ -104,6 +104,19 @@ test('a stamp is held against the face that was pointed at and stays inside the 
   assert.deepEqual(holdAt([5, 4, 3], [50, 20, 50], [-1, 0, 0], 0, WORLD), [46, 20, 49]);
   assert.deepEqual(holdAt([5, 4, 3], [0, 95, 127], [0, 1, 0], 0, WORLD), [0, 92, 125]);
   assert.equal(holdAt([200, 4, 3], [50, 8, 50], [0, 1, 0], 0, WORLD), null);
+
+  // A building stands behind the crosshair and never around whoever puts it down, whichever way they look and even when they look at their feet.
+  const house = [15, 9, 13], up = [0, 1, 0];
+  assert.deepEqual(holdAt(house, [50, 8, 40], up, 0, WORLD, { x: 50.5, z: 50.5, dir: [0, -0.3, -1] }), [43, 8, 28], 'its near edge lies at the crosshair');
+  assert.deepEqual(holdAt([5, 4, 3], [50, 8, 40], [1, 0, 0], 0, WORLD, { x: 60, z: 40, dir: [-1, 0, 0] }), [50, 8, 39], 'a wall already keeps it away');
+  assert.deepEqual(holdAt([3, 4, 3], [50, 8, 49], up, 0, WORLD, { x: 50.5, z: 50.5, dir: [0, -1, -1] }), [49, 8, 48], 'something small stays under the crosshair');
+  let before = null;
+  for (let i = 0; i <= 720; i++) for (const far of [0, 1, 6]) {
+    const a = i / 360 * Math.PI, dir = [Math.sin(a), -0.8, Math.cos(a)], at = [Math.floor(60.5 + dir[0] * far), 8, Math.floor(60.5 + dir[2] * far)], p = holdAt(house, at, up, 0, WORLD, { x: 60.5, z: 60.5, dir });
+    const gap = Math.hypot(Math.max(p[0] - 60.5, 0, 60.5 - p[0] - house[0]), Math.max(p[2] - 60.5, 0, 60.5 - p[2] - house[2]));
+    assert.ok(gap >= 1, `${i}, ${far}: ${gap.toFixed(2)} m between the feet and the wall`);
+    if (far === 6) { if (before) assert.ok(Math.abs(p[0] - before[0]) <= 2 && Math.abs(p[2] - before[2]) <= 2, `no jump at ${i}`); before = p; }
+  }
   assert.ok(boxFits(boxAt([0, 92, 125], [5, 4, 3]), WORLD) && !boxFits(boxAt([0, 93, 125], [5, 4, 3]), WORLD));
 });
 
@@ -192,7 +205,7 @@ function workshop() {
     voxels: { world, info: { defs: { 3: { title: 'Brick', num: 3 } } }, edit: cells => { world.put(cells); return 1; } },
     props: { all: () => [...things.values()], get: id => things.get(id) ?? null, place: p => soon(add(p)), update: (id, patch) => soon(Object.assign(things.get(id), patch)), remove: ids => { for (const id of ids) things.delete(id); return soon(); } },
   };
-  const core = { aim: { dir: [0, -0.2, -1] }, selection: HOUSE, select(box) { core.selection = box; }, clip: null, symmetry: null, history: { push: e => entries.push(e) }, block: () => ({ num: 6, title: 'Slate' }), cell: () => 6, why: () => 'No.' };
+  const core = { aim: { dir: [0, -0.2, -1] }, selection: HOUSE, select(box) { core.selection = box; }, clip: null, symmetry: null, history: { push: e => entries.push(e) }, block: () => ({ num: 6, title: 'Slate' }), cell: () => 6, why: () => 'No.', refuse: () => false };
   core.editor = createEdit(app, core);
   core.edit = core.editor.edit;
   core.things = core.editor.things;

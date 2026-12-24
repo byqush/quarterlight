@@ -12,6 +12,11 @@ const SAVE_MS = 20000;
 const FULL = 255;
 const N = LINES.size;
 
+/** Cells beside a used one, and which share of them turns green too: most next to it, few further out. Always the same cells, so nothing flickers. */
+const EDGE = [[1, 0, 0.72], [-1, 0, 0.72], [0, 1, 0.72], [0, -1, 0.72], [1, 1, 0.4], [-1, 1, 0.4], [1, -1, 0.4], [-1, -1, 0.4], [2, 0, 0.22], [-2, 0, 0.22], [0, 2, 0.22], [0, -2, 0.22]];
+const FRESH = 0.6;                   // how much of that comes with the very first step
+const scatter = i => { const v = Math.imul(i ^ (i >>> 7), 2654435761) >>> 0; return ((v ^ (v >>> 15)) >>> 0) / 4294967296; };
+
 /** Which stage a number of steps looks like, 0 to 4. */
 const stageOf = steps => { let s = 0; while (s < LINES.steps.length && steps >= LINES.steps[s]) s++; return s; };
 
@@ -35,19 +40,20 @@ function createLines(k) {
     if (feet > full) out.push(x, full, z, makeCell(num, SHAPE.SLAB)); else out.push(x, full - 1, z, makeCell(num));
   }
 
-  /** One more step on a cell. Tells every room when the cell looks different from now on. */
-  function tread(i, now) {
+  /** One more step on a cell. Tells every room when the cell looks different from now on. foot: somebody really stepped there. */
+  function tread(i, now, foot = false) {
     const before = steps[i];
     if (before >= FULL) return;
     steps[i] = before + 1;
     dirty = true;
     if (stageOf(before) === stageOf(before + 1)) return;
     for (const r of rooms) r.due.set(i, now + RISE_MS);
-    if (steps[i] < LINES.steps[2]) return;
-    const x = i % N, z = Math.floor(i / N);                            // a path people use gets a soft edge
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const first = foot && before === 0;
+    if (steps[i] < LINES.steps[2] && !first) return;
+    const x = i % N, z = Math.floor(i / N);                            // a path gets a ragged edge from the first walk on, and a wide one when people use it
+    for (const [dx, dz, share] of EDGE) {
       const j = i + dx + dz * N;
-      if (linesGrow(x + dx, z + dz) && steps[j] < LINES.steps[1]) tread(j, now + 300);
+      if (scatter(j) < (first ? share * FRESH : share) && linesGrow(x + dx, z + dz) && steps[j] < (first ? 1 : LINES.steps[1])) tread(j, now + 300);
     }
   }
 
@@ -59,7 +65,7 @@ function createLines(k) {
       if (r.on.get(p.id) === i || !linesGrow(x, z)) continue;
       const first = !r.on.has(p.id);
       r.on.set(p.id, i);
-      if (!first && Math.abs(p.y - linesFeet(x, z)) < 0.7) tread(i, now);   // standing up or arriving is no step yet
+      if (!first && Math.abs(p.y - linesFeet(x, z)) < 0.7) tread(i, now, true);   // standing up or arriving is no step yet
     }
     if (!r.due.size) return;
     const cells = [];

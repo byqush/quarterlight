@@ -99,8 +99,8 @@ async function playStep(step, stage) {
   if (out.state === 'failed') {
     for (const p of people) {
       await stage.picture(p, `${step.id} FAILED`).catch(() => {});
-      const lines = await p.screen().catch(() => []);
-      if (lines.length) out.notes.push(`${p.name} saw: ${lines.slice(0, 40).join(' | ').slice(0, 1500)}`);
+      const lines = await p.screen().catch(err => [`(the page did not answer: ${short(err)})`]);
+      out.notes.push(`${p.name} saw: ${lines.slice(0, 40).join(' | ').slice(0, 1500) || '(no words on the screen)'}`);        // an empty screen is a finding too
     }
   } else if (!out.pictures.length && people.length) await stage.picture(people[0], step.id).catch(() => {});
   const add = text => { if (!step.tolerate?.test(text) && !out.troubles.includes(text)) out.troubles.push(text); };

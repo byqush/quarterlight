@@ -144,7 +144,7 @@ export async function launch(argv, given = {}) {
     async function onUp({ open, first, why }) {
       if (first) deps.say('', 'QUARTERLIGHT IS RUNNING. You\'ve got next.', '', `Play here:  ${home}`);
       if (first && opts.lan && !open) {
-        deps.say('', 'The doors are still closed, because nobody has an account here yet and the first account runs this server. That should be you:',
+        deps.say('', 'The doors are still closed, because nobody runs this place yet. The first account made on this computer does. That should be you:',
           '  1. In the browser choose "Create an account" and give yourself a name and a password.', '  2. The doors then open by themselves, and the address for your friends appears here.');
       }
       if (first && !opts.noOpen) deps.openBrowser(home);

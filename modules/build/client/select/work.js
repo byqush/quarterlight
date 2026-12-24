@@ -52,7 +52,7 @@ export function createWork(app, core, mirrors) {
    * Returns true when something will happen, false when nothing would change, null when it is not possible now (the player has been told).
    */
   function act(label, { cells = [], places = [], moves = [], removes = [] }) {
-    if (!app.player.can('build')) { say(core.why(), 'warn'); return null; }
+    if (core.refuse()) return null;
     if (core.editor.busy) { say('The last step is still being built. Give it a moment.', 'warn'); return null; }
     const list = onlyChanges(world(), cells), entry = core.editor.entry(label), waits = [];
     if (!list.length && !places.length && !moves.length && !removes.length) return false;

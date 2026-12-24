@@ -18,6 +18,13 @@
 .build-cabinet .build-tool > span:last-child { display: none; }
 .build-cabinet .build-tool[aria-pressed=true] { background: var(--ember); color: var(--on-ember); }
 .build-cabinet .build-tool[aria-pressed=true] > span:last-child { display: inline; }
+.build-bar.is-stepping .build-tool.is-near > span:last-child { display: inline; }
+.build-bar.is-stepping .build-tool.is-near { color: var(--paper); }
+.build-bar:is(.is-stepping, .is-doing) .build-held { display: none; }
+.build-steps { margin-left: auto; }
+/* a tool without a button of its own, named while it is in the hand */
+.build-doing { display: inline-flex; align-items: center; gap: 0.4rem; flex: none; height: 2.1rem; padding: 0 0.6rem; margin-right: 0.3rem; background: var(--ember); color: var(--on-ember); border-radius: var(--corner); font: 600 var(--t-md)/1 var(--font-tight); white-space: nowrap; }
+.build-doing[hidden] { display: none; }
 .build-held { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; padding: 0 0.35rem; color: var(--bulb); font: 600 var(--t-md)/1.2 var(--font-ui); }
 .build-steps { display: flex; gap: 2px; flex: none; }
 /* the key of a button, in small */
@@ -44,7 +51,10 @@
 .build-style img { width: 100%; height: calc(100% - 1rem); object-fit: contain; pointer-events: none; }
 .build-under { font: 600 0.8125rem/1 var(--font-tight); color: var(--paper); }
 .build-shelf-key .icon { color: var(--bulb); }
-.build-shelf-key:has(.build-cap:not(:empty)) .icon { margin-left: 0.7rem; }
+.build-shelf-key:has(.build-cap:not(:empty, .is-long)) .icon { margin-left: 0.7rem; }
+/* two buttons of a gamepad do not fit into the corner: they stand on top, and the books make room */
+.build-shelf-key .build-cap.is-long { position: static; order: -1; height: 0.8125rem; line-height: 0.8125rem; white-space: nowrap; }
+.build-shelf-key:has(.build-cap.is-long) .icon { width: 1.05rem; height: 1.05rem; }
 .build-dials { display: flex; flex-direction: column; gap: 0.25rem; }
 .build-cabinet :is(.build-dial, .build-tip) { flex: 1 1 0; width: 2.1rem; }
 .build-dial .icon, .build-tip .icon { width: 1rem; height: 1rem; }
@@ -52,6 +62,7 @@
 .build-cabinet .build-tip[aria-pressed=true] { background: var(--bulb); color: var(--ink); }
 
 /* ── the strip: what the keys do now ─────────────────────────────────────────────────────────────────────── */
+.build-strip-name { display: none; }
 .build-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; max-width: 100%; text-shadow: none; }
 .build-strip button.build-key { --face: var(--ink); --face-hi: var(--plate-hi); min-height: 0; height: 1.95rem; margin: 0; padding: 0 0.6rem 0 0.35rem; gap: 0.4rem; border: 1px solid var(--line); box-shadow: none; font: 500 var(--t-sm)/1 var(--font-ui); white-space: nowrap; touch-action: none; }
 .build-strip button.build-key:active { transform: none; box-shadow: none; background: var(--plate-hi); }
@@ -88,8 +99,13 @@
   .build-bar { --slot: 2.9rem; }
   .build-cabinet { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.35rem; padding: 0.4rem; }
   .build-top, .build-row { display: contents; }
+  /* Nine signs fit beside each other from 390 px on; the name of the tool stands at the beginning of the strip. Where they do not fit, the row fades out. */
   .build-tools { grid-area: 1 / 1 / 2 / 4; gap: 0; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
-  .build-cabinet .build-tool { flex: 1 0 auto; min-width: 2.75rem; height: var(--touch); }
+  .build-cabinet .build-tool { flex: 1 0 2.4rem; min-width: 2.4rem; padding: 0; height: var(--touch); }
+  .build-cabinet .build-tool.build-tool > span:last-child { display: none; }
+  .build-doing { height: var(--touch); }
+  .build-strip-name { display: inline-flex; align-items: center; padding: 0 0.6rem; background: var(--ember); color: var(--on-ember); border-radius: var(--corner); font: 600 var(--t-md)/1 var(--font-tight); }
+  .is-doing .build-strip-name { display: none; }
   .build-held, .build-done, .build-cap { display: none; }
   .build-styles { grid-area: 2 / 1; }
   .build-steps { grid-area: 2 / 2; justify-content: center; }
@@ -99,6 +115,10 @@
   .build-slots { grid-area: 3 / 1 / 4 / 4; gap: 2px; }
   .build-cabinet .build-slot { flex: 1 1 0; width: auto; }
 }
+
+.build-tools.goes-right { -webkit-mask-image: linear-gradient(to left, transparent, #000 2.6rem); mask-image: linear-gradient(to left, transparent, #000 2.6rem); }
+.build-tools.goes-left { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.6rem); mask-image: linear-gradient(to right, transparent, #000 2.6rem); }
+.build-tools.goes-left.goes-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.6rem calc(100% - 2.6rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2.6rem calc(100% - 2.6rem), transparent); }
 
 /* Upright, everything that lives at the lower edge stands on top of the bar: the round touch buttons of the kernel, the dock, the chat. */
 @media (max-width: 760px) and (orientation: portrait) {

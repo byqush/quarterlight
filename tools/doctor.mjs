@@ -37,7 +37,7 @@ async function checkNetwork(port, dataDir) {
   const [found, kind, owned] = await Promise.all([addressesHere(), networkKind(), hasOwner(dataDir)]);
   if (!found.length) return line('Friends', 'watch', 'This computer is not in a home network right now, so friends could not reach it. Playing alone works.', 'Connect it to your Wi-Fi or router.');
   if (kind === 'public') return line('Friends', 'watch', 'Windows treats this network as a public one, so its firewall will probably keep friends out.', 'If this is your home: Settings, Network & internet, the properties of your connection, "Private network".');
-  return line('Friends', 'good', `With START-LAN.bat they would open ${addressOf(found[0], port)}${owned ? '' : ' as soon as somebody has an account here'}.`);
+  return line('Friends', 'good', `With START-LAN.bat they would open ${addressOf(found[0], port)}${owned ? '' : ' as soon as somebody has made an account on this computer'}.`);
 }
 
 /** All findings. The steps that need the newer Node are left out when it is too old. */

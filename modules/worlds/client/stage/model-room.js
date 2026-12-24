@@ -9,6 +9,7 @@ const FROM = 17, WIDE = 30;                   // the walls of the room stand in 
 const CUT = 14, FULL = MODEL.wall;            // the model on the table is cut open above the parapet, the large one is whole
 const GIANTS = 6, NEAR = 12;                  // so many giants at once, and only of people who are this close to the table
 const THING = '#7a5a44';
+const GIANT_LIGHT = [0.62, 0.46, 0.3];        // warm, and not so bright that the face stops being a surprise
 
 const VERTEX = /* glsl */`
 attribute vec4 tint; attribute vec4 lamp;
@@ -20,10 +21,12 @@ void main() {
 }`;
 const FRAGMENT = /* glsl */`
 varying vec3 vTint, vLamp, vN, vAt; varying float vGlow, vOpen;
-uniform vec3 uFogColor; uniform float uFogDensity, uHaze;
+uniform vec3 uFogColor, uSpot; uniform float uFogDensity, uHaze;
 void main() {
   vec3 n = normalize(vN);
   vec3 light = vec3(1.0, 0.86, 0.68) * (0.34 + 0.42 * max(n.y, 0.0) + 0.07 * n.x + 0.05 * n.z) * vOpen + vLamp * vec3(1.5, 1.35, 1.1);
+  vec2 off = (vAt.xz - uSpot.xy) / 2.1;                                               // the lamp over the table: strongest in the middle of the model
+  light += vec3(1.0, 0.8, 0.52) * uSpot.z * exp(-dot(off, off)) * (0.35 + 0.65 * max(n.y, 0.0));
   vec3 c = vTint * (light + vGlow);
   float fog = 1.0 - exp(-pow(distance(vAt, cameraPosition) * uFogDensity * uHaze, 1.35));
   gl_FragColor = vec4(mix(c, uFogColor, fog), 1.0);
@@ -75,12 +78,12 @@ function shapeOf(THREE, mini, palette) {
 
 export function modelRoom(s) {
   const { app, THREE } = s, { engine } = app, { uFogColor, uFogDensity } = engine.uniforms;
-  const paint = haze => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { uFogColor, uFogDensity, uHaze: { value: haze } } });
+  const paint = (haze, spot = 0) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { uFogColor, uFogDensity, uHaze: { value: haze }, uSpot: { value: new THREE.Vector3(T[0], T[2], spot) } } });
   const levels = { small: placeOf(1), tiny: placeOf(2), giant: placeOf(-1) };
   const put = (o, { at, size, yaw = 0 }) => { o.position.set(...at); o.scale.setScalar(size); o.rotation.y = yaw; return s.add(o); };
 
   // The room is complete only when the server's props are there, so the model follows whatever changes in it, a moment later.
-  const small = put(new THREE.Mesh(new THREE.BufferGeometry(), paint(1)), levels.small), tiny = put(new THREE.Mesh(small.geometry, paint(1)), levels.tiny), large = put(new THREE.Mesh(new THREE.BufferGeometry(), paint(0.55)), levels.giant);
+  const small = put(new THREE.Mesh(new THREE.BufferGeometry(), paint(1, 3)), levels.small), tiny = put(new THREE.Mesh(small.geometry, paint(1, 3)), levels.tiny), large = put(new THREE.Mesh(new THREE.BufferGeometry(), paint(0.55)), levels.giant);
   small.castShadow = false;
   let palette = null, wait = 0.1;
   function build() {
@@ -119,7 +122,18 @@ export function modelRoom(s) {
   function figure(p, size) {
     const a = app.avatars.create(p.recipe, { name: p.name, scale: size });
     engine.scene.add(a.object);
+    if (size === K) faceLight(a);
     return a;
+  }
+  /** A giant stands far outside the blocks, where no lamp is measured. The lamp of the large room falls softly on it all the same. */
+  function faceLight(a) {
+    a.object.traverse(o => {
+      const u = o.material?.uniforms?.uLight;
+      if (!u || o.userData.softly) return;
+      o.userData.softly = true;
+      const before = o.onBeforeRender;
+      o.onBeforeRender = function (...with_) { before.apply(this, with_); u.value.set(GIANT_LIGHT[0], GIANT_LIGHT[1], GIANT_LIGHT[2], u.value.w); o.material.uniformsNeedUpdate = true; };
+    });
   }
   function doubleOf(p) {
     let d = doubles.get(p.id);
@@ -129,7 +143,7 @@ export function modelRoom(s) {
       engine.scene.add(mark);
       doubles.set(p.id, d = { small: figure(p, 1 / K), giant: null, mark, recipe: p.recipe, stride: 0 });
     }
-    if (d.recipe !== p.recipe) { d.recipe = p.recipe; d.small.recipe(p.recipe); d.giant?.recipe(p.recipe); }
+    if (d.recipe !== p.recipe) { d.recipe = p.recipe; d.small.recipe(p.recipe); if (d.giant) { d.giant.recipe(p.recipe); faceLight(d.giant); } }
     return d;
   }
   /** Lets a copy do what its person does: same steps, other size. */

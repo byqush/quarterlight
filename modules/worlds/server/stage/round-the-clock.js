@@ -2,7 +2,7 @@
 // (client/stage/sets.js). Colours of the sky stay at their default here on purpose: only then do they follow the hour (client/kernel/engine-env.js).
 import { SHAPE } from '../../../../shared/cells.js';
 import { stageTemplate } from '../../shared/stage.js';
-import { CLOCK } from '../../shared/props-stage.js';
+import { CLOCK, hourAt } from '../../shared/props-stage.js';
 
 const { SLAB, PLATE, POST } = SHAPE;
 const C = 32, G = CLOCK.y;                // middle cell of the square, height of the ground
@@ -21,8 +21,13 @@ function ground(w, b) {
   }
 }
 
+/** How many of ten windows are lit at a place on the dial: none until three, then more from house to house, all of them after eight. */
+const litAt = h => Math.max(0, Math.min(10, Math.round((h - 3) * 2.1)));
+
 /** A house in a row. Its front runs along x or z; out says to which side the square lies. */
 function house(w, b, { at: [x0, z0], along, out, len, high, skin, trim, roof, door, sign, color }) {
+  const mid = along === 'x' ? [x0 + len / 2, z0] : [x0, z0 + len / 2], share = litAt(hourAt(mid[0] + 0.5, mid[1] + 0.5));
+  const pane = n => (n * 7 % 10 < share ? 'window-warm' : 'window-dark');
   const put = (u, v, y, c) => (along === 'x' ? w.set(x0 + u, G + y, z0 - out * v, c) : w.set(x0 - out * v, G + y, z0 + u, c));
   const deep = 6, top = high * 4, gate = 1 + (len * 3) % (len - 4);
   for (let u = 0; u < len; u++) for (let v = 0; v < deep; v++) {
@@ -36,12 +41,13 @@ function house(w, b, { at: [x0, z0], along, out, len, high, skin, trim, roof, do
   for (let u = 1; u < len - 1; u++) {
     const gateway = u === gate || u === gate + 1;
     put(u, 0, 0, b(gateway ? door : 'stone-smooth'));
-    put(u, 0, 1, b(gateway ? door : 'window-warm'));
-    put(u, 0, 2, b('window-warm'));
+    const shop = share > 1 ? 'window-warm' : 'window-dark';                          // the shops are the first to put the light on
+    put(u, 0, 1, b(gateway ? door : shop));
+    put(u, 0, 2, b(shop));
     for (let f = 1; f < high; f++) {
       if (u % 3 === 0) continue;
-      const lit = (u * 5 + f * 3 + len + high) % 7 > 1;
-      for (const y of [1, 2]) put(u, 0, f * 4 + y, b(lit ? 'window-warm' : 'window-dark'));
+      const cell = pane(Math.floor(u / 3) * 3 + f * 4 + len);
+      for (const y of [1, 2]) put(u, 0, f * 4 + y, b(cell));
       put(u, -1, f * 4, b(trim, PLATE));
     }
   }
@@ -67,7 +73,7 @@ const TOWN = [
 
 export default {
   ...stageTemplate('worlds:round-the-clock'),
-  version: 1,
+  version: 2,
   size: [2, 1, 2],
   env: { time: 18, sunPower: 1, ambient: 0.6, fogDensity: 0.003, stars: 1, clouds: 0.3, weather: 'clear', wind: [0.6, 0.2], bloom: 1, ambience: '' },
   rules: { gravity: 24, build: 'none', fly: false, glide: false, voidY: -10, maxPlayers: 30 },
@@ -91,8 +97,8 @@ export default {
     w.prop('core:fountain', CLOCK.x, G, CLOCK.z);
     for (let h = 0; h < 12; h++) {
       const [dx, dz] = way(h + 0.5), [mx, mz] = way(h), yaw = Math.atan2(-dx, -dz);
-      if (h % 2 === 0) w.prop('core:lamp-globe', C + 0.5 + dx * 17.4, G, C + 0.5 + dz * 17.4, { yaw });
-      else w.prop('core:bench', C + 0.5 + dx * 18.2, G, C + 0.5 + dz * 18.2, { yaw });
+      if (h % 2 === 0 && h > 2 && h < 10) w.prop('core:lamp-globe', C + 0.5 + dx * 17.4, G, C + 0.5 + dz * 17.4, { yaw });
+      else if (h % 2) w.prop('core:bench', C + 0.5 + dx * 18.2, G, C + 0.5 + dz * 18.2, { yaw });
       if (h % 3 && h !== 11 && h !== 1) w.prop('core:planter', C + 0.5 + mx * 18.4, G, C + 0.5 + mz * 18.4, { yaw: Math.atan2(-mx, -mz), data: { color: h % 2 ? '#ff4f7b' : '#ff7a3d' } });
     }
     w.prop('core:clock', C + 0.5, G, C + 0.5 - 18, { scale: 2 });                  // twelve o'clock, large enough to be read from the six

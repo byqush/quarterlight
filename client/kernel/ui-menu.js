@@ -3,7 +3,11 @@
 import { h, icon, fmt } from './ui-dom.js';
 
 const HOME = 'overglass';
-const GROUPS = [['play', 'Play'], ['people', 'People'], ['me', 'Me'], ['system', 'System']];
+const GROUPS = [['play', 'Play'], ['create', 'Create'], ['people', 'People'], ['me', 'Me'], ['world', 'World'], ['system', 'System']];
+const MANY = 14;                // entries from which the cabinet gets wider and stands in three columns
+const LOW = 40;                 // fewer lines of text than this fit on the screen, because it is small or the text is big: the list needs the room of the sign
+const LONG = 5;                 // a group with more entries may go on in the next column
+const TRAIL = 'ql.trail';       // the way back survives F5, but not the tab
 
 export function createMenu(app, ui, panels) {
   function goodbye() {
@@ -23,10 +27,21 @@ export function createMenu(app, ui, panels) {
       try {
         const { me } = await app.http.post('/api/claim', { password: answer.values.password });
         app.store.set('me', me);
-        ui.toast(`${me.name} is yours now.`, { kind: 'good' });
+        await kept(me);
         return true;
       } catch (err) { wrong = err.message; }
     }
+  }
+
+  /** The moment after: the one thing that still can go wrong is a forgotten password, and nobody here can send a new one. */
+  async function kept(me) {
+    const you = app.tryUse('accounts')?.you;
+    if (!you) { ui.toast(`${me.name} is yours now.`, { kind: 'good' }); return; }
+    const answer = await ui.dialog({
+      title: `${me.name} is yours now.`, body: 'Nobody can send you a forgotten password. A recovery code on paper lets you in without it.',
+      actions: [{ id: 'later', label: 'Not now' }, { id: 'print', label: 'Print a recovery code', primary: true }],
+    });
+    if (answer?.action === 'print') you('account');
   }
 
   async function signOut() {
@@ -43,45 +58,76 @@ export function createMenu(app, ui, panels) {
   }
 
   // Leaving a world leads back to the one you came from, step by step, and to the city when there is none.
-  const trail = [];
+  let trail = null, stepping = false;                    // stepping: the way back was chosen, so the last step is taken off again
+  function recall() {
+    try { const was = JSON.parse(sessionStorage.getItem(TRAIL)); if (was?.me === app.store.get('me')?.id && Array.isArray(was.list)) return was.list.filter(w => typeof w?.id === 'string' && typeof w.name === 'string'); } catch { /* then it begins here */ }
+    return [];
+  }
   app.bus.on('world:enter', ({ world }) => {
-    if (trail.at(-2)?.id === world.id) trail.pop();
-    else if (trail.at(-1)?.id !== world.id) trail.push({ id: world.id, name: world.name });
+    trail ??= recall();
+    if (stepping && trail.at(-2)?.id === world.id) trail.pop();
+    else if (trail.at(-1)?.id !== world.id) trail.push({ id: world.id, name: world.name, city: world.slug === HOME });
+    stepping = false;
     if (trail.length > 30) trail.shift();
+    try { sessionStorage.setItem(TRAIL, JSON.stringify({ me: app.store.get('me')?.id, list: trail })); } catch { /* only F5 forgets it */ }
   });
   const go = what => { ui.closeAll(); what().catch(err => app.log.warn('Travel did not work:', err.message)); };       // travel tells the player itself
 
+  /** In the city, home is the pad where everybody arrives. */
+  function goHome(inHub) {
+    if (!inHub) { go(() => app.travel.home()); return; }
+    ui.closeAll();
+    if (app.net.online) app.player.respawn('home');
+    else ui.toast('The line is down right now. Go home as soon as it is back.', { kind: 'warn' });
+  }
+
   // A label, so that the words under a button press it too.
-  const deckButton = (cls, name, label, run, { disabled = false, hint = label } = {}) => h('label.deck-key', null,
-    h(`button.round.${cls}`, { onclick: run, disabled, 'aria-label': hint, title: hint === label ? null : hint }, icon(name, 20)), h('span', { 'aria-hidden': 'true' }, label));
+  const deckButton = (cls, name, label, run) => h('label.deck-key', null, h(`button.round.${cls}`, { onclick: run, 'aria-label': label, title: label }, icon(name, 20)), h('span', { 'aria-hidden': 'true' }, label));
+
+  /** A sign at the lower edge while the list goes on below it. */
+  function moreSign(list) {
+    const panel = list.closest('.panel'), low = () => panel.classList.toggle('is-low', innerHeight < LOW * parseFloat(getComputedStyle(document.documentElement).fontSize));
+    const sign = h('button.cab-more', { tabindex: '-1', 'aria-hidden': 'true', onclick: () => list.scrollBy({ top: list.clientHeight * 0.8, behavior: ui._calm() ? 'auto' : 'smooth' }) }, icon('chevron-down', 18), 'More');
+    const look = () => { sign.style.visibility = list.scrollHeight - list.scrollTop - list.clientHeight > 10 ? 'visible' : 'hidden'; }, sizes = new ResizeObserver(() => { low(); look(); });
+    low();
+    list.append(sign);
+    list.addEventListener('scroll', look, { passive: true });
+    sizes.observe(list); sizes.observe(list.firstElementChild);
+    look();
+    return () => sizes.disconnect();
+  }
 
   function mount(el) {
     const me = app.store.get('me'), world = app.store.get('world'), here = app.players?.all?.().length ?? 1;
     const hour = new Date().getHours();
     const groups = new Map(GROUPS.map(([id, title]) => [id, { title, items: [] }]));
     for (const e of panels.menuEntries()) {
-      if (!groups.has(e.group)) groups.set(e.group, { title: e.group[0].toUpperCase() + e.group.slice(1), items: [] });
-      groups.get(e.group).items.push(e);
+      const id = e.group.toLowerCase();
+      if (!groups.has(id)) groups.set(id, { title: e.group[0].toUpperCase() + e.group.slice(1), items: [] });
+      groups.get(id).items.push(e);
     }
-    const shown = [...groups.values()].filter(g => g.items.length);
-    const inHub = world?.slug === HOME, before = trail.at(-2);
+    const shown = [...groups.values()].filter(g => g.items.length), count = shown.reduce((n, g) => n + g.items.length, 0);
+    const inHub = world?.slug === HOME, before = trail?.at(-2);
+    el.closest('.panel').classList.toggle('is-many', count > MANY);
+
+    const entry = e => h('button.cab-entry', { onclick: e.run, data: { panel: e.id } }, e.icon ? icon(e.icon) : icon('square'), h('span.grow', null, e.label),
+      e.action && app.input ? h('kbd', { 'aria-hidden': 'true' }, app.input.glyph(e.action)) : null);
 
     el.append(
       h('div.cab-marquee', null, h('i.bulbs.chase', { 'aria-hidden': 'true' }), h('strong', null, 'QUARTERLIGHT'), h('i.bulbs.chase', { 'aria-hidden': 'true' })),
       h('div.cab-glass.screen', null,
         h('p', null, h('span.truncate', null, me ? `${hour < 5 ? 'STILL UP' : 'YOU\'VE GOT NEXT'}, ${me.name}` : 'YOU\'VE GOT NEXT'), h('span.cab-coins', null, `◎ ${fmt(app.store.get('coins', 0))}`)),
         world ? h('p.cab-where', null, h('span.truncate', null, world.name), h('span', null, here === 1 ? 'JUST YOU HERE' : `${here} PEOPLE HERE`)) : null),
-      h('nav.cab-groups', { 'aria-label': 'Menu', class: shown.length < 2 ? 'is-single' : '' }, h('div.cab-columns', null, shown.map(g => h('section', null, h('h3.label', null, g.title),
-        g.items.map(e => h('button.cab-entry', { onclick: e.run, data: { panel: e.id } }, e.icon ? icon(e.icon) : icon('square'), h('span.grow', null, e.label),
-          e.action && app.input ? h('kbd', { 'aria-hidden': 'true' }, app.input.glyph(e.action)) : null)))))),
+      h('nav.cab-groups', { 'aria-label': 'Menu', class: shown.length < 2 ? 'is-single' : '' }, h('div.cab-columns', null, shown.map(g => h('section', { class: g.items.length > LONG ? 'is-long' : '' }, h('div', null, h('h3.label', null, g.title), entry(g.items[0])), g.items.slice(1).map(entry))))),
       h('div.cab-deck', null,
         deckButton('is-ember', 'play', 'Resume', () => ui.closeAll()),
-        deckButton('is-teal', 'house', 'Go home', () => go(() => app.travel.home()), { disabled: inHub }),
-        deckButton('is-bulb', 'door-open', 'Leave world', () => go(() => app.travel.to(before?.id ?? HOME)), { disabled: inHub && !before, hint: before ? `Leave world, back to ${before.name}` : 'Leave world' }),
+        deckButton('is-teal', 'house', 'Go home', () => goHome(inHub)),
+        before && !before.city ? deckButton('is-bulb', 'door-open', `Back to ${before.name}`, () => go(() => { stepping = true; return app.travel.to(before.id).finally(() => { stepping = false; }); })) : null,       // from there the way back would be the way home
         deckButton('is-ash', 'log-out', 'Sign out', signOut),
         deckButton('is-rose', 'power', 'Quit to title', goodbye)),
     );
     el.querySelector('.is-ember').dataset.autofocus = '';
+    return moreSign(el.querySelector('.cab-groups'));
   }
 
   return ui.panel({ id: 'menu', title: 'Menu', size: 'md', bare: true, mount });
@@ -100,20 +146,42 @@ export function createPlayerMenu(app, ui) {
   const usable = p => [...entries.values()].filter(e => { try { return !e.when || e.when(p); } catch (err) { app.log.error(`The player action "${e.id}" failed`, err); return false; } })
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
+  /** Where an action stands: 'greet' for two together, 'do', or 'more' for what one wants rarely and never by accident. group may be a function too. */
+  function groupOf(e, p) {
+    let g = e.group;
+    if (typeof g === 'function') try { g = g(p); } catch (err) { app.log.error(`The player action "${e.id}" failed`, err); }
+    return g === 'greet' || g === 'more' ? g : 'do';
+  }
+  function act(e, p) {
+    panel.close();
+    const wrong = err => { app.log.error(`The player action "${e.id}" failed`, err); ui.toast('That did not work. Try again.', { kind: 'bad' }); };
+    try { Promise.resolve(e.run(p)).catch(err => ui.toast(err.message, { kind: 'bad' })); } catch (err) { wrong(err); }
+  }
+
   const panel = ui.panel({
     id: 'player', title: 'Player', icon: 'user', size: 'sm',
     mount(el, p) {
       if (!p) return;
-      const list = usable(p);
+      const groups = { greet: [], do: [], more: [] };
+      for (const e of usable(p)) groups[groupOf(e, p)].push(e);
+      const words = e => (typeof e.label === 'function' ? e.label(p) : e.label), row = e => h('button.item', { onclick: () => act(e, p) }, icon(e.icon ?? 'chevron-right'), h('span.item-main', null, words(e)));
       el.closest('.panel').querySelector('h2').textContent = p.name;
       el.append(
         h('div.row.player-card', null, h('span.initials', { style: { '--tone': /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : null } }, p.initials ?? '???'),
-          h('div', null, h('div.item-title', null, p.name), h('div.item-sub', null, ({ guest: 'Guest', user: 'Wright', mod: 'Moderator', admin: 'Runs this place' })[p.role] ?? 'Wright'))),
-        list.length ? h('div.list', null, list.map((e, i) => h('button.item', {
-          data: i === 0 ? { autofocus: '' } : {},
-          onclick: () => { panel.close(); try { Promise.resolve(e.run(p)).catch(err => ui.toast(err.message, { kind: 'bad' })); } catch (err) { app.log.error(`The player action "${e.id}" failed`, err); ui.toast('That did not work. Try again.', { kind: 'bad' }); } },
-        }, icon(e.icon ?? 'chevron-right'), h('span.item-main', null, typeof e.label === 'function' ? e.label(p) : e.label)))) : h('p.sub', null, 'There is nothing to do here yet.'),
-      );
+          h('div', null, h('div.item-title', null, p.name), h('div.item-sub', null, ({ guest: 'Guest', user: 'Wright', mod: 'Moderator', admin: 'Runs this place' })[p.role] ?? 'Wright'))));
+      if (groups.greet.length) el.append(h('div.player-greet', { role: 'group', 'aria-label': `With ${p.name}` }, groups.greet.map(e => h('button', { onclick: () => act(e, p) }, icon(e.icon ?? 'hand', 26), h('span', null, words(e))))));
+      if (groups.do.length) el.append(h('div.list', null, groups.do.map(row)));
+      if (groups.more.length) {
+        const list = h('div.list.player-rest', { hidden: true, id: 'player-rest' }, groups.more.map(row));
+        const more = h('button.item.player-more', { 'aria-expanded': false, 'aria-controls': list.id, onclick: () => {
+          list.hidden = !list.hidden;
+          more.setAttribute('aria-expanded', !list.hidden);
+          if (!list.hidden) list.lastElementChild.scrollIntoView({ block: 'nearest' });
+        } }, icon('ellipsis'), h('span.item-main', null, 'More'), icon('chevron-down', 18));
+        el.append(more, list);
+      }
+      const first = el.querySelector('.list:not([hidden]) > .item') ?? el.querySelector('.player-greet > button, .player-more');
+      if (first) first.dataset.autofocus = ''; else el.append(h('p.sub', null, 'There is nothing to do here yet.'));
     },
   });
   const open = p => { if (p && !p.me) panel.open(p); };

@@ -1,7 +1,7 @@
 // W11.4: trading face to face, the browser's half. The server keeps the table; this shows it and sends what you put on your side, one change at a time.
 // Returns { ask(userId) }. Closing the panel means stepping away from the table.
-import { TELL, TRADE, tradable } from '../shared/rules.js';
-import { fmt } from './cards.js';
+import { EARN_HOW, TELL, TRADE, tradable } from '../shared/rules.js';
+import { fmt, onTouch } from './cards.js';
 import { soundsOf } from './synth.js';
 
 const GAP_MS = 180;                              // between two changes of the own side, so that a held button stays below the limit of the server
@@ -32,13 +32,14 @@ export function create(eco) {
   defineSounds(app.audio);
 
   // ── asking and being asked ──────────────────────────────────────────────
-  const chipText = h('strong'), chipFuse = h('i.economy-fuse', { 'aria-hidden': 'true' });
-  const chip = app.ui.hud({ id: 'economy.trade-wait', slot: 'right', order: 52, mount(el) { el.append(h('div.economy-asking.takes-clicks', { role: 'status' }, icon('handshake', 22), h('div.grow', null, chipText, h('p', null, 'They have half a minute to answer.')), h('button.small.ghost', { onclick: () => takeBack() }, 'Never mind'), chipFuse)); } });
+  const HALF_MINUTE = 'They have half a minute to answer.', chipText = h('strong'), chipMore = h('p', null, HALF_MINUTE), chipFuse = h('i.economy-fuse', { 'aria-hidden': 'true' });
+  const chip = app.ui.hud({ id: 'economy.trade-wait', slot: 'right', order: 52, mount(el) { el.append(h('div.economy-asking.takes-clicks', { role: 'status' }, icon('handshake', 22), h('div.grow', null, chipText, chipMore), h('button.small.ghost', { onclick: () => takeBack() }, 'Never mind'), chipFuse)); } });
   chip.show(false);
   function wait(next) {
     waiting = next;
     if (next) {
       chipText.textContent = `Waiting for ${next.name}`;
+      chipMore.textContent = next.may?.from === false ? `Only ${next.name} can give something here. ${next.why}` : next.may?.to === false ? `${next.name} cannot give anything back yet. ${HALF_MINUTE}` : HALF_MINUTE;
       chipFuse.style.setProperty('--fuse', `${Math.max(1, (next.until - app.net.now()) / 1000)}s`);
       chipFuse.getAnimations?.().forEach(a => { a.cancel(); a.play(); });
     }
@@ -54,17 +55,28 @@ export function create(eco) {
     if (table) { if (table.other.id === userId) panel.open(); else app.ui.toast('Finish the trade you are in first.', { kind: 'warn' }); return; }
     if (waiting?.user === userId) { takeBack(); return; }
     try {
-      const { trade, open, until } = await ask('trade', { user: userId });
-      if (!open && !table) wait({ trade, user: userId, until, name: app.players.get(userId)?.name ?? 'the other one' });
+      const { trade, open, until, may, why, name } = await ask('trade', { user: userId });
+      if (!trade) { await notYet(name, why); return; }
+      if (!open && !table) wait({ trade, user: userId, until, may, why, name: app.players.get(userId)?.name ?? 'the other one' });
     } catch (err) { warn(err); }
+  }
+  /** Neither of the two may hand anything over: nobody is asked to an empty table. Here is all that is missing, and the way to it. */
+  async function notYet(name, why) {
+    const guest = !!app.store.get('me')?.guest;
+    const answer = await app.ui.dialog({
+      title: 'Neither of you can trade yet', body: h('div.economy-not-yet', null, h('p', null, why), /coins earned/.test(why) ? h('p', null, EARN_HOW) : null, h('p.sub', null, `${name} is not ready for it either.`)),
+      actions: [{ id: 'close', label: 'All right', primary: !guest }, ...(guest ? [{ id: 'name', label: 'Add a password', primary: true }] : [])],
+    });
+    if (answer?.action === 'name') eco.board.keepName?.();
   }
   app.ui.playerMenu({ id: 'economy.trade', label: p => (waiting?.user === p.id ? 'Take back the question' : 'Trade'), icon: 'handshake', order: 30, run: p => begin(p.id) });
 
   /** Without the module for people there is a plain card, with the same keys. */
   let ownCard = null;
   function plainAsk(q) {
+    const sign = id => (onTouch(app) ? null : h('kbd', { 'aria-hidden': 'true' }, app.input.glyph(id)));
     const el = h('div.economy-asking.takes-clicks', null, icon('handshake', 22), h('div.grow', null, h('strong', null, q.title), h('p', null, q.text)),
-      h('div.row', null, h('button.small.good', { onclick: () => answer('onYes') }, h('kbd', { 'aria-hidden': 'true' }, 'Y'), q.yes), h('button.small.ghost', { onclick: () => answer('onNo') }, h('kbd', { 'aria-hidden': 'true' }, 'N'), q.no)),
+      h('div.row', null, h('button.small.good', { onclick: () => answer('onYes') }, sign('economy.yes'), q.yes), h('button.small.ghost', { onclick: () => answer('onNo') }, sign('economy.no'), q.no)),
       h('i.economy-fuse', { 'aria-hidden': 'true', style: { '--fuse': `${q.seconds}s` } }));
     const close = () => { if (ownCard?.el !== el) return; ownCard.hud.remove(); ownCard = null; };
     const answer = how => { close(); q[how](); };
@@ -74,10 +86,11 @@ export function create(eco) {
     return close;
   }
 
-  app.net.on(TELL.asked, ({ trade, from, until }) => {
+  app.net.on(TELL.asked, ({ trade, from, until, may }) => {
     const reply = yes => { questions.delete(trade); ask('trade-answer', { trade, yes }).catch(warn); };
     const q = {
-      id: `economy.trade:${from.id}`, icon: 'handshake', tone: 'bulb', title: `${from.name} wants to trade`, text: 'You both put things on a table. Nothing changes hands before you both agree.',
+      id: `economy.trade:${from.id}`, icon: 'handshake', tone: 'bulb', title: `${from.name} wants to trade`, 
+      text: !may.to ? `You cannot give anything yet, but ${from.name} can give you something.` : !may.from ? `${from.name} cannot give anything yet. What you put on the table would be a gift.` : 'You both put things on a table. Nothing changes hands before you both agree.',
       yes: 'Come to the table', no: 'Not now', seconds: Math.max(3, Math.round((until - app.net.now()) / 1000)), onYes: () => reply(true), onNo: () => reply(false), onGone: () => questions.delete(trade),
     };
     questions.set(trade, (app.tryUse('social')?.ask ?? plainAsk)(q));
@@ -268,7 +281,8 @@ export function create(eco) {
 
       function drawBag() {
         if (table.give) {
-          if (below.dataset.why !== table.give) { below.dataset.why = table.give; bag.clear(); below.replaceChildren(eco.board.notice?.(table.give) ?? h('p', null, table.give), h('p.sub', null, 'You can still be given something. Agree when you like what lies on the other side.')); }
+          const why = `${table.give} ${table.other.may}`;
+          if (below.dataset.why !== why) { below.dataset.why = why; bag.clear(); below.replaceChildren(eco.board.notice?.(table.give) ?? h('p', null, table.give), table.other.may ? h('p.sub', null, 'You can still be given something. Agree when you like what lies on the other side.') : ''); }
           return;
         }
         if (below.dataset.why !== '') { below.dataset.why = ''; below.replaceChildren(tools, strip); }
@@ -309,7 +323,8 @@ export function create(eco) {
         key.disabled = !you.ready && (bare || !!draft || resting);
         say.classList.toggle('is-bad', !!message?.bad);
         say.textContent = message?.text ?? (table.closes ? 'Both agreed. Changing hands now.' : you.ready ? `Waiting for ${them.name} to agree.` : them.ready ? `${them.name} agrees to what lies here now.`
-          : bare && table.give ? `${them.name} can put something down for you.` : bare ? 'Click things in your bag to put them down. Any change puts out both lamps.' : given ? `You get nothing for this. Right if it is a gift.` : 'Nothing changes hands before both lamps are lit.');
+          : bare && table.give ? (them.may ? `${them.name} can put something down for you.` : 'Neither of you can trade yet.')
+            : bare && !them.may ? `${them.name} cannot give anything back yet. What you put down is a gift.` : bare ? 'Choose things from your bag to put them down. Any change puts out both lamps.' : given ? `You get nothing for this. Right if it is a gift.` : 'Nothing changes hands before both lamps are lit.');
         tick();
       }
       function tick() {

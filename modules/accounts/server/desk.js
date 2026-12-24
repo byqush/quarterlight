@@ -57,7 +57,7 @@ export function createDesk(a, safety) {
 
   // ── looking ─────────────────────────────────────────────────────────────
   a.ask('accounts.desk', (ctx, { state = 'open' }) => ({
-    reports: (state === 'done' ? data.reports.done() : data.reports.open()).filter(r => safety.sees(ctx.user, r)).map(r => reportFor(ctx.user, r)),
+    reports: (state === 'done' ? data.reports.done().filter(r => safety.sees(ctx.user, r)) : data.reports.open(r => safety.sees(ctx.user, r))).map(r => reportFor(ctx.user, r)),
     open: safety.waiting(ctx.user),
     running: data.sanctions.running().map(measure),
   }));
@@ -82,8 +82,20 @@ export function createDesk(a, safety) {
     };
   });
 
+  /**
+   * The log as this member of staff may read it. A settled report about themselves would tell them that there was one, so that line is left out,
+   * and a measure against them does not say that a report led to it. The page of the log says so to everybody.
+   */
+  const NAMED = { settle: /^report (\d+)/, other: / \(report (\d+)\)$/ };          // where a line of the log names the report it belongs to
+  function entryFor(viewer, e) {
+    const named = (NAMED[e.action] ?? NAMED.other).exec(e.detail);
+    if (!named) return e;
+    const report = data.reports.get(Number(named[1])), mine = e.targetId === viewer.id || k.worlds.get(e.targetId)?.ownerId === viewer.id;
+    if (!mine && (!report || safety.sees(viewer, report))) return e;
+    return e.action === 'settle' ? null : { ...e, detail: e.detail.replace(NAMED.other, '') };
+  }
   a.ask('accounts.log', (ctx, { before }) => {
-    const entries = data.log.page(before);
+    const entries = data.log.page(before, e => entryFor(ctx.user, e));
     return { entries, more: entries.length === PAGE };
   });
 

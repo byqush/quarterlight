@@ -51,10 +51,12 @@ export function createLoop({ owner, report, now = () => performance.now() }) {
     report(rec.id, new Error(`switched off after failing ${GIVE_UP} times in a row: ${err?.message ?? err}`), where);
   }
 
+  let clock = 0;                                      // when the last handler ended: that is when the next one begins, so the clock is asked once for each
   function run(rec, a, b, where) {
-    const t0 = now();
+    const t0 = clock;
     try { rec.fn(a, b); rec.fails = 0; } catch (err) { failed(rec, err, where, t0); }
-    rec.cost.sum += now() - t0;
+    clock = now();
+    rec.cost.sum += clock - t0;
   }
 
   function steps() {
@@ -79,6 +81,7 @@ export function createLoop({ owner, report, now = () => performance.now() }) {
     /** Runs one frame. Fixed steps happen between NET and SIM, so they see fresh input and everything after them sees their result. */
     frame(seconds, t) {
       const dt = Math.min(Math.max(seconds, 0), MAX_DT), list = updates;
+      clock = now();
       acc += dt;
       let i = 0;
       for (; i < list.length && list[i].order < ORDER.SIM; i++) if (list[i].alive) run(list[i], dt, t, 'frame update');

@@ -2,7 +2,7 @@
 import test, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { server, sleep } from '../../../tools/testkit.mjs';
-import { BOARD, EARN_FIRST } from '../shared/rules.js';
+import { BOARD, EARN_FIRST, PAY } from '../shared/rules.js';
 import { PAGE, SWAP_BOARD } from '../shared/props-board.js';
 import { near, stallAt } from '../server/places.js';
 
@@ -161,8 +161,9 @@ test('a counter sells only to people who stand at it', async () => {
 
 test('a guest hears how to sell', async () => {
   give(gil, WIRE, 3);
-  assert.match((await gil.request('economy.offers')).give, /Add a password/);
-  await assert.rejects(gil.request('economy.offer', { stack: stackOf(gil, WIRE).id, qty: 1, price: 3 }), /Add a password/);
+  const both = new RegExp(`a password and ${EARN_FIRST} coins`);                             // two things are missing, one sentence names them
+  assert.match((await gil.request('economy.offers')).give, both);
+  await assert.rejects(gil.request('economy.offer', { stack: stackOf(gil, WIRE).id, qty: 1, price: 3 }), both);
 });
 
 // ── face to face ──────────────────────────────────────────────────────────
@@ -202,6 +203,7 @@ test('things and coins change places in one step', async () => {
 });
 
 test('every change puts out both lamps, and an old version is refused', async () => {
+  give(ann, RELAY);
   const trade = await table(ann, bob), relay = [{ stack: stackOf(ann, RELAY).id, qty: 1 }];
   await assert.rejects(ready(ann, trade, 0), /nothing on the table/);
   const one = (await put(ann, trade, relay)).version;
@@ -219,6 +221,7 @@ test('every change puts out both lamps, and an old version is refused', async ()
 });
 
 test('nobody can put down what is not theirs, or more than there is', async () => {
+  give(ann, RELAY); give(bob, PRISM);
   const trade = await table(ann, bob), mine = stackOf(ann, RELAY);
   await assert.rejects(put(ann, trade, [{ stack: stackOf(bob, PRISM)?.id ?? stackOf(bob, RELAY).id, qty: 1 }]), /do not have/);
   await assert.rejects(put(ann, trade, [{ stack: mine.id, qty: mine.qty }, { stack: mine.id, qty: 1 }]), /do not have/);
@@ -324,9 +327,11 @@ test('asking: no, twice, both at once, somebody busy', async () => {
 test('a guest can be given something, and gives after adding a password', async () => {
   give(ann, PRISM);
   const start = sum(ann, gil), trade = await table(ann, gil), had = count(gil, PRISM);
-  await assert.rejects(put(gil, trade, [], 1), /Add a password/);
+  await assert.rejects(put(gil, trade, [], 1), /need a password and/);
   const { version } = await put(ann, trade, [{ stack: stackOf(ann, PRISM).id, qty: 1 }], 3);
-  assert.match((await state(gil, version)).give, /Add a password/);
+  const seen = await state(gil, version);
+  assert.match(seen.give, /need a password and/);
+  assert.deepEqual([seen.other.may, (await state(ann, version)).other.may], [true, false]);
   await ready(ann, trade, version); await ready(gil, trade, version);
   assert.equal((await over(gil, trade)).done, true);
   assert.equal(count(gil, PRISM), had + 1);
@@ -338,6 +343,38 @@ test('a guest can be given something, and gives after adding a password', async 
   earn(gil);
   assert.ok((await put(gil, next, [], 1)).version);
   await gil.request('economy.trade-leave', { trade: next });
+});
+
+test('two who cannot give are not brought to a table: the one who asks hears all that is missing, the other hears nothing', async () => {
+  const [ivy, jon] = [await s.client({ name: 'Ivy' }), await s.client({ name: 'Jon' })];
+  await ivy.enter('overglass'); await jon.enter('overglass');
+  together(ann, ivy, jon);
+  eco.reward(ivy.me.id, { coins: 42 }, 'For the test', 'test:ivy');
+  const no = await ivy.request('economy.trade', { user: jon.me.id });
+  assert.deepEqual([no.trade, no.open, no.name], [null, false, 'Jon']);
+  assert.equal(no.why, `To trade with others you need a password and ${EARN_FIRST} coins earned here. You have earned 42 so far; the ${PAY.welcome} you started with do not count.`);
+  await sleep(100);
+  assert.equal(jon.got('economy.trade-asked').length, 0);
+
+  await ivy.http('POST', '/api/claim', { password: PASS });                               // one of the two is done: only the other is named
+  assert.match((await ivy.request('economy.trade', { user: jon.me.id })).why, /you need 50 coins earned here/);
+  eco.reward(jon.me.id, { coins: EARN_FIRST }, 'For the test', 'test:jon');
+  assert.match(eco.mayGive(jon.me.id), /^Add a password/);
+
+  const asks = await ivy.request('economy.trade', { user: ann.me.id });                    // somebody who can give may be asked, and both know who can
+  assert.deepEqual(asks.may, { from: false, to: true });
+  assert.deepEqual((await ann.next('economy.trade-asked', d => d.trade === asks.trade)).may, { from: false, to: true });
+  await ivy.request('economy.trade-leave', { trade: asks.trade });
+  await ivy.close(); await jon.close();
+});
+
+test('whoever offers more than is left hears that the offer came down', async () => {
+  give(cat, PRISM, 2);
+  const offer = offers.put(cat.me.id, BOARD, { stack: stackOf(cat, PRISM).id, qty: count(cat, PRISM), price: 9 });
+  cat.clear();
+  k.inventory.remove(cat.me.id, PRISM, 1);
+  assert.match((await cat.next('notice')).text, /no longer for sale.*The offer was taken down/);
+  assert.equal(offers.get(offer.id), null);
 });
 
 test('somebody who earns enough at the table may give from then on', async () => {

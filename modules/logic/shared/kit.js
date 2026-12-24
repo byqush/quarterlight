@@ -79,6 +79,19 @@ export function placePlan(plan, at, rot) {
   return { cells, props, min, max };
 }
 
+/**
+ * Does a thing reach into the box of a placed plan (its first and last cell)? What counts is its whole size, turned and scaled, not its foot: the crown of
+ * a tree that is rooted beside the box, and the trunk of one rooted below it, would stand in a room. size: that of the prop, wall: it hangs on a wall.
+ */
+export function reachesInto(p, size, { min, max }, wall = false) {
+  const k = p.scale || 1, hw = size[0] * k / 2, hd = size[2] * k / 2, s = Math.sin(p.yaw ?? 0), c = Math.cos(p.yaw ?? 0), touch = 0.05;
+  if (p.y + size[1] * k <= min[1] + touch || p.y >= max[1] + 1 - touch) return false;
+  const px = p.x + (wall ? s * hd : 0), pz = p.z + (wall ? c * hd : 0);
+  const bx = (min[0] + max[0] + 1) / 2, bz = (min[2] + max[2] + 1) / 2, hx = (max[0] + 1 - min[0]) / 2 - touch, hz = (max[2] + 1 - min[2]) / 2 - touch, dx = px - bx, dz = pz - bz;
+  if (Math.abs(dx) >= hx + Math.abs(c) * hw + Math.abs(s) * hd || Math.abs(dz) >= hz + Math.abs(s) * hw + Math.abs(c) * hd) return false;      // apart along the axes of the box
+  return Math.abs(dx * c - dz * s) < hw + Math.abs(c) * hx + Math.abs(s) * hz && Math.abs(dx * s + dz * c) < hd + Math.abs(s) * hx + Math.abs(c) * hz;   // and along those of the thing
+}
+
 /** Writes the wires of a plan into the data of its props, once they have ids. */
 export function wireUp(plan, props) {
   for (const w of plan.wires) {

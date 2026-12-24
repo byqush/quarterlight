@@ -12,9 +12,9 @@ const FLAGS = [
 ];
 const UNCAPPED = ['--disable-frame-rate-limit', '--disable-gpu-vsync'];
 
-/** One of the places for a browser that is drawing right now. Returns the function that gives it back. */
-export const takeTurn = () => lockOneOf('browser', MAX_BROWSERS, {
-  onWait: () => console.error(`${MAX_BROWSERS} browsers are already running on this machine, waiting for a free place ...`),
+/** One of the places for a browser that is drawing right now. Returns the function that gives it back. onWait: called once when all are taken. */
+export const takeTurn = onWait => lockOneOf('browser', MAX_BROWSERS, {
+  onWait: onWait ?? (() => console.error(`${MAX_BROWSERS} browsers are already running on this machine, waiting for a free place ...`)),
 });
 
 /** Starts Edge, or Chrome when there is no Edge, without waiting for a place: whoever calls this takes a turn while it draws. */

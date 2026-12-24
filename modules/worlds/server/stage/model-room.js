@@ -24,7 +24,7 @@ function room(w, b) {
   w.box(A, F - 1, A, B, F - 1, B, b('parquet'));
   for (let x = A + 1; x < B; x++) for (let z = A + 1; z < B; z++) {
     const d = Math.max(Math.abs(x + 0.5 - CX), Math.abs(z + 0.5 - CZ));
-    if (d < 7) w.set(x, F - 1, z, b(d > 6 ? 'velvet-gold' : d > 5 ? 'velvet-ink' : 'velvet-plum'));
+    if (d < 7) w.set(x, F - 1, z, b(d > 6 ? 'cloth-soot' : d > 5 ? 'cloth-ember' : 'cloth-navy'));
     else if (d > 13) w.set(x, F - 1, z, b('plank-ebony'));
   }
   // walls: panelling, then tall windows between slender piers, then a band that carries the glass roof
@@ -73,7 +73,7 @@ function furniture(w) {
 
 export default {
   ...stageTemplate('worlds:model-room'),
-  version: 1,
+  version: 2,
   size: [2, 1, 2],
   // Outside is no sky but another room at night, lit by one lamp very high above.
   env: {
@@ -89,6 +89,6 @@ export default {
     door(w, b);
     w.prop('worlds:model-table', CX, F, CZ);
     furniture(w);
-    w.spawn(CX - 0.5, F, CZ + 5.4, 0);
+    w.spawn(CX - 2.6, F, CZ + 5.4, -0.42);                                          // beside the model, so that one's own head does not hide it
   },
 };

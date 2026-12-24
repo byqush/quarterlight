@@ -92,7 +92,7 @@ export function createDuo(app, parts, { defs, started }) {
   }, ORDER.UI);
 
   for (const [i, def] of [...defs.values()].filter(d => d.two).entries()) {
-    app.ui.playerMenu({ id: `avatars.${def.id.slice(8)}`, label: def.title, icon: def.icon, order: 20 + i, when: p => p.id !== meId() && p.distance <= ASK.reach && app.store.get('mode') === 'play', run: p => ask(def.id, p) });
+    app.ui.playerMenu({ id: `avatars.${def.id.slice(8)}`, label: def.title, icon: def.icon, group: 'greet', order: 20 + i, when: p => p.id !== meId() && p.distance <= ASK.reach && app.store.get('mode') === 'play', run: p => ask(def.id, p) });
   }
 
   // ── both together ───────────────────────────────────────────────────────

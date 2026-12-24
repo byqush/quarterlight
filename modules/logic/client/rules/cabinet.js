@@ -43,7 +43,7 @@ function buildCabinet(kit, data, prop) {
     quad(kit, face.mat, [[-0.36, 1.16, -0.03], [0.36, 1.16, -0.03], [0.36, 1.72, 0.0], [-0.36, 1.72, 0.0]], [0, 0, 1, 0.74])));
   const body = kit.group(kit.join(kit.group(...parts)), faces, cap);
   body.userData = { face, button, cap, wait: 0, color, off: null, lit: '' };
-  face.show('first', (pen, w, h) => draw(pen, w, h, { title: data.title ?? 'MY GAME', color, lines: [[prop ? '' : 'PRESS E', 62]] }));
+  face.show('first', (pen, w, h) => draw(pen, w, h, { title: data.title ?? 'MY GAME', color, lines: [[prop ? '' : 'PLAY ME', 62]] }));
   return body;
 }
 
@@ -68,6 +68,7 @@ function draw(pen, w, h, { title, color, lines }) {
 /** What the screen of a cabinet says at this moment. */
 function words(game, state, t, id) {
   const left = ms => Math.max(0, Math.ceil(ms / 1000)), { best, unit } = state;
+  if (game?.waits) return [[(game.players[0]?.name ?? '').toUpperCase(), 72, BULB], [game.players.length === 1 ? 'IS WAITING' : 'AND OTHERS WAIT', 54], [Math.floor(t / 700) % 3 ? `${game.waits} MORE TO PLAY` : ' ', 50]];
   if (game?.phase === 'lobby') return [['STARTS IN', 50], [String(left(game.t0 - t)), 150, BULB], [game.players.length === 1 ? '1 PLAYER' : `${game.players.length} PLAYERS`, 50]];
   if (game?.phase === 'over') {
     const names = game.players.filter(p => game.wins?.ids.includes(p.id)).map(p => p.name.toUpperCase());
@@ -87,9 +88,10 @@ function words(game, state, t, id) {
 export function cabinet(app, tools, now) {
   function label(id) {
     const p = app.props.get(id), game = now.games.get(id), title = p?.data.title ?? 'the game', { mine } = now, me = mine.id === id ? mine.me : null;
+    if (game?.waits) return !me ? `Join ${game.players[0]?.name ?? 'the others'} at ${title}` : game.players.length === 1 ? 'Play alone' : 'Start without more';
     if (game?.phase === 'lobby') return me ? 'I am ready' : `Join ${title}, ${Math.max(0, Math.ceil((game.t0 - app.net.now()) / 1000))} s left`;
     if (p?.data.kind === 'run') return me ? 'Start again' : `Play ${title}`;
-    if (game?.phase === 'on' && game.kind === 'together' && !me) return `Join ${title}`;
+    if (game?.phase === 'on' && game.kind === 'together' && !me && !game.players.some(q => q.state === 'home')) return `Join ${title}`;
     if (game?.phase === 'on' || game?.phase === 'over') return 'Play in the next round';
     return `Play ${title}`;
   }
@@ -97,7 +99,7 @@ export function cabinet(app, tools, now) {
   function idle(id) {
     const game = now.games.get(id), me = now.mine.id === id ? now.mine.me : null;
     if (!game || game.kind === 'run') return false;
-    return game.phase === 'lobby' ? !!me?.set : (!!me && me.state !== 'out' && game.phase === 'on') || !!game.waiting?.includes(now.myId);
+    return game.phase === 'lobby' ? !!me && (!!me.set || (game.waits > 0 && !game.alone)) : (!!me && me.state !== 'out' && game.phase === 'on') || !!game.waiting?.includes(now.myId);
   }
   tools.gadgets.model('logic:game', {
     build: buildCabinet,
@@ -157,10 +159,10 @@ function drawList(face, { title, unit, rows, cabinet: game }, me) {
     if (!rows?.length) { line(pen, 'Nobody yet.', w / 2, h * 0.5, 104, w - 100, PAPER, { font: name, weight: 700 }); line(pen, 'The first name could be yours.', w / 2, h * 0.61, 66, w - 70, '#c6bdb6', { font: name, weight: 600 }); return; }
     rows.forEach((r, i) => {
       const y = top + i * row + row / 2 - 8, tint = i === 0 ? BULB : PAPER;
-      if (r.id === me) { pen.fillStyle = '#35284f'; pen.fillRect(24, y - row / 2 + 7, w - 48, row - 14); pen.fillStyle = TEAL; pen.fillRect(24, y - row / 2 + 7, 8, row - 14); }
+      if (r.ids ? r.ids.includes(me) : r.id === me) { pen.fillStyle = '#35284f'; pen.fillRect(24, y - row / 2 + 7, w - 48, row - 14); pen.fillStyle = TEAL; pen.fillRect(24, y - row / 2 + 7, 8, row - 14); }
       line(pen, String(i + 1), 74, y, 80, 60, i === 0 ? BULB : ASH);
-      line(pen, r.i, 128, y - 2, 98, 150, tint, { align: 'left' });
-      line(pen, r.name, 284, y, 46, 186, '#c6bdb6', { font: name, weight: 600, align: 'left' });
+      if (r.ids?.length > 1) line(pen, r.name, 128, y, 56, 342, tint, { font: name, weight: 600, align: 'left' });          // one line for all who arrived together
+      else { line(pen, r.i, 128, y - 2, 98, 150, tint, { align: 'left' }); line(pen, r.name, 284, y, 46, 186, '#c6bdb6', { font: name, weight: 600, align: 'left' }); }
       line(pen, unit === 'time' ? clock(r.s) : String(r.s), w - 48, y - 2, 92, 230, tint, { align: 'right' });
     });
   });

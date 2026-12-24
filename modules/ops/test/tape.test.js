@@ -91,6 +91,15 @@ test('it records by itself, runs back exactly, and running to "before" undoes it
   assert.deepEqual(picture(await k.rooms.open(world.id)), empty, 'back to the very beginning');
 });
 
+test('the frame around what is different holds every changed column', async () => {
+  const { whereDifferent } = await import('../client/rewind.js'), nx = 10, nz = 5, now = new Uint16Array(nx * nz * 2).fill(3), then = now.slice();
+  assert.equal(whereDifferent(then, now, nx, nz), null);
+  then[(1 * nx + 2) * 2] = 7;                    // another block at 2, 1
+  then[(3 * nx + 4) * 2 + 1] = 9;                // another height at 4, 3
+  const f = whereDifferent(then, now, nx, nz);
+  assert.deepEqual([f.x * nx, f.z * nz, f.w * nx, f.d * nz].map(n => Math.round(n * 1000) / 1000), [2, 1, 3, 3]);
+});
+
 test('nobody builds while the tape runs, and nobody ends up inside a wall', async () => {
   const world = await make('Busy Corner');
   await ann.enter(world.id);

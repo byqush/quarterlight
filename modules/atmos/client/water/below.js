@@ -105,6 +105,7 @@ void main() {
     }
     color += (day * 0.7 + 0.02 * uSky) * mix(uCloud, vec3(0.3, 0.7, 0.66), 0.3) * sum * hop * 0.42;
   }
+  else if (uMode != 1) color += (day * 0.7 + 0.02 * uSky) * mix(uCloud, vec3(0.3, 0.7, 0.66), 0.3) * (1.0 - exp(-min(way, 15.0) * 0.1)) * exp(-(uSurface - uEye.y) * 0.09) * 0.55;      // without shafts their light all the same
   float skin = 1.0 - smoothstep(0.0, 3.0, -line);
   color += day * skin * 0.35;                                                                                // the bright rim of the waterline
   gl_FragColor = vec4(color, 1.0);

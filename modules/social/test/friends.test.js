@@ -289,7 +289,7 @@ test('private rounds, strangers and people who are away cannot be joined', async
 });
 
 test('a call brings the friend over, even when places are not shown', async () => {
-  const [a, b] = [await person(), await person()], there = await world('Glass Attic'), closed = await world('Locked Attic', 'private', b.me.id);
+  const [a, b] = [await person(), await person()], there = await world('Glass Attic'), hidden = await world('Locked Attic', 'private');
   await friends(a, b);
   await b.request('social.share', { on: false });
   await b.enter(there.id);
@@ -300,12 +300,36 @@ test('a call brings the friend over, even when places are not shown', async () =
   await refused(b.request('social.call', { id: a.me.id }), /just called/);
   await a.request('social.join', { id: b.me.id });
   assert.equal(k.rooms.ofUser(a.me.id), k.rooms.ofUser(b.me.id));
-  await b.enter(closed.id);
-  await refused(b.request('social.call', { id: a.me.id }), /closed to/);
+  await k.rooms.send(b.me.id, hidden.id);
+  await refused(b.request('social.call', { id: a.me.id }), /Only the builders/);
   await refused(a.request('social.join', { id: b.me.id }), /does not show/, 'a call counts once');
   circles[`${a.me.id} invite`] = 'nobody';
   await refused(b.request('social.call', { id: a.me.id }), /cannot be reached/);
   circles = {};
+});
+
+test('a call opens one\'s own private world, for one visit, and the module worlds rings when it is there', async () => {
+  const [a, b] = [await person(), await person()], den = await world('The Den', 'private', b.me.id);
+  await friends(a, b);
+  await b.enter(den.id);
+  await refused(a.request('social.join', { id: b.me.id }), /private world/);
+  await b.request('social.call', { id: a.me.id });
+  assert.equal((await a.next('social.called')).world.name, 'The Den');
+  await a.request('social.join', { id: b.me.id });
+  assert.equal(k.rooms.ofUser(a.me.id), k.rooms.ofUser(b.me.id));
+  await refused(b.request('social.call', { id: a.me.id }), /here already/);
+  await a.enter('overglass');
+  await refused(a.request('social.join', { id: b.me.id }), /private world/, 'a call counts once');
+
+  const rung = [];
+  k._provide('test', 'worlds', { bring: () => null, call: (...who) => { rung.push(who); if (rung.length > 1) k.fail('You have just asked them.'); } });
+  try {
+    a.clear();
+    await b.request('social.call', { id: a.me.id });
+    assert.deepEqual(rung, [[den.id, b.me.id, a.me.id]]);
+    await refused(b.request('social.call', { id: a.me.id }), /just asked them/);
+    assert.equal(a.got('social.called').length, 0, 'one card, not two');
+  } finally { k._release('test'); }
 });
 
 test('a new name reaches the friends', async () => {

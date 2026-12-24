@@ -14,6 +14,7 @@ export class Run extends Game {
   /** E at the cabinet, or "again" in the middle of a run. */
   join(player) {
     const again = this.players.has(player.id), P = this.players.get(player.id) ?? this.enter(player, 'ready'), { now } = this;
+    if (!again) { if (!this.ring.size) this.ring.asked.clear(); this.ring.look(player); }
     this.clear(P);
     P.lives = this.data.lives;
     if (this.lines) {
@@ -95,6 +96,7 @@ export class Run extends Game {
   }
 
   turn(now) {
+    this.ring.step(now);
     const limit = this.data.seconds > 0 ? this.data.seconds * 1000 : LONGEST;
     for (const P of [...this.players.values()]) {
       const player = this.live(P);
@@ -111,7 +113,7 @@ export class Run extends Game {
     if (port === 'start') { if (player && !this.players.has(player.id)) this.join(player); return; }
     if (port === 'stop') { for (const P of [...this.players.values()]) { const p = this.live(P); if (p && P.state === 'run') this.lose(p, P, 'stop'); } return; }
     if (!player) return;
-    if (port === 'point') this.point(player, 1); else if (port === 'win') this.finish(player, this.now);
+    if (port === 'point') this.point(player, 1); else if (port === 'win' || port === 'home') this.finish(player, this.now);
   }
   point(player, n, from = null) {
     const P = this.players.get(player.id);

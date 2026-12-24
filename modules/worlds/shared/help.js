@@ -21,18 +21,19 @@ export const HELP = [
     id: 'worlds:keep', title: 'Looking after your world', group: GROUP,
     body: 'Inside a world of your own, [[panel.worlds-keep]] opens its settings.\n\n'
       + '- Private: you, your builders, and whoever you invite.\n- Unlisted: whoever has the address. It is shown nowhere.\n- Public: everybody. It stands in the atlas.\n\n'
-      + 'Under People you choose who builds with you. Under Sky you change the light and see it at once. Under Rules you decide who may fly and what a body weighs.\n\n'
+      + 'Under People you choose who builds with you. Under Sky you change the light and see it at once. Under Rules you decide who may fly and what a body weighs. What you typed and did not save waits there until you come back.\n\n'
       + 'Save a state before you try something big. Going back saves what is there now as well, so nothing can go wrong for good.',
   },
   {
     id: 'worlds:invite', title: 'Bringing people in', group: GROUP,
     body: 'There are two ways, and both open a private world too.\n\n'
       + '- Call somebody who is online. They get a card with the name of your world and choose Come or Not now.\n- Make a code and send it any way you like. A code to visit lets several people in, a code to build works for one person.\n\n'
-      + 'Both are in the settings of your world, under Invitations. Somebody gave you a code? Choose Enter an invitation in the menu.',
+      + 'Both are in the settings of your world, under Invitations. Somebody gave you a code? Choose Enter an invitation in the menu.\n\n'
+      + 'Somebody stands in your world and should build with you? Look at them, open their menu and choose Let Bob build here, or whatever their name is. In a world of somebody else the same menu asks the owner whether you may.',
   },
   {
     id: 'worlds:atlas', title: 'The atlas', group: GROUP,
-    body: '[[panel.worlds-atlas]] opens the night sky of worlds. Every light is a world somebody made, and its place never changes. Lines join the worlds of one wright. A light that breathes has people in it.\n\n'
+    body: '[[panel.worlds-atlas]] opens the night sky of worlds. Every light is a world somebody made, and its place never changes. Lines join the worlds of one builder. A light that breathes has people in it.\n\n'
       + '- Choose a light to open its page: who made it, who is there, the way in.\n- [[worlds.view]] turns the sky into a list, with search and words to find worlds by.\n- A heart on the page keeps a world under Liked. Have a look inside first.\n\n'
       + `Every world has a guest book on its page. If you have been there, you can leave up to ${MOST.entries} lines and cross them out again.`,
   },

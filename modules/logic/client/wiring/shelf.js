@@ -8,18 +8,15 @@ const HINTS = {
   Triggers: 'They notice people', Answers: 'Light, sound and words', Movers: 'Doors, lifts and moving ground', Circuits: 'Little boxes that think', Games: 'Rules, points and finish lines',
 };
 const PICTURE = [440, 260];
-const UNDO_MS = 15 * 60000;                 // as long as the server remembers it
 
 export function createShelf(app, tools, { carried }) {
   const { ui, reg } = app, { h, icon } = ui;
   const models = new Map();                 // kit id -> canvas with its drawing
   const pictures = new Map();               // prop type -> address of its picture
-  let tab = 'all', query = '', last = null;
+  let tab = 'all', query = '';
 
-  app.bus.on('logic:kit', ({ kit }) => { last = { title: tools.kits.all().find(q => q.id === kit)?.title ?? 'the game', at: Date.now() }; });
-  app.bus.on('world:leave', () => { last = null; });
-
-  const take = (run, game = false) => () => { panel.close(); carried(run, game); };
+  /** What was chosen is in the hands now, so everything makes way for the world, the menu one may have come from included. */
+  const take = (run, game = false) => () => { ui.closeAll(); carried(run, game); };
 
   // ── pictures arrive one after another, so that the shelf itself opens at once ──
   function artist() {
@@ -75,11 +72,11 @@ export function createShelf(app, tools, { carried }) {
       if (!names.includes(tab)) tab = 'all';
       const box = h('input', { type: 'search', placeholder: 'Search: door, light, race …', 'aria-label': 'Search machines and games', value: query, 'data-autofocus': true, autocomplete: 'off', spellcheck: 'false', oninput: () => { query = box.value.trim(); if (query) choose('all'); fill(); } });
       const tabs = h('div.tabs', { role: 'tablist' }, names.map(name => h('button', { role: 'tab', data: { tab: name }, onclick: () => { choose(name); query = box.value = ''; fill(); } }, titles[name] ?? name)));
-      const list = h('div.logic-shelf'), undo = h('button.ghost.small.logic-undo', { onclick: async () => {
+      const list = h('div.logic-shelf'), undo = h('button.ghost.small.logic-undo', { hidden: true, onclick: async () => {
         undo.disabled = true;
-        try { await tools.kits.undo(); last = null; undo.hidden = true; } catch (err) { ui.toast(err.message, { kind: 'warn' }); if (/nothing to take back/i.test(err.message)) undo.hidden = true; } finally { undo.disabled = false; }
-      } }, icon('undo-2', 16), last ? `Take back ${last.title}` : '');
-      undo.hidden = !last || Date.now() - last.at > UNDO_MS;
+        try { await tools.kits.undo(); undo.hidden = true; } catch (err) { ui.toast(err.message, { kind: 'warn' }); if (/nothing to take back/i.test(err.message)) undo.hidden = true; } finally { undo.disabled = false; }
+      } }, icon('undo-2', 16));
+      tools.kits.last().then(name => { if (!name) return; undo.append(`Take back ${name}`); undo.hidden = false; });
       el.classList.add('logic-shelf-body');
       el.append(h('div.logic-shelf-top', null, h('label.search', null, icon('search'), box), undo), tabs, list);
 

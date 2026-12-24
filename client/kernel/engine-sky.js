@@ -154,7 +154,9 @@ void main() {
 
   // the air at the horizon is the same air that fades the far ground, so the end of a world melts into it
   vec3 air = mix(uFogColor, uFogSun, pow(max(dot(dir, uSunDir), 0.0), 3.5));
-  col = mix(air, col, smoothstep(-0.05 - uHaze * 0.2, 0.085 + uHaze * 1.3, y) * (1.0 - uHaze * 0.35));
+  // At dusk the sky away from the sun is far brighter than that air: there it needs more room to sink into it, or the horizon is a cut.
+  float room = uTwilight * (1.0 - smoothstep(0.75, 1.0, toSun));
+  col = mix(air, col, smoothstep(-0.05 - uHaze * 0.2 - room * 0.2, 0.085 + uHaze * 1.3 + room * 0.13, y) * (1.0 - uHaze * 0.35));
   gl_FragColor = vec4(max(col, 0.0), 1.0);
 }`;
 

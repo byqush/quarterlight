@@ -1,23 +1,24 @@
 // What came in, said once and briefly. The coin box of the kernel shows the number; this says what it was for.
 import { TELL } from '../shared/rules.js';
+import { nameOf } from './bag-money.js';
 import { fmt } from './cards.js';
 
 /** '3 × Rocket' */
 const lot = (cards, item, qty) => `${qty > 1 ? `${fmt(qty)} × ` : ''}${cards.title(item)}`;
 
 export function createPay(app, cards) {
-  let warned = '';                               // the limit of the day is mentioned once per reason
+  const warned = new Set();                      // each limit is mentioned once a day
 
-  app.net.on(TELL.paid, ({ coins, items, capped, reason }) => {
+  app.net.on(TELL.paid, ({ coins, items, full, reason }) => {
     if (coins) app.ui.toast(`+${fmt(coins)}  ${reason}`, { kind: 'coin' });
     for (const { item, qty, meta } of items) {
       const no = meta?.no ? `, No. ${meta.no} of ${meta.of}` : '';
       app.ui.toast(`${lot(cards, item, qty)}${no}${coins ? '' : `. ${reason}`}`, { kind: 'good', icon: 'package-open' });
     }
-    if (capped && !coins && warned !== reason) {
-      warned = reason;
-      app.ui.toast('That was all the pay for today. Playing goes on, coins start again at midnight.', { icon: 'moon' });
-    }
+    const limit = full && `${full} ${new Date(app.net.now()).toDateString()}`;
+    if (!limit || warned.has(limit)) return;
+    warned.add(limit);
+    app.ui.toast(full === 'all' ? 'That was all the pay for today. Playing goes on, coins start again at midnight.' : `${nameOf(full)}: that was all the pay for today. Other things still pay, and this does again after midnight.`, { icon: 'moon' });
   });
 
   app.net.on(TELL.sold, ({ sales, away }) => {

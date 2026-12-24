@@ -28,6 +28,8 @@ export const PAY = { welcome: 60, daily: 25, visitor: 2, built: 30, ignite: 20, 
 export const DAY_CAP = { all: 1000, each: 300, visit: 60, like: 45, friend: 50 };
 /** Coins earned here (the welcome does not count) before somebody can hand coins or things to others. Keeps throwaway names from feeding one purse. */
 export const EARN_FIRST = 50;
+/** What to do about it, for everybody who reads that some are missing. */
+export const EARN_HOW = `Your first block pays ${PAY.built}, a lit marquee ${PAY.ignite}, a new friend ${PAY.friend}.`;
 
 // ── between players ───────────────────────────────────────────────────────
 export const BOARD = 'board';                 // the place of offers on the swap board; the place of a counter is 'prop:<id>'

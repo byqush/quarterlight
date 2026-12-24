@@ -1,6 +1,6 @@
 // The earth tool: raise, lower, smooth and flatten the ground for as long as the button is held. The world engine does the shaping when it
 // offers the service "terrain"; until then shared/sculpt.js does.
-import { LIMIT, TONE } from '../../shared/ids.js';
+import { FAR, LIMIT, TONE } from '../../shared/ids.js';
 import { cellNum } from '../../../../shared/cells.js';
 import { clipBox } from '../../shared/volume.js';
 import { OPS, sculpt } from '../../shared/sculpt.js';
@@ -46,7 +46,8 @@ export function createEarth(app, core, { redraw, sounds }) {
 
   function press(button) {
     const what = button === 'main' ? OPS[mode] : OPS[mode] === 'lower' ? 'raise' : 'lower', { world } = app.voxels, memory = createMemory(world), at = spot(memory);
-    if (!at) { app.audio.play('build:none'); return; }
+    if (!at) { core.say(FAR.place); return; }
+    if (core.refuse()) return;
     const now = performance.now();
     stroke = { button, what, world, memory, at, last: at, level: ground(at[0], at[2], at[1]), fields: [], entry: core.editor.entry(LABEL[what]), from: now, pushed: now, saidAt: 0 };
     push(at, what === 'raise' || what === 'lower' ? 1 : 0.5);

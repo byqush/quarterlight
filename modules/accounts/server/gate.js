@@ -39,6 +39,7 @@ export function createGate(a, allows) {
     ['social.call', { what: 'invite', to: d => d.id }],
     ['worlds.call', { what: 'invite', to: d => d.userId }],
     ['economy.trade', { what: 'trade', to: d => d.user }],
+    ['hunt.give', { what: 'trade', to: d => d.to }],
   ]);
 
   k.net.use((ctx, type, data) => {

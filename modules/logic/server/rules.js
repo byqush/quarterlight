@@ -5,23 +5,27 @@
  * Room state 'logic.game.<cabinet id>', there while somebody plays or looks on. Times are server ms, durations ms:
  *   { phase: 'idle' | 'lobby' | 'on' | 'over', t0, endsAt, title, kind, color, goal, seconds, of: number of checkpoints,
  *     players: [{ id, name, state, next: [gate ids], step, team?, points?, t0?, ms?, lives?, set? }], watch: [user ids], waiting?: [user ids],
- *     teams: { a, b } or null, total?: points of all together, wins?: { ids, team, tie, why } }
- *   In a run every player has an own clock (t0). In a lobby t0 is the moment of GO.
+ *     teams: { a, b } or null, total?: points of all together, wins?: { ids, team, tie, why },
+ *     waits?: how many are missing before it can begin, alone?: whether those who wait may begin without them, asked?: names of people who have not answered yet }
+ *   In a run every player has an own clock (t0). In a lobby t0 is the moment of GO, 0 while people are missing.
  *
- * Messages from a browser: logic.join { id } at the cabinet, or in the middle of a game: ready, again. logic.quit {}.
+ * Messages from a browser: logic.join { id } at the cabinet, or in the middle of a game: ready, again. logic.quit {}. logic.decline { id }: asked to come, not now.
+ * Message to those who are asked to come: logic.ring, see rules/ring.js.
  * Message to those who play or look on: logic.moment { kind, game, ... }, for sight and sound; what must be right is in the state:
  *   go      { at, best? }                             your clock runs since `at`; best: your best result so far
  *   split   { gate, step, of, ms, gap? }              a checkpoint counts; gap to your best run, below 0 is faster
- *   missed  { why, left, points? }                    why: 'order' wrong checkpoint, 'gates' some are missing, 'points' too few, 'team' teams are fixed now
+ *   missed  { why, left, points? }                    why: 'order' wrong checkpoint, 'gates' some are missing, 'points' too few, 'team' teams are fixed now,
+ *                                                     'people' it cannot begin without them, 'start' it has not begun yet
  *   point   { n, total, team?, all?, from? }          points for you; from: the spark or hold point
  *   team    { team }                                  you are in this team
  *   fall    { lives? }                                back to the last checkpoint
  *   out     {}                                        no lives left, you look on
  *   home    { name, left }                            together: somebody has reached the finish
+ *   declined { name }                                 somebody who was asked cannot come now
  *   wait    {}                                        a round is on, you play in the next one
  *   left    { why }                                   you are out of the game: quit, far, fly, other, closed, changed, stop
  *   result  { title, mode, won, why, ms, unit, points, rows, value?, best?, before?, rank?, of?, names?, winner?, table?, teams?, tie?, alone?, place?, watching? }
- *           rows: the first places of the best list [{ id, name, i: initials, s: score }]
+ *           rows: the first places of the best list [{ id, name, i: initials, s: score, ids? }], ids: all who stand on this line together
  */
 import { FLAGS } from '../../../shared/constants.js';
 import { createBest } from './rules/best.js';
@@ -68,8 +72,16 @@ export function rules(k, { engine, who }) {
     const game = room.data.logicHall?.games.get(id);
     if (!game) k.fail('That game is no longer there.');
     const c = game.g.prop;
-    if (!game.players.has(player.id) && Math.hypot(player.x - c.x, player.y - c.y, player.z - c.z) > JOIN_RANGE) k.fail('Go to the cabinet to play.');
+    if (!game.players.has(player.id) && Math.hypot(player.x - c.x, player.y - c.y, player.z - c.z) > JOIN_RANGE) {
+      if (!game.ring.invited(player.id)) k.fail('Go to the cabinet to play.');
+      room.data.logicHall.put(player, game.atCabinet(), 'asked');
+    }
     return game.join(player);
+  });
+  k.net.on('logic.decline', { schema: { id: 'id' }, rate: [12, 10], room: true }, ({ room, player }, { id }) => {
+    const game = room.data.logicHall?.games.get(id);
+    if (game?.declined) game.declined(player); else game?.ring.no(player.id);
+    return {};
   });
   k.net.on('logic.quit', { schema: {}, rate: [12, 10], room: true }, ({ room, player }) => {
     const hall = room.data.logicHall;

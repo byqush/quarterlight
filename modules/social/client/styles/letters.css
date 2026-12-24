@@ -76,15 +76,15 @@ button.social-envelope[data-state=read]:focus-visible { outline-offset: -4px; ou
 .social-gifts-note > .icon { color: var(--teal); }
 
 /* the first time: the flap goes up, the sheet slides out, and the rest falls on the desk */
-.is-new > .social-paper { animation: social-sheet-out 620ms 180ms var(--ease) backwards; }
+.social-reading.is-new > .social-paper { animation: social-sheet-out 620ms 180ms var(--ease) backwards; }
 @keyframes social-sheet-out { from { transform: translateY(6rem) scale(0.9); clip-path: inset(0 0 100% 0); } 55% { clip-path: inset(0 0 0 0); } to { transform: none; clip-path: inset(-2rem); } }
 .social-opening { position: absolute; left: 50%; top: 8rem; z-index: 1; width: min(43.5rem, 100%); height: 15rem; margin-left: calc(min(43.5rem, 100%) / -2); perspective: 40rem; pointer-events: none; background: var(--sheet-low); box-shadow: 0 0.6rem 1.6rem rgba(0, 0, 0, 0.55); animation: social-envelope-off 380ms 330ms var(--ease) forwards; }
 .social-opening-flap { position: absolute; inset: 0 0 45% 0; background: color-mix(in srgb, var(--sheet) 78%, var(--bulb-deep)); clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; animation: social-flap 300ms var(--ease) forwards; }
 @keyframes social-flap { to { transform: rotateX(178deg); } }
 @keyframes social-envelope-off { to { transform: translateY(9rem) scale(0.92); opacity: 0; } }
-.is-new .social-gift { animation: social-gift-in 420ms calc(620ms + var(--i) * 170ms) cubic-bezier(0.3, 0.1, 0.4, 1) backwards; }
+.social-reading.is-new .social-gift { animation: social-gift-in 420ms calc(620ms + var(--i) * 170ms) cubic-bezier(0.3, 0.1, 0.4, 1) backwards; }
 @keyframes social-gift-in { from { opacity: 0; transform: translateY(-9rem) rotate(-14deg); } 58% { opacity: 1; transform: translateY(0) rotate(3deg); } 76% { transform: translateY(-0.6rem) rotate(-1deg); } to { transform: none; } }
-.is-new .social-gifts-note { animation: social-note-in 300ms 1300ms backwards; }
+.social-reading.is-new .social-gifts-note { animation: social-note-in 300ms 1300ms backwards; }
 @keyframes social-note-in { from { opacity: 0; } }
 
 /* ── writing ─────────────────────────────────────────────────────────────────────────────────────────────── */

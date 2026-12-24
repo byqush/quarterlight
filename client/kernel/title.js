@@ -1,16 +1,28 @@
 // The first minute: a dark arcade, one lit cabinet, PRESS START, a name, and the fall through the glass into the world.
 import { LIMITS } from '../../shared/constants.js';
+import { eyeButton } from './ui-dom.js';
+import { readLast, watchLast } from './ui-last.js';
 import { createStage } from './ui-title-stage.js';
 import { WARP_FRAG } from './ui-title-glsl.js';
 
+const HOME = 'overglass';
 const FALL = 1.05;                // seconds from the form to the inside of the glass
 const TUNNEL = 2.2;               // shortest time in the shaft, so that it is a journey and not a flicker
 const FIRST = ['Copper', 'Velvet', 'Paper', 'Midnight', 'Lucky', 'Amber', 'Static', 'Tin', 'Quiet', 'Rainy', 'Loose', 'Second', 'Late', 'Brass', 'Tilted', 'Sunday'];
 const LAST = ['Fox', 'Moth', 'Lantern', 'Comet', 'Otter', 'Kite', 'Button', 'Relay', 'Sparrow', 'Marble', 'Umbrella', 'Biscuit', 'Heron', 'Pocket', 'Whistle', 'Magpie'];
 const pick = list => list[Math.floor(Math.random() * list.length)];
+const tidy = name => String(name).normalize('NFC').replace(/\s+/g, ' ').trim();
 
 export function createTitle(app) {
-  const { ui } = app, { h, icon } = ui;
+  const { ui } = app, { h, icon } = ui, last = id => readLast(window.localStorage, id);
+  let toCity = false;               // the second choice under CONTINUE
+  watchLast(app);
+
+  /** Where the way through the glass ends for this player, for app.js: { world, name, at, ... }, or null when nobody knows better than the address of the page. */
+  function goal() {
+    if (toCity) return { world: HOME };
+    return app.params.world ? null : last(app.store.get('me')?.id);
+  }
 
   async function run(boot) {
     app.store.set('mode', 'title');
@@ -28,7 +40,7 @@ export function createTitle(app) {
   function mount(root, stage, known, done) {
     const crt = h('div.crt', { hidden: true }), prompt = h('button.title-start', { onclick: start, data: { autofocus: '' } }, 'PRESS START');
     const corner = h('button.ghost.title-settings', { onclick: () => ui._settings.open() }, icon('sliders-horizontal'), 'Settings');
-    let page = null, started = false;
+    let page = null, started = false, over = false, typed = '', held = null, asked = false;      // held: the name with a password somebody asked for, as the server tells it. asked: the way to "Sign in" led over that question
     root.classList.add('title');
     root.append(h('h1.sr-only', null, 'Quarterlight. What would you build?'), prompt, corner, crt);
 
@@ -37,11 +49,11 @@ export function createTitle(app) {
     window.addEventListener('resize', fit);
     window.addEventListener('keydown', onKey);
     app.engine.canvas.addEventListener('pointerdown', start);
-    root.addEventListener('escape', e => { e.preventDefault(); back(); });
+    root.addEventListener('escape', e => { if (over) return; e.preventDefault(); back(); });       // the last second of the fall belongs to the world already
     fit();
 
     function start() {
-      if (started) return;
+      if (started || over) return;
       started = true;
       ui._sound('coin:insert');
       prompt.hidden = true;
@@ -53,7 +65,7 @@ export function createTitle(app) {
     }
 
     function back() {
-      if (page === 'signin' || page === 'signup') { show(known ? 'continue' : 'guest'); return; }
+      if (page === 'signin' || page === 'signup' || page === 'taken') { show(page === 'taken' ? 'guest' : before()); return; }
       if (page === 'guest' && known) { show('continue'); return; }
       if (!started) return;
       started = false;
@@ -65,6 +77,8 @@ export function createTitle(app) {
       prompt.focus();
     }
 
+    /** Whoever signs in for a name that is not theirs after all goes back to the question, where the other name waits. */
+    const before = () => (page === 'signin' && asked ? 'taken' : known ? 'continue' : 'guest');
     const link = (label, to) => h('button.crt-link', { onclick: () => show(to) }, label);
 
     /** One form on the glass: fields, one big button, and a place beside each field for what went wrong with it. */
@@ -83,6 +97,7 @@ export function createTitle(app) {
         button.disabled = true;
         try { finish((await send(values)).me); } catch (err) {
           button.disabled = false;
+          if (err.status === 409 && err.data?.taken) { held = { ...err.data, name: values.name }; show('taken'); return; }
           const at = (/password/i.test(err.message) && rows.find(r => r.key === 'password')) || rows[0];     // the sentence goes to the field it talks about
           at.error.textContent = err.message;
           at.input.setAttribute('aria-invalid', 'true');
@@ -95,23 +110,50 @@ export function createTitle(app) {
     }
 
     const dice = input => h('button.ghost.square', { onclick: () => { input.value = `${pick(FIRST)} ${pick(LAST)}`; input.dispatchEvent(new Event('input')); input.focus(); }, 'aria-label': 'Pick a name for me', title: 'Pick a name for me' }, icon('dices', 26));
-    const eye = input => {
-      const b = h('button.ghost.square', { 'aria-label': 'Show the password', 'aria-pressed': false, onclick: () => { const on = input.type === 'password'; input.type = on ? 'text' : 'password'; b.setAttribute('aria-pressed', on); b.replaceChildren(icon(on ? 'eye-off' : 'eye', 26)); } }, icon('eye', 26));
-      return b;
-    };
+    const eye = input => eyeButton(input, 26);
     const nameField = { key: 'name', label: 'YOUR NAME', max: LIMITS.name, autocomplete: 'username' };
 
+    /** CONTINUE is a promise, so it says where it leads, and the city is the second choice. */
+    function goOn() {
+      const place = app.params.world ? null : last(known.id), away = app.params.world ? app.params.world !== HOME : place !== null && !place.city;
+      const where = app.params.world && away ? 'through the door of your link' : `in ${place?.name ?? 'Overglass'}`;
+      return h('div.crt-page', null, h('h2', null, 'CONTINUE?'), h('p.crt-name', null, known.name), h('p.crt-sub', null, 'NO COIN NEEDED. IT NEVER IS.'),
+        h('div.crt-actions', null, h('button.primary.big', { onclick: () => finish(known), data: { autofocus: '' }, 'aria-describedby': 'crt-where' }, 'CONTINUE'), h('p.crt-where', { id: 'crt-where' }, where)),
+        h('div.crt-links', null, away ? h('button.crt-link', { onclick: () => { toCity = true; finish(known); } }, 'To the city') : null, link('Somebody else is playing', 'guest')));
+    }
+
+    /** Somebody typed a name that has a password. Most often it is their own. */
+    function taken() {
+      const error = h('p.crt-error', { role: 'alert' }), other = held.free ? h('button.big', { onclick: async () => {
+        if (other.disabled) return;
+        other.disabled = true;
+        error.textContent = '';
+        try { finish((await app.http.post('/api/guest', { name: held.name, another: true })).me); } catch (err) {
+          other.disabled = false;
+          error.textContent = err.message;
+          ui._sound('ui:error');
+        }
+      } }, `PLAY AS ${held.free}`) : null;
+      return h('div.crt-page', null, h('h2', null, 'IS THAT YOU?'), h('p.crt-name', null, held.taken), h('p.crt-sub', null, 'This name has a password.'),
+        h('div.crt-actions', null, h('button.primary.big', { onclick: () => { typed = held.taken; show('signin'); }, data: { autofocus: '' } }, 'SIGN IN'), other), error,
+        h('div.crt-links', null, link('Choose another name', 'guest')));
+    }
+
     const pages = {
-      continue: () => h('div.crt-page', null, h('h2', null, 'CONTINUE?'), h('p.crt-name', null, known.name), h('p.crt-sub', null, 'NO COIN NEEDED. IT NEVER IS.'),
-        h('div.crt-actions', null, h('button.primary.big', { onclick: () => finish(known), data: { autofocus: '' } }, 'CONTINUE')), h('div.crt-links', null, link('Somebody else is playing', 'guest'))),
+      continue: goOn, taken,
       guest: () => form({
         title: 'WHO HAS NEXT?', fields: [{ ...nameField, autocomplete: 'nickname', extra: dice }], action: 'PLAY',
         sub: known?.guest ? `${known.name} is a guest without a password. Whoever starts a new name here leaves that one behind.` : 'A name is enough. You can add a password later.',
-        send: v => app.http.post('/api/guest', { name: v.name }), after: [link('Sign in', 'signin'), link('Create an account', 'signup'), known ? link(`Back to ${known.name}`, 'continue') : null],
+        async send({ name }) {
+          const answer = await app.http.post('/api/guest', { name }), mine = answer.me.name;
+          if (mine !== tidy(name)) ui.toast(`Somebody here is called ${tidy(name)} already, so you are ${mine}.`, { ms: 9000 });       // waits until the world is there
+          return answer;
+        },
+        after: [link('Sign in', 'signin'), link('Create an account', 'signup'), known ? link(`Back to ${known.name}`, 'continue') : null],
       }),
       signin: () => form({
         title: 'WELCOME BACK', fields: [nameField, { key: 'password', label: 'PASSWORD', type: 'password', max: 200, autocomplete: 'current-password', extra: eye }], action: 'SIGN IN',
-        send: v => app.http.post('/api/login', v), after: [link('Create an account', 'signup'), link('Back', known ? 'continue' : 'guest')],
+        send: v => app.http.post('/api/login', v), after: [link('Create an account', 'signup'), link('Back', before())],
       }),
       signup: () => form({
         title: 'A NAME OF YOUR OWN', sub: 'Your password stays on this machine, and nobody can send you a new one. Keep it somewhere safe.',
@@ -121,7 +163,9 @@ export function createTitle(app) {
     };
 
     function show(next) {
-      const typed = crt.querySelector('input[name=name]')?.value;
+      if (over) return;
+      typed = crt.querySelector('input[name=name]')?.value ?? typed;
+      asked = next === 'signin' && page === 'taken';
       page = next;
       crt.replaceChildren(pages[next]());
       const name = crt.querySelector('input[name=name]');
@@ -130,12 +174,12 @@ export function createTitle(app) {
     }
     function focusFirst() { ([...crt.querySelectorAll('input')].find(i => !i.value) ?? crt.querySelector('[data-autofocus], button.primary'))?.focus(); }
 
-    let over = false;
     function finish(me) {
       if (over) return;
       over = true;
       crt.hidden = corner.hidden = true;
-      root.append(h('p.title-hello', { role: 'status' }, `YOU'VE GOT NEXT, ${me.name}`));
+      const place = page === 'signin' && !app.params.world ? last(me.id) : null, back = place?.city ? null : place;
+      root.append(h('p.title-hello', { role: 'status' }, `YOU'VE GOT NEXT, ${me.name}`, back ? h('span', null, `BACK TO ${back.name}`) : null));
       done(me);
     }
 
@@ -200,5 +244,5 @@ export function createTitle(app) {
     app.log.info(`Hello, ${me.name}.`);
   }
 
-  return { _run: run };
+  return { _run: run, _goal: goal };
 }

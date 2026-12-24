@@ -1,6 +1,6 @@
 // W11.4: the swap board as a panel: what others can spare, a form to hang something up, your own slips, and the receipt after an absence.
 // Three pages share one frame; each page is a function that fills an element and returns { off, refresh }.
-import { BOARD, KINDS, OFFERS, PRICE_MAX, TELL, boardFee, tradable } from '../shared/rules.js';
+import { BOARD, EARN_HOW, KINDS, OFFERS, PRICE_MAX, TELL, boardFee, tradable } from '../shared/rules.js';
 import { PAGE } from '../shared/props-board.js';
 import { fmt } from './cards.js';
 import { soundsOf } from './synth.js';
@@ -61,7 +61,7 @@ export function create(eco) {
     }
   }
   /** Why somebody cannot deal yet, and what to do about it. */
-  const notice = text => h('div.economy-notice', { role: 'note' }, icon(app.store.get('me')?.guest ? 'key-round' : 'coins', 20), h('p', null, text), app.store.get('me')?.guest && /password/i.test(text) ? h('button.small', { onclick: keepName }, 'Add a password') : null);
+  const notice = text => h('div.economy-notice', { role: 'note' }, icon(app.store.get('me')?.guest ? 'key-round' : 'coins', 20), h('div.grow', null, h('p', null, text), /coins earned/.test(text) ? h('p.sub', null, EARN_HOW) : null), app.store.get('me')?.guest && /password/i.test(text) ? h('button.small', { onclick: keepName }, 'Add a password') : null);
 
   // ── page one: what hangs there ──────────────────────────────────────────
   function browse(el) {
@@ -243,7 +243,7 @@ export function create(eco) {
       }
       function sum() {
         const n = whole(qty), p = whole(price), good = n >= 1 && n <= most && p >= 1 && p <= PRICE_MAX, fee = good ? boardFee(p) : 0;
-        say.textContent = give && !app.store.get('me')?.guest ? give : !(n >= 1 && n <= most) ? `You can offer 1 to ${fmt(most)}.` : price.value !== '' && !(p >= 1 && p <= PRICE_MAX) ? `A price is a whole number from 1 to ${fmt(PRICE_MAX)}.` : '';
+        say.textContent = !(n >= 1 && n <= most) ? `You can offer 1 to ${fmt(most)}.` : price.value !== '' && !(p >= 1 && p <= PRICE_MAX) ? `A price is a whole number from 1 to ${fmt(PRICE_MAX)}.` : '';
         key.disabled = busy || !good || !!give;
         const line = (label, value, cls = '') => [h('dt', { class: cls }, label), h('dd.num', { class: cls }, value)];
         bill.replaceChildren(...[...line(n > 1 && good ? `Somebody pays, ${share(p, n)} each` : 'Somebody pays', good ? fmt(p) : '–'), ...line('The board keeps 5 per cent', good ? `−${fmt(fee)}` : '–'), ...line('You get', good ? h('span.coins', null, fmt(p - fee)) : '–', 'is-sum')]);

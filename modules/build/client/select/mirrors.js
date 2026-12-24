@@ -1,6 +1,6 @@
 // Symmetry: planes of light in the world. While they stand, everything that is built appears on their other side as well.
 import { SYMMETRIES, reflector, snapCentre } from '../../shared/transform.js';
-import { TONE } from '../../shared/ids.js';
+import { FAR, TONE } from '../../shared/ids.js';
 
 const REACH = 20, HIGH = 9;            // metres a plane is seen to each side of its centre, and upwards; it works in the whole world
 const NAMES = { x: 'One mirror', z: 'One mirror', xz: 'Two mirrors', turn: 'Four quarters' };
@@ -95,7 +95,8 @@ export function createMirrors(app, core, label) {
         set(null);
         app.audio.play('ui:close');
         app.ui.toast('The mirrors are gone. Blocks appear once again.');
-      } else if (e.button === 'main' && aim.kind !== 'none' && aim.inside) {
+      } else if (e.button === 'main' && !(aim.kind !== 'none' && aim.inside)) core.say(aim.kind === 'none' ? FAR.place : FAR.edge);
+      else if (e.button === 'main') {
         const first = !on;
         floor = aim.normal[1] > 0 ? aim.point[1] : aim.at[1];
         set(snap());

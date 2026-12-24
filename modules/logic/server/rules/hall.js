@@ -1,5 +1,6 @@
 // The hall of one room: which games stand here, which gates, sparks and lists belong to which cabinet, and who passes through what.
 // Everything belongs to the nearest cabinet by itself, so nobody has to wire the obvious.
+import { beside } from '../spots.js';
 import { Track, crossing, onward } from './gates.js';
 import { Round } from './round.js';
 import { Run } from './run.js';
@@ -19,6 +20,7 @@ export class Hall {
     this.tracks = new Map();             // user id -> Track
     this.saves = new Map();              // user id -> last checkpoint of somebody who is in no game
     this.caught = new Map();             // user id -> when a fall zone took them last
+    this.rests = new Map();              // "asker>asked" -> until when that person is not asked again, see ring.js
     this.dirty = true;
     this.tick = -1;
   }
@@ -74,10 +76,11 @@ export class Hall {
 
   // ── people ──────────────────────────────────────────────────────────────
   gameOf(player) { return this.games.get(player.data.logicGame?.cabinet) ?? null; }
-  /** The body jumps: teleport without a way in between. */
+  /** The body jumps: teleport without a way in between, beside whoever stands there already. */
   put(player, at, reason) {
+    const { x, y, z, yaw } = beside(this.room, at, player);
     this.track(player).forget(this.room.now);
-    player.teleport(at.x, at.y, at.z, at.yaw, reason);
+    player.teleport(x, y, z, yaw, reason);
   }
   track(player) {
     let t = this.tracks.get(player.id);

@@ -106,6 +106,9 @@ input[type=checkbox]:checked { background: var(--bulb-well); border-color: var(-
 input[type=checkbox]:checked::after { transform: translateX(calc(100% + 2px)); background: var(--bulb); box-shadow: 0 0 10px rgba(255, 210, 122, 0.55); }
 
 .field { display: flex; flex-direction: column; gap: 0.35rem; }
+.field-line { display: flex; align-items: center; gap: var(--s2); }
+.field-line > input { flex: 1; min-width: 0; }
+.field-line > button { flex: none; margin: 0; }
 .field-label { font: 600 var(--t-sm)/1.2 var(--font-ui); color: var(--paper-dim); }
 .field-help { font-size: var(--t-sm); color: var(--ash); }
 .field-error { display: flex; gap: 0.4rem; font-size: var(--t-sm); font-weight: 500; color: var(--rose-text); }

@@ -40,6 +40,9 @@
 .crt-line button { margin: 0; color: var(--phosphor); }
 .crt-error { min-height: 1.35rem; padding-top: 0.15rem; font: 600 1rem/1.25 var(--font-ui); color: var(--rose-text); }
 .crt-actions button { min-width: 15rem; min-height: 3.2rem; font: 400 2rem/1 var(--font-screen); letter-spacing: 0.03em; }
+.crt-actions { display: flex; flex-flow: row wrap; justify-content: center; gap: 0.6rem 1rem; }
+.crt-where { flex: 1 0 100%; font-size: 1.45rem; line-height: 1.1; color: var(--phosphor); overflow-wrap: anywhere; }
+.title-hello > span { display: block; font-size: 0.72em; color: var(--phosphor); }
 .crt-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.1rem 1.6rem; }
 .crt-link { --face: transparent; --face-hi: transparent; min-height: 2.2rem; margin: 0; padding: 0 0.3rem; box-shadow: none; font: 400 1.55rem/1 var(--font-screen); color: var(--phosphor); text-decoration: underline; text-decoration-color: var(--phosphor-dim); text-underline-offset: 0.25em; }
 .crt-link:hover { color: #fff; }

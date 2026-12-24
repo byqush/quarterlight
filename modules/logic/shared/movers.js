@@ -133,6 +133,7 @@ export function restsFrom(prop, state) {
 
 // ── in the colliders of a room ────────────────────────────────────────────
 const JUMP = 0.002;                             // metres; what is less is rounding
+const AHEAD_MS = 250;                           // the body of a player may be this far ahead of the clock of the line
 const same = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
 
 /** The way a box takes: its part, and for a while the rest of the distance to the way it took before. */
@@ -158,8 +159,11 @@ class Way {
 class Slot {
   constructor(part) {
     this.h = part.h; this.on = false; this.way = new Way(part);
-    this.pose = t => this.way.at(t);
+    this.read = 0;                                              // the latest moment somebody has asked for
+    this.pose = t => { if (t > this.read) this.read = t; return this.way.at(t); };
   }
+  /** When a change that comes now can begin: not in a past that somebody has already stood in, or it would slip away under their feet. */
+  begin(now) { return this.read > now && this.read - now < AHEAD_MS ? this.read : now; }
   get part() { return this.way.part; }
   /** When the last change has been glided over. */
   get until() { return this.way.until; }
@@ -198,12 +202,12 @@ export function createRig(colliders) {
       let rig = rigs.get(prop.id);
       const fresh = !rig, change = fresh || moved(rig.prop, prop);
       if (fresh) rigs.set(prop.id, rig = { prop: null, state: null, slots: [] });
-      const own = change ? copy(prop) : rig.prop, was = rig.slots.map(s => ({ ...s.pose(now) })), list = parts(own, rig.state = { ...state });
+      const own = change ? copy(prop) : rig.prop, from = rig.slots.map(s => s.begin(now)), was = rig.slots.map((s, i) => ({ ...s.pose(from[i]) })), list = parts(own, rig.state = { ...state });
       rig.prop = own;
-      if (list.length === rig.slots.length && list.every((p, i) => same(p.h, rig.slots[i].h))) list.forEach((p, i) => rig.slots[i].follow(p, was[i], now));
+      if (list.length === rig.slots.length && list.every((p, i) => same(p.h, rig.slots[i].h))) list.forEach((p, i) => rig.slots[i].follow(p, was[i], from[i]));
       else {
         for (const slot of rig.slots) hang(slot, prop.id, false);
-        rig.slots = list.map((p, i) => { const slot = new Slot(p); if (was[i]) slot.follow(p, was[i], now); return slot; });
+        rig.slots = list.map((p, i) => { const slot = new Slot(p); if (was[i]) slot.follow(p, was[i], from[i]); return slot; });
       }
       if (list[0]?.solid) { fading.add(rig); fade(rig, now); } else for (const slot of rig.slots) hang(slot, prop.id, true);
       if (change) {

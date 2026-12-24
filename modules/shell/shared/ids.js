@@ -4,9 +4,11 @@
 export const MSG = {
   company: 'shell.company',    // {} -> COMPANY { party: { id, leader, members: [MEMBER] } | null, friends: [userId] }
   first: 'shell.first',        // { has?: [service names the browser really has] } -> TOUR { state: 'on' | 'skipped' | 'finished', done: [stepId], step: stepId | null,
-                               //   steps: [stepId] that can be taken here, home: { id, name } of the newest own world or null, paid }
+                               //   steps: [stepId] that can be taken here, home: { id, name } of the newest own world or null, paid,
+                               //   liked: gave a heart or signed a guest book once, lit: [world ids] own worlds open to everybody, seen: stood in front of their own door,
+                               //   novisit: [world ids] doors to these do not count as a visit }
   tour: 'shell.tour',          // { on } -> TOUR   skip the first steps, or take them up again
-  did: 'shell.did',            // { step } -> TOUR  only for steps with by: 'client' in steps.js
+  did: 'shell.did',            // { step } -> TOUR  only for steps with by: 'client' in steps.js, and 'own'
 };
 // MEMBER = { id, name, color, initials, avatar, online, world: { id, name } | null }   world only while it is a public one
 

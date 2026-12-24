@@ -1,6 +1,7 @@
 // The small plate beside the brush and the earth tool: which way, which form, how large. Everything on it also has a key, because the mouse
 // belongs to the view while building; with a finger, or while the pointer is free, its buttons are pressed directly.
 import { LIMIT } from '../../shared/ids.js';
+import { signsOf } from '../place/signs.js';
 
 export function createPlate(app, core, tools) {
   const { h, icon } = app.ui, { input } = app;
@@ -12,25 +13,26 @@ export function createPlate(app, core, tools) {
   const fill = h('i'), track = h('div.build-co-track', null, fill);
   const less = button('build-co-step', 'Smaller', () => tool?.resize(tool.now.size - 1), icon('minus')), more = button('build-co-step', 'Larger', () => tool?.resize(tool.now.size + 1), icon('plus'));
   const el = h('div.build-co', { hidden: true, role: 'group', 'aria-label': 'Options of the tool' }, h('header', null, title, wide), wayKeys, ways, note, formKeys, forms, sizeKeys, h('div.build-co-size', null, less, track, more));
-  let tool = null, buttons = [], shapes = [];
+  let tool = null, device = '', buttons = [], shapes = [];
 
   function build() {
+    device = input.device;
     title.textContent = tool.title;
     buttons = tool.modes.map((m, i) => button('build-co-way', m.title, () => tool.mode(i), icon(m.icon), h('span', null, m.title)));
     ways.replaceChildren(...buttons);
     shapes = (tool.forms ?? []).map((f, i) => button('build-co-way', f.title, () => tool.form(i), icon(f.icon), h('span', null, f.title)));
     forms.replaceChildren(...shapes);
     forms.hidden = formKeys.hidden = !shapes.length;
-    wayKeys.replaceChildren('What it does', cap(input.glyph('build.extra')));
-    formKeys.replaceChildren('Form', cap(input.glyph('build.shape')));
-    sizeKeys.replaceChildren('Size', cap('Shift', 'Wheel'));
+    wayKeys.replaceChildren('What it does', cap(...signsOf(app, 'build.extra')));
+    formKeys.replaceChildren('Form', cap(...signsOf(app, 'build.shape')));
+    sizeKeys.replaceChildren('Size', ...(device === 'pad' ? [] : [cap('Shift', 'Wheel')]));      // a gamepad has no wheel, so no sign promises one
   }
 
   function draw() {
     const next = core.active ? tools.find(t => t.def === core.tool()) ?? null : null;
     el.hidden = !next;
     if (!next) { tool = null; return; }
-    if (next !== tool) { tool = next; build(); }
+    if (next !== tool || device !== input.device) { tool = next; build(); }
     const { mode, form, size } = tool.now;
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', i === mode));
     shapes.forEach((b, i) => b.setAttribute('aria-pressed', i === form));

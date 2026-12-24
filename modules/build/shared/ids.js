@@ -35,11 +35,14 @@ export const LIMIT = {
   sites: 4,                       // Raisings at the same time in one world
 };
 
-/** The slots a new wright starts with. The first one glows, because the first block should. */
+/** The slots a new builder starts with. The first one glows, because the first block should. */
 export const FIRST_SLOTS = [
   ['block', 'core:neon-teal'], ['block', 'core:brick-red'], ['block', 'core:plank-oak'], ['block', 'core:stone-brick'], ['block', 'core:roof-slate'],
   ['block', 'core:window-warm'], ['block', 'core:glass-amber'], ['block', 'core:bulbs'], ['prop', 'core:lamp-street'],
 ];
+
+/** Said when a click finds nothing within reach. One sentence for every tool, and it says what to do instead. */
+export const FAR = { place: 'Look down at the ground close to you.', take: 'Look at a block closer to you.', edge: 'The world ends here.' };
 
 /** Colours of the tools, from the bible. Canvas and three.js cannot read CSS variables. */
 export const TONE = { bulb: '#ffd27a', ember: '#ff7a3d', rose: '#ff4f7b', teal: '#38d6c4', sky: '#6aa8ff', paper: '#f5ecdd', ash: '#8d8799' };

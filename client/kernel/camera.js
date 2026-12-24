@@ -7,15 +7,18 @@ import { createFade } from './camera-fade.js';
 
 /**
  * Where the camera stands in every way of moving, all of it decided here. back: metres behind the head, side: metres beside it at most,
- * up: metres above the eyes, fov: degrees added to the player's own field of view.
+ * up: metres above the eyes, fov: degrees added to the player's own field of view, floor: there is ground close below, see HIGH.
  */
 export const VIEWS = {
-  walk: { back: 2.7, side: 1, up: 0.14, fov: 0 }, air: { back: 2.9, side: 1, up: 0.18, fov: 0 }, slide: { back: 2.9, side: 1, up: 0.42, fov: 3 },
-  climb: { back: 3, side: 1, up: 0.3, fov: 0 }, swim: { back: 3.2, side: 1, up: 0.3, fov: 0 }, fly: { back: 3.9, side: 1.3, up: 0.3, fov: 0 },
+  walk: { back: 2.7, side: 1, up: 0.14, fov: 0, floor: true }, air: { back: 2.9, side: 1, up: 0.18, fov: 0, floor: true }, slide: { back: 2.9, side: 1, up: 0.42, fov: 3, floor: true },
+  climb: { back: 3, side: 1, up: 0.3, fov: 0, floor: true }, swim: { back: 3.2, side: 1, up: 0.3, fov: 0, floor: true }, fly: { back: 3.9, side: 1.3, up: 0.3, fov: 0 },
   glide: { back: 4.9, side: 1.5, up: 0.85, fov: 4 }, grind: { back: 3.6, side: 1.25, up: 0.4, fov: 4 }, hook: { back: 4.2, side: 1.4, up: 0.35, fov: 4 },
-  zero: { back: 3.8, side: 1.3, up: 0.25, fov: 0 }, seat: { back: 3.4, side: 0.8, up: 0.4, fov: 0 }, down: { back: 3.4, side: 0.7, up: 1, fov: 0 },
+  zero: { back: 3.8, side: 1.3, up: 0.25, fov: 0 }, seat: { back: 3.4, side: 0.8, up: 0.4, fov: 0, floor: true }, down: { back: 3.4, side: 0.7, up: 1, fov: 0 },
 };
 const THIRD = 0.33;                               // the figure stands this far from the middle of the picture, as a part of half its width
+// Looking up from the ground: behind the body there is no room below, the arm would lie on the floor and look along the own legs. From the first angle to the
+// second (radians) the lens comes up beside the head instead, that far behind it and at least that far to the side.
+const HIGH = { from: 0.6, to: 1.1, back: 0.6, side: 0.95 };
 const AIM = 80;
 const HOLD = 320;                                 // ms after which a held key changes the shoulder and not the view
 const LEAN = 0.8;                                 // how much of the lean of the body the camera takes over
@@ -29,6 +32,14 @@ const wave = (t, f) => Math.sin(t * f) * 0.6 + Math.sin(t * f * 2.17 + 1.3) * 0.
 
 /** Point k between b and c on a smooth curve through a, b, c, d. */
 export const curve = (a, b, c, d, k) => 0.5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k * k + (3 * b - a - 3 * c + d) * k * k * k);
+
+/** Changes want { side, back } for somebody who looks up from the ground, see HIGH. shoulder: -1, 0 or 1. */
+export function lookUp(want, view, pitch, shoulder) {
+  if (!view.floor || pitch <= HIGH.from) return;
+  const k = soft(Math.min(1, (pitch - HIGH.from) / (HIGH.to - HIGH.from)));
+  want.back += (HIGH.back - want.back) * k;
+  want.side += (shoulder * Math.max(HIGH.side, Math.abs(want.side)) - want.side) * k;
+}
 
 export function createCamera(app) {
   const { engine, input, settings, physics } = app, eye3d = engine.camera;
@@ -91,6 +102,7 @@ export function createCamera(app) {
     const near = clamp(eye3d.near * Math.hypot(1, Math.tan(pose.fov * Math.PI / 360) * Math.hypot(1, eye3d.aspect)) + 0.02, 0.19, 0.29);
     from.x = p.x; from.y = p.y; from.z = p.z; from.yaw = turn.y; from.pitch = turn.x; from.stand = p._eyeHeight; from.height = body.height;
     want.up = third ? view.up : 0; want.side = third ? shoulder(view) : 0; want.back = third ? view.back : 0;
+    if (third) lookUp(want, view, p.pitch, chosen);
     const inHead = 1 - clamp(Math.hypot(boom.back, boom.side) / 1.2, 0, 1), step = p.feel.phase * Math.PI * 2, nod = bob * k * inHead;
     boom.step(physics._space, from, want, near, (Math.abs(Math.cos(step)) - 0.6) * 0.045 * nod + dip * k * (0.35 + 0.65 * inHead), dt, cut);
     const across = Math.sin(step) * 0.022 * nod;

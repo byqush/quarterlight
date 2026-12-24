@@ -2,6 +2,7 @@
 import { FLAGS } from '../../../shared/constants.js';
 import { rng } from '../../../shared/rng.js';
 import { DAWN, GALE, LAMPS, MOON, ease, galeBox, moonBox } from '../shared/artifacts.js';
+import { onTouch } from './cards.js';
 import { coinFace } from './models/artifacts.js';
 
 const TAU = Math.PI * 2;
@@ -268,7 +269,7 @@ export function createPowers(tools) {
   }
   app.input.action('economy.follow', { label: 'Follow a bell', group: 'People', keys: ['KeyJ'], when: () => !!call }, { down: come });
   function invite(u) {
-    const glyph = app.input.device === 'touch' ? '' : app.input.glyph('economy.follow'), bar = h('i.economy-call-time');
+    const glyph = onTouch(app) ? '' : app.input.glyph('economy.follow'), bar = h('i.economy-call-time');
     call = { id: u.id, name: u.data.name };
     bar.style.animationDuration = `${Math.max(300, u.ms - u.age)}ms`;
     card.replaceChildren(icon('bell', 26), h('div.economy-call-words', null, h('strong', null, u.data.name), h('span', null, 'rings a bell. Do you want to go there?')),

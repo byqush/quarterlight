@@ -274,7 +274,10 @@ test('Hand in Hand: two people walk to the win, the house shuts behind them, and
     for (let i = 0; i < 4; i++) { await press(ann, 4); await press(bob, 16); await sleep(320); }
     await open(10, 9);
     await st.until(() => playing()?.phase === 'on', 9000, 'the game to begin');
-    await Promise.all([go(ann, [9, 11], [9, 7]), go(bob, [11, 11], [11, 7])]);
+    await go(ann, [9, 11], [9, 7]);
+    await st.until(() => playing().players.find(p => p.id === ann.me.id).state === 'home', 2000, 'Ann to be home');
+    assert.deepEqual([wins.length, playing().phase], [0, 'on'], 'nobody has won before both are there');
+    await go(bob, [11, 11], [11, 7]);
     await st.until(() => wins.length === 2, 2000, 'both to win');
     assert.deepEqual(new Set(wins), new Set([ann.me.id, bob.me.id]));
 

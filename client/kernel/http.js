@@ -1,4 +1,5 @@
-// JSON over HTTP to our own server. Every failure becomes an Error whose message can be shown to a player.
+// JSON over HTTP to our own server. Every failure becomes an Error whose message can be shown to a player. err.status is the status, 0 without an
+// answer, and err.data the whole answer, for refusals that say more than a sentence.
 
 const TIMEOUT = 15000;
 
@@ -27,7 +28,7 @@ export function createHttp(app, fetcher = (...a) => fetch(...a)) {
     const text = await res.text().catch(() => '');
     let data = null;
     if (text) { try { data = JSON.parse(text); } catch { data = null; } }
-    if (!res.ok) throw Object.assign(new Error(typeof data?.error === 'string' ? data.error : sentence(res.status)), { status: res.status });
+    if (!res.ok) throw Object.assign(new Error(typeof data?.error === 'string' ? data.error : sentence(res.status)), { status: res.status, data });
     if (text && data === null && text.trim() !== 'null') throw Object.assign(new Error('The server sent an answer that makes no sense.'), { status: res.status });
     return data;
   }

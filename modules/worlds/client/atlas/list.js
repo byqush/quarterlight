@@ -1,7 +1,8 @@
 // The list of worlds: everything the sky shows, as pictures with names, for people who would rather read. The atlas and the small
 // chooser of c.parts.atlas.pick() use the same one.
 //
-//   const list = createList(app, c, el, { state, tabs, choose(card), change(state) });     state: { tab, search, tag, sort }, kept by the caller
+//   const list = createList(app, c, el, { state, tabs, choose(card), change(state), make });     state: { tab, search, tag, sort }, kept by the caller
+//                                                                                      make: a button to make a world of one's own beside the filters
 //   list.show(patch)     another tab, tag, search or order
 //   list.stop()
 import { SORTS, TAGS } from '../../shared/messages.js';
@@ -19,7 +20,8 @@ const NOTHING = {
 };
 export const number = n => Number(n || 0).toLocaleString('en-GB');
 export const count = (n, one, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;
-export const madeBy = card => (card.house ? 'Built by the house' : card.mine ? 'Yours' : card.by ? `by ${card.by}` : 'by somebody who left');
+/** card: a card of a world or a light of the sky. */
+export const madeBy = card => (card.house ? 'Built by the house' : card.mine ? 'Yours' : `${card.by ? `by ${card.by}` : 'by somebody who left'}${card.builds || card.role === 'editor' ? ', you build here' : ''}`);
 
 /** A card in a list. */
 export function cardOf(app, c, card, choose) {
@@ -35,12 +37,12 @@ export function cardOf(app, c, card, choose) {
       h('span.worlds-atlas-counts.num', null, h('span', { title: 'Visits', 'aria-label': count(card.visits, 'visit') }, icon('footprints', 14), number(card.visits)), h('span', { title: 'Likes', 'aria-label': count(card.likes, 'like') }, icon('heart', 14), number(card.likes)))));
 }
 
-export function createList(app, c, el, { state, tabs, choose, change = () => {}, autofocus = false }) {
+export function createList(app, c, el, { state, tabs, choose, change = () => {}, autofocus = false, make = false }) {
   const { h, icon } = app.ui, cards = new Map();
   let asked = 0, total = 0, timer = 0, stopped = false;
 
   const pages = tabs.length > 1 ? h('div.tabs.worlds-atlas-tabs', { role: 'tablist', 'aria-label': 'Which worlds' }, tabs.map(id => h('button', { role: 'tab', data: { tab: id }, onclick: () => show({ tab: id }) }, TAB_WORDS[id]))) : null;
-  const search = h('input', { type: 'search', placeholder: 'Name, wright or word', 'aria-label': 'Search worlds', maxlength: 60, spellcheck: 'false', autocomplete: 'off', value: state.search ?? '', oninput: () => {
+  const search = h('input', { type: 'search', placeholder: 'World, builder or word', 'aria-label': 'Search worlds', maxlength: 60, spellcheck: 'false', autocomplete: 'off', value: state.search ?? '', oninput: () => {
     clearTimeout(timer);
     timer = setTimeout(() => show({ search: search.value }), PAUSE);
   }, onkeydown: e => { if (e.key === 'Enter') { clearTimeout(timer); show({ search: search.value }); } } });
@@ -48,7 +50,7 @@ export function createList(app, c, el, { state, tabs, choose, change = () => {},
   const tag = h('select', { 'aria-label': 'Only worlds with this word', onchange: () => show({ tag: tag.value || null }) });
   const sort = h('select', { 'aria-label': 'Order', onchange: () => show({ sort: sort.value || null }) }, h('option', { value: '' }, 'Usual order'), SORTS.map(id => h('option', { value: id }, SORT_WORDS[id])));
   const grid = h('div.cards.worlds-atlas-cards'), status = h('p.dim.worlds-atlas-status', { role: 'status' }), foot = h('div.worlds-atlas-more');
-  el.append(...[pages, h('div.worlds-atlas-tools', null, h('label.search', null, icon('search'), search), tag, sort), status, grid, foot].filter(Boolean));
+  el.append(...[pages, h('div.worlds-atlas-tools', null, h('label.search', null, icon('search'), search), tag, sort, make ? h('button', { onclick: () => c.parts.wish.create() }, icon('plus', 18), 'Make a world') : null), status, grid, foot].filter(Boolean));
 
   function paint() {
     for (const b of pages?.children ?? []) b.setAttribute('aria-selected', String(b.dataset.tab === state.tab));

@@ -15,6 +15,7 @@ uniform float uFogDensity;
 uniform float uFogHeight;    // fog thins out above this height, metres
 uniform float uWet;          // 0 dry .. 1 soaked
 uniform float uNight;        // 0 day .. 1 night
+uniform float uPale;         // 0 up to a soft morning .. 1 noon: how far pale ground is held back
 uniform highp sampler2DShadow uShadowMap;   // compares by itself and blends four neighbours
 uniform mat4 uShadowMatrix;  // world to shadow map texture space
 uniform vec4 uShadowParams;  // x: 1 when shadows are on, y: one texel, z: depth bias, w: fade distance
@@ -47,8 +48,14 @@ vec3 qlLight(vec3 albedo, vec3 n, vec3 v, vec3 wp, vec3 eye, vec3 block, float s
   rough = mix(rough, 0.12, soaked);
   vec3 ambient = mix(uGroundLight, uSkyLight, up) * (sky * sky * 0.92 + 0.08);
   float ndl = max(dot(n, uSunDir), 0.0);
+  // Snow, sand and pale stone at noon lie on the shoulder of the tone curve, where every drift looks the same. They take a step back, and their relief counts for more.
+  float noon = uPale * max(1.0 - 2.5 * uNight, 0.0);               // never in a studio: portraits and icons bring their own light and set uNight to 0.4
+  float pale = noon * sky * smoothstep(0.3, 0.65, dot(albedo, vec3(0.2126, 0.7152, 0.0722)));
+  albedo *= 1.0 - 0.28 * pale;
+  ndl = max(ndl + 3.0 * pale * smoothstep(0.86, 0.98, n.y) * (ndl - uSunDir.y), 0.0);
   float sun = ndl > 0.0 && sky > 0.0 ? qlShadow(wp, n, eye) * smoothstep(0.35, 0.85, sky) : 0.0;
   vec3 glow = block * block * 2.4 + block * 0.25;                  // lamps fall off softly and pool near their source
+  glow *= 1.0 - 0.8 * noon * sky;                                  // under an open noon sky a lamp lights nothing
   glow *= 0.86 + 0.16 * n.y + 0.07 * abs(n.x);                     // the grid does not know where a lamp hangs, but faces must stay apart
   vec3 diffuse = albedo * (1.0 - 0.7 * metal) * (ambient * ao + glow * mix(ao, 1.0, 0.35) + uSunColor * ndl * sun);
   vec3 h = normalize(uSunDir + v);

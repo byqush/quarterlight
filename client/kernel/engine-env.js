@@ -165,7 +165,7 @@ function resolve(env, hour, out) {
 // ── bright days ───────────────────────────────────────────────────────────
 // The tone curve has little to say above 1.5, and white snow in a noon sun would reach 3.5: one flat white. So strong light is held back before it
 // falls on anything, the sun by what it does to a floor or to a wall, whichever it hits harder. Everything up to the brightness of dusk stays exactly as it is.
-const SUN_FREE = 0.95, SUN_ROOM = 0.25, UP_FREE = 0.3, UP_ROOM = 0.14, DOWN_FREE = 0.12, DOWN_ROOM = 0.07;
+const SUN_FREE = 0.95, SUN_ROOM = 0.25, UP_FREE = 0.3, UP_ROOM = 0.14, DOWN_FREE = 0.12, DOWN_ROOM = 0.07, FOG_FREE = 0.42, FOG_ROOM = 0.12;
 const hold = (x, free, room, soft) => (x <= free ? x : free + room * (1 - Math.exp((free - x) / soft)) + 0.1 * Math.log(x / free));
 
 /** What is left of the power of the sun. dir: towards it. */
@@ -175,13 +175,32 @@ export function heldSun(power, color, dir) {
 }
 /** Light from above in place: less of it, so that shade stays shade, and never as blue as the sky itself. */
 export function holdSky(up) {
-  const l = lum(up, 0), k = l > UP_FREE ? hold(l, UP_FREE, UP_ROOM, 0.25) / l : 1, grey = 0.45 * smooth(0.55, 1.2, Math.max(up[0], up[1], up[2]));
+  const l = lum(up, 0), k = l > UP_FREE ? hold(l, UP_FREE, UP_ROOM, 0.25) / l : 1, grey = 0.3 * smooth(0.55, 1.2, Math.max(up[0], up[1], up[2]));
   for (let i = 0; i < 3; i++) up[i] = mix(up[i], l, grey) * k;
 }
 /** Light from the ground in place: a white floor would light the shaded side of a figure nearly as much as the sky does. */
 export function holdGround(down) {
   const l = lum(down, 0), k = l > DOWN_FREE ? hold(l, DOWN_FREE, DOWN_ROOM, 0.1) / l : 1;
   for (let i = 0; i < 3; i++) down[i] *= k;
+}
+
+/** The haze of a pale day in place: a little darker and cooler than the sky above it. Far snow in haze of its own brightness would have no horizon. */
+export function holdFog(fog) {
+  const l = lum(fog, 0);
+  if (l <= FOG_FREE) return;
+  const k = hold(l, FOG_FREE, FOG_ROOM, 0.25) / l, cool = 0.35 * (1 - k);
+  fog[0] *= k * (1 - cool); fog[1] *= k; fog[2] *= k * (1 + cool * 0.5);
+}
+
+// ── dark nights ───────────────────────────────────────────────────────────
+// A sky may be as black as somebody likes, but whoever stands under it must see the ground, the walls and each other. Below the brightness of dusk light runs out
+// ever more slowly and never falls under half of these numbers. What is added has the blue of eyes that got used to the dark; lamps shine many times brighter.
+const LEAST = 0.26, LEAST_DOWN = 0.03, LEAST_FOG = 0.016, STARLIGHT = [0.63, 1, 2.1];
+const lift = (x, least) => (x >= least ? 0 : least / 2 + x * x / (2 * least) - x);
+/** Adds what is missing, in place. sun: what the sun or the moon gives to open ground. */
+export function liftNight(up, down, fog, sun) {
+  const u = lift(lum(up, 0) + sun, LEAST), d = lift(lum(down, 0), LEAST_DOWN), f = lift(lum(fog, 0), LEAST_FOG);
+  for (let i = 0; i < 3; i++) { up[i] += u * STARLIGHT[i]; down[i] += d * STARLIGHT[i]; fog[i] += f * STARLIGHT[i]; }
 }
 
 const same = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]));
@@ -265,7 +284,9 @@ export function createEnv({ now, still }) {
     const y = Math.max(src[1], LOWEST_LIGHT), flat = Math.hypot(src[0], src[2]) || 1, r = Math.sqrt(1 - y * y) / flat;
     d[0] = src[0] * r; d[1] = y; d[2] = src[2] * r;
     out.light = heldSun(day ? out.sunPower : out.moonPower, out.sun, d);
-    holdSky(out.up); holdGround(out.down);
+    holdSky(out.up); holdGround(out.down); holdFog(out.fog);
+    out.pale = smooth(0.8, 1.6, lum(out.up, 0) + lum(out.sun, 0) * out.light * d[1]);
+    liftNight(out.up, out.down, out.fog, lum(out.sun, 0) * out.light * d[1]);
     out.elevation = el;
     out.hour = hour;
     out.wet = wet;

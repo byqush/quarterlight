@@ -9,13 +9,13 @@ export default function (reg) {
       body: 'You walk with [[walk]]. Your view follows the mouse, the right stick, or your right thumb.\n\n'
         + 'Press [[jump]] to jump. Keep it held while you fall and you glide. A fall does no harm.\n\n'
         + 'Look at something close by. If it can be used, a sign names the way, usually [[interact.use]].\n\n'
-        + 'Lost? The menu has a button called Go home. It always works, and it is always free.',
+        + 'Lost? Open the menu and choose Go home. It brings you back to Overglass from any world, and it is always free.',
     },
     {
       id: 'shell:first', title: 'Your first steps', group: 'Start here',
-      body: 'A line at the top tells you what you could do next, and a lamp in the world stands where it can be done. That is the guide.\n\n'
+      body: 'A line at the top tells you what you could do next, and an orange mark hangs where it can be done. That is the guide. Once you have read the line it draws back to a row of lamps, and it comes again with the next step.\n\n'
         + '- What you do counts in any order, and only when you really do it.\n- Every step lights a bulb. When all of them are lit, there are 25 coins for you.\n'
-        + '- You can send the guide away: open the menu and choose First steps. The same page calls it back.\n\n'
+        + '- You can send the guide away: open the menu and choose First steps. The same page shows every step and calls the guide back.\n\n'
         + 'Steps you take without the guide still count.',
     },
     {
@@ -35,7 +35,7 @@ export default function (reg) {
       body: 'Open the menu and choose Settings. Changes apply at once, and every one can be taken back.\n\n'
         + '- Interface: the size of the text, stronger contrast, the compass, the hints.\n- Comfort: captions for speech and sounds, colours for eyes that mix some of them up, less movement, no flashing light.\n'
         + '- Keys: every key and every button of a gamepad can be another one.\n\n'
-        + 'With a gamepad you can write too: press A on a line of text.',
+        + 'With a gamepad you can write too: choose a line of text, and a board of letters opens.',
     },
   ]);
 }

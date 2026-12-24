@@ -1,8 +1,8 @@
 // W11.2: the shop panel, for the stalls of the market, shops of other squads and counters in the worlds of players. The server opens it with TELL.shop.
 // On the left what is there, on the right one thing from all sides with its price and one orange button. Every answer of the server brings the
 // shelf as it is now, so nobody looks at yesterday's prices.
-import { PRICE_MAX, TELL, POCKET, priceOf, tradable } from '../shared/rules.js';
-import { fmt } from './cards.js';
+import { EARN_HOW, PRICE_MAX, TELL, POCKET, priceOf, tradable } from '../shared/rules.js';
+import { fmt, onTouch } from './cards.js';
 import { soundsOf } from './synth.js';
 
 const TICK = 15000;                              // ms between two looks at the time that is left
@@ -128,7 +128,8 @@ export function create(eco) {
       const note = h('p.economy-shop-note'), button = h('button.primary.big.wide', { onclick: () => buy(it) });
       foot.replaceChildren(...[most > 1 && !gone ? stepper(most, 'How many') : null, note, button, ready(it.item)].filter(Boolean));
       sum = () => {
-        const cost = it.price * amount, short = cost - purse(), why = gone ? (data.until ? 'Sold out for today. New stock comes at midnight.' : 'Sold out.') : counter() && data.no ? data.no : short > 0 ? (data.pay ? `You need ${fmt(short)} more × ${title(data.pay)}.` : `You need ${fmt(short)} more coins.`) : '';
+        const cost = it.price * amount, short = cost - purse(), why = gone ? (data.until ? 'Sold out for today. New stock comes at midnight.' : 'Sold out.') 
+          : [short > 0 && (data.pay ? `You need ${fmt(short)} more × ${title(data.pay)}.` : `You need ${fmt(short)} more coins.`), counter() && data.no && `${data.no} ${EARN_HOW}`].filter(Boolean).join(' ');
         note.replaceChildren(why);
         note.hidden = !why;
         button.disabled = busy || !!why;
@@ -142,7 +143,7 @@ export function create(eco) {
       const def = defOf(item), stack = def?.slot ? app.store.get('items', []).find(s => s.item === item) : null;
       if (!stack || app.store.get('items', []).some(s => s.item === item && s.equipped)) return null;
       return h('button.wide', { onclick: async () => {
-        try { await use.equip(stack.id); app.audio.play('ui:confirm'); app.ui.toast(def.slot === POCKET ? `${def.title} is in your pocket. ${app.input.glyph('economy.use') || 'Q'} uses it.` : `You are wearing it: ${def.title}.`, { kind: 'good' }); } catch (err) { wrong(err); }
+        try { await use.equip(stack.id); app.audio.play('ui:confirm'); app.ui.toast(def.slot === POCKET ? `${def.title} is in your pocket. ${onTouch(app) ? 'It waits in the corner of the screen.' : `${app.input.glyph('economy.use')} uses it.`}` : `You are wearing it: ${def.title}.`, { kind: 'good' }); } catch (err) { wrong(err); }
       } }, icon(def.slot === POCKET ? 'hand' : 'shirt'), def.slot === POCKET ? 'Put it in your pocket' : 'Wear it');
     }
 

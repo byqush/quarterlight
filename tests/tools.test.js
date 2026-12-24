@@ -164,6 +164,24 @@ describe('house rules', () => {
     has(/broken\.js:2 syntax error/); has(/long\.js:700 has 701 lines/); has(/hill\.js:2 Math\.random is used while a world is generated/);
   });
 
+  test('a sentence that names a key is found, wherever a player could read it', async () => {
+    const wrong = {
+      'modules/a/client/index.js': ['Press E to open.', 'Jump, hold Space, glide.', 'Walk up to somebody, press the right mouse button.', 'Point and press 1 to 9 for a slot.', 'HOLD SHIFT', 'You\\\'ve lost it. Tap the Q key.', 'The arrow keys go on.', 'Undo (Ctrl+Z)',
+        'Favourite (Shift + Enter)', 'Shift and the wheel make it larger.', 'The other mouse button takes it back.', 'No mouse? H does the same.', 'Look, a right click.', 'Send (Enter)'],
+      'modules/a/shared/help.js': ['Watch until you press Escape.'], 'modules/a/server/worlds.js': ['Jump, then hold Shift.'], 'client/kernel/ui.js': ['In the game: hold V.'],
+    };
+    const right = ['Press [[interact.use]] beside somebody.', 'PRESS START', 'Press a key', 'PRESS A KEY', 'Tap Use, or hold Jump and Enter the door.', 'Hold on. Every door is a window.', 'You hit A Wall.', 'A tap places it.', 'Go to the Control room.', 'What a hit', 'keys', 'Shift+KeyB', 'Ctrl+Shift+KeyZ', 'Leave (Esc)', 'The Night Shift', 'I does it.', 'The right button is red.'];
+    const list = texts => texts.map((t, i) => `export const t${i} = '${t}';\n`).join('');
+    const found = await rules({
+      'modules/a/module.json': manifest('a'), ...Object.fromEntries(Object.entries(wrong).map(([file, texts]) => [file, list(texts)])),
+      'modules/a/client/right.js': `${list(right)}// press E\nexport const r = /press E/, g = app => \`Press \${app.input.glyph('x')} to go.\`, h = \`Hold \${g} or\npress Q\`;\n`,
+      'modules/a/test/a.test.js': 'export const t = "press E";\n',
+    });
+    const last = right.length + 3, expected = [`modules/a/client/right.js:${last}`, ...Object.entries(wrong).flatMap(([file, texts]) => texts.map((_, i) => `${file}:${i + 1}`))];
+    assert.deepEqual(found.map(f => /^warn (\S+)/.exec(f)?.[1] ?? f).sort(), expected.sort(), found.join('\n'));
+    assert.ok(found.every(f => /names a key/.test(f)));
+  });
+
   test('the shared folder of this project keeps them', async () => {
     const { findings } = await checkStatic();
     assert.deepEqual(findings.filter(f => !f.warn && f.file.startsWith('shared/')), []);
@@ -346,12 +364,14 @@ describe('browser', () => {
 
 describe('playing from the command line', () => {
   const id = `t${process.pid}`, drive = (...args) => tool('tools/drive.mjs', id, ...args);
+  let sign = 0;                                 // every command may wait minutes for its turn, and tools/test.mjs gives up a file that is silent for that long
   before(async () => {
+    sign = setInterval(() => console.error('playing from the command line, or waiting for a turn'), 60000);
     const opened = await tool('tools/drive.mjs', 'open', id, '--only', 'core', '--as', 'Ann', '--world', 'overglass', '--size', '960x540');
     assert.equal(opened.code, 0, opened.text);
   });
-  after(() => tool('tools/drive.mjs', 'close', id));
-  test('a session stays open, obeys real keys and tells what happened', async () => {
+  after(async () => { clearInterval(sign); await tool('tools/drive.mjs', 'close', id); });
+  test('a session stays open, obeys real keys and tells what happened', { timeout: 900000 }, async () => {
     const first = await drive('js [app.player.x, app.player.z]', 'key w 700', 'js [app.player.x, app.player.z]', 'turn 90', 'read');
     assert.equal(first.code, 0, first.text);
     const [a, b] = [...first.text.matchAll(/^ {2}(\[[-\d.,e]+\])$/gm)].map(m => JSON.parse(m[1]));
@@ -364,6 +384,27 @@ describe('playing from the command line', () => {
     assert.doesNotMatch(second.text, /> shot never/);
     const sheet = /(\.tmp\/drive\/\S+-sheet\.jpg)/.exec(second.text)[1];
     assert.ok(fs.statSync(path.join(ROOT, sheet)).size > 5000);
+  });
+  test('several fingers, and buttons that stay down', { timeout: 900000 }, async () => {
+    const hands = `${id}h`, play = (...args) => tool('tools/drive.mjs', hands, ...args), state = 'js [app.input.held(\'jump\'), Math.round(app.input.move.z)]';
+    const opened = await tool('tools/drive.mjs', 'open', hands, '--join', id, '--touch', '--pad', '--as', 'Pia', '--world', 'overglass', '--size', '844x390');
+    assert.equal(opened.code, 0, opened.text);
+    const said = text => [...text.matchAll(/^ {2}(\[(?:true|false),-?\d+\])$/gm)].map(m => m[1]);
+    try {
+      // Two thumbs: one walks, the other one looks, then holds the jump. Lifting one leaves the other where it is.
+      const glass = await play('finger 1 down 130 290', 'finger 1 move 130 220', 'wait 200', 'js app.player.yaw', 'swipe 500 180 400 180 200', 'wait 100', 'js app.player.yaw', 'finger 2 down 774 312', 'wait 200', state, 'finger 2 up', 'wait 200', state);
+      assert.equal(glass.code, 0, glass.text);
+      const [from, to] = [...glass.text.matchAll(/^ {2}(-?[\d.]+)$/gm)].map(m => +m[1]);
+      assert.ok(Math.abs(to - from) > 0.2, `the second finger did not turn the head: ${glass.text}`);
+      assert.deepEqual(said(glass.text), ['[true,-1]', '[false,-1]'], glass.text);
+      assert.match(glass.text, /still held: finger 1 at 130,220/);
+      const later = await play(state, 'finger 1 up', 'wait 200', state, 'finger 1 up');
+      assert.deepEqual(said(later.text), ['[false,-1]', '[false,0]'], 'a finger stays down between two calls');
+      assert.match(later.text, /STOPPED: finger 1 is not on the glass/);
+      const pad = await play('pad hold A', 'pad hold left 0 -1', 'pad right 0.8 0 200', 'wait 100', state, 'pad release 0', 'wait 100', state, 'pad release', 'wait 100', state);
+      assert.deepEqual(said(pad.text), ['[true,-1]', '[false,-1]', '[false,0]'], pad.text);
+      assert.doesNotMatch(pad.text, /still held/);
+    } finally { await tool('tools/drive.mjs', 'close', hands); }
   });
   test('it survives a killed server and leaves nothing behind', async () => {
     const back = await drive('server kill', 'wait 500', 'server start', 'wait 6000', 'js app.net.online');

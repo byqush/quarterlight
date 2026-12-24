@@ -8,8 +8,6 @@ import { rng } from '../../../../shared/rng.js';
 import { DRAW } from '../../shared/messages.js';
 
 const AHEAD = 0.26;                       // the boxes lie further in front of the eye than behind it, in parts of their size
-const LAMP_CELL = 2, LAMP_NX = 32, LAMP_NY = 16;       // the small copy of the lamp light around the eye: metres per texel, texels
-const LAMPS_A_FRAME = 110, LAMP_SEND = 1100;           // texels that are looked up again per frame, and after how many the copy is sent
 
 /**
  * per box: size in metres [wide, high] and half the width of a drop. fall and drift: metres per second downwards, and per m/s of wind.
@@ -24,14 +22,16 @@ export const AIR = {
 const STORM = { fall: 12.5, drift: 2.3, shutter: 0.055, share: 1, opacity: 0.62 }, SHOWER = 0.7;       // rain is this share of what falls in a storm
 
 const LAMP_GLSL = /* glsl */`
-uniform highp sampler3D uLamps;
-uniform vec3 uLampsBox;
-// lamp light at a point, as bright as on a wall there; a: how much open sky there is
-vec4 lampAt(vec3 p) {
-  vec3 off = abs(p - cameraPosition) / uLampsBox;
-  float near = 1.0 - smoothstep(0.42, 0.49, max(off.x, max(off.y, off.z)));
-  vec4 l = textureLod(uLamps, p / uLampsBox, 0.0);
-  return vec4((l.rgb * l.rgb * 2.4 + l.rgb * 0.25) * near, l.a);
+uniform highp sampler3D uVolRgb, uVolSd;
+uniform vec3 uVolSize;
+uniform float uPale;
+// lamp light at a point, as bright as on a wall there, from the same volume that lights the ground
+vec3 lampAt(vec3 p) {
+  if (any(lessThan(p, vec3(0.0))) || any(greaterThan(p, uVolSize))) return vec3(0.0);
+  vec3 t = p.xzy / uVolSize.xzy, l = textureLod(uVolRgb, t, 0.0).rgb;
+  if (l.r + l.g + l.b < 0.004) return vec3(0.0);                          // most of the air: no second look
+  l /= max(1.0 - textureLod(uVolSd, t, 0.0).r, 0.03);
+  return (l * l * 2.4 + l * 0.25) * (1.0 - 0.8 * uPale);
 }`;
 
 const FALL_VERT = /* glsl */`
@@ -75,20 +75,20 @@ void main() {
   vec3 q = p + (right * position.x + up * position.y) * wide;
   seen *= smoothstep(LOOK == 3 ? 1.0 : 0.3, LOOK == 3 ? 3.0 : 1.1, dist);
 #endif
-  vec4 lamp = lampAt(p);
+  vec3 lamp = lampAt(p);
   vec3 ray = -eye / dist;
   float toSun = pow(max(dot(ray, uSunDir), 0.0), 3.5);
   vec3 haze = mix(uFogColor, uFogSun, toSun);
 #if LOOK == 0
-  vec3 c = uSkyLight * 0.75 + haze * 0.75 + lamp.rgb * 1.5 + uSunColor * toSun * 0.35;       // water shows the sky behind you and every lamp
+  vec3 c = uSkyLight * 0.75 + haze * 0.75 + lamp * 1.5 + uSunColor * toSun * 0.35;       // water shows the sky behind you and every lamp
 #elif LOOK == 1
-  vec3 c = (uSkyLight * 0.95 + uGroundLight * 0.4 + uSunColor * 0.25 + lamp.rgb) * 0.92;
+  vec3 c = (uSkyLight * 0.95 + uGroundLight * 0.4 + uSunColor * 0.25 + lamp) * 0.92;
 #elif LOOK == 2
-  vec3 c = haze * 0.35 + vec3(0.74, 0.42, 0.18) * (uSkyLight * 0.75 + uSunColor * 0.32 + lamp.rgb);
+  vec3 c = haze * 0.35 + vec3(0.74, 0.42, 0.18) * (uSkyLight * 0.75 + uSunColor * 0.32 + lamp);
   seen *= 0.25 + 0.75 * exp(-max(p.y - uFloor, 0.0) * 0.22);                                 // it runs along the ground
 #else
   float hot = step(mine, 0.8), beat = 0.55 + 0.45 * sin(uClock * (0.8 + 1.7 * fract(mine * 7.0)) + mine * 300.0);
-  vec3 c = mix(vec3(0.35) * (uSkyLight + lamp.rgb) + haze * 0.2, mix(vec3(5.0, 0.85, 0.1), vec3(9.0, 3.2, 0.6), fract(mine * 13.0)) * beat, hot);
+  vec3 c = mix(vec3(0.35) * (uSkyLight + lamp) + haze * 0.2, mix(vec3(5.0, 0.85, 0.1), vec3(9.0, 3.2, 0.6), fract(mine * 13.0)) * beat, hot);
 #endif
   float clear = exp(-pow(dist * uFogDensity, 1.35));
   vTint = vec4(c, uOpacity * seen * mix(thin, sqrt(thin), 0.5) * clear);
@@ -137,39 +137,8 @@ function meshOf(THREE, name, geometry, material) {
   return mesh;
 }
 
-/** The lamp light around the eye as a small texture that wraps around: a texel keeps its place in the world until it leaves the box on one side and enters it on the other. */
-export function createLamps(app) {
-  const { THREE } = app.engine, n = LAMP_NX * LAMP_NY * LAMP_NX, data = new Uint8Array(n * 4), light = [0, 0, 0, 1];
-  const t = new THREE.Data3DTexture(data, LAMP_NX, LAMP_NY, LAMP_NX);
-  t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
-  t.minFilter = t.magFilter = THREE.LinearFilter;
-  t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
-  t.needsUpdate = true;
-  let cursor = 0, fresh = 0;
-  const nearest = (texel, many, eye) => { const e = Math.floor(eye / LAMP_CELL) - many / 2; return e + ((texel - e) % many + many) % many; };
-
-  return {
-    uniforms: { uLamps: { value: t }, uLampsBox: { value: new THREE.Vector3(LAMP_NX, LAMP_NY, LAMP_NX).multiplyScalar(LAMP_CELL) } },
-    /** Looks some texels up again. count: how many. */
-    look(eye, count = LAMPS_A_FRAME) {
-      const { voxels } = app;
-      if (!voxels.world) return;
-      for (let i = 0; i < count; i++) {
-        cursor = (cursor + 1229) % n;                                    // a stride without common factor: every part of the box is reached soon
-        const x = cursor % LAMP_NX, y = Math.floor(cursor / LAMP_NX) % LAMP_NY, z = Math.floor(cursor / (LAMP_NX * LAMP_NY)), o = cursor * 4;
-        voxels.light((nearest(x, LAMP_NX, eye.x) + 0.5) * LAMP_CELL, (nearest(y, LAMP_NY, eye.y) + 0.5) * LAMP_CELL, (nearest(z, LAMP_NX, eye.z) + 0.5) * LAMP_CELL, light);
-        data[o] = light[0] * 255; data[o + 1] = light[1] * 255; data[o + 2] = light[2] * 255; data[o + 3] = light[3] * 255;
-      }
-      fresh += count;
-      if (fresh >= LAMP_SEND) { fresh = 0; t.needsUpdate = true; }
-    },
-    texels: n,
-    dispose() { t.dispose(); },
-  };
-}
-
 /** Rain, storm, snow, sand or embers. */
-export function createFall(app, a, kind, lamps) {
+export function createFall(app, a, kind) {
   const { engine } = app, { THREE, uniforms, camera } = engine, air = AIR[kind], r = rng(`atmos ${kind}`);
   const geometry = quads(THREE), seeds = new Float32Array(air.count * 4);
   for (let i = 0; i < air.count; i++) { seeds[i * 4] = r(); seeds[i * 4 + 1] = r(); seeds[i * 4 + 2] = r(); seeds[i * 4 + 3] = i % 3 + r() * 0.999; }
@@ -182,7 +151,7 @@ export function createFall(app, a, kind, lamps) {
   };
   const material = new THREE.ShaderMaterial({
     name: `atmos-${kind}`, defines: { LOOK: air.look }, vertexShader: FALL_VERT.replace('__COLUMNS__', () => a.columns.GLSL), fragmentShader: FALL_FRAG, ...blend(THREE),
-    uniforms: { ...own, ...a.columns.uniforms, ...lamps.uniforms, ...pick(uniforms, 'uSkyLight', 'uGroundLight', 'uFogColor', 'uFogSun', 'uSunDir', 'uSunColor', 'uFogDensity') },
+    uniforms: { ...own, ...a.columns.uniforms, ...app.voxels.lightUniforms, ...pick(uniforms, 'uSkyLight', 'uGroundLight', 'uFogColor', 'uFogSun', 'uSunDir', 'uSunColor', 'uFogDensity', 'uPale') },
   });
   const mesh = meshOf(THREE, kind, geometry, material), wind = uniforms.uWind.value, forward = new THREE.Vector3(), was = new THREE.Vector3().copy(camera.position), pace = new THREE.Vector3();
 
@@ -354,9 +323,9 @@ void main() {
   vec3 p = vec3(xz.x + to.y * position.x * wide, uFloor + (position.y * 0.98 + 0.7 + 0.35 * sin(uClock * 0.11 + mine * 50.0)) * high, xz.y - to.x * position.x * wide);
   float dist = distance(cameraPosition, p), ground = atmosColumn(p.xz).x;
   float a = smoothstep(0.0, 1.4, p.y - max(ground, uFloor - 6.0)) * smoothstep(3.0, 11.0, dist) * (1.0 - smoothstep(0.38, 0.5, max(abs(off.x), abs(off.y))));
-  vec4 lamp = lampAt(p);
+  vec3 lamp = lampAt(p);
   float toSun = pow(max(dot((p - cameraPosition) / dist, uSunDir), 0.0), 3.5);
-  vec3 mist = mix(uFogColor, uFogSun, toSun) * 1.3 + uSkyLight * 0.24 + lamp.rgb * 0.38, dust = vec3(0.7, 0.42, 0.2) * (uSkyLight * 0.75 + uSunColor * 0.22 + lamp.rgb * 0.7);
+  vec3 mist = mix(uFogColor, uFogSun, toSun) * 1.3 + uSkyLight * 0.24 + lamp * 0.38, dust = vec3(0.7, 0.42, 0.2) * (uSkyLight * 0.75 + uSunColor * 0.22 + lamp * 0.7);
   vTint = vec4(mix(mist, dust, uDust), a * uOpacity);
   vAt = position.xy;
   vCloth = vec2(position.x * wide * 0.022, position.y * high * 0.05) + vec2(mine * 7.0 + uClock * 0.006 * (mine - 0.5), aSeed.w * 5.0);
@@ -391,7 +360,7 @@ function cloth(THREE) {
 }
 
 /** Slow banks that stand on the ground, thin out towards it and towards every wall, and never come close to the eye. */
-export function createBanks(app, a, kind, lamps) {
+export function createBanks(app, a, kind) {
   const { engine } = app, { THREE, uniforms } = engine, form = BANKS[kind], r = rng(`atmos banks ${kind}`), corners = [], index = [];
   for (let j = 0; j <= ROWS; j++) for (let i = 0; i <= COLS; i++) corners.push(i / COLS * 2 - 1, j / ROWS * 2 - 1, 0);
   for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) { const k = i + j * (COLS + 1); index.push(k, k + 1, k + COLS + 2, k, k + COLS + 2, k + COLS + 1); }
@@ -405,7 +374,7 @@ export function createBanks(app, a, kind, lamps) {
   };
   const material = new THREE.ShaderMaterial({
     name: `atmos-banks-${kind}`, vertexShader: BANK_VERT.replace('__COLUMNS__', () => a.columns.GLSL), fragmentShader: BANK_FRAG, ...blend(THREE),
-    uniforms: { ...own, ...a.columns.uniforms, ...lamps.uniforms, ...pick(uniforms, 'uFogColor', 'uFogSun', 'uSkyLight', 'uSunColor', 'uSunDir') },
+    uniforms: { ...own, ...a.columns.uniforms, ...app.voxels.lightUniforms, ...pick(uniforms, 'uFogColor', 'uFogSun', 'uSkyLight', 'uSunColor', 'uSunDir', 'uPale') },
   });
   material.addEventListener('dispose', () => tile.dispose());
   return {

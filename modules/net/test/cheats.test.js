@@ -13,6 +13,7 @@ import { BODY, LIMITS } from '../../../shared/constants.js';
 import { encodeEState, encodeEdits, encodePState } from '../../../shared/protocol.js';
 import { makeCell } from '../../../shared/cells.js';
 import { createGuard } from '../server/guard.js';
+import { MoveCheck } from '../../../server/kernel/room-move.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 mkdirSync(join(ROOT, '.tmp'), { recursive: true });
@@ -546,4 +547,36 @@ test('none of this was an unexpected error, and nothing was switched off', () =>
   assert.equal(unexpected, 0);
   assert.ok(k.modules.list().every(m => m.on));
   assert.equal(LIMITS.editBatch, 65536);
+});
+
+/** The check alone, in a room without ground. near: something is beside the body. step(up, mode) moves it once and says what was wrong. */
+function climber(zones = []) {
+  const world = { rules: { speed: 1, gravity: 20, jump: 1, glide: true, voidY: -50 } }, player = { x: 0, y: 0, z: 0 }, info = { climb: new Uint8Array(1024) };
+  const room = {
+    now: 0, near: false, world, ents: { list: [] }, colliders: { zones: new Map(zones.map((q, i) => [i, q])) }, voxels: { size: [64, 9000, 64], info, get: () => 0 },
+    mayFly: () => false, walled: () => false, inLiquid: () => false, carrySpeed: () => 0, footing: () => ({ push: 0, bounce: false }),
+    space: { fits: (x, y, z, wide) => !(room.near && wide > 1) },
+    zoneAt: (x, y) => ({ gravity: null, y: zones.some(q => Math.abs(y - q.y) <= q.hy) ? 30 : 0 }),
+  };
+  const check = new MoveCheck(room, player);
+  check.reset();
+  return { room, step(up, mode) { room.now += 50; const why = check.check({ x: 0, y: player.y + up, z: 0, mode }, 1); if (!why) player.y += up; return why; }, get y() { return player.y; } };
+}
+test('a rise that a mode allows lasts until the next ground, also along a wall', () => {
+  const c = climber();
+  c.room.near = true;
+  while (c.y < 30) assert.equal(c.step(0.5, 'hook'), null);
+  assert.equal(c.step(0.4, 'air'), null, 'the rope is let go, and the swing goes on');
+  const plain = climber();
+  plain.room.near = true;
+  let why = null;
+  while (!why && plain.y < 60) why = plain.step(0.4, 'air');
+  assert.equal(why, 'rise');
+  assert.ok(plain.y < 15, `nobody climbs a wall without it: ${plain.y}`);
+});
+test('a wind carries to its own top, however high, and no farther', () => {
+  const tall = climber([{ x: 0, y: 100, z: 0, hx: 5, hy: 110, hz: 5, push: [0, 40, 0] }]);
+  let why = null;
+  while (!why && tall.y < 400) why = tall.step(0.5, 'air');
+  assert.ok(tall.y > 209 && tall.y < 240, `carried ${tall.y} m, ${why}`);
 });

@@ -47,6 +47,19 @@ export function scan(source) {
   return { source, code: out.join(''), kind, lineOf, lines: source.endsWith('\n') ? starts.length - 1 : starts.length };
 }
 
+/** Every piece of text in the file as { at, text }: strings, and what stands between the holes of a template. Regular expressions are none. */
+export function texts({ source, kind }) {
+  const found = [];
+  for (let i = 0; i < source.length; i++) {
+    if (kind[i] !== TEXT) continue;
+    const at = i, before = source[at - 1];
+    // The end of a piece is its quote, or the ${ of a hole. Escaped quotes and line ends belong to the piece.
+    while (i < source.length && kind[i] === TEXT) i++;
+    if (before !== '/') found.push({ at, text: source.slice(at, i) });
+  }
+  return found;
+}
+
 const PAIR = { '(': ')', '[': ']', '{': '}' };
 
 /** Index of the bracket that closes the one at `open`, or the end of the file. */

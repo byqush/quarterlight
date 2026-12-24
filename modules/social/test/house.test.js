@@ -1,6 +1,7 @@
 // The rules of the house that no single part owns: who may know where somebody is, and what others are told about a person.
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { server } from '../../../tools/testkit.mjs';
 
 let s, k, count = 0;
@@ -51,6 +52,7 @@ test('the choice "friends" includes the party, and the switch hides the place fr
   await b.request('social.share', { on: false });
   const hidden = mate(await a.next('social.party', d => mate(d, b), 1500), b).place;
   assert.deepEqual([hidden.state, hidden.world, hidden.join], ['online', null, false]);
+  assert.equal(k.use('social').shows(a.me.id, b.me.id), false, 'other modules get the same answer');
 
   a.clear();
   await b.request('social.share', { on: true });
@@ -78,4 +80,19 @@ test('whoever is muted reads why, in the words of the accounts module', async ()
   await assert.rejects(a.request('social.say', { channel: 'here', text: 'hello' }), /ten minutes/);
   muted.set(a.me.id, true);
   await assert.rejects(a.request('social.say', { channel: 'here', text: 'hello' }), /still read along/);
+});
+
+test('no style of this module begins with a class of state: the page itself is "is-open" while any panel is', () => {
+  const folder = new URL('../client/styles/', import.meta.url);
+  for (const name of fs.readdirSync(folder)) {
+    const css = fs.readFileSync(new URL(name, folder), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, selectors] of css.matchAll(/(?:^|[{}])\s*([^{}@]+)\{/g)) {
+      for (const one of selectors.replace(/\([^()]*\)/g, '').split(',')) assert.doesNotMatch(one.trim(), /^\.is-/, `${name}: ${one.trim()}`);
+    }
+  }
+});
+
+test('lists of people in this world leave out whoever is hidden on this screen', () => {
+  const folder = new URL('../client/', import.meta.url);
+  for (const name of ['friends-pages.js', 'party-page.js', 'rows-page.js']) assert.doesNotMatch(fs.readFileSync(new URL(name, folder), 'utf8'), /players\.all\(/, `${name} takes kit.around()`);
 });

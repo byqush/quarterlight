@@ -3,6 +3,7 @@ import { createCore } from './core/index.js';
 import { createWish } from './wish.js';
 import { createKeep } from './keep.js';
 import { createAtlas } from './atlas.js';
+import { createAway } from './away.js';
 import { createIgnite } from './ignite.js';
 import { createStage } from './stage.js';
 
@@ -13,6 +14,7 @@ export default {
     const w = core = createCore(k);
     createWish(k, w);
     createKeep(k, w);
+    createAway(k, w);
     createAtlas(k, w);
     createIgnite(k, w);
     createStage(k, w);
@@ -28,6 +30,10 @@ export default {
         if (!world || (user ? !k.worlds.can(user, world, 'visit') : world.visibility !== 'public')) return null;
         return w.card(world, user);
       },
+      /** May this host bring this guest into that world? null, or a sentence for the host. Nothing is sent or changed. */
+      bring: (worldId, hostId, guestId) => w.bring(worldId, hostId, guestId),
+      /** Sends the guest a card with Come and Not now. Throws a sentence for the host when it is refused. */
+      call: (worldId, hostId, guestId) => w.call(worldId, hostId, guestId),
       /** Whose coin lit it and when: { by, at } or null. */
       lit: worldId => w.life.lit(worldId),
     });

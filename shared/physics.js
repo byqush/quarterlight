@@ -8,6 +8,7 @@ import { cellBoxes, cellNum, cellRot } from './cells.js';
 import { Colliders, GRID, gridKey } from './physics-colliders.js';
 
 export { Colliders };
+export { raycast } from './physics-plants.js';
 
 const SKIN = 0.001;          // gap kept to every surface, so that sliding along a floor never catches on the seams between cells
 const FUZZ = 1e-6;           // rounding noise that does not count as touching

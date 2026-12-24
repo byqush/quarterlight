@@ -50,6 +50,21 @@ export function createCommon(k) {
   /** Whether viewer may be taken to this room. */
   const mayEnter = (viewerId, room) => isOpen(room) && k.worlds.can(known(viewerId), room.world, 'visit');
 
+  /**
+   * Whether host may bring guest into this world: null when nothing stands in the way, otherwise a sentence for the host.
+   * The door of a private world opens for whoever comes with one of its builders. modules/worlds decides that, for every squad alike.
+   */
+  function refusal(hostId, guestId, world) {
+    const name = nameOf(guestId);
+    if (k.worlds.can(known(guestId), world, 'visit')) return null;
+    const worlds = k.tryUse('worlds'), no = worlds?.bring?.(world.id, hostId, guestId);
+    if (no) return no;
+    if (world.visibility !== 'private' || k.worlds.role(guestId, world.id) === 'banned') return `${world.name} is closed to ${name}.`;
+    if (worlds?.bring) return null;
+    if (blocked(hostId, guestId)) return `${name} cannot be reached.`;
+    return ['owner', 'editor'].includes(k.worlds.role(hostId, world.id)) ? null : `Only the builders of ${world.name} can bring ${name} in.`;
+  }
+
   const shares = id => k.store.get(`user:${id}`, 'share', true);
   function company(a, b) {
     const row = s.rows.of(a);
@@ -81,13 +96,16 @@ export function createCommon(k) {
     return [p.x, p.y + 0.05, p.z, p.yaw];
   }
 
-  /** Takes a person to the side of another one, wherever that is. Asks the world for permission; the caller asks whether the two know each other. */
-  async function visit(userId, targetId) {
+  /**
+   * Takes a person to the side of another one, wherever that is. Asks the world for permission; the caller asks whether the two know each other.
+   * called: the other one has asked them to come there, so whoever may bring people in opens the door.
+   */
+  async function visit(userId, targetId, { called = false } = {}) {
     const room = k.rooms.ofUser(targetId), other = k.rooms.playerOf(targetId), name = nameOf(targetId);
     if (!room || !other) k.fail(`${name} is between worlds right now. Try again in a moment.`);
     if (k.rooms.ofUser(userId) !== room) {
       if (!isOpen(room)) k.fail(`${name} is in a private round. Try again when it is over.`);
-      if (!k.worlds.can(known(userId), room.world, 'visit')) k.fail(`${name} is in a private world. Its owner can invite you.`);
+      if (called ? refusal(targetId, userId, room.world) : !k.worlds.can(known(userId), room.world, 'visit')) k.fail(`${name} is in a private world. Its owner can invite you.`);
     }
     await k.rooms.send(userId, room.world.id, { instance: room.instance, at: beside(room, other) });
     return { world: { id: room.world.id, name: room.world.name } };
@@ -95,7 +113,7 @@ export function createCommon(k) {
 
   // The parts add themselves here (s.chat, s.friends, s.party, s.rows, s.letters, s.voice). Use each other only inside handlers, never while loading.
   const s = {
-    k, on, known, nameOf, person, blocked, mayReach, clean, mayTalk, shares, shows, isOpen, mayEnter, whereIs, beside, visit,
+    k, on, known, nameOf, person, blocked, mayReach, clean, mayTalk, shares, shows, isOpen, mayEnter, refusal, whereIs, beside, visit,
     tell: (userId, type, data) => k.net.toUser(userId, type, data),
     tellMany: (ids, type, data) => k.net.toUsers(ids, type, data),
     note: (userId, text, kind = 'info') => k.net.toUser(userId, 'notice', { text, kind }),

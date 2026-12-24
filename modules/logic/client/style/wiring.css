@@ -20,6 +20,7 @@
 .logic-bar-name > span:last-child { color: var(--paper-dim); font-size: var(--t-sm); white-space: nowrap; }
 button.logic-hint { --face: transparent; --face-hi: var(--plate-hi); min-height: 2.1rem; margin: 0; padding: 0.15rem 0.55rem; gap: 0.45rem; box-shadow: none; color: var(--paper); font-weight: 500; white-space: nowrap; }
 button.logic-hint:active:not(:disabled) { box-shadow: none; }
+@media (pointer: coarse) { :is(button.logic-hint, button.logic-way) { min-height: var(--touch); } }
 
 .logic-plug { display: inline-block; flex: none; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--kind); box-shadow: 0 0 0.5rem color-mix(in srgb, var(--kind) 55%, transparent); }
 .logic-level > header > .logic-plug, .logic-level > .logic-plug { border-radius: 2px; }                    /* a shape for each kind, not only a colour */
@@ -83,6 +84,8 @@ button.logic-machine { --face: var(--plate); --face-hi: var(--plate-hi); --lip: 
 @media (max-width: 860px) { .logic-kits { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); } }
 @media (max-width: 760px) {
   .logic-machines { grid-template-columns: minmax(0, 1fr); }
+  .logic-shelf-top { flex-wrap: wrap; gap: 0.2rem; }
+  .logic-shelf-top > .search { flex-basis: 100%; }
   .logic-bar { flex-wrap: wrap; }
   .logic-bar-name { display: none; }
   .logic-choice { min-width: 0; max-width: 92vw; }

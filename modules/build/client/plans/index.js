@@ -45,11 +45,10 @@ export function create(app, core) {
     } catch (err) { say(err.message); return null; }
   }
 
-  let arriving = false;                                  // building was just switched on, with this tool still in the hand from last time
-  app.bus.on('build:mode', ({ active }) => { arriving = active; if (active) queueMicrotask(() => { arriving = false; }); });
   core.addTool({
     id: 'plans', title: 'Blueprints', icon: 'drafting-compass', order: 50,
-    enter() { if (!arriving) panel.open(); },
+    // Whoever goes through the tools one by one passes here: the library opens on a click, or when the button in the bar is pressed.
+    press() { panel.open(); },
     exit() { panel.close(); },
     pointer(e) { if (e.down && e.button === 'main') panel.open(); },
     hud: () => [{ keys: ['build.main'], text: 'Choose a blueprint', press: 'build.main' }],

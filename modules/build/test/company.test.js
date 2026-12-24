@@ -11,6 +11,7 @@ import { FRAME_MAX, decodeCursor, encodeCursor } from '../shared/cursor.js';
 import { OPS, sculpt } from '../shared/sculpt.js';
 import { boxCells } from '../shared/volume.js';
 import { createEdit } from '../client/edit.js';
+import { OFFLINE, createLine } from '../client/line.js';
 import { condense, createHistory } from '../client/company/history.js';
 import { brushCells, brushOffsets, cast, createMemory, createPath } from '../client/company/stroke.js';
 
@@ -65,7 +66,7 @@ async function builder(s, world, name, { lag = 0 } = {}) {
   };
 
   const app = {
-    bus, store: { get: k => ({ me: { id: c.me.id, role: c.me.role }, role: c.room.role })[k] }, log: { error: (...a) => { throw new Error(a.join(' ')); } },
+    bus, store: { get: k => ({ me: { id: c.me.id, role: c.me.role }, role: c.room.role, world })[k] }, log: { error: (...a) => { throw new Error(a.join(' ')); } },
     ui: { toast: (text, o) => toasts.push(text) }, player: { can: () => true, x: 100, y: 45, z: 90, crouching: false },
     players: {
       all: () => [{ me: true, name }], get: () => ({ netId: me }),
@@ -90,7 +91,8 @@ async function builder(s, world, name, { lag = 0 } = {}) {
       remove: ids => c.request('prop.remove', { ids }),
     },
   };
-  const core = { symmetry: null, why: () => 'no', frames: { set() {} } }, silent = { undo() {}, redo() {}, none() {} };
+  const core = { symmetry: null, why: () => 'no', refuse: () => core.line.refuse(), frames: { set() {} } }, silent = { undo() {}, redo() {}, none() {} };
+  core.line = createLine(app, core, 20);
   core.editor = createEdit(app, core); core.edit = core.editor.edit; core.things = core.editor.things;
   core.history = createHistory(app, core, silent).history;
   return {
@@ -217,6 +219,90 @@ test('200,000 blocks go back and forth without a refused message', async () => {
     for (let x = 40; x < 90; x++) for (let y = 20; y < 60; y++) for (let z = 15; z < 115; z++) if (room.voxels.get(x, y, z) === RED) n++;
     assert.equal(n, 200000);
     assert.deepEqual(ann.rejects, []);
+  });
+});
+
+test('what was left out because somebody stood there comes with the next press of the same key', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann'), me = ann.app.player, home = { x: me.x, y: me.y }, wall = () => wallOf(ann.cells).filter(c => c === RED).length;
+    ann.core.edit(boxCells(WALL, RED));
+    await ann.settled();
+    ann.history.undo(); await ann.settled();
+    assert.equal(wall(), 0);
+    Object.assign(me, { x: 104.5, y: 30, z: 100.5 });
+    ann.history.redo(); await ann.settled();
+    assert.equal(wall(), 78, 'two blocks would have closed around her');
+    assert.match(ann.toasts.at(-1), /^Left room for you\. Step aside and press .* again for the rest\.$/);
+    assert.equal(ann.history.redos, 1, 'the rest is still owed, so the button stays lit');
+    ann.history.redo(); await ann.settled();
+    assert.equal(wall(), 78, 'she has not moved');
+    Object.assign(me, home);
+    ann.history.redo(); await ann.settled();
+    assert.equal(wall(), 80);
+    assert.deepEqual([ann.history.undos, ann.history.redos], [1, 0]);
+
+    // The other key takes back what came, however little it was, and something new ends the debt.
+    ann.history.undo(); await ann.settled();
+    Object.assign(me, { x: 104.5, y: 30 });
+    ann.history.redo(); await ann.settled();
+    ann.history.undo(); await ann.settled();
+    assert.equal(wall(), 0);
+    ann.history.redo(); await ann.settled();
+    ann.core.edit([100, 45, 100, BLUE]);
+    assert.equal(ann.history.redos, 0);
+
+    // Somebody who never moves holds up one step, not the whole history.
+    Object.assign(me, home);
+    ann.core.edit([106, 30, 100, 0, 106, 31, 100, 0]); await ann.settled();
+    Object.assign(me, { x: 106.5, y: 30, z: 100.5 });
+    ann.history.undo(); await ann.settled();
+    assert.match(ann.toasts.at(-1), /Step aside/);
+    ann.history.undo(); await ann.settled();
+    assert.equal(ann.toasts.at(-1), 'You are still standing there. The same key goes on without the rest now.');
+    assert.equal(ann.cells.get(100, 45, 100), BLUE);
+    ann.history.undo(); await ann.settled();
+    assert.equal(ann.cells.get(100, 45, 100), 0, 'the step before');
+  });
+});
+
+test('nobody builds while the sign of the broken line is up, and what was built before it can still be taken back', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann'), { bus } = ann.app;
+    ann.core.edit(boxCells(WALL, RED));
+    await ann.settled();
+    bus.emit('net:lost', {});
+    assert.ok(ann.core.edit([100, 45, 100, BLUE]), 'a short break stops nobody');
+    await sleep(50);
+    assert.equal(ann.core.edit([101, 45, 100, BLUE]), null);
+    ann.history.undo(); ann.core.edit([102, 45, 100, BLUE]);
+    assert.equal(await ann.core.things.place({ type: 'core:lamp-street', x: 100.5, y: 30, z: 95.5, yaw: 0, scale: 1 }), null);
+    assert.deepEqual(ann.toasts, [OFFLINE], 'said once, however often one tries');
+    assert.equal(ann.history.undos, 2);
+    bus.emit('world:leave', {}); bus.emit('world:enter', { world }); bus.emit('net:back', {});
+    assert.equal(ann.history.undos, 2, 'the same world, loaded anew');
+    await ann.settled();
+    await ann.undoAll(); await ann.settled();
+    assert.ok(wallOf(ann.cells).every(c => c === 0));
+    assert.equal(ann.cells.get(100, 45, 100), 0);
+
+    ann.core.edit([100, 45, 100, BLUE]); await ann.settled();
+    bus.emit('world:leave', {});
+    assert.equal(ann.history.undos, 0, 'an ordinary journey ends the history');
+    ann.core.edit([100, 46, 100, BLUE]); await ann.settled();
+    bus.emit('net:lost', {}); bus.emit('world:leave', {}); bus.emit('world:enter', { world: { id: 'elsewhere' } }); bus.emit('net:back', {});
+    assert.equal(ann.history.undos, 0, 'and so does another world after a break');
+  });
+});
+
+test('a large step that was still growing when the line broke goes on in the world that was loaded anew', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann'), { bus } = ann.app, box = { min: [40, 20, 15], max: [79, 39, 54] };
+    s.kernel.worlds.setRole(world.id, ann.c.me.id, 'editor');
+    const entry = ann.core.edit(boxCells(box, RED));
+    bus.emit('net:lost', {}); bus.emit('world:leave', {}); bus.emit('world:enter', { world }); bus.emit('net:back', {});
+    await entry.done; await ann.settled();
+    assert.equal(ann.cells.get(79, 39, 54), RED);
+    assert.equal(s.kernel.rooms.byWorld(world.id)[0].voxels.get(79, 39, 54), RED);
   });
 });
 

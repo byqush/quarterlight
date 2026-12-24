@@ -122,7 +122,7 @@ export function wiring(app, tools) {
   function whyNot() {
     const world = app.store.get('world');
     if (!world || world.system) return 'This place belongs to everybody. Machines and wires work in a world of your own.';
-    return world.rules?.build === 'none' ? 'Building is switched off in this world, and so are its wires.' : 'Only the wrights of this world can touch its wires. Ask the owner to let you in.';
+    return world.rules?.build === 'none' ? 'Building is switched off in this world, and so are its wires.' : 'Only the builders of this world can touch its wires. Ask the owner to let you build.';
   }
   function toggle() {
     const build = app.tryUse('build');

@@ -12,6 +12,16 @@ const names = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).jo
 const big = s => s[0].toUpperCase() + s.slice(1);
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
+/** The smallest rectangle around everything that differs between two maps, in parts of the whole: { x, z, w, d }, or null. */
+export function whereDifferent(map, other, nx, nz) {
+  let x0 = nx, x1 = -1, z0 = nz, z1 = -1;
+  for (let i = 0; i < map.length; i += 2) if (map[i] !== other[i] || (map[i] && map[i + 1] !== other[i + 1])) {
+    const x = i / 2 % nx, z = i / 2 / nx | 0;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z;
+  }
+  return x1 < 0 ? null : { x: x0 / nx, z: z0 / nz, w: (x1 - x0 + 1) / nx, d: (z1 - z0 + 1) / nz };
+}
+
 /** Returns { rewind(worldId) }. ops: see index.js. */
 export function createRewind(ops) {
   const { app } = ops, { ui, net, store } = app, { h, icon } = ui;
@@ -64,7 +74,7 @@ export function createRewind(ops) {
     let gone = false, tape = null, at = 0, list = [], timer = 0, only = false;
     const maps = new Map();              // moment id -> Uint16Array
 
-    const canvas = h('canvas.ops-tape-map', { role: 'img' }), me = h('i.ops-tape-me', { hidden: true, title: 'You are here' }), veil = h('div.ops-tape-veil', { hidden: true }), frame = h('div.ops-tape-frame', null, canvas, me, veil);
+    const canvas = h('canvas.ops-tape-map', { role: 'img' }), me = h('i.ops-tape-me', { hidden: true, title: 'You are here' }), spot = h('i.ops-tape-spot', { hidden: true }), veil = h('div.ops-tape-veil', { hidden: true }), frame = h('div.ops-tape-frame', null, canvas, me, spot, veil);
     const day = h('span.ops-tape-day'), clock = h('b.ops-tape-clock.num'), kind = h('p.ops-tape-kind'), facts = h('div.ops-tape-facts'), who = h('p.ops-tape-who'), differs = h('p.ops-tape-differs', { role: 'status' });
     const compare = h('button.small', { 'aria-pressed': 'false', onclick: () => { only = !only; compare.setAttribute('aria-pressed', String(only)); draw(); } }, icon('scan-search', 17), 'Only what is different');
     const slider = h('input.ops-tape-slider', { type: 'range', min: 0, step: 1, 'aria-label': 'Moment on the tape', oninput: () => go(Number(slider.value)) }), ticks = h('div.ops-tape-ticks', { 'aria-hidden': 'true' });
@@ -141,8 +151,11 @@ export function createRewind(ops) {
       veil.hidden = true;
       veil.replaceChildren();
       canvas.setAttribute('aria-label', `${tape.world.name} from above, ${now ? 'now' : when(local(app, m.at))}`);
-      differs.textContent = now ? '' : n ? `From above, ${many(n, 'spot looks', 'spots look')} different from now.` : 'From above it looks the same as now. Something under a roof may still be different.';
+      differs.textContent = now ? '' : n ? `${many(n, 'spot looks', 'spots look')} different from above.` : 'From above it looks the same as now. Something under a roof may still be different.';
       compare.hidden = now || !n;
+      const where = only && !now ? whereDifferent(map, today, nx, nz) : null;       // one block is less than a dot on the glass of a phone
+      spot.hidden = !where;
+      if (where) for (const [key, part] of [['left', where.x], ['top', where.z], ['width', where.w], ['height', where.d]]) spot.style[key] = `${part * 100}%`;
       const inside = here()?.id === tape.world.id;
       me.hidden = !inside;
       if (inside) { me.style.left = `${app.player.x / nx * 100}%`; me.style.top = `${app.player.z / nz * 100}%`; me.style.setProperty('--turn', `${-app.player.yaw}rad`); }

@@ -33,7 +33,9 @@
 .ops-tape-me::before { content: ''; position: absolute; left: -0.45rem; top: -0.7rem; width: 0.9rem; height: 1.2rem; background: var(--paper); clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%); transform: rotate(var(--turn, 0rad)); transform-origin: 50% 58%; }
 .ops-tape-me::after { content: ''; position: absolute; left: -0.95rem; top: -0.95rem; width: 1.9rem; height: 1.9rem; border: 2px solid var(--ink); border-radius: 50%; background: rgba(13, 16, 32, 0.55); z-index: -1; }
 .ops-tape-me { isolation: isolate; }
-.ops-tape-me[hidden], .ops-tape-veil[hidden] { display: none; }
+.ops-tape-spot { position: absolute; pointer-events: none; }
+.ops-tape-spot::before { content: ''; position: absolute; left: 50%; top: 50%; width: calc(100% + 0.9rem); height: calc(100% + 0.9rem); border: 2px solid var(--bulb); border-radius: 3px; transform: translate(-50%, -50%); box-shadow: 0 0 0 1px var(--ink), inset 0 0 0 1px var(--ink); }
+.ops-tape-me[hidden], .ops-tape-spot[hidden], .ops-tape-veil[hidden] { display: none; }
 .ops-tape-veil { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s4); background: rgba(6, 7, 14, 0.45); text-align: center; }
 .ops-tape-side { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
 .ops-tape-day { display: block; font: 600 var(--t-lg)/1.2 var(--font-tight); color: var(--paper-dim); }
@@ -79,11 +81,14 @@
 /* A phone on its side: the button moves up beside the slider, so that the map keeps the height. */
 @media (max-height: 520px) and (min-width: 561px) {
   .panel-body.ops-tape { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); overflow: hidden; }
-  .ops-tape-view { grid-column: 1 / -1; }
+  .ops-tape-view { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) 17rem; }       /* the map is as high as it can be: what is beside it is free */
   .ops-tape-stage { min-height: 0; }
   .ops-tape-side { overflow: auto; }
+  .ops-tape-side > div:first-child { display: flex; align-items: baseline; gap: var(--s2); }
   .ops-tape-day { font-size: var(--t-md); }
-  .ops-tape-facts { gap: var(--s4); }
+  .ops-tape-facts { flex-wrap: wrap; gap: 0 var(--s4); }
+  .ops-tape-facts > .stat { display: flex; flex-direction: row; align-items: baseline; gap: var(--s1); }
+  .ops-tape-facts > .stat > b { font-size: var(--t-md); }
   .ops-tape-foot { position: static; margin: 0; padding: 0; border: 0; background: none; }
   .ops-tape-hint { display: none; }
 }

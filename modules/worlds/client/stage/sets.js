@@ -290,7 +290,7 @@ export function roundTheClock(s) {
 
 // ── desire lines ──────────────────────────────────────────────────────────
 const PETALS = ['#ff7a3d', '#ff4f7b', '#ffd27a', '#6aa8ff', '#c58bff', '#fff3e2'];
-const SEE = 58, MOST = 2600, GROW = 0.95;
+const SEE = 58, MOST = 3400, GROW = 0.95;
 const TUNE = [0, 2, 4, 7, 9, 12, 14, 16];
 
 /** Flat pieces only, both sides visible: a stem, two leaves, petals and a heart. About thirty triangles. */
@@ -362,10 +362,16 @@ export function desireLines(s) {
     if (now > 2) bed.put(0, x + dice(x, z, 3), y, z + dice(x, z, 4), size(was > 2 ? full[was] : 0, full[now]), turn + 2);
     const patch = Math.sin(x * 0.17 + 1.3) + Math.sin(z * 0.21) + Math.sin((x + z) * 0.09 + 2) + dice(x, z, 5) * 1.5;        // the colours come in drifts
     const near = (x - hereX) ** 2 + (z - hereZ) ** 2 < 600;                            // further away one flower stands for its neighbours
-    for (let n = 0, most = near ? many[now] : 1; n < most; n++) {
+    // Three times as many in the middle of a path, thinning out towards its edge, where some cells have few.
+    const beside = (stage[i - 1] > 0) + (stage[i + 1] > 0) + (stage[i - N] > 0) + (stage[i + N] > 0), most = !near ? (beside > 1 || dice(x, z, 40) < 0.55 ? 1 : 0) : beside > 3 ? many[now] * 3 : beside > 1 ? many[now] * 2 : many[now] - (dice(x, z, 40) < 0.5 ? 1 : 0);
+    for (let n = 0; n < most; n++) {
       const kind = 1 + ((Math.floor(patch * 1.1 + (n && dice(x, z, 6 + n) > 0.7 ? 1 : 0)) % PETALS.length) + PETALS.length) % PETALS.length;
-      const k = (0.8 + dice(x, z, 10 + n) * 0.45) * size(n < many[was] ? full[was] : 0, full[now]);
-      if (k > 0.01) bed.put(kind, x + 0.12 + dice(x, z, 20 + n) * 0.76, y, z + 0.12 + dice(x, z, 30 + n) * 0.76, k, turn + n * 2.1);
+      const k = (0.8 + dice(x, z, 10 + n) * 0.45) * size(was ? full[was] * (n < many[was] ? 1 : 0) : 0, full[now]);
+      if (k <= 0.01) continue;
+      // Some stand a little beyond the edge of the cell, as long as the ground there is as high: nothing that grows ends in a straight line.
+      let fx = x + 0.5 + (dice(x, z, 20 + n) - 0.5) * 1.7, fz = z + 0.5 + (dice(x, z, 30 + n) - 0.5) * 1.7;
+      if (!linesGrow(Math.floor(fx), Math.floor(fz)) || feet[Math.floor(fx) + Math.floor(fz) * N] !== y) { fx = x + 0.5 + (fx - x - 0.5) * 0.45; fz = z + 0.5 + (fz - z - 0.5) * 0.45; }
+      bed.put(kind, fx, y, fz, k, turn + n * 2.1);
     }
   }
 

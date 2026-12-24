@@ -138,7 +138,7 @@ export function createRowPage(c, rows) {
   function candidates() {
     const found = new Map(), row = rows.get();
     for (const f of c.friends.list()) if (f.place && f.place.state !== 'offline' && !f.row) found.set(f.id, { ...f, sub: 'Friend' });
-    for (const p of app.players.all()) if (!p.me && !p.extra?.row && !found.has(p.id)) found.set(p.id, { ...kit.personOf(p), sub: 'Here with you' });
+    for (const p of kit.around()) if (!p.extra?.row && !found.has(p.id)) found.set(p.id, { ...kit.personOf(p), sub: 'Here with you' });
     return [...found.values()].filter(p => !row.members.some(m => m.id === p.id));
   }
   async function askSomebody() {
@@ -149,7 +149,7 @@ export function createRowPage(c, rows) {
     });
     await app.ui.dialog({
       title: 'Who should stand in your Row?',
-      body: people.length ? h('div.list.social-row-pick', null, list) : 'Nobody without a Row is around, and none of your friends are online. Walk up to somebody, press E, and choose Invite into your Row.',
+      body: people.length ? h('div.list.social-row-pick', null, list) : `Nobody without a Row is around, and none of your friends are online. Walk up to somebody, ${app.input.device === 'touch' ? 'tap Use' : `press ${app.input.glyph('interact.use')}`}, and choose Invite into your Row.`,
       actions: [{ id: 'ok', label: 'Done', primary: true }],
     });
   }

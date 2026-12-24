@@ -1,0 +1,72 @@
+// Where messages stand. In the world they hang at the upper right, below the coins and below whatever is in the way there. While a panel is open they
+// never lie on its name, its buttons, its pages or its text: they take the free part of its title bar, or the room beside it, and where there is
+// neither, as on a phone, the line right below the title bar.
+const MANY = 4;                 // messages at once
+const IN_HEAD = 20, BESIDE = 18;   // rem of free width that a message needs in a title bar, and beside a panel
+const WIDEST = 44, CORNER = 24, BELOW = 34;    // rem, the widest a message gets in each place
+
+export function createLane(root, layers, lane, roomChanged) {
+  const topSlot = layers.hud.querySelector('.at-top'), rightSlot = layers.hud.querySelector('.at-right');
+  let where = '';
+  const px = (name, value) => root.style.setProperty(`--toast-${name}`, value === null ? 'auto' : `${Math.round(value)}px`);
+
+  /** What stands in a title bar, as [left, right] of the free part behind the name. */
+  function freeInHead(head, rem) {
+    const name = head.querySelector('h2')?.getBoundingClientRect(), box = head.getBoundingClientRect();
+    if (!name) return [box.left + rem, box.right - rem];                 // the marquee of the menu says nothing that has to be read
+    const parts = [...head.children].flatMap(el => (el.classList.contains('panel-tools') ? [...el.children] : [el])).filter(el => el.offsetWidth).map(el => el.getBoundingClientRect().left);
+    return [name.right + rem, Math.min(box.right, ...parts.filter(left => left > name.right)) - rem];
+  }
+
+  /** 'head', 'beside', 'below', or '' when there is no panel in the middle that could be covered. */
+  function overPanel() {
+    const panel = layers.panel.querySelector('.panel.side-center:not([hidden])'), head = panel?.querySelector('.cab-marquee') ?? panel?.querySelector('.panel-head');
+    if (!head?.offsetWidth || layers.dialog.childElementCount) return '';
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), page = root.getBoundingClientRect(), box = panel.getBoundingClientRect(), bar = head.getBoundingClientRect();
+    const [from, to] = freeInHead(head, rem), sign = head.matches('.cab-marquee');
+    const left = layers.panel.querySelector('.panel.side-left')?.getBoundingClientRect().right ?? page.left, room = box.left - left, beside = room >= BESIDE * rem;
+    if (sign ? !beside : to - from >= IN_HEAD * rem) {
+      const width = Math.min(to - from, (sign ? CORNER : WIDEST) * rem);
+      px('x', (sign ? (from + to - width) / 2 : to - width) - page.left); px('width', width); px('y', bar.top - page.top + 0.45 * rem);
+      return 'head';
+    }
+    if (beside) {
+      px('x', left - page.left + rem); px('width', Math.min(room - 2 * rem, CORNER * rem)); px('y', null);
+      return 'beside';
+    }
+    const width = Math.min(box.width - 1.6 * rem, BELOW * rem);
+    px('x', box.left - page.left + (box.width - width) / 2); px('width', width); px('y', bar.bottom - page.top + 0.4 * rem);
+    return 'below';
+  }
+
+  function place() {
+    const next = overPanel();
+    if (next !== where) { where = next; root.dataset.toasts = next; roomChanged(); }
+    // In the world they begin below whatever stands over them: a banner always, the compass on a narrow screen.
+    const left = lane.offsetLeft, right = left + lane.offsetWidth;
+    let low = 0;
+    const sign = layers.banner.lastElementChild;                    // while it hangs there, the compass is not to be seen
+    // The slot itself is a row of the grid and half as high as the window, so its parts are asked.
+    for (const el of sign ? [sign] : topSlot.children) {
+      if (!el.offsetHeight) continue;
+      const from = el === sign ? el.offsetLeft - el.offsetWidth / 2 : el.offsetLeft;             // a banner is centred by a transform
+      if (from < right && from + el.offsetWidth > left) low = Math.max(low, el.offsetTop + el.offsetHeight);
+    }
+    root.style.setProperty('--toast-top', low ? `${low + 12}px` : '0px');
+    // And whatever stands at the right edge, such as an invitation, begins below the toasts when there is no room for both side by side.
+    const box = lane.getBoundingClientRect(), beside = box.height > 0 && box.left > innerWidth / 2;
+    root.style.setProperty('--toast-room', beside ? `${Math.max(0, Math.round(box.bottom - rightSlot.getBoundingClientRect().top))}px` : '0px');
+  }
+
+  const sizes = new ResizeObserver(place);
+  for (const el of [topSlot, lane, ...topSlot.children]) sizes.observe(el);
+  new MutationObserver(list => {
+    for (const { addedNodes, removedNodes } of list) { for (const el of addedNodes) sizes.observe(el); for (const el of removedNodes) sizes.unobserve(el); }
+    place();
+  }).observe(topSlot, { childList: true });
+  new MutationObserver(place).observe(layers.banner, { childList: true });
+  window.addEventListener('resize', place);
+  layers.panel.addEventListener('animationend', e => { if (e.animationName === 'panel-in') place(); });
+
+  return { place, /** How many messages may be seen at once. */ room: () => (where === 'head' || where === 'below' ? 1 : MANY) };
+}

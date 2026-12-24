@@ -51,6 +51,7 @@ export function createNet(kernel) {
   const lines = new Map();               // user id -> Line, exactly one
   const limits = new Map();              // user id -> { buckets, complained, gone }
   const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: LIMITS.binaryBytes, clientTracking: false, autoPong: false });
+  const run = Math.random().toString(36).slice(2, 12);       // which start of the server this is: a page that finds another one knows that something may be missing
   const traffic = { in: new Map(), out: new Map() };         // what -> [frames, bytes] since the start, read by the module "net"
   let corked = [], closing = false, over = false;          // over: every line has ended, the database may be closed
 
@@ -244,7 +245,7 @@ export function createNet(kernel) {
       before.send('kicked', { reason: TAKEN_OVER });
       before.ws.close(CLOSE.REPLACED, 'replaced');
     }
-    line.send('hello', { now: now(), me: users._me(user), coins: kernel.wallet.balance(user.id), items: kernel.inventory.list(user.id) });
+    line.send('hello', { now: now(), run, me: users._me(user), coins: kernel.wallet.balance(user.id), items: kernel.inventory.list(user.id) });
     metrics.gauge('net.lines', lines.size);
     kernel.rooms._reconnected(user.id);
   }

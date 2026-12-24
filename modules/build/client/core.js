@@ -3,6 +3,7 @@
 //   build:mode { active }        build:tool { tool, old }     build:tools {}            the list of tools changed
 //   build:slots { slot }         build:style {}               shape, turn or tip changed
 //   build:selection { box }      build:history {}             build:shelf {}            somebody wants to see the shelf
+//   build:step {}                somebody goes through the tools one by one
 //   build:refused { why }        build:edit { entry, cells, quiet, label }              build:thing { entry, step }
 import { ORDER } from '../../../shared/constants.js';
 import { SHAPE_NAMES } from '../../../shared/cells.js';
@@ -12,15 +13,25 @@ import { createAim } from './aim.js';
 import { createEdit } from './edit.js';
 import { createFrames } from './frames.js';
 import { createHandles } from './handles.js';
+import { createLine } from './line.js';
 
-const HOOKS = ['enter', 'exit', 'frame', 'pointer', 'wheel', 'key', 'hud', 'arrows'];
+const HOOKS = ['enter', 'exit', 'frame', 'pointer', 'wheel', 'key', 'hud', 'arrows', 'keeps', 'press', 'doing'];
 const nothing = { push() {}, undo() {}, redo() {}, clear() {}, get undos() { return 0; }, get redos() { return 0; } };
 
 export function createCore(app) {
   const { bus, store, reg } = app, tools = [], held = new Map();
-  let active = false, tool = null, wanted = null, slot = 0, shape = 0, turn = 0, tip = false, selection = null;
+  let active = false, tool = null, wanted = null, slot = 0, selection = null;
   const known = s => s && (s[0] === 'prop' ? reg.props : reg.blocks).has(s[1]);
   const slots = Array.from({ length: 9 }, (_, i) => (known(FIRST_SLOTS[i]) ? { kind: FIRST_SLOTS[i][0], id: FIRST_SLOTS[i][1] } : null));
+  // Every slot remembers its own shape, turn and tip: stairs in one slot, a full block in the next, and going from one to the other asks for nothing.
+  const styles = slots.map(() => ({ shape: 0, turn: 0, tip: false }));
+  /** The slot whose block a click would place: the one in the hand, or the first block of the bar while a thing is in the hand. */
+  const blockSlot = () => { if (slots[slot]?.kind === 'block') return slot; const i = slots.findIndex(q => q?.kind === 'block'); return i < 0 ? slot : i; };
+  function restyle(s, next) {
+    if (Number.isInteger(next?.shape)) s.shape = ((next.shape % 8) + 8) % 8;
+    if (Number.isInteger(next?.turn)) s.turn = next.turn & 3;
+    if (typeof next?.tip === 'boolean') s.tip = next.tip;
+  }
 
   /** Calls one function of a tool. A tool that fails is put away and the player goes on with the others. */
   function call(t, name, ...args) {
@@ -34,6 +45,8 @@ export function createCore(app) {
 
   const core = {
     get active() { return active; },
+    /** The tool that building begins with. */
+    get wanted() { return wanted; },
     frames: createFrames(app),
     aim: createAim(app),
 
@@ -44,8 +57,12 @@ export function createCore(app) {
       if (!world) return 'There is no ground under you yet.';
       if (world.system) return 'This place belongs to everybody, so nobody can change it.';
       if (world.rules?.build === 'none') return 'Building is switched off in this world.';
-      return 'Only its wrights can build in this world. Ask the owner to let you in.';
+      return 'Only its builders can change this world. The owner can make you one of them.';
     },
+    /** True, and the player has been told why, when nothing may be changed right now: no right to build, or no line to the server. */
+    refuse: () => core.line.refuse(),
+    /** Why a click did nothing, in one sentence. The part "place" shows it right under the crosshair. */
+    say(text) { app.ui.toast(text, { kind: 'warn' }); app.audio.play('ui:error'); },
     start() {
       if (active) return true;
       if (store.get('mode') !== 'play') return false;
@@ -80,7 +97,9 @@ export function createCore(app) {
      *   enter(data), exit(), frame(dt), pointer({ button: 'main' | 'alt' | 'pick', down, shift, ctrl, alt, cancelled }),
      *     (cancelled: the button came up only because a panel opened or the window lost the focus)
      *   wheel(step, { shift, ctrl, alt }) -> true when used, key(name, down) -> true when used, arrows() -> true while the arrow keys are needed,
-     *   hud() -> [{ keys: [action id or plain text], text, press?: action id }] }
+     *   hud() -> [{ keys: [action id or plain text], text, press?: action id }],
+     *   keeps() -> true while another block in the hand must not put this tool away (only for tools without takes: they give way to Blocks otherwise),
+     *   press(): its button in the bar was pressed, doing() -> what a hidden tool is called in the bar }
      * Returns a function that takes the tool away again.
      */
     addTool(def) {
@@ -119,8 +138,12 @@ export function createCore(app) {
     },
     nextTool(step) {
       const list = visible(), i = list.indexOf(tool);
-      if (list.length) core.setTool(list[(i + step + list.length) % list.length].id);
+      if (!list.length) return;
+      core.setTool(list[((i < 0 && step < 0 ? 0 : i) + step + list.length) % list.length].id);
+      bus.emit('build:step', {});
     },
+    /** The tool at a place of the bar, counted from 0. */
+    toolAt(i) { const t = visible()[i]; if (t) { core.setTool(t.id); bus.emit('build:step', {}); } },
 
     // ── the nine slots ────────────────────────────────────────────────────
     slots: () => slots.map(s => (s ? { ...s } : null)),
@@ -129,12 +152,15 @@ export function createCore(app) {
       slot = ((i % 9) + 9) % 9;
       const s = slots[slot];
       bus.emit('build:slots', { slot });
-      if (active && s && tool?.takes !== s.kind && (tool?.takes || s.kind === 'prop')) core.setTool(s.kind === 'prop' ? 'things' : 'blocks');
+      // Who reaches for a block wants to place it. A tool that does nothing with blocks gives way, unless it says that it is in the middle of something.
+      if (!active || !s || tool?.takes === s.kind) return;
+      if (s.kind === 'prop' || tool?.takes || call(tool, 'keeps') !== true) core.setTool(s.kind === 'prop' ? 'things' : 'blocks');
     },
-    /** entry: { kind: 'block' | 'prop', id } or null. Unknown ids are ignored. */
-    putSlot(i, entry) {
+    /** entry: { kind: 'block' | 'prop', id } or null. Unknown ids are ignored. style: { shape, turn, tip }, what is left out stays as it was in this slot. */
+    putSlot(i, entry, style = null) {
       if (entry && !known([entry.kind, entry.id])) return false;
       slots[i] = entry ? { kind: entry.kind, id: entry.id } : null;
+      if (style) { restyle(styles[i], style); bus.emit('build:style', {}); }
       if (i === slot) core.setSlot(i); else bus.emit('build:slots', { slot });
       return true;
     },
@@ -145,25 +171,23 @@ export function createCore(app) {
     },
     /** The block in the hand, or the first one of the bar while a thing is in the hand. Null when the bar holds no block at all. */
     block() {
-      const s = slots[slot]?.kind === 'block' ? slots[slot] : slots.find(q => q?.kind === 'block');
-      return s ? reg.blocks.get(s.id) : null;
+      const s = slots[blockSlot()];
+      return s?.kind === 'block' ? reg.blocks.get(s.id) : null;
     },
 
     // ── how blocks are put down ───────────────────────────────────────────
-    get shape() { return shape; },
-    get turn() { return turn; },
-    get tip() { return tip; },
-    shapeName: () => SHAPE_NAMES[shape],
-    setStyle(next) {
-      if (next.shape !== undefined) shape = ((next.shape % 8) + 8) % 8;
-      if (next.turn !== undefined) turn = next.turn & 3;
-      if (next.tip !== undefined) tip = next.tip === true;
-      bus.emit('build:style', {});
-    },
-    /** The cell that a click would place now, turned towards the player. 0 without a block. */
-    cell() {
+    get shape() { return styles[blockSlot()].shape; },
+    get turn() { return styles[blockSlot()].turn; },
+    get tip() { return styles[blockSlot()].tip; },
+    shapeName: () => SHAPE_NAMES[core.shape],
+    /** Shape, turn and tip of every slot, copies. */
+    styles: () => styles.map(s => ({ ...s })),
+    /** Changes the block in the hand, and only that slot. */
+    setStyle(next) { restyle(styles[blockSlot()], next); bus.emit('build:style', {}); },
+    /** The cell that a click would place now, turned towards the player. 0 without a block. over: where, when it is not simply the aim. */
+    cell(over = core.aim) {
       const def = core.block(), { aim } = core;
-      return def ? orient(def.num, shape, { look: aim.dir, normal: aim.kind === 'air' ? null : aim.normal, height: aim.height, turn, tip, def }) : 0;
+      return def ? orient(def.num, core.shape, { look: aim.dir, normal: over.kind === 'air' ? null : over.normal, height: over.height, turn: core.turn, tip: core.tip, def }) : 0;
     },
 
     // ── shared by several tools ───────────────────────────────────────────
@@ -201,14 +225,15 @@ export function createCore(app) {
     },
     key(name, down) {
       if (!active || call(tool, 'key', name, down) === true || !down) return;
-      if (name === 'turn' || name === 'turnBack') core.setStyle({ turn: turn + (name === 'turn' ? 1 : 3) });
-      else if (name === 'tip') core.setStyle({ tip: !tip });
-      else if (name === 'shape' || name === 'shapeBack') core.setStyle({ shape: shape + (name === 'shape' ? 1 : 7) });
+      if (name === 'turn' || name === 'turnBack') core.setStyle({ turn: core.turn + (name === 'turn' ? 1 : 3) });
+      else if (name === 'tip') core.setStyle({ tip: !core.tip });
+      else if (name === 'shape' || name === 'shapeBack') core.setStyle({ shape: core.shape + (name === 'shape' ? 1 : 7) });
       else if (name === 'all' && selection) core.select(null);
     },
   };
   const visible = () => tools.filter(t => !t.hidden);
 
+  core.line = createLine(app, core);
   core.handles = createHandles(app, core.aim);
   Object.assign(core, { editor: createEdit(app, core) });
   core.edit = core.editor.edit;
@@ -223,6 +248,20 @@ export function createCore(app) {
     core.frames.update();
   }, ORDER.CAMERA + 10);
 
-  bus.on('world:leave', () => { core.stop(); selection = null; core.frames.clear(); core.frames.update(); }, { order: -10 });
+  bus.on('world:leave', () => {
+    core.line.leave(active && { tool: wanted, slot, selection });
+    core.stop();
+    selection = null;
+    core.frames.clear();
+    core.frames.update();
+  }, { order: -10 });
+  // The same world again after the line broke: building goes on where it was. Late, so that everybody else has got the world first.
+  bus.on('world:enter', ({ world }) => {
+    const was = core.line.enter(world);
+    if (!was || !app.player.can('build')) return;
+    if (tools.some(t => t.id === was.tool && !t.hidden)) wanted = was.tool;
+    if (Number.isInteger(was.slot) && was.slot !== slot) core.setSlot(was.slot);
+    if (core.start() && was.selection) core.select(was.selection);
+  }, { order: 10 });
   return core;
 }

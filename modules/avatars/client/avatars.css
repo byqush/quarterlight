@@ -6,6 +6,9 @@
 }
 .avatars-swatch:hover { transform: translateY(-2px); background: var(--c); }
 .avatars-swatch[aria-checked=true], .avatars-swatch-free.is-on { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--bulb); }
+/* White is where the keyboard is, yellow is what is chosen: both can be on one card, or side by side. */
+.avatars-swatch:focus-visible, .avatars-swatch-free:focus-visible, .avatars-tile:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+.avatars-swatch[aria-checked=true]:focus-visible, .avatars-swatch-free.is-on:focus-visible { outline-offset: 6px; }
 .avatars-swatch-free { width: 2rem; height: 2rem; min-height: 0; padding: 0; border: 1px dashed var(--line-hi); border-radius: var(--corner); background: var(--well); cursor: pointer; }
 
 .avatars-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); gap: var(--s3); }

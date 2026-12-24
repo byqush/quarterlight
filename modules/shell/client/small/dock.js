@@ -4,7 +4,7 @@ import { actionOn } from '../lib.js';
 /** From top to bottom, the most used ones nearest to the thumb. key: where the action lives on a keyboard by default. */
 export const KEYS = [
   { id: 'menu', key: 'Escape', icon: 'menu', label: 'Menu', name: 'Open the menu' },
-  { id: 'map', key: 'KeyM', icon: 'map', label: 'Map', name: 'Map and worlds' },
+  { id: 'map', key: 'KeyM', icon: 'map', label: 'Atlas', name: 'Atlas of worlds' },
   { id: 'people', key: 'Tab', icon: 'users', label: 'People', name: 'See who is here' },
   { id: 'view', key: 'KeyV', icon: 'camera', label: 'View', name: 'Change the view' },
   { id: 'chat', key: 'Enter', icon: 'message-circle', label: 'Chat', name: 'Say something' },

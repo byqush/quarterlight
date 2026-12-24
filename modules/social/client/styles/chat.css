@@ -30,16 +30,17 @@ button.social-who:active:not(:disabled) { transform: none; box-shadow: none; }
 
 .social-write, .social-keys { display: none; }
 
+/* the root carries the class is-open too, while any panel is open: every rule of this part names the chat itself */
 /* ── while you type: everything that was said ────────────────────────────────────────────────────────────── */
 .social-chat.is-open { padding: 0.7rem; background: var(--ink); border: 1px solid var(--line); border-left: 3px solid var(--tone); border-radius: var(--corner); box-shadow: var(--lift); }
-.is-open > .social-lines { gap: 0; max-height: min(17rem, 38vh); padding-right: 0.4rem; overflow: hidden auto; overscroll-behavior: contain; pointer-events: auto; }
-.is-open > .social-lines > .social-line { display: block; flex: none; width: 100%; padding: 0.14rem 0.2rem 0.18rem 0.6rem; background: none; border-radius: 0; animation: none; opacity: 1; transition: none; }
-.is-open > .social-lines > .social-line[data-channel=here]:not(.is-system, .is-note) { border-left-color: transparent; }
-.is-open button.social-who:hover { background: none; text-decoration: underline; text-underline-offset: 0.2em; }
-.is-open .social-place { display: flex; align-items: center; gap: 0.7rem; flex: none; width: 100%; padding: 0.35rem 0 0.35rem 0.6rem; font: 600 var(--t-sm)/1.2 var(--font-tight); color: var(--ash); }
-.is-open .social-place::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.social-chat.is-open > .social-lines { gap: 0; max-height: min(17rem, 38vh); padding-right: 0.4rem; overflow: hidden auto; overscroll-behavior: contain; pointer-events: auto; }
+.social-chat.is-open > .social-lines > .social-line { display: block; flex: none; width: 100%; padding: 0.14rem 0.2rem 0.18rem 0.6rem; background: none; border-radius: 0; animation: none; opacity: 1; transition: none; }
+.social-chat.is-open > .social-lines > .social-line[data-channel=here]:not(.is-system, .is-note) { border-left-color: transparent; }
+.social-chat.is-open button.social-who:hover { background: none; text-decoration: underline; text-underline-offset: 0.2em; }
+.social-chat.is-open .social-place { display: flex; align-items: center; gap: 0.7rem; flex: none; width: 100%; padding: 0.35rem 0 0.35rem 0.6rem; font: 600 var(--t-sm)/1.2 var(--font-tight); color: var(--ash); }
+.social-chat.is-open .social-place::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 
-.is-open > .social-write { display: flex; align-items: stretch; margin-top: 0.6rem; }
+.social-chat.is-open > .social-write { display: flex; align-items: stretch; margin-top: 0.6rem; }
 button.social-channel {
   --face: color-mix(in srgb, var(--tone) 22%, var(--ink)); --face-hi: color-mix(in srgb, var(--tone) 34%, var(--ink)); flex: none; max-width: 45%; margin: 0; padding: 0 0.8rem 0 0.65rem; gap: 0.45rem;
   border-radius: var(--corner) 0 0 var(--corner); box-shadow: none; color: color-mix(in srgb, var(--tone) 55%, var(--paper));
@@ -51,12 +52,16 @@ button.social-channel:active:not(:disabled) { transform: none; box-shadow: none;
 .social-left { position: absolute; right: 0.6rem; bottom: calc(100% + 0.2rem); padding: 0 0.4rem; border-radius: var(--corner); background: var(--ink); font: 700 var(--t-sm)/1.5 var(--font-tight); color: var(--bulb); font-variant-numeric: tabular-nums; }
 .social-left:empty { display: none; }
 .social-left.is-out { color: var(--rose-text); }
-.is-open > .social-keys { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; margin-top: 0.55rem; font-size: var(--t-sm); color: var(--paper-dim); }
+.social-chat.is-open > .social-keys { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; margin-top: 0.55rem; font-size: var(--t-sm); color: var(--paper-dim); }
 .social-keys kbd { height: 1.45em; min-width: 1.45em; padding: 0 0.35em; background: transparent; color: var(--paper-dim); box-shadow: inset 0 0 0 1px var(--line-hi); }
 
 /* fingers have no Enter key */
-button.social-talk { display: none; }
+button.social-talk, button.social-send { display: none; }
+#ui[data-device=touch] .social-chat.is-open > .social-write > button.social-send { display: inline-flex; flex: none; margin: 0 0 0 0.4rem; }
 @media (pointer: coarse) {
   .social-chat:not(.is-open) > button.social-talk { display: inline-flex; margin-top: var(--s2); }
-  .is-open > .social-keys { display: none; }
+  .social-chat.is-open > .social-keys { display: none; }
 }
+
+/* on a phone the open chat needs the place where the guide speaks; what it wanted to say comes again */
+#ui[data-screen=small]:has(.social-chat.is-open) [data-hud='shell.hint'] { visibility: hidden; }

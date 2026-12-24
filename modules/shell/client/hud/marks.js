@@ -8,7 +8,7 @@ import { MARKS } from '../../shared/ids.js';
 import { metres } from '../lib.js';
 
 const REACH = 2.8;                 // metres above the feet that still count as here, for signs that hang over a thing
-const NEAR = [1.5, 3];             // metres: gone at the first, whole from the second
+const NEAR = [4, 7];               // metres: gone at the first, whole from the second. Whoever stands before a thing wants to see the thing
 const SLOW = 6;                    // frames between two looks at what covers what
 const LOOK = 30;                   // frames between two looks at where the other parts of the HUD are
 const PER_SIDE = [3, 2];           // signs that wait at one side of the screen, normal and small; the compass shows the others
@@ -36,6 +36,8 @@ export function shapeOf(h, kind) {
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 /** Far distances in steps of ten: a number that never stands still cannot be read. */
 export const far = d => metres(d < 150 ? d : Math.round(d / 10) * 10);
+/** How much of a sign is left this close to its thing: 0 gone, 1 whole. */
+export const nearness = d => clamp((d - NEAR[0]) / (NEAR[1] - NEAR[0]), 0, 1);
 
 export function createMarks(shell) {
   const { app, project, calm } = shell, { h } = app.ui, { camera } = app.engine;
@@ -97,7 +99,7 @@ export function createMarks(shell) {
     const dx = m.x - app.player.x, up = m.y - app.player.y, dy = up > REACH ? up - REACH : up < 0 ? up : 0, dz = m.z - app.player.z;
     m.d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     m.here = m.d <= m.range;                                          // false for NaN too
-    m.near = clamp((m.d - NEAR[0]) / (NEAR[1] - NEAR[0]), 0, 1);
+    m.near = nearness(m.d);
     return true;
   }
 

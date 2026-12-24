@@ -1,6 +1,8 @@
 // The game in the corner of the screen: clock, gates, points or teams, lives, and the two keys that matter. Only there while one plays or looks on.
 import { ORDER } from '../../../../shared/constants.js';
+import { names } from '../../shared/names.js';
 import { TEAMS } from '../../shared/ports.js';
+import { cap } from '../caps.js';
 import { clock, points } from './now.js';
 
 const PIPS = 12;                         // with more gates than that a number is clearer than a row of lamps
@@ -16,7 +18,14 @@ export function createHud(app, tools, now) {
   async function ask(kind, body) { try { await app.net.request(kind, body); } catch (err) { app.ui.toast(err.message, { kind: 'warn' }); } }
   const again = () => { if (now.mine.id) { app.audio.play('ui:tab'); ask('logic.join', { id: now.mine.id }); } };
   const leave = () => ask('logic.quit', {});
-  const mayAgain = () => { const { game, me } = now.mine; return !!me && playing() && (game.kind === 'run' ? me.state !== 'count' : game.phase === 'lobby' && !me.set); };
+  /** What R does in a game for all at once, as the words on its button. Empty: nothing. */
+  function word({ game, me }) {
+    if (!me || game.kind === 'run') return '';
+    if (game.phase === 'over') return game.kind === 'round' && !game.waiting?.includes(me.id) ? 'Once more' : '';
+    if (game.phase !== 'lobby' || me.set) return '';
+    return !game.waits ? 'I am ready' : !game.alone ? '' : game.players.length === 1 ? 'Play alone' : 'Start without more';
+  }
+  const mayAgain = () => { const { game, me } = now.mine; return !!me && playing() && (game.kind === 'run' ? me.state !== 'count' : !!word(now.mine)); };
   app.input.action('logic.game.again', { label: 'Ready, or start the run again', group: 'Games', keys: ['KeyR'], pad: 'RB', when: mayAgain }, { down: again });
   app.input.action('logic.game.leave', { label: 'Leave the game', group: 'Games', keys: ['Backspace'], when: playing }, { down: leave });
 
@@ -34,7 +43,7 @@ export function createHud(app, tools, now) {
     ? h('p.logic-game-count', null, `Gate ${Math.min(done + 1, of)} of ${of}`)
     : h('div.logic-game-pips', { role: 'img', 'aria-label': `${done} of ${of} gates` }, Array.from({ length: of }, (_, i) => h('i', { class: i < done ? 'is-done' : i === done ? 'is-next' : '' }))));
   const lives = n => h('div.logic-game-lives', { role: 'img', 'aria-label': `${n} ${n === 1 ? 'life' : 'lives'} left` }, Array.from({ length: Math.min(n, 9) }, () => h('i')));
-  const key = (id, text, run) => h('button.ghost.small', { type: 'button', onclick: run }, h('kbd', null, app.input.glyph(id)), text);
+  const key = (id, text, run) => h('button.ghost.small', { type: 'button', onclick: run }, cap(app, id), text);
 
   function teams(game, me) {
     const most = Math.max(1, game.goal || Math.max(game.teams.a, game.teams.b));
@@ -50,6 +59,9 @@ export function createHud(app, tools, now) {
   /** The line under the clock: what to do now, in a few words. */
   function note({ game, me, watching }) {
     if (watching) return game.phase === 'over' ? 'The next round is yours' : 'You are watching. The next round is yours';
+    if (game.phase === 'over') return game.waiting?.includes(me.id) ? 'You play in the next round' : '';
+    if (game.phase === 'lobby' && game.asked?.length) return `${game.waits === 1 && game.players.length === 1 ? 'It takes two. ' : ''}Asking ${names(game.asked)}`;
+    if (game.waits) return game.waits === 1 && game.players.length === 1 ? 'It takes two. Waiting for somebody' : `Waiting for ${game.waits} more`;
     if (game.phase === 'lobby') return me.set ? 'Waiting for the others' : game.players.length === 1 ? 'Waiting for company' : `${game.players.length} are in`;
     if (me.state === 'ready') return 'Run under the start line';
     if (me.state === 'count') return 'Get ready';
@@ -57,7 +69,7 @@ export function createHud(app, tools, now) {
     if (me.state === 'home') return 'You are home. Wait for the others';
     if (me.state !== 'run' || game.phase === 'over') return '';
     if (game.of && me.step >= game.of && me.next.length) return 'Now the finish';
-    if (game.kind === 'together') return game.goal ? `Collect ${game.goal} together` : 'Everybody has to make it';
+    if (game.kind === 'together') return game.goal ? `Collect ${game.goal} together` : game.players.length > 1 ? 'Everybody has to make it' : '';
     if (game.goal && game.kind === 'round') return `First to ${points(game.goal)}`;
     return '';
   }
@@ -68,7 +80,7 @@ export function createHud(app, tools, now) {
     part ??= app.ui.hud({ id: 'logic.game', slot: 'top-right', order: 10, mount });
     if (!el.box) return;
     const { game, me, watching } = mine, runs = game.kind === 'run';
-    const shown = JSON.stringify([game.title, game.phase, game.kind, game.of, game.goal, game.teams, game.total, watching, me, !runs && game.players.map(p => [p.id, p.points, p.state, p.set]), app.input.glyph('logic.game.leave')]);
+    const shown = JSON.stringify([game.title, game.phase, game.kind, game.of, game.goal, game.teams, game.total, game.waits, game.alone, game.asked, game.waiting, app.input.device, watching, me, !runs && game.players.map(p => [p.id, p.points, p.state, p.set]), app.input.glyph('logic.game.leave')]);
     if (shown === drawn) return;
     drawn = shown;
     el.box.dataset.phase = watching ? 'watch' : game.phase;
@@ -89,7 +101,8 @@ export function createHud(app, tools, now) {
     el.body.hidden = !body.length;
     const foot = [];
     if (runs && me && me.state !== 'count') foot.push(key('logic.game.again', 'Again', again));
-    if (game.phase === 'lobby' && me && !me.set) foot.push(key('logic.game.again', 'I am ready', again));
+    const more = word(mine);
+    if (more) foot.push(key('logic.game.again', more, again));
     foot.push(key('logic.game.leave', 'Leave', leave));
     el.keys.replaceChildren(...foot);
     told = '';
@@ -98,6 +111,7 @@ export function createHud(app, tools, now) {
   /** The time to show now. Text is only written when it differs: ten times a second at most. */
   function time() {
     const { game, me, watching } = now.mine, t = app.net.now();
+    if (game.waits) return ['WAITING', false];
     if (game.phase === 'lobby') return [clock(Math.max(0, game.t0 - t) + 999, 0), false];
     if (game.kind === 'run') {
       if (me.state === 'done') return [clock(me.ms), false];
@@ -113,6 +127,7 @@ export function createHud(app, tools, now) {
   }
   function tick() {
     if (!el.clock || !now.mine.id) return;
+    if (device !== app.input.device) { device = app.input.device; draw(); }
     const [text, hurry, left] = time();
     if (text !== told) { told = text; el.clock.textContent = text; }
     if (el.clock.classList.contains('is-hurry') !== !!hurry) el.clock.classList.toggle('is-hurry', !!hurry);
@@ -122,6 +137,7 @@ export function createHud(app, tools, now) {
   }
 
   now.on(draw);
+  let device = '';
   app.engine.onUpdate(tick, ORDER.UI ?? ORDER.FX);
   return { again, leave };
 }

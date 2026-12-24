@@ -14,16 +14,17 @@ export const GAMES = [
   {
     id: 'logic:game', title: 'Game cabinet', category: 'Games', tags: ['rules', 'score', 'timer', 'lobby'],
     size: [1, 2.1, 1], colliders: [{ c: [0, 1, 0], h: [0.46, 1, 0.42] }], light: { rgb: [10, 7, 4], at: [0, 1.6, 0.9] },   // E belongs to client/rules.js, because what it does changes with the game
-    data: { title: 'MY GAME', kind: 'run', seconds: 0, goal: 0, teams: false, lives: 0, lobby: 6, color: '#ff7a3d' },
-    schema: { title: 'string:1..24', kind: GAME_KINDS.map(k => k.value), seconds: 'int:0..3600', goal: 'int:0..9999', teams: 'bool', lives: 'int:0..99', lobby: 'int:0..60', color: 'color' },
+    data: { title: 'MY GAME', kind: 'run', seconds: 0, goal: 0, teams: false, lives: 0, lobby: 6, people: 0, alone: true, color: '#ff7a3d' },
+    schema: { title: 'string:1..24', kind: GAME_KINDS.map(k => k.value), seconds: 'int:0..3600', goal: 'int:0..9999', teams: 'bool', lives: 'int:0..99', lobby: 'int:0..60', people: 'int:0..16', alone: 'bool', color: 'color' },
     fields: [
       { key: 'title', label: 'Name', type: 'text', max: 24 }, { key: 'kind', label: 'Kind of game', type: 'choice', options: GAME_KINDS },
       num('seconds', 'Time limit in seconds (0: none)', 0, 3600), num('goal', 'Points to win (0: none)', 0, 9999), num('lives', 'Lives (0: endless)', 0, 99),
-      num('lobby', 'Seconds to wait for others', 0, 60), { key: 'teams', label: 'Two teams', type: 'toggle' }, { key: 'color', label: 'Paint', type: 'color' },
+      num('lobby', 'Seconds to wait for others (0: starts at once)', 0, 60), num('people', 'How many it takes (0: two where people need each other, else one)', 0, 16),
+      { key: 'alone', label: 'May begin with fewer', type: 'toggle' }, { key: 'teams', label: 'Two teams', type: 'toggle' }, { key: 'color', label: 'Paint', type: 'color' },
     ],
     gadget: {
       icon: 'gamepad-2', blurb: 'Every game needs one. It gathers players, counts, and says who won.',
-      ins: [port('start', 'Start'), port('point', 'One point for whoever did it'), port('win', 'Whoever did it wins'), port('stop', 'Stop')],
+      ins: [port('start', 'Start'), port('point', 'One point for whoever did it'), port('win', 'Whoever did it wins'), port('stop', 'Stop'), port('home', 'Whoever did it has arrived')],
       outs: [port('started', 'Game starts'), port('running', 'Game is on', 'level'), port('won', 'Somebody won'), port('ended', 'Game over'),
         port('ember', 'Ember points', 'number'), port('teal', 'Teal points', 'number')],
     },

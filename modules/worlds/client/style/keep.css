@@ -116,3 +116,4 @@ input.worlds-keep-type::placeholder { color: var(--phosphor-dim); opacity: 0.55;
 }
 @media (max-height: 480px) and (min-width: 761px) { .worlds-keep-rail > button { flex-direction: row; justify-content: flex-start; min-height: 2.4rem; padding: 0 0.6rem; } .panel-body.worlds-keep { grid-template-columns: 9rem minmax(0, 1fr); } }
 @media (pointer: coarse) { .worlds-keep-page .chip, .worlds-keep-rail > button { min-height: var(--touch); min-width: var(--touch); } }
+.worlds-keep-waits { margin-right: auto; align-self: center; color: var(--bulb); font-size: var(--t-sm); }

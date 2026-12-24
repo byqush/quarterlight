@@ -44,7 +44,7 @@ export function createLine(app, motion) {
 
   // ── aiming ────────────────────────────────────────────────────────────
   /**
-   * What the coin would meet. Only solid parts count, not the empty middle of a ring or a gate, which physics.ray would answer with.
+   * What the coin would meet. Only solid parts count, not the empty middle of a ring or a gate, which physics.ray answers with unless it is told { solid: true }. It asks here itself, because it wants to know who carries the point and how slippery it is.
    * Returns { t, at, normal, slip } or null.
    */
   function meet(o, d) {

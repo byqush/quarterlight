@@ -4,7 +4,7 @@
 // rain and storm are the same rain and flow into each other. Everything on the graphics card, every sound and the handler of the frame exist
 // only while there is weather: `Air` below is made when it begins and taken apart when it is over. What stays is one look at the sky, four times a second.
 import { ORDER } from '../../../../shared/constants.js';
-import { createBanks, createFall, createLamps, createSplashes } from './fall.js';
+import { createBanks, createFall, createSplashes } from './fall.js';
 import { createLightning } from './lightning.js';
 import { createLoop, defineSounds } from './sounds.js';
 
@@ -41,15 +41,14 @@ export function setupWeather(app, a) {
   }
 
   function begin(kind) {
-    const parts = [], off = [], lamps = createLamps(app), base = family(kind);
-    if (base !== 'fog') parts.push(createFall(app, a, base, lamps));
+    const parts = [], off = [], base = family(kind);
+    if (base !== 'fog') parts.push(createFall(app, a, base));
     if (base === 'rain') parts.push(createSplashes(app, a));
-    if (base === 'fog' || base === 'sand') parts.push(createBanks(app, a, base, lamps));
+    if (base === 'fog' || base === 'sand') parts.push(createBanks(app, a, base));
     const bolt = base === 'rain' ? createLightning(app, a) : null, sound = base === 'rain' ? createLoop(app.audio, 'atmos:roof') : base === 'sand' ? createLoop(app.audio, 'atmos:sand') : null;
     let probed = 1, roof = 0, ear = 0, over = false;
     state.rough = kind === 'storm' ? 1 : 0;
     state.floor = ground();
-    lamps.look(camera.position, lamps.texels);
 
     // The shaders are made ready first: weather that begins must not make the picture stand still.
     for (const part of [...parts, ...(bolt ? [bolt] : [])]) {
@@ -67,7 +66,6 @@ export function setupWeather(app, a) {
         seen.roof = roof < 0.01 ? 0 : roof > 0.99 ? 1 : roof;
         sound?.level(state.amount * (base === 'rain' ? ear * (0.6 + 0.4 * state.rough) : 1 - 0.75 * ear));
       }
-      lamps.look(camera.position);
       const drowned = a.parts.water?.drowned() ?? false;                         // under water nothing falls, and the sheet above must not show it
       for (const part of parts) { part.frame(dt, t, state); part.mesh.visible = !drowned; }
       bolt?.frame(dt, app.store.get('world')?.id ?? '', seen.kind === 'storm' && state.amount > 0.3);
@@ -79,7 +77,6 @@ export function setupWeather(app, a) {
         over = true;
         for (const fn of off) fn();
         for (const part of [...parts, ...(bolt ? [bolt] : [])]) engine.dispose(part.mesh);          // those that were still being made ready
-        lamps.dispose();
         sound?.stop();
       },
     };

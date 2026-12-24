@@ -7,6 +7,9 @@ import { createChute, defineRoll } from './chute.js';
 
 const NEWS_MS = 7000;               // after landing in the city: if the news is not there by then, we know it ourselves
 const LOOK_MS = 900;
+const QUIET_MS = 700;               // badges come a moment after the deed: so long nothing may stand in the line of signs
+const MARK_MS = 60000;              // the mark on one's door goes out when one stands there, or after this
+const MOST_WAIT = 90000;            // whoever has gone on to other things is not asked any more
 
 export function setupIgnite(app, c) {
   const { ui, engine } = app, { THREE } = engine;
@@ -64,13 +67,38 @@ export function setupIgnite(app, c) {
     return { stop };
   }
 
+  /** Resolves when no sign is up and none waits. Our own turns in the line tell us: ours comes when all before it are over. */
+  async function quiet() {
+    for (;;) {
+      await new Promise(done => { ui.banner(({ end }) => { end(); done(); }); });
+      await new Promise(done => { setTimeout(done, QUIET_MS); });
+      if (!ui.root.classList.contains('has-banner')) return;
+    }
+  }
+
+  /** Puts me in front of the door of a world and a mark on it. */
+  async function showDoor(card) {
+    let at;
+    ui.closeAll();
+    try { ({ at } = await c.ask('door', { world: card.id })); } catch (err) { c.say(err); return; }
+    const unmark = app.tryUse('shell')?.marker({ id: 'worlds:door', at: [at[0], at[1] + 5.6, at[2]], label: card.name, kind: 'goal' });
+    app.audio.play('marquee:ignite', { at });
+    app.fx.burst('sparks', [at[0], at[1] + 4.4, at[2]], { color: '#ffc24d', count: 30, scale: 1 });
+    ui.toast(`Your door. Whoever steps through stands in ${card.name}.`, { kind: 'good', icon: 'door-open' });
+    setTimeout(() => unmark?.(), MARK_MS);
+  }
+
   async function wayBack(card) {
-    if (!inHub() || app.travel.busy || ui.anyOpen()) return;
+    const since = performance.now();
+    await quiet();
+    if (!inHub() || app.travel.busy || ui.anyOpen() || performance.now() - since > MOST_WAIT) return;
+    const door = sky.doorOf(card);
     const answer = await ui.dialog({
-      title: `${card.name} is lit`, body: `Its name went up over Overglass. ${sky.doorOf(card) ? 'Its door stands in the ring around the Glass' : 'Everybody finds it in the atlas'}, open to all.`,
-      actions: [{ id: 'stay', label: 'Stay in the city' }, { id: 'back', label: 'Back to my world', primary: true }],
+      title: `${card.name} is lit`, body: `Its name went up over Overglass. ${door ? 'Its door stands in the ring around the Glass' : 'Everybody finds it in the atlas'}, open to all.`,
+      actions: [{ id: 'stay', label: 'Stay here' }, ...(door ? [{ id: 'door', label: 'Show me my door' }] : []), { id: 'back', label: 'Back to my world', primary: true }],
     });
     if (answer?.action === 'back') await c.go(card);
+    else if (answer?.action === 'door') await showDoor(card);
   }
 
   async function celebrate(news) {

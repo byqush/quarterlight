@@ -78,10 +78,11 @@ export function worldTab(s, el) {
     s.draw();
   }, save) }, 'Save');
   const undo = h('button.ghost', { onclick: () => { delete s.draft.world; s.paintRail(); s.draw(); } }, 'Undo');
-  const foot = h('div.foot', null, undo, save);
+  const foot = h('div.foot', null, h('span.worlds-keep-waits', null, 'Not saved yet'), undo, save);
   function touched() {
     const dirty = JSON.stringify({ name: draft.name, blurb: draft.blurb, tags: draft.tags }) !== was, before = !!s.draft.world;
-    if (dirty) s.draft.world = draft; else delete s.draft.world;
+    // Only what differs: a word another tab or device has saved meanwhile is not put back.
+    if (dirty) s.draft.world = Object.fromEntries(Object.entries(draft).filter(([key, v]) => JSON.stringify(v) !== JSON.stringify(now[key]))); else delete s.draft.world;
     foot.hidden = !dirty;
     save.disabled = !draft.name.trim();
     if (before !== dirty) s.paintRail();
@@ -193,7 +194,7 @@ export function skyTab(s, el) {
   }, keepIt) }, 'Keep this sky');
   // The whole editor works on the sky one stands under, so it is offered only there.
   const more = s.here() && !s.draft.sky && app.tryUse('atmos')?.paintSky ? h('button.ghost', { onclick: () => app.tryUse('atmos').paintSky() }, 'Every colour') : null;
-  foot.append(h('button.ghost', { onclick: () => { delete s.draft.sky; show(); s.paintRail(); paint(true); } }, 'Put it back'), keepIt);
+  foot.append(h('span.worlds-keep-waits', null, 'Not saved yet'), h('button.ghost', { onclick: () => { delete s.draft.sky; show(); s.paintRail(); paint(true); } }, 'Put it back'), keepIt);
 
   /** patch: what changes now. whole: the controls themselves have to follow. */
   function change(patch, whole = false) {

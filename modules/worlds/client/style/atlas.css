@@ -42,7 +42,8 @@
 
 /* ── the list ────────────────────────────────────────────────────────────────────────────────────────────── */
 .worlds-atlas-tabs { margin-bottom: var(--s4); }
-.worlds-atlas-tools { display: grid; grid-template-columns: minmax(0, 1fr) 11rem 12rem; gap: var(--s3); }
+.worlds-atlas-tools { display: grid; grid-template-columns: minmax(0, 1fr) 11rem 12rem; grid-auto-flow: column; grid-auto-columns: auto; gap: var(--s3); }
+.worlds-atlas-tools > button { margin-bottom: 0; }
 .worlds-atlas-status { min-height: 1.45em; margin: var(--s3) 0 var(--s2); font-size: var(--t-sm); }
 .worlds-atlas-cards { --card: 15rem; }
 .worlds-atlas-cards[aria-busy=true] { opacity: 0.6; }
@@ -103,7 +104,8 @@ button.worlds-page-link.is-quiet { margin-left: 0.3rem; font-size: var(--t-sm); 
   .worlds-atlas-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -4px -4px var(--s4); padding: 4px 4px 0; }
   .worlds-atlas-tabs > button:focus-visible { outline-offset: -2px; }
   .worlds-atlas-tabs > button { flex: none; }
-  .worlds-atlas-tools { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s2); }
+  .worlds-atlas-tools { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: row; gap: var(--s2); }
+  .worlds-atlas-tools > button { grid-column: 1 / -1; }
   .worlds-atlas-tools > .search { grid-column: 1 / -1; }
   .worlds-page-grid { grid-template: auto / minmax(0, 1fr); gap: var(--s4); }
   .worlds-page-side { grid-area: auto; }

@@ -63,13 +63,30 @@ export const turnsAfter = (turns, mirror, step) => (turns + (mirror ? -step : st
 /**
  * Lowest corner of something of this size that is held against a face. at: the free cell in front of the face, normal: the face, lift: cells upwards.
  * It is centred on the crosshair, touches the face, and never leaves the world. Null when it is larger than the world.
+ * eye: on floors and under ceilings a building stands behind the crosshair instead, seen from there: see ahead().
  */
-export function holdAt(size, at, normal, lift, world) {
+export function holdAt(size, at, normal, lift, world, eye = null) {
   if (size.some((v, i) => v > world[i])) return null;
+  const away = eye && normal[1] !== 0 && Math.max(size[0], size[2]) > SMALL ? ahead(size, at, eye) : null;
   return size.map((n, i) => {
-    const v = normal[i] > 0 || (i === 1 && normal[1] === 0) ? at[i] : normal[i] < 0 ? at[i] - n + 1 : at[i] - (n >> 1);
+    const v = away && i !== 1 ? away[i] : normal[i] > 0 || (i === 1 && normal[1] === 0) ? at[i] : normal[i] < 0 ? at[i] - n + 1 : at[i] - (n >> 1);
     return Math.max(0, Math.min(world[i] - n, v + (i === 1 ? lift : 0)));
   });
+}
+const SMALL = 4, STAND = 2.5;            // up to this many metres it hangs around the crosshair; larger things keep this distance to the feet
+
+/**
+ * A house does not hang around the crosshair but behind it: the crosshair rests on its near edge, so whoever puts it down stands in front of it.
+ * It slides along that edge as the view turns, without a jump. eye: { x, z, dir }, where somebody stands and the way they look.
+ */
+function ahead(size, at, { x, z, dir }) {
+  const long = Math.hypot(dir[0], dir[2]);
+  if (long < 1e-3) return null;                                       // straight down: there is no way ahead
+  const dx = dir[0] / long, dz = dir[2] / long, half = Math.min(Math.abs(dx) > 1e-6 ? size[0] / 2 / Math.abs(dx) : Infinity, Math.abs(dz) > 1e-6 ? size[2] / 2 / Math.abs(dz) : Infinity);
+  // From the near side of the cell in the crosshair, but never closer to the feet than STAND.
+  const px = at[0] + 0.5 - dx / 2, pz = at[2] + 0.5 - dz / 2, more = Math.max(0, STAND - ((px - x) * dx + (pz - z) * dz));
+  const low = (p, d, n) => Math.ceil(p + d * (more + half) - n / 2 - 0.5 - 1e-6);
+  return [low(px, dx, size[0]), 0, low(pz, dz, size[2])];
 }
 
 /** Lowest corner after a quarter turn on the spot. Turning on and on never makes the box wander off. */

@@ -6,6 +6,7 @@ import { gates } from './rules/gates.js';
 import { createHud } from './rules/hud.js';
 import { createMoments } from './rules/moments.js';
 import { createNow } from './rules/now.js';
+import { ring } from './rules/ring.js';
 import { sounds } from './rules/sounds.js';
 
 export function rules(app, tools) {
@@ -17,4 +18,5 @@ export function rules(app, tools) {
   field(app, tools, now);
   createHud(app, tools, now);
   createMoments(app, now);
+  ring(app);
 }

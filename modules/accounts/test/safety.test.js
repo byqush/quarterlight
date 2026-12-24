@@ -40,7 +40,7 @@ test('a report carries what the server heard, and nobody else\'s whispers', asyn
   await refused(bob.request('social.say', { channel: 'here', text: `you ${HATE}` }), /hurt people/);
 
   const answer = await ann.request('accounts.report', { kind: 'user', id: bob.me.id, reason: 'unkind', text: `he said ${HATE}`, evidence: { said: [{ text: 'invented' }] }, said: ['invented'] });
-  assert.deepEqual(answer, { again: false, watched: true });
+  assert.deepEqual(answer, { again: false, watched: true, alone: null });
   await mod.next('accounts.news', d => d.open === 1);
 
   const { reports, open } = await mod.request('accounts.desk', { state: 'open' });

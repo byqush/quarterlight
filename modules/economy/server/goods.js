@@ -1,6 +1,6 @@
 // How things come into the world and change hands. Everything goes through the inventory of the kernel; this file adds the numbers and
 // the history of artifacts, and the rules for handing something to another player.
-import { EARN_FIRST, tradable } from '../shared/rules.js';
+import { EARN_FIRST, PAY, tradable } from '../shared/rules.js';
 
 export function createGoods(k) {
   k.db.migrate([
@@ -90,14 +90,17 @@ export function createGoods(k) {
 
   // ── who may hand something to others ────────────────────────────────────
   const earned = userId => db.get('SELECT earned FROM economy_people WHERE user_id = ?', userId)?.earned ?? 0;
-  /** A sentence that says why not, or null when it is fine. */
+  /** How far somebody is, and why the purse shows more than that. */
+  const soFar = n => `You have earned ${n || 'none'} so far; the ${PAY.welcome} you started with do not count.`;
+  /** A sentence that says why not, or null when it is fine. Whatever is missing is named at once: nobody sets a password only to read of the next hurdle. */
   function mayPay(userId) {
     const n = earned(userId);
-    return n >= EARN_FIRST ? null : `Dealing with other players opens once you have earned ${EARN_FIRST} coins here. You have earned ${n} so far.`;
+    return n >= EARN_FIRST ? null : `To trade with others you need ${EARN_FIRST} coins earned here. ${soFar(n)}`;
   }
   function mayGive(userId) {
-    if (k.users.get(userId)?.guest) return 'Add a password to your name first. Then what you own is safe, and you can trade it.';
-    return mayPay(userId);
+    if (!k.users.get(userId)?.guest) return mayPay(userId);
+    const n = earned(userId);
+    return n >= EARN_FIRST ? 'Add a password to your name first. Then what you own is safe, and you can trade it.' : `To trade with others you need a password and ${EARN_FIRST} coins earned here. ${soFar(n)}`;
   }
 
   return { defOf, left, give, spend, handOver, gather, history, mayPay, mayGive, earned, isPiece };

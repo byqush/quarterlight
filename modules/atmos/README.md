@@ -23,6 +23,9 @@ Design, owners and data flow: `docs/squads/L02.md`.
 
 **Kernel**: `app.engine.flash(color, power, ms)` lights the whole sky for a moment, at most three times a second.
 
+**Light, for whoever paints a sky** (`client/kernel/engine-env.js`): a bright day is held back so that snow keeps its shape (`holdSky`, `holdGround`, `holdFog`, and `uPale` for pale ground in `qlLight`), a dark night is lifted so that
+ground, walls and people can be seen without a lamp (`liftNight`). Between the two, at dusk, nothing is changed. Presets need no tricks of their own.
+
 **Messages**, server to browser: `atmos.show` (a spectacle over every world) and `atmos.rockets` (a battery was lit in this room). Fields in `shared/messages.js`.
 
 **Events** on the bus of the browser: `atmos:show { show }` when a spectacle begins, `atmos:photo { on }` when photo mode begins or ends.

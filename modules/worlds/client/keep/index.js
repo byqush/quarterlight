@@ -5,13 +5,14 @@
 //   s.ask(verb, more)      a verb about this world; what comes back is merged into s.d
 //   s.patch(patch)         the kernel's 'world.settings' for this world
 //   s.try(fn, button)      runs an async fn, shows its error as a toast, holds the button meanwhile; true when it worked
-//   s.draft                changes not saved yet, by tab. They live as long as the panel is open
+//   s.draft                changes not saved yet, by tab. They wait for the next time this world's settings are opened, until the page is loaded anew
 //   s.draw() s.load()      draw the open tab again; fetch s.d anew and draw
 //   s.onClose(fn)          clean-up when the panel closes      s.onPage(fn)   clean-up when the tab is left
 import { worldTab, skyTab, rulesTab, removeTab } from './general.js';
 import { peopleTab } from './people.js';
 import { statesTab, visitorsTab } from './history.js';
 import { invitesTab, setupInvites } from './invites.js';
+import { setupAsks } from './asks.js';
 
 const TABS = [
   { id: 'world', title: 'World', icon: 'orbit', draw: worldTab },
@@ -28,6 +29,7 @@ const LIVE = new Set(['people', 'invites']);                 // tabs that follow
 export function setupKeep(app, c) {
   const { ui, store } = app, { h, icon } = ui;
   let last = 'world';                                        // the tab somebody looked at last opens first
+  const drafts = new Map();                                  // world id -> what was typed there and not saved
 
   /** Do I look after the world I am in? Staff may too, but only an admin changes what belongs to the house. */
   function keeper() {
@@ -42,7 +44,7 @@ export function setupKeep(app, c) {
   function mount(el, data) {
     const ref = (typeof data === 'object' ? data?.world : data) ?? store.get('world')?.id;
     const closers = [], pagers = [], sheet = el.closest('.panel'), head = sheet.querySelector('h2');
-    let tab = data?.tab ?? last, closed = false, timer = 0, asked = 0;
+    let tab = data?.tab ?? last, closed = false, timer = 0, asked = 0, before = '{}';
     const run = list => { while (list.length) { try { list.pop()(); } catch (err) { app.log.error('The world settings did not clean up', err); } } };
 
     const rail = h('div.worlds-keep-rail', { role: 'tablist', 'aria-label': 'World settings', onkeydown: walk });
@@ -113,6 +115,11 @@ export function setupKeep(app, c) {
       try {
         const d = await c.ask('keep', { world: ref });
         if (closed || turn !== asked) return;
+        if (!s.d && drafts.has(d.card.id)) {
+          s.draft = drafts.get(d.card.id);
+          before = JSON.stringify(s.draft);
+          if (!data?.tab && !s.draft[tab]) tab = Object.keys(s.draft)[0];
+        }
         s.d = d;
         head.textContent = d.card.name;
         sheet.classList.toggle('worlds-keep-house', d.card.house);
@@ -130,8 +137,16 @@ export function setupKeep(app, c) {
       timer = setTimeout(() => { if (s.d && LIVE.has(tab) && !page.querySelector('input:focus, select:focus')) load(); }, 500);
     }
     for (const evt of ['player:join', 'player:leave']) closers.push(app.bus.on(evt, follow));
+    /** Closing throws nothing away. What is new says so once. */
+    function shelve() {
+      if (!s.d) return;
+      const { id, name } = s.d.card, now = JSON.stringify(s.draft);
+      if (now === '{}') { drafts.delete(id); return; }
+      drafts.set(id, s.draft);
+      if (now !== before) ui.toast(`Not saved yet: ${Object.keys(s.draft).map(t => ({ world: 'what you wrote', sky: 'the new sky' })[t]).join(' and ')} for ${name}. It waits in the world settings.`, { kind: 'warn', icon: 'sliders-horizontal' });
+    }
     load();
-    return () => { closed = true; clearTimeout(timer); run(pagers); run(closers); };
+    return () => { closed = true; clearTimeout(timer); shelve(); run(pagers); run(closers); };
   }
 
   const panel = ui.panel({
@@ -141,8 +156,9 @@ export function setupKeep(app, c) {
   app.input.action('worlds.keep-other', { label: 'World settings', group: 'Panels', keys: ['KeyL'], hidden: true, when: () => !keeper() && !!store.get('world') },
     { down: () => ui.toast(whose(store.get('world')), { icon: 'sliders-horizontal' }) });
 
-  const { code } = setupInvites(app, c);
+  const { code, question } = setupInvites(app, c);
   return {
+    ...setupAsks(app, c, question), question,
     /** Opens the settings of a world, without an id those of this one. */
     settings: (worldId, tab) => panel.open({ world: worldId ?? store.get('world')?.id, tab }),
     /** Opens the place where an invitation code is typed. */

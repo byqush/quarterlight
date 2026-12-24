@@ -14,7 +14,7 @@ Leave the window open while you play. To stop, close it: every world is saved.
 
 The window tells you if something is missing, and asks before it installs or fetches anything. The first start takes a little longer, because the city has to be built.
 
-**The first account made here runs this place.** Give your name a password (menu, *You and your account*), and you find the *Control room* in the menu.
+**The first account made on this computer runs this place.** Give your name a password (menu, *You and your account*), and you find the *Control room* in the menu.
 
 ## Friends
 

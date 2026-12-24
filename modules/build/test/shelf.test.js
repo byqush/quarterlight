@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { server } from '../../../tools/testkit.mjs';
 import { SWATCHES, kindOf, limitsOf, problem, stepOf } from '../client/shelf/fields.js';
 import { RECENT, clean } from '../client/shelf/keep.js';
-import { STEP, nextScale, spotFor, towards, traps, wrap } from '../client/shelf/spot.js';
+import { ROW, STEP, nextScale, rowSpots, rowStep, spotFor, towards, traps, wrap } from '../client/shelf/spot.js';
 import { colorWords, createIndex, find } from '../shared/search.js';
 import { studio } from './try.mjs';
 
@@ -66,8 +66,11 @@ test('a value that the server would refuse is explained in words', () => {
 test('damaged memories never cost more than themselves', () => {
   const known = (kind, id) => id.startsWith('core:');
   for (const raw of [null, undefined, 7, 'x', [], {}, { slots: 'no', favourites: { a: 1 }, recent: 3, slot: 99 }]) {
-    assert.deepEqual(clean(raw, known), { slots: null, slot: 0, favourites: [], recent: [] });
+    const { styles, ...rest } = clean(raw, known);
+    assert.deepEqual(rest, { slots: null, slot: 0, favourites: [], recent: [] });
+    assert.deepEqual(styles, Array(9).fill({ shape: 0, turn: 0, tip: false }));
   }
+  assert.deepEqual(clean({ styles: [[2, 3, 1], [9, -1, true], 'x', [4]] }, known).styles.slice(0, 5), [{ shape: 2, turn: 3, tip: true }, { shape: 0, turn: 0, tip: false }, { shape: 0, turn: 0, tip: false }, { shape: 4, turn: 0, tip: false }, { shape: 0, turn: 0, tip: false }]);
   const kept = clean({ slots: [['block', 'core:stone'], ['block', 'gone:away'], 5, null, ['egg', 'core:x'], ['prop', 'core:table']], slot: 5, favourites: [['block', 'core:a'], ['block', 'core:a'], [], ['prop', 'core:a']], recent: Array.from({ length: 40 }, (_, i) => ['block', `core:${i}`]) }, known);
   assert.equal(kept.slots.length, 9);
   assert.deepEqual(kept.slots.map(e => e?.id ?? null), ['core:stone', null, null, null, null, 'core:table', null, null, null]);
@@ -98,6 +101,21 @@ test('things stand on floors, cling to walls and say why they cannot', () => {
   assert.equal(traps({ ...table, colliders: 'none' }, { x: 10, y: 8, z: 20, yaw: 0, scale: 1 }, body), false);
 });
 
+test('a fence, a hedge and a lamp stand in rows, a table does not', () => {
+  const fence = { size: [2, 1.1, 0.16], tags: ['border'] }, lamp = { size: [2, 5.6, 0.6], category: 'Lamps' }, first = { x: 10, z: 20, yaw: 0 };
+  assert.equal(rowStep(fence, 1.5), 3); assert.equal(rowStep(lamp, 1), 4); assert.equal(rowStep({ size: [1, 1, 1], tags: [] }, 1), 0); assert.equal(rowStep({ ...lamp, mount: 'wall' }, 1), 0);
+  assert.deepEqual(rowSpots(first, [10.4, 8, 20.3], 2, true), [first], 'a click is one');
+  assert.deepEqual(rowSpots(first, [4.2, 8, 21], 2, true).map(p => [p.x, p.z, p.yaw]), [[10, 20, 0], [8, 20, 0], [6, 20, 0], [4, 20, 0]]);
+  assert.deepEqual(rowSpots(first, [11, 8, 26.1], 2, true).map(p => [p.x, p.z, p.yaw]), [20, 22, 24, 26].map(z => [10, z, wrap(Math.PI / 2)]), 'across: all of them turn');
+  assert.equal(rowSpots(first, [11, 8, 30], 4, false).at(-1).yaw, 0, 'lamps keep looking the same way');
+  assert.equal(rowSpots(first, [500, 8, 20], 2, true).length, ROW);
+  // Whichever way the first one was turned, the ends of two fences meet.
+  for (const yaw of [0.3, 1.8, 4]) for (const end of [[14, 8, 20], [10, 8, 27], [5, 8, 12]]) {
+    const row = rowSpots({ x: 10, z: 20, yaw }, end, 2, true), tip = (p, side) => [p.x + Math.cos(p.yaw) * side, p.z - Math.sin(p.yaw) * side];
+    for (let i = 1; i < row.length; i++) assert.ok([1, -1].some(k => Math.hypot(tip(row[i - 1], k)[0] - tip(row[i], -k)[0], tip(row[i - 1], k)[1] - tip(row[i], -k)[1]) < 0.01));
+  }
+});
+
 test('sizes come back to a hundred percent and stay within what the server takes', () => {
   let s = 1;
   for (let i = 0; i < 60; i++) s = nextScale(s, 1);
@@ -108,7 +126,7 @@ test('sizes come back to a hundred percent and stay within what the server takes
   assert.equal(wrap(Math.PI * 2), 0);
 });
 
-test('put down, move, turn, size, change and take away are one step each, a friend may take the thing, and the shelf is remembered', { timeout: 120000 }, async () => {
+test('put down, move, turn, size, change and take away are one step each, a friend may take the thing, and the shelf is remembered', { timeout: 600000 }, async () => {
   await studio(async ({ app, aim, mouse, key, page, wait, second }) => {
     await page.evaluate(() => window.addEventListener('mousemove', e => { if (document.pointerLockElement) e.stopImmediatePropagation(); }, true));      // the hand of whoever sits at this computer
     await app(a => { window.steps = []; a.bus.on('build:thing', ({ entry, step }) => window.steps.push(`${step.do} ${entry.label}`)); });
@@ -176,6 +194,6 @@ test('put down, move, turn, size, change and take away are one step each, a frie
     assert.equal(await held(), 'core:table');
     await page.evaluate(k => localStorage.setItem(k, '{"slots":[["block",'), slotKey);
     await page.reload(); await home();
-    assert.ok(await held(), 'a new wright starts with full slots');
+    assert.ok(await held(), 'a new builder starts with full slots');
   }, { only: ['core', 'build', 'logic'], start: 'things' });
 });

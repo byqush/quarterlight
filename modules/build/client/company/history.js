@@ -60,7 +60,7 @@ export function condense(cells) {
 
 export function createHistory(app, core, sounds) {
   const { bus } = app;
-  let undos = [], redos = [], jobs = [], lost = [], running = false, seq = 0, trip = 0, hintAt = 0, showUntil = 0, budget = null, budgetRole = '';
+  let undos = [], redos = [], jobs = [], lost = [], running = false, held = null, current = null, seq = 0, trip = 0, hintAt = 0, showUntil = 0, budget = null, budgetRole = '';
   const flights = new Map();              // operation id -> what of mine is on its way to the server
   const theirs = new Map();               // cell key -> name of the friend who built there after me ('' when nobody knows)
   const covered = new WeakMap();          // entry -> cells of friends that it wrote over: key -> { name, cell }
@@ -306,7 +306,7 @@ export function createHistory(app, core, sounds) {
   }
 
   // ── one press of the key ──────────────────────────────────────────────
-  async function run({ step, back }) {
+  async function run({ step, back, rest = false }) {
     const here = trip, told = { stay: 0, names: new Set(), room: null, things: 0, gone: 0, error: null, again: false, box: { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] } };
     const slow = setTimeout(() => { if (here === trip) say('One moment, the last step is still being finished.'); }, 900), ready = await settle(step);
     clearTimeout(slow);
@@ -321,14 +321,21 @@ export function createHistory(app, core, sounds) {
     }
     if (back) giveBack(step);
     await swingThings(step, back, told);
-    if (here === trip) report(step, back, told);
+    if (here !== trip) return;
+    // Somebody stood in the way of a part of it. That part is still owed: the same key brings the rest, the other one takes back what came.
+    // When the second try brought nothing either, the key goes on to the next step: a friend who has gone for tea must not hold up the history.
+    step.owes = told.room ? back : null;
+    step.stuck = rest && told.box.min[0] > told.box.max[0];
+    if (step.owes !== null || rest) news();
+    report(step, back, told);
   }
 
   function report(step, back, told) {
     const names = list([...told.names]), done = told.box.min[0] <= told.box.max[0];
     if (told.stay) say(`${words(told.stay, 'block stays as it is', 'blocks stay as they are')}: ${names ? `${names} worked there after you` : 'something changed there after you'}.`);
     else if (told.things) say(`${words(told.things, 'thing stays', 'things stay')}: somebody moved ${told.things === 1 ? 'it' : 'them'} after you.`);
-    else if (told.room) say(told.room.me ? 'Left room for you. Step aside and try again.' : `Left room for ${told.room.name}.`);
+    else if (told.room && step.stuck && (back ? undos : redos).length) say(`${told.room.me ? 'You are' : `${told.room.name} is`} still standing there. The same key goes on without the rest now.`);
+    else if (told.room) say(told.room.me ? `Left room for you. Step aside and press ${app.input?.glyph(back ? 'build.undo' : 'build.redo') ?? 'the key'} again for the rest.` : `Left room for ${told.room.name}. The same key brings the rest.`);
     else if (told.gone && !done) say(told.gone === 1 ? 'That thing is no longer there.' : 'Those things are no longer there.');
     if (told.error) say(told.error, 'warn');
     if (!done || told.stay) return;
@@ -339,18 +346,29 @@ export function createHistory(app, core, sounds) {
   async function work() {
     if (running) return;
     running = true;
-    while (jobs.length) { const job = jobs.shift(), here = trip; try { await run(job); } catch (err) { app.log.error('A step could not be taken back', err); if (here === trip) say('That step could not be taken back.', 'warn'); } }
+    while (jobs.length) { const job = jobs.shift(), here = trip; job.step.owes = null; current = job; try { await run(job); } catch (err) { app.log.error('A step could not be taken back', err); if (here === trip) say('That step could not be taken back.', 'warn'); } }
+    current = null;
     running = false;
   }
 
+  /** The step on top of the other stack, when a part of it is still owed in this direction. */
+  const owed = back => { const step = (back ? redos : undos).at(-1); return step && step.owes === back ? step : null; };
+
   function turn(back) {
-    const stack = back ? undos : redos;
+    const stack = back ? undos : redos, rest = owed(back);
+    if (rest && !(rest.stuck && stack.length)) {
+      if (core.refuse()) return;
+      if (back) sounds.undo(); else sounds.redo();
+      jobs.push({ step: rest, back, rest: true });
+      work();
+      return;
+    }
     if (!stack.length) {
       sounds.none();
       if (performance.now() - hintAt > HINT_MS) { hintAt = performance.now(); say(back ? 'There is nothing left to take back.' : 'There is nothing to bring back.'); }
       return;
     }
-    if (!app.player.can('build')) { say(core.why(), 'warn'); return; }
+    if (core.refuse()) return;
     const step = stack.pop();
     (back ? redos : undos).push(step);
     if (back) sounds.undo(); else sounds.redo();
@@ -376,7 +394,18 @@ export function createHistory(app, core, sounds) {
     theirs.clear();
     news();
   }
-  bus.on('world:leave', () => { trip++; flights.clear(); alias.clear(); core.frames.set('company:step', null); showUntil = 0; clear(); });
+  bus.on('world:leave', () => {
+    trip++;
+    flights.clear();
+    core.frames.set('company:step', null);
+    showUntil = 0;
+    // The line broke and the world may come back: what was done there can still be taken back then. A step that was on its way is owed.
+    if (core.line?.broken) { held = app.store.get('world')?.id ?? null; for (const { step, back } of jobs) step.owes = back; if (current) current.step.owes = current.back; jobs = []; return; }
+    held = null;
+    alias.clear();
+    clear();
+  });
+  bus.on('world:enter', ({ world }) => { if (held !== null && held !== world.id) { alias.clear(); clear(); } held = null; });
 
   return {
     history: {
@@ -389,8 +418,8 @@ export function createHistory(app, core, sounds) {
       undo: () => turn(true),
       redo: () => turn(false),
       clear,
-      get undos() { return undos.length; },
-      get redos() { return redos.length; },
+      get undos() { return undos.length || (owed(true) ? 1 : 0); },
+      get redos() { return redos.length || (owed(false) ? 1 : 0); },
       /** Resolves when every step that was asked for has been carried out. */
       async quiet() { while (running || jobs.length) await wait(5); },
     },

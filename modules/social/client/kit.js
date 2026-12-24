@@ -2,6 +2,7 @@
 // `person` is what the server sends: { id, name, color, avatar, initials, role, online, row: { id, name, tag, color } | null }.
 
 const HEX = /^#[0-9a-f]{6}$/i;
+const DEEP = -50000;                      // whoever stands below this is hidden on this screen: the kernel parks blocked people far under the world
 const STYLE_LIMIT = 4000;                // ms; a slow style sheet must not hold up the platform
 
 /** Loads style sheets from client/styles and waits until they apply. */
@@ -33,6 +34,10 @@ export function createKit(app) {
     faces.get(key).then(url => { if (url) el.replaceChildren(h('img', { src: url, alt: '', draggable: 'false' })); }, () => faces.delete(key));
     return el;
   }
+
+  const hidden = p => p.y < DEEP;
+  /** Everybody else in this world whom this player can see. Lists take this one, never players.all(). */
+  const around = () => app.players.all().filter(p => !p.me && !hidden(p));
 
   /** Somebody in this world (a PlayerView), in the shape everything here draws. */
   const personOf = p => ({ id: p.id, name: p.name, color: p.color, initials: p.initials, avatar: p.recipe ?? null, role: p.role, row: p.extra?.row ?? null });
@@ -94,5 +99,5 @@ export function createKit(app) {
     app.bus.on('net:back', run);
   }
 
-  return { face, tag, personOf, personRow, openPerson, button, ago, empty, whenOnline, me: () => app.store.get('me')?.id ?? null };
+  return { hidden, around, face, tag, personOf, personRow, openPerson, button, ago, empty, whenOnline, me: () => app.store.get('me')?.id ?? null };
 }

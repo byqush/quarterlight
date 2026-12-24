@@ -130,7 +130,7 @@ export function createSkySign(app, c) {
     const w = app.store.get('world'), m = w?.marks?.glass?.[0];
     return m ? [m.x, m.y, m.z] : [w.size[0] * 16, app.player.y, w.size[2] * 16];
   }
-  const doorOf = card => app.props.all('core:portal').find(p => p.data.world === card.id || p.data.world === card.slug) ?? null;
+  const doorOf = card => app.props.all().find(p => p.data?.world && (p.data.world === card.id || p.data.world === card.slug) && app.reg.props.get(p.type)?.tags?.includes('portal')) ?? null;
 
   function make({ card, by, at, done, begun: told }) {
     const [mx, my, mz] = middle(), text = letters(THREE, card.name, by?.name ?? ''), n = text.points.length / 2, quiet = calm();

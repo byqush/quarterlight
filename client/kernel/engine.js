@@ -20,7 +20,7 @@ function makeUniforms() {
   return {
     uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: color(), uSkyLight: color(), uGroundLight: color(),
     uFogColor: color(), uFogSun: color(), uFogDensity: { value: 0 }, uFogHeight: { value: FOG_HEIGHT }, uWind: { value: new THREE.Vector2() },
-    uWet: { value: 0 }, uNight: { value: 0 }, uShadowMap: { value: null }, uShadowMatrix: { value: new THREE.Matrix4() }, uShadowParams: { value: new THREE.Vector4(0, 1, 0, 1) },
+    uWet: { value: 0 }, uPale: { value: 0 }, uNight: { value: 0 }, uShadowMap: { value: null }, uShadowMatrix: { value: new THREE.Matrix4() }, uShadowParams: { value: new THREE.Vector4(0, 1, 0, 1) },
   };
 }
 
@@ -160,6 +160,7 @@ export function createEngine(app) {
     u.uWind.value.set(look.windX, look.windZ);
     u.uWet.value = look.wet;
     u.uNight.value = look.night;
+    u.uPale.value = look.pale;
     sky.apply(look);
     post.settings.uBloom.value = look.bloom * (0.085 + 0.055 * look.night);
     post.settings.uDusk.value = 0.35 + 0.65 * Math.max(look.twilight, look.night);

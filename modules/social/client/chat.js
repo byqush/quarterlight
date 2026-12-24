@@ -15,7 +15,7 @@ export function createChat(c) {
   const { app } = c, { h, icon } = app.ui, { input } = app;
   const bubbles = createBubbles(c), log = createLog(c, { onName: id => c.kit.openPerson(id) });
 
-  let part = null, field = null, chip = null, left = null, hint = null;
+  let part = null, field = null, chip = null, left = null, hint = null, go = null;
   let isOpen = false, draft = '', channel = 'here', target = null, partner = null, worldId = null;
   // The mouse: had says whether the game held it when the line opened, want that it should get it back as soon as the browser lets go,
   // later that something else (a panel, a journey) stands in between.
@@ -171,17 +171,18 @@ export function createChat(c) {
       chip = h('button.social-channel', { title: 'Who hears you', 'aria-label': 'Change who hears you', tabindex: '-1', onclick: () => turn(1) });
       left = h('span.social-left', { 'aria-hidden': 'true' });
       field = h('input', { type: 'text', maxlength: MOST.chat, autocomplete: 'off', autocapitalize: 'sentences', spellcheck: 'false', enterkeyhint: 'send', name: 'social-chat', onkeydown: onKey, oninput: count, onblur: onBlur });
+      go = h('button.square.primary.social-send', { 'aria-label': 'Send', tabindex: '-1', onclick: send }, icon('send', 20));
       hint = h('div.social-keys', { 'aria-hidden': 'true' });
       part = h('div.social-chat', { data: { channel: 'here' } },
-        log.el, h('div.social-write', null, chip, h('div.social-field', null, field, left)), hint,
-        h('button.square.social-talk', { 'aria-label': 'Talk', onclick: () => open() }, icon('message-circle', 22)));
+        log.el, h('div.social-write', null, chip, h('div.social-field', null, field, left), go), hint,
+        h('button.square.social-talk', { 'aria-label': 'Chat', onclick: () => open() }, icon('message-circle', 22)));
       // A press on a name or on the channel must not take the focus away from the line, or it would close under the finger.
       part.addEventListener('mousedown', e => { if (isOpen && e.target !== field) e.preventDefault(); });
       el.append(part);
     },
   });
 
-  input.action('social.chat', { label: 'Talk', group: 'People', keys: ['Enter'], when: () => !hidden() }, { down: () => open() });
+  input.action('social.chat', { label: 'Chat', group: 'People', keys: ['Enter'], when: () => !hidden() }, { down: () => open() });
 
   // ── what arrives ────────────────────────────────────────────────────────
   app.net.on('social.line', line => {

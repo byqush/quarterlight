@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { actionOn } from '../client/lib.js';
 import { KEYS, createDock, present, strokeOf } from '../client/small/dock.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -50,6 +51,12 @@ test('only actions that exist are offered, and the menu always is', () => {
   assert.deepEqual(ids(present(code => code)), ids(KEYS));
 });
 
+test('a game that borrows a letter does not take it from the panel', () => {
+  const actions = [['arcade.b', 'ShiftLeft', 'KeyK'], ['club.lane4', 'KeyK', 'ArrowRight'], ['panel.avatars', 'KeyK'], ['extra', 'ShiftLeft', 'KeyV']].map(([id, ...defaults]) => ({ id, defaults }));
+  const app = { input: { actions: () => actions } };
+  assert.deepEqual(['KeyK', 'ShiftLeft', 'KeyV', 'KeyQ'].map(code => actionOn(app, code)), ['panel.avatars', 'arcade.b', 'extra', null]);
+});
+
 test('a binding becomes the key press it stands for', () => {
   const plain = { ctrlKey: false, shiftKey: false, altKey: false, bubbles: true, cancelable: true };
   assert.deepEqual(strokeOf('KeyM'), { code: 'KeyM', key: 'm', ...plain });
@@ -93,6 +100,12 @@ test('input.press is used as soon as the kernel has it', () => {
   const called = [], t = pretend({ actions: [{ id: 'camera.next', defaults: ['KeyV'] }], press: id => called.push(id) });
   inBrowser(t.sent, () => { createDock(t).start(); press(t.button('view')); });
   assert.deepEqual([called, t.sent], [['camera.next'], []]);
+});
+
+test('the dock uses the words of the menu', () => {
+  const map = KEYS.find(k => k.key === 'KeyM');
+  assert.equal(map.label, 'Atlas');
+  assert.match(map.name, /^Atlas/);
 });
 
 test('every key has a name, a label and an icon that exists', () => {

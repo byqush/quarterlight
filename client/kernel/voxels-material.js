@@ -5,6 +5,7 @@ import { QL_FUNCS, QL_UNIFORMS } from './engine-glsl.js';
 import { QL_TONE } from './engine-post.js';
 import { NORMALS } from './voxels-mesh.js';
 import { LAYERS, PLANTS, SIZE, SPAN, layersOf } from './voxels-patterns.js';
+import { VARY, varyOf } from './voxels-vary.js';
 import { emptyTexture, uploadBox } from './voxels-volume.js';
 
 const ROWS = 5, NUMS = 1024;
@@ -43,7 +44,9 @@ flat out vec4 vColor2;         // rgb, glow
 flat out vec4 vSurf;           // rough, metal, anim, layer
 flat out vec4 vMore;           // glow mode, bulbs or belt speed, 1 shaped or 2 a plant, free edges
 flat out vec3 vSize;           // size of a shaped quad, swell
+flat out vec3 vVary;           // how the picture changes from stretch to stretch, see voxels-vary.js
 const vec3 N[14] = vec3[14](${NORMALS.map(glslVec).join(', ')});
+const vec3 VARIES[${LAYERS.length}] = vec3[${LAYERS.length}](${LAYERS.map((_, i) => glslVec(varyOf(i))).join(', ')});
 void main() {
   int num = int(position.w + 0.5), a = int(aData.x + 0.5), b = int(aData.y + 0.5), d = int(aData.w + 0.5), ni = a & 15, turn = (b >> 4) & 3;
   vec2 corner = vec2(float((a >> 4) & 1), float((a >> 5) & 1));
@@ -68,6 +71,9 @@ void main() {
   vMore = vec4(look3.w, look4.x, shaped ? 1.0 : 0.0, float(b & 15));
   vSize = vec3(float(d & 15) + 1.0, float(d >> 4) + 1.0, look4.y * 16.0) / 16.0;
   vCorner = vec3(corner, aData.z / 255.0);
+  vVary = VARIES[int(layer + 0.5)];
+  // Grass hangs from the top of a slab or a stair as it does from a whole block, or half steps would show nothing but soil.
+  if (shaped && side && int(vVary.z + 0.5) == ${VARY.HANGS}) vUv.y += fract(0.001 - wp.y - (1.0 - corner.y) * vSize.y) - 0.001;
   // Large quads meet small ones without shared corners. Growing each by a fraction of a pixel closes the pinholes between them.
   if (!shaped) wp.xyz += (vT * (corner.x * 2.0 - 1.0) * (turn == 0 || side ? 1.0 : 0.0) + vB * (corner.y * 2.0 - 1.0) * (turn == 0 || side ? 1.0 : 0.0)) * distance(wp.xyz, cameraPosition) * 0.00035;
   if ((b & 64) != 0) {
@@ -78,6 +84,7 @@ void main() {
     vec2 at = mix(vec2(0.01), vec2(0.99), vec2((turn & 1) == 1 ? 1.0 - corner.x : corner.x, corner.y));
     vUv.xy = vec2(float(tile & 1), float(tile >> 1)) + at;
     vSurf.w = look3.x;
+    vVary = vec3(0.0);
     vMore = vec4(look3.w, 0.0, 2.0, 0.0);
     vColor.rgb *= 0.82 + 0.36 * seed;
     if (corner.y > 0.5) {
@@ -101,7 +108,7 @@ in vec4 vUv;
 in vec3 vCorner;
 flat in vec3 vN, vT, vB;
 flat in vec4 vColor, vColor2, vSurf, vMore;
-flat in vec3 vSize;
+flat in vec3 vSize, vVary;
 uniform vec3 cameraPosition;
 uniform sampler2DArray uPaint;
 uniform sampler3D uVolRgb, uVolSd;
@@ -116,6 +123,17 @@ const float SPAN = ${SPAN.toFixed(1)};
 const float NOISE_LAYER = ${LAYERS.indexOf('noise').toFixed(1)}, GRAIN_LAYER = ${LAYERS.indexOf('grain').toFixed(1)};
 
 float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+
+// The painted picture as the i-th stretch of a surface shows it: from another place, perhaps turned, a little lighter or darker.
+vec4 stretch(float i, vec2 uv, vec2 du, vec2 dv) {
+  vec4 h = fract(sin(i * vec4(12.9898, 78.233, 37.719, 53.147) + 1.7) * 4375.85);
+  vec2 from = floor(h.xy * SPAN / vVary.xy) * vVary.xy / SPAN;
+  bool turned = int(vVary.z + 0.5) == ${VARY.TURN} && h.z > 0.5;
+  if (turned) { uv = uv.yx; du = du.yx; dv = dv.yx; }
+  vec4 p = textureGrad(uPaint, vec3(uv + from, vSurf.w), du, dv);
+  p.g *= 0.965 + 0.07 * h.w;
+  return turned ? p.rgab : p;
+}
 
 // Lamp light (rgb) and sky (a) at a point, and how much of its surroundings is not solid.
 vec4 volume(vec3 p, out float open) {
@@ -166,11 +184,26 @@ void main() {
   if (anim == 3) { if (vMore.y > 0.0) uv.y -= uTime * vMore.y; else if (mode == 2 && vMore.y > -0.5) uv.y += floor(uTime * 3.0) * 0.0625; }
   vec2 du = dFdx(vUv.xy) / SPAN, dv = dFdy(vUv.xy) / SPAN;
   if (plant) { float k = min(1.0, 0.028 / max(max(length(du), length(dv)), 1e-6)); du *= k; dv *= k; }          // smaller copies would show the picture next to it
+  // Clouds of many metres need no sharp eye for flat angles: one plain look pays for the second picture below.
+  float haziness = log2(max(pixel * 8.0, 1.0));
+  vec4 broad = textureLod(uPaint, vec3(vUv.zw * 0.031 + vWorld.yy * 0.013, NOISE_LAYER), haziness);
   vec4 px;
   if (anim == 4) {
     float t = uTime * (mode == 5 ? 0.055 : 0.012);
     vec4 one = textureGrad(uPaint, vec3(uv / SPAN + vec2(t, t * 0.6), vSurf.w), du, dv), two = textureGrad(uPaint, vec3(uv.yx / SPAN * 0.63 + vec2(-t * 0.8, t), vSurf.w), du.yx * 0.63, dv.yx * 0.63);
     px = mode == 5 ? vec4(one.r * two.r * 2.0, (one.gba + two.gab) * 0.5) : vec4(max(one.r, two.r * 0.55), one.gba);
+  } else if (vVary.z > 0.5 && opacity == 1.0) {
+    // No picture is seen to repeat: every few metres another stretch of it takes over. Only where two of them meet are both read.
+    bool bands = int(vVary.z + 0.5) == ${VARY.BANDS};
+    if (bands) uv.y += (broad.r - 0.5) * 0.9;
+    float s = broad.r * 3.0 + dot(vUv.zw, vec2(0.13, 0.17)), i = floor(s), k = smoothstep(0.4, 0.6, s - i);
+    px = stretch(k < 1.0 ? i : i + 1.0, uv / SPAN, du, dv);
+    if (k > 0.0 && k < 1.0) px = mix(px, stretch(i + 1.0, uv / SPAN, du, dv), k);
+    if (bands) {                                                         // beds of many metres that run through every kind of rock alike
+      float bed = textureLod(uPaint, vec3(vUv.z * 0.011, vUv.w * 0.09, NOISE_LAYER), haziness + 1.5).r;
+      px.g *= 0.8 + 0.4 * bed;
+      px.r = clamp(px.r + (0.5 - bed) * 0.35, 0.0, 1.0);
+    }
   } else px = textureGrad(uPaint, vec3(uv / SPAN, vSurf.w), du, dv);
   float m = px.r, shade = px.g * 2.0;
   vec2 bump = px.ba * 2.0 - 1.0;
@@ -184,12 +217,11 @@ void main() {
 #endif
   float near = 1.0 - smoothstep(5.0, 14.0, dist);
   if (near > 0.0 && mode != 5) shade *= 1.0 + (textureLod(uPaint, vec3(vUv.xy * 3.1, GRAIN_LAYER), 0.0).g - 0.5) * 0.5 * near * smoothstep(0.05, 0.4, rough);
-  vec4 broad = textureGrad(uPaint, vec3(vUv.zw * 0.031 + vWorld.yy * 0.013, NOISE_LAYER), dFdx(vUv.zw) * 0.031, dFdy(vUv.zw) * 0.031);
   float drift = broad.r, swell = vSize.z;
   bump += (broad.ba * 2.0 - 1.0) * swell;
 
   // ── edges: a narrow bevel wherever the block really ends ──
-  float bevel = 0.0, core = 1.0;
+  float bevel = 0.0, core = 1.0, frame = 0.0;                            // frame: where a pane meets the wall around it
   vec3 n = vN;
   float keen = clamp(0.07 / pixel - 0.35, 0.0, 1.0);
   if (plant) n = vec3(0.0, 1.0, 0.0);
@@ -212,11 +244,16 @@ void main() {
       vec2 g = 1.0 - smoothstep(vec2(0.0), vec2(0.045), 0.5 - abs(f));
       if (g.x > 0.0) g.x *= 1.0 - smoothstep(0.58, 0.66, solidAt(under - V * f.y));
       if (g.y > 0.0) g.y *= 1.0 - smoothstep(0.58, 0.66, solidAt(under - U * f.x));
+#ifdef CLEAR
+      if (g.x > 0.0) frame = g.x * smoothstep(0.15, 0.4, solidAt(under + U * f.x * 0.6)) * keen;
+      if (g.y > 0.0) frame = max(frame, g.y * smoothstep(0.15, 0.4, solidAt(under + V * f.y * 0.6)) * keen);
+#endif
       if (opacity < 1.0) g *= 0.5;
       n += (U * sign(f.x) * g.x + V * sign(f.y) * g.y) * 0.8 * keen;
       bevel = max(g.x, g.y) * keen;
     }
   }
+  if (int(vVary.z + 0.5) == ${VARY.HANGS}) n = normalize(n + vec3(0.0, 0.4 * (1.0 - m), 0.0));          // blades that hang over an edge still look up at the light
   float relief = mode == 5 ? 0.9 : 1.0;
   n = normalize(n + (vT * bump.x + vB * bump.y) * relief);
   if (dot(n, v) < 0.02) n = normalize(n + v * (0.02 - dot(n, v)));
@@ -231,7 +268,8 @@ void main() {
   rough = clamp(rough + (1.0 - shade) * 0.18 + m * 0.08, 0.02, 1.0);
 
 #ifdef CLEAR
-  if (mode != 5 && uStudio < 0.5) albedo *= mix(0.3, 1.0, opacity);                    // clear glass scatters hardly any of the light that falls on it
+  float rim = max(bevel * 0.35, frame), thin = mode == 5 || plant ? 0.0 : 1.0 - opacity;
+  if (mode != 5 && uStudio < 0.5) albedo *= mix(mix(0.3, 1.0, opacity), 1.6, rim * thin);          // clear glass scatters hardly any of the light that falls on it, but its cut edge does
 #endif
 
   // ── light ──
@@ -289,12 +327,18 @@ void main() {
   if (uStudio > 0.5) { color = qlEncode(qlTone(color + gleam)); gleam = vec3(0.0); }
 
 #ifdef CLEAR
-  float facing = pow(1.0 - max(dot(n, v), 0.0), 4.0), alpha = clamp(opacity + (1.0 - opacity) * facing * 0.7 + bevel * 0.22 + (mode == 5 ? 0.0 : m * 0.1), 0.0, 1.0);
+  float facing = pow(1.0 - max(dot(n, v), 0.0), 4.0), alpha = clamp(opacity + (1.0 - opacity) * facing * 0.7 + bevel * 0.22 + rim * thin * 0.42 + (mode == 5 ? 0.0 : m * 0.1), 0.0, 1.0);
   if (mode != 5) alpha = max(alpha, 0.97 - smoothstep(0.1, 0.4, shade));   // the lead between the panes
   if (uTint.a > 0.0) alpha *= 0.62;
   if (plant && uStudio > 0.5) alpha = smoothstep(0.1, 0.6, px.a);                       // a picture of a plant has soft edges
   color = uStudio > 0.5 ? color : qlFog(color, vWorld, cameraPosition);
   if (mode != 5 && uTint.a == 0.0) color *= 0.7;                        // a pane lets light through instead of scattering it
+  // The sky lies on a standing pane in slanted streaks that glide along as one walks by. They tell a finished window from a hole.
+  if (thin > 0.0 && uStudio < 0.5 && uTint.a == 0.0 && abs(vN.y) < 0.5) {
+    float s = fract((vUv.z + vUv.w * 0.8 + dot(cameraPosition, vec3(0.12, 0.1, 0.12))) * 0.31), soft = 0.012 + pixel * 0.4;
+    float streak = smoothstep(0.0, soft, s) * smoothstep(0.2 + soft, 0.2, s) + smoothstep(0.27 - soft, 0.27, s) * smoothstep(0.32 + soft, 0.32, s);
+    gleam += (mix(uFogColor, uSkyLight, 0.4) * here.a * 0.16 + here.rgb * here.rgb * 0.12) * streak * thin * (1.0 - rough);
+  }
   float haze = uStudio > 0.5 ? 1.0 : exp(-dist * uFogDensity * 1.5);
   outColor = vec4(color * alpha + gleam * haze, alpha);
 #else

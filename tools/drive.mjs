@@ -40,6 +40,8 @@ const USAGE = 'node tools/drive.mjs open <session> [options]   |   node tools/dr
 const DIR = path.join(TMP, 'drive');
 const fileOf = id => path.join(DIR, `${id}.json`);
 const folderOf = s => s.folder ?? path.join(DIR, s.id);
+const WAIT_NOTE_MS = 15000;                // a command that waits this long for its turn says so
+const OPEN_MS = 540000;                                             // three browsers draw at a time on this machine, so it may have to wait for its turn
 const LOCAL = /^http:\/\/127\.0\.0\.1:\d+\/?$/;
 const RAD = Math.PI / 180, PER_PIXEL = 0.0022;                       // the constant of client/kernel/input.js
 const NAMES = { esc: 'Escape', escape: 'Escape', enter: 'Enter', return: 'Enter', space: 'Space', shift: 'Shift', ctrl: 'Control', control: 'Control', alt: 'Alt', tab: 'Tab', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', backspace: 'Backspace', delete: 'Delete', home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown' };
@@ -122,15 +124,79 @@ async function walk(p, args) {
   return why ? `stopped ${far.toFixed(1)} m short of ${t.what}: ${why}` : `reached ${t.what} in ${((Date.now() - started) / 1000).toFixed(1)} s`;
 }
 
-/** A finger: [[x, y], ...] in ms, then it stays for hold ms. */
-async function finger(p, points, ms, hold = 0) {
+const QUICK = 100;                                                   // the finger of tap and swipe: the held ones have smaller numbers
+
+/** Tells the page about fingers. touchStart and touchMove want all that are on the glass, touchEnd those that leave it, or none for all. */
+async function glass(p, type, ids = [...p.fingers.keys()]) {
   p.cdp ??= await p.context.newCDPSession(p.page);
-  const send = (type, at) => p.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1], id: 1 }] : [] });
-  const [a, b] = [points[0], points.at(-1)], steps = Math.max(1, Math.round(ms / 16));
-  await send('touchStart', a);
-  for (let i = 1; i <= steps; i++) { await sleep(16); await send('touchMove', [a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps]); }
-  await sleep(hold);
-  await send('touchEnd', null);
+  await p.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: ids.map(id => { const [x, y] = p.fingers.get(id); return { id, x, y }; }) });
+}
+const putDown = (p, id, at) => { p.fingers.set(id, at); return glass(p, 'touchStart'); };
+async function lift(p, id) { try { await glass(p, 'touchEnd', [id]); } finally { p.fingers.delete(id); } }
+async function slide(p, id, to, ms) {
+  const a = p.fingers.get(id), steps = Math.max(1, Math.round(ms / 16));
+  for (let i = 1; i <= steps; i++) { await sleep(16); p.fingers.set(id, [a[0] + (to[0] - a[0]) * i / steps, a[1] + (to[1] - a[1]) * i / steps]); await glass(p, 'touchMove'); }
+}
+/** One finger that comes, moves from a to b in ms, stays for hold ms and goes. Fingers that are held stay where they are. */
+async function finger(p, a, b, ms, hold = 0) {
+  await putDown(p, QUICK, a);
+  try { await slide(p, QUICK, b, ms); await sleep(hold); } finally { await lift(p, QUICK); }
+}
+
+/** "finger 1 down 120 300", "finger 1 move 120 230 [ms]", "finger 1 up": it stays on the glass until it is lifted, also between two calls. */
+async function heldFinger(p, [n, what, x, y, ms]) {
+  const id = num(n);
+  if (!Number.isInteger(id) || id < 0 || id >= QUICK) throw new Error(`a finger has a number from 0 to ${QUICK - 1}, for example: finger 1 down 120 300`);
+  if (!p.touch) throw new Error('open the session with --touch');
+  if (!['down', 'move', 'up'].includes(what)) throw new Error('a finger can go down, move and up');
+  if (what === 'down' ? p.fingers.has(id) : !p.fingers.has(id)) throw new Error(what === 'down' ? `finger ${id} is on the glass already` : `finger ${id} is not on the glass: finger ${id} down <x> <y>`);
+  if (what === 'up') await lift(p, id);
+  else {
+    if (x === undefined || y === undefined) throw new Error(`finger ${id} ${what} needs a place: finger ${id} ${what} <x> <y>`);
+    const at = [num(x), num(y)];
+    if (what === 'down') await putDown(p, id, at); else await slide(p, id, at, num(ms, 160));
+  }
+  await sleep(40);
+}
+
+// ── the gamepad ─────────────────────────────────────────────────────────
+const STICKS = { left: 0, right: 2 }, PRINTED = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'BACK', 'START', 'LS', 'RS'];
+/** "A" and "0" are the same button. */
+const partOf = part => { const i = PRINTED.indexOf(String(part).toUpperCase()); return i < 0 ? part : String(i); };
+const padSet = (p, kind, i, v) => p.page.evaluate(([kind, i, v]) => {
+  const g = window.__drive.pad;
+  if (!g) throw new Error('open the session with --pad');
+  if (kind === 'axis') g.axes[i] = v; else g.buttons[i] = { pressed: v > 0, touched: v > 0, value: v };
+  g.timestamp = performance.now();
+}, [kind, i, v]);
+/** Puts a button (0 to 16) down or lets it go, or pushes a stick (left, right) and lets it back to the middle. */
+async function padPart(p, part, down, x, y) {
+  if (part in STICKS) {
+    await padSet(p, 'axis', STICKS[part], down ? num(x, 0) : 0);
+    await padSet(p, 'axis', STICKS[part] + 1, down ? num(y, 0) : 0);
+  } else {
+    const i = Number(part);
+    if (!Number.isInteger(i) || i < 0 || i > 16) throw new Error(`a gamepad has the buttons ${PRINTED.join(' ')}, or 0 to 16, and the sticks left and right, not "${part}"`);
+    await padSet(p, 'button', i, down ? 1 : 0);
+  }
+}
+async function pad(p, args) {
+  const a = args.map((v, i) => (i < 2 ? partOf(v) : v));
+  if (a[0] === 'hold') {
+    if (a[1] === undefined) throw new Error('pad hold needs a button or a stick: pad hold 0, pad hold left 0 -1');
+    await padPart(p, a[1], true, a[2], a[3]);
+    p.pads.add(a[1]);
+  } else if (a[0] === 'release') {
+    for (const part of a[1] === undefined ? [...p.pads] : [a[1]]) { await padPart(p, part, false); p.pads.delete(part); }
+  } else {
+    if (a[0] === undefined) throw new Error('pad needs a button or a stick: pad 0, pad left 0 -1 800');
+    const stick = a[0] in STICKS;
+    await padPart(p, a[0], true, a[1], a[2]);
+    await sleep(stick ? num(a[3], 500) : num(a[1], 90));
+    await padPart(p, a[0], false);
+    p.pads.delete(a[0]);
+  }
+  await sleep(60);
 }
 
 export const picture = async (p, s, name) => {
@@ -159,7 +225,7 @@ export async function sheet(s, name = 'sheet', cols) {
 export async function press(p, text) {
   const f = await p.page.evaluate(t => window.__drive.find(t), text);
   if (f.missing) throw new Error(`nothing on the screen says "${text}". There is: ${f.near.join(' / ') || 'no control at all'}`);
-  if (p.touch) await p.page.touchscreen.tap(f.x, f.y); else { p.mouse = [f.x, f.y]; await p.page.mouse.move(f.x, f.y); await sleep(60); await p.page.mouse.click(f.x, f.y, { delay: 50 }); }
+  if (p.touch && p.fingers.size) await finger(p, [f.x, f.y], [f.x, f.y], 16, 60); else if (p.touch) await p.page.touchscreen.tap(f.x, f.y); else { p.mouse = [f.x, f.y]; await p.page.mouse.move(f.x, f.y); await sleep(60); await p.page.mouse.click(f.x, f.y, { delay: 50 }); }
   await sleep(120);
   return f;
 }
@@ -176,7 +242,7 @@ const COMMANDS = {
   type: ['type "<text>"', 'types into the field that has the focus', async (p, args) => { await p.page.keyboard.type(args.join(' '), { delay: 25 }); }],
   press: ['press "<words on a button>"', 'clicks the control a person would click, or taps it on a phone', async (p, args) => {
     const f = await press(p, args.join(' '));
-    return `${f.kind} "${f.label}" at ${f.x},${f.y}${f.scrolled ? ', after scrolling to it' : ''}${f.disabled ? ', IT IS DISABLED' : ''}${f.by ? `, BUT ${f.by} LIES OVER IT and got the click` : ''}`;
+    return `${f.kind} "${f.label}" at ${f.x},${f.y}${f.scrolled ? ', after scrolling to it' : ''}${f.disabled ? ', IT IS DISABLED' : ''}${f.by ? `, BUT ${f.by} LIES OVER IT and got the click` : ''}${p.fingers.size ? '. Another finger is down: as on a real phone that is a touch, but no click' : ''}`;
   }],
   click: ['click [x y] [left|right|middle] [ms]', 'without a place: where the crosshair or the mouse is', async (p, args) => {
     const xy = args.length >= 2 && Number.isFinite(+args[0]) && Number.isFinite(+args[1]) ? [+args.shift(), +args.shift()] : null, button = /^(left|right|middle)$/.test(args[0] ?? '') ? args.shift() : 'left';
@@ -207,17 +273,14 @@ const COMMANDS = {
     }
   }],
   fps: ['fps [ms]', 'measures how smooth it runs right now', async (p, [ms]) => { const list = await p.page.evaluate(m => window.__drive.frames(m), num(ms, 2000)), st = await p.page.evaluate(() => { const s = window.app.engine.stats(); return { calls: s.calls, triangles: s.triangles, cpu: s.cpuMs, gpu: s.gpuMs }; }); return `${list.length} frames, median ${pct(list, 0.5).toFixed(1)} ms, 95th percentile ${pct(list, 0.95).toFixed(1)}, worst ${Math.max(...list).toFixed(0)}; ${st.calls} draw calls, ${st.triangles} triangles, processor ${st.cpu?.toFixed?.(1)} ms, graphics ${st.gpu?.toFixed?.(1)} ms`; }],
-  tap: ['tap <x> <y> [ms]', 'a finger on a phone (--touch)', (p, [x, y, ms]) => finger(p, [[num(x), num(y)]], 16, num(ms, 60))],
-  swipe: ['swipe <x1> <y1> <x2> <y2> [ms] [hold ms]', 'a finger that moves and may stay, for the stick and for looking around', (p, a) => finger(p, [[num(a[0]), num(a[1])], [num(a[2]), num(a[3])]], num(a[4], 200), num(a[5], 0))],
-  pad: ['pad <button 0-16> [ms]  |  pad left|right <x> <y> [ms]', 'a gamepad (--pad): 0 is A, 1 B, 2 X, 3 Y, 12 to 15 the cross; sticks from -1 to 1', async (p, a) => {
-    const set = (kind, i, v) => p.page.evaluate(([kind, i, v]) => { const g = window.__drive.pad; if (!g) throw new Error('open the session with --pad'); if (kind === 'axis') g.axes[i] = v; else g.buttons[i] = { pressed: v > 0, touched: v > 0, value: v }; g.timestamp = performance.now(); }, [kind, i, v]);
-    if (a[0] === 'left' || a[0] === 'right') { const o = a[0] === 'left' ? 0 : 2; await set('axis', o, num(a[1])); await set('axis', o + 1, num(a[2])); await sleep(num(a[3], 500)); await set('axis', o, 0); await set('axis', o + 1, 0); } else { await set('button', num(a[0]), 1); await sleep(num(a[1], 90)); await set('button', num(a[0]), 0); }
-    await sleep(60);
-  }],
+  tap: ['tap <x> <y> [ms]', 'a finger on a phone (--touch)', (p, [x, y, ms]) => finger(p, [num(x), num(y)], [num(x), num(y)], 16, num(ms, 60))],
+  swipe: ['swipe <x1> <y1> <x2> <y2> [ms] [hold ms]', 'a finger that moves and may stay, for the stick and for looking around', (p, a) => finger(p, [num(a[0]), num(a[1])], [num(a[2]), num(a[3])], num(a[4], 200), num(a[5], 0))],
+  finger: ['finger <n> down <x> <y>  |  finger <n> move <x> <y> [ms]  |  finger <n> up', 'a finger that stays until it goes up, also between two calls: several at once, and tap, swipe and press beside them (--touch)', heldFinger],
+  pad: ['pad <button 0-16> [ms]  |  pad left|right <x> <y> [ms]  |  pad hold <button>  |  pad hold left|right <x> <y>  |  pad release [button|left|right]', 'a gamepad (--pad): A or 0, B or 1, X or 2, Y or 3, LB RB LT RT BACK START LS RS, 12 to 15 the cross; sticks from -1 to 1, up is -1. hold keeps it down while you do something else, release alone lets go of everything', pad],
   size: ['size <width>x<height>', 'changes the window', async (p, [v]) => { const [, w, h] = /^(\d+)x(\d+)$/.exec(v) ?? []; if (!w) throw new Error('size needs something like 1280x720'); p.size = [+w, +h]; await p.page.setViewportSize({ width: +w, height: +h }); await sleep(300); }],
   join: ['join <name> [world | title]', 'another player comes in, to the city if nothing is said. Then begin a command with "Bob:" to play for them', async (p, [name, world], s) => { const q = await enter(s, name, world === 'title' ? {} : { as: name, world }); return `${name} is here after ${q.loadMs} ms`; }],
   leave: ['leave', 'this player closes the page', async (p, args, s) => { await p.context.close(); s.players.delete(p.name); }],
-  reload: ['reload', 'the player presses F5', async p => { await p.page.reload({ waitUntil: 'commit' }); await started(p); }],
+  reload: ['reload', 'the player presses F5', async p => { if (p.fingers.size) { await glass(p, 'touchEnd', []); p.fingers.clear(); } p.pads.clear(); await p.page.reload({ waitUntil: 'commit' }); await started(p); }],
   line: ['line <ms>', 'the network of this player is gone for that long', async (p, [ms]) => { await p.context.setOffline(true); await sleep(num(ms, 3000)); await p.context.setOffline(false); }],
   server: ['server restart | kill | stop | start', 'kill: like a power cut', async (p, [what], s) => {
     if (!s.server) throw new Error('this session uses the server of another one');
@@ -244,7 +307,7 @@ export async function enter(s, name, { as, world } = {}) {
   if (s.players.has(name)) throw new Error(`${name} is here already`);
   const { opts } = s, [width, height] = opts.size, t0 = Date.now();
   const context = await s.browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: opts.calm ? 'reduce' : 'no-preference', ...(opts.touch && { hasTouch: true, isMobile: true }) });
-  const page = await context.newPage(), p = { name, context, page, size: [width, height], mouse: [width / 2, height / 2], touch: opts.touch, errors: [] };
+  const page = await context.newPage(), p = { name, context, page, size: [width, height], mouse: [width / 2, height / 2], touch: opts.touch, fingers: new Map(), pads: new Set(), errors: [] };
   page.on('pageerror', err => p.errors.push(`uncaught ${err.stack || err.message}`));
   page.on('crash', () => p.errors.push('the page crashed'));
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') p.errors.push(`${m.type()}: ${m.text()}`); });
@@ -276,6 +339,8 @@ async function report(p, say, several) {
   const sounds = Object.entries(got?.sounds ?? {});
   if (sounds.length) say(`${tag}heard: ${sounds.map(([id, n]) => n > 1 ? `${id} x${n}` : id).join(', ')}`);
   if (p.errors.length) { say(`${tag}WENT WRONG IN THE PAGE:`); for (const e of [...new Set(p.errors.splice(0))].slice(0, 8)) say(`  ${e.slice(0, 700)}`); }
+  const still = [...[...p.fingers].map(([id, at]) => `finger ${id} at ${at.map(Math.round).join(',')}`), ...[...p.pads].map(b => (b in STICKS ? `the ${b} stick` : `button ${PRINTED[b] ?? b} of the gamepad`))];
+  if (still.length) say(`${tag}still held: ${still.join(', ')}`);
   if (!w) return say(`${tag}the game has not started`);
   const at = w.world && Number.isFinite(w.x) ? `${w.world} at ${w.x.toFixed(1)} ${w.y.toFixed(1)} ${w.z.toFixed(1)}, ${w.move}${w.grounded ? '' : ', in the air'}` : w.mode;
   say(`${tag}now: ${at}${w.mode && w.mode !== 'play' ? `, mode ${w.mode}` : ''}${w.open ? ', something is open on the screen' : ''}${w.prompt ? `, prompt "${w.prompt}"` : ''}${w.online === false ? ', NOT CONNECTED' : ''}`);
@@ -290,7 +355,8 @@ export async function command(s, p, text) {
 }
 
 async function run(s, list, say) {
-  const release = await takeTurn(), pages = () => [...s.players.values()].filter(p => !p.page.isClosed());
+  let late = 0;
+  const release = await takeTurn(() => { late = setTimeout(() => say('Three browsers are drawing already. Waiting for a turn, that can take minutes.'), WAIT_NOTE_MS); }).finally(() => clearTimeout(late)), pages = () => [...s.players.values()].filter(p => !p.page.isClosed());
   const all = on => Promise.all(pages().map(p => p.page.evaluate(v => window.__drive?.hold(v), on).catch(() => {})));
   try {
     await all(false);
@@ -352,7 +418,7 @@ async function daemon(id, opts) {
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
       if (close) { res.end('closed\n'); leave(); return; }
       clearTimeout(idle);
-      queue = queue.then(() => run(s, list, line => res.write(`${line}\n`))).catch(err => res.write(`${err.stack}\n`)).then(() => { res.end(); touch(); });
+      queue = queue.then(() => !res.destroyed && run(s, list, line => res.write(`${line}\n`))).catch(err => res.write(`${err.stack}\n`)).then(() => { res.end(); touch(); });
     });
     web.listen(0, '127.0.0.1', () => { note({ port: web.address().port, url: s.url, loadMs: first.loadMs }); touch(); });
   } catch (err) {
@@ -379,7 +445,7 @@ const ask = (s, message) => new Promise((done, fail) => {
   req.end(JSON.stringify(message));
 });
 
-const list = () => Object.values(COMMANDS).map(([form, text]) => `  ${form.padEnd(46)}${text}`).join('\n');
+const list = () => Object.values(COMMANDS).map(([form, text]) => (form.length > 45 ? `  ${form}\n${' '.repeat(48)}${text}` : `  ${form.padEnd(46)}${text}`)).join('\n');
 
 if (isMain(import.meta.url)) await main(`${USAGE}\n\nCommands:\n${list()}\n\nOptions of open:`, SPEC, async opts => {
   const [first, second] = opts._;
@@ -393,17 +459,19 @@ if (isMain(import.meta.url)) await main(`${USAGE}\n\nCommands:\n${list()}\n\nOpt
     fs.rmSync(fileOf(second), { force: true });
     const log = fs.openSync(path.join(DIR, `${second}.log`), 'w');
     const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', fileURLToPath(import.meta.url), '--daemon', ...process.argv.slice(2).filter(a => a !== 'open')], { detached: true, stdio: ['ignore', log, log], windowsHide: true });
-    let gone = false;
+    let gone = false, told = false;
     child.once('exit', () => { gone = true; });
     child.unref();
-    for (const end = Date.now() + 180000; Date.now() < end; await sleep(100)) {
+    for (const from = Date.now(); Date.now() - from < OPEN_MS; await sleep(100)) {
+      if (!told && Date.now() - from > 20000) { told = true; console.log(`Still opening. ${fs.readFileSync(path.join(DIR, `${second}.log`), 'utf8').trim()}`); }
       let s = null;
       try { s = JSON.parse(fs.readFileSync(fileOf(second), 'utf8')); } catch { /* not written yet */ }
       if (s?.error) { fs.rmSync(fileOf(second), { force: true }); throw new Error(s.error); }
       if (s?.port) { console.log(`The session ${second} is open: ${s.url}, on the screen after ${s.loadMs} ms. It closes itself after ${opts.keep} quiet minutes.\nPictures go to ${rel(path.join(DIR, second))}/. Commands: node tools/drive.mjs ${second}`); return 0; }
       if (gone) throw new Error(`The session ended while opening.\n${fs.readFileSync(path.join(DIR, `${second}.log`), 'utf8').slice(-2000)}`);
     }
-    throw new Error('The session did not open within three minutes.');
+    child.kill();                                                    // or it would open later, and nobody would close it
+    throw new Error(`The session did not open within ${OPEN_MS / 60000} minutes.`);
   }
   const id = first === 'close' ? second : first, s = session(id);
   if (!s) throw new Error(`There is no open session "${id}". Open one: node tools/drive.mjs open ${id ?? 'me'}`);

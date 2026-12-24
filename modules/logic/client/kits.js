@@ -31,12 +31,14 @@ export function createKits(app, placer) {
         if (!shown || performance.now() - drawnAt > 90) { shown = key; drawnAt = performance.now(); app.voxels.ghost(GHOST, solid(placed.cells), { ok }); }
       },
       async commit(p) {
-        const at = cellAt(p), { name, cleared } = await app.net.request('logic.kit', { kit: id, at, rot: p.rot });
+        const at = cellAt(p), { name, cleared, what } = await app.net.request('logic.kit', { kit: id, at, rot: p.rot });
         app.audio.play('game:success');
         app.fx.burst('confetti', [at[0] + 0.5, at[1] + 2, at[2] + 0.5]);
         app.ui.banner(name, { sub: 'Yours now. Play it, then change it.', tone: 'bulb' });
-        if (cleared) app.ui.toast(`${cleared} ${cleared === 1 ? 'thing' : 'things'} made room for it. Taking the game back brings them back.`);
-        app.tryUse('shell')?.hint?.('logic.kit', 'shows how it is wired. The game itself starts at its cabinet.', { keys: ['logic.wires'] });
+        if (cleared) app.ui.toast(`${cleared === 1 ? 'One thing' : `${cleared} things`} made room for it: ${what.join(', ')}. Taking the game back brings ${cleared === 1 ? 'it' : 'them'} back.`);
+        const shell = app.tryUse('shell');
+        if (app.input.device === 'touch') shell?.hint?.('logic.kit', 'The game starts at its cabinet. How it is wired you see in build mode, under Wires.');
+        else shell?.hint?.('logic.kit', 'shows how it is wired. The game itself starts at its cabinet.', { keys: ['logic.wires'] });
         app.bus.emit('logic:kit', { kit: id });
       },
     });
@@ -44,6 +46,8 @@ export function createKits(app, placer) {
 
   return {
     all: () => KITS, carry, facing,
+    /** The name of the game that can still be taken back, or null. The server knows, also after a reload. */
+    last: () => app.net.request('logic.lastkit', {}).then(d => d.name, () => null),
     /** Takes back the game you put down last. */
     async undo() {
       const { name } = await app.net.request('logic.unkit', {});

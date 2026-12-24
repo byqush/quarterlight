@@ -24,8 +24,11 @@ Ways to move, the things that help, and a stairwell that tests them. The plan is
 | Stop the run | Backspace | | Stop |
 | First or third person; held: the other shoulder | V | Down | View |
 | The other shoulder | X | | |
+| Look left, right, up, down | `,` `.` `;` `/`, or 4 6 8 2 on the number pad | right stick | one finger |
 
 The coin line is registered with `yields: true` (see `client/kernel/input.js`): any other action that wants the same key right now gets it. `input.wins(id)` says whether a press would arrive.
+
+While somebody builds (`store` mode `build`) Ctrl belongs to the shortcuts: it neither crouches nor sinks, C does (unless somebody gave crouching no other key than Ctrl). A letter pressed together with Ctrl is a shortcut or nothing at all, never what the letter does alone. And flying stops at once, in height and in the plane, so that one ends where one let go.
 
 ## For other modules
 
@@ -43,8 +46,11 @@ The first medal of each kind on each flight pays coins through `economy.reward`,
 ## How it is made
 
 - The body moves in the browser at 60 Hz. The server checks every report: first `server/kernel/room-move.js` (how fast, how high, through walls), then `server/guard.js` (is there a rail, a line, a slope, a place without weight).
+  A slide is followed as well (`server/foot.js`): on level ground it runs out, whatever the browser says.
   A claim may look wrong for 0.7 s, then the body is put back. A new way to move needs numbers in `MOVE` (`shared/physics.js`) and a `motion.claim(mode, fn)`.
 - Zones, lines and springs of a thing are a pure function of that thing (`shared/defs/*`, `shared/fields.js`), laid the same way on both sides.
+- The camera (`client/kernel/camera-boom.js`) feels ahead for walls. What it cannot foresee, a beam that a jump puts in the way, does not cut the picture: the lens flies to its new place in a moment, through the open air only. Looking up from the ground it comes up beside the head.
+- `physics.ray(..., { plants: true })` also stops at what one walks through, `{ solid: true }` looks through rings and gates (`shared/physics-plants.js`, `test/rays.test.js`).
 - `client/air`, `client/lines`, `client/weight`, `client/view`, `client/course` are the five parts. `client/tools.js` is what they share, `client/synth.js` what their sounds are made of.
 - The clock of a flight runs on the server (`server/course/runs.js`): gates count in order, and only when the way between two reports passes through the opening.
 - The world is `server/world/stairs.js` and `flights.js`. Gates, falls and the ways between them are all in the table `GATES`. Raise `version` after changing it.

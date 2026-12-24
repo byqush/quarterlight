@@ -26,7 +26,8 @@ export default {
 
     const api = { ...API };
     // tour: what the first steps are doing, written by first/, read by moments/ so that two teachers never talk at once
-    const shell = { app, api, tour: null, device: createDevice(app), memory: createMemory(app), project: createProjector(app), calm: () => app.ui.root.classList.contains('calm') };
+    // asking: a question of the shell lies on a small screen, and hints wait until it is answered
+    const shell = { app, api, tour: null, asking: false, device: createDevice(app), memory: createMemory(app), project: createProjector(app), calm: () => app.ui.root.classList.contains('calm') };
     names.forEach((name, i) => {
       try {
         if (files[i].status === 'rejected') throw files[i].reason;

@@ -4,8 +4,8 @@ export const HELP = [
   {
     id: 'avatars:look', title: 'Be somebody', group: 'You',
     body: 'Press [[panel.avatars]], or use a dressing mirror, to choose who you are: a person, an alley cat, a robot, a star diver, a block golem or a paper lantern. Faces, hair and everyday clothes are free, all of them, always.\n\n'
-      + 'Nobody sees anything before you press Done. Until then you can undo every step, or throw all of it away.\n\n'
-      + 'Outfits keeps six whole looks, clothes included. One click and you are wearing them again.',
+      + 'Nobody sees anything before you press Done. Until then you can undo every step, or throw all of it away. If the page is loaded anew in between, your unfinished look is still there.\n\n'
+      + 'Outfits keeps six whole looks, clothes included, and puts any of them on in one go.',
   },
   {
     id: 'avatars:closet', title: 'Clothes and dyes', group: 'You',

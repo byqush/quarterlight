@@ -11,6 +11,10 @@ const BUILDING = [
   ['up', 'Move up', ['PageUp']], ['down', 'Move down', ['PageDown']],
 ];
 
+/** What the buttons of a gamepad do while LB is held: name, button. The bar shows them, see place/signs.js. */
+export const LAYER = [['shelf', 'Y'], ['tool', 'X'], ['undo', 'B'], ['redo', 'A'], ['extra', 'Up']];
+const TAP_MS = 400;                    // LB held longer than this was held to look at the signs, not to change the slot
+
 export function bindKeys(app, core) {
   const { input } = app, group = 'Building', when = () => core.active;
   const mods = e => ({ shift: !!e?.shiftKey, ctrl: !!(e?.ctrlKey || e?.metaKey), alt: !!e?.altKey, cancelled: e?.type === 'released' });
@@ -23,14 +27,27 @@ export function bindKeys(app, core) {
     });
   }
   input.action('build.next', { label: 'Next in the bar', group, keys: ['WheelDown'], pad: 'RB', when }, { down: e => core.wheel(1, mods(e)) });
-  input.action('build.prev', { label: 'Previous in the bar', group, keys: ['WheelUp'], pad: 'LB', when }, { down: e => core.wheel(-1, mods(e)) });
+  // On a gamepad LB is two things: a tap goes back in the bar, and while it is held the four buttons mean something else (LAYER below).
+  let layer = false, used = false, since = 0;
+  input.action('build.prev', { label: 'Previous in the bar', group, keys: ['WheelUp'], pad: 'LB', when }, {
+    down(e) { if (e?.type === 'pad') { layer = true; used = false; since = performance.now(); } else core.wheel(-1, mods(e)); },
+    up(e) { if (layer && !used && e?.type !== 'released' && performance.now() - since < TAP_MS) core.wheel(-1, mods(e)); layer = false; },
+  });
   for (let i = 0; i < 9; i++) input.action(`build.slot${i + 1}`, { label: `Slot ${i + 1}`, group, keys: [`Digit${i + 1}`], when, hidden: i > 0 }, { down: () => core.setSlot(i) });
 
   input.action('build.tool', { label: 'Next tool', group, keys: ['KeyZ'], when }, { down: () => core.nextTool(1) });
   input.action('build.toolBack', { label: 'Previous tool', group, keys: ['Shift+KeyZ'], when }, { down: () => core.nextTool(-1) });
+  for (let i = 0; i < 9; i++) input.action(`build.tool${i + 1}`, { label: `Tool ${i + 1}`, group, keys: [`Alt+Digit${i + 1}`], when, hidden: i > 0 }, { down: () => core.toolAt(i) });
   // Q opens the shelf: that key belongs to the panel, because it also has to close it. Its action is called 'panel.build.shelf'.
   input.action('build.undo', { label: 'Take back', group, keys: ['Ctrl+KeyZ', 'KeyU'], when }, { down: () => core.history.undo() });
   input.action('build.redo', { label: 'Bring back', group, keys: ['Ctrl+KeyY', 'Ctrl+Shift+KeyZ', 'Shift+KeyU'], when }, { down: () => core.history.redo() });
+
+  const DEEDS = { tool: () => core.nextTool(1), undo: () => core.history.undo(), redo: () => core.history.redo(), extra: down => core.key('extra', down), shelf: () => app.bus.emit('build:shelf', {}) };
+  for (const [name, pad] of LAYER) {
+    input.action(`build.pad.${name}`, { label: `Second meaning: ${name}`, group, keys: [], pad, hidden: true, priority: 50, when: () => core.active && layer }, {
+      down() { used = true; DEEDS[name](true); }, up() { if (name === 'extra') DEEDS.extra(false); },
+    });
+  }
 
   // The arrows also walk. They belong to a tool only while it says that it needs them (tool.arrows()).
   const ARROWS = new Set(['left', 'right', 'further', 'closer']);

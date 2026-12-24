@@ -3,6 +3,7 @@ import { createCore } from './core/index.js';
 import { setupWish } from './wish/index.js';
 import { setupKeep } from './keep/index.js';
 import { setupAtlas } from './atlas/index.js';
+import { setupAway } from './away.js';
 import { setupIgnite } from './ignite/index.js';
 import { setupStage } from './stage/index.js';
 
@@ -15,6 +16,7 @@ export default {
     parts.wish = setupWish(app, c);
     parts.keep = setupKeep(app, c);
     parts.atlas = setupAtlas(app, c);
+    setupAway(app, c);
     parts.ignite = setupIgnite(app, c);
     parts.stage = setupStage(app, c);
 
@@ -31,6 +33,10 @@ export default {
       settings: (worldId, tab) => parts.keep.settings(worldId, tab),
       /** Opens the place where an invitation code is typed. */
       code: () => parts.keep.code(),
+      /** The owner of this world as { id, name }, when they are here and I may ask them whether I may build. Otherwise null. */
+      host: () => parts.keep.host(),
+      /** Asks them. The promise is kept as soon as they have the question, and rejects with a sentence when it could not be asked. */
+      askToBuild: () => parts.keep.askToBuild(),
       /** Promise of the address of a 16:9 picture. */
       thumb: ref => c.thumb(ref),
       /** An element that shows this picture; takes a card. */

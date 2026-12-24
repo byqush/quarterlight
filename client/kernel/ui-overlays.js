@@ -1,8 +1,11 @@
 // F1: every key the platform listens to right now, and the pages of the handbook (reg.kind('help')). F3: how fast this computer draws the world.
 import { h, icon } from './ui-dom.js';
+import { keyLabel } from './player-keys.js';
+import { padName } from './ui-settings.js';
 
 const GRAPH = 120;             // frames shown in the little curve
-const WALK = ['forward', 'left', 'back', 'right'];
+const WALK = ['forward', 'left', 'back', 'right'], LOOK = ['look.up', 'look.left', 'look.down', 'look.right'];
+const ROW_OF_KEYS = 3;         // so many actions that differ in nothing but a number are one line
 const FIRST_GROUP = 'Start here';
 const LAST_KEYS = ['Panels', 'Interface'];
 const TOUCH_NAMES = { jump: 'Jump', crouch: 'Down', 'interact.use': 'Use', walk: 'the left thumb', view: 'View', 'shell.people': 'People' };
@@ -88,6 +91,49 @@ export function excerpt(text, words, length = 110) {
   return `${start > 0 ? '… ' : ''}${text.slice(start, end > start ? end : start + length)}${end < text.length ? ' …' : ''}`;
 }
 
+// ── the page Keys ─────────────────────────────────────────────────────────
+
+/** What has to be pressed for an action on a gamepad or a keyboard, or '' when it has nothing there. */
+const pressOf = (a, pad) => (pad ? (a.pad ? padName(a.pad) : '') : a.keys.length ? keyLabel(a.keys[0]) : '');
+
+/** Families of numbered actions by the label of each member: 'Slot 3' -> { label: 'Slots 1 to 9', keys: '1 to 9' }. Modules hide all but the first of them. */
+function families(actions, pad) {
+  const all = new Map(), of = new Map();
+  for (const a of actions) {
+    const m = /^(.*?\S) (\d+)( .*)?$/.exec(a.label), key = m && pressOf(a, pad);
+    if (!key) continue;
+    const id = `${a.group}|${m[1]}|${m[3] ?? ''}`;
+    if (!all.has(id)) all.set(id, { name: m[1], rest: m[3] ?? '', list: [] });
+    all.get(id).list.push({ n: Number(m[2]), key, action: a.id });
+  }
+  for (const { name, rest, list } of all.values()) {
+    list.sort((a, b) => a.n - b.n);
+    const from = list[0], to = list.at(-1);
+    if (list.length < ROW_OF_KEYS || to.n - from.n !== list.length - 1) continue;
+    const line = [`${name}s ${from.n} to ${to.n}${rest}`, [`${from.key} to ${to.key}`]];
+    for (const { action } of list) of.set(action, line);
+  }
+  return of;
+}
+
+/** [group, [[label, [keys]]]] of everything that can be pressed on the device in use. The same words on the same key are said once. */
+export function keyLines(actions, pad = false) {
+  const groups = new Map([['Moving', []], ['Playing', []]]), late = new Map(LAST_KEYS.map(name => [name, []])), said = new Set(), rows = families(actions, pad);
+  const four = ids => ids.map(id => actions.find(a => a.id === id)).filter(Boolean).map(a => pressOf(a, false)).filter(Boolean), moving = groups.get('Moving');
+  moving.push(['Walk', pad ? ['Left stick'] : four(WALK)], ['Look around', [pad ? 'Right stick' : 'Mouse']]);
+  if (!pad && four(LOOK).length) moving.push(['Look around without a mouse', four(LOOK)]);
+  for (const a of actions) {
+    const key = pressOf(a, pad), line = rows.get(a.id) ?? [a.label, [key]], once = line.flat().join('|');
+    if (!key || a.hidden || WALK.includes(a.id) || (!pad && LOOK.includes(a.id)) || said.has(once)) continue;
+    said.add(once);
+    const home = late.has(a.group) ? late : groups;
+    if (!home.has(a.group)) home.set(a.group, []);
+    home.get(a.group).push(line);
+  }
+  groups.get('Playing').push(['Menu, or one step back', [pad ? 'Menu' : 'Esc']]);
+  return [...groups, ...late].filter(([, lines]) => lines.length);
+}
+
 // ── F1 ────────────────────────────────────────────────────────────────────
 
 export function createHelp(app, ui) {
@@ -103,28 +149,19 @@ export function createHelp(app, ui) {
   function keyInText(id) {
     if (onTouch() && TOUCH_NAMES[id]) return h('b', null, TOUCH_NAMES[id]);
     if (id === 'walk') return walkKeys().map((k, i) => [i ? ' ' : null, kbd(k)]);
-    const action = app.input.actions().find(a => a.id === id), glyph = action && !onTouch() ? app.input.glyph(id) : '';
+    const action = app.input.actions().find(a => a.id === id), glyph = action && !onTouch() ? (app.input.device === 'pad' && pressOf(action, true)) || app.input.glyph(id) : '';
     return glyph ? kbd(glyph) : h('b', null, action?.label.split(',')[0] ?? lastWord(id));
   }
   const inline = parts => parts.map(p => (typeof p === 'string' ? p : keyInText(p.key)));
 
   /** [group, [[label, [keys]]]], only what has a key. */
   function keyGroups() {
-    const pad = app.input.device === 'pad', groups = new Map();
     if (onTouch()) return [['With your thumbs', [['Walk', ['Drag on the left']], ['Run', ['Drag further up']], ['Look around', ['Drag on the right']], ['Jump, hold to glide', ['Jump']], ['Place, or pick', ['Tap']]]]];       // letters would only confuse; with a keyboard the device changes, and the list with it
-    groups.set('Moving', [['Walk', walkKeys()], ['Look around', [pad ? 'Right stick' : 'Mouse']]]);
-    groups.set('Playing', []);
-    const late = new Map(LAST_KEYS.map(name => [name, []]));
-    for (const a of app.input.actions()) {
-      const glyph = app.input.glyph(a.id);
-      if (WALK.includes(a.id) || a.hidden || !glyph) continue;
-      const home = late.has(a.group) ? late : groups;
-      if (!home.has(a.group)) home.set(a.group, []);
-      home.get(a.group).push([a.label, [glyph]]);
-    }
-    groups.get('Playing').push(['Menu, or one step back', [pad ? 'Menu' : 'Esc']]);
-    return [...groups, ...late].filter(([, lines]) => lines.length);
+    return keyLines(app.input.actions(), app.input.device === 'pad');
   }
+  /** Actions no button has been found for: with a gamepad in the hands one should know that there is more. */
+  const without = () => (app.input.device === 'pad' && !onTouch() && app.input.actions().some(a => !a.pad && !a.hidden && a.keys.length)
+    ? h('p.sub', { style: 'margin-top:var(--s4)' }, 'These are the buttons of your gamepad. Some things have a key on the keyboard only: the settings, under Keys, give them a button.') : null);
   const drawKeys = groups => h('div.help-groups', null, groups.map(([title, lines]) => h('section', null, h('h3', null, title),
     lines.map(([label, keys]) => h('div.help-line', null, h('span', null, label), h('span', null, keys.map(kbd)))))));
 
@@ -172,7 +209,7 @@ export function createHelp(app, ui) {
       if (!find(pageId)) pageId = pages[0]?.id ?? null;
       for (const b of tabs) b.setAttribute('aria-selected', !words.length && b.dataset.tab === tab);
       view.replaceChildren(words.length ? found(words) : tab === 'pages' ? handbook()
-        : h('div', null, h('p.help-lead', null, 'Walk up to anything and look at it: if it can be used, a sign tells you the key. If you get lost, the menu has a way home, and continuing is always free.'), drawKeys(keyGroups())));
+        : h('div', null, h('p.help-lead', null, 'Walk up to anything and look at it: if it can be used, a sign tells you the key. If you get lost, the menu has a way home, and continuing is always free.'), drawKeys(keyGroups()), without()));
       view.scrollTop = 0;
     }
     draw();

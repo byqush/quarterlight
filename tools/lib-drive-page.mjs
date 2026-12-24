@@ -74,7 +74,7 @@ export function eyes({ pad }) {
     const s = [];
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') s.push('disabled');
     if (el.checked || el.getAttribute('aria-checked') === 'true') s.push('on');
-    if (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-current')) s.push('chosen');
+    if (el.getAttribute('aria-selected') === 'true' || el.getAttribute('aria-pressed') === 'true' || (el.getAttribute('aria-current') ?? 'false') !== 'false') s.push('chosen');
     if (el.getAttribute('aria-expanded') === 'true') s.push('open');
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(checkbox|radio|password)$/.test(el.type)) s.push(`value "${String(el.value).slice(0, 40)}"`);
     if (el === document.activeElement) s.push('has the focus');

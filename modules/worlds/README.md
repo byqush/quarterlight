@@ -20,6 +20,8 @@ Design, files and owners: `docs/squads/L07.md`. What passes between browser and 
 | `card(idOrSlug, user)` | what a browser may know about a world, null when this user must not know it. Without a user only open worlds |
 | `friendsIn(worldId, userId)` | ids of the friends who are in there, without those who keep their place to themselves |
 | `lit(worldId)` | `{ by, at }` of the coin, or null |
+| `bring(worldId, hostId, guestId)` | may this host bring this guest there? null for yes, else a sentence for the host that says why not. Changes nothing and tells nobody |
+| `call(worldId, user, userId)` | calls somebody into the world, with everything a call from the settings does. Throws a sentence for the player |
 
 **Service `worlds`, browser**
 
@@ -28,11 +30,15 @@ Design, files and owners: `docs/squads/L07.md`. What passes between browser and 
 | `atlas(tab)`, `page(worldId)`, `create(opts)` | open the atlas, the page of a world, the maker |
 | `settings(worldId, tab)` | opens the settings, by default those of this world. `tab`: `world`, `sky`, `rules`, `people`, `invites`, `states`, `visitors` |
 | `code()` | opens the place where an invitation code is typed |
+| `host()` | the owner of this world as `{ id, name }` when they are here and I may ask to build, else null |
+| `askToBuild()` | asks them: a card with yes and no on their screen. The promise is kept once they have it |
 | `pick({ title, mine })` | lets the player choose a world: Promise of its card, or null |
 | `thumb(idOrCard)`, `picture(card, attrs)` | the 16:9 picture of a world as an address, or as an element that loads when it can be seen |
 | `mini` | living miniatures: `show`, `still`, `mesh`, see `client/core/view.js` |
 
-A picture is the cover the wright took, else the poster of a house world (`client/core/posters.js`, painted by code), else a miniature drawn from the blocks. The miniatures are made in a thread of their own (`server/core/sketch-worker.js`) and kept until the world changes.
+A picture is the cover the owner took, else the poster of a house world (`client/core/posters.js`, painted by code), else a miniature drawn from the blocks. The miniatures are made in a thread of their own (`server/core/sketch-worker.js`) and kept until the world changes.
+
+**While you were away:** `server/away.js` gathers visits, likes, lines and new builder's rights of one absence into one card, told once, on the first arrival (`client/away.js`). It takes the first turn in the line of signs, so badges come after it. Blocked people are left out, people who hide their place stay nameless unless they wrote a line.
 
 **Events, server:** `worlds:ignite { world, userId }` when a coin lights a world for the first time, `worlds:publish { world, userId }` when it opens to everybody, `worlds:like { worldId, userId }` once per person and world, `worlds:signed { worldId, userId }`.
 **Events, browser:** `worlds:card { card }` when a card has news, `worlds:gone { id }`.
@@ -41,12 +47,14 @@ A picture is the cover the wright took, else the poster of a house world (`clien
 
 **Keys:** M atlas, V sky or list while the atlas is open, L settings of this world, E at the cabinet and at the slot. Y and N answer a call when the social module is off.
 
-**Works without** accounts, social, economy, shell and atmos. With them: friends to call and to see in the sky, wrights whose name opens their card, more skies, a hint in the library.
+**Works without** accounts, social, economy, shell and atmos. With them: friends to call and to see in the sky, builders whose name opens their card, more skies, a hint in the library.
 
-**Rules it keeps:** a world that is not public is told to nobody but its people, not even as a number. A friend who hides their place is not named on cards, in the list or in the sky. A coin is taken once, and never twice for the same world. Likes and lines in a guest book need a visit first.
+Players carry `extra.worldsBuilder`, true for the builders (not the owner) of the world they stand in.
+
+**Rules it keeps:** a world that is not public is told to nobody but its people, not even as a number: owner, builders, and whoever was called and stands in it right now. Builders find it under Mine and in their sky. A friend who hides their place is not named on cards, in the list or in the sky. A coin is taken once, and never twice for the same world. Likes and lines in a guest book need a visit first.
 
 **Cost** (quality 2, 1600x900, integrated graphics): at most 0.07 ms per frame in the city, 0.3 ms in the Model Room with 15 people, two draw calls for a name in the sky. Each house world draws in under 120 calls.
 
 **Handbook:** six pages in the group "Worlds", `shared/help.js`.
 
-**Test:** `node tools/test.mjs worlds`, `node tools/check.mjs worlds`.
+**Test:** `node tools/test.mjs worlds`, `node tools/check.mjs worlds`. `node modules/worlds/test/skies.mjs .tmp/x` photographs every land under every sky at a place without lamps and prints how bright the ground is; run it after a change to `shared/moods.js`.

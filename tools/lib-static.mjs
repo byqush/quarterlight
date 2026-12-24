@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
 import { isBuiltin } from 'node:module';
 import { ROOT } from './lib-args.mjs';
-import { scan, expression, generateBodies } from './lib-source.mjs';
+import { scan, expression, generateBodies, texts } from './lib-source.mjs';
 
 export const MAX_LINES = 700;
 const SOURCE = /\.(js|mjs)$/, COUNTED = /\.(js|mjs|css|html|bat)$/;
@@ -26,7 +26,7 @@ export function filesUnder(root, dir) {
 export function placeOf(file) {
   const p = file.split('/');
   if (p[0] === 'modules') return { area: 'module', id: p[1], side: ['shared', 'client', 'server', 'test'].includes(p[2]) ? p[2] : 'other' };
-  return { area: p[0], id: null, side: p[0] === 'tests' ? 'test' : p[0] };
+  return { area: p[0], id: null, side: p[0] === 'tests' || file.endsWith('.test.js') ? 'test' : p[0] };      // a test may lie beside the kernel
 }
 
 // ── syntax and imports ─────────────────────────────────────────────────────
@@ -141,6 +141,27 @@ function foreign(s) {
   return found;
 }
 
+// What is printed on a key. A letter alone counts only after a word like "press"; "PRESS A KEY" and "hit A Wall" are about no key called A.
+const NAMED = 'Space ?[Bb]ar|Space|SPACE|Shift|SHIFT|Ctrl|CTRL|Control(?! [Rr]oom)|AltGr|Alt|ALT|Escape|ESCAPE|Esc|ESC|Enter|ENTER|Tab|TAB|Backspace|F1[0-2]|F[1-9]|WASD|W[ ,]+A[ ,]+S[ ,]+D|[Aa]rrow [Kk]eys?';
+const MOUSE = '(?:left|right|middle|other|second) (?:mouse )?button', MODIFIER = '(?:Ctrl|Shift|Alt|Cmd)';
+const AFTER = "(?![\\w'])", KEYS = `(?:(?:${NAMED}|${MOUSE}|A(?! [A-Z])|[B-Z])${AFTER}|[1-9] to [1-9]${AFTER})`;
+const KEY_NAMES = new RegExp([
+  `\\b(?:[Pp]ress|PRESS|[Hh]old|HOLD|[Hh]it|HIT|[Tt]ap|TAP|[Kk]eys?|KEY)(?:es|ing|s)?(?: (?:down|the|and hold|again|button|key))*[ "(]+${KEYS}`,
+  `\\b(?:the|The) (?:(?:${NAMED})${AFTER}|[A-Z](?= key\\b))`,
+  `\\b${MODIFIER} ?\\+ ?(?:(?:${NAMED})(?! ?\\+)|[A-Z0-9]|click|wheel)${AFTER}`,
+  `\\b${MODIFIER} and (?:the|a) (?:wheel|click)\\b`,
+  `\\((?!Esc)(?:${NAMED})\\)`,                                               // Esc is the one key nobody can change
+  '\\b(?:left|right|middle|other) mouse button\\b|\\b(?:left|right|middle)[- ]click\\b',
+  `(?:^|[.,?!:] |\\\\n)(?:Enter|Space|Escape|Esc|Tab|[B-HJ-Z]) (?:does|takes|puts|sends|changes)\\b`,
+].join('|'));
+
+/** A key that somebody has changed, a gamepad or a phone makes a sentence with a printed key wrong. */
+function keyNames(s) {
+  return texts(s).map(({ at, text }) => ({ at, m: KEY_NAMES.exec(text) })).filter(f => f.m).map(({ at, m }) => ({
+    line: s.lineOf(at + m.index), warn: true, text: `"${m[0]}" names a key. It is wrong for a changed key, a gamepad and a phone: take app.input.glyph('<action>'), in help pages and hints [[<action>]]`,
+  }));
+}
+
 function manifest(root, file, ids) {
   const id = file.split('/')[1], found = [], say = text => found.push({ file, line: 1, text });
   let m;
@@ -191,6 +212,7 @@ export async function checkStatic({ root = ROOT, modules = null } = {}) {
     }
     if (place.side === 'test' || place.area === 'tools') continue;
     if (place.side === 'client') add(markup(s));
+    add(keyNames(s));
     if (place.side === 'shared') add(foreign(s));
     if (inWorker.has(file)) add(impure(s, 0, s.code.length, 'is used while a world is generated'));
     else if (place.side !== 'client') for (const b of generateBodies(s)) add(impure(s, b.from, b.to, 'is used in a generate function'));

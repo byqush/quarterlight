@@ -39,6 +39,24 @@ test('a reward pays once per key and stops at the limits of the day', () => {
   assert.throws(() => eco.reward(id, { items: ['economy:nothing'] }, 'Won'), /no item/);
 });
 
+test('a limit is told by its name: one source, or the whole day', async () => {
+  const dee = await s.client({ name: 'Dee' });
+  await dee.enter('overglass');
+  dee.clear();
+  eco.reward(dee.me.id, { coins: DAY_CAP.each + 1 }, 'Won', 'race:dee');
+  assert.deepEqual((({ coins, full }) => [coins, full])(await dee.next('economy.paid')), [DAY_CAP.each, 'race']);
+  for (const from of ['a', 'b', 'c']) eco.reward(dee.me.id, { coins: DAY_CAP.each }, 'Won', `${from}:dee`);
+  assert.equal((await dee.next('economy.paid', d => d.full)).full, 'all');
+  await dee.close();
+});
+
+test('the first block says what it pays for, and leaves the title to the first steps', async () => {
+  k.bus.emit('build:first', { userId: bob.me.id, worldId: null });
+  const { coins: paid, reason } = await bob.next('economy.paid', d => d.coins === PAY.built);
+  assert.deepEqual([paid, reason], [PAY.built, 'Your first block']);
+  k.db.run('DELETE FROM economy_people WHERE user_id = ?', bob.me.id);                    // the tests below count from nothing
+});
+
 test('artifacts are numbered, limited, and remember their owners', () => {
   const one = eco.give(ann.me.id, 'economy:second-dawn', 1, { how: 'made at a workbench' });
   assert.deepEqual(one.meta, { no: 1, of: 1 });

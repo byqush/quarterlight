@@ -1,5 +1,5 @@
 // Questions that need an answer now. They lie above everything and answer with a promise.
-import { h, trapTab } from './ui-dom.js';
+import { eyeButton, h, trapTab } from './ui-dom.js';
 
 const optionOf = o => (Array.isArray(o) ? { value: o[0], label: o[1] ?? o[0] } : o !== null && typeof o === 'object' ? { value: o.value, label: o.label ?? o.value } : { value: o, label: o });
 
@@ -50,7 +50,7 @@ export function field(f, change = () => {}) {
   const counter = f.max && f.type !== 'password' && f.max >= 60 ? h('span.field-count.num') : null;
   const count = () => { if (counter) counter.textContent = `${el.value.length} / ${f.max}`; };
   count();
-  return { el: box(h('div.row.spread', null, label(), counter), el), read: () => el.value, input: el };
+  return { el: box(h('div.row.spread', null, label(), counter), f.type === 'password' ? h('div.field-line', null, el, eyeButton(el, 20)) : el), read: () => el.value, input: el };
 }
 
 /** error: a sentence that stands under a field after the answer was refused, until something else is typed there. */

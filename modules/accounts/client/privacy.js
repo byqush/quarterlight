@@ -4,6 +4,8 @@ import { CIRCLES, PRIVACY, TELL } from '../shared/messages.js';
 import { createBlocked } from './blocked.js';
 
 const SAVED_MS = 1800;
+/** What a block does to somebody who looks after the place. Every page that offers a block says it in these words. */
+export const STAFF_STAYS = 'Looks after this place, so only whispers and letters are stopped.';
 
 // What a setting really does, one honest line for each choice. needs: without one of these modules the setting would do nothing, so it is not shown.
 const LINES = {
@@ -64,7 +66,7 @@ export function createPrivacy(a) {
     await block(p.id, true);
     ui.toast(works(p) ? `${p.name} can no longer whisper to you.` : `${p.name} is gone from your screen and your chat.`, { icon: 'ban' });
   }
-  ui.playerMenu({ id: 'accounts.block', label: p => (isBlocked(p.id) ? 'Unblock' : 'Block'), icon: 'ban', order: 80, run: ask });
+  ui.playerMenu({ id: 'accounts.block', label: p => (isBlocked(p.id) ? 'Unblock' : 'Block'), icon: 'ban', group: 'more', order: 80, run: ask });
 
   // ── the four settings ─────────────────────────────────────────────────
   const running = id => { const m = app.modules.get(id); return !!m && !m.failed; };
@@ -121,7 +123,7 @@ export function createPrivacy(a) {
       await block(p.id, on);
       draw(on);
     }) });
-    const row = parts.person(p, { sub: works(p) ? 'Looks after this place, so only whispers and letters are stopped.' : null, end: button });
+    const row = parts.person(p, { sub: works(p) ? STAFF_STAYS : null, end: button });
     function draw(on) {
       row.classList.toggle('is-back', !on);
       button.replaceChildren(on ? 'Unblock' : 'Block again');

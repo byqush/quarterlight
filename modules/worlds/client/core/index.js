@@ -120,8 +120,15 @@ export function createCore(app) {
   // ── the like button ─────────────────────────────────────────────────────
   c.heart = card => {
     const count = h('span.num', null, String(card.likes));
-    const el = h('button.worlds-heart', { 'aria-pressed': String(card.liked), 'aria-label': `Like ${card.name}`, disabled: card.mine, title: card.mine ? 'Likes from your visitors' : null }, icon('heart', 16), count);
-    const paint = () => { el.setAttribute('aria-pressed', String(card.liked)); count.textContent = String(card.likes); };
+    const el = h('button.worlds-heart', { disabled: card.mine }, icon('heart', 16), count);
+    const paint = () => {
+      const words = `${card.likes} ${card.likes === 1 ? 'like' : 'likes'}`;
+      el.setAttribute('aria-pressed', String(card.liked));
+      el.setAttribute('aria-label', card.mine ? `${words} from your visitors` : `Like, ${words}`);
+      el.title = card.mine ? 'Likes from your visitors' : card.liked ? 'You like it' : 'Like it';
+      count.textContent = String(card.likes);
+    };
+    paint();
     el.addEventListener('click', async e => {
       e.stopPropagation();
       el.disabled = true;

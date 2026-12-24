@@ -47,7 +47,9 @@ export function createCounters(eco, { standing }) {
 
   // ── setting up and clearing away ────────────────────────────────────────
   function forget(propId) {
-    offers.clear(placeOf(propId));
+    const place = placeOf(propId), sellers = db.all('SELECT DISTINCT user_id FROM economy_offers WHERE place = ?', place);
+    offers.clear(place);
+    for (const { user_id: id } of sellers) k.net.toUser(id, 'notice', { kind: 'info', text: 'A counter of yours is gone. What lay on it is not for sale any more; it never left your bag.' });
     db.run('DELETE FROM economy_counters WHERE prop = ?', propId);
   }
   k.props.handle(COUNTER, {

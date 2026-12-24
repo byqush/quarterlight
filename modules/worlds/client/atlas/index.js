@@ -10,7 +10,7 @@ const FRESH = [20000, 45000];                          // ms between two looks a
 
 export function setupAtlas(app, c) {
   const { ui } = app, { h, icon } = ui;
-  const memory = { tab: 'bright', search: '', tag: null, sort: null };       // the list stays as it was for as long as the page is open
+  const memory = { tab: 'bright', search: '', tag: null, sort: null };       // tab, kind and order stay for the next time, the word somebody searched for does not
   let flip = null;                                                           // changes the view while the atlas is open
   defineSounds(app);
   app.settings.define(VIEW, { label: 'The atlas opens as', group: 'Interface', type: 'choice', default: 'sky', options: [{ value: 'sky', label: 'Night sky' }, { value: 'list', label: 'List' }] });
@@ -19,13 +19,13 @@ export function setupAtlas(app, c) {
   const find = patch => atlas.open({ tab: 'bright', search: '', tag: null, sort: null, ...patch });
   const page = ui.panel({
     id: 'worlds-page', title: 'World', icon: 'orbit', size: 'lg',
-    mount: (el, ref) => mountPage(app, c, el, (typeof ref === 'object' ? ref?.id : ref) ?? app.store.get('world')?.id ?? 'overglass', { find }),
+    mount: (el, ref) => mountPage(app, c, el, (typeof ref === 'object' ? ref?.id : ref) ?? app.store.get('world')?.id ?? 'overglass', { find, at: ref?.at }),
   });
 
   // ── the atlas ─────────────────────────────────────────────────────────────
   /** The words beside a light. */
   function about(l) {
-    const lines = [h('b', null, l.name), h('span', { class: l.mine ? 'is-mine' : l.house ? 'is-house' : '' }, l.hub ? 'The city. Everybody arrives here' : madeBy(l))];
+    const lines = [h('b', null, l.name), h('span', { class: l.mine || l.builds ? 'is-mine' : l.house ? 'is-house' : '' }, l.hub ? 'The city. Everybody arrives here' : madeBy(l))];
     if (l.closed) lines.push(h('span.dim', null, l.closed === 'private' ? 'Private' : 'Unlisted', l.lit ? '' : ', not lit yet'));
     else if (!l.lit) lines.push(h('span.dim', null, 'Not lit yet'));
     if (l.friends) lines.push(h('span.is-friend', null, l.friends.length === 1 ? `${l.friends[0]} is there` : `${l.friends.join(', ')} are there`));
@@ -35,7 +35,7 @@ export function setupAtlas(app, c) {
 
   function mountSky(el) {
     const stage = h('div.worlds-atlas-sky'), mark = (kind, words) => h('span', null, h('i', { class: `worlds-atlas-mark is-${kind}`, 'aria-hidden': 'true' }), words);
-    const line = h('p.worlds-atlas-motto', null, 'Every light is a world somebody made.'), make = h('button.small', { hidden: true, onclick: () => c.parts.wish.create() }, icon('plus', 16), 'Make yours');
+    const line = h('p.worlds-atlas-motto', null, 'Every light is a world somebody made.'), make = h('button.small', { onclick: () => c.parts.wish.create() }, icon('plus', 16), 'Make yours');
     const button = (name, label, run) => h('button.square.small', { 'aria-label': label, title: label, onclick: run }, icon(name, 18));
     const trouble = h('div.worlds-atlas-trouble', { hidden: true });
     el.append(stage);
@@ -54,7 +54,6 @@ export function setupAtlas(app, c) {
         if (closed || mine !== turn) return;
         trouble.hidden = true;
         sky.set(lights);
-        make.hidden = lights.some(l => l.mine);
         if (lights.length > 500) pause = FRESH[1];
       } catch (err) {
         if (closed || mine !== turn) return;
@@ -72,7 +71,7 @@ export function setupAtlas(app, c) {
   function mountList(el, focus) {
     const box = h('div.worlds-atlas-list');
     el.append(box);
-    const list = createList(app, c, box, { state: memory, tabs: TABS, choose: card => page.open(card.id), autofocus: focus });
+    const list = createList(app, c, box, { state: memory, tabs: TABS, choose: card => page.open(card.id), autofocus: focus, make: true });
     return { focus: () => box.querySelector('.tabs [aria-selected=true]')?.focus(), stop: list.stop };
   }
 
@@ -98,7 +97,7 @@ export function setupAtlas(app, c) {
     }
     turn(view);
     flip = () => turn(view === 'sky' ? 'list' : 'sky', true);
-    return () => { flip = null; part?.stop(); part = null; };
+    return () => { flip = null; part?.stop(); part = null; memory.search = ''; };
   }
 
   const atlas = ui.panel({ id: 'worlds-atlas', title: 'Atlas', icon: 'telescope', size: 'full', key: 'KeyM', menu: { label: 'Atlas', order: 10, group: 'play' }, mount });

@@ -53,12 +53,18 @@ A line that breaks costs nothing: the sparks stay where they are and `mine` tell
 - `form: 'plant'` in a block: two crossed pictures. They are drawn by a material and a call of their own, only in pages of the world that hold any, and only up to 95 metres (quality 2). No wall pays for them.
 - `opacity: 0` in a block: nothing is drawn, only its light is there. The sparks use it.
 - `voxels.emitter(id, at, rgb, { wave })`: light that travels with something, and may be seen spreading.
+- No surface shows its picture repeating. Every few metres another stretch of the same picture takes over, from another place and perhaps turned a quarter. `VARIES` in `voxels-vary.js` says for each layer how far
+  apart two places must lie to fit on each other, so joints of bricks, tiles and slabs run on. A layer that is not listed stays as it is.
+- Pattern `bands`: broad beds of rock (red rock, sandstone, clay). `strata` stays for thin layers: slate, plywood.
+- Grass hangs over more than half of a side, and on slabs and stairs it starts at the top of the shape.
+- Clear and tinted panes have a pale edge where they meet a wall and slanted streaks of sky that glide as one walks by.
 - Beyond the fine world a coarse one is drawn, to 450 metres (300 at quality 0).
 
 ## Tests
 
 `node tools/test.mjs terrain`, or one part: `node --test "modules/terrain/test/ground.test.js"`.
 
-- `blocks`: numbers, titles, plants, patterns. `far`: the coarse world. `ground`: sculpting and Long Country. `light`: light and First Light, played on a real server. `speed`: buffers, mesher, and draw calls in a browser.
+- `blocks`: numbers, titles, plants, patterns. `far`: the coarse world. `ground`: sculpting and Long Country. `light`: light and First Light, played on a real server. `speed`: buffers, mesher, and draw calls in a browser. `seen`: clear glass and half steps of grass, counted in real pixels.
 - `node modules/terrain/test/speed.mjs [--base folder]` measures what the blocks cost, against older kernel files when asked.
 - `node modules/terrain/test/look.mjs` takes pictures of a sample wall.
+- `node modules/terrain/test/lands.mjs [--base folder]` takes pictures of every land from its arrival place, at noon and at dusk, and of glass, large walls, a hill and a cliff; with older kernel files beside the new ones when asked.

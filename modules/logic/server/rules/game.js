@@ -1,6 +1,7 @@
 // What every kind of game has in common: who plays, which gate is next, falling, leaving, and what the browsers are told.
 // Run (run.js) and Round (round.js) add when it starts, what counts and who has won.
 import { unitOf } from './best.js';
+import { Ring } from './ring.js';
 
 export const RESULT_MS = 9000;           // how long a result stays
 const TELL_MS = 100;                     // the state of a game is sent at most this often
@@ -22,6 +23,7 @@ export class Game {
     this.watch = new Set();              // user ids of those who look on
     this.phase = 'idle'; this.t0 = 0; this.endsAt = 0;
     this.course = [];                    // checkpoints in their order
+    this.ring = new Ring(this);          // who has been asked to come along
     this.dirty = false; this.toldAt = 0; this.lookAt = 0; this.shut = false;
   }
   get data() { return this.g.data; }
@@ -32,8 +34,9 @@ export class Game {
   enter(player, state) {
     this.hall.gameOf(player)?.leave(player, 'other');
     this.watch.delete(player.id);
-    const P = { id: player.id, name: player.name, team: null, points: 0, state, t0: 0, ms: 0, until: 0, passed: new Set(), splits: [], lives: this.data.lives, save: null, farSince: 0, missAt: 0, pace: null };
+    const P = { id: player.id, name: player.name, team: null, points: 0, state, t0: 0, ms: 0, until: 0, passed: new Set(), splits: [], lives: this.data.lives, save: null, farSince: 0, missAt: 0, pace: null, came: this.now };
     this.players.set(player.id, P);
+    this.ring.came(player.id);
     this.belong(player, P);
     this.dirty = true;
     return P;
@@ -58,6 +61,7 @@ export class Game {
   /** The cabinet was taken away, or it is another game now. */
   close(why) {
     this.shut = true;
+    this.ring.end();
     for (const P of [...this.players.values()]) { const player = this.live(P); if (player) this.leave(player, why); }
     this.players.clear(); this.watch.clear();
     this.room.state.del(`logic.game.${this.id}`);
@@ -110,6 +114,11 @@ export class Game {
   // ── falling ─────────────────────────────────────────────────────────────
   /** Where somebody goes on after a fall: the last checkpoint, else before the start line. */
   back(P) { return P.save ?? (this.kind === 'run' ? this.lineUp() : null); }
+  /** In front of the cabinet, for somebody who comes from far away. */
+  atCabinet() {
+    const { x, y, z, yaw, scale } = this.g.prop, far = 1.7 * (scale || 1), at = { x: x + Math.sin(yaw) * far, y: y + 0.05, z: z + Math.cos(yaw) * far, yaw }, free = this.room.roomAt(at.x, at.y, at.z);
+    return free ? { ...at, y: free[1] } : at;
+  }
   /** A place in front of the start line, on the side of the cabinet, looking through it. */
   lineUp() {
     const g = this.hall.partsOf(this, 'logic:start')[0];

@@ -109,7 +109,19 @@ export function movers(app, { gadgets }) {
   // ── models ──────────────────────────────────────────────────────────────
   const model = (name, m) => gadgets.model(`logic:${name}`, { build: build[name], place: view, dispose: drop, ...m });
 
+  /** Only a door that opens by hand offers it. */
+  function letGo(b) { drop(b); b.userData.hand?.(); b.userData.hand = null; }
   const opens = (sound, thud) => ({
+    place(b, prop) {
+      letGo(b);
+      view(b, prop);
+      if (prop.data.hand === false) return;
+      b.userData.hand = app.interact.add({
+        id: `logic.door.${prop.id}`, at: place(prop, 1.4), range: 3.8, label: () => (gadgets.stateOf(prop.id).open ? 'Close' : 'Open'), enabled: () => app.player.mode !== 'seat',
+        async run() { try { await app.props.use(prop.id); } catch (err) { app.ui.toast(err.message, { kind: 'warn' }); } },
+      });
+    },
+    dispose: letGo,
     show(b, prop, { open = false, track }, first) {
       const u = b.userData, changed = u.open !== open;
       u.open = open;

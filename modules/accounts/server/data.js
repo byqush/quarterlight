@@ -122,13 +122,13 @@ export function createData(k) {
       return reports.get(Number(lastInsertRowid));
     },
     get: id => reportOf(db.get('SELECT * FROM accounts_reports WHERE id = ?', id)),
-    open: () => db.all('SELECT * FROM accounts_reports WHERE done_at IS NULL ORDER BY id LIMIT ?', DESK).map(reportOf),
-    /** Only what is needed to count them: [{ kind, targetId }]. */
-    openTargets: () => db.all('SELECT kind, target_id AS targetId FROM accounts_reports WHERE done_at IS NULL'),
+    /** seen(target) decides which ones: whoever may not see a report must not find a gap in its place. */
+    open: seen => reports.openTargets().filter(seen).slice(0, DESK).map(r => reports.get(r.id)),
+    /** Only what is needed to count them and to know whom they are about: [{ id, kind, targetId, ownerId }], the oldest first. */
+    openTargets: () => db.all("SELECT id, kind, target_id AS targetId, json_extract(evidence, '$.world.ownerId') AS ownerId FROM accounts_reports WHERE done_at IS NULL ORDER BY id"),
     openBy: byId => db.get('SELECT count(*) AS n FROM accounts_reports WHERE by_id = ? AND done_at IS NULL', byId).n,
     countAbout: targetId => db.get('SELECT count(*) AS n FROM accounts_reports WHERE target_id = ?', targetId).n,
     done: () => db.all('SELECT * FROM accounts_reports WHERE done_at IS NOT NULL ORDER BY done_at DESC LIMIT ?', PAGE).map(reportOf),
-    waiting: () => db.get('SELECT count(*) AS n FROM accounts_reports WHERE done_at IS NULL').n,
     /** An open report by the same person about the same target, so nobody files it ten times. */
     same: (byId, targetId) => reportOf(db.get('SELECT * FROM accounts_reports WHERE by_id = ? AND target_id = ? AND done_at IS NULL', byId, targetId)),
     about: targetId => db.all('SELECT * FROM accounts_reports WHERE target_id = ? ORDER BY id DESC LIMIT 50', targetId).map(reportOf),
@@ -143,9 +143,20 @@ export function createData(k) {
       db.run('INSERT INTO accounts_log (at, by_id, by_name, action, target_id, target_name, detail) VALUES (?, ?, ?, ?, ?, ?, ?)',
         now(), by?.id ?? null, by?.name ?? 'The house', action, target?.id ?? null, target?.name ?? '', detail);
     },
-    /** Newest first, 50 at a time; before: the smallest id you have. */
-    page: before => db.all('SELECT id, at, by_id AS byId, by_name AS byName, action, target_id AS targetId, target_name AS targetName, detail FROM accounts_log WHERE id < ? ORDER BY id DESC LIMIT ?',
-      before ?? Number.MAX_SAFE_INTEGER, PAGE).map(r => ({ ...r })),
+    /** Newest first, 50 at a time; before: the smallest id you have. show(entry) returns the entry as this reader may see it, or null. */
+    page(before = Number.MAX_SAFE_INTEGER, show = e => e) {
+      const page = [];
+      for (;;) {
+        const rows = db.all('SELECT id, at, by_id AS byId, by_name AS byName, action, target_id AS targetId, target_name AS targetName, detail FROM accounts_log WHERE id < ? ORDER BY id DESC LIMIT ?', before, PAGE);
+        for (const row of rows) {
+          const entry = show({ ...row });
+          if (entry) page.push(entry);
+          if (page.length === PAGE) return page;
+        }
+        if (rows.length < PAGE) return page;
+        before = rows.at(-1).id;
+      }
+    },
   };
 
   return {

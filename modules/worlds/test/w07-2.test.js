@@ -33,7 +33,8 @@ test('worlds: keeping a world', async t => {
     const { members } = await ann.request('worlds.role', { world: id, who: 'bea', role: 'editor' });
     assert.deepEqual(members.map(m => [m.name, m.role]), [['Ann', 'owner'], ['Bea', 'editor']]);
     assert.equal(world().rules.build, 'editors');
-    await heard(bea, /made you a builder/);
+    const told = await bea.next(TELL.welcomed);
+    assert.deepEqual([told.card.id, told.by, told.here], [id, 'Ann', false]);
     await bea.enter(id);
     assert.equal(bea.room.role, 'editor');
   });

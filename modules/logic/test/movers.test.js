@@ -156,6 +156,18 @@ test('nothing jumps when it starts, turns round, is switched, is changed or is m
   watch('logic:spinner', { kind: 'arm' }, (p, s) => [{ ...p, data: { ...p.data, seconds: 2 + rnd() * 9, back: rnd() > 0.5 } }, s], 60, 0);
 });
 
+test('a change begins after the last moment somebody has read, however their clocks differ', () => {
+  const rig = createRig(new Colliders()), p = prop('logic:platform', { dx: 0, dy: 0, dz: 0, seconds: 0.9, wait: 0.2 });
+  rig.put(p, {}, T0);
+  const { pose } = rig.get('p1').slots[0];
+  for (let i = 0; i < 12; i++) {
+    const t = T0 + 1000 + i * 3070, was = { ...pose(t) };                       // the body of a rider is at t already ...
+    rig.put({ ...p, data: { ...p.data, dx: i % 2 ? 0 : 5, dy: 2, dz: -3 } }, {}, t - 40);    // ... when the change comes with an earlier time
+    const is = pose(t);
+    assert.ok(Math.hypot(is.x - was.x, is.y - was.y, is.z - was.z) < 1e-6, `the platform is where the rider left it, off by ${Math.hypot(is.x - was.x, is.y - was.y, is.z - was.z).toFixed(3)} m`);
+  }
+});
+
 test('decisions that come faster than they can begin are remembered', () => {
   let track = headFor(null, 1, 1000, 1000);
   track = headFor(track, 0, 1400, 1000);
@@ -184,13 +196,14 @@ test('forty movers cost nothing worth mentioning', () => {
 
 // ── people on them ────────────────────────────────────────────────────────
 test('platform, lift and turning floor carry a visitor for several rounds without a correction', { timeout: 60000 }, () => withBob(async (st, w) => {
-  const platform = st.put('logic:platform', 50, 8, 50, { data: { dx: 0, seconds: 0.9, wait: 0.2 } });
+  // In the air: when the change comes on the way back, the glide dips below the start, and on the ground the visitor would step off onto the floor.
+  const platform = st.put('logic:platform', 50, 10, 50, { data: { dx: 0, seconds: 0.9, wait: 0.2 } });
   const lift = st.put('logic:lift', 80, 8, 50, { data: { rise: 5, speed: 6 } }), disc = st.put('logic:spinner', 65, 8, 40, { yaw: 0.4, data: { kind: 'disc', length: 3.5, seconds: 2.5 } });
   await sleep(200);
   const on = (id, slot = 0) => { const s = w.rig.get(id).slots[slot], q = s.pose(w.time), dx = w.body.x - q.x, dz = w.body.z - q.z, c = Math.cos(q.yaw), k = Math.sin(q.yaw); return [dx * c - dz * k, w.body.y - q.y - s.h[1], dx * k + dz * c]; };
 
   let off = 0, lowest = 99, highest = 0, travelled = 0, old = null;
-  await w.put(50.3, 8.6, 49.8);
+  await w.put(50.3, 10.6, 49.8);
   await st.until(() => w.body.grounded && Math.abs(on(platform.id)[1]) < 0.01, 2000, 'the landing');
   st.room.props.update(platform.id, { data: { dx: 5, dy: 2, dz: -3 } });       // now it starts to go
   const at = on(platform.id);
@@ -226,6 +239,21 @@ test('platform, lift and turning floor carry a visitor for several rounds withou
   assert.deepEqual(ends.slice(0, 4), ['top', 'bottom', 'top', 'bottom']);
   assert.deepEqual(w.refused, [], 'no step was refused');
 }));
+
+test('a lift does not turn back because the rider is reported a little late, below its own floor', { timeout: 30000 }, async () => {
+  const st = await stage();
+  try {
+    const { ann } = st, lift = st.put('logic:lift', 60, 8, 60, { data: { rise: 5, speed: 6 } }), node = st.engine.node(lift), out = node.out, ends = [];
+    node.out = function (port, ...rest) { ends.push(port); return out.call(this, port, ...rest); };
+    await st.walk(ann, 60, 8 + DECK.h, 60);
+    const [slot] = parts(lift, {}), late = setInterval(() => {                    // the owner may fly, so nobody checks her steps
+      const top = parts(lift, st.shown(lift))[0].pose(st.kernel.now()).y + slot.h[1];
+      ann.move(60, top - (st.shown(lift).up ? 0.25 : 0), 60, { yaw: 0, vx: 0, vy: 0, vz: 0, mode: 'walk', flags: FLAGS.GROUND });
+    }, 30);
+    try { await st.until(() => ends.length, 8000, 'an end'); } finally { clearInterval(late); }
+    assert.equal(ends[0], 'top');
+  } finally { await st.stop(); }
+});
 
 test('data that changes, and a platform that is taken away, while somebody rides', { timeout: 30000 }, () => withBob(async (st, w) => {
   const platform = st.put('logic:platform', 50, 14, 50, { data: { dx: 6, seconds: 1.5, wait: 0.1, w: 4, d: 4 } });

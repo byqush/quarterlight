@@ -6,7 +6,7 @@ export const LIMITS = { min: -100, max: 300 };
 const TICK = 'drum:rim', FIRST = 'drum:tick';
 const KEEP = 24, WARM = 2;                   // taps that count, and first ones that do not: one has to find the beat
 const SCALE = 300;                           // ms from the middle of the scale to its end
-const TAPS = new Set(['Space', 'KeyD', 'KeyF', 'KeyJ', 'KeyK']);
+const TAPS = ['Space', 'KeyD', 'KeyF', 'KeyJ', 'KeyK'];              // these always count, and whatever keys the lanes have
 
 export const pressedAt = (app, e) => {
   const t = performance.now(), stamp = Number(e?.timeStamp);
@@ -17,10 +17,11 @@ export const inWords = ms => (Math.abs(ms) < 4 ? 'exactly on the beat' : `${Math
 /** Draws the page into el. o: { done() } is called after the value was kept. Returns the clean-up. */
 export function mountTiming(club, el, o = {}) {
   const { app } = club, { h } = app.ui, start = Math.ceil(app.net.now() / PERIOD) * PERIOD + PERIOD;
+  const counts = new Set([...TAPS, ...app.input.actions().filter(a => a.id.startsWith('club.lane')).flatMap(a => a.keys)]);
   let sent = 0, taps = [], skipped = 0, result = null, frame = 0, lastTap = 0;
 
   const lamp = h('i.club-lanes-lamp'), dots = h('div.club-lanes-dots', { 'aria-hidden': 'true' }), needle = h('i.club-lanes-needle', { hidden: true });
-  const pad = h('button.club-lanes-tap', { 'data-autofocus': '' }, lamp, h('strong', null, 'TAP HERE'), h('span', null, 'or press Space'));
+  const pad = h('button.club-lanes-tap', { 'data-autofocus': '' }, lamp, h('strong', null, 'TAP HERE'), app.input.device === 'keys' ? h('span', null, 'or use the keys of the lanes') : null);
   const words = h('p.club-lanes-verdict', { role: 'status' }), use = h('button.primary', { disabled: true, onclick: keep }, 'Use this');
   const again = h('button.ghost', { onclick: restart }, 'Start again'), zero = h('button.ghost', { onclick: () => { app.settings.set(OFFSET, 0); restart(); } }, 'Back to 0');
   el.append(h('div.club-lanes-timing', null,
@@ -62,7 +63,7 @@ export function mountTiming(club, el, o = {}) {
   }
 
   const onKey = e => {
-    if (!TAPS.has(e.code) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!counts.has(e.code) || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault(); e.stopImmediatePropagation();   // or Space would press the button that has the focus
     if (!e.repeat && e.type === 'keydown') tap(pressedAt(app, e));
   };

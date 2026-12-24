@@ -22,9 +22,11 @@ export const SAME_PLACE = { top: 'top', bottom: 'bottom', shoes: 'shoes', outer:
 
 // Cameras for the small pictures: height of the centre, metres seen, turn of the figure.
 const SHOTS = {
-  body: [0.93, 1.98, 0.36], face: [1.545, 0.5, 0.18], mouth: [1.5, 0.36, 0.14], hair: [1.6, 0.72, 0.5], hat: [1.65, 0.78, 0.42], top: [1.1, 0.96, 0.36], bottom: [0.5, 1.12, 0.36], shoes: [0.12, 0.5, 0.85],
+  body: [0.93, 1.98, 0.36], build: [0.93, 1.98, 0.36], face: [1.545, 0.5, 0.18], mouth: [1.5, 0.36, 0.14], hair: [1.6, 0.72, 0.5], hat: [1.65, 0.78, 0.42], top: [1.1, 0.96, 0.36], bottom: [0.5, 1.12, 0.36], shoes: [0.12, 0.5, 0.85],
   outer: [0.95, 1.4, 0.42], back: [1.08, 1.12, Math.PI - 0.55],
 };
+/** On enamel, stone and paper the builds differ by a few centimetres, which nobody sees in a picture of a hundred pixels: there they are drawn broader or narrower than they are. */
+const BROAD = { slim: 0.76, medium: 1, curvy: 0.89, strong: 1.17, round: 1.36 };
 const PICTURE = 144, WAIT = 170;                     // pixels; ms without a change before the pictures follow
 
 export const TABS = [
@@ -55,7 +57,7 @@ export function createThumbs(app, host) {
   const { h } = app.ui, canvas = h('canvas', { 'aria-hidden': 'true' }), kept = new Map(), queue = [];
   canvas.style.cssText = `position:absolute;left:0;top:0;width:${PICTURE}px;height:${PICTURE}px;opacity:0;pointer-events:none;z-index:-1`;
   host.append(canvas);
-  let figure = null, view = null, camera = null, current = null, gone = false;
+  let figure = null, holder = null, view = null, camera = null, current = null, gone = false;
 
   function step() {
     const done = current;
@@ -66,6 +68,7 @@ export function createThumbs(app, host) {
     const [y, span, turn] = SHOTS[job.shot], far = span / 2 / Math.tan(12 * Math.PI / 180);
     figure.recipe(job.look);
     figure.object.rotation.y = Math.PI + turn;
+    holder.scale.x = job.shot === 'build' && !isPerson(job.look) ? BROAD[job.look.build] ?? 1 : 1;
     camera.position.set(0, y + span * 0.05, far);
     camera.lookAt(0, y, 0);
     job.taken = true;
@@ -73,8 +76,10 @@ export function createThumbs(app, host) {
   }
   function start(look) {
     figure = app.avatars.create(look);
+    holder = new app.engine.THREE.Group();
+    holder.add(figure.object);
     figure.motion({ mode: 'walk', speed: 0, vy: 0, flags: 1, yaw: 0, pitch: 0 });
-    view = app.engine.preview({ width: PICTURE, height: PICTURE, canvas, build(scene, cam) { camera = cam; cam.fov = 24; cam.far = 30; scene.add(figure.object); return step; } });
+    view = app.engine.preview({ width: PICTURE, height: PICTURE, canvas, build(scene, cam) { camera = cam; cam.fov = 24; cam.far = 30; scene.add(holder); return step; } });
   }
 
   return {
@@ -118,7 +123,7 @@ export function createPlain(app, { tab, get, change, focus, thumbs, memory = {},
   const title = (text, ...more) => h('h3.avatars-mirror-label', null, text, ...more);
 
   function tiles(g, note = null) {
-    const box = h('div.avatars-tiles', { class: g.shot === 'body' ? 'is-tall' : '', role: 'group', 'aria-label': g.title }), made = [];
+    const box = h('div.avatars-tiles', { class: g.shot === 'body' || g.shot === 'build' ? 'is-tall' : '', role: 'group', 'aria-label': g.title }), made = [];
     for (const o of parts[g.list]) {
       if (g.id === 'outer' && !isPerson(get()) && !DRAPED.has(o.id)) continue;
       const looks = () => g.put(bare(get(), g.id), o.id), shot = g.shot;
@@ -160,7 +165,7 @@ export function createPlain(app, { tab, get, change, focus, thumbs, memory = {},
     return { ...look, kind, skin, face: { ...look.face, eyeColor } };
   }
   const KIND = { id: 'kind', title: 'Who', list: 'kind', view: 'full', shot: 'body', get: l => l.kind, set: become, put: become };
-  const BUILD = { id: 'build', title: 'Build', list: 'build', view: 'full', shot: 'body', get: l => l.build, put: (l, build) => ({ ...l, build }) };
+  const BUILD = { id: 'build', title: 'Build', list: 'build', view: 'full', shot: 'build', get: l => l.build, put: (l, build) => ({ ...l, build }) };
 
   function body() {
     const { kind } = get(), skin = (label, list) => palette(label, list, l => l.skin, (l, hex) => ({ ...l, skin: hex }), 'full');

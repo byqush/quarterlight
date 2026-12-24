@@ -2,6 +2,8 @@
 export const STEP = Math.PI / 12;                  // 15 degrees
 export const GRID = 0.5;                           // metres
 export const SCALES = [0.1, 10];                   // what the server accepts, see server/kernel/props.js
+export const ROW = 24;                             // things that one hold of the button sets up at most
+const LAMPS = 4, FENCES = ['fence', 'hedge', 'border'];       // metres between two lamps; the words of what stands shoulder to shoulder
 const DROP = 24;                                   // metres below the crosshair in which a floor is looked for
 const AIR = 0.02;
 
@@ -49,6 +51,23 @@ export function spotFor(aim, def, { spin = 0, scale = 1, snap = false, floor, in
   if (!out.why && !inside(out.x, out.y + 0.01, out.z)) out.why = 'The world ends here';
   out.ok = !out.why;
   return out;
+}
+
+/** How far apart things of this kind stand in a row, or 0 for those that are put down one by one. A module may ask for it with row: true. */
+export function rowStep(def, scale) {
+  if (def.mount === 'wall' || !def.size) return 0;
+  if (def.category === 'Lamps') return Math.max(LAMPS, def.size[0] * scale * 2);
+  return def.row === true || FENCES.some(word => def.tags?.includes(word)) ? def.size[0] * scale : 0;
+}
+
+/**
+ * The places of a row that begins at p and reaches towards a point [x, y, z], at least the first. It runs along the thing or across it, never in between.
+ * turns: they stand shoulder to shoulder, so across means that all of them turn by a quarter, the first one too.
+ */
+export function rowSpots(p, end, step, turns) {
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = end[0] - p.x, dz = end[2] - p.z, along = dx * c - dz * s, over = dx * s + dz * c, side = Math.abs(over) > Math.abs(along) && Math.abs(over) > step / 2;
+  const far = side ? over : along, n = Math.min(ROW - 1, Math.round(Math.abs(far) / step)), by = Math.sign(far) * step, ux = side ? s : c, uz = side ? c : -s, yaw = turns && side ? wrap(p.yaw + Math.PI / 2) : p.yaw;
+  return Array.from({ length: n + 1 }, (_, i) => ({ x: tidy(p.x + ux * by * i), z: tidy(p.z + uz * by * i), yaw }));
 }
 
 /** The solid boxes of a thing touch the box of a body? body: { x, y, z, half, height }. Only then somebody would be stuck in it. */

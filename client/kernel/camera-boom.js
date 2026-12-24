@@ -2,7 +2,9 @@
 // swept with a small box around the lens, so there is always a free way from the head to the camera and it never looks out of a block.
 //
 // So that walls do not jerk it, the arm feels ahead: where head and view will be in a moment, and a little to all sides of now. What it finds
-// there may be as far away as it can still shorten itself until then. No three.js and no page in here: the tests run it in Node.
+// there may be as far away as it can still shorten itself until then. What nobody can foresee, like a beam that a sudden jump puts in the way, does
+// not cut the picture either: while the lens itself is in the open it flies to its new place in a moment (see glide). No three.js and no page in
+// here: the tests run it in Node.
 
 const FAST = { up: 4, side: 4.6, back: 9, all: 10.5 };        // metres per second at which the arm gives way
 const SLOW = { up: 2.6, side: 4.2, back: 4.2 };               // and at which it stretches again
@@ -17,6 +19,10 @@ const HAIR = 0.003;                                // metres
 const SLIP = 0.1;                                  // metres the lens may be pushed down or up at once in what is foreseen
 const HEAD = 0.25;                                 // half the box that stands for the head in a future place
 const OVER = 0.42;                                 // squeezed to the middle, the camera looks over the head instead, metres
+const GLIDE = 11;                                  // metres per second at which the lens makes up for a cut, the movement of the arm itself included
+const ASIDE = [0.08, 0.16, 0.26];                  // metres it may dodge an edge that brushes it on the way
+const SIDES = [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+const CUT = 0.05;                                  // metres it may be moved at once without anybody noticing
 const FRONT = 1.3;                                 // free space the shoulder wants in front of it, or a corner would fill the picture
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -31,6 +37,8 @@ function towards(a, b, k, most, dt) {
 export function createBoom() {
   const now = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, then = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, speed = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
   const got = { up: 0, side: 0, back: 0, far: 0, tilt: 1, x: 0, y: 0, z: 0 };
+  const late = { x: 0, y: 0, z: 0 };                 // how far the lens is still from the end of the arm, after a cut
+  let moved = 0;                                     // metres the arm has changed in this step, without turning
   let up = 0, side = 0, back = 0, tilt = 1, rest = 0, room = 1, space = null, half = 0.2, low = 1, stand = 1.6, height = 1;
 
   /** The part of a way the lens can go. It stops a hair before the wall: touching it, it would catch on every seam between two blocks. */
@@ -117,6 +125,34 @@ export function createBoom() {
     return 0;
   }
 
+  /**
+   * After the last word of reach(): where the whole arm would have been, had nothing come in the way. When the end of the arm has moved farther from there
+   * than one step of the eye, the lens follows it through the open air instead of jumping. It never enters a block on the way: what is solid
+   * between the two is left out.
+   */
+  function glide(u, s, b, v, dt) {
+    const c = Math.cos(now.yaw), n = Math.sin(now.yaw), level = Math.cos(now.pitch) * b;
+    const dx = now.x + c * s + n * level - got.x, dy = now.y + stand + u - Math.sin(now.pitch) * b * v - got.y, dz = now.z - n * s + c * level - got.z;
+    if (Math.hypot(dx, dy, dz) > CUT) { late.x += dx; late.y += dy; late.z += dz; }
+    const d = Math.hypot(late.x, late.y, late.z);
+    if (d === 0) return;
+    const { x, y, z } = late, step = Math.max(2, GLIDE - moved / Math.max(dt, 1e-3)) * dt;
+    for (let left = d - step; left > 0.02; left -= 0.1) if (settle(x * left / d, y * left / d, z * left / d)) return;
+    late.x = late.y = late.z = 0;
+  }
+
+  /** Leaves the lens this far from the end of the arm, or a hand's breadth beside that, if it is in the open there. */
+  function settle(x, y, z) {
+    const free = (ax, ay, az) => {
+      if (!space.fits(got.x + ax, got.y + ay - half, got.z + az, 2 * half, 2 * half)) return false;
+      late.x = ax; late.y = ay; late.z = az;
+      return true;
+    };
+    if (free(x, y, z)) return true;
+    for (const by of ASIDE) for (const w of SIDES) if (free(x + w[0] * by, y + w[1] * by, z + w[2] * by)) return true;
+    return false;
+  }
+
   const boom = {
     /** Where the lens is, and how long the three stretches are: above the eyes, to the right (negative: left), behind. */
     x: 0, y: 0, z: 0, up: 0, side: 0, back: 0,
@@ -133,6 +169,7 @@ export function createBoom() {
       now.x = from.x; now.y = from.y; now.z = from.z; now.yaw = from.yaw; now.pitch = from.pitch;
       if (cut) {
         up = want.up; side = want.side; back = want.back; tilt = 1; rest = 0; room = 1;
+        late.x = late.y = late.z = 0;
         for (const k in speed) speed[k] = 0;
       } else if (dt > 0) {
         const k = ease(32, dt);
@@ -145,12 +182,18 @@ export function createBoom() {
       Object.assign(then, now);
 
       const third = want.back > 0.01 || back > 0.03 || Math.abs(side) > 0.03;
+      const u0 = up, s0 = side, b0 = back, v0 = tilt;
       if (!cut && third) stretch(want, dt);
-      reach(now.x, now.y, now.z, now.yaw, now.pitch, up + nod, side, back, tilt, Infinity, SLIP);        // the last word: here and now, whatever was foreseen
+      moved = Math.hypot(Math.abs(up - u0) + Math.abs(tilt - v0) * Math.abs(Math.sin(now.pitch)) * back, side - s0, back - b0);
+      const s = side, b = back, v = tilt, u = up + nod;
+      reach(now.x, now.y, now.z, now.yaw, now.pitch, u, s, b, v, Infinity, SLIP);        // the last word: here and now, whatever was foreseen
       if (got.back < back - 0.002) rest = REST;
       up = Math.min(up, got.up - nod); side = got.side; back = got.back; tilt = got.tilt;
-      boom.x = got.x; boom.y = got.y; boom.z = got.z;
-      boom.up = up; boom.side = side; boom.back = back; boom.far = got.far; boom.tilt = tilt;
+      if (!cut) glide(u, s, b, v, dt);
+      boom.x = got.x + late.x; boom.y = got.y + late.y; boom.z = got.z + late.z;
+      boom.up = up; boom.side = side; boom.back = back; boom.tilt = tilt;
+      const level = Math.cos(now.pitch);
+      boom.far = Math.max(0, got.far + late.x * Math.sin(now.yaw) * level - late.y * Math.sin(now.pitch) + late.z * Math.cos(now.yaw) * level);
       return boom;
     },
   };

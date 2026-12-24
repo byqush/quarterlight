@@ -59,8 +59,8 @@ export const LINES = {
   size: 96,
   /** Steps on one cell from which it looks like stage 1, 2, 3, 4. */
   steps: [1, 2, 4, 8],
-  /** Ground blocks of the stages; stage 0 is the untouched white. */
-  ground: ['snow', 'grass-frost', 'moss', 'grass', 'grass-dusk'],
+  /** Ground blocks of the stages; stage 0 is the untouched white. All are green on their sides too, so that a step in the ground shows no earth. */
+  ground: ['snow', 'leaves-frost', 'leaves-spring', 'moss', 'hedge'],
   pond: [73, 50, 6.5], hill: [48, 34], door: [48, 90],
 };
 const swell = (x, z, cx, cz, r, h) => { const d = Math.min(1, Math.hypot(x - cx, z - cz) / r); return h * (1 - d * d) ** 2; };

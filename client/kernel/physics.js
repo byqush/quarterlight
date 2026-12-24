@@ -2,7 +2,7 @@
 // and one ray that asks blocks, props, people and entities at once.
 import * as THREE from 'three';
 import { BODY } from '../../shared/constants.js';
-import { Colliders, Space } from '../../shared/physics.js';
+import { Colliders, Space, raycast } from '../../shared/physics.js';
 
 /** Nearest entry of a ray into a box around the origin, or null. Writes the axis and side of the hit into out. */
 function enterBox(px, py, pz, dx, dy, dz, hx, hy, hz, out) {
@@ -69,19 +69,20 @@ export function createPhysics(app) {
   /**
    * The first thing on a ray. Blocks always count; props and other solid boxes unless props is false; people and entities only when asked for.
    * ents may be a function that says which ones. kind 'mover' is a platform or any other box a module put into colliders, with its id and tag.
+   * plants: also stops at blocks one walks through, for whoever wants to pick a flower. solid: looks through things without a solid part, like rings and gates.
    */
-  function ray(o, dir, max, { props = true, players = false, ents = false, liquids = false } = {}) {
+  function ray(o, dir, max, { props = true, players = false, ents = false, liquids = false, plants = false, solid = false } = {}) {
     const len = Math.hypot(dir[0], dir[1], dir[2]);
     if (!(len > 0)) return null;
     const d = [dir[0] / len, dir[1] / len, dir[2] / len], world = app.voxels?.world;
     let best = null, reach = max;
-    const block = world?.raycast(o, d, max, { liquids });
+    const block = world ? raycast(world, o, d, max, { liquids, plants }) : null;
     if (block) { best = hitOf(o, d, block.t, block.nx, block.ny, block.nz, 'block', { block: [block.x, block.y, block.z], cell: block.cell }); reach = block.t; }
     if (props) {
       colliders.seek(app.net.now());
-      const solid = colliders.ray(o, d, reach);
-      if (solid) { best = named(o, d, solid); reach = solid.t; }
-      const thin = soft.ray(o, d, reach);
+      const hard = colliders.ray(o, d, reach);
+      if (hard) { best = named(o, d, hard); reach = hard.t; }
+      const thin = solid ? null : soft.ray(o, d, reach);
       if (thin) { best = named(o, d, thin); reach = thin.t; }
     }
     if (players) for (const p of app.players.all()) {

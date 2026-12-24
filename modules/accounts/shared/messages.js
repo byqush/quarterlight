@@ -42,6 +42,8 @@ export const ASK = {
   'accounts.pins': { schema: { ids: { list: 'id', max: MAX_PINS } }, rate: [20, 10] },
   // safety (W09.4)
   'accounts.report': { schema: { kind: ['user', 'world'], id: 'id', reason: REPORT_REASONS.map(r => r.id), text: `text:0..${REPORT_TEXT}?` }, rate: [5, 60] },
+  'accounts.readers': { schema: { kind: ['user', 'world'], id: 'id' }, rate: [20, 10] },          // before the form opens: could anybody read this report?
+  'accounts.host': { schema: {}, rate: [5, 10] },                                                // the card "You look after this place now" was read
   'accounts.desk': { schema: { state: { opt: ['open', 'done'] } }, role: 'mod', rate: [30, 10] },
   'accounts.find': { schema: { text: 'string:0..40' }, role: 'mod', rate: [30, 10] },
   'accounts.person': { schema: { id: 'id' }, role: 'mod', rate: [30, 10] },
@@ -66,6 +68,7 @@ export const TELL = {
   progress: 'accounts.progress',   // { progress: { key: n } }          counters of badges, only what changed
   muted: 'accounts.muted',         // { id, until, reason } or { until: null, reason: null } when it is over; until 0 = until it is lifted
   warned: 'accounts.warned',       // { id, reason, at }                the browser shows each id once
-  news: 'accounts.news',           // { open }                          to staff: how many reports are waiting
+  news: 'accounts.news',           // { open }                          to staff: how many reports are waiting, never counting those about themselves
+  host: 'accounts.host',           // { now }                           you look after this place; now = it began this very moment. Comes until it was read
   blocked: 'accounts.blocked',     // { ids }                           your own list, after signing in and after every change
 };

@@ -10,7 +10,7 @@ All coins go through `k.wallet`, all things through `k.inventory`. Design, files
 | `reward(userId, { coins, items, once }, reason, key)` | the way to pay a player. `reason` is shown to them. `key` such as `'race:mile:<run>'` pays once, ever; the word before the first colon is the source, limited to 300 coins a day, all sources together to 1,000. `items`: ids or `{ item, qty }`. `once: true` for a prize of a lifetime: needs a key, ignores the limits. Answers `{ coins, items, capped, repeated }` |
 | `give(userId, itemId, qty, { how, key })` | creates things without coins; numbers artifacts. Null when the key was used or the edition is complete |
 | `handOver(from, to, [{ stack, qty }], how)` | moves things between players, all or nothing, and writes the history of artifacts |
-| `mayGive(userId)` | null, or the sentence why this person cannot hand things to others yet |
+| `mayGive(userId)` | null, or one sentence with everything this person still lacks before handing things to others: password, earned coins, or both |
 | `shop(def)`, `open(player, shopId)` | a shop of your own, see `docs/squads/L11.md` |
 | `usable(itemId, { run })` | what happens when a thing is used, see `server/use.js` |
 | `quiet(room, sentence or null)` | switches toys and powers off in a room, for races and fights |

@@ -113,7 +113,7 @@ export function createLines(kernel, r) {
     let room = there?.room;
     if (!there) room = await r.travel.route(user, q.room.slice(0, cut), q.room.slice(cut + 1));
     const same = agrees(room, user, q);
-    return net._answerThen({ way: same ? 'back' : 'enter' }, () => {
+    return net._answerThen({ way: same ? 'back' : 'enter', ...(!kernel.worlds.get(q.room.slice(0, cut)) && { gone: true }) }, () => {      // gone: the world was taken down meanwhile, and its people were sent home
       if (room.closed) { r.goHome(user.id); return; }
       const p = r.playerOf(user.id);
       if (p) { if (same && p.room === room) takeBack(p, q); else readmit(p); return; }

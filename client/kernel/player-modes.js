@@ -10,6 +10,7 @@ const FLOAT = 1.36;              // how deep the feet hang while the head is abo
 const TAP = 0.3;                 // seconds between the two taps that start and end flying
 const PULL = { low: 1.05, over: 0.93, grip: 0.36, fast: 18, room: 0.02 };   // an edge: height above the take-off that a jump does not manage alone, how far hands reach above
                                  // the highest point of a jump (2.4 m in all), least height above the feet, fall at which hands slip off, forgiven rounding
+const BRAKE = { fly: 6.5, build: 17 };              // how hard flying stops, per second. Builders stop where they let go: 0.6 m further at most
 const KICKS = 3;                 // jumps off walls without touching ground
 const THROWN = 0.42;             // seconds after such a jump until one steers as freely as before
 const NO_STEP = { step: 0, snap: 0, edge: false, bounce: true };
@@ -312,7 +313,12 @@ export function createModes(p) {
       // Level flight for building; at full speed one flies where one looks.
       const tilt = p.sprinting ? wish.ahead * p.pitch : 0, flat = Math.cos(tilt);
       const rise = (input.held('jump') ? 1 : 0) - (input.held('crouch') ? 1 : 0), moving = wish.length > 0.05 || rise !== 0;
-      drift(wish.x * speed * flat, Math.sin(tilt) * speed * wish.length + rise * speed * 0.72, wish.z * speed * flat, ease(moving ? 5 : 6.5, dt));
+      const x = wish.x * speed * flat, y = Math.sin(tilt) * speed * wish.length + rise * speed * 0.72, z = wish.z * speed * flat;
+      if (p.building) {
+        // Height and way stop on their own: whoever flies on and lets go of Space wants that height.
+        const k = ease(wish.length > 0.05 ? 5 : BRAKE.build, dt);
+        b.vx += (x - b.vx) * k; b.vz += (z - b.vz) * k; b.vy += (y - b.vy) * ease(y !== 0 ? 5 : BRAKE.build, dt);
+      } else drift(x, y, z, ease(moving ? 5 : BRAKE.fly, dt));
       p.move(dt, NO_STEP);
       if (b.grounded && rise < 0) p.setMode('walk');
     },

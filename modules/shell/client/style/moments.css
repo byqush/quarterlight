@@ -13,8 +13,11 @@
 .hud-part:has(> .shell-hint) { max-width: none; }
 #ui[data-screen=small] .shell-hint { font-size: var(--t-md); line-height: 1.45; }
 #ui[data-device=touch] .shell-hint { margin-bottom: 8.6rem; }
-/* sideways that would lie across the crosshair: there it stands at the lower edge, between the thumbs */
+/* sideways that would lie across the crosshair: there it stands at the lower edge, between the thumbs. Parts of other squads that have nothing
+   to say are still there, and every one of them would lift it by a whole gap */
 @media (max-height: 520px) and (orientation: landscape) {
+  #ui[data-device=touch] .hud-slot.at-bottom { gap: 2px; }
+  #ui[data-device=touch] .hud-slot.at-bottom > [data-hud='interact']:has(> button:not([style*='display: none'])) { margin-bottom: 0.4rem; }
   #ui[data-device=touch] .shell-hint { max-width: min(26rem, 44vw); margin-bottom: 0.4rem; }
 }
 /* upright the keys of the dock stand at the right edge: the sentence stays left of them */

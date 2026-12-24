@@ -35,7 +35,7 @@ void main() {
   float along = abs(vN.x) > 0.5 ? vLocal.z + vSize.z * 0.5 : vLocal.x + vSize.x * 0.5, wide = abs(vN.x) > 0.5 ? vSize.z : vSize.x, y = vLocal.y;
   vec3 wall = pick(vLook.x);
   float street = exp(-y * 0.16);
-  vec3 c = wall * (0.2 + 1.05 * street * vec3(1.0, 0.66, 0.36));
+  vec3 c = wall * (0.24 + 1.7 * street * vec3(1.0, 0.66, 0.36));
   c *= 0.92 + 0.08 * step(0.12, fract(y * 3.0)) ;
   if (abs(vN.y) < 0.5) {
     if (y < 3.7) {                                                                  // the shop: a wide lit window, a dark door, a band for the sign
@@ -45,7 +45,7 @@ void main() {
       vec3 inside = mix(vec3(1.0, 0.62, 0.28), vLook.w > 0.66 ? vec3(0.45, 0.85, 0.9) : vLook.w > 0.4 ? vec3(1.0, 0.45, 0.4) : vec3(1.0, 0.74, 0.4), 0.7);
       float good = hash(floor(vec2(along * 2.6, y * 1.25)) + vLook.xy * 91.0), up = fract(y * 1.25), wide = abs(fract(along * 2.6) - 0.5);      // goods stand dark before a lit back wall
       float shelf = (1.0 - 0.6 * step(up, 0.2 + 0.55 * good) * step(wide, 0.2 + 0.2 * fract(good * 7.0))) * (0.35 + 0.65 * smoothstep(0.0, 0.1, up)) * (0.6 + 0.16 * y);
-      c = mix(c, open > 0.5 ? inside * (0.8 * shelf + 0.12) * vec3(0.95, 0.72, 0.55) : vec3(0.03, 0.035, 0.05), pane);
+      c = mix(c, open > 0.5 ? inside * (1.25 * shelf + 0.16) * vec3(0.95, 0.72, 0.55) : vec3(0.03, 0.035, 0.05), pane);
       c = mix(c, open > 0.5 ? inside * 0.5 : wall * 0.25, door);
       c *= 1.0 - 0.6 * step(2.9, y) * step(y, 3.6);
     } else {
@@ -54,7 +54,7 @@ void main() {
       float h = hash(id + vLook.xy * 173.0), lit = step(0.6, h) * step(cell.x, floor(wide / 2.1));
       vec3 lamp = h > 0.93 ? vec3(0.4, 0.62, 0.95) : h > 0.74 ? vec3(1.0, 0.66, 0.3) : vec3(0.95, 0.5, 0.24);
       if (h > 0.93) lamp *= 0.75 + 0.25 * sin(uTime * 3.0 + h * 400.0) * sin(uTime * 7.1);              // somebody is watching something
-      c = mix(c, mix(vec3(0.025, 0.03, 0.06), lamp * (0.65 + 0.5 * f.y), lit), pane * (1.0 - bar));
+      c = mix(c, mix(vec3(0.025, 0.03, 0.06), lamp * (0.95 + 0.6 * f.y), lit), pane * (1.0 - bar));
       c += wall * 0.35 * step(f.y, 0.2) * step(0.16, f.y) * step(0.18, f.x) * step(f.x, 0.82);
     }
   }
@@ -77,10 +77,10 @@ void main() {
   c = mix(c, vec3(0.42, 0.40, 0.36), dash * (0.6 + 0.4 * grain));
   // lamps: a pool of light under each, and its long reflection in the wet street
   float d = (fract(z / 18.0 + 0.5) - 0.5) * 18.0, pool = exp(-(d * d) / 22.0 - pow(side - 7.2, 2.0) / 9.0);
-  c += vec3(1.0, 0.52, 0.2) * pool * (0.10 + 0.2 * wet) * (0.7 + 0.6 * grain);
-  c += vec3(1.0, 0.55, 0.22) * exp(-d * d * 1.6) * exp(-pow(side - 5.6, 2.0) / 7.0) * wet * 0.5 * (0.5 + noise(vec2(x * 1.3, z * 14.0)));
+  c += vec3(1.0, 0.52, 0.2) * pool * (0.26 + 0.42 * wet) * (0.7 + 0.6 * grain);
+  c += vec3(1.0, 0.55, 0.22) * exp(-d * d * 1.6) * exp(-pow(side - 5.6, 2.0) / 7.0) * wet * 0.95 * (0.5 + noise(vec2(x * 1.3, z * 14.0)));
   // shop windows on the pavement
-  c += vec3(1.0, 0.6, 0.3) * walk * exp(-(${FRONT.toFixed(1)} - side) * 0.7) * 0.16 * step(0.3, hash(vec2(floor(z / 13.0), sign(x))));
+  c += vec3(1.0, 0.6, 0.3) * walk * exp(-(${FRONT.toFixed(1)} - side) * 0.5) * 0.4 * step(0.3, hash(vec2(floor(z / 13.0), sign(x))));
   gl_FragColor = vec4(fog(c, vAt), 1.0);
 }`;
 
@@ -156,7 +156,7 @@ export function nightBus(s) {
   const block = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), count = (HOUSE.back + HOUSE.ahead + 1) * 2, looks = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
   block.setAttribute('look', looks);
   const houses = many(block, new THREE.ShaderMaterial({ vertexShader: HOUSE_VERTEX, fragmentShader: HOUSE_FRAGMENT, uniforms: air }), HOUSE);
-  const boards = SIGNS.map(([text, color]) => kit.sign(text, { color, size: 1, font: 'bungee', glow: 1.7 })), signs = Array.from({ length: count }, () => { const o = new THREE.Mesh(boards[0].geometry, boards[0].material); o.visible = false; return o; });
+  const boards = SIGNS.map(([text, color]) => kit.sign(text, { color, size: 1, font: 'bungee', glow: 2.8 })), signs = Array.from({ length: count }, () => { const o = new THREE.Mesh(boards[0].geometry, boards[0].material); o.visible = false; return o; });
   row(HOUSE, [houses, ...signs], (n, side, i, z) => {
     const a = side ? 1 : -1, alley = dice(n, side, 1) < 0.16, high = 8 + dice(n, side, 2) * 17, wide = HOUSE.every - (dice(n, side, 3) < 0.3 ? 1.6 : 0.02);
     houses.setMatrixAt(i, m.makeScale(10, alley ? 2.2 : high, wide).setPosition(MID + a * (FRONT + 5 + (alley ? 3 : dice(n, side, 4) * 0.8)), ROAD, z));
@@ -170,7 +170,7 @@ export function nightBus(s) {
   });
 
   const post = many(boxes(THREE, [[0.12, 5.4, 0.12, 0, 2.7, 0, '#23252f'], [1.5, 0.08, 0.08, -0.7, 5.4, 0, '#23252f'], [0.3, 0.5, 0.3, 0, 0.25, 0, '#1b1c25'], [0.5, 0.14, 0.3, -1.4, 5.38, 0, '#1b1c25']]), engine.material({ vertexColors: true, rough: 0.5 }), LAMP);
-  const heads = many(new THREE.BoxGeometry(0.42, 0.07, 0.24).translate(-1.4, 5.28, 0), engine.material({ color: '#ffb35c', glow: '#ff9d42', glowPower: 5 }), LAMP);
+  const heads = many(new THREE.BoxGeometry(0.42, 0.07, 0.24).translate(-1.4, 5.28, 0), engine.material({ color: '#ffb35c', glow: '#ff9d42', glowPower: 8 }), LAMP);
   row(LAMP, [post, heads], (n, side, i, z) => { m.makeRotationY(side ? 0 : Math.PI).setPosition(MID + (side ? 1 : -1) * (KERB + 0.7), ROAD, z); post.setMatrixAt(i, m); heads.setMatrixAt(i, m); });
 
   const crown = new THREE.IcosahedronGeometry(1, 1);
@@ -243,7 +243,7 @@ export function nightBus(s) {
 
   // light that the lamps outside throw through the windows: warm patches that wander from the front to the back
   const patch = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: {}, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec2 vUv; void main() { vec2 e = smoothstep(0.0, 0.5, vUv) * smoothstep(1.0, 0.5, vUv); gl_FragColor = vec4(vec3(1.0, 0.5, 0.17) * e.x * e.y * 0.16, 1.0); }' }), 4);
+    fragmentShader: 'varying vec2 vUv; void main() { vec2 e = smoothstep(0.0, 0.5, vUv) * smoothstep(1.0, 0.5, vUv); gl_FragColor = vec4(vec3(1.0, 0.5, 0.17) * e.x * e.y * 0.34, 1.0); }' }), 4);
   patch.frustumCulled = false;
   s.add(patch);
 
@@ -265,9 +265,23 @@ export function nightBus(s) {
   s.end(() => board?.removeFromParent());                          // the letters belong to the kit
 
   s.end(() => { for (const b of signs) b.removeFromParent(); });
+  // Whoever sits down looks out: through their own eyes, turned towards the window beside them. Getting up gives the old view back.
+  let sat = false, was = null;
+  const upAgain = () => { if (was && app.camera.mode === 'first') app.camera.set(was); was = null; };
+  s.end(upAgain);
+  function sitting() {
+    const now = app.player.mode === 'seat';
+    if (now === sat) return;
+    sat = now;
+    if (!now) { upAgain(); return; }
+    if (app.camera.mode !== 'first') { was = app.camera.mode; app.camera.set('first'); }
+    app.player.yaw = (app.player.x < MID ? 1 : -1) * 1.12;                          // a little ahead of straight out, the way the bus goes
+    app.player.pitch = -0.06;
+  }
   const motor = s.loop('engine:loop', { at: [MID, BUS.y - 0.5, BUS.z1], volume: 0.3, rate: 0.62 });
   let way = null;
   s.update((dt, t) => {
+    sitting();
     const clock = app.net.now(), goal = busWay(clock), speed = busSpeed(clock), calm = s.calm();
     way = way === null || Math.abs(goal - way) > 4 ? goal : way + speed * dt;
     way += (goal - way) * Math.min(1, dt * 1.5);

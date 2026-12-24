@@ -3,17 +3,19 @@
 // except walking, which is worth nothing. Coins are paid once in a lifetime.
 //
 // TOUR { state: 'on' | 'skipped' | 'finished', done: [stepId], step: the current one or null,
-//        steps: [stepId] all that can be taken here, home: { id, name } of the newest own world or null, paid: the reward has been given }
+//        steps: [stepId] all that can be taken here, home: { id, name } of the newest own world or null, paid: the reward has been given,
+//        liked, lit, seen, novisit: see shared/ids.js }
 import { MSG, SCHEMA } from '../shared/ids.js';
-import { PRIZE, STEPS, firstOpen, offered, stepOf } from '../shared/steps.js';
+import { OWN_DOOR, PRIZE, STEPS, nextStep, offered, stepOf } from '../shared/steps.js';
 
 const HUB = 'overglass';
+const DOORS = 60;                  // own worlds a browser is told about
 
 export function create(k) {
   const tours = new Map(), browsers = new Map();       // of the people who are online: user id -> TOUR as saved, user id -> Set of services
   const scope = userId => `user:${userId}`;
 
-  // ── what is saved: { state, done, paid } ────────────────────────────────
+  // ── what is saved: { state, done, paid, liked, seen } ────────────────────────────────
   /** Somebody new to the tour may have done a part of it before this module arrived. */
   function begin(userId) {
     const worlds = k.worlds.list({ owner: userId }), done = [];
@@ -48,10 +50,12 @@ export function create(k) {
   const allDone = (steps, tour) => steps.every(s => tour.done.includes(s.id));
 
   function view(userId, tour) {
-    const steps = forBrowser(userId), home = k.worlds.list({ owner: userId, sort: 'new', limit: 1 })[0];
+    const steps = forBrowser(userId), worlds = k.worlds.list({ owner: userId, sort: 'new', limit: DOORS }), [home] = worlds, hub = k.worlds.bySlug(HUB);
+    const here = k.rooms.ofUser(userId)?.world, where = here && here.ownerId === userId ? 'home' : '';
     return {
-      state: tour.state, done: STEPS.filter(s => tour.done.includes(s.id)).map(s => s.id), step: tour.state === 'on' ? firstOpen(steps, tour.done)?.id ?? null : null,
+      state: tour.state, done: STEPS.filter(s => tour.done.includes(s.id)).map(s => s.id), step: tour.state === 'on' ? nextStep(steps, tour.done, where)?.id ?? null : null,
       steps: steps.map(s => s.id), home: home ? { id: home.id, name: home.name } : null, paid: tour.paid,
+      liked: !!tour.liked, seen: !!tour.seen, lit: worlds.filter(w => w.visibility === 'public').map(w => w.id), novisit: [HUB, ...(hub ? [hub.id] : []), ...worlds.map(w => w.id)],
     };
   }
 
@@ -96,6 +100,14 @@ export function create(k) {
     changed(userId, tour);
   }
 
+  /** Something worth remembering that is no step. */
+  function note(userId, what) {
+    const tour = load(userId);
+    if (tour[what]) return;
+    tour[what] = true;
+    changed(userId, tour);
+  }
+
   // ── what really happens ─────────────────────────────────────────────────
   const isDoor = type => { const tags = k.reg.props.get(type)?.tags; return !!tags && (tags.includes('portal') || tags.includes('door')); };
   const worldOf = ref => (typeof ref === 'string' ? k.worlds.get(ref) : ref);
@@ -111,6 +123,7 @@ export function create(k) {
   k.bus.on('world:create', ({ world }) => { if (world.ownerId) reach(world.ownerId, 'world'); });
   k.bus.on('edit', ({ room, userId, cells }) => { if (own(room.world, userId) && !load(userId).done.includes('block') && places(cells)) reach(userId, 'block'); });
   for (const event of ['worlds:ignite', 'worlds:publish']) k.bus.on(event, ({ world, userId }) => { if (own(world, userId)) reach(userId, 'coin'); });
+  for (const event of ['worlds:like', 'worlds:signed']) k.bus.on(event, ({ userId }) => note(userId, 'liked'));
   // The kernel's own word for the same thing, for when a world is opened without the ceremony.
   k.bus.on('world:update', ({ world, patch }) => { if (patch.visibility === 'public' && world.ownerId) reach(world.ownerId, 'coin'); });
   // Read as soon as somebody comes, so that what begin() finds is really older than the first event.
@@ -133,8 +146,9 @@ export function create(k) {
     return changed(id, tour);
   });
   k.net.on(MSG.did, { schema: SCHEMA.did, role: 'guest', rate: [10, 10] }, (ctx, { step }) => {
-    if (stepOf(step)?.by !== 'client') k.fail('That step is counted when it really happens.');
-    reach(ctx.user.id, step);
+    if (step === OWN_DOOR.id) note(ctx.user.id, 'seen');
+    else if (stepOf(step)?.by === 'client') reach(ctx.user.id, step);
+    else k.fail('That step is counted when it really happens.');
     return view(ctx.user.id, load(ctx.user.id));
   });
 }

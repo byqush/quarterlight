@@ -27,6 +27,7 @@ export const VIEWS = {
   snow: { world: { name: 'Snow', template: 'core:snow' } },
   snownoon: { world: { name: 'Snow at noon', template: 'core:snow', env: { ...NOON, fogDensity: 0.003 } } },
   desire: { world: 'desire-lines' },
+  nolamp: { world: { name: 'No lamp', template: 'core:meadow', env: { time: 0.5, zenith: '#02030a', horizon: '#0f1330', ground: '#05060f', sun: '#8fa2e8', sunPower: 0.5, ambient: 0.35, weather: 'clear', clouds: 0 } } },
   noon: { world: { name: 'Noon', template: 'core:meadow', env: NOON } },
   neon: { world: { name: 'Neon', template: 'core:studio', neon: true }, eye: 'neon' },
 };

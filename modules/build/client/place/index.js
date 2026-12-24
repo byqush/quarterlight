@@ -15,29 +15,38 @@ function createTag(app) {
   app.ui.root.append(el);
   function show(text, more, warn) {
     clearTimeout(timer);
+    timer = 0;
     size.textContent = text; detail.textContent = more;
     el.classList.toggle('is-no', warn);
     el.hidden = false;
   }
-  const hide = () => { clearTimeout(timer); el.hidden = true; };
+  const hide = () => { clearTimeout(timer); timer = 0; el.hidden = true; };
   app.bus.on('build:mode', hide);
-  return { size: (text, more) => show(text, more, false), say(text) { show(text, '', true); timer = setTimeout(hide, SAID_MS); }, hide };
+  return {
+    size: (text, more) => show(text, more, false),
+    /** A sentence. It stays for its time even when the button was only tapped and the drawing under it is over at once. */
+    say(text) { show(text, '', true); timer = setTimeout(hide, SAID_MS); },
+    hide() { if (!timer) hide(); },
+  };
 }
 
-/** B in a place that belongs to somebody else: not an error, but the moment to offer a world of one's own. */
+/** B in a place that belongs to somebody else: not an error, but the moment to ask its owner, when they are here, or to offer a world of one's own. */
 function offerWorld(app) {
   let open = false;
   app.bus.on('build:refused', async ({ why }) => {
-    const create = app.tryUse('worlds')?.create;
-    if (typeof create !== 'function' || !app.store.get('world')) { app.ui.toast(why, { kind: 'warn' }); return; }
+    const worlds = app.tryUse('worlds'), create = worlds?.create;
+    let owner = null;
+    try { owner = (typeof worlds?.askToBuild === 'function' && worlds.host?.()) || null; } catch (err) { app.log.error('Nobody could say whether the owner is here', err); }
+    if ((typeof create !== 'function' && !owner) || !app.store.get('world')) { app.ui.toast(why, { kind: 'warn' }); return; }
     if (open) return;
     open = true;
     try {
       const answer = await app.ui.dialog({
-        title: 'Build somewhere of your own', body: `${why} A world of your own takes a name and a click, and nobody can stop you there.`,
-        actions: [{ id: 'later', label: 'Not now' }, { id: 'create', label: 'Make a world', primary: true }],
+        title: owner ? `Build here with ${owner.name}` : 'Build somewhere of your own',
+        body: owner ? `Only builders can change this world. ${owner.name} is here and can make you one with a click. Or you make a world of your own.` : `${why} A world of your own takes a name and a click, and nobody can stop you there.`,
+        actions: [{ id: 'later', label: 'Not now' }, ...(typeof create === 'function' ? [{ id: 'create', label: 'Make a world', primary: !owner }] : []), ...(owner ? [{ id: 'ask', label: `Ask ${owner.name}`, primary: true }] : [])],
       });
-      if (answer?.action === 'create') await create();
+      if (answer?.action === 'ask') { try { await worlds.askToBuild(); } catch (err) { app.ui.toast(err.message, { kind: 'warn' }); } } else if (answer?.action === 'create') await create();
     } catch (err) { app.log.error('The world maker did not open', err); app.ui.toast('The world maker did not open. Try it again in a moment.', { kind: 'warn' }); } finally { open = false; }
   });
 }
@@ -45,6 +54,7 @@ function offerWorld(app) {
 export function create(app, core) {
   const tag = createTag(app), feel = createFeel(app, core);
   let bar = null;
+  core.say = text => { feel.refuse(); tag.say(text); };
   core.addTool(createBlocks(app, core, { tag, feel, redraw: () => bar?.redraw() }));
   bar = createBar(app, core);
   offerWorld(app);

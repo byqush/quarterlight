@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { LIMITS, ROLES } from '../../shared/constants.js';
 import { hash } from '../../shared/rng.js';
 import { must } from '../../shared/schema.js';
+import { isThisComputer } from './http.js';
 import { CLOSE } from './net.js';
 import { Brake, NOBODY, checkPassword, deviceOf, hashCode, hashPassword, newCode, readCode, sameHash, sha, typed } from './users-secrets.js';
 
@@ -194,7 +195,19 @@ export function createUsers(kernel) {
     byNameBrake.hit(key); byAddressBrake.hit(ip);
     return () => { byNameBrake.clear(key); byAddressBrake.undo(ip); };
   }
-  const accountRole = () => (db.get("SELECT 1 FROM users WHERE role <> 'guest' LIMIT 1") ? 'user' : 'admin');   // the first account runs the place
+
+  // Who looks after the place: the first account made on the computer it runs on. A friend who was quicker over the network stays a player like all others.
+  const hasHost = () => !!db.get("SELECT 1 FROM users WHERE role = 'admin' LIMIT 1");
+  const accountRole = ip => (!hasHost() && isThisComputer(ip) ? 'admin' : 'user');
+  let hostExplained = false;
+  /** Said once in the server window, when there are accounts and still nobody who looks after them. A warning, because --quiet hides everything milder. */
+  function explainHost(user) {
+    if (hostExplained || hasHost()) return;
+    hostExplained = true;
+    const { host, port } = kernel.config, here = /^(?:0\.0\.0\.0|::|localhost|127\..*)$/.test(host) ? '127.0.0.1' : host;
+    kernel.log.warn(`${user.name} has an account now, but made it on another computer, so nobody looks after this place yet. If this computer is yours, take that on: `
+      + `open http://${here.includes(':') ? `[${here}]` : here}:${port}/ here and create an account. The first one made on this computer gets the Front desk.`);
+  }
 
   function cleanPassword(raw) {
     if (typeof raw !== 'string') fail('Please enter a password.');
@@ -204,9 +217,13 @@ export function createUsers(kernel) {
     return password;
   }
 
-  function guest(name, ip) {
+  /** A name with a password belongs to somebody: only who asks for another one gets a number behind it. Between guests the number comes by itself. */
+  function guest(name, ip, another = false) {
     admit(null, ip, 'guest');
-    const wanted = cleanName(name);
+    const wanted = cleanName(name), holder = rowByName(wanted);
+    if (holder && holder.role !== 'guest' && !another) {
+      throw Object.assign(new Error(`${holder.name} has a password. Is that you?`), { expose: true, status: 409, more: { taken: holder.name, free: freeName(wanted) } });
+    }
     return get(db.tx(() => insert(freeName(wanted), 'guest', null)));
   }
   async function signup(name, password, ip) {
@@ -216,18 +233,20 @@ export function createUsers(kernel) {
     if (holder && !holder.guest) fail('That name is already taken. Please choose another one.');
     const pass = await hashPassword(secret);
     // Checked again inside the transaction: somebody else may have been quicker during the hashing.
-    const user = get(db.tx(() => { takeName(wanted); return insert(wanted, accountRole(), pass); }));
+    const user = get(db.tx(() => { takeName(wanted); return insert(wanted, accountRole(ip), pass); }));
+    explainHost(user);
     bus.emit('user:signup', { user });
     return user;
   }
-  async function claim(user, password) {
+  async function claim(user, password, ip) {
     const secret = cleanPassword(password);
     if (!user.guest) fail('This name already has a password.');
     const pass = await hashPassword(secret);
     db.tx(() => {
       if (!db.run("UPDATE users SET pass = ? WHERE id = ? AND role = 'guest' AND gone IS NULL", pass, user.id).changes) fail('This name already has a password.');
-      write(user, { role: accountRole() });
+      write(user, { role: accountRole(ip) });
     });
+    explainHost(user);
     bus.emit('user:claim', { user });
     return user;
   }

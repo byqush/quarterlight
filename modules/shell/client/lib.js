@@ -44,8 +44,14 @@ export function glyphs(app, ids = []) {
   return device === 'touch' ? texts.filter(t => t === 'Tap').slice(0, 1) : texts;
 }
 
-/** The action that lives on a key by default, for example actionOn(app, 'KeyB') for building, whoever registered it. null when nobody did. */
-export const actionOn = (app, code) => app.input.actions().find(a => !a.hidden && a.defaults.includes(code))?.id ?? null;
+/**
+ * The action that lives on a key by default, for example actionOn(app, 'KeyB') for building, whoever registered it. null when nobody did.
+ * Games borrow the same letters while they run, as a second key or among their own: a panel goes first, then whoever has it as the first key.
+ */
+export function actionOn(app, code) {
+  const all = app.input.actions().filter(a => !a.hidden && a.defaults.includes(code)), first = all.filter(a => a.defaults[0] === code);
+  return (first.find(a => a.id.startsWith('panel.')) ?? first[0] ?? all[0])?.id ?? null;
+}
 
 /** The same as key caps, ready to be appended. Draw them again when shell.device changes. */
 export const keycaps = (app, ids) => glyphs(app, ids).map(text => app.ui.h('kbd', null, text));

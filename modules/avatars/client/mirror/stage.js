@@ -1,4 +1,5 @@
 // The stage of the mirror room: a figure on a turntable in front of a velvet curtain and a ring of bulbs. One preview of the engine draws it.
+import { byTouch } from '../parts.js';
 
 const FOV = 24, READY = 1.8;                         // degrees; height of a figure of size 1 in metres
 // Where the camera looks: height of the centre, how many metres of height are seen, turn of the figure (0 looks into the camera).
@@ -143,7 +144,7 @@ function scenery(app) {
  */
 export function createStage(app, { look, name, hint = true, label = 'You, on a turntable. Left and right turn, up and down come closer.' }) {
   const { h } = app.ui, { THREE } = app.engine, canvas = h('canvas.avatars-mirror-canvas', { style: { width: '100%', height: '100%' } }), el = h('div.avatars-mirror-stage', { tabindex: '0', role: 'img', 'aria-label': label }, canvas, h('i.avatars-mirror-shade', { 'aria-hidden': 'true' }),
-    hint ? h('p.avatars-mirror-hint', { 'aria-hidden': 'true' }, 'Drag to turn, wheel to come closer') : null);
+    hint && app.input.device !== 'pad' ? h('p.avatars-mirror-hint', { 'aria-hidden': 'true' }, byTouch(app) ? 'Drag to turn, pinch to come closer' : 'Drag to turn, wheel to come closer') : null);
   const room = scenery(app), figure = app.avatars.create(look, { name }), calm = () => app.ui.root.classList.contains('calm');
   const now = { y: VIEWS.full[0], span: VIEWS.full[1], turn: VIEWS.full[2] - (calm() ? 0 : 1.6) }, goal = { y: now.y, span: now.span, turn: VIEWS.full[2] };
   const still = { mode: 'walk', speed: 0, vy: 0, flags: 1, yaw: Math.PI, pitch: 0 };
@@ -201,21 +202,37 @@ export function createStage(app, { look, name, hint = true, label = 'You, on a t
   const sizes = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(draw, size ? 140 : 0); });
   sizes.observe(el);
 
+  // One finger or the mouse turns the figure, two fingers bring it closer.
+  const fingers = new Map();
+  let apart = 0;
+  const spread = () => { const [a, b] = fingers.values(); return Math.hypot(a.x - b.x, a.y - b.y); };
   el.addEventListener('pointerdown', e => {
-    if (e.button) return;
+    if (e.button || fingers.size > 1) return;
     el.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 2) { apart = spread(); drag = null; spin = 0; return; }
     drag = { x: e.clientX, y: e.clientY, at: e.timeStamp };
     spin = 0;
     el.classList.add('is-held');
   });
   el.addEventListener('pointermove', e => {
+    const finger = fingers.get(e.pointerId);
+    if (finger) { finger.x = e.clientX; finger.y = e.clientY; }
+    if (fingers.size === 2) { const d = spread(); zoom((d - apart) / Math.max(120, Math.min(el.clientWidth, el.clientHeight)) * 1.6); apart = d; return; }
     if (!drag) return;
     const dx = e.clientX - drag.x, dt = Math.max(1, e.timeStamp - drag.at) / 1000;
     turn(dx * 0.0095);
     spin = spin * 0.6 + Math.max(-9, Math.min(9, dx * 0.0095 / dt)) * 0.4;
     drag.x = e.clientX; drag.at = e.timeStamp;
   });
-  const let_go = e => { if (!drag) return; if (e.timeStamp - drag.at > 80) spin = 0; drag = null; el.classList.remove('is-held'); };
+  const let_go = e => {
+    if (!fingers.delete(e.pointerId)) return;
+    if (fingers.size) { const [rest] = fingers.values(); drag = { x: rest.x, y: rest.y, at: e.timeStamp }; return; }       // the finger that stays goes on turning
+    if (!drag) return;
+    if (e.timeStamp - drag.at > 80) spin = 0;
+    drag = null;
+    el.classList.remove('is-held');
+  };
   el.addEventListener('pointerup', let_go);
   el.addEventListener('pointercancel', let_go);
   el.addEventListener('wheel', e => { e.preventDefault(); zoom(-Math.sign(e.deltaY) * 0.18); }, { passive: false });

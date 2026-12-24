@@ -163,6 +163,17 @@ const PAINT = {
     const w = clouds(2, 4, 18), l = clouds(1, 6, 19, 12), g = speckle(8);
     return (u, v, o) => { const c = l(u, mod(v + w(u, v) * 0.05, 2)); o.m = smooth(-0.25, 0.5, c); o.s = 1 + g(u, v) * 0.06 + c * 0.1; o.h = c * 9; };
   },
+  bands() {
+    // Rock: broad uneven beds that rise and sink, hard ones that jut out over soft ones, few lines, and cracks that end where the next bed begins.
+    const cuts = [0, 0.14, 0.76, 0.97, 1.52, 2], tone = [0.8, 0.12, 0.55, 0.25, 0.05], jut = [1, 14, 5, 10, 17], split = [0, 1, 0, 2, 1];
+    const w = clouds(2, 4, 107), l = clouds(2, 5, 108, 20), n = clouds(4, 6, 109), r = clouds(5, 4, 110, 3), g = speckle(21); return (u, v, o) => {
+      const c = n(u, v), y = mod(v + w(u, v) * 0.08 + c * 0.018, 2); let i = 0; while (i < 4 && y >= cuts[i + 1]) i++;
+      const low = y - cuts[i], high = cuts[i + 1] - y, below = (i + 4) % 5, joint = 1 - smooth(0.002, 0.02, low), lines = l(u, v) * (i & 1 ? 0.35 : 1);
+      const x = split[i] ? edge(u + pick(107, i) * 2 + r(u, v) * 0.05, 2 / split[i]) : 1, crack = 1 - smooth(0.003, 0.014, x);
+      o.m = clamp(mixf(tone[i], tone[below], 0.5 * smooth(0.03, 0, low)) + c * 0.22 + lines * 0.12 + joint * 0.2 + crack * 0.25);
+      o.s = 1.02 + c * 0.12 + lines * 0.05 + g(u, v) * 0.06 - joint * 0.14 - crack * 0.2; o.h = jut[i] * smooth(0, 0.035, Math.min(low, high)) + c * 9 + lines * 2.5 - crack * 6;
+    };
+  },
   marble() {
     const n = clouds(2, 6, 20), k = clouds(3, 5, 21), t = clouds(2, 3, 22); return (u, v, o) => {
       const a = Math.abs(n(u, v)), b = Math.abs(k(u, v)), fade = smooth(-0.5, 0.6, t(u, v));
@@ -461,9 +472,10 @@ const PAINT = {
   // Layers that only appear as the side, top or bottom of another pattern.
   soil() { const p = PAINT.noise(); return (u, v, o) => { p(u, v, o); o.s *= 1 - o.m * 0.3; o.m = 1; }; },
   'grass-side'() {
-    const soil = PAINT.soil(), grass = PAINT.grass(), n = clouds(24, 4, 77, 3), w = clouds(5, 3, 78); return (u, v, o) => {
-      const deep = 1 - mod(v, 1), hang = 0.14 + n(u, 0.3) * 0.09 + w(u, 0.7) * 0.05;
-      if (deep < hang) { grass(u, v, o); o.m = 0; o.s *= 0.82 + (1 - deep / hang) * 0.25; o.h += 14; } else { soil(u, v, o); o.s *= 0.72 + 0.28 * smooth(hang, hang + 0.09, deep); }
+    // Grass hangs over more than half of the side, so a hill has no brown lines. It is darker than the top, or a low sun would draw pale ones.
+    const soil = PAINT.soil(), grass = PAINT.grass(), n = clouds(24, 4, 77, 3), w = clouds(5, 3, 78), b = clouds(96, 2, 111, 3); return (u, v, o) => {
+      const deep = 1 - mod(v, 1), hang = clamp(0.62 + n(u, 0.3) * 0.17 + w(u, 0.7) * 0.12 + b(u, 1.1) * 0.05, 0.3, 0.9);
+      if (deep < hang) { grass(u, v, o); o.m = 0; o.s *= 0.86 - smooth(hang - 0.3, hang, deep) * 0.2; o.h += 14; } else { soil(u, v, o); o.s *= 0.72 + 0.28 * smooth(hang, hang + 0.09, deep); }
     };
   },
   'log-end'() {
@@ -655,11 +667,10 @@ function drawSheet(name) {
 /** Layer names in the order of the texture array. */
 export const LAYERS = [...Object.keys(PAINT), ...PLANT_SHEETS];
 const FACES = {                                       // pattern -> [sides, top, bottom] where they differ
-  grass: ['grass-side', 'grass', 'soil'], log: ['log', 'log-end', 'log-end'], strata: ['strata', 'stone', 'stone'], window: ['window', 'flat', 'flat'],
+  grass: ['grass-side', 'grass', 'soil'], log: ['log', 'log-end', 'log-end'], strata: ['strata', 'stone', 'stone'], bands: ['bands', 'stone', 'stone'], window: ['window', 'flat', 'flat'],
   rungs: ['rungs', 'flat', 'flat'], belt: ['flat', 'belt', 'flat'], vent: ['vent', 'flat', 'flat'], shingle: ['shingle', 'shingle', 'flat'], screen: ['screen', 'flat', 'flat'],
   books: ['books', 'plank', 'plank'], wallpaper: ['wallpaper', 'flat', 'flat'], timber: ['timber', 'plank', 'plank'], 'star-board': ['star-board', 'plank', 'plank'],
-  // These have no layer of their own: known surfaces put together in a new way.
-  path: ['asphalt', 'asphalt', 'asphalt'], furrow: ['noise', 'sand', 'noise'], litter: ['soil', 'leaves', 'soil'],
+  path: ['asphalt', 'asphalt', 'asphalt'], furrow: ['noise', 'sand', 'noise'], litter: ['soil', 'leaves', 'soil'],          // no layer of their own, only put together anew
 };
 /** The three layers of a pattern: sides, top, bottom. Unknown names look flat. For a plant: its layer, and twice which of the four pictures it is. */
 export function layersOf(pattern) {

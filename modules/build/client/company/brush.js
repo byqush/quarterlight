@@ -1,7 +1,7 @@
 // The brush: hold and paint with blocks. Four ways (add, carve, paint, replace), three forms, any size up to LIMIT.brush.
 // One stroke, from pressing to letting go, is one step of the history.
 import { SHAPE_NAMES } from '../../../../shared/cells.js';
-import { LIMIT } from '../../shared/ids.js';
+import { FAR, LIMIT } from '../../shared/ids.js';
 import { clipBox } from '../../shared/volume.js';
 import { bodiesNow, bodyIn } from '../bodies.js';
 import { FORMS, MODES, bare, brushCells, brushOffsets, cast, createMemory, createPath } from './stroke.js';
@@ -72,7 +72,8 @@ export function createBrush(app, core, { redraw }) {
     const { world, info } = app.voxels, what = button === 'main' ? way() : way() === 'carve' ? 'add' : 'carve', hit = cast(world, info.solid, aim.origin, aim.dir, LIMIT.reach);
     const cell = core.cell();
     if (what !== 'carve' && !cell) { app.ui.toast('Take a block into your hand first.', { kind: 'warn' }); return; }
-    if (!hit && !(what === 'add' && app.player.mode === 'fly')) { app.audio.play('build:none'); return; }
+    if (!hit && !(what === 'add' && app.player.mode === 'fly')) { core.say(what === 'add' ? FAR.place : FAR.take); return; }
+    if (core.refuse()) return;
     const from = hit ? world.get(...hit.cell) & 1023 : 0;
     if (what === 'replace' && from === (cell & 1023)) { app.ui.toast(`That is ${info.defs[from].title.toLowerCase()} already. Take another block into your hand.`, { kind: 'warn' }); return; }
     const memory = createMemory(world), axis = hit ? axisOf(hit.normal) : 1, offsets = brushOffsets(FORMS[form].id, size, axis), done = new Set();

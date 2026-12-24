@@ -2,7 +2,7 @@
 //
 // Surface patterns (`pattern`), painted by client/kernel/voxels-patterns.js. `color` is the base, `color2` the second material of the pattern:
 //   plain      flat, grain (fine speckle), noise (soft clouds), plaster, velvet, cloth, neon, lamp
-//   masonry    brick, tile, checker, slab (paving), panel (cast concrete), roof, stone, cobble, strata, marble, terrazzo
+//   masonry    brick, tile, checker, slab (paving), panel (cast concrete), roof, stone, cobble, strata (thin layers), bands (broad beds of rock), marble, terrazzo
 //   ground     grass (color2 is the soil on its sides), asphalt, sand, snow, ice, leaves, crystal, ore (color2 is the ore), shell
 //   wood       plank, log (color2 is the cut wood on its ends), shingle, crate
 //   metal      plate (rivets), tread, brushed, corrugated, vent, grid (open grating)
@@ -18,7 +18,7 @@
 
 export const PATTERNS = [
   'flat', 'grain', 'noise', 'plaster', 'velvet', 'cloth', 'neon', 'lamp',
-  'brick', 'tile', 'checker', 'slab', 'panel', 'roof', 'stone', 'cobble', 'strata', 'marble', 'terrazzo',
+  'brick', 'tile', 'checker', 'slab', 'panel', 'roof', 'stone', 'cobble', 'strata', 'bands', 'marble', 'terrazzo',
   'grass', 'asphalt', 'sand', 'snow', 'ice', 'leaves', 'crystal', 'ore', 'shell',
   'plank', 'log', 'shingle', 'crate',
   'plate', 'tread', 'brushed', 'corrugated', 'vent', 'grid',
@@ -50,7 +50,7 @@ export default function registerBlocks(reg) {
     [7, 'grass-dusk', 'Dusk grass', '#4a6a5c', '#392d33', { pattern: 'grass', sound: 'grass' }],
     [8, 'moss', 'Moss', '#56703a', '#374c29', { pattern: 'leaves', scale: 2, sound: 'grass' }],
     [9, 'mud', 'Mud', '#4a3930', '#2f2521', { pattern: 'noise', rough: 0.55, sound: 'soft' }],
-    [10, 'clay', 'Clay', '#a66e50', '#8a553e', { pattern: 'strata' }],
+    [10, 'clay', 'Clay', '#a66e50', '#8a553e', { pattern: 'bands' }],
     [11, 'gravel', 'Gravel', '#87817d', '#57535a', { pattern: 'cobble', scale: 3, sound: 'sand' }],
     [12, 'sand', 'Sand', '#d2b483', '#b48f60', { pattern: 'sand', sound: 'sand' }],
     [13, 'sand-red', 'Red sand', '#ba7049', '#965236', { pattern: 'sand', sound: 'sand' }],
@@ -62,8 +62,8 @@ export default function registerBlocks(reg) {
     [19, 'bedrock', 'Bedrock', '#35313d', '#1f1d27', { pattern: 'stone', scale: 0.5 }],
     [20, 'basalt', 'Basalt', '#45434f', '#2e2c38', { pattern: 'stone', scale: 2, rough: 0.8 }],
     [21, 'limestone', 'Limestone', '#cdbf9f', '#ac9c7e', { pattern: 'stone' }],
-    [22, 'sandstone', 'Sandstone', '#cda36d', '#ab7e50', { pattern: 'strata' }],
-    [23, 'redrock', 'Red rock', '#ab5e41', '#7f4133', { pattern: 'strata' }],
+    [22, 'sandstone', 'Sandstone', '#cda36d', '#ab7e50', { pattern: 'bands' }],
+    [23, 'redrock', 'Red rock', '#ab5e41', '#7f4133', { pattern: 'bands' }],
     [24, 'slate', 'Slate', '#525b69', '#3b424f', { pattern: 'strata', scale: 2, rough: 0.7 }],
     [25, 'granite', 'Granite', '#938180', '#5b4f55', { pattern: 'terrazzo', scale: 3, rough: 0.7 }],
     [26, 'chalk', 'Chalk', '#dedacd', '#bdb7aa', { pattern: 'stone' }],

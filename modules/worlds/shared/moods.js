@@ -24,11 +24,11 @@ export const MOODS = [
   },
   {
     id: 'midnight', title: 'Midnight', line: 'Stars, and whatever you light yourself',
-    env: { time: 0.5, zenith: '#02030a', horizon: '#0f1330', ground: '#05060f', sun: '#8fa2e8', sunPower: 0.5, ambient: 0.35, fog: '#070a1a', fogDensity: 0.005, stars: 1.7, clouds: 0, weather: 'clear', wind: [0.1, 0] },
+    env: { time: 0.5, zenith: '#040716', horizon: '#18204a', ground: '#141a34', sun: '#a9baf6', sunPower: 1.1, ambient: 0.95, fog: '#0b1026', fogDensity: 0.005, stars: 1.7, clouds: 0, weather: 'clear', wind: [0.1, 0] },
   },
   {
     id: 'rain', title: 'Rain on neon', line: 'Wet streets shine twice',
-    env: { time: 20.4, zenith: '#0a0f28', horizon: '#46305e', ground: '#141428', sun: '#a8b4ff', sunPower: 0.8, ambient: 0.62, fog: '#241f3e', fogDensity: 0.005, stars: 0.2, clouds: 0.9, weather: 'rain', wind: [0.6, 0.3] },
+    env: { time: 20.4, zenith: '#0a0f28', horizon: '#46305e', ground: '#1c1e3a', sun: '#a8b4ff', sunPower: 1.4, ambient: 0.95, fog: '#241f3e', fogDensity: 0.005, stars: 0.2, clouds: 0.9, weather: 'rain', wind: [0.6, 0.3] },
   },
   {
     id: 'snowfall', title: 'Snowfall', line: 'Everything a little quieter',
@@ -36,7 +36,7 @@ export const MOODS = [
   },
   {
     id: 'embers', title: 'Embers', line: 'Something large burned here',
-    env: { time: 18.9, zenith: '#1c0c18', horizon: '#ff5a2c', ground: '#2a1214', sun: '#ff8a50', sunPower: 1.1, ambient: 0.55, fog: '#4a1c1c', fogDensity: 0.006, stars: 0.3, clouds: 0.55, weather: 'embers', wind: [1.2, 0.4] },
+    env: { time: 18.9, zenith: '#1c0c18', horizon: '#ff5a2c', ground: '#3a1c1a', sun: '#ff8a50', sunPower: 1.3, ambient: 0.95, fog: '#4a1c1c', fogDensity: 0.006, stars: 0.3, clouds: 0.55, weather: 'embers', wind: [1.2, 0.4] },
   },
 ];
 

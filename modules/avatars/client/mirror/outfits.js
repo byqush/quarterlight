@@ -7,7 +7,7 @@ const list = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1)
 export function createOutfits(app, parts, room) {
   const { h, icon } = app.ui, el = h('div.avatars-mirror-plain'), box = h('div.avatars-mirror-outfits'), me = () => app.store.get('me')?.name ?? '';
   let outfits = null, busy = false, gone = false;
-  el.append(h('div.avatars-mirror-sections', null, h('p.sub', null, 'Keep a whole look, clothes included, and change into it with one click. What you sold in the meantime is left out.'), box));
+  el.append(h('div.avatars-mirror-sections', null, h('p.sub', null, 'Keep a whole look, clothes included, and change into it in one go. What you sold in the meantime is left out.'), box));
 
   /** Runs one request; while it runs the cards do not answer. */
   async function ask(work) {

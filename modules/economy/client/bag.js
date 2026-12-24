@@ -3,6 +3,7 @@
 // the focus stay where they are.
 import { KINDS, POCKET, RARITIES, tradable } from '../shared/rules.js';
 import { createMoney } from './bag-money.js';
+import { onTouch } from './cards.js';
 import { createPocket } from './pocket.js';
 import { soundsOf } from './synth.js';
 
@@ -104,7 +105,7 @@ export function create(eco) {
   }
   function noteOf(stack) {
     const def = defOf(stack.item);
-    if (stack.equipped === POCKET) return [h('kbd', null, app.input.glyph('economy.use')), 'uses it while you walk around.'];
+    if (stack.equipped === POCKET) return onTouch(app) ? ['It waits in the corner of the screen while you walk around.'] : [h('kbd', null, app.input.glyph('economy.use')), 'uses it while you walk around.'];
     if (def?.kind === 'material') return ['A part. Workbenches turn parts into something new.'];
     if (def && !tradable(def)) return ['This one stays with you: it cannot change hands.'];
     return [];
@@ -174,8 +175,8 @@ export function create(eco) {
           if (!out && slot === POCKET) app.tryUse('shell')?.hint?.('economy.pocket', '[[economy.use]] uses what is in your pocket.', { keys: ['economy.use'] });
         } catch (err) { app.ui.toast(err.message, { kind: 'warn' }); } finally { busy = false; }
       },
-      /** The bag closes first: what a thing does happens out there. */
-      use(stack) { panel.close(); use.use(stack); },
+      /** Everything closes first, also the menu the bag was opened from: what a thing does happens out there. */
+      use(stack) { app.ui.closeAll(); use.use(stack); },
     };
     const shelf = createShelf(eco, shelfEl, stack => choose(stack.id, true));
     const side = createSide(sideEl, act, () => { root.classList.remove('is-detail'); shelf.focus(view.picked); });

@@ -4,6 +4,7 @@ import { cellNum } from '../../../../shared/cells.js';
 import { inBox, sizeText } from '../../shared/volume.js';
 import { propsIn } from '../../shared/clip.js';
 import { census } from '../../shared/transform.js';
+import { signsOf } from '../place/signs.js';
 import { contents } from './work.js';
 
 const LOOK = 160;                       // ms between two looks at what the crosshair and the hand hold
@@ -40,7 +41,7 @@ export function createPlate(app, core, work, lift) {
 
   function caps() {
     for (const a of ACTIONS) { a.cap.textContent = a.key ? input.glyph(a.key) : String(a.number); a.cap.classList.toggle('is-later', !a.key && !release); a.el.hidden = a.when ? !a.when() : false; }
-    foot.replaceChildren(...(release ? ['Click, or press its key'] : [h('kbd', null, input.glyph('build.extra')), 'to choose with the mouse']));
+    foot.replaceChildren(...(release ? ['Click, or press its key'] : [...signsOf(app, 'build.extra').map(s => h('kbd', null, s)), 'to choose with the mouse']));
     el.classList.toggle('is-open', !!release);
   }
 

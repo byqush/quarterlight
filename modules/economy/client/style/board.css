@@ -54,7 +54,8 @@
 .economy-board-go > button { min-width: 14rem; }
 .economy-notice { display: flex; text-align: left; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); background: var(--bulb-well); border-left: 3px solid var(--bulb); border-radius: var(--corner); }
 .economy-notice > svg { flex: none; color: var(--bulb); }
-.economy-notice > p { flex: 1 1 0; }
+.economy-notice > .grow { flex: 1 1 0; }
+.economy-not-yet { display: grid; gap: var(--s3); }
 .economy-notice > button { flex: none; }
 
 /* ── my offers ───────────────────────────────────────────────────────────────────────────────────────────── */
@@ -158,5 +159,25 @@ button.economy-slot[aria-pressed=true] { outline: 2px solid var(--bulb); outline
   .economy-slot > .economy-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .economy-below { min-height: 9rem; padding-inline: var(--s3); }
   .economy-trade-foot { flex-direction: column; align-items: stretch; gap: var(--s2); padding: var(--s2) var(--s3) var(--s3); }
+}
+/* a phone held sideways: both halves, the bag, the sentence and the big button are on the screen together */
+@media (max-height: 480px) and (min-width: 600px) {
+  #panel-economy-trade { height: 100%; }
+  .economy-table { grid-template-columns: minmax(0, 1fr) 2.6rem minmax(0, 1fr); gap: var(--s2); padding: var(--s1) var(--s3); overflow: visible; flex: none; }
+  .economy-half { gap: var(--s1); padding: var(--s1) var(--s2); }
+  .economy-half.is-theirs, .economy-clock { order: 0; }
+  .economy-half h3 { font-size: var(--t-md); }
+  .economy-slots { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+  .economy-slot-free, .economy-slot-free:nth-child(n + 5), button.economy-slot { display: flex; min-height: 0; height: 2.9rem; padding: 0.1rem; }
+  .economy-slot > .economy-pic { width: 2.2rem; height: 2.2rem; }
+  .economy-slot > .economy-name, .economy-slot > .economy-no { display: none; }
+  .economy-half-coins { min-height: 2.2rem; }
+  .economy-half-coins > input { width: 6rem; min-height: 0; height: 2.2rem; }
+  .economy-clock { width: 2.4rem; height: 2.4rem; margin: 0; }
+  .economy-clock > b { font-size: 1.2rem; }
+  .economy-below { gap: var(--s2); min-height: 0; padding: var(--s2) var(--s3) 0; overflow: auto; }
+  .economy-strip { flex: 1 0 6.5rem; }
+  .economy-trade-foot { flex-direction: row; align-items: center; gap: var(--s3); padding: var(--s1) var(--s3) var(--s2); }
+  .economy-trade-foot > button { width: auto; min-width: 9rem; padding-block: var(--s1); font-size: var(--t-md); }
 }
 @media (prefers-reduced-motion: reduce) { .economy-slip, .economy-half.is-changed { animation: none; } }

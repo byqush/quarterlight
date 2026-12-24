@@ -1,12 +1,15 @@
 // Games that begin and end for everybody at once. "round": the most points win. "together": all win or nobody does.
-// Phases: idle, lobby (t0 is the moment of GO, everybody counts down to it), on, over (the result is read), and idle again.
+// Phases: idle, lobby (t0 is the moment of GO, everybody counts down to it; 0 while people are missing), on, over (the result is read), and idle again.
+// A game for two waits until the second one is there. Whoever does not want to wait says so and plays alone, unless the wright has ruled that out.
 // States of a player: ready, run, home (together: has reached the finish), out (no lives left, looks on).
 import { TEAMS } from '../../shared/ports.js';
 import { Game, RESULT_MS } from './game.js';
+import { RING_MS } from './ring.js';
 import { again, spent } from './sparks.js';
 
 const COUNT_MS = 3200;                   // the shortest way from "everybody is ready" to GO
 const LONGEST = 3600000;
+const TWICE_MS = 700;                    // a second press this soon after joining is a finger that bounced, not the wish to play alone
 const CROWD = 30;                        // metres around the cabinet: who stands there plays when a clock or a machine starts the game
 
 const sideOf = P => P.team ?? P.id;
@@ -18,7 +21,14 @@ export class Round extends Game {
     this.total = { a: 0, b: 0, all: 0 };
     this.versus = false;                 // did it begin with somebody to play against?
     this.wins = null;                    // { ids, team, tie, why } while the result is shown
+    this.since = 0;                      // when the lobby opened
+    this.due = 0;                        // when a lobby with enough people would start by itself
+    this.solo = false;                   // those who are here have decided not to wait
   }
+  /** How many it takes. Without a number of its own: two where people need each other. Seconds to wait 0 means that nobody is waited for. */
+  get needs() { const { people, lobby } = this.data; return people || (lobby > 0 && (this.kind === 'together' || this.teams) ? 2 : 1); }
+  /** How many are still missing before it can begin. */
+  get waits() { return this.phase === 'lobby' && !this.solo ? Math.max(0, this.needs - this.players.size) : 0; }
   /** The points of both teams, for screens. They stay on the wall until the next round begins. */
   tally() { this.g.out('ember', this.total.a); this.g.out('teal', this.total.b); }
   get teams() { return this.kind === 'round' && (this.data.teams || this.hall.partsOf(this, 'logic:team-pad').length > 0); }
@@ -35,26 +45,61 @@ export class Round extends Game {
       this.dirty = true;
       return {};
     }
-    if (this.phase === 'idle') this.open();
-    if (P) { if (!team) this.ready(P); return {}; }
+    const first = this.phase === 'idle';
+    if (first) this.open();
+    if (P) { if (!team) this.ready(P, player); return {}; }
     const fresh = this.enter(player, 'ready');
     if (this.teams) this.side(player, fresh, team ?? this.lighter());
+    if (first) this.call(player);
+    this.plan();
     return {};
   }
-  /** One more pair of hands is always welcome where all win together; in a round it would not be fair. */
-  get late() { return this.kind === 'together' && this.phase === 'on'; }
+  /** One more pair of hands is welcome where all win together, until the first has arrived: nobody at the finish waits for a stranger. In a round it would not be fair. */
+  get late() { return this.kind === 'together' && this.phase === 'on' && ![...this.players.values()].some(P => P.state === 'home'); }
   open() {
     this.phase = 'lobby';
-    this.t0 = Math.round(this.now + Math.max(COUNT_MS, this.data.lobby * 1000));
+    this.t0 = this.due = 0;
+    this.since = Math.round(this.now);
+    this.solo = false;
     this.wins = null;
     this.dirty = true;
   }
-  /** E once more: nobody has to wait when everybody is ready. */
-  ready(P) {
-    P.set = true;
-    for (const other of this.players.values()) if (!other.set) { this.dirty = true; return; }
-    this.t0 = Math.min(this.t0, Math.round(this.now + COUNT_MS));
+  /** Whoever stands near is asked to come along. */
+  call(player) { this.ring.look(player, this.waits || this.data.lobby > 0 ? RING_MS : COUNT_MS); }
+  /** Sets the moment of GO after somebody came, went, got ready or answered. Once it is set it only comes closer, unless people are missing again. */
+  plan() {
+    if (this.phase !== 'lobby') return;
     this.dirty = true;
+    if (this.waits) { this.t0 = this.due = 0; return; }
+    this.due ||= this.now + this.data.lobby * 1000;
+    let at = this.due;
+    if (this.ring.size && !this.solo) at = Math.max(at, this.ring.until);
+    else if ([...this.players.values()].every(P => P.set)) at = 0;           // nobody has to wait when everybody is ready
+    at = Math.round(Math.max(at, this.now + COUNT_MS));
+    this.t0 = this.t0 ? Math.min(this.t0, at) : at;
+  }
+  /** E once more: ready, or, while somebody is missing, "I play without them". */
+  ready(P, player) {
+    if (this.waits) {
+      if (this.now - P.came < TWICE_MS) return;
+      if (this.data.alone === false) { this.miss(player, P, 'people', { left: this.waits }); return; }
+      P.set = true;
+      if ([...this.players.values()].every(x => x.set)) { this.solo = true; this.ring.end(); }
+    } else P.set = true;
+    this.plan();
+  }
+  /** Somebody who was asked says "not now". */
+  declined(player) {
+    if (!this.ring.no(player.id)) return;
+    this.sayAll('declined', { name: player.name });
+    this.plan();
+  }
+  /** The goal was reached while the game still waited for company. That counts: the clock runs from the moment the lobby opened. */
+  early() {
+    const { since } = this;
+    this.solo = true;
+    this.t0 = since;
+    this.go();
   }
   start(player) { if (!this.hall.gameOf(player) && (this.phase === 'idle' || this.phase === 'lobby' || this.late) && !this.watch.has(player.id)) this.join(player); }
 
@@ -94,6 +139,7 @@ export class Round extends Game {
     for (const P of [...this.players.values()]) if (!this.live(P)) this.players.delete(P.id);
     if (!this.players.size) { this.rest(); return; }
     if (this.teams) this.balance();
+    this.ring.end();
     this.phase = 'on';
     this.endsAt = this.data.seconds > 0 ? this.t0 + this.data.seconds * 1000 : 0;
     this.total = { a: 0, b: 0, all: 0 };
@@ -110,12 +156,20 @@ export class Round extends Game {
   reset() { for (const g of this.hall.partsOf(this, 'logic:pickup')) again(g); }
 
   turn(now) {
-    if (this.phase === 'lobby') { if (!this.players.size) this.rest(); else if (now >= this.t0) this.go(); return; }
+    if (this.phase === 'lobby') { this.gather(now); return; }
     if (this.phase === 'over') { if (now >= this.endsAt) this.rest(); return; }
     if (this.phase !== 'on') return;
     const end = this.data.seconds > 0 ? this.t0 + this.data.seconds * 1000 : 0;
     if (end !== this.endsAt) { this.endsAt = end; this.dirty = true; }               // the wright changed the limit in the middle
     if (now >= (end || this.t0 + LONGEST)) this.judge('time');
+  }
+
+  /** The lobby, once per tick. While somebody is missing, whoever comes near is asked too. */
+  gather(now) {
+    if (!this.players.size) { this.rest(); return; }
+    if (this.ring.step(now) || !!this.waits === !!this.t0) this.plan();      // the second half: the wright has just changed how many it takes
+    if (this.waits && now >= this.ring.lookAt) this.call(this.players.values().next().value);
+    if (this.t0 && now >= this.t0) this.go();
   }
 
   point(player, n, from = null) {
@@ -138,6 +192,7 @@ export class Round extends Game {
   }
   finish(player, time) {
     const P = this.players.get(player.id);
+    if (P && this.waits && !this.cheats(player)) { if (this.course.length) this.miss(player, P, 'start'); else this.early(); }
     if (this.phase !== 'on' || P?.state !== 'run' || this.cheats(player)) return false;
     if (this.missing(P)) { this.miss(player, P, 'gates'); return false; }
     if (this.kind === 'round') { this.judge('finish', P, time); return true; }
@@ -164,6 +219,7 @@ export class Round extends Game {
     this.next.delete(P.id);
     if (this.shut || this.phase === 'over') return;
     if (!this.players.size) { const was = this.phase === 'on'; this.rest(); if (was) this.g.out('ended'); return; }
+    this.plan();
     if (this.phase !== 'on') return;
     if (this.kind === 'together') { if (!this.running()) this.judge([...this.players.values()].some(x => x.state === 'home') ? 'finish' : 'lives'); return; }
     const sides = new Set([...this.players.values()].filter(x => x.state === 'run').map(sideOf));
@@ -195,14 +251,14 @@ export class Round extends Game {
     this.g.out('ended', 1, by && this.live(by));
   }
   results(all, winners, { why, ms, tie, points }) {
-    const scores = new Map();
+    const scores = new Map(), meta = this.kind === 'together' ? { run: this.k.uid('r'), ids: winners.map(P => P.id) } : null;     // one line for all of them, see best.js
     for (const P of all) {
-      if (this.unit === 'points') { if (P.points > 0) scores.set(P.id, this.score(P, P.points)); } else if (winners.includes(P)) scores.set(P.id, this.score(P, ms));
+      if (this.unit === 'points') { if (P.points > 0) scores.set(P.id, this.score(P, P.points)); } else if (winners.includes(P)) scores.set(P.id, this.score(P, ms, meta));
     }
     const order = [...all].sort((a, b) => points(b) - points(a)), rows = this.hall.best.top(this.board);
     const table = order.slice(0, 6).map(P => ({ id: P.id, name: P.name, points: P.points, ...(P.team && { team: P.team }) }));
     const common = { title: this.data.title, mode: this.kind, why, ms, tie, unit: this.unit, alone: this.kind === 'round' && !this.versus, table, rows, ...(this.teams && { teams: { a: this.total.a, b: this.total.b } }), ...(this.kind === 'together' && { all: this.total.all }) };
-    const names = winners.map(P => P.name).slice(0, 3), team = this.teams && winners.length && !tie ? TEAMS[winners[0].team].name : null;
+    const names = winners.map(P => P.name), team = this.teams && winners.length && !tie ? TEAMS[winners[0].team].name : null;
     for (const P of all) {
       const player = this.live(P);
       if (player) this.say(player, 'result', { ...common, won: winners.includes(P), names, winner: team, points: P.points, place: 1 + all.filter(x => points(x) > points(P)).length, ...(P.team && { team: P.team }), ...scores.get(P.id) });
@@ -215,8 +271,10 @@ export class Round extends Game {
     const waiting = [...this.next].map(id => this.room.players.get(id)).filter(p => p && !this.hall.gameOf(p));
     this.next.clear();
     this.watch.clear();
+    this.ring.end();
     this.phase = 'idle';
-    this.t0 = this.endsAt = 0;
+    this.solo = false;
+    this.t0 = this.endsAt = this.due = 0;
     this.wins = null;
     this.dirty = true;
     this.g.out('running', false);
@@ -234,6 +292,8 @@ export class Round extends Game {
     }
     if (port === 'stop') { if (this.phase === 'lobby') { this.sayAll('left', { why: 'stop' }); this.rest(); } else this.judge('stop'); return; }
     if (port === 'point') { this.point(player, 1); return; }
+    if (port === 'home') { if (player) this.finish(player, this.now); return; }          // like a finish line: together, all of them have to arrive
+    if (port === 'win' && player && this.waits && this.players.has(player.id) && !this.cheats(player)) this.early();
     if (port !== 'win' || this.phase !== 'on') return;
     const P = player && this.players.get(player.id);
     if (this.kind === 'together') this.judge('win'); else if (P?.state === 'run' && this.strict && this.missing(P)) this.miss(player, P, 'gates'); else if (P?.state === 'run') this.judge('win', P); else if (!player) this.judge('time');
@@ -244,6 +304,8 @@ export class Round extends Game {
     if (this.teams) d.teams = { a: this.total.a, b: this.total.b };
     if (this.kind === 'together') d.total = this.total.all;
     if (this.wins) d.wins = this.wins;
+    if (this.waits) Object.assign(d, { waits: this.waits, alone: this.data.alone !== false });
+    if (this.phase === 'lobby' && this.ring.size) d.asked = this.ring.names;
     if (this.next.size) d.waiting = [...this.next];
     return d;
   }

@@ -1,5 +1,6 @@
 // W11.1: what is ready in the pocket, at the lower right: its picture, the key that uses it, how many are left, and a ring that fills until the next one.
 import { ORDER } from '../../../shared/constants.js';
+import { onTouch } from './cards.js';
 
 const NAME_MS = 2600;                            // how long the name stays beside a new thing
 const COUNT_FROM = 10000;                        // from this waiting time on the seconds are written as well
@@ -32,7 +33,8 @@ export function createPocket(eco) {
       written = -1;
     }
     qty.textContent = next.qty > 1 ? `×${next.qty}` : '';
-    key.textContent = app.input.glyph('economy.use');
+    key.textContent = onTouch(app) ? '' : app.input.glyph('economy.use');       // on a phone the picture itself is the button
+    key.hidden = !key.textContent;
     button.setAttribute('aria-label', `Use ${cards.title(item)}${next.qty > 1 ? `, ${next.qty} left` : ''}`);
     filling = true;                              // one look is enough to find out that nothing has to be waited for
   }

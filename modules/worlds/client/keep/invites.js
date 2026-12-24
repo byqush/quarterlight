@@ -75,7 +75,7 @@ export function setupInvites(app, c) {
 
   // ── a call arrives ──────────────────────────────────────────────────────
   const cards = new Map();                                    // call -> takes the card away
-  const lone = loneCard(app);
+  const lone = loneCard(app), question = d => (app.tryUse('social')?.ask ?? lone)(d);
   c.on('called', d => {
     cards.get(d.call)?.();
     cards.delete(d.call);
@@ -88,8 +88,7 @@ export function setupInvites(app, c) {
       if (yes) ui.closeAll();
       await c.ask('answer', { call: d.call, yes });
     };
-    const ask = app.tryUse('social')?.ask ?? lone;
-    cards.set(d.call, ask({
+    cards.set(d.call, question({
       id: `worlds:${d.call}`, face, title: d.card.name, text: `${d.from.name} asks you to come.`, tone: 'ember', sound: 'worlds:keep-call', yes: 'Come', no: 'Not now',
       seconds: Math.max(2, (d.until - app.net.now()) / 1000), onYes: answer(true), onNo: answer(false), onGone: gone,
     }));
@@ -136,7 +135,7 @@ export function setupInvites(app, c) {
       el.append(h('div.col', null, h('label.sub', { for: 'worlds-code-field' }, 'Somebody gave you a code? Type it here, and the door opens.'), field, wrong, go));
     },
   });
-  return { code: () => panel.open() };
+  return { code: () => panel.open(), question };
 }
 
 /** The same card the people of this place know from friends and parties, for a server that runs without the social module. */

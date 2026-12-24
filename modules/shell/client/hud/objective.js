@@ -14,6 +14,7 @@ export function createObjective(shell, marks) {
   let shown = null, last = '', serial = 0, off = null;
 
   const words = h('span.shell-objective-text'), keys = h('span.shell-objective-keys'), lamps = h('span.shell-lamps'), count = h('span.shell-steps', { hidden: true });
+  const FORMS = ['full', 'short', 'dots'];
   const box = h('div.shell-objective', { role: 'status' }, count, h('span.shell-objective-line', null, words, keys));
   const part = app.ui.hud({ id: 'shell.objective', slot, order, mount(el) { el.append(box); } });
   part.show(false);
@@ -57,12 +58,15 @@ export function createObjective(shell, marks) {
   function draw() {
     const next = best();
     if (next === shown) return;
+    if (!off || !next || next.at !== shown?.at || next.label !== shown.label) {        // the same place under a new sentence keeps its mark: a new one would blink
+      off?.();
+      off = next?.at ? marks.add({ id: GOAL, at: next.at, label: next.label, kind: 'goal' }) : null;
+    }
     shown = next;
-    off?.();
-    off = next?.at ? marks.add({ id: GOAL, at: next.at, label: next.label, kind: 'goal' }) : null;
-    part.show(!!next);
+    part.show(!!next && (next.form !== 'dots' || !!next.step));
     if (!next) return;
-    words.textContent = next.text;
+    for (const form of FORMS) box.classList.toggle(`is-${form}`, form === next.form);
+    words.textContent = next.form === 'short' ? next.short : next.text;
     drawKeys();
     drawSteps(next.step);
     if (next.text === last) return;                                   // the same words again, after a journey for example, are no news
@@ -74,12 +78,15 @@ export function createObjective(shell, marks) {
     box.classList.add('is-new');
   }
 
-  /** step: [n, of], n is the step that is being done now, counted from 1. sound: null when something else is heard at the same moment. */
-  function objective(text, { id = 'main', at = null, label = '', keys: ids = [], step = null, priority = 0, sound = 'shell:next' } = {}) {
+  /**
+   * step: [n, of], n is the step that is being done now, counted from 1. sound: null when something else is heard at the same moment.
+   * form: 'full', 'short' (one low line with the words of `short`) or 'dots' (only the lamps of `step`). The same text in another form is no news.
+   */
+  function objective(text, { id = 'main', at = null, label = '', keys: ids = [], step = null, priority = 0, sound = 'shell:next', form = 'full', short = '' } = {}) {
     lines.delete(id);
     if (!text) { draw(); return () => {}; }
     const [n, of] = Array.isArray(step) ? step : [0, 0];
-    const line = { text: String(text), at, label, keys: Array.isArray(ids) ? ids : [ids], step: n > 0 && of >= n ? [n, of] : null, priority, sound, serial: ++serial };
+    const line = { text: String(text), at, label, keys: Array.isArray(ids) ? ids : [ids], step: n > 0 && of >= n ? [n, of] : null, priority, sound, form: FORMS.includes(form) ? form : 'full', short: String(short || text), serial: ++serial };
     lines.set(id, line);
     draw();
     return () => { if (lines.get(id) === line) { lines.delete(id); draw(); } };

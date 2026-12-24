@@ -88,7 +88,7 @@ Close the window to stop, or press Ctrl+C in it. Everything is saved first.
 
 ### Who runs it
 
-Whoever makes the first account on a server is its admin. So do that yourself, before others come in. `START-LAN.bat` knows this: it keeps the doors closed until there is an account, then says so in the game and opens them.
+The first account made on the computer Quarterlight runs on is the admin. So make yours there. An account made from another device runs nothing. `START-LAN.bat` keeps the doors closed until there is an admin, then says so in the game and opens them.
 
 ### The control room
 

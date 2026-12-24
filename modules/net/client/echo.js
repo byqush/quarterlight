@@ -187,8 +187,8 @@ function createSign(app, onBack) {
     clearTimeout(timer);
     const show = () => {
       shown = true;
-      if (restart) say('fair', 'The house is starting again', 'Your place is kept. You come back by yourself.');
-      else say('fair', 'The line broke', 'Your place is kept. You come back by yourself.');
+      const n = app.net._waiting?.() ?? 0, kept = n ? `Your place is kept, and your last ${n === 1 ? 'block' : `${n.toLocaleString('en-US')} blocks`} with it.` : 'Your place is kept.';
+      say('fair', restart ? 'The house is starting again' : 'The line broke', `${kept} You come back by yourself.`);
       timer = setTimeout(() => say('poor', restart ? 'The house is still closed' : 'Still no line', 'It goes on trying. You will come back to this very spot.'), STILL_AWAY);
     };
     if (shown) show(); else timer = setTimeout(show, SIGN_AFTER);

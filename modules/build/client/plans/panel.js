@@ -32,11 +32,13 @@ export function createPanel(app, core, { pictures, sites, starters, save }) {
   }
 
   // ── what one can do with a blueprint ────────────────────────────────────
+  /** What was chosen hangs at the crosshair now, so nothing may lie over the view or keep the keyboard: not the shelf, not the menu this was opened from. */
+  const aside = () => app.ui.closeAll();
   async function putDown(card) {
     try {
       const clip = await clipOf(card);
-      panel.close();
-      core.setTool('stamp', { clip, title: card.title });
+      aside();
+      core.setTool('stamp', { clip, title: card.title, once: true });
     } catch (err) { oops(err); }
   }
 
@@ -44,9 +46,9 @@ export function createPanel(app, core, { pictures, sites, starters, save }) {
     try {
       const clip = await clipOf(card);
       if (!countCells(clip)) { app.ui.toast('This blueprint holds things but no blocks, so there is nothing to pour. Put it down instead.', { kind: 'warn' }); return; }
-      panel.close();
+      aside();
       core.setTool('stamp', {
-        clip, title: `Raise: ${card.title}`,
+        clip, title: `Raise: ${card.title}`, doing: `Raising: ${card.title}`, once: true,
         async confirm(at, turns, mirror) {
           try { await app.net.request(MSG.RAISE, { id: card.id, at, turns, mirror }); } catch (err) { oops(err); return; }
           app.audio.play('build:call');
@@ -113,7 +115,7 @@ export function createPanel(app, core, { pictures, sites, starters, save }) {
     if (tab === 'shared') return h('div.empty', null, icon('users'), h('p', null, 'Nobody has shared a blueprint yet. Yours could be the first: draw one, then switch on "Everybody may use it".'));
     return h('div.empty', null, icon('drafting-compass'), h('p', null, 'Your drawer is empty. Select something you have built, keep it as a blueprint, and you can put it down again in every world.'),
       core.selection ? h('button.primary', { onclick: () => save(core.selection) }, 'Keep what is selected')
-        : h('button', { onclick: () => { panel.close(); core.setTool('select'); } }, 'Select something'));
+        : h('button', { onclick: () => { aside(); core.setTool('select'); } }, 'Select something'));
   }
 
   function side() {

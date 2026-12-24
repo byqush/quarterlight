@@ -1,5 +1,5 @@
 // Where the current step can be done, what to say about it, and what its button does. It looks at the world and decides; it draws nothing.
-import { AT_HOME, HOMELESS, STEPS, stepOf } from '../../shared/steps.js';
+import { AT_HOME, HOMELESS, OWN_DOOR, STEPS, VISIT, VISIT_BOOK, stepOf } from '../../shared/steps.js';
 import { actionOn } from '../lib.js';
 
 const HUB = 'overglass';
@@ -12,12 +12,13 @@ const TAKEN = new Set(STEPS.map(s => s.prop).filter(Boolean));
 export function createGuide(shell) {
   const { app } = shell;
   const spot = [0, 0, 0];          // where the mark stands; one array for ever, because the mark reads it every frame
-  let target = null, targetOf = null, looked = 0, desk = null;
+  let target = null, targetOf = null, looked = 0, desk = null, ownFound = false, ownLooked = -Infinity;
 
   // ── where am I ──────────────────────────────────────────────────────────
   const world = () => app.store.get('world') ?? null;
   const inCity = () => world()?.slug === HUB;
   const atHome = () => app.store.get('role') === 'owner' && !world()?.system;
+  const building = () => app.store.get('mode') === 'build';
 
   const service = (step, member) => { const { act } = step, api = act ? app.tryUse(act.service) : null; return typeof api?.[member ?? act?.call] === 'function' ? api : null; };
 
@@ -30,8 +31,18 @@ export function createGuide(shell) {
     return !!def?.use && !TAKEN.has(prop.type) && !def.tags?.includes('portal') && !def.tags?.includes('door');
   }
   function fits(step, prop) {
-    if (step.prop) return prop.type === step.prop && (step.id !== 'door' || !!prop.data?.world);
+    if (step.id === 'door') return prop.type === step.prop && !!prop.data?.world && !shell.tour.novisit.includes(prop.data.world);       // a door home is no visit
+    if (step.id === OWN_DOOR.id) return isOwn(prop);
+    if (step.prop) return prop.type === step.prop;
     return (step.id === 'use' || step.id === 'walk') && simple(prop);
+  }
+
+  const isOwn = prop => prop.type === OWN_DOOR.prop && shell.tour.lit.includes(prop.data?.world);
+  /** Does a door of the player's own stand in this city? */
+  function ownDoor(now) {
+    if (!inCity() || !shell.tour.lit.length) return false;
+    if (now - ownLooked >= LOOK_MS) { ownLooked = now; ownFound = app.props.all(OWN_DOOR.prop).some(isOwn); }
+    return ownFound;
   }
 
   function nearest(list, ok) {
@@ -86,17 +97,18 @@ export function createGuide(shell) {
     if (AT_HOME.includes(step.id) && !here) return onKey('KeyM');
     if (target && step.keys.length) return known(step.keys);
     const own = onKey(step.key);
-    return own.length || step.key ? own : known(step.keys);
+    return own.length || step.key !== undefined ? own : known(step.keys);
   }
 
   /** The line for a step as it is right now. at stays the same function, so the mark follows without a new line. */
   function line(step, now, home) {
     look(step, now);
-    if (homeless(step, home)) return { text: HOMELESS, label: '', keys: onKey('KeyM'), at: null };
+    if (homeless(step, home)) return { text: HOMELESS, short: HOMELESS, label: '', keys: onKey('KeyM'), at: null };
+    if (step.making && atHome() && building()) return { text: step.making, short: step.making, label: '', keys: known(step.makingKeys), at: null, making: true };
     const here = AT_HOME.includes(step.id) ? atHome() : !!target;
     return {
       text: here ? step.say.replace('{thing}', target?.title.toLowerCase() ?? '') : step.away,
-      label: step.label ?? target?.title ?? '', keys: keysFor(step, here), at: target ? at : null,
+      short: step.short ?? step.title, label: step.label ?? target?.title ?? '', keys: keysFor(step, here), at: target && !building() ? at : null,        // nothing hangs before a wall somebody is working on
     };
   }
 
@@ -116,11 +128,15 @@ export function createGuide(shell) {
   }
 
   return {
-    line, button,
+    line, button, ownDoor,
+    /** In a world somebody else made. */
+    visiting: () => !!world() && !inCity() && !atHome(),
+    /** What to say to a visitor here. */
+    visit: () => (!app.props.all(VISIT.prop).length && app.props.all(VISIT_BOOK.prop).length ? VISIT_BOOK : VISIT),
     /** Metres to what the mark points at, Infinity when it points nowhere. */
     distance: () => (target ? Math.hypot(target.source.x - app.player.x, target.source.y - app.player.y, target.source.z - app.player.z) : Infinity),
     /** Another world, or nothing left to show. */
-    forget() { target = targetOf = null; desk?.off(); desk = null; },
+    forget() { target = targetOf = null; desk?.off(); desk = null; ownLooked = -Infinity; },
   };
 }
 

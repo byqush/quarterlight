@@ -56,8 +56,8 @@ export function createRally(s) {
   const keyOf = r => `social.rally.${r.row.id}`;
   const show = r => r.room.state.set(keyOf(r), { x: r.x, y: r.y, z: r.z, until: r.until, by: r.by, row: r.sign, came: r.came, last: r.last });
   const call = r => ({ id: r.id, row: { id: r.row.id, ...r.sign }, by: r.by, world: { id: r.room.world.id, name: r.room.world.name }, until: r.until });
-  /** Members who can be told: there, not at odds with the caller, and welcome in that world. */
-  const mayCome = (r, id) => id !== r.userId && k.users.isOnline(id) && Boolean(s.person(id)) && !s.blocked(r.userId, id) && s.mayEnter(id, r.room);
+  /** Members who can be told: there, not at odds with the caller, and welcome in that world, or brought in by a caller who may. */
+  const mayCome = (r, id) => id !== r.userId && k.users.isOnline(id) && Boolean(s.person(id)) && !s.blocked(r.userId, id) && s.refusal(r.userId, id, r.room.world) === null;
 
   function end(r) {
     if (!rallies.delete(r.id)) return;
@@ -98,7 +98,7 @@ export function createRally(s) {
     const { user } = ctx, r = rallies.get(rally) ?? fail('That Rally is over.');
     if (s.rows.of(user.id)?.id !== r.row.id) fail('That Rally calls another Row.');
     if (s.blocked(user.id, r.userId)) fail(`${r.by} cannot be reached.`);
-    if (!s.mayEnter(user.id, r.room)) fail('That world is closed to you. Its owner can invite you.');
+    if (s.refusal(r.userId, user.id, r.room.world)) fail('That world is closed to you. Its owner can invite you.');
     if (!hasSpace(r.room, user)) fail('The place is packed. Try again in a moment.');
     const at = placeAround(r.room, r, 2.4) ?? s.beside(r.room, { ...r, yaw: 0 }), { world, instance } = r.room;
     await k.rooms.send(user.id, world.id, { instance, at });

@@ -5,7 +5,8 @@
 // Who may do what: visitors and strangers nothing. Builders look at everything, save states and call people.
 // Moderators change what 'world.settings' changes. Everything else belongs to the owner (and to admins).
 import { FLAGS } from '../../../shared/constants.js';
-import { MOST } from '../shared/messages.js';
+import { MOST, TELL } from '../shared/messages.js';
+import { createAsks } from './asks.js';
 import { createInvites } from './invites.js';
 
 const STATES = 20;                        // the kernel keeps this many and forgets the oldest
@@ -29,9 +30,18 @@ export function createKeep(k, w) {
   function welcome(world, userId, byId) {
     k.worlds.setRole(world.id, userId, 'editor');
     if (world.rules.build === 'owner') k.worlds.update(world.id, { rules: { build: 'editors' } });
-    k.net.toUser(userId, 'notice', { text: `${k.users.get(byId)?.name || 'The owner'} made you a builder of ${world.name}.`, kind: 'good' });
+    const user = k.users.get(userId), by = k.users.get(byId);
+    const name = by?.name || world.ownerName, told = k.net.toUser(userId, TELL.welcomed, { card: w.card(world, user), by: name, here: k.rooms.ofUser(userId)?.world.id === world.id });
+    if (!told) w.welcomeLater(userId, world.id, name);
   }
   const invites = createInvites(k, w, { builder, welcome });
+  createAsks(k, w, { apart: invites.apart, welcome });
+  Object.assign(w, { bring: invites.bring, call: invites.call });
+
+  // Everybody in a world may see who builds it: the owner's menu offers "Let Bob build here" only to those who cannot yet.
+  const badge = (player, world) => player.extra({ worldsBuilder: k.worlds.role(player.id, world.id) === 'editor' || null });
+  k.bus.on('room:join', ({ room, player }) => badge(player, room.world));
+  k.bus.on('world:role', ({ world, userId }) => { const p = k.rooms.playerOf(userId); if (p?.room.world.id === world.id) badge(p, world); });
 
   // ── what the panel shows ────────────────────────────────────────────────
   const face = id => { const u = k.users.get(id); return u?.name ? { userId: id, name: u.name, color: u.color, initials: u.initials, online: k.users.isOnline(id) } : null; };

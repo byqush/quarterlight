@@ -3,8 +3,8 @@
 export const HELP = [
   {
     id: 'social:chat', title: 'Talking', group: 'People',
-    body: 'Press [[social.chat]], type, press Enter. Everybody in this world can read it, and it appears above your head.\n\n'
-      + 'Tab changes who hears you while you type: here, your party, your Row, or the person who whispered to you last. '
+    body: 'Press [[social.chat]], write, and send it. Everybody in this world can read it, and it appears above your head.\n\n'
+      + 'The sign in front of the line says who hears you. Press it to change that: here, your party, your Row, or the person who whispered to you last. '
       + '/p, /r and /w name do the same from the keyboard. /coin flips a coin that nobody can cheat. /help lists the rest.',
   },
   {
@@ -15,7 +15,7 @@ export const HELP = [
   {
     id: 'social:party', title: 'Parties', group: 'People',
     body: 'Ask somebody along from their menu, or on the page Party of the People panel, [[panel.social.people]]. A party holds up to eight people.\n\n'
-      + 'When the leader goes through a door, everybody else follows six seconds later. A card says where to: [[social.yes]] goes at once, [[social.no]] stays behind this time. On the page Party you can switch following off for good.\n\n'
+      + 'When the leader goes through a door, everybody else follows six seconds later, also into a private world if the leader may build there. A card says where to: [[social.yes]] goes at once, [[social.no]] stays behind this time. On the page Party you can switch following off for good. If somebody cannot come along, the leader hears who and why.\n\n'
       + 'The leader can ask whether everybody is ready, and hand the lead to somebody else. A party ends when only one is left.',
   },
   {

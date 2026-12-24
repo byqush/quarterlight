@@ -1,6 +1,192 @@
 {
  "runs": [
   {
+   "at": "2026-12-24T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "load": 0.87,
+    "browsers": 3,
+    "busy": true,
+    "why": "87% of the processor was at work for others, 3 other browsers were drawing"
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "newcomer",
+   "title": "1. Newcomer",
+   "state": "passed",
+   "clean": true,
+   "ms": 60013,
+   "steps": [
+    {
+     "id": "title",
+     "title": "The title screen stands",
+     "state": "passed",
+     "ms": 4586,
+     "proofs": [
+      "nobody has come in yet, the list of people is empty"
+     ],
+     "marks": {
+      "address to title": 3198
+     },
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/newcomer/001-title.jpg",
+       "label": "Ann: title"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "name",
+     "title": "A name is enough to come in",
+     "state": "passed",
+     "ms": 8927,
+     "proofs": [
+      "Ann is written down as a guest"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/newcomer/002-mirror.jpg",
+       "label": "Ann: mirror"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "arrival",
+     "title": "Chooses a look and arrives in Overglass",
+     "state": "passed",
+     "ms": 4442,
+     "proofs": [
+      "the look Ann chose is saved, and it is not a person any more",
+      "Ann is counted as a visitor of Overglass"
+     ],
+     "marks": {
+      "STEP THROUGH to standing": 1003
+     },
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/newcomer/003-arrival.jpg",
+       "label": "Ann: arrival"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "steps",
+     "title": "Walks to the telescope and looks through",
+     "state": "passed",
+     "ms": 6977,
+     "proofs": [
+      "looking through the telescope is noted as a first step",
+      "walking is noted as well"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/newcomer/004-telescope.jpg",
+       "label": "Ann: telescope"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "world",
+     "title": "Makes a first world at the world maker",
+     "state": "passed",
+     "ms": 14119,
+     "proofs": [
+      "the world \"Late Light\" is saved, it belongs to Ann and nobody else can see it yet"
+     ],
+     "marks": {
+      "MAKE IT to standing in it": 2574
+     },
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/newcomer/005-maker.jpg",
+       "label": "Ann: maker"
+      },
+      {
+       "file": ".tmp/journeys/newcomer/006-first-world.jpg",
+       "label": "Ann: first world"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "block",
+     "title": "Places the first block",
+     "state": "passed",
+     "ms": 3548,
+     "proofs": [
+      "block 369 is saved at 142 31 175",
+      "30 coins for the first block stand in the ledger"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/newcomer/007-first-block.jpg",
+       "label": "Ann: first block"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "marquee",
+     "title": "Drops a coin, and the marquee ignites",
+     "state": "passed",
+     "ms": 11651,
+     "proofs": [
+      "the coin of Ann lights Late Light, and the world is open to everybody",
+      "the ledger holds exactly one coin for the light"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/newcomer/008-ignited.jpg",
+       "label": "Ann: ignited"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "over-the-city",
+     "title": "Sees the name over the city, and nothing is lost",
+     "state": "passed",
+     "ms": 5763,
+     "proofs": [
+      "everything is still there: the world, its light and the first block",
+      "six of the seven first steps are done"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/newcomer/009-over-the-city.jpg",
+       "label": "Ann: over the city"
+      }
+     ],
+     "troubles": []
+    }
+   ]
+  },
+  {
    "at": "2026-12-23T12:00:00.000Z",
    "machine": {
     "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",

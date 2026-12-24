@@ -4,6 +4,7 @@
 //   list()        the friends as the server described them last, each a person with place: { state, world, join, seen }
 //   is(userId)    true for a friend
 //   ask(userId)   sends a friend request. Returns a promise
+//   call(userId, name)   asks a friend or somebody of the party to come here. Returns a promise
 import { createFriendPages } from './friends-pages.js';
 import { notes } from './tones.js';
 
@@ -112,15 +113,16 @@ export function createFriends(c) {
     await net.request('social.join', { id }, { timeout: 45000 });                          // a sleeping world has to be woken first
     ui.closeAll();
   }
-  async function call(id) {
+  async function call(id, name = nameOf(id)) {
     await net.request('social.call', { id });
-    ui.toast(`${nameOf(id)} has your call.`, { icon: 'megaphone' });
+    ui.toast(`${name} has your call.`, { icon: 'megaphone' });
   }
 
+  ui.playerMenu({ id: 'social.unfriend', icon: 'user-minus', order: 20, group: 'more', label: 'End friendship', when: p => friends.has(p.id), run: p => drop(p.id) });
   ui.playerMenu({
-    id: 'social.friend', icon: 'heart-handshake', order: 20,
-    label: p => (friends.has(p.id) ? 'End friendship' : asks.has(p.id) ? 'Accept friend request' : sent.has(p.id) ? 'Take back friend request' : 'Add friend'),
-    run: p => (friends.has(p.id) ? drop(p.id) : asks.has(p.id) ? answer(p.id, true) : sent.has(p.id) ? cancel(p.id) : ask(p.id)),
+    id: 'social.friend', icon: 'heart-handshake', order: 20, when: p => !friends.has(p.id),
+    label: p => (asks.has(p.id) ? 'Accept friend request' : sent.has(p.id) ? 'Take back friend request' : 'Add friend'),
+    run: p => (asks.has(p.id) ? answer(p.id, true) : sent.has(p.id) ? cancel(p.id) : ask(p.id)),
   });
 
   createFriendPages(c, {
@@ -136,5 +138,5 @@ export function createFriends(c) {
     watch(fn) { watchers.add(fn); return () => watchers.delete(fn); },
   });
 
-  return { list: () => [...friends.values()], is: id => friends.has(id), ask };
+  return { list: () => [...friends.values()], is: id => friends.has(id), ask, call };
 }

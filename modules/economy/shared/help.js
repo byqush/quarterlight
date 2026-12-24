@@ -1,6 +1,6 @@
 // Pages for the handbook. An empty line starts a new paragraph, "- " a line of a list, [[action.id]] becomes the key of that action.
 // The numbers come from the rules, so the handbook cannot be wrong about them.
-import { BOARD_FEE, DAY_CAP, EARN_FIRST, OFFERS, PAY } from './rules.js';
+import { BOARD_FEE, DAY_CAP, EARN_FIRST, EARN_HOW, OFFERS, PAY } from './rules.js';
 
 const GROUP = 'Things and coins', fmt = n => n.toLocaleString('en-US');
 
@@ -24,7 +24,7 @@ export const HELP = [
   },
   {
     id: 'economy:deals', title: 'Selling and trading', group: GROUP,
-    body: `You can deal with others once you have earned ${EARN_FIRST} coins. To hand something over, your name also needs a password, so that nobody can walk off with your things.\n\n`
+    body: `You can buy from others once you have earned ${EARN_FIRST} coins here; the ${PAY.welcome} you started with do not count. ${EARN_HOW} To hand something over, your name also needs a password, so that nobody can walk off with your things. Whoever cannot give yet can still be given something.\n\n`
       + `- Face to face: walk up to somebody, press [[interact.use]] and choose Trade. Both see the same table, and nothing moves until both have agreed to it\n- Swap board: hang up to ${OFFERS.board} offers for everybody. The board keeps ${BOARD_FEE} percent when something sells\n- Your own shop: put a Shop counter in your world and stock it from your bag. It sells while you are away and keeps nothing for itself\n\n`
       + 'What you offer stays in your bag until somebody pays. If you give it away before that, the offer disappears.',
   },

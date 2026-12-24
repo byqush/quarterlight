@@ -19,10 +19,15 @@
 .avatars-dyes-bar > p { margin: 0; flex: 1 1 auto; }
 .avatars-dyes-bar > button { flex: none; margin: 0; }
 .avatars-dyes-price { margin-left: 0.5em; color: inherit; }
-@media (max-width: 34rem) {
+@media (max-width: 34rem), (max-height: 480px) {
   .avatars-dyes .avatars-swatches { grid-template-columns: repeat(8, minmax(0, 1fr)) minmax(0, 1.3fr); }
   .avatars-dyes .avatars-swatch-free { grid-column: 9; grid-row: 1 / span 4; }
   .avatars-dyes .avatars-dyes-finishes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .avatars-dyes-bar { flex-wrap: wrap; }
   .avatars-dyes-bar > p { flex-basis: 100%; }
+}
+/* a phone lying down: one line for the sentence and both buttons, so that more colours are in sight */
+@media (max-height: 480px) and (min-width: 561px) {
+  .avatars-dyes-bar { flex-wrap: nowrap; gap: var(--s2); bottom: calc(-1 * var(--s4)); margin: 0 calc(-1 * var(--s4)) calc(-1 * var(--s4)); padding: 0.35rem var(--s4); }
+  .avatars-dyes-bar > p { flex-basis: 0; min-width: 0; font-size: var(--t-xs); line-height: 1.2; }
 }

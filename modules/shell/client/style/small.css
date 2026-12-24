@@ -56,6 +56,18 @@ button.shell-dock-key[aria-pressed=true] > .icon { color: inherit; }
   #ui[data-device=touch]:not(:has(.has-centre)) .toast-lane { right: calc(max(var(--s5), var(--safe-r)) + var(--dock) + var(--inset-right)); width: 19rem; }
 }
 
+/* ── the stick before anybody has found it: as large as the real one, where a thumb rests ───────────────────── */
+.shell-stick {
+  position: absolute; left: calc(20px + var(--safe-l)); bottom: calc(14px + var(--safe-b)); display: grid; place-items: center; width: 112px; height: 112px; border: 2px dashed var(--bulb); border-radius: 50%;
+  opacity: 0.6; pointer-events: none; font: 700 15px/1 var(--font-tight); letter-spacing: 0.06em; text-transform: uppercase; color: var(--paper); text-shadow: 0 0 4px var(--bezel), 0 0 2px var(--bezel);
+}
+.shell-stick[hidden] { display: none; }
+.shell-stick > i { position: absolute; inset: 28px; border-radius: 50%; background: var(--bezel); opacity: 0.45; }
+.shell-stick > span { position: relative; }
+#ui:not(.calm) .shell-stick > i { animation: shell-stick 2.6s ease-in-out infinite; }
+@keyframes shell-stick { 0%, 55%, 100% { transform: none; } 25% { transform: translateY(-1.1rem); } }
+:is(.cinema, .has-keyboard, .hidden-hud) > .shell-stick { display: none; }
+
 /* ── the offer of the whole screen ────────────────────────────────────────────────────────────────────────── */
 .shell-wide { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem 0.8rem; padding: 0.55rem 0.8rem 0.5rem 0.9rem; background: var(--ink); border-left: 3px solid var(--sky); border-radius: var(--corner); box-shadow: var(--lift); text-shadow: none; animation: panel-in 220ms var(--ease); }
 .shell-wide > .icon { color: var(--sky); }

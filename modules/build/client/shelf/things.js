@@ -2,8 +2,9 @@
 // A selected thing never moves on this screen before the server has agreed: a ghost shows where it will go, and one update follows
 // when the hand lets go or rests. So a friend who moves or removes the same thing can never leave two truths behind.
 import { BODY } from '../../../../shared/constants.js';
-import { TONE } from '../../shared/ids.js';
+import { FAR, TONE } from '../../shared/ids.js';
 import { AXIS_TONE } from '../handles.js';
+import { createRow } from './row.js';
 import { GRID, STEP, degrees, nextScale, snapTo, spotFor, towards, traps, wrap } from './spot.js';
 
 const REST = 380;                      // ms without another turn or size until it is sent
@@ -66,7 +67,7 @@ export function createThings(app, core, { looks, tag, form, plate }) {
     if (over && !(onTop() && aim.normal[1] === 1)) { ghost(null); light(over.id, TONE.paper); tag.hold(titleOf(over.type), false); return; }
     light(null);
     if (!hand) { ghost(null); tag.hold('', false); return; }
-    if (aim.kind === 'none') { ghost(null); tag.hold('', false); spot.ok = false; spot.why = 'Too far away'; return; }
+    if (aim.kind === 'none') { ghost(null); tag.hold('', false); spot.ok = false; spot.why = FAR.place; return; }
     const { data, scale } = lookOf(hand.id);
     spotFor(aim, hand.def, { spin, scale, snap, floor, inside }, spot);
     ghost(hand.id, spot, scale, data, spot.ok);
@@ -83,8 +84,11 @@ export function createThings(app, core, { looks, tag, form, plate }) {
     if (now - last.at < TWICE && last.x === spot.x && last.z === spot.z) return;
     last = { at: now, x: spot.x, z: spot.z };
     const p = { type: hand.id, x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw, scale, data: structuredClone(data) };
+    if (row.begin(hand.def, p)) return;                                       // a fence, a hedge, a lamp: the button is held for as many as one wants
     if (!(await things.place(p, { label: `Placing: ${hand.def.title}` }))) audio.play('build:no');
   }
+
+  const row = createRow(app, core, { floor, inside, trapped, tag, ghost: (p, data) => ghost(p ? p.type : null, p, p?.scale, data, true), failed: () => audio.play('build:no') });
 
   async function takeAway(prop) {
     const { id, type } = prop;
@@ -226,7 +230,7 @@ export function createThings(app, core, { looks, tag, form, plate }) {
     if (patch.data) form.refresh(prop);
     if (!live) { follow(); plate.show(prop, stateOf(prop)); form.place(stateOf(prop)); }
   });
-  bus.on('build:slots', () => { if (sel !== null && core.tool() === tool) letGo(); });
+  bus.on('build:slots', () => { row.cancel(); if (sel !== null && core.tool() === tool) letGo(); });
 
   const snapWord = () => (snap ? 'Half metres: on' : 'Half metres: off');
   const act = (name, over) => {
@@ -262,14 +266,16 @@ export function createThings(app, core, { looks, tag, form, plate }) {
   const tool = {
     id: 'things', title: 'Things', icon: 'armchair', order: 40, takes: 'prop',
     enter() { hover = null; spot.ok = false; },
-    exit() { letGo(); ghost(null); light(null); hover = null; tag.hide(); },
+    exit() { row.cancel(); letGo(); ghost(null); light(null); hover = null; tag.hide(); },
     arrows: () => sel !== null,
     frame() {
+      if (row.on) { row.frame(); return; }
       if (sel === null) { carry(); return; }
       if (!selected()) drop();
     },
     pointer(e) {
       const over = aim.kind === 'prop' ? aim.prop : null;
+      if (row.on) { if (e.button === 'main' && !e.down && !e.cancelled) row.finish(); else if (e.down || e.button === 'main') row.cancel(); return; }
       if (e.button === 'main') {
         if (!e.down) { const again = pressed; pressed = null; if (!e.cancelled && again !== null && again === sel && over?.id === sel) form.open(); return; }
         if (over && !(sel === null && onTop() && aim.normal[1] === 1)) { if (over.id === sel) pressed = sel; else select(over.id); return; }
@@ -296,6 +302,7 @@ export function createThings(app, core, { looks, tag, form, plate }) {
     },
     hud() {
       if (form.isOpen) return [];                                              // the keys belong to the form now
+      if (row.on) return [{ keys: [], text: 'Let go to put down', press: 'build.main' }, { keys: ['build.alt'], text: 'Cancel' }];
       const grid = { keys: ['build.extra'], text: snapWord() }, size = app.input.device === 'touch' ? [] : [{ keys: ['Shift', 'Wheel'], text: 'Size' }];
       if (dragging) return [{ keys: [], text: 'Let go to leave it there', press: 'build.main' }, grid];
       if (sel !== null) {
@@ -304,7 +311,7 @@ export function createThings(app, core, { looks, tag, form, plate }) {
       }
       if (aim.kind === 'prop') return [{ keys: ['build.main'], text: 'Select' }, { keys: ['build.alt'], text: 'Take away' }, { keys: ['build.pick'], text: 'Pick up' }, ...(app.input.device === 'touch' ? [] : [{ keys: ['Shift'], text: 'Put on top' }])];
       if (!inHand()) return [{ keys: ['panel.build.shelf'], text: 'Choose a thing' }];
-      return [{ keys: ['build.main'], text: 'Put down' }, { keys: ['build.turn'], text: 'Turn' }, ...size, grid];
+      return [{ keys: ['build.main'], text: row.step(inHand().def, 1) ? 'Put down, hold for a row' : 'Put down' }, { keys: ['build.turn'], text: 'Turn' }, ...size, grid];
     },
   };
 

@@ -93,7 +93,7 @@ export function createFriendPages(c, f) {
   // ── the page "Friends" ──────────────────────────────────────────────────
   /** Roughly, so that the row does not change with every step. */
   function nearby(id) {
-    const p = app.players.get(id), d = p ? away(p) : 0;
+    const there = app.players.get(id), p = there && !kit.hidden(there) ? there : null, d = p ? away(p) : 0;
     return !p ? 'In this world' : d < BESIDE ? CLOSE : d < 15 ? 'A few steps away' : `About ${Math.round(d / 10) * 10} m away`;
   }
 
@@ -155,7 +155,7 @@ export function createFriendPages(c, f) {
       ]);
       const total = f.friends().length + f.asks().length + f.sent().length;
       hint.hidden = !word || Boolean(who) || friends.length > 0 || f.asks().some(others) || f.sent().some(others) || Boolean(problem.textContent);
-      if (!hint.hidden) hint.textContent = 'Nobody on your list has that name. Press Enter to look among everybody, with the whole name.';
+      if (!hint.hidden) hint.textContent = 'Nobody on your list has that name. Write the whole name and choose Find to look among everybody.';
       const lonely = f.loaded() && !total && !who && !word;
       if (lonely && !nobody.firstChild) {
         nobody.append(kit.empty('heart-handshake', `No friends on your list yet. Walk up to somebody, ${app.input.device === 'touch' ? 'tap Use' : `press ${app.input.glyph('interact.use')}`} and choose Add friend, or type a name above.`,
@@ -170,8 +170,6 @@ export function createFriendPages(c, f) {
   }
 
   // ── the page "Here" ─────────────────────────────────────────────────────
-  const others = () => app.players.all().filter(p => !p.me);
-
   function mountHere(el) {
     const order = new Map(), title = h('h3.social-here-title'), count = h('p.social-here-count'), list = h('div'), nobody = h('div');
     el.classList.add('social-here-page');
@@ -205,7 +203,7 @@ export function createFriendPages(c, f) {
     }
 
     function draw() {
-      const people = others(), world = app.store.get('world'), n = people.length;
+      const people = kit.around(), world = app.store.get('world'), n = people.length;
       // The order is made once and new people join at their place in it: a list that sorts itself under the pointer cannot be used.
       for (const p of people) if (!order.has(p.id)) order.set(p.id, away(p));
       people.sort((a, b) => order.get(a.id) - order.get(b.id));

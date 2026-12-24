@@ -64,11 +64,16 @@ export function createLettersPage(c, box) {
       l.gifts.length ? h('span.social-envelope-has', null, icon('gift', 15), l.gifts.length) : null));
   }
 
+  /** For somebody who has nobody to write to yet. */
+  const friendsFirst = () => kit.empty('users', 'Letters go to your friends, to your Row and to people who wrote to you. Walk up to somebody and make friends first.',
+    kit.button('Friends', () => c.people.open('friends'), { icon: 'heart-handshake', small: false }));
+
   function drawBox(el, go) {
     const draw = () => {
       const { letters } = box, unread = letters.filter(l => !l.opened).length, started = box.draft.text.trim() || box.draft.gifts.length;
       const write = kit.button(started ? 'Go on writing' : 'Write a letter', () => go({ write: true }), { icon: 'feather', kind: 'primary', small: false });
       if (!box.loaded) { el.replaceChildren(kit.empty('mail', 'The post is being sorted.')); return; }
+      if (!letters.length && !box.people().length) { el.replaceChildren(friendsFirst()); return; }
       if (!letters.length) {
         el.replaceChildren(kit.empty('mail-open', 'No letters yet. Write one, and you may well get an answer. Letters reach your friends and your Row even when they are away.', write));
         return;
@@ -79,7 +84,8 @@ export function createLettersPage(c, box) {
         h('div.social-desk', null, letters.map(l => envelope(l, go))));
     };
     draw();
-    return box.on(draw);
+    const offs = [box.on(draw), app.net.on('social.friends', draw), app.net.on('social.row', draw)];       // whom one can write to decides what an empty box says
+    return () => { for (const off of offs) off(); };
   }
 
   // ── reading ─────────────────────────────────────────────────────────────
@@ -122,11 +128,7 @@ export function createLettersPage(c, box) {
   // ── writing ─────────────────────────────────────────────────────────────
   function choosePerson(place, chosen) {
     const all = box.people();
-    if (!all.length) {
-      place.replaceChildren(kit.empty('users', 'Letters go to your friends, to your Row and to people who wrote to you. Walk up to somebody and make friends first.',
-        kit.button('Friends', () => c.people.open('friends'), { icon: 'heart-handshake', small: false })));
-      return;
-    }
+    if (!all.length) { place.replaceChildren(friendsFirst()); return; }
     const list = h('div.list.social-letter-people'), search = h('input', { type: 'search', placeholder: 'Find a name', 'aria-label': 'Find a name', oninput: () => fill() });
     function fill() {
       const word = search.value.trim().toLowerCase(), hits = all.filter(p => p.person.name.toLowerCase().includes(word));

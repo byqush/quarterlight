@@ -223,7 +223,7 @@ export function peoplePage(d, el, startId) {
   function roleChoice(person) {
     const word = Object.fromEntries(ROLES), box = h('div');
     const draw = () => box.replaceChildren(radios(h, 'Role', ROLES, person.role, async role => {
-      const what = { user: 'They no longer see the Front desk.', mod: 'They see every report, and can warn, mute, send out and ban players.', admin: 'They can do everything here, also take this role away from you.' }[role];
+      const what = { user: 'They no longer see the Front desk.', mod: 'They see every report except those about themselves, and can warn, mute, send out and ban players.', admin: 'They can do everything here, also take this role away from you.' }[role];
       if (role === person.role) return;
       if (await ui.confirm(`Make ${person.name} ${role === 'user' ? 'a player again' : role === 'mod' ? 'a moderator' : 'an admin'}?\n${what}`, { yes: word[role], no: 'Back', danger: role === 'admin' })
         && await parts.attempt(null, () => d.ask('accounts.role', { id: person.id, role }))) d.done(`${person.name}: ${word[role]}.`);
@@ -270,7 +270,7 @@ export function logPage(d, el) {
   const { a } = d, { parts, app } = a, { h, icon } = app.ui;
   const body = h('tbody'), older = h('button', { hidden: true, onclick: () => more() }, 'Older'), empty = h('div.empty', { hidden: true }, icon('scroll-text'), h('p', null, 'Nothing has happened yet.'));
   let last, first = 0;
-  el.append(h('div.accounts-desk-wide', { tabindex: '0', 'aria-label': 'Log' }, h('p.sub.accounts-desk-lead', null, 'Everything staff have done, for ever. Nobody can change or delete a line.'),
+  el.append(h('div.accounts-desk-wide', { tabindex: '0', 'aria-label': 'Log' }, h('p.sub.accounts-desk-lead', null, 'Everything staff have done, for ever. Nobody can change or delete a line. Only what would tell you of a report about yourself is left out.'),
     h('table.table.accounts-desk-table.is-log', null, h('thead', null, h('tr', null, ['When', 'Who did what', 'Detail'].map(t => h('th', null, t)))), body), empty, h('div.accounts-desk-actions', null, older)));
 
   const row = e => h('tr', null, h('td.num', { title: parts.ago(e.at) }, stamp(e.at)),

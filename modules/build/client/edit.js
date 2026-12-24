@@ -13,12 +13,6 @@ export function createEdit(app, core) {
   const copy = p => ({ id: p.id, type: p.type, x: p.x, y: p.y, z: p.z, yaw: p.yaw, scale: p.scale, data: structuredClone(p.data ?? {}) });
   const entry = label => ({ id: nextId++, label, at: Date.now(), cells: [], things: [], ops: [], done: Promise.resolve() });
 
-  function refuse() {
-    if (app.player.can('build')) return false;
-    app.ui.toast(core.why(), { kind: 'warn' });
-    return true;
-  }
-
   /** Cells that really change. The last word on a cell counts when a list names it twice. */
   function changes(cells, into) {
     const { world } = app.voxels, [sx, sy, sz] = world.size, seen = new Map(), out = [], start = into.cells.length;
@@ -60,7 +54,7 @@ export function createEdit(app, core) {
    * mirror (false: leave the symmetry out). More than LIMIT.slice cells appear in slices in the order given; entry.done tells when.
    */
   function edit(cells, { label = 'Building', into = null, quiet = false, mirror = true } = {}) {
-    if (!cells.length || !app.voxels.world || refuse()) return null;
+    if (!cells.length || !app.voxels.world || core.refuse()) return null;
     const list = mirror && core.symmetry ? core.symmetry(cells) : cells;
     if (list.length / 4 > LIMIT.volume * 1.01) { app.ui.toast(`That is ${Math.round(list.length / 4).toLocaleString('en-US')} blocks at once. ${LIMIT.volume.toLocaleString('en-US')} is the most.`, { kind: 'warn' }); return null; }
     const mine = into ?? entry(label), opts = { quiet };
@@ -76,7 +70,7 @@ export function createEdit(app, core) {
   // ── things ──────────────────────────────────────────────────────────────
   /** Runs a request and turns a refusal into words. Returns what fn returned, or null. */
   async function ask(fn) {
-    if (refuse()) return null;
+    if (core.refuse()) return null;
     try { return await fn(); } catch (err) { app.ui.toast(err.message, { kind: 'warn' }); return null; }
   }
   function keep(step, label, into) {
@@ -112,6 +106,18 @@ export function createEdit(app, core) {
     },
   };
 
-  app.bus.on('world:leave', () => { for (const job of queue) job.resolve(); queue = []; clearTimeout(timer); timer = 0; });
+  const drop = () => { for (const job of queue) job.resolve(); queue = []; };
+  let parked = null;                   // the world whose slices wait for it to be loaded again after the line broke
+  app.bus.on('world:leave', () => {
+    clearTimeout(timer);
+    timer = 0;
+    parked = core.line?.broken && queue.length ? app.store.get('world')?.id ?? null : null;
+    if (!parked) drop();
+  });
+  app.bus.on('world:enter', ({ world }) => {
+    if (!parked) return;
+    if (parked === world.id && app.player.can('build')) { for (const job of queue) job.world = app.voxels.world; timer = setTimeout(pump, PACE); } else drop();
+    parked = null;
+  });
   return { edit, entry, things, get busy() { return queue.length > 0; } };
 }
