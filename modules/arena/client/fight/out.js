@@ -1,6 +1,7 @@
 // The card after the light went out: what it was, one word of advice for exactly that, and the next step. Continuing is always free.
 import { ARMS } from '../../shared/arms.js';
 import { FOES } from '../../shared/foes.js';
+import { createPlace } from './place.js';
 
 const WAIT_MS = 900;                                          // first the burst and the way up, then the card
 const LINE_MS = 6000;                                         // how long the short form stays, in a fight that goes on
@@ -38,8 +39,7 @@ export function createOut(arena) {
   }
 
   const line = h('div.arena-out-line', { role: 'status' });
-  strip = app.ui.hud({ id: 'arena.out', slot: 'bottom', order: 10, mount(el) { el.append(line); } });
-  strip.show(false);
+  strip = createPlace(app, 'arena.out', line, { low: 10, high: 11.5 });
   function brief(d) {
     const w = words(d);
     line.replaceChildren(icon('lightbulb-off', 22), h('span', null, h('b', null, `${w.title}. `), w.word));

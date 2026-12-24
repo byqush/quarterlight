@@ -32,7 +32,7 @@ Every part has `create(arena) -> { api?, start? }`, called by `index.js` of its 
 
 **A call through the yard:** `arena.fight.call(room, player, text)` tells everybody who is free that something has begun which they can join. The Pit, the Ring, the Lot and the Press use it.
 
-**While somebody fights** the objective line of `shell` is taken (`arena.fight`, priority 38, in the Ring `arena.ring`, 40), so the guide waits. It is given back when the fight is over.
+**While somebody fights** the objective line of `shell` is taken (`arena.fight`, priority 38, in the Ring `arena.ring`, 40), so the guide waits. It is given back when the fight is over. Meanwhile `#ui` has the class `arena-fights`, and `arena-asks` while a question of the Ring or the Lot can be answered: whoever wants to show something of their own waits for both.
 
 **Coins at stake** can go to somebody else, so they take what every gift takes: the Ring and the Lot ask `economy.mayGive` (a password and 100 coins earned here; coins from friends, likes, visitors and a given quarter do not count). The page asks before anybody chooses (`arena.ring`, `do: 'terms'`), so a stake one may not set is not offered. Fighting for nothing is open to everybody. No match begins while the line of somebody on the list is broken.
 

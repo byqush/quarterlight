@@ -175,7 +175,7 @@ export function create(eco) {
       left = now;
       app.audio.play('economy:made');
       if (r.group === 'artifacts') {
-        app.ui.banner(title(made.item), { sub: made.meta?.of === 1 ? 'The only one there will ever be. You made it.' : `No. ${made.meta?.no} of ${made.meta?.of}, made by you`, tone: 'bulb' });
+        app.ui.banner(title(made.item), { sub: made.meta?.of === 1 ? 'The only one there will ever be. You made it.' : `No. ${made.meta?.no} of ${made.meta?.of}, made by you`, tone: 'bulb', ms: 5000 });
         const { x, y, z } = app.player;
         app.fx.burst('confetti', [x, y + 2, z]);
       }

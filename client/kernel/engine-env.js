@@ -203,6 +203,13 @@ export function liftNight(up, down, fog, sun) {
   for (let i = 0; i < 3; i++) { up[i] += u * STARLIGHT[i]; down[i] += d * STARLIGHT[i]; fog[i] += f * STARLIGHT[i]; }
 }
 
+// ── lamps behind windows ──────────────────────────────────────────────────
+// People put the light on when it gets dim outside, whatever the clock says: a storm at noon will do. Below the first brightness of open ground every room is lit,
+// above the second none is. From dusk to dawn all of them are, however much sun or sky somebody has given a night.
+const DIM = 0.46, BRIGHT = 1.04;
+/** 0: every room is lit, 1: none is. open: brightness of open ground, night: 0..1 */
+export const lampsOut = (open, night) => Math.min(clamp((open - DIM) / (BRIGHT - DIM), 0, 1), 1 - smooth(0.3, 0.66, night));
+
 const same = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]));
 
 /**
@@ -252,7 +259,7 @@ export function createEnv({ now, still }) {
     world(next, instant) { base = { ...DEFAULT_ENV, ...next }; refresh(instant ? 0 : 2); if (instant) wet = -1; },
     /**
      * Moves time on and fills out, the plain description of the light. Returns false when nothing has changed since the last call.
-     * out: { [colour]: [r,g,b], [scalar]: number, sunDir, sunDisc, moonDir, light, hour, wet }
+     * out: { [colour]: [r,g,b], [scalar]: number, sunDir, sunDisc, moonDir, light, pale, day, elevation, hour, wet }
      */
     update(dt, out) {
       if (!moving && fade.left <= 0 && !(env.cycle > 0 && !still) && wet === wetTo) return false;
@@ -285,8 +292,10 @@ export function createEnv({ now, still }) {
     d[0] = src[0] * r; d[1] = y; d[2] = src[2] * r;
     out.light = heldSun(day ? out.sunPower : out.moonPower, out.sun, d);
     holdSky(out.up); holdGround(out.down); holdFog(out.fog);
-    out.pale = smooth(0.8, 1.6, lum(out.up, 0) + lum(out.sun, 0) * out.light * d[1]);
-    liftNight(out.up, out.down, out.fog, lum(out.sun, 0) * out.light * d[1]);
+    const sun = lum(out.sun, 0) * out.light * d[1], open = lum(out.up, 0) + sun;
+    out.pale = smooth(0.8, 1.6, open);
+    out.day = lampsOut(open, out.night);
+    liftNight(out.up, out.down, out.fog, sun);
     out.elevation = el;
     out.hour = hour;
     out.wet = wet;

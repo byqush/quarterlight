@@ -41,6 +41,7 @@ While somebody builds (`store` mode `build`) Ctrl belongs to the shortcuts: it n
 | `players.get(id).extra.rope` | where somebody's coin holds, `[x, y, z]` |
 
 The rule `glide: false` of a world takes away the wing and the coin line. While `logic.game` runs, the coin line rests.
+While the clock of a flight runs, `#ui` has the class `motion-runs`, and `motion-glides` while the awning is open: whoever wants to show something of their own waits for the first.
 The first medal of each kind on each flight pays coins through `economy.reward`, once. Records are the scores `motion:<flight>` of the kernel, ghosts lie in the module's store.
 
 ## How it is made

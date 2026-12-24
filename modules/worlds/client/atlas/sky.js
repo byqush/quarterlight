@@ -511,6 +511,7 @@ export function createSky(app, host, { open, about }) {
   const at = e => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   function spread() { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; }
 
+  canvas.addEventListener('touchstart', e => e.preventDefault(), { passive: false });      // without motion the page of a world opens as the finger goes up, and the click after that would press a button on it
   canvas.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
     touch();

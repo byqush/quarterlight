@@ -3,7 +3,7 @@
 /* ── the panel: a rail of keys, and a page beside it ─────────────────────────────────────────────────────── */
 #panel-worlds-keep { width: min(100vw, 36rem); }
 #panel-worlds-keep .panel-head h2 { font-size: 1.25rem; }
-.panel-body.worlds-keep { display: grid; grid-template-columns: 6.4rem minmax(0, 1fr); padding: 0; overflow: hidden; }
+.panel-body.worlds-keep { display: grid; grid-template-columns: 6.9rem minmax(0, 1fr); padding: 0; overflow: hidden; }      /* wide enough for "Saved states" in one line */
 .worlds-keep-rail { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: auto; padding: var(--s3) var(--s2); background: var(--well); border-right: 1px solid var(--line); }
 .worlds-keep-rail > button {
   --face: transparent; --face-hi: var(--plate-hi); position: relative; flex: none; flex-direction: column; gap: 0.3rem; min-height: 4.1rem; margin: 0; padding: 0.55rem 0.2rem 0.5rem;
@@ -106,6 +106,7 @@ input.worlds-keep-type::placeholder { color: var(--phosphor-dim); opacity: 0.55;
 
 /* ── narrow: the rail lies down, two rows of four ── */
 @media (max-width: 760px) {
+  #panel-worlds-keep .panel-head h2 { font-size: 1.1rem; white-space: normal; text-wrap: balance; }           /* the name of the world, which may be long */
   .panel-body.worlds-keep { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .worlds-keep-rail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: var(--s1); border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
   .worlds-keep-rail > button { min-height: 3.3rem; padding: 0.35rem 0.1rem; font-size: var(--t-xs); }

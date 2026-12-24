@@ -48,12 +48,12 @@ export function create(arena) {
     skip.hidden = !(mine && pause && up && secs > 1);
     if (!skip.hidden) {
       const sign = app.input.glyph('arena.skip');
-      write(cap, sign); cap.hidden = !sign;
+      write(cap, sign); cap.hidden = !sign || app.input.device === 'touch';          // a finger taps the words themselves
       skip.disabled = ready;
       write(skipWord, ready ? `Waiting, ${state.ready.length} of ${state.people} ready` : phase === 'plate' ? 'Stay, next wave now' : 'Next wave now');
     }
     more.hidden = !(mine && phase === 'plate');
-    if (!more.hidden) write(more, out ? 'Stay on it. You are about to go up.' : take ? `The plate in the middle is lit. Stand on it and leave with all ${count(take, 'coin')}. If your light goes out, you keep half.` : 'The plate in the middle is lit. Stand on it if you want to leave.');
+    if (!more.hidden) write(more, out ? 'Stay on it. You are about to go up.' : take ? `Stand on the lit plate to leave with all ${count(take, 'coin')}. If your light goes out, you keep half.` : 'Stand on the lit plate if you want to leave.');
   }
   app.input.action('arena.skip', { label: 'The Pit: next wave now', group: 'Fighting', keys: ['KeyR'], pad: 'Y', priority: 15, when: () => on && !skip.hidden && !skip.disabled, touch: { label: 'Next', order: 5 } }, { down: () => send({ do: 'skip' }) });
 
@@ -128,7 +128,7 @@ export function create(arena) {
   /** What the coins of this visit became, in a sentence. */
   function money(d) {
     if (d.paid === null) return d.take ? `You broke machines worth ${count(d.take, 'coin')}.` : '';
-    if (d.capped) return `${count(d.paid, 'coin')} for you. The Pit pays you no more today. After midnight it does again.`;
+    if (d.capped) return `${count(d.paid, 'coin')} for you. The Pit pays again after midnight.`;
     if (!d.take) return '';
     return d.how === 'walked' || d.how === 'won' || d.how === 'over' ? `${count(d.paid, 'coin')} for you, all of your take.` : `${count(d.paid, 'coin')} for you, half of your take of ${d.take}.`;
   }

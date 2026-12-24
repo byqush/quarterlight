@@ -76,8 +76,7 @@ class Place {
     if (!old) list.push(e);
     if (changed || !old) this.go = 0;
     if (changed) for (const o of list) o.ready = false;
-    if (list.length === 1) this.call(player, stake);
-    else for (const o of list) if (o !== e && !old) this.say(o.id, this.place === 'lot' ? `${player.name} has joined. ${list.length} are on the list.` : this.agreed ? `${player.name} agrees to fight you.` : `${player.name} wants to fight you ${stake ? `for ${stake} coins` : 'without coins'}.`, 'good');
+    if (list.length === 1) this.call(player, stake);          // from the second one on, the question on everybody's screen says who came and for how much (client/rings.js)
     this.tick(this.room.now);
   }
   /** A lost stake is a gift. So it takes what every gift takes, or ten new names would each lose their welcome coins to the same person. */

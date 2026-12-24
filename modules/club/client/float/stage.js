@@ -16,6 +16,7 @@ import { createBodies } from './bodies.js';
 
 const STAND_EVERY = 0.15;                                // seconds between two looks at who stands where
 const DANCED = { groove: true, thin: true, heart: true };
+const HALL = 28;                                         // metres from the middle: farther out one still stands in the tunnel
 
 export function createStage(club, world, letters) {
   const { app } = club, { engine, store } = app, { THREE, scene } = engine;
@@ -97,9 +98,9 @@ export function createStage(club, world, letters) {
     floor.update(dt, flashes);
   }
 
-  /** One sentence at the moment it is useful, once in a lifetime. */
+  /** One sentence at the moment it is useful, once in a lifetime. Out in the tunnel there is no floor yet, and nobody drifts. */
   function hint() {
-    if (e.part === saidPart) return;
+    if (e.part === saidPart || Math.hypot(app.player.x - GLOBE.x, app.player.z - GLOBE.z) > HALL) return;
     saidPart = e.part;
     const shell = app.tryUse('shell');
     if (e.part === 'groove') shell?.hint?.('club.dance', 'Step on the lit floor and press [[jump]] on the beat. Every good jump lights bulbs in the ring.');

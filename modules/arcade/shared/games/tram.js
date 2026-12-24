@@ -53,7 +53,7 @@ const gripAt = (s, x) => (s.wet && x >= s.wet[0] && x <= s.wet[1] ? TRAM.wet : 1
 export default {
   id: 'tram', title: 'LAST TRAM', color: '#ffd27a', color2: '#ff7a3d',
   line: 'Hold to drive, let go to brake. Stop with the door at the lamp.',
-  controls: { a: 'Drive' },                                          // what the keys are called here; what is missing is not used
+  controls: { a: 'Drive', hold: true },                              // what the keys are called here; what is missing is not used
   players: 1, longest: 900, ida: 6500,
 
   start(seed, opts) {

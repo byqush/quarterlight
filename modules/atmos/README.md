@@ -24,7 +24,7 @@ Design, owners and data flow: `docs/squads/L02.md`.
 **Kernel**: `app.engine.flash(color, power, ms)` lights the whole sky for a moment, at most three times a second. Inside this module take `a.flash` and ask `a.steady()` (`client/core.js`): with Flashing light off in the settings (`shell.flashes`) lightning and rockets only glow, slowly and faintly, and no bolt is drawn.
 
 **Light, for whoever paints a sky** (`client/kernel/engine-env.js`): a bright day is held back so that snow keeps its shape (`holdSky`, `holdGround`, `holdFog`, and `uPale` for pale ground in `qlLight`), a dark night is lifted so that
-ground, walls and people can be seen without a lamp (`liftNight`). Between the two, at dusk, nothing is changed. Presets need no tricks of their own.
+ground, walls and people can be seen without a lamp (`liftNight`). Between the two, at dusk, nothing is changed. Windows light up one after the other as open ground gets darker (`lampsOut`), so a storm at noon lights them too. Presets need no tricks of their own.
 
 **Messages**, server to browser: `atmos.show` (a spectacle over every world) and `atmos.rockets` (a battery was lit in this room). Fields in `shared/messages.js`.
 

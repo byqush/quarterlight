@@ -49,6 +49,47 @@
 @keyframes folk-stamp { from { opacity: 0; transform: rotate(9deg) scale(2.4); } }
 .calm .folk-card, .calm .folk-card i { animation: none; }
 
+/* ── a letter of Sterling Grist ───────────────────────────────────────────────────────────────────────────────
+   Cool paper, everything parallel to everything. It stands above the prompt, which says "Put it back" for as long as one reads. */
+.folk-letter {
+  --foot: max(17vh, 7.2rem);
+  position: absolute; z-index: var(--z-hud); left: 50%; bottom: var(--foot); width: min(34rem, calc(100vw - 2rem)); max-height: calc(100% - var(--foot) - 0.6rem); padding: 1.1rem 1.7rem 1.2rem; overflow: hidden auto; transform: translateX(-50%);
+  background: color-mix(in srgb, white 72%, var(--ash-clear)); border-radius: 1px; color: var(--ink); text-shadow: none; pointer-events: none; box-shadow: var(--lift); animation: folk-letter 240ms var(--ease);
+}
+.folk-letter-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.85rem; padding-bottom: 0.45rem; border-bottom: 1px solid var(--ash); color: var(--ash-deep); font: 600 0.95rem/1.2 var(--font-tight); }
+.folk-letter-head b { font: 700 1rem/1.2 var(--font-tight); letter-spacing: 0.06em; text-transform: uppercase; }
+.folk-letter-head span { white-space: nowrap; }
+.folk-letter p { margin: 0 0 0.7rem; font: 500 min(1.24rem, 3.4vh)/1.45 var(--font-ui); text-wrap: pretty; overflow-wrap: anywhere; }                    /* a mouse cannot push the paper up: in a low window all of it has to fit */
+.folk-letter svg { display: block; width: 11.2rem; height: 3rem; margin: 0.45rem 0 0.1rem; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 4.6; stroke-linecap: round; stroke-linejoin: round; }
+.folk-letter small { display: block; padding-top: 0.35rem; border-top: 1px solid var(--ash); color: var(--ink); font: 600 1rem/1.3 var(--font-ui); text-wrap: balance; }
+.folk-letter.is-leaving { opacity: 0; transition: opacity 180ms; }
+@keyframes folk-letter { from { opacity: 0; transform: translate(-50%, 1.2rem); } }
+.calm .folk-letter { animation: none; }
+/* On a phone the prompt is the button that puts it back, so the sheet ends above it, and a finger on the paper does the same. Upright the sheet is as wide as
+   the picture and the dock makes room; held sideways it stays between the thumbs. Whoever reads in the largest letters moves the paper up with the finger. */
+#ui[data-device=touch] .folk-letter { pointer-events: auto; }
+#ui[data-screen=small][data-shape=tall] .folk-letter { padding: 1rem 1.3rem 1.1rem; }
+#ui[data-screen=small][data-shape=tall] .folk-letter-head :is(b, span) { font-size: min(1rem, 4.2vw); }
+#ui[data-screen=small][data-shape=tall] .folk-letter small { font-size: min(1rem, 4.6vw); }
+#ui[data-screen=small][data-shape=tall] .folk-letter p { font-size: min(1.14rem, 4.9vw); line-height: 1.4; }
+#ui[data-screen=small][data-shape=tall] .folk-letter svg { width: 9.7rem; height: 2.6rem; }
+#ui[data-device=touch][data-screen=small][data-shape=tall] .folk-letter { --foot: calc(var(--thumbs) + 6.7rem + var(--safe-b)); }
+#ui[data-device=touch][data-screen=small][data-shape=tall]:has(.folk-letter:not(.is-leaving)) [data-hud='shell.dock'] { visibility: hidden; }
+@media (max-height: 700px) {                                             /* an old phone: name and title have to be on the glass without a finger */
+  #ui[data-screen=small][data-shape=tall] .folk-letter { padding: 0.7rem 1.1rem 0.8rem; }
+  #ui[data-screen=small][data-shape=tall] .folk-letter-head { margin-bottom: 0.45rem; padding-bottom: 0.3rem; }
+  #ui[data-screen=small][data-shape=tall] .folk-letter p { margin-bottom: 0.4rem; font-size: 1rem; line-height: 1.35; }
+  #ui[data-screen=small][data-shape=tall] .folk-letter svg { width: 7.5rem; height: 2rem; margin: 0.2rem 0 0; }
+}
+@media (max-height: 480px) {
+  .folk-letter { --foot: 5.3rem; padding: 0.6rem 1.2rem 0.7rem; }
+  #ui[data-device=touch] .folk-letter { width: max(26rem, calc(100vw - 412px)); }
+  .folk-letter-head { margin-bottom: 0.4rem; padding-bottom: 0.25rem; }
+  .folk-letter p { margin-bottom: 0.35rem; font-size: 1.05rem; line-height: 1.35; }
+  .folk-letter svg { width: 7.5rem; height: 2rem; margin: 0; }
+  .folk-letter small { padding-top: 0.2rem; font-size: 0.9rem; }
+}
+
 #ui[data-screen=small] .folk-raid { max-width: 45vw; padding: 0.3rem 0.6rem; }
 #ui[data-screen=small] .folk-raid p { font-size: 0.9rem; }
 #ui[data-screen=small] .folk-dial { width: 11.5rem; padding: 0.45rem 0.5rem; }

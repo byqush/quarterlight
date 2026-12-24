@@ -14,6 +14,8 @@ import { ROOT, TMP, rel } from './lib-args.mjs';
 import { TIMED_LATER } from './lib-calm.mjs';
 import { NODE_FLAGS } from './lib-server.mjs';
 
+const GUARD = new URL('./lib-assert.mjs', import.meta.url).href;       // a comparison that fails must not take the computer with it
+
 export const MEMORY = path.join(TMP, 'tests', 'times.json');
 const WORTH_MS = 15000;             // a shorter file is never split: every part has to start a server of its own
 const UNKNOWN_MS = 20000;           // what a file is expected to take before its first run
@@ -99,7 +101,7 @@ export function runFile({ file, only, skip }, { timeout = 180, grep = null, onPa
     const heard = () => { clearTimeout(quiet); quiet = setTimeout(() => { stuck = true; stop.abort(); }, timeout * 1000 + QUIET_MS); };
     const full = path.resolve(ROOT, file), out = { file, ms: 0, tests: [], output: [] }, started = performance.now(), above = [], suites = new Set();
     const stream = run({
-      files: [full], concurrency: 1, timeout: timeout * 1000, execArgv: NODE_FLAGS, signal: stop.signal,
+      files: [full], concurrency: 1, timeout: timeout * 1000, execArgv: [...NODE_FLAGS, '--import', GUARD], signal: stop.signal,
       ...((only || grep) && { testNamePatterns: only ? only.map(exact) : [new RegExp(grep)] }), ...(skip?.length && { testSkipPatterns: skip.map(exact) }),
     });
     const isFile = d => d.nesting === 0 && !!d.name && isTest(d.name) && path.resolve(ROOT, d.name) === full;      // a process that broke is reported like a test

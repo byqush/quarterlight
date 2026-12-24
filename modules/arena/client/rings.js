@@ -1,6 +1,6 @@
 // The Ring and the Lot in the browser: signing up, stakes, score, watching, results. Owner: W15.4.
 // The server owns lists, stakes and points (server/rings.js). Here stand the panel at the post, the one question that is open at a time, and what one sees and hears of a match.
-// api: open(place) opens the list of 'ring' or 'lot'.
+// api: open(place) opens the list of 'ring' or 'lot'; asks() is true while a question of theirs stands at the top.
 import { MARK, MSG, STATE, TELL } from '../shared/ids.js';
 import { RULES, STAKES } from '../shared/defs/rings.js';
 import { clang, noise, tone } from './lib.js';
@@ -38,7 +38,7 @@ export function create(arena) {
 
   // ── the panel at the post ───────────────────────────────────────────────
   const panel = ui.panel({
-    id: 'arena.rings', title: 'Put your name down', icon: 'swords', size: 'md', when: () => arena.inYard(),
+    id: 'arena.rings', title: 'Next match', icon: 'swords', size: 'md', when: () => arena.inYard(),
     mount(root, start = 'ring') {
       const place = PLACES.includes(start) ? start : 'ring', lot = place === 'lot', first = stateOf(place);
       let stake = first?.list?.[0]?.stake ?? 0, mode = first?.list?.[0]?.mode === 'lamp' ? 'lamp' : 'teams', busy = false, touched = false, error = '';
@@ -53,6 +53,7 @@ export function create(arena) {
         draw();
       }
       const focus = () => body.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+      const choose = () => { touched = true; error = ''; draw(); };           // what the server refused was the choice before; its words stand where the sentence about the stake stands
       function draw() {
         const s = stateOf(place), list = s?.list ?? [], me = list.find(e => e.id === myId()), others = list.filter(e => e !== me), host = list[0], has = purse(), key = focus();
         const bound = lot && others.length > 0 && host !== me;             // in the Lot the first one sets the terms
@@ -67,13 +68,12 @@ export function create(arena) {
               : h('p.arena-ring-nobody', null, "YOU'VE GOT NEXT")),
           lot ? h('section', null, h('h3', null, 'What wins'), h('div.arena-ring-modes', { role: 'group', 'aria-label': 'What wins' },
             [['teams', 'Lights out', `The first side that puts out ${RULES.to.teams} lights.`], ['lamp', 'Three lamps', `Stand by a lamp to turn it. Each one you hold gives a point a second. ${RULES.to.lamp} win.`]].map(([id, title, text]) =>
-              h('button.card', { type: 'button', disabled: bound, 'aria-pressed': String(mode === id), data: { key: id }, onclick: () => { mode = id; touched = true; draw(); } }, h('span.card-title', null, title), h('span.card-meta', null, text))))) : null,
+              h('button.card', { type: 'button', disabled: bound, 'aria-pressed': String(mode === id), data: { key: id }, onclick: () => { mode = id; choose(); } }, h('span.card-title', null, title), h('span.card-meta', null, text))))) : null,
           h('section', null, h('h3', null, 'At stake, each'), h('div.arena-ring-stakes', { role: 'group', 'aria-label': 'Stake of each person' },
-            STAKES.map(v => h('button', { type: 'button', disabled: bound || v > has || (!!v && !!barred), 'aria-pressed': String(stake === v), data: { key: `s${v}` }, onclick: () => { stake = v; touched = true; draw(); } }, v ? h('span.coins', null, String(v)) : 'Nothing'))),
-            h('p.arena-ring-note', { class: short ? 'is-short' : '' }, barred ? `${barred} ${bound && stake ? 'Wait for the next match: everybody may fight without coins.' : 'Everybody may fight without coins, and a win is a win.'}` : short ? `You have ${has} coins. Wait for the next match, or start one for less.`
+            STAKES.map(v => h('button', { type: 'button', disabled: bound || v > has || (!!v && !!barred), 'aria-pressed': String(stake === v), data: { key: `s${v}` }, onclick: () => { stake = v; choose(); } }, v ? h('span.coins', null, String(v)) : 'Nothing'))),
+            h('p.arena-ring-note', { class: error ? 'is-short is-error' : short ? 'is-short' : '', role: error ? 'alert' : null }, error ? error : barred ? `${barred}${bound && stake ? 'Wait for the next match: everybody may fight without coins.' : 'Everybody may fight without coins, and a win is a win.'}` : short ? `You have ${has} coins. Wait for the next match, or start one for less.`
               : !stake ? (has < STAKES[1] ? `You have ${has} coins, so this one is for the fun of it.` : 'For the fun of it. It still counts as a win.')
               : bound ? `${host.name} has set this. ${lot ? 'The winners share' : 'The winner takes'} ${pot} coins. A draw gives everything back.` : `${lot ? 'The winners share' : 'The winner takes'} ${pot} coins. It counts only when everybody has chosen ${stake}. A draw gives it back.`)),
-          h('p.arena-ring-error', { role: 'alert', hidden: !error }, error),
           h('div.foot', null, me ? h('button.ghost', { type: 'button', data: { key: 'off' }, onclick: () => go('leave') }, 'Take my name off') : null,
             h('button.primary.big', { type: 'button', disabled: busy || short || (unchanged && (!others.length || !s.agreed)), data: { key: 'go' }, onclick: () => (unchanged ? go('ready') : go('sign', { stake, ...(lot ? { mode } : {}) })) }, unchanged && !others.length ? 'Waiting for somebody' : unchanged && !s.agreed ? 'Waiting for an answer' : label)),
         ].filter(Boolean));
@@ -137,10 +137,12 @@ export function create(arena) {
     const fresh = q && q.key !== drawn.split('|')[0];
     drawn = stamp;
     line.show(!!q);
+    ui.root.classList.toggle('arena-asks', !!q?.yes);                  // everybody else can read from it that a badge or an offer has to wait
     if (!q) return;
     el.box.className = `arena-ring-ask is-${q.title === 'THE LOT' ? 'lot' : 'ring'}`;
     el.box.replaceChildren(h('header', null, q.title), h('p', null, q.text), q.sub || left ? h('small', null, q.sub, left ? h('b', null, ` ${left}`) : null) : '', h('footer', null, q.yes ? keyed('arena.ring.yes', q.yes, 'yes') : null, q.no ? keyed('arena.ring.no', q.no, 'no') : null));
     if (fresh && q.yes) play('ask');
+    if (fresh && q.yes && mine() && ui.anyOpen() && !panel.isOpen) ui.toast(q.text);          // behind an open panel nobody reads the line at the top
   }
   const asked = which => () => !!q?.[which] && !ui.anyOpen();
   input.action('arena.ring.yes', { label: 'Say yes in the Ring or the Lot', group: 'Fighting', keys: ['KeyY'], pad: 'Right', priority: -5, when: asked('yes'), touch: { label: 'Yes', order: 20 } }, { down: () => answer('yes') });
@@ -154,7 +156,8 @@ export function create(arena) {
     const [place, m] = fights();
     if (performance.now() < sureUntil) { sureUntil = 0; ask('leave', place); return; }
     sureUntil = performance.now() + SURE;
-    ui.toast(m.machine ? `Press ${input.glyph('arena.ring.leave')} once more to leave.` : `If you leave, you lose the match${m.stake ? ` and your ${m.stake} coins` : ''}. Press ${input.glyph('arena.ring.leave')} once more to leave.`, { kind: 'warn', ms: SURE });
+    // Where every word about the match stands. A message would lie over the keys of the hand on a phone.
+    call('LEAVE THE MATCH?', `${m.machine ? '' : `You lose it${m.stake ? ` and your ${m.stake} coins` : ''}. `}Press ${input.glyph('arena.ring.leave')} once more to leave.`, 'bulb', SURE);
   } });
 
   // ── what one sees and hears of a match ──────────────────────────────────
@@ -232,7 +235,7 @@ export function create(arena) {
 
   // ── the way to go ───────────────────────────────────────────────────────
   // While somebody fights the line at the top belongs to the match: whatever else wants to be said there waits. With lamps the mark stands over the nearest one to turn.
-  const LAMPS = ['Lamp, ember side', 'Middle lamp', 'Lamp, teal side'];
+  const LAMPS = ['Ember side', 'Middle lamp', 'Teal side'];               // stands on a mark at the edge of a phone too
   let goal = '', goalOff = null;
   function point(m) {
     const me = arena.me(), marks = app.store.get('world')?.marks?.[MARK.lotLamp] ?? [];
@@ -258,8 +261,8 @@ export function create(arena) {
   }, 700);
   app.bus.on('world:enter', () => { for (const place of PLACES) before[place] = stateOf(place)?.match ?? null; barred = ''; learn().then(look); look(); });
   for (const key of ['me', 'coins']) app.store.on(key, () => { if (barred) learn(); });          // a password or enough coins, and the stakes are open
-  app.bus.on('world:leave', () => { hold(false); card?.(); point(null); q = null; drawn = ''; no = ''; line.show(false); callHud.show(false); clearTimeout(callTimer); before.ring = before.lot = null; last.place = null; last.at = -Infinity; });
-  return { api: { open } };
+  app.bus.on('world:leave', () => { hold(false); card?.(); point(null); q = null; drawn = ''; no = ''; line.show(false); ui.root.classList.remove('arena-asks'); callHud.show(false); clearTimeout(callTimer); before.ring = before.lot = null; last.place = null; last.at = -Infinity; });
+  return { api: { open, /** Is a question open at the top? Then nothing else should be said. */ asks: () => !!q } };
 }
 
 function sounds(audio) {

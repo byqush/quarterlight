@@ -12,9 +12,10 @@ export const TAPES = {
 export const HOME = 'Back in a minute. If the kettle is off by then, you were here. Thank you.';
 export const WRONG = 'Somebody has been tidying. This is not how she left it.';
 
-const COUNT = ['none', 'one', 'two', 'three', 'all four'];
+const COUNT = ['', 'one', 'two', 'three'];
 const list = words => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 
-/** Why the shutter stays down. missing: names of the memories nobody has seen yet. */
-export const notYet = missing => `You do not know her yet. You have been in ${COUNT[4 - missing.length]} of her four memories. Still waiting: ${list(missing)}.`;
+/** Why the shutter stays down. missing: names of the memories nobody has seen yet. All four names at once are too long for a phone, and stand over the doorways anyway. */
+export const notYet = missing => (missing.length === 4 ? 'You do not know her yet. The four doorways near the bench lead into her memories.'
+  : `You do not know her yet. You have been in ${COUNT[4 - missing.length]} of her four memories. Still waiting: ${list(missing)}.`);
 export const stillMissing = missing => (missing.length === 4 ? 'You have not been in any of them yet.' : `Still waiting: ${list(missing)}.`);

@@ -50,13 +50,13 @@ export function create(race) {
 
   // ── what is earned ──────────────────────────────────────────────────────
   function earned(userId, by) {
-    for (const part of PARTS) if (part.by === by && add(userId, part.id)) k.net.toUser(userId, 'notice', { text: `New in the garage, and yours: ${part.title}. The turntable stands behind the yard.`, kind: 'good' });
+    const fresh = PARTS.filter(part => by.includes(part.by) && add(userId, part.id)).map(part => part.title);
+    if (fresh.length) k.net.toUser(userId, 'notice', { text: `New in the garage, and yours: ${fresh.join(' and ')}. The turntable stands behind the yard.`, kind: 'good' });
   }
   k.bus.on('race:finish', ({ userId, track, ms, place, count }) => {
     if (!userId || !k.users.get(userId)) return;
-    if (track === 'mile') earned(userId, 'mile');
-    if (track === 'change' && ms <= (race.houseTracks().find(t => t.id === 'change')?.medals?.gold ?? 0)) earned(userId, 'gold');
-    if (place === 1 && count > 1) earned(userId, 'first');
+    const gold = track === 'change' && ms <= (race.houseTracks().find(t => t.id === 'change')?.medals?.gold ?? 0);
+    earned(userId, [track === 'mile' && 'mile', gold && 'gold', place === 1 && count > 1 && 'first'].filter(Boolean));       // in one message
   });
 
   // ── the row in the yard ─────────────────────────────────────────────────

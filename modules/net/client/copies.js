@@ -1,4 +1,4 @@
-// The panel "Copies of this world", and the line for whoever lands in copy 2 or later. Owner: W08.4.
+// The panel "World copies", and the line for whoever lands in copy 2 or later. Owner: W08.4.
 //
 // createCopies(c) -> { open() }
 // A copy shares its blocks with all the others, but people only meet inside one. Switching keeps the spot one stands on.
@@ -65,7 +65,7 @@ export function createCopies({ app }) {
   }
 
   const panel = app.ui.panel({
-    id: 'net.copies', title: 'Copies of this world', icon: 'layers', size: 'sm', key: 'KeyU', menu: { label: 'Copies of this world', order: 60, group: 'World' },
+    id: 'net.copies', title: 'World copies', icon: 'layers', size: 'sm', key: 'KeyU', menu: { label: 'World copies', order: 60, group: 'World' },      // the longer name was cut off on a phone
     when: () => Boolean(app.store.get('world')),
     mount(el) {
       let drawn = '', open = true;

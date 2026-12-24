@@ -70,6 +70,8 @@ export function setupPhoto(app, a) {
   }
 
   // ── keys and buttons that mean something else meanwhile ─────────────────
+  // This one has no key and stays for good: the round key of an action that is taken away again would stay on the glass of a phone.
+  input.action('atmos.photo.down', { label: 'Sink', group: 'Pictures', hidden: true, keys: [], when: () => now !== null, touch: { label: 'Down', order: 1 } });
   /** All of them are registered now and so come after everybody else's: a key on which two actions wait goes to the last one. */
   function takeKeys() {
     const { does, panel } = now, all = input.actions(), used = { keys: new Set(), pads: new Set() }, offs = [];
@@ -89,7 +91,6 @@ export function setupPhoto(app, a) {
     add('closer', { label: 'Longer lens', pad: 'Up' }, () => does.zoom(-1));
     add('wider', { label: 'Wider lens', pad: 'Down' }, () => does.zoom(1));
     add('leave', { label: 'Put the camera away', pad: 'Start' }, () => end());
-    add('down', { label: 'Sink', touch: { label: 'Down', order: 1 } });
     // The rest would use, build or open something where the body stands, unseen.
     const rest = all.filter(x => !KEPT.test(x.id)), keys = [...new Set(['Mouse0', ...rest.flatMap(x => x.keys)])].filter(key => !used.keys.has(key));
     offs.push(input.action('atmos.photo.quiet', { label: 'Nothing, while taking a picture', group: 'Pictures', hidden: true, keys, when: () => now !== null }, {}));

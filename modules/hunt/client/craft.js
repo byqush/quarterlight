@@ -39,13 +39,17 @@ export function create(hunt) {
       const build = app.tryUse('build');
       if (!build) { app.ui.toast(MISSING, { kind: 'warn' }); return; }
       if (!build.take('core:plank-oak')) return;                          // why not has been said
-      app.tryUse('shell')?.hint('hunt.craft.build', 'Build inside the lit frame. Any solid block will do, and nothing you try can break the world.', { keys: ['build.toggle'], once: false });
+      app.tryUse('shell')?.hint('hunt.craft.build', 'Any solid block will do. You cannot break anything.', { keys: ['build.toggle'], once: false });
     },
     async sweep(prop) {
-      const gap = NTH[prop.data.gap], all = plan?.owner === app.store.get('me')?.id;      // in their own copy the broom takes the blocks of friends, too
-      if (!await app.ui.confirm(all ? `Take away all blocks at the ${gap} gap? The blocks of your friends go, too.` : `Take away your blocks at the ${gap} gap? The blocks of others stay.`, { yes: 'Take them away', no: 'Keep them', danger: true })) return;
+      const { all, friends, others } = await props.use(prop.id, { ask: true });      // an empty frame says so here: nobody is asked about nothing
+      const own = plan?.owner === app.store.get('me')?.id, one = all === 1;         // in their own copy the broom takes the blocks of friends, too
+      const what = own ? (one ? 'the one block' : `all ${all} blocks`) : one ? 'your one block' : `your ${all} blocks`;
+      const more = friends ? ' The blocks of your friends go, too.' : others ? ' The blocks of others stay.' : '';
+      if (!await app.ui.confirm(`Take away ${what} at the ${NTH[prop.data.gap]} gap?${more}`, { yes: one ? 'Take it away' : 'Take them away', no: one ? 'Keep it' : 'Keep them', danger: true })) return;
       const { taken } = await props.use(prop.id);
       app.ui.toast(taken === 1 ? 'One block is gone. You can build again.' : `${taken} blocks are gone. You can build again.`);
+      built = false; aimAt();                                             // there is nothing to try out any more
     },
   };
   defineSounds(app);
@@ -117,8 +121,11 @@ export function create(hunt) {
     if (arrived) { arrived = false; opening(); }
   }
 
-  /** The place where it went wrong, on the compass and through walls. */
-  function pin(at) { unpin?.(); unpin = at ? app.tryUse('shell')?.marker({ id: MARK, at, label: run.say, kind: 'goal', range: 200 }) ?? null : null; }
+  /** The place where it went wrong, on the compass and through walls. Why is said on the strip of tape there: a mark has room for three words. */
+  function pin(at) {
+    unpin?.();
+    unpin = at ? app.tryUse('shell')?.marker({ id: MARK, at, label: run.why === 'shut' || run.why === 'round' ? 'It stops here' : 'It falls here', kind: 'goal', range: 200 }) ?? null : null;
+  }
 
   /** One line says what to do now. */
   function aimAt() {

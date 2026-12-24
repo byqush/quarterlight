@@ -8,6 +8,7 @@ import { every } from './lib.js';
 import { createBirds } from './life/birds.js';
 import { createBeasts } from './life/beasts.js';
 import { createPassers } from './life/passers.js';
+import { registerCrack } from './life/crack.js';
 
 const DEEP = -50000;                          // whoever stands below this is hidden on this screen
 const JUMP = 40;                              // m/s: faster than this is not running, it is arriving
@@ -174,6 +175,7 @@ export function create(folk) {
 
   return {
     start() {
+      registerCrack(app);
       for (const [name, make] of [['birds', createBirds], ['beasts', createBeasts], ['passers', createPassers]]) {
         try { kinds.push(make(tools)); } catch (err) { app.log.error(`Small life: "${name}" could not begin`, err); }
       }

@@ -1,7 +1,8 @@
 // Everything the people of the city can say, and how a line is filled in. The texts lie in north.js and south.js, one record per person:
 //
 //   first   three ways to introduce themselves; a player hears one of them, once
-//   greet   five greetings: two for anybody, one from "Knows your name" on, one for friends, one for whoever was away for days (GREET says which)
+//   greet   five greetings: two for anybody, one from "Knows your name" on, one for friends, one for whoever was away for days (GREET says which).
+//           The second is about Ida: one small thing she did for this person. Nobody says where she is, or that it is sad. (Tam, Dot and Pell tell it to friends.)
 //   talk    six pieces of small talk: [what they say, what the player can answer, what they say to that]
 //   friend  three things only a friend is told          close   one thing only a close friend is told
 //   pals    what they say about the two they stop for    grey    two about the Collectors, true at any time

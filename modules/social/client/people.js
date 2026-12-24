@@ -12,7 +12,7 @@ export function createPeople(app) {
     const held = open.rail.contains(document.activeElement) ? document.activeElement.dataset.tab : null;
     open.rail.replaceChildren(...tabs.map(t => {
       const n = badges.get(t.id) ?? 0;
-      return h('button', { 'aria-current': String(t.id === open.id), data: { tab: t.id }, onclick: () => show(t.id) },
+      return h('button', { role: 'tab', 'aria-selected': String(t.id === open.id), data: { tab: t.id }, onclick: () => show(t.id) },
         icon(t.icon, 20), h('span.grow', null, t.title), n ? h('span.badge.social-count', { 'aria-label': `${n} new` }, n) : null);
     }));
     if (held) button(held)?.focus({ preventScroll: true });
@@ -54,7 +54,7 @@ export function createPeople(app) {
   const panel = app.ui.panel({
     id: 'social.people', title: 'People', icon: 'users', size: 'lg', key: 'O', menu: { label: 'People', order: 10, group: 'people' },
     mount(el, data) {
-      const rail = h('nav.social-rail', { 'aria-label': 'Pages' }), page = h('div.social-book');
+      const rail = h('div.social-rail', { role: 'tablist', 'aria-label': 'Pages', 'aria-orientation': 'vertical' }), page = h('div.social-book');      // the roles tell a gamepad what to turn
       el.classList.add('social-people');
       el.append(rail, page);
       open = { page, rail, id: null, off: null };

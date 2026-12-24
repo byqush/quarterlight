@@ -34,7 +34,9 @@ export function when(at, now = Date.now()) {
 /** A question mark in the head of a panel that opens the handbook. page(): the page that fits right now. The way back leads here again. */
 export function helpButton(app, el, page) {
   const { h, icon } = app.ui;
-  el.closest('.panel')?.querySelector('.panel-tools')?.append(h('button.ghost.square.small', { 'aria-label': 'How this works', title: 'How this works', onclick: () => app.ui.help(page()) }, icon('circle-help', 19)));
+  const tools = el.closest('.panel')?.querySelector('.panel-tools');
+  tools?.querySelector('.ops-help')?.remove();               // opened again while it is open, the panel keeps its head
+  tools?.append(h('button.ghost.square.small.ops-help', { 'aria-label': 'How this works', title: 'How this works', onclick: () => app.ui.help(page()) }, icon('circle-help', 19)));
 }
 
 /** The server clock in the words of this computer. */

@@ -1,10 +1,11 @@
 // The Collectors as a player sees, hears and beats them. Owner: W19.5.
 // Meters are props, men are figures that walk by the clock, the needle is a function of the clock: this file only decides what stands before the player
-// and asks the server. Shapes are in raid/meter.js, the dial in raid/needle.js, words and counters in raid/strip.js.
+// and asks the server. Shapes are in raid/meter.js, the dial in raid/needle.js, words and counters in raid/strip.js, the letters of the office in raid/letter.js.
 import { BOLT, COLLECTOR_KEY, MSG, PROP, STATE } from '../shared/ids.js';
 import { COLLECTOR } from '../shared/people.js';
 import { REACH, TIME, meterAt, sees } from '../shared/raid.js';
 import { every } from './lib.js';
+import { createLetter } from './raid/letter.js';
 import { createMeter } from './raid/meter.js';
 import { createNeedle } from './raid/needle.js';
 import { createStrip } from './raid/strip.js';
@@ -38,6 +39,7 @@ function sounds(audio) {
     for (let i = 0; i < 11; i++) { const s = i * 0.105 + (i % 3) * 0.018; hiss(c, o, t, 2400 + (i * 733) % 900, 0.4, 0.028, { t: s, q: 2.4 }); tone(c, o, t, 190 + (i % 4) * 14, 0.14, 0.03, { type: 'square', t: s }); }
     tone(c, o, t, 1760, 0.3, 0.7, { t: 1.24 }); hiss(c, o, t, 240, 0.5, 0.7, { type: 'lowpass', to: 90, t: 1.5, a: 0.1 });
   });
+  def('paper', { seconds: 0.4, bus: 'ui', volume: 0.4, caption: 'A sheet of paper' }, (c, o, t) => { hiss(c, o, t, 2300, 0.34, 0.09, { to: 4200, a: 0.02, q: 0.8 }); hiss(c, o, t, 3600, 0.26, 0.12, { to: 1700, a: 0.02, t: 0.11, q: 0.8 }); });
   def('hood', { seconds: 0.7, caption: 'A heavy cloth falls' }, (c, o, t) => { hiss(c, o, t, 900, 0.5, 0.32, { to: 180, a: 0.09, q: 0.6 }); tone(c, o, t, 96, 0.5, 0.2, { to: 48, t: 0.13 }); });
   def('ratchet', { seconds: 0.5, volume: 0.4, far: 22 }, (c, o, t) => { for (let i = 0; i < 5; i++) { hiss(c, o, t, 3100, 0.34, 0.018, { t: i * 0.062, q: 5 }); tone(c, o, t, 640 + i * 22, 0.1, 0.02, { type: 'square', t: i * 0.062 }); } });
   def('bolt', { seconds: 0.9, volume: 0.7, caption: 'A bolt jumps out' }, (c, o, t) => { hiss(c, o, t, 2600, 0.5, 0.04, { q: 2 }); for (const [f, g, d] of [[1318, 0.34, 0.5], [2960, 0.18, 0.34], [4870, 0.08, 0.2]]) tone(c, o, t, f, g, d, { t: 0.015 }); for (const s of [0.34, 0.47, 0.55]) tone(c, o, t, 3400 - s * 900, 0.09, 0.07, { t: s }); });
@@ -55,6 +57,7 @@ export function create(folk) {
   let raid = null, here = false, entered = 0, busy = 0, still = 0, nextOff = null, nextUntil = 0, paid = null, ended = '';
 
   sounds(app.audio);
+  createLetter(folk);
   const shell = () => app.tryUse('shell'), me = () => app.store.get('me')?.id ?? null, now = () => folk.now();
   const doorAt = p => app.props.all('core:portal').find(d => Math.hypot(d.x - p.x, d.z - p.z) < 0.5) ?? null;
   const far = (x, z) => Math.hypot(app.player.x - x, app.player.z - z);

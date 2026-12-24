@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { QL_FUNCS, QL_UNIFORMS } from './engine-glsl.js';
 import { QL_TONE } from './engine-post.js';
+import { ROOM, VOXEL_FUNCS, isRoom } from './voxels-glsl.js';
 import { NORMALS } from './voxels-mesh.js';
 import { LAYERS, PLANTS, SIZE, SPAN, layersOf } from './voxels-patterns.js';
 import { VARY, varyOf } from './voxels-vary.js';
@@ -42,7 +43,7 @@ flat out vec3 vN, vT, vB;
 flat out vec4 vColor;          // rgb, opacity
 flat out vec4 vColor2;         // rgb, glow
 flat out vec4 vSurf;           // rough, metal, anim, layer
-flat out vec4 vMore;           // glow mode, bulbs or belt speed, 1 shaped or 2 a plant, free edges
+flat out vec4 vMore;           // glow mode (and ROOM), bulbs or belt speed, 1 shaped or 2 a plant, free edges
 flat out vec3 vSize;           // size of a shaped quad, swell
 flat out vec3 vVary;           // how the picture changes from stretch to stretch, see voxels-vary.js
 const vec3 N[14] = vec3[14](${NORMALS.map(glslVec).join(', ')});
@@ -120,10 +121,9 @@ uniform vec4 uTint;            // colour and strength laid over everything (ghos
 ${QL_UNIFORMS}
 ${QL_FUNCS}
 ${QL_TONE}
+${VOXEL_FUNCS}
 const float SPAN = ${SPAN.toFixed(1)};
 const float NOISE_LAYER = ${LAYERS.indexOf('noise').toFixed(1)}, GRAIN_LAYER = ${LAYERS.indexOf('grain').toFixed(1)};
-
-float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 
 // The painted picture as the i-th stretch of a surface shows it: from another place, perhaps turned, a little lighter or darker.
 vec4 stretch(float i, vec2 uv, vec2 du, vec2 dv) {
@@ -168,7 +168,7 @@ void main() {
   vec3 toEye = cameraPosition - vWorld;
   float dist = length(toEye), glow = vColor2.a, rough = vSurf.x, metal = vSurf.y, opacity = vColor.a;
   vec3 v = toEye / dist;
-  int anim = int(vSurf.z + 0.5), mode = int(vMore.x + 0.5);
+  int anim = int(vSurf.z + 0.5), mode = int(vMore.x + 0.5) & ${ROOM - 1};
 #if defined(CLEAR)
   bool plant = vMore.z > 1.5;                                            // ghosts and pictures of the shelf
 #elif defined(PLANTS)
@@ -225,12 +225,18 @@ void main() {
   float bevel = 0.0, core = 1.0, frame = 0.0;                            // frame: where a pane meets the wall around it
   vec3 n = vN;
   float keen = clamp(0.07 / pixel - 0.35, 0.0, 1.0);
+#ifdef DAY
+  float narrowest = pixel;                                               // some pixels would meet a finer edge and others miss it, a row of dashes. Instead it pales
+#else
+  const float narrowest = 0.0;
+#endif
   if (plant) n = vec3(0.0, 1.0, 0.0);
   else if (shaped) {
     int e = int(vMore.w + 0.5);
     vec4 d = vec4(vCorner.x * vSize.x, (1.0 - vCorner.x) * vSize.x, vCorner.y * vSize.y, (1.0 - vCorner.y) * vSize.y);
     d += vec4((e & 1) != 0 ? 0.0 : 9.0, (e & 2) != 0 ? 0.0 : 9.0, (e & 4) != 0 ? 0.0 : 9.0, (e & 8) != 0 ? 0.0 : 9.0);
-    vec4 g = 1.0 - smoothstep(0.0, 0.035, d);
+    float wide = max(0.035, narrowest);
+    vec4 g = (1.0 - smoothstep(0.0, wide, d)) * (0.035 / wide);
     n += ((g.y - g.x) * vT + (g.w - g.z) * vB) * 0.8 * keen;
     bevel = max(max(g.x, g.y), max(g.z, g.w)) * keen;
     core = smoothstep(0.0, 0.16, min(min(d.x, d.y), min(d.z, d.w)));
@@ -242,7 +248,8 @@ void main() {
       vec2 soft = f * abs(f) * 2.0 - f;                               // rounds the corners between cells
       core = smoothstep(0.54, 0.88, solidAt(under + U * soft.x + V * soft.y));
     } else if (keen > 0.0 && mode != 5) {
-      vec2 g = 1.0 - smoothstep(vec2(0.0), vec2(0.045), 0.5 - abs(f));
+      float wide = max(0.045, narrowest);
+      vec2 g = (1.0 - smoothstep(vec2(0.0), vec2(wide), 0.5 - abs(f))) * (0.045 / wide);
       if (g.x > 0.0) g.x *= 1.0 - smoothstep(0.58, 0.66, solidAt(under - V * f.y));
       if (g.y > 0.0) g.y *= 1.0 - smoothstep(0.58, 0.66, solidAt(under - U * f.x));
 #ifdef CLEAR
@@ -290,6 +297,17 @@ void main() {
 #ifdef CLEAR
   if (mode != 5 && uStudio < 0.5) block *= mix(0.2, 1.0, opacity * opacity);           // its lamps are seen in the mirror below, not as a haze on the pane
 #endif
+#ifdef DAY
+  vec3 inPane = vec3(0.0);
+  if (vMore.x > ${ROOM}.0 && uDay > 0.0) {
+    vec3 unlit = mode == 2 ? mix(vColor.rgb, PANE, m) * shade : PANE + albedo * 0.25;
+    inPane = here.a * windowByDay(albedo, rough, glow, unlit, mode == 2 ? m : 1.0, smoothstep(0.05, 0.35, here.a), cell, vUv.zw, v, vN, pixel);
+  }
+  if (here.a > 0.35 && dot(n, uSunDir) > 0.0) {
+    if (uShadowParams.x < 0.5) { if (dist > 24.0) qlBeyond = mix(1.0, sunBeyond(at, 3), smoothstep(24.0, 40.0, dist)); }          // no shadow map at all
+    else if (dist > uShadowParams.w * 0.75) qlBeyond = sunBeyond(at, 5);
+  }
+#endif
   vec3 color = qlLight(albedo, n, plant ? n : v, vWorld, cameraPosition, block, here.a, ao, rough, metal);           // leaves are no mirror, however flat one looks at them
 
   float soaked = plant ? 0.0 : uWet * here.a * smoothstep(0.55, 0.95, n.y) * smoothstep(0.1, 0.95, drift + shade * 0.12), slick = mix(rough, 0.1, soaked);
@@ -325,6 +343,9 @@ void main() {
     if (mode != 1) color *= 1.0 - 0.7 * clamp(glow * (mode == 2 ? m : mode == 3 ? 1.0 - m : 1.0), 0.0, 1.0);
     color += shine * glow * power * (uStudio > 0.5 ? 0.7 : 1.45);
   }
+#ifdef DAY
+  color += inPane;
+#endif
   color = mix(color, uTint.rgb * (0.5 + 0.5 * dot(color, vec3(0.4))), uTint.a);
   if (uStudio > 0.5) { color = qlEncode(qlTone(color + gleam)); gleam = vec3(0.0); }
 
@@ -360,7 +381,7 @@ export function writeLooks(data, defs) {
     c.set(d.color2 ?? d.color); put(1, n, c.r, c.g, c.b, d.glow ?? 0);
     put(2, n, d.rough ?? 0.8, d.metal ?? 0, Math.max(0, ANIMS.indexOf(d.anim ?? '')), d.scale ?? 1);
     const [side, top, bottom] = layersOf(d.pattern ?? 'flat');
-    put(3, n, side, top, bottom, GLOW_OF[d.pattern] ?? GLOW.ALL);
+    put(3, n, side, top, bottom, (GLOW_OF[d.pattern] ?? GLOW.ALL) + (isRoom(d) ? ROOM : 0));
     // Above zero: speed of a moving floor. -1: the bulbs of a marquee run.
     const plant = d.form === 'plant' ? PLANTS[d.pattern] : null;
     put(4, n, d.anim !== 'scroll' ? 0 : d.pattern === 'bulbs' ? -1 : d.push ? Math.hypot(...d.push) * (d.scale ?? 1) : 0, plant ? 0 : SWELL[d.pattern] ?? 0, plant?.sway ?? 0, 0);
@@ -379,18 +400,39 @@ export function createLooks(renderer, shared) {
   const volume = { uVolRgb: { value: null }, uVolSd: { value: null }, uVolSize: { value: new THREE.Vector3(1, 1, 1) } };
   const own = { uLook: { value: table }, uPaint: { value: paint }, uDetail: { value: 2 }, uSteady: { value: 0 }, ...volume };
   const gl = renderer.getContext();
-  const plants = new Uint8Array(NUMS);
-  let painted = 0;
+  const plants = new Uint8Array(NUMS), worldly = new Set();                 // worldly: every material that stands in the world and not in a picture of its own
+  let painted = 0, day = false;
 
   /** lights: uniforms of another sky, for icons. clear: translucent, plants too. plants: nothing but plants. Without either no plant is drawn right. */
-  const material = ({ clear = false, plants: leafy = false, lights = shared, studio = 0, ...extra } = {}) => new THREE.RawShaderMaterial({
-    glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, defines: clear ? { CLEAR: 1 } : leafy ? { PLANTS: 1 } : {},
-    uniforms: { ...lights, ...own, uStudio: { value: studio }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) } },
-    ...(clear ? { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation } : {}), ...extra,
-  });
+  function material({ clear = false, plants: leafy = false, lights = shared, studio = 0, ...extra } = {}) {
+    const m = new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, defines: clear ? { CLEAR: 1 } : leafy ? { PLANTS: 1 } : {},
+      uniforms: { ...lights, ...own, uStudio: { value: studio }, uTint: { value: new THREE.Vector4(0, 0, 0, 0) } },
+      ...(clear ? { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation } : {}), ...extra,
+    });
+    if (lights !== shared) return m;
+    if (day) m.defines.DAY = 1;
+    worldly.add(m);
+    m.addEventListener('dispose', () => worldly.delete(m));
+    return m;
+  }
 
   return {
     volume, detail: own.uDetail, steady: own.uSteady, material,
+    /** Whether the world has a day, with windows that follow the hour and shade beyond the shadows (voxels-glsl.js). The city has none, and blocks with a shader without all that. */
+    setDay(on) {
+      if (on === day) return;
+      day = on;
+      for (const m of worldly) { if (on) m.defines.DAY = 1; else delete m.defines.DAY; m.needsUpdate = true; }           // three.js keeps the program of the other kind
+    },
+    /** One function per material that makes a thing with its shader for the other kind of world, so the first journey there does not have to wait for it (engine-samples.js). */
+    twins() {
+      const dot = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Uint16Array(12), 4));
+      return [...worldly].map(({ vertexShader, fragmentShader, uniforms, defines }) => () => {
+        const { DAY, ...rest } = defines;
+        return new THREE.Mesh(dot, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms, defines: DAY ? rest : { ...rest, DAY: 1 } }));
+      });
+    },
     /** 1 for every block number that is a plant. */
     plants,
     get painted() { return painted === LAYERS.length; },

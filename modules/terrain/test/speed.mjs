@@ -29,14 +29,14 @@ const SPEC = {
 };
 const OWN = /^(voxels[\w-]*|voxel|blocks)\.js$/;
 
-/** A browser whose pages get some kernel files from another folder. */
+/** A browser whose pages get some kernel files from another folder. A page asks for them with the version in front: /v/<version>/client/kernel/... */
 export function patched(browser, folder) {
   if (!folder) return browser;
   const dir = path.resolve(ROOT, folder), files = new Map(fs.readdirSync(dir).filter(f => OWN.test(f)).map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')]));
   return {
     async newContext(opts) {
       const context = await browser.newContext(opts);
-      await context.route(/^https?:\/\/[^/]+\/(client\/kernel|shared)\/(voxel[\w-]*|blocks)\.js(\?.*)?$/, async route => {
+      await context.route(/^https?:\/\/[^/]+\/(v\/[^/]+\/)?(client\/kernel|shared)\/(voxel[\w-]*|blocks)\.js(\?.*)?$/, async route => {
         const body = files.get(new URL(route.request().url()).pathname.split('/').at(-1));
         if (body === undefined) await route.continue(); else await route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body });
       });

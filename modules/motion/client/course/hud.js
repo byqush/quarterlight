@@ -22,13 +22,14 @@ export function createHud(app, state, { again, quit }) {
   function open(run) {
     close();
     part = ui.hud({ id: 'motion.run', slot: HUD.run.slot, order: HUD.run.order, mount });
+    ui.root.classList.add('motion-runs');                    // hints step aside for the keys, course.css
     el.name.textContent = FLIGHT[run.course].name;
     el.box = el.name.closest('.motion-run');
     el.box.style.setProperty('--flight', FLIGHT[run.course].color);
     gate(run);
     goal(run);
   }
-  function close() { clearTimeout(splitTimer); part?.remove(); part = null; }
+  function close() { clearTimeout(splitTimer); part?.remove(); part = null; ui.root.classList.remove('motion-runs'); }
 
   function gate(run) { if (part) el.gate.textContent = `${run.gate} / ${run.of}`; }
   /** What there is to win: the next better medal than one's own best, or that best itself. */
@@ -71,7 +72,7 @@ export function createHud(app, state, { again, quit }) {
         medalIcon(d.medal, true),
         h('div.motion-result-main', null, h('span.motion-result-label', null, label), h('strong.motion-result-time', null, clockText(d.ms)), h('span.motion-result-line', null, verdict(d))),
         h('div.motion-result-side', null, d.rank ? h('span', null, d.best ? '' : 'Your best: ', h('b', null, `Place ${d.rank}`), ' on the table') : null, h('span', null, next || 'Nothing left to win here'),
-          h('span', null, h('kbd', null, app.input.glyph('motion.again')), 'again')));
+          h('span', null, h('kbd', null, app.input.glyph('motion.again')), 'for another go')));       // on a phone the key itself is called Again
       layer.append(el);
       const timer = setTimeout(() => mine.go(), RESULT_MS);
       mine.go = () => { mine.go = null; clearTimeout(timer); el.classList.add('is-leaving'); setTimeout(() => { el.remove(); end(); }, 260); };

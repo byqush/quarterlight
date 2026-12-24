@@ -6,7 +6,7 @@
 // The four blocks on a side of such a cell are kept too, as two block numbers and a pattern of which quarter shows which:
 //   position w  first block            data[0]  normal index, corner u, corner v, as in voxels-mesh.js
 //   data[1]     bits 0-3: quarters that show the second block, bits 4-5: high bits of its number
-//   data[2]     low bits of the number of the second block        data[3]  0
+//   data[2]     low bits of the number of the second block        data[3]  bit k: a slanting sun over the direction k * 45 degrees, from x to z, never gets here
 // The quarter is bit (u & 1) | (v & 1) << 1 of the world coordinates along the pattern axes, so it goes on over merged cells by itself.
 //
 // Borders: a side that looks at the next chunk is only left out when the real blocks over there cover it completely. The neighbour may be
@@ -197,6 +197,43 @@ function merge(dir, s) {
   }
 }
 
+// ── shade from afar ───────────────────────────────────────────────────────
+// No shadow reaches this far out. Without this the tops and sides of all steps in a wall that has its back to the sun would shine: bright lines in the shade.
+const RISE = Math.tan(40 * Math.PI / 180), PACES = [2, 4, 8];              // a slanting sun, and the metres over the ground at which something may stand in its way
+const WAYS = Array.from({ length: 8 }, (_, k) => [Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]);
+const from = new Float32Array(3), least = new Float32Array(3), most = new Float32Array(3);
+
+/** Is the way from a point to this sun shut? */
+function shutFrom(world, table, x, y, z, [dx, dz]) {
+  for (const t of PACES) {
+    const c = world.get(Math.floor(x + dx * t), Math.floor(y + RISE * t), Math.floor(z + dz * t));
+    if ((c & 0x1c00) === 0 && (table[c & 1023] & 8) !== 0) return true;
+  }
+  return false;
+}
+
+/** Fills data[3] of all quads. A large side only counts as shaded when it is so in the middle and at its ends: half a meadow must not go dark at once. */
+function castShade(world, table, cx, cy, cz) {
+  const corner = [cx * 32, cy * 32, cz * 32];
+  for (let q = 0; q < quads; q++) {
+    const o = q * 16, dir = dat[o] & 15, [na, ua, va] = FACES[dir], out = (dir & 1) === 0 ? 1 : -1;
+    for (let a = 0; a < 3; a++) { least[a] = corner[a] + Math.min(pos[o + a], pos[o + 8 + a]) / 16; most[a] = corner[a] + Math.max(pos[o + a], pos[o + 8 + a]) / 16; }
+    const nu = most[ua] - least[ua] > 4 ? 3 : 1, nv = most[va] - least[va] > 4 ? 3 : 1, along = (a, i, n) => (n === 1 ? (least[a] + most[a]) / 2 : least[a] + 1 + (most[a] - least[a] - 2) * i / 2);
+    from[na] = least[na] + out * 0.5;
+    let bits = 0;
+    for (let k = 0; k < 8; k++) {
+      if (na !== 1 ? WAYS[k][na >> 1] * out < 0.1 : out < 0) continue;     // this sun stands behind the side anyway
+      let shut = true;
+      for (let i = 0; i < nu && shut; i++) for (let j = 0; j < nv && shut; j++) {
+        from[ua] = along(ua, i, nu); from[va] = along(va, j, nv);
+        shut = shutFrom(world, table, from[0], from[1], from[2], WAYS[k]);
+      }
+      if (shut) bits |= 1 << k;
+    }
+    if (bits) for (let k = 3; k < 16; k += 4) dat[o + k] = bits;
+  }
+}
+
 // ── light from afar ───────────────────────────────────────────────────────
 const SPREAD = 15, G = 8, GLOW = G * G * G;            // metres that light travels; cells of four metres per edge
 const NO_LAMPS = new Float32Array(0), sums = new Float32Array(GLOW * 4), best = new Uint8Array(GLOW * 3), glowing = new Float32Array(GLOW * 3);
@@ -271,6 +308,7 @@ export function meshFar(world, table, cx, cy, cz) {
     before = quads;
   }
   if (quads === 0) return null;
+  castShade(world, table, cx, cy, cz);
   const own = lampsOf(world, world.chunkIndex(cx, cy, cz));
   let lamps = own.length;
   for (let i = 0; i < own.length; i++) lamps = (lamps * 31 + own[i] * 16) % 1000003;

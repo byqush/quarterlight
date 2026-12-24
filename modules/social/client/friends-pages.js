@@ -116,7 +116,7 @@ export function createFriendPages(c, f) {
   function mountFriends(el) {
     let found = null, asked = 0;
     el.classList.add('social-friend-page');
-    const input = h('input', { type: 'search', maxlength: 20, placeholder: 'Find a friend, or anybody by the whole name', 'aria-label': 'Find a friend, or anybody by the whole name', autocomplete: 'off', spellcheck: 'false', oninput: () => { found = null; problem.textContent = ''; draw(); } });
+    const input = h('input', { type: 'search', maxlength: 20, placeholder: 'A friend, or a whole name', 'aria-label': 'Find a friend, or anybody by the whole name', autocomplete: 'off', spellcheck: 'false', oninput: () => { found = null; problem.textContent = ''; draw(); } });
     const seek = h('button', { type: 'submit' }, icon('user-round-search', 18), 'Find');
     const problem = h('p.field-error', { role: 'status' }), hint = h('p.social-friend-hint', { hidden: true });
     el.append(h('form.social-friend-find', { role: 'search', onsubmit: search }, h('label.search.grow', null, icon('search'), input), seek), problem, hint);

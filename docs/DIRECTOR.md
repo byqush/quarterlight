@@ -12,7 +12,7 @@ The organisation: one director, 20 leads (L01 to L20), 100 workers (W01.1 to W20
 | Judges, round 0 | six agents that built nothing played a frozen copy of wave 1, an editor sorted their findings | done 2026-12-24: 89 findings for twelve squads, scores in `docs/BENCHMARKS.md` |
 | Repairs after round 0 | fourteen repairers with disjoint files, then a second agent checks each cure | done 2026-12-24: 107 of 118 points cured, 10 in part, commit da79d5a |
 | Wave 2, depth | L01 World Engine, L02 Atmosphere, L03 Movement, L08 Realtime, L17 Sound and The Float, L20 Operations | done 2026-12-24: 16 modules, about 138,000 lines, 1,237 tests, the city view in 6 ms |
-| Wave 3, places and adventures | L12 Overglass, L13 The Hunt, L14 Racing, L15 The Breakers, L16 The Tuppenny, L19 Living World | done 2026-12-24: 22 modules, 1,745 tests, all six journeys run through |
+| Wave 3, places and adventures | L12 Overglass, L13 The Hunt, L14 Racing, L15 The Breakers, L16 The Tuppenny, L19 Living World | done 2026-12-24: 21 modules, 1,745 tests, all six journeys run through |
 | Tonight and building | L18 the card for after the first ten minutes, L05 the first minute of building; each played by a second agent | done 2026-12-24, commit 16074f4 |
 | Start faster | three builders, one who measures old and new in turns | |
 | Readers | twelve readers go through the code, an opponent tries to refute each finding | |
@@ -83,8 +83,8 @@ the director looks at it and saves a version in git.
 ### Repairs, result (2026-12-24)
 
 - 28 agents, 4.1 hours, no failure. Every cure was played again by a second agent, who found and repaired about forty new mistakes of the first.
-- Left open: on a gamepad the size of brush, earth and things cannot be changed (LB with the cross to the left and right is free); at noon the windows of Once Round the Clock still burn; the course Hollow crashed a page once and nobody
-  could make it happen again in 30 finishes; three.js alone takes 2.6 of the 4.2 ms of JavaScript per frame in the city.
+- Left open: the course Hollow crashed a page once and nobody could make it happen again in 30 finishes and 16 whole flights, over which the memory of the page and of the graphics card did not grow;
+  (cured since: the size of brush, earth and things on a gamepad, and the windows that burned at noon) three.js alone takes 2.6 of the 4.2 ms of JavaScript per frame in the city.
 - The director put in what only he may write: shirts no longer look out through open jackets (0 of 640 pairs, 289 before), types and contract, a fair line for whoever waits for a browser, `boom` on the camera for modules,
   a prop whose prompt depends on its data, a countdown that can be taken back, hints that end with their situation. The done requests are gone from `docs/requests`.
 
@@ -155,3 +155,14 @@ the director looks at it and saves a version in git.
 - Money: the best paid evening paid 25 times what an evening of building pays, now about 5 times. A builder has a rare thing on the third evening. The opponent refused three of fifteen proposals, changed nine, and found a hole the accountant
   had overlooked: a ring of new names that befriend each other. Six ways to print coins were tried out, four are closed, two are limited.
 - The director decided: heart, never like; ask to come, never call; and made five tests independent of a busy computer.
+
+### Voices and sight, result (2026-12-24)
+
+- Script `.tmp/story2.js`: 6 agents, 4.1 hours, no failure.
+- Sterling Grist speaks: seven letters in a tray beside the bell of the Amalgam office. Which one lies on top depends on what has just happened. Eleven neighbours remember one small thing Ida did, Ansel noted a kettle in the minute the sun stopped,
+  and Fen has a reason to be on the Mile every night. A sixth agent read all of it against `docs/STORY.md` (167 facts now) and mended five lines.
+- 106 sentences and panels were looked at in windows of 1280x720, 390x844 and 844x390: 67 did not fit, were cut off, left too early or lay on a button, and are cured. The tip about the start of a race stands for five seconds instead of one and a half, and phones get it too.
+- Three old faults of the picture: windows are dark by day in every world but the city, where it is always dusk; thin bright lines on far steps are gone (beyond the shadow map everything lay in the sun); the crash in the course Hollow could not be found in 16 flights.
+- Found on the way: a failed comparison in a test can take 95 GB of memory, because Node writes out both sides in full and a player hangs together with the whole server.
+  `tools/lib-assert.mjs` ends that: whatever is large is told in a few lines, with the place where the two sides part.
+- 1,988 tests in 206 files.

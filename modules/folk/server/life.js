@@ -70,7 +70,7 @@ export function create(folk) {
   const settle = (room, x, y, z) => { const p = folk.street?.ways?.ground?.(room)?.settle?.([x, y, z]); return p ? { x: p[0], y: p[1], z: p[2] } : { x, y, z }; };
 
   function furnish(room) {
-    const pell = folk.mark(room.world, 'folk-pigeon-keeper'), cook = folk.mark(room.world, 'folk-noodle-cook'), look = folk.mark(room.world, 'lookout');
+    const pell = folk.mark(room.world, 'folk-pigeon-keeper'), cook = folk.mark(room.world, 'folk-noodle-cook'), look = folk.mark(room.world, 'lookout'), juno = folk.mark(room.world, 'folk-flower-seller');
     if (pell) {
       const s = Math.sin(pell.yaw), c = Math.cos(pell.yaw), from = (side, out) => ({ x: pell.x + c * side + s * out, y: pell.y, z: pell.z - s * side + c * out });
       folk.place(room, PROP.grain, { ...from(-1.35, 0.35), yaw: pell.yaw });
@@ -82,6 +82,10 @@ export function create(folk) {
       folk.place(room, PROP.cat, { ...settle(room, cook.x + c * 2.6 + s * 0.8, cook.y, cook.z - s * 2.6 + c * 0.8), yaw: cook.yaw }, { coat: 'ginger', cushion: '#1f7a72', reach: 7 });
     }
     if (look) folk.place(room, PROP.cat, { ...settle(room, look.x + 5, look.y, look.z - 9), yaw: 1.2 }, { coat: 'ink', cushion: '#a8325a', reach: 8 });
+    if (juno) {                                                           // before her feet, a little aside, where the pavement has slabs
+      const s = Math.sin(juno.yaw), c = Math.cos(juno.yaw);
+      folk.place(room, PROP.crack, { x: juno.x + s * 1.25 - c * 0.55, y: juno.y, z: juno.z + c * 1.25 + s * 0.55, yaw: juno.yaw });
+    }
   }
 
   k.bus.on('room:open', ({ room }) => { if (folk.isCity(room)) furnish(room); });

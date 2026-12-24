@@ -158,7 +158,6 @@ export function create(race) {
     app.ui.root.classList.add('race-drive-on');
     sides();
     app.bus.emit('race:seat', { on: true });
-    app.tryUse('shell')?.hint?.('race.first', 'Hold [[race.drift]] in a bend. Let go when the sparks turn white, and you get a push.', { ms: 9000, still: () => id !== null });
   }
   /**
    * The body was moved by somebody else, by the server that did not believe a jump for example, and no seat has come after it. The server still has me in

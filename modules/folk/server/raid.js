@@ -6,11 +6,13 @@
 import { BOLT, HOUSE, MSG, PROP } from '../shared/ids.js';
 import { BOLTS, MEN, REACH, SLACK, TIME, hits, manAt, meterAt } from '../shared/raid.js';
 import { createCourse, listed } from './raid/course.js';
+import { createTray } from './raid/tray.js';
 
 const ROUND_MS = 250, ODD_JOBS = 20;          // a look at every raid, and every twentieth time at everything else
 const AT_DOOR = 1.2, AT_MARK = 3;             // metres: a saved meter belongs to the door that stands there, a door to the ring when it stands at a mark
 const LATER_PAY = 6;                          // coins for every bolt of a meter that was left behind
 const NEWS = 64;                              // letters on the screens of the city
+const ASIDE = 2;                              // metres between the bell and the tray with the letter: closer together, and whoever looks at the one is offered the other
 
 const minutes = ms => { const n = Math.max(1, Math.ceil(ms / 60000)); return n === 1 ? 'one minute' : `${n} minutes`; };
 const reached = (list, player, ms, r) => { const p = player.at(Math.max(0, ms)); return Math.min(Math.hypot(p.x - list[0], p.z - list[2]), Math.hypot(player.x - list[0], player.z - list[2])) <= r + SLACK && Math.abs(p.y - list[1]) < 4; };
@@ -26,6 +28,7 @@ export function create(folk) {
   };
   const litDoors = c => { const hooded = new Set([...c.meters.values()].map(m => m.door)); return doorsOf(c.room).filter(p => !hooded.has(p.id)); };
   const worldOf = ref => (ref && !ref.startsWith('show:') ? k.worlds.get(ref) ?? k.worlds.bySlug(ref) : null);
+  const tray = createTray(folk, worldOf);
 
   // ── meters ──────────────────────────────────────────────────────────────
   /** Only the first copy of the city is remembered: the others exist for an evening. */
@@ -51,6 +54,7 @@ export function create(folk) {
     let paid;
     try { paid = k.db.tx(() => { save(c); return payDue(m); }); } catch (err) { c.meters.set(m.id, m); throw err; }                    // it hangs on, with everything that is due
     c.room.props.remove(m.id);
+    tray.freed(worldOf(m.place.data?.world));
     return paid;
   }
   const tellPaid = (c, paid) => { for (const { id, coins } of paid) k.net.toUser(id, MSG.raid, { what: 'later', coins, bolts: 1, left: c.meters.size }); };
@@ -130,7 +134,7 @@ export function create(folk) {
     if (!office) return false;
     const doors = litDoors(c).map(p => [way(p), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
     if (!doors.length) return false;
-    c.company = 0;
+    c.company = c.held = 0;
     c.wait = TIME.next[0] + Math.random() * (TIME.next[1] - TIME.next[0]);
     count('start');
     c.course = createCourse(folk, room, { meters: metersOf(c), doors, office, centre, bell, over: (state, about) => ended(c, state, about) });
@@ -140,6 +144,8 @@ export function create(folk) {
   function ended(c, state, { names, doors }) {
     count(state);
     c.rested = k.now() + TIME.rest;
+    c.held = state === 'won' ? k.now() : 0;
+    tray.tell(c);
     if (state !== 'won' || !names.length) return;
     const many = doors.length === 1 ? 'A door' : `${doors.length} doors`, long = `${many} relit by ${listed(names)}`, line = long.length <= NEWS ? long : `${many} relit by ${names.length} people`;
     try { k.tryUse('hub')?.news?.(line); } catch (err) { k.log.error('The city could not be told', err); }
@@ -152,8 +158,9 @@ export function create(folk) {
     const hang = c.meters.size, still = hang === 1 ? 'One meter still hangs: take it off' : `${hang} meters still hang: take one off`;
     if (c.course?.running) k.fail(c.course.phase === 'warn' ? 'They are putting on their caps. Step aside.' : 'They are out already. Follow the crosses on the compass.');
     if (c.course) k.fail('They are just coming home. Give them a moment.');
-    if (k.now() < c.rested) k.fail(`The office opens again in ${minutes(c.rested - k.now())}.${hang ? ` ${still} while you wait.` : ' Until then every door is safe.'}`);
+    if (k.now() < c.rested) k.fail(`The office opens again in ${minutes(c.rested - k.now())}.${hang ? ` ${still} while you wait.` : ` Until then every door is safe.${c.tray ? ' A letter lies beside the bell.' : ''}`}`);
     if (!begin(c, player, true)) k.fail(hang ? `No lit door is left for them. ${still} first, then ring.` : 'No door in the city is lit yet, so there is nothing to collect. Drop a coin in a world of your own.');
+    tray.rung(player.id);
     room.send(MSG.raid, { what: 'ring', by: player.name });
     return { men: c.course.now() && room.state.get('folk.raid')?.men };
   }
@@ -212,14 +219,19 @@ export function create(folk) {
   // ── the room ────────────────────────────────────────────────────────────
   const solid = (room, x, y, z) => room.voxels.solid(Math.floor(x), Math.floor(y), Math.floor(z));
 
-  /** The bell stands on the counter behind the mark; without a counter it gets a foot of its own. Outside, a board says what it is for. */
+  /**
+   * The bell stands on the counter behind the mark; without a counter it gets a foot of its own. Beside it, to the right of whoever stands there, because their
+   * own body does not hide it on that side, is the tray with the letter, unless there is no room for it. Outside, a board says what the bell is for. Answers the tray.
+   */
   function furnish(room) {
     const m = folk.mark(room.world, 'amalgam-office');
-    if (!m) return;
-    const fx = Math.sin(m.yaw), fz = Math.cos(m.yaw);
+    if (!m) return null;
+    const fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), counter = (x, z) => solid(room, x, m.y, z) && !solid(room, x, m.y + 1, z);
     let bell = null;
-    for (let d = 1.5; d <= 6 && !bell; d += 0.5) { const x = m.x - fx * d, z = m.z - fz * d; if (solid(room, x, m.y, z) && !solid(room, x, m.y + 1, z)) bell = { x: x - fx * 0.2, y: m.y + 1, z: z - fz * 0.2, yaw: m.yaw }; }
-    folk.place(room, PROP.bell, bell ?? { x: m.x - fx * 2, y: m.y, z: m.z - fz * 2, yaw: m.yaw }, { stand: !bell });
+    for (let d = 1.5; d <= 6 && !bell; d += 0.5) { const x = m.x - fx * d, z = m.z - fz * d; if (counter(x, z)) bell = { x: x - fx * 0.2, y: m.y + 1, z: z - fz * 0.2, yaw: m.yaw }; }
+    const stand = !bell, at = bell ?? { x: m.x - fx * 2, y: m.y, z: m.z - fz * 2, yaw: m.yaw };
+    folk.place(room, PROP.bell, at, { stand });
+    const beside = [ASIDE, -ASIDE].map(s => ({ ...at, x: at.x + fz * s, z: at.z - fx * s })).find(p => stand || counter(p.x, p.z)), letters = beside ? folk.place(room, PROP.tray, beside, { stand }) : null;
     for (const [d, side] of [[8.5, 4.2], [8.5, -4.2], [9.5, 4.2], [9.5, -4.2]]) {
       const x = m.x + fx * d + fz * side, z = m.z + fz * d - fx * side;
       let free = solid(room, x, m.y - 1, z);
@@ -230,22 +242,26 @@ export function create(folk) {
       });
       break;
     }
+    return letters;
   }
 
   k.props.handle(PROP.bell, { use: ring });
+  k.props.handle(PROP.tray, { use: (room, prop, player) => tray.read(rooms.get(room) ?? k.fail('The tray is empty. The office only writes in Overglass.'), player) });
   k.bus.on('room:open', ({ room }) => {
     if (!folk.isCity(room)) return;
-    const c = { room, meters: new Map(), hands: new Map(), course: null, company: 0, wait: TIME.first, rested: 0 };
+    const c = { room, meters: new Map(), hands: new Map(), course: null, company: 0, wait: TIME.first, rested: 0, held: 0, read: new Map(), tray: null };
     rooms.set(room, c);
-    furnish(room);
+    c.tray = furnish(room);
     restore(c);
+    tray.tell(c);
   }, { order: 60 });                          // after the ring has given its doors their worlds
   k.bus.on('room:close', ({ room }) => { const c = rooms.get(room); if (!c) return; c.course?.end(); shut(c); rooms.delete(room); });
-  k.bus.on('room:leave', ({ room, player }) => { const h = rooms.get(room)?.hands.get(player.id); if (h && h.stamp < k.now()) rooms.get(room).hands.delete(player.id); });
+  k.bus.on('room:leave', ({ room, player }) => { const c = rooms.get(room), h = c?.hands.get(player.id); c?.read.delete(player.id); if (h && h.stamp < k.now()) c.hands.delete(player.id); });
 
   /** Doors that are gone, meters nobody came for, and the time people have spent here. */
   function oddJobs(c) {
     const running = c.course && !c.course.closed;
+    tray.tell(c);
     for (const m of [...c.meters.values()]) {
       if (!c.room.props.get(m.door)) { tellPaid(c, takeDown(c, m)); c.course?.freed(m.id); continue; }
       if (running || k.now() - m.hung < TIME.odile) continue;

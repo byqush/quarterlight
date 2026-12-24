@@ -7,7 +7,8 @@ const KEYS = [
   ['arcade.a', KEY.A, 'First button', ['Space', 'KeyJ'], 'A'], ['arcade.b', KEY.B, 'Second button', ['ShiftLeft', 'KeyK'], 'X'],
 ];
 const MOVES = { x: ['arcade.left', 'arcade.right'], y: ['arcade.up', 'arcade.down'], xy: ['arcade.up', 'arcade.left', 'arcade.down', 'arcade.right'] };
-const TILT = 0.5;                      // how far the stick of a gamepad has to lean
+const WAYS = { x: KEY.LEFT | KEY.RIGHT, y: KEY.UP | KEY.DOWN, xy: KEY.LEFT | KEY.RIGHT | KEY.UP | KEY.DOWN };
+const TILT = 0.5;                     // how far the stick of a gamepad has to lean
 const REACH = 46, FREE = 13;           // pixels a thumb moves the stick at most, and before it counts
 
 /** Is this a phone in the hand? The kernel only knows after the first finger on the world itself. */
@@ -15,11 +16,11 @@ export const byTouch = app => app.input.device === 'touch' || (app.input.device 
 
 /** on(): whether a game listens. press(bit): called at the moment a key goes down, for the screens before and after a run. */
 export function createStick(app, on, press) {
-  let held = 0, fresh = 0, pads = null;
+  let held = 0, fresh = 0, deaf = 0, rested = false, pads = null;        // deaf: buttons that are still down from the press that began the run
   for (const [id, bit, label, keys, pad] of KEYS) {
     app.input.action(id, { label: `Cabinet: ${label.toLowerCase()}`, group: 'Playing', keys, pad, allowInUi: true, priority: 40, when: on }, { down() { set(bit, true); }, up() { set(bit, false); } });
   }
-  function set(bit, down) { if (down) { held |= bit; fresh |= bit; press(bit); } else held &= ~bit; }
+  function set(bit, down) { if (down) { held |= bit; fresh |= bit; press(bit); } else { held &= ~bit; deaf &= ~bit; } }
 
   /** The left stick of a gamepad: the kernel gives it to nobody while a screen is open. */
   function tilted() {
@@ -30,6 +31,20 @@ export function createStick(app, on, press) {
       return (x < -TILT ? KEY.LEFT : x > TILT ? KEY.RIGHT : 0) | (y < -TILT ? KEY.UP : y > TILT ? KEY.DOWN : 0);
     }
     return 0;
+  }
+
+  /**
+   * Asked in every frame while the rule stands there: does somebody want to begin? Any key of the game says yes. there: the rule can be read by now, what was
+   * pressed on the way to the glass was meant for something else. The press that begins is not yet a move, except on a button that is held.
+   */
+  function eager({ controls: { move, a, b, hold } = {} }, there) {
+    if (!there) { fresh = 0; return false; }
+    const uses = (WAYS[move] ?? 0) | (a ? KEY.A : 0) | (b ? KEY.B : 0), lean = tilted() & uses;
+    if (!lean) rested = true;                        // a stick that still leans from walking up to the machine says nothing
+    if (!((held | fresh) & uses) && !(rested && lean)) return false;
+    fresh = 0;
+    if (!hold) deaf = held & (KEY.A | KEY.B);
+    return true;
   }
 
   /** What the keys of a game are called: [{ signs: [text], words }], for the line before a run. */
@@ -84,8 +99,8 @@ export function createStick(app, on, press) {
 
   return {
     /** The keys for the next step. */
-    take() { const now = held | fresh | tilted(); fresh = 0; return now; },
-    set, signs, thumbs,
-    clear() { held = fresh = 0; },
+    take() { const now = (held | fresh | tilted()) & ~deaf; fresh = 0; return now; },
+    set, signs, thumbs, eager,
+    clear() { held = fresh = deaf = 0; rested = false; },
   };
 }

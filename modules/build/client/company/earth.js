@@ -117,7 +117,9 @@ export function createEarth(app, core, { redraw, sounds }) {
     key(name, down) { if (name !== 'extra') return false; if (down) tool.mode((mode + 1) % MODES.length); return true; },
     hud() {
       if (stroke) return [{ keys: [], text: 'Let go when it is done', press: `build.${stroke.button}` }, { keys: [stroke.button === 'main' ? 'build.alt' : 'build.main'], text: 'Take it back' }];
-      return [{ keys: ['build.main'], text: `${MODES[mode].title}, hold for more` }, { keys: ['build.alt'], text: OPS[mode] === 'lower' ? 'Raise' : 'Lower' }, { keys: ['Shift', 'Wheel'], text: 'Size' }, { keys: ['build.extra'], text: `Next: ${MODES[(mode + 1) % MODES.length].title}` }];
+      const now = [{ keys: ['build.main'], text: `${MODES[mode].title}, hold for more` }, { keys: ['build.alt'], text: OPS[mode] === 'lower' ? 'Raise' : 'Lower' }];
+      if (app.input.device === 'touch') return now;          // the rest are buttons of the plate, see brush.js
+      return [...now, { keys: ['Shift', 'Wheel'], text: 'Size' }, { keys: ['build.extra'], text: `Next: ${MODES[(mode + 1) % MODES.length].title}` }];
     },
   };
 

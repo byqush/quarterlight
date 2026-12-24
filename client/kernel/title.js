@@ -54,7 +54,7 @@ export function createTitle(app) {
     const onKey = e => { if (!started && !e.repeat && !ui._panelOpen() && ['Enter', ' ', 'Space'].includes(e.key) && document.activeElement !== corner) { e.preventDefault(); start(); } };
     window.addEventListener('resize', fit);
     window.addEventListener('keydown', onKey);
-    app.engine.canvas.addEventListener('pointerdown', start);
+    app.engine.canvas.addEventListener('click', start);           // not pointerdown: the click after it would press what the glass shows by then
     root.addEventListener('escape', e => { if (over) return; e.preventDefault(); back(); });       // the last second of the fall belongs to the world already
     fit();
 
@@ -149,21 +149,21 @@ export function createTitle(app) {
       continue: goOn, taken,
       guest: () => form({
         title: 'WHO HAS NEXT?', fields: [{ ...nameField, autocomplete: 'nickname', extra: dice }], action: 'PLAY',
-        sub: known?.guest ? `${known.name} is a guest without a password. Keep that name to go on where you were. A new name leaves it behind.` : 'A name is enough. You can add a password later.',
+        sub: known?.guest ? `${known.name} has no password. Take a new name, and that one is gone for good.` : 'A name is enough. You can add a password later.',
         async send({ name }) {
           const answer = await app.http.post('/api/guest', { name }), mine = answer.me.name;
           if (mine !== tidy(name) && answer.me.id !== known?.id) ui.toast(`Somebody here is called ${tidy(name)} already, so you are ${mine}.`, { ms: 9000 });       // waits until the world is there
           return answer;
         },
-        after: [link('Sign in', 'signin'), link('Create an account', 'signup'), known ? link(`Back to ${known.name}`, 'continue') : null],
+        after: [link('Sign in', 'signin'), link('Create an account', 'signup'), known ? link('Back', 'continue') : null],
       }),
       signin: () => form({
-        title: 'WELCOME BACK', sub: known?.guest ? `${known.name} is a guest without a password. Signing in as somebody else leaves that one behind.` : null, fields: [nameField, { key: 'password', label: 'PASSWORD', type: 'password', max: 200, autocomplete: 'current-password', extra: eye }], action: 'SIGN IN',
+        title: 'WELCOME BACK', sub: known?.guest ? `${known.name} has no password. Sign in as somebody else, and that one is gone for good.` : null, fields: [nameField, { key: 'password', label: 'PASSWORD', type: 'password', max: 200, autocomplete: 'current-password', extra: eye }], action: 'SIGN IN',
         send: v => app.http.post('/api/login', v), after: [link('Create an account', 'signup'), link('Back', before())],
       }),
       signup: () => form({
         title: 'A NAME OF YOUR OWN',
-        sub: `${known?.guest ? `Keep the name ${known.name}, and it keeps everything. Another name leaves that guest behind. ` : 'Your password goes only to the computer this place runs on. '}Nobody can send you a new password, so keep it somewhere safe.`,
+        sub: `${known?.guest ? 'Under this name you keep everything. A new name starts from nothing. ' : 'Your password goes only to the computer this place runs on. '}Nobody can send you a forgotten password, so write it down.`,
         fields: [{ ...nameField, value: known?.guest ? known.name : '' }, { key: 'password', label: 'PASSWORD, 8 CHARACTERS OR MORE', type: 'password', max: 200, autocomplete: 'new-password', extra: eye }], action: 'CREATE ACCOUNT',
         send: v => app.http.post('/api/signup', v), after: [link('I have one already', 'signin'), link('Back', known ? 'continue' : 'guest')],
       }),
@@ -176,7 +176,7 @@ export function createTitle(app) {
       page = next;
       crt.replaceChildren(pages[next]());
       const name = crt.querySelector('input[name=name]');
-      if (name && typed) name.value = typed;
+      if (name && typed && (next === 'signup' || !known?.guest || typed !== known.name)) name.value = typed;       // the old name is no proposal for a new one
       if (next === 'signup' && known?.guest && name.value === known.name) { name.focus(); name.select(); } else focusFirst();      // whoever is somebody else types over it
     }
     function focusFirst() { ([...crt.querySelectorAll('input')].find(i => !i.value) ?? crt.querySelector('[data-autofocus], button.primary'))?.focus(); }
@@ -193,7 +193,7 @@ export function createTitle(app) {
     return () => {
       window.removeEventListener('resize', fit);
       window.removeEventListener('keydown', onKey);
-      app.engine.canvas.removeEventListener('pointerdown', start);
+      app.engine.canvas.removeEventListener('click', start);
     };
   }
 

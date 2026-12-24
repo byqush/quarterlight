@@ -37,6 +37,8 @@ export const PROPS = [
     id: PROP.grain, title: 'Grain box', category: 'Nature', tags: ['pigeon', 'bird', 'feed', 'life'], size: [0.62, 0.95, 0.5], use: 'Throw some grain', range: 3,
     data: { thrown: 0 }, schema: { thrown: 'num:0..100000000000000' },          // server time of the last handful
   },
+  // Juno tells about it, so it lies before her. Nothing for the shelf: a crack somebody may put anywhere is only a crack.
+  { id: PROP.crack, title: 'Crack with a label', category: 'Street', tags: ['ida', 'label'], size: [0.7, 0.03, 1.76], colliders: 'none', hidden: true, data: {}, schema: {} },
 ];
 
 export const HELP = [

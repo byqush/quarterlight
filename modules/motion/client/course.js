@@ -8,12 +8,12 @@ import { defineSounds } from './course/sounds.js';
 
 const NARROW = 1000;                     // pixels: on a phone held sideways the clock needs the room beside the line, so only its first word is shown
 const AGAIN_FOR = 20000;                 // ms after the finish in which R still means "again"
-const WHY = {
-  fly: 'Flying stops the clock. Walk through the first gate to start again.',
-  seat: 'Sitting down stops the clock. Walk through the first gate to start again.',
-  teleport: 'You left the flight, so the clock has stopped. The first gate starts it again.',
-  time: 'Ten minutes are over, so the clock has stopped. The first gate starts it again.',
-  lost: 'You were offline, so the clock has stopped. The first gate starts it again.',
+const WHY = {                            // two lines on a phone held sideways, where a third one would lie on a key
+  fly: 'Flying stops the clock. The first gate starts it again.',
+  seat: 'Sitting down stops the clock. The first gate starts it again.',
+  teleport: 'You left the flight. The first gate starts the clock again.',
+  time: 'Ten minutes are over. The first gate starts the clock again.',
+  lost: 'You were offline. The first gate starts the clock again.',
 };
 
 export function course(app, motion) {
@@ -101,7 +101,7 @@ export function course(app, motion) {
   app.input.action('motion.quit', { label: 'Stop the run', group: 'Moving', keys: ['Backspace'], when: () => !!state.run && free(), touch: { label: 'Stop', order: 41 } }, { down: quit });
 
   // ── coming and going ────────────────────────────────────────────────────
-  bus.on('world:enter', ({ world }) => { if (world.slug === 'proving-stairs') motion.hint('stairs', 'Four gates, four flights. Walk through one and the clock runs.', { once: true }); });
+  bus.on('world:enter', ({ world }) => { if (world.slug === 'proving-stairs') motion.hint('stairs', 'Four gates, four flights. Walk through one and the clock runs.', { once: true, still: () => !state.run }); });
   bus.on('world:leave', () => { off(); hud.clear(); ghost.clear(); state.last = ''; state.doneAt = -Infinity; }, { order: -50 });
   // The server ends a run as soon as somebody is offline. While they are, another sign covers the screen: it is said when they are back.
   let cut = false;

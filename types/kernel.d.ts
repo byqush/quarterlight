@@ -31,6 +31,7 @@ export interface BlockDef {
   pattern?: string; scale?: number;                 // procedural surface pattern, see shared/blocks.js for the list
   rough?: number; metal?: number;                   // 0..1
   glow?: number;                                    // 0..3 how strongly the surface itself shines
+  room?: boolean;                                   // a lit room behind glass: dark by day, lit towards evening. Glass with the pattern window is one by itself, unless this is false
   light?: [number, number, number];                 // 0..15 per channel, coloured light it throws on its surroundings
   opacity?: number;                                 // below 1 it is drawn in the translucent pass
   solid?: boolean; liquid?: boolean; climb?: boolean; bounce?: number; slip?: number; hurt?: number; push?: XYZ;
@@ -252,7 +253,7 @@ export interface App {
     alpha: number;                                                                 // 0..1 between two fixed steps: blend the last two states of an onFixed simulation with it
     onUpdate(fn: (dt: number, t: number) => void, order?: number): Off;            // ORDER in shared/constants.js
     onFixed(fn: (dt: number, tick: number) => void, order?: number): Off;          // exactly 60 per second
-    uniforms: Record<string, { value: any }>;                                      // uTime, uSunDir, uSunColor, uSkyLight, uGroundLight, uFogColor, uFogDensity, uFogHeight, uWind, uWet, uNight, uPale (0 up to a soft morning, 1 at noon): shared by every material
+    uniforms: Record<string, { value: any }>;                                      // uTime, uSunDir, uSunColor, uSkyLight, uGroundLight, uFogColor, uFogDensity, uFogHeight, uWind, uWet, uNight, uPale (0 up to a soft morning, 1 at noon), uDay (how many lamps behind windows are out: 1 by day, 0 from dusk to dawn): shared by every material
     material(opts: { color?: any; map?: any; rough?: number; metal?: number; glow?: any; glowPower?: number; opacity?: number; vertexColors?: boolean; side?: any; rim?: number; flatShading?: boolean; alphaTest?: number; transparent?: boolean; name?: string }): any;   // lit like the voxels; use it for all props and characters. glow: true glows in the own colour
     lit(object: any, opts?: { every?: number }): void;                              // keeps the object tinted by the coloured block light where it stands; every: ms between two looks, 200 by default
     pass(def: { id: string; order: number; enabled?: () => boolean; render(ctx: any): void }): Off;   // post-processing

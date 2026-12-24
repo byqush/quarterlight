@@ -1,5 +1,5 @@
 // Hints: one quiet sentence with the right key, at the moment it is useful, and never twice. Below the queue are the hints of the shell itself.
-import { actionOn, inRound, keycaps } from '../lib.js';
+import { actionOn, inRound, keycaps, readingTime } from '../lib.js';
 import { HUD } from '../../shared/ids.js';
 import { stepOf } from '../../shared/steps.js';
 import { KEYS } from '../small/dock.js';
@@ -159,7 +159,7 @@ export function createHints(shell, parts) {
 
   /** hint('race.drift', 'Hold it in a bend and you drift.', { keys: ['race.drift'] }). A key may also stand inside the sentence: 'Hold [[race.drift]] in a bend.' still() false means that the situation is over. */
   function hint(id, text, { keys = [], once = true, ms = 7000, still } = {}) {
-    return offer({ id: String(id), text: String(text ?? '').trim(), keys: Array.isArray(keys) ? keys : [keys], once: once !== false, ms: Math.max(2000, Number(ms) || 7000), still: typeof still === 'function' ? still : undefined, polite: inCity() });
+    return offer({ id: String(id), text: String(text ?? '').trim(), keys: Array.isArray(keys) ? keys : [keys], once: once !== false, ms: Math.max(2000, Number(ms) || 7000, readingTime(text)), still: typeof still === 'function' ? still : undefined, polite: inCity() });
   }
 
   // ── watching ────────────────────────────────────────────────────────────

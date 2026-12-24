@@ -5,7 +5,7 @@ import { port, whoField, whoRule } from '../ports.js';
 const num = (key, label, min, max) => ({ key, label, type: 'number', min, max });
 
 export const GAME_KINDS = [
-  { value: 'run', label: 'Run: everybody on their own clock, fastest wins' },
+  { value: 'run', label: 'Run: start any time, fastest wins' },
   { value: 'round', label: 'Round: together at once, most points win' },
   { value: 'together', label: 'Together: all win or nobody does' },
 ];
@@ -19,7 +19,7 @@ export const GAMES = [
     fields: [
       { key: 'title', label: 'Name', type: 'text', max: 24 }, { key: 'kind', label: 'Kind of game', type: 'choice', options: GAME_KINDS },
       num('seconds', 'Time limit in seconds (0: none)', 0, 3600), num('goal', 'Points to win (0: none)', 0, 9999), num('lives', 'Lives (0: endless)', 0, 99),
-      num('lobby', 'Seconds to wait for others (0: starts at once)', 0, 60), num('people', 'Players needed (0: two for teams and Together, else one)', 0, 16),
+      num('lobby', 'Seconds to wait for others (0: starts at once)', 0, 60), num('people', 'Players needed (0: one, in teams and Together two)', 0, 16),
       { key: 'alone', label: 'May begin with fewer', type: 'toggle' }, { key: 'teams', label: 'Two teams', type: 'toggle' }, { key: 'color', label: 'Paint', type: 'color' },
     ],
     gadget: {

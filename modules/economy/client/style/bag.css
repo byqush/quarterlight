@@ -124,6 +124,16 @@ button.economy-pocket:active:not(:disabled) { transform: scale(0.95); box-shadow
   .economy-bag-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .economy-bag-tabs > button { flex: none; }
   .economy-bag-stage { min-height: 0; }
+  /* the picture small and beside the words: above them it would leave no room for the name of the thing */
+  .economy-bag-story { display: grid; grid-template-columns: 5.4rem minmax(0, 1fr); align-content: start; column-gap: var(--s3); padding: var(--s3) var(--s4); }
+  .economy-bag-story > * { grid-column: 2; }
+  .economy-bag-story > .economy-bag-stage { grid-area: 1 / 1 / span 4 / auto; height: 5.4rem; margin: 0; border: 0; border-radius: var(--corner); }
+  .economy-bag-story > .economy-bag-stage > * { width: 5.4rem !important; height: 5.4rem !important; margin: 0; }       /* the drawing brings its size with it */
+  .economy-bag-foot { padding-top: var(--s2); padding-bottom: var(--s2); }
+  .economy-bag-note + .economy-bag-deeds:not([hidden]) { margin-top: var(--s2); }
+  .economy-today { gap: var(--s3); padding: var(--s3) var(--s4); }
+  .economy-purse { flex-direction: row; align-items: center; justify-content: space-between; }
+  .economy-purse > .coins { font-size: 1.9rem; }
   .economy-bag-deeds > .primary { flex-basis: auto; }
   button.economy-pocket { width: 3.6rem; height: 3.6rem; }
   .economy-pocket-pic > img { width: 2.4rem; height: 2.4rem; }

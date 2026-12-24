@@ -1,6 +1,7 @@
-// The stranded racer: who has got her going again, and what that opens. Owner: W14.2.
+// The stranded racer: who has got her going again, what that opens, and whom she knows. Owner: W14.2.
 import { MSG, SCHEMA } from '../shared/ids.js';
 import { FEN, houseTracks } from '../shared/defs/tracks.js';
+import { FEN_KNOWS } from '../shared/defs/fen.js';
 
 export const NEAR = 9, SLOW = 2;             // metres and metres per second. The browser offers it within 8 metres; the rest is for the way of the message
 const LOOK = 900;                            // ms: how fast somebody is, is measured over the last reports, because a browser may say anything about its speed
@@ -47,4 +48,15 @@ export function create(race) {
     }
     return { helped: true };
   });
+
+  // ── whom she knows ──────────────────────────────────────────────────────
+  // Saved per person: 'fen', how often somebody has driven behind her nearly to the end of the chute. By then she has said it all, and the next time she says something else.
+  const scope = id => `user:${id}`, heard = new WeakSet();                          // the runs that are counted already
+  race.on('cart:move', ({ player }) => {
+    const run = race.control.runOf?.(player);
+    if (!run?.helped || !run.branch || heard.has(run) || run.gate < run.track.branches.find(b => b.id === run.branch).gates.length - 3) return;
+    heard.add(run);
+    k.store.set(scope(player.id), 'fen', k.store.get(scope(player.id), 'fen', 0) + 1);
+  });
+  k.net.on(FEN_KNOWS, { schema: SCHEMA.none, rate: [6, 5] }, ({ user }) => ({ times: k.store.get(scope(user.id), 'fen', 0) }));
 }

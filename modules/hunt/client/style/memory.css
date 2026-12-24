@@ -11,3 +11,6 @@
 @keyframes hunt-memory-in { from { opacity: 0; transform: translateY(.5rem); } }
 .calm .hunt-memory-line.is-new { animation: none; }
 @media (max-height: 480px) { .hunt-memory-line { font-size: var(--t-md); padding: .4rem .7rem; } }
+/* On an upright phone the menu stands to the right of it, and the line would run on under it. */
+#ui[data-device=touch][data-screen=small][data-shape=tall] [data-hud='hunt.memory'] { align-self: flex-start; margin-right: var(--dock); }
+#ui[data-device=touch][data-screen=small][data-shape=tall] .hunt-memory-line { max-width: none; margin: 0 0 .5rem; font-size: var(--t-md); }

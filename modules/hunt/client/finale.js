@@ -21,7 +21,7 @@ export function create(hunt) {
     try {
       const r = await app.props.use(prop.id);
       if (r.kind === 'cabinet') scene.start(prop, r);
-      else if (r.kind === 'wait') app.ui.toast(`${r.name} stands before the last cabinet and is thinking. Stay in the city, and you will hear when it is free.`, { ms: 6000 });
+      else if (r.kind === 'wait') app.ui.toast(`${r.name} is thinking before the last cabinet. Stay in the city, and you will hear when it is free.`, { ms: 7000 });
       else panel.open(r);
     } finally { asking = false; }
   }

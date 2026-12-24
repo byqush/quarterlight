@@ -1,5 +1,6 @@
 // The machines in the browser: walking up, playing alone or with a friend, the coin on the glass, watching. Owner: W16.1.
-// The parts: cabinets/model.js the body, glass.js what idle and busy machines show, runs.js one's own run, screen.js what lies over the picture, layout.js where.
+// The parts: cabinets/model.js the body, glass.js what idle and busy machines show, runs.js one's own run, screen.js what lies over the picture, layout.js where,
+// rules.js how long the rule stands there.
 import { CITY, MSG, PROP, STATE } from '../shared/ids.js';
 import { gameOf } from '../shared/games/index.js';
 import { CABINET, growth, sizeOf } from '../shared/defs/cabinets.js';
@@ -9,10 +10,11 @@ import { createStick } from './stick.js';
 import { createModel } from './cabinets/model.js';
 import { createGlasses } from './cabinets/glass.js';
 import { createScreen } from './cabinets/screen.js';
+import { createRules } from './cabinets/rules.js';
 import { createDuo, createSolo } from './cabinets/runs.js';
 import { FOV, eyeFor, layoutOf } from './cabinets/layout.js';
 
-const GLIDE_MS = 480, RULE_MS = 1250;  // the way to the glass, and how long the rule stands there. Both together stay far below three seconds
+const GLIDE_MS = 480;                  // the way to the glass
 const DEAF_MS = 500;                   // after a run, so that the last press of it does not begin the next one
 const OVER_MS = 650;                   // the last picture of a run stands alone for so long
 const COUNT_MS = 4000;                 // the house has this long to count before we say that we wait
@@ -29,7 +31,7 @@ export function create(arcade) {
   const { app } = arcade, { THREE } = app.engine;
   /** { prop, id, layout, side, run, view, phase: 'glide' | 'rule' | 'count' | 'play' | 'counting' | 'wait' | 'result', at, result, off: [] } */
   let me = null, asking = null, news = '';
-  const model = createModel(app), glasses = createGlasses(arcade), prompts = new Map(), silent = new Set();
+  const model = createModel(app), glasses = createGlasses(arcade), rules = createRules(app), prompts = new Map(), silent = new Set();
   const stick = createStick(app, () => me !== null, bit => { if (bit === 16 && me?.phase === 'result' && performance.now() - me.at > DEAF_MS) again(); });
   const screen = createScreen(arcade, stick, { leave: () => leave(), again: () => { if (me?.phase === 'result') again(); }, closed: () => leave() });
   const stateOf = id => app.store.get('state')?.[STATE.cabinet(id)] ?? null;
@@ -121,9 +123,9 @@ export function create(arcade) {
       if (!app.props.get(prop.id)) { ask(MSG.leave, prop.id).catch(() => {}); return; }
       if (a.way === 'play') begin(prop, a);
       else if (a.way === 'next') coinLies(prop, a.place);
-      else if (me?.phase === 'result') waitFor();                     // the friend has not said yes yet; when both have, arcade.begin was here already
+      else if (me?.phase === 'asking') waitFor();                     // the friend has not said yes yet; when both have, arcade.begin was here already
     } catch (err) {
-      if (asking === mine) { if (me?.phase === 'result') leave(); toast(err.message, 'warn'); }
+      if (asking === mine) { if (me?.phase === 'asking') leave(); toast(err.message, 'warn'); }
     } finally { if (asking === mine) asking = null; }
   }
   function again() { const { prop } = me; me.phase = 'asking'; sit(prop).finally(() => { if (me?.phase === 'asking') me.phase = 'result'; }); }
@@ -176,7 +178,7 @@ export function create(arcade) {
     s.phase = players.length === 2 ? 'count' : 'rule';
     s.at = now;
     stick.clear();
-    if (players.length === 1) { s.run.begin(Math.max(s.cameAt + GLIDE_MS, now) + RULE_MS - (now - s.cameAt < GLIDE_MS ? GLIDE_MS * 0.5 : 300)); screen.rule(news || (game.players === 1 && s.run.state?.line !== 0 ? 'Three lamps are your three tries.' : '')); } else screen.count(3, players, a.side, news);
+    if (players.length === 1) { s.run.begin(Math.max(s.cameAt + GLIDE_MS, now) + rules.time(game.id) - (now - s.cameAt < GLIDE_MS ? GLIDE_MS * 0.5 : 300)); screen.rule(news || (game.players === 1 && s.run.state?.line !== 0 ? 'Three lamps are your three tries.' : '')); } else screen.count(3, players, a.side, news);
     news = '';
     glasses.own({ id: prop.id, game, state: () => s.run.state, view: { ...s.view, big: false, fx: {} }, painted: true });
     paint(s);
@@ -227,7 +229,8 @@ export function create(arcade) {
     if (!run) return;
     if (s.phase === 'count' || (s.phase === 'play' && run.two)) run.update();
     if (s.phase === 'count') { const left = run.startAt - app.net.now(); if (left > 0) screen.count(Math.min(3, Math.ceil(left / 1000)), s.players, s.side); else s.phase = 'play'; }
-    if (s.phase === 'rule' && !run.waiting) s.phase = 'play';
+    if (s.phase === 'rule' && stick.eager(run.game, there)) run.begin(now);           // whoever has read it, or knows it, does not wait for the others who read
+    if (s.phase === 'rule' && !run.waiting) { s.phase = 'play'; rules.seen(run.game.id); }
     if (s.phase === 'play') { screen.play(); if (run.over) { s.phase = 'counting'; s.at = now; } }
     if (s.phase === 'counting' && s.unknown && !s.result && app.net.online && now - s.at > LATE_MS) { noResult(s); return; }
     if (s.phase === 'counting') { if (s.result && now >= s.shownAt) showResult(s); else if (!s.result && now - s.at > COUNT_MS && screen.view !== 'wait') screen.wait(app.net.online ? 'The house is counting.' : 'You are offline. The house counts as soon as you are back.'); }

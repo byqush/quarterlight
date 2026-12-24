@@ -40,5 +40,6 @@ export function samples(engine) {
     () => body(new THREE.MeshBasicMaterial({ map, transparent: true }), {}),                  // pictures on boards and in the studio
     ...KINDS.map(({ many, dyed, map: painted, ...opts }) => () => body(engine.material({ ...opts, map: painted ? map : null }), { many, dyed })),
     ...SHADOWS.map(({ map: painted, side = THREE.BackSide, ...how }) => () => body(new THREE.MeshDepthMaterial({ side, map: painted ? map : null }), how)),
+    ...engine._samples,                                                                          // blocks as they are drawn outside of the city
   ];
 }

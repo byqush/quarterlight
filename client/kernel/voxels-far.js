@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { CHUNK } from '../../shared/constants.js';
 import { QL_FUNCS, QL_UNIFORMS } from './engine-glsl.js';
+import { ROOM, VOXEL_FUNCS } from './voxels-glsl.js';
 import { createPages } from './voxels-pages.js';
 import { NORMALS } from './voxels-mesh.js';
 import { LAYERS, SPAN } from './voxels-patterns.js';
@@ -37,6 +38,10 @@ in vec4 aData;
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
 uniform vec3 cameraPosition;
 uniform highp sampler2D uLook;
+#ifdef DAY
+uniform vec3 uSunDir;
+flat out float vShut;          // how much of a slanting sun something nearby keeps away
+#endif
 out vec3 vWorld;
 out vec2 vPlane;               // coordinates on the side, in metres
 flat out vec3 vN;
@@ -62,6 +67,12 @@ void main() {
   load(num, ni, vColor, vColor2, vSurf, vMore);
   if (vWhich != 0) load(int(aData.z + 0.5) | (b >> 4) << 8, ni, vColorB, vColor2B, vSurfB, vMoreB);
   else { vColorB = vColor; vColor2B = vColor2; vSurfB = vSurf; vMoreB = vMore; }
+#ifdef DAY
+  // Between the two of the eight directions the sun stands over. One that stands high looks over most things.
+  float turn = fract(atan(uSunDir.z, uSunDir.x) / 6.2831853) * 8.0;
+  int shut = int(aData.w + 0.5), k = int(turn) & 7;
+  vShut = mix(float(shut >> k & 1), float(shut >> ((k + 1) & 7) & 1), fract(turn)) * (1.0 - smoothstep(0.7, 0.95, uSunDir.y));
+#endif
   // Large quads meet small ones without shared corners. Growing each by a fraction of a pixel closes the pinholes between them. Walls only
   // grow downwards: at the border to the fine world their upper edge would show as a line of dots in the ground.
   wp.xyz += (U * (corner.x * 2.0 - 1.0) + V * (corner.y > 0.5 ? float(ni == 2 || ni == 3) : -1.0)) * distance(wp.xyz, cameraPosition) * 0.00035;
@@ -78,6 +89,9 @@ precision mediump sampler2DArray;
 layout(location = 0) out vec4 outColor;
 in vec3 vWorld;
 in vec2 vPlane;
+#ifdef DAY
+flat in float vShut;
+#endif
 flat in vec3 vN;
 flat in int vWhich;
 flat in vec4 vColor, vColor2, vSurf, vMore, vColorB, vColor2B, vSurfB, vMoreB;
@@ -89,10 +103,9 @@ uniform float uSteady;         // 1: nothing may flicker
 uniform vec2 uEdge;            // metres: where the fine world ends, and where this one does
 ${QL_UNIFORMS}
 ${QL_FUNCS}
+${VOXEL_FUNCS}
 const float SPAN = ${SPAN.toFixed(1)};
 const float NOISE_LAYER = ${LAYERS.indexOf('noise').toFixed(1)};
-
-float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 
 // How much of a pixel lies on odd blocks, along both axes at once.
 vec2 odd(vec2 p, vec2 size) {
@@ -103,9 +116,9 @@ vec2 odd(vec2 p, vec2 size) {
 struct Skin { vec3 albedo, shine; float rough, metal, hide, alpha, take; };         // take: how much lamp light stays on it
 
 // One block as voxels-material.js colours it: its painted pattern, its two colours, what shines by itself.
-Skin skin(vec4 color, vec4 color2, vec4 surf, vec4 more, vec2 dx, vec2 dy, vec3 cell, float facing) {
+Skin skin(vec4 color, vec4 color2, vec4 surf, vec4 more, vec2 dx, vec2 dy, vec3 cell, vec3 v, float facing) {
   Skin s;
-  int anim = int(surf.z + 0.5), mode = int(more.x + 0.5);
+  int anim = int(surf.z + 0.5), mode = int(more.x + 0.5) & ${ROOM - 1};
   vec2 uv = vPlane * more.z / SPAN, du = dx * more.z / SPAN, dv = dy * more.z / SPAN;
   vec4 px;
   if (mode == 5) {
@@ -127,6 +140,12 @@ Skin skin(vec4 color, vec4 color2, vec4 surf, vec4 more, vec2 dx, vec2 dy, vec3 
   }
   s.shine = vec3(0.0);
   s.hide = 0.0;
+#ifdef DAY
+  if (more.x > ${ROOM}.0 && uDay > 0.0) {
+    vec3 unlit = mode == 2 ? mix(color.rgb, PANE, m) * shade : PANE + s.albedo * 0.25;
+    s.shine = windowByDay(s.albedo, s.rough, glow, unlit, mode == 2 ? m : 1.0, 1.0, cell, vPlane, v, vN, max(length(dx), length(dy)));
+  }
+#endif
   if (glow > 0.0) {
     float power = 1.0;
     if (anim == 1) power = 0.72 + 0.28 * sin(uTime * 1.9 + dot(cell, vec3(0.31, 0.17, 0.23)));
@@ -139,7 +158,7 @@ Skin skin(vec4 color, vec4 color2, vec4 surf, vec4 more, vec2 dx, vec2 dy, vec3 
     else if (mode == 3) light = color.rgb * (1.0 - m) * shade * shade;
     else light = s.albedo;
     if (mode != 1) s.hide = 0.7 * clamp(glow * (mode == 2 ? m : mode == 3 ? 1.0 - m : 1.0), 0.0, 1.0);
-    s.shine = light * glow * power * 1.45;
+    s.shine += light * glow * power * 1.45;
   }
   return s;
 }
@@ -157,12 +176,12 @@ void main() {
   vec3 cell = floor(vWorld - vN * 0.03);
   vec2 dx = dFdx(vPlane), dy = dFdy(vPlane);
   float facing = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-  Skin s = skin(vColor, vColor2, vSurf, vMore, dx, dy, cell, facing);
+  Skin s = skin(vColor, vColor2, vSurf, vMore, dx, dy, cell, v, facing);
   if (vWhich != 0) {
     vec2 o = odd(vPlane, max(abs(dx) + abs(dy), vec2(0.001)));
     float w = dot(vec4(vWhich & 1, vWhich >> 1 & 1, vWhich >> 2 & 1, vWhich >> 3 & 1), vec4((1.0 - o.x) * (1.0 - o.y), o.x * (1.0 - o.y), (1.0 - o.x) * o.y, o.x * o.y));
     if (w > 0.004) {
-      Skin b = skin(vColorB, vColor2B, vSurfB, vMoreB, dx, dy, cell, facing);
+      Skin b = skin(vColorB, vColor2B, vSurfB, vMoreB, dx, dy, cell, v, facing);
       s.albedo = mix(s.albedo, b.albedo, w); s.shine = mix(s.shine, b.shine, w);
       s.rough = mix(s.rough, b.rough, w); s.metal = mix(s.metal, b.metal, w); s.hide = mix(s.hide, b.hide, w); s.alpha = mix(s.alpha, b.alpha, w); s.take = mix(s.take, b.take, w);
     }
@@ -172,6 +191,9 @@ void main() {
 
   // Real lamp light is worked out a little further than the fine world reaches. Before that ends, the estimate of voxels-lod.js takes over.
   float known = 1.0 - smoothstep(uEdge.x + 2.0, uEdge.x + 34.0, flatDist), open = 1.0, sky = 1.0;
+#ifdef DAY
+  qlBeyond = 1.0 - vShut;
+#endif
   vec3 at = vWorld + vN * 0.5, t = clamp(at.xzy / uVolSize.xzy, 0.0, 1.0), block = vec3(0.0);
   if (known < 1.0) block = textureLod(uGlow, t, 0.0).rgb;
   if (known > 0.0 && all(greaterThan(at, vec3(0.0))) && all(lessThan(at, uVolSize))) {
@@ -180,6 +202,9 @@ void main() {
     block = mix(block, textureLod(uVolRgb, t, 0.0).rgb * k, known);
     sky = mix(1.0, clamp(1.0 - sd.g * k, 0.0, 1.0), known);
     open = mix(1.0, free, known);
+#ifdef DAY
+    if (sky > 0.35 && dot(n, uSunDir) > 0.0) qlBeyond = mix(qlBeyond, sunBeyond(at, uShadowParams.x > 0.5 ? 5 : 3), known);
+#endif
   }
   vec3 color = qlLight(s.albedo, n, v, vWorld, cameraPosition, block * s.take, sky, 0.3 + 0.7 * open, s.rough, s.metal) * s.alpha;
   color = color * (1.0 - s.hide) + s.shine + block * block * (1.0 - s.alpha) * 0.12;              // a room behind a pane

@@ -111,7 +111,7 @@ export function createDialogs(app, layer, changed) {
       d.body ? h('div.dialog-body', { id: bodyId }, typeof d.body === 'string' ? d.body.split('\n').map(line => h('p', null, line)) : d.body) : null,
       fields.length ? h('div.col.dialog-fields', null, fields.map(f => f.el)) : null,
       h('div.dialog-actions', null, buttons));
-      const back = h('div.dialog-back', { onpointerdown: e => { if (e.target === back) finish(null); } }, el);
+      const back = h('div.dialog-back', { ontouchstart: e => { if (e.target === back) e.preventDefault(); }, onpointerdown: e => { if (e.target === back) finish(null); } }, el);
       const me = { el, back, cancel: () => finish(null) };
 
       stack.push(me);

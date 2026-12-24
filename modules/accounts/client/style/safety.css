@@ -138,13 +138,33 @@ button.accounts-desk-name:disabled { opacity: 1; }
 @media (max-width: 820px) {
   .accounts-desk > .tabs { flex-wrap: nowrap; padding: 0 var(--s4); gap: 0 var(--s4); }
   .accounts-desk > .tabs > button > .icon { display: none; }
-  .accounts-desk-split { grid-template-columns: 1fr; grid-template-rows: minmax(9rem, 34%) minmax(0, 1fr); }
+  .accounts-desk-split { grid-template-columns: 1fr; grid-template-rows: fit-content(34%) minmax(0, 1fr); }      /* a short list leaves its room to the report */
   .accounts-desk-side { border-right: 0; border-bottom: 1px solid var(--line); }
   .accounts-desk-side > .accounts-desk-keys:has(kbd) { display: none; }
   .accounts-desk-detail { padding: var(--s4); }
   .accounts-desk-form > .accounts-desk-actions { bottom: calc(-1 * var(--s4)); }
   .accounts-desk-head { flex-wrap: wrap; }
   .accounts-desk-head > div { flex-basis: calc(100% - 5rem); }
+  .accounts-desk-name { flex-wrap: wrap; gap: 0 var(--s2); }       /* a long name keeps its line, the badge goes below */
+}
+/* too narrow for columns: every row of the two tables is a small card, its cells below each other */
+@media (max-width: 620px) {
+  .accounts-desk-table, .accounts-desk-table > tbody { display: block; }
+  .accounts-desk-table > thead { display: none; }
+  .accounts-desk-table > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem var(--s3); padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+  .accounts-desk-table > tbody > tr > td { grid-column: 1 / -1; padding: 0; border: 0; }
+  .accounts-desk-table:not(.is-log) > tbody > tr > td:first-child { grid-column: 1; }
+  .accounts-desk-table:not(.is-log) > tbody > tr > td:last-child { grid-column: 2; grid-row: 1; }
+  .accounts-desk-table:not(.is-log) td:nth-child(4)::before { content: 'By '; }
+  .accounts-desk-table:not(.is-log) td:nth-child(4) > .sub { display: inline; margin-left: var(--s2); }
+  .accounts-desk-table.is-log td.num { font-size: var(--t-sm); }
+}
+@media (max-width: 480px) {
+  .accounts-desk-seg .icon { display: none; }                     /* all four measures in one row */
+  .accounts-desk-seg > button { flex: 1 1 auto; padding-left: 0.6rem; padding-right: 0.6rem; }
+  .accounts-desk-actions { gap: var(--s2); }                       /* and both buttons beside each other, so that the length of a ban is not covered */
+  .accounts-desk-actions > button { padding-left: 0.7rem; padding-right: 0.7rem; }
+  .accounts-desk-actions > button > .icon { display: none; }
 }
 @media (pointer: coarse) { .accounts-report-reason { min-height: var(--touch); } }
 @media (pointer: coarse) { .accounts-desk-side > .accounts-desk-keys:has(kbd) { display: none; } }

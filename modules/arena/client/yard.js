@@ -148,7 +148,8 @@ export function create(arena) {
   app.bus.on('world:enter', () => {
     clearTimeout(timer);
     if (!arena.inYard()) return;
-    timer = setTimeout(() => { if (arena.inYard() && !arena.me().bout) app.tryUse('shell')?.hint('arena.yard', 'Follow the yellow lines to the lift: they lead down into the Pit. Up here nobody can hurt you.', { once: true, still: () => arena.inYard() && !arena.me().bout }); }, HINT_MS);
+    const free = () => arena.inYard() && !arena.me().bout && !arena.rings?.asks?.();              // whoever stands at the Ring and is asked something has found their way
+    timer = setTimeout(() => { if (free()) app.tryUse('shell')?.hint('arena.yard', 'Follow the yellow lines to the lift down into the Pit. Up here nobody can hurt you.', { once: true, still: free }); }, HINT_MS);
   });
   app.bus.on('world:leave', () => clearTimeout(timer));
   return {};

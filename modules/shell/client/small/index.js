@@ -29,7 +29,7 @@ function createWide(shell) {
 
   function offer() {
     if (part || device.kind !== 'touch' || inside() || settings.get(SETTING) || memory.get('wide')) return;
-    if (ui.anyOpen() || app.store.get('mode') !== 'play') { timer = setTimeout(offer, 4000); return; }
+    if (ui.anyOpen() || app.store.get('mode') !== 'play' || app.store.get('logic.game') || ui.root.matches('.race-drive-on, .arena-fights, .arena-asks, .motion-runs')) { timer = setTimeout(offer, 4000); return; }
     memory.set('wide', true);
     shell.asking = true;
     part = ui.hud({

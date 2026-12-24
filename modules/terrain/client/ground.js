@@ -194,7 +194,8 @@ function createTool(app, build, shape) {
     hud() {
       if (stroke) return [{ keys: [], text: 'Let go when it is done', press: 'build.main' }, { keys: ['build.alt'], text: 'Take it back' }];
       const lines = [{ keys: ['build.main'], text: `${WAYS[way].title}, hold for more` }];
-      if (way === 0) lines.push({ keys: ['build.alt'], text: 'Paint with what you look at' });
+      if (way === 0) lines.push({ keys: ['build.alt'], text: 'Paint with this' });
+      if (app.input.device === 'touch') return lines;                                        // the plate has a button for the rest, and a second row of hints would lie over the picture
       return [...lines, { keys: ['Shift', 'Wheel'], text: 'Size' }, { keys: ['build.extra'], text: `Next: ${WAYS[(way + 1) % WAYS.length].title}` }];
     },
   };

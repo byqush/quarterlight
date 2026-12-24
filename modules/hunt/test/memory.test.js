@@ -43,7 +43,7 @@ test('the shutter knows who has been in all four rooms', async () => {
   try {
     const ann = await s.client({ name: 'Ann' });
     await ann.enter(SLUG.shop);
-    await assert.rejects(use(s, 'Ann', ann, 'hunt:shutter'), /do not know her yet.*none of her four memories/);
+    await assert.rejects(use(s, 'Ann', ann, 'hunt:shutter'), /do not know her yet.*four doorways near the bench/);
     await visit(s, 'Ann', ann, ROOMS.slice(0, 2));
     await assert.rejects(use(s, 'Ann', ann, 'hunt:shutter'), err => /two of her four memories/.test(err.message) && ROOMS.slice(2).every(r => err.message.includes(r.name)) && !err.message.includes(ROOMS[0].name));
     // behind the shutter of the common copy there is nothing, and nobody stays there

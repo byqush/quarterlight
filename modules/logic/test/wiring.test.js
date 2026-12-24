@@ -8,7 +8,7 @@ import core from '../../core/shared/index.js';
 import logic from '../shared/index.js';
 import { createPlan } from '../shared/kit.js';
 import hunt from '../shared/kits/hunt.js';
-import { isArea, matches, misfit, nameOf, pairs, sentence, sizeOf, slack, tryPort } from '../client/wiring/words.js';
+import { brief, isArea, matches, misfit, nameOf, pairs, sentence, sizeOf, slack, tryPort } from '../client/wiring/words.js';
 import { stage, stagePlay } from './stage.js';
 
 const reg = new Registries();
@@ -44,6 +44,13 @@ test('wires in words, sizes, slack and search', () => {
   assert.ok(slack(40, 9, 9, 8) <= 0.91, 'a cable does not lie in the floor');
   assert.equal(slack(10, 8.05, 8.05, 8), 0);
   assert.ok(matches('open DOOR', 'Sliding door', ['open', 'gate']) && !matches('open lamp', 'Sliding door', ['open']));
+});
+
+test('the wires to choose from say only what tells them apart', () => {
+  const way = (out, input, tells, does) => ({ out, in: input, tells, does });
+  assert.deepEqual(brief([way('pressed', 'toggle', 'Pressed', 'Open or close'), way('pressed', 'open', 'Pressed', 'Open')]), ['Open or close', 'Open']);
+  assert.deepEqual(brief([way('start', 'light', 'Game starts', 'Light'), way('over', 'light', 'Game over', 'Light')]), ['Game starts', 'Game over']);
+  assert.deepEqual(brief([way('start', 'open', 'Game starts', 'Open'), way('over', 'close', 'Game over', 'Close')]), ['Game starts, then: Open', 'Game over, then: Close']);
 });
 
 test('only builders wire, cut, try and watch', async () => {

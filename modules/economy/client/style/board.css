@@ -52,11 +52,11 @@
 .economy-bill > dd { margin: 0; text-align: right; }
 .economy-bill > .is-sum { padding-top: 0.45rem; border-top: 1px solid var(--line); color: var(--paper); font-weight: 700; font-size: var(--t-lg); }
 .economy-board-go > button { min-width: 14rem; }
-.economy-notice { display: flex; text-align: left; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); background: var(--bulb-well); border-left: 3px solid var(--bulb); border-radius: var(--corner); }
+.economy-notice { display: flex; flex-wrap: wrap; text-align: left; text-wrap: pretty; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); background: var(--bulb-well); border-left: 3px solid var(--bulb); border-radius: var(--corner); }
 .economy-notice > svg { flex: none; color: var(--bulb); }
-.economy-notice > .grow { flex: 1 1 0; }
+.economy-notice > .grow { flex: 1 1 15rem; }       /* narrower than that and the button goes below the words */
 .economy-not-yet { display: grid; gap: var(--s3); }
-.economy-notice > button { flex: none; }
+.economy-notice > button { flex: none; margin-left: auto; }
 
 /* ── my offers ───────────────────────────────────────────────────────────────────────────────────────────── */
 .economy-board-mine { flex: 1 1 0; display: flex; flex-direction: column; gap: var(--s4); min-height: 0; overflow: auto; padding: var(--s4) var(--pad) var(--s5); }
@@ -158,6 +158,10 @@ button.economy-slot[aria-pressed=true] { outline: 2px solid var(--bulb); outline
   .economy-slot > .economy-pic { width: 2.7rem; height: 2.7rem; }
   .economy-slot > .economy-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .economy-below { min-height: 9rem; padding-inline: var(--s3); }
+  .economy-asking { width: min(20rem, 60vw); gap: var(--s2) var(--s3); padding: 0.8rem 0.9rem 1rem; }                    /* beside the dock, as wide as every other question */
+  /* whoever may not give yet has nothing to put down: the own half is one line, and the reason gets the room */
+  .is-taking .economy-half.is-mine > :is(.economy-slots, .economy-half-coins) { display: none; }
+  .is-taking > .economy-below { overflow: auto; }
   .economy-trade-foot { flex-direction: column; align-items: stretch; gap: var(--s2); padding: var(--s2) var(--s3) var(--s3); }
 }
 /* a phone held sideways: both halves, the bag, the sentence and the big button are on the screen together */

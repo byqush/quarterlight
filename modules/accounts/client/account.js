@@ -2,7 +2,7 @@
 import { month } from '../shared/time.js';
 import { createForms } from './account-forms.js';
 
-const GOODBYE_MS = 2600;
+const READ_MS = 2400, DARK_MS = 2200;      // the farewell: first it can be read, then the light goes out
 const PHONE = /iPhone|Android|iPad/;
 
 export function createAccount(a) {
@@ -131,8 +131,8 @@ export function createAccount(a) {
       const { name } = app.store.get('me');
       app.net._stop();                                       // the line ends with the account; left alone it would dial again and say "you are signed out" over the farewell
       ui.closeAll();
-      ui.banner(`GOODNIGHT, ${name.toUpperCase()}`, { sub: 'Your light is out. Thank you for playing.', tone: 'ash', ms: GOODBYE_MS + 1000 });
-      ui.fade(1, GOODBYE_MS).then(() => location.assign(location.pathname));       // a fresh page is the way back to the title
+      ui.banner(`GOODNIGHT, ${name.toUpperCase()}`, { sub: 'Your light is out. Thank you for playing.', tone: 'ash', ms: READ_MS + DARK_MS + 1000 });
+      setTimeout(() => ui.fade(1, DARK_MS).then(() => location.assign(location.pathname)), READ_MS);       // a fresh page is the way back to the title
     } }, label);
     return h('section.accounts-section', null, h('h3', null, 'Leave for good'), h('p.sub', null, sub), button);
   }

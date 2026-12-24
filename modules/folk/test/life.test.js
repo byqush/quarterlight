@@ -5,6 +5,7 @@ import { check } from '../../../shared/schema.js';
 import { CROWD, FLOCK, PROPS, REACH, STREET, SWARM, WAYS } from '../shared/defs/life.js';
 import { HOUSE, PROP } from '../shared/ids.js';
 import { doorsOf, pairs } from '../server/life.js';
+import { LINES } from '../server/lines/index.js';
 import { server, sleep } from '../../../tools/testkit.mjs';
 
 let s, k, ann, bob, city;
@@ -41,6 +42,17 @@ test('grain box, pigeons and two cats stand in the city and belong to the house'
   for (const type of [PROP.grain, PROP.pigeons, PROP.cat]) for (const p of of(type)) assert.equal(p.by, HOUSE);
   const [box] = of(PROP.grain), [flock] = of(PROP.pigeons);
   assert.ok(Math.hypot(box.x - flock.x, box.z - flock.z) < 6, 'the birds live beside their box');
+});
+
+test('the crack Juno tells about lies before her feet, on slabs, and can be read by whoever stands there', () => {
+  const [crack, ...more] = city.props.all(PROP.crack), juno = city.world.marks['folk-flower-seller'][0], yaw = juno.data.yaw;
+  assert.ok(crack && !more.length && crack.by === HOUSE);
+  const x = crack.x - juno.x, z = crack.z - juno.z, out = x * Math.sin(yaw) + z * Math.cos(yaw);
+  assert.ok(out > 0.9 && out < 2 && Math.hypot(x, z) < 2, 'in front of her, within two metres');
+  assert.equal(crack.yaw, yaw, 'its near end points to the visitor');
+  const under = city.voxels.get(Math.floor(crack.x), Math.round(crack.y) - 1, Math.floor(crack.z)), here = city.voxels.get(Math.floor(crack.x), Math.round(crack.y), Math.floor(crack.z));
+  assert.ok(under && !here, 'on the ground, and nothing stands on it');
+  assert.ok(LINES.juno.greet[1].includes('NOT YET'), 'her sentence and the strip say the same');
 });
 
 test('a handful is seen by everybody, thrown often it is told seldom and never refused', async () => {

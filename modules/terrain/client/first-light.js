@@ -294,7 +294,7 @@ export function createFirstLight(app) {
   async function sleep() {
     if (asked) return;
     asked = true;
-    try { if (await app.ui.confirm('Let the whole city fall asleep? It goes dark for everybody who is here, and can be woken again.', { yes: 'Let it sleep', no: 'Not yet' })) await ask(MSG.sleep, {}); } finally { asked = false; }
+    try { if (await app.ui.confirm('Let the whole city fall asleep?\nIt goes dark for everybody who is here, and can be woken again.', { yes: 'Let it sleep', no: 'Not yet' })) await ask(MSG.sleep, {}); } finally { asked = false; }
   }
 
   // ── coming and going ────────────────────────────────────────────────────

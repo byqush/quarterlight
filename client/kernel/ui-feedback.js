@@ -67,7 +67,7 @@ export function createToasts(lane, room = () => MAX_TOASTS) {
     setTimeout(() => t.el.remove(), 200);
     fit();
   }
-  const arm = t => { clearTimeout(t.timer); t.timer = setTimeout(leave, room() === 1 && waiting.length ? t.ms * HURRY : t.ms, t); };
+  const arm = t => { clearTimeout(t.timer); t.timer = setTimeout(leave, Math.max(t.text.split(/\s+/).length * 1000 / 3, room() === 1 && waiting.length ? t.ms * HURRY : t.ms), t); };       // a second for every three words, whoever waits
 
   function show(t) {
     t.badge = h('b.toast-count', { hidden: t.count < 2 }, `×${t.count}`);

@@ -167,5 +167,9 @@ button.social-voice-lamp[data-state=live], button.social-voice-lamp[data-state=l
   .social-desk { grid-template-columns: 1fr; }
   .social-paper { padding: 1.2rem 1.2rem 1rem; }
   .social-tray { grid-template-columns: 1fr; }
+  /* why no gifts go along is a long sentence, and the button to send the letter stands below it */
+  .social-tray:has(> .social-tray-no) { margin-top: var(--s3); padding: 0.6rem var(--s3); }
+  .social-tray-no { font-size: var(--t-sm); line-height: 1.35; }
+  .social-writing-foot { margin-top: var(--s3); }
   button.social-voice-lamp { min-width: 0; min-height: 2.6rem; }
 }

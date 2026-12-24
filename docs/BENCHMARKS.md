@@ -77,7 +77,7 @@ The first report claimed a gain into the city that nobody could have seen: only 
 The view over the city (quality 2, ahead) takes 6.9 ms, 11.2 at the 95th percentile. When everything that rests is drawn into the shadow map anew, every few seconds, that one picture holds 349 draw calls and 944,000 triangles,
 five percent over the budget for triangles, and still takes less than 13 ms.
 
-### 2026-12-24, after wave 3 (22 modules), measured by the director on a quiet machine
+### 2026-12-24, after wave 3 (21 modules), measured by the director on a quiet machine
 
 | Overglass, 1600x900 | median ms | 95th percentile | JavaScript | graphics chip | draw calls | triangles |
 | --- | --- | --- | --- | --- | --- | --- |

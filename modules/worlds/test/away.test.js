@@ -12,16 +12,16 @@ test('worlds: the news of an absence in words', () => {
   const text = (...a) => tellAway(...a)?.text ?? null;
   assert.equal(text([]), null);
   assert.equal(text([yard([person('Bob')])]), 'Bob visited Borrowed Afternoon.');
-  assert.equal(text([yard([person('Bob', { liked: true, ...line('What a pond!') })])]), 'Bob visited Borrowed Afternoon, liked it and wrote "What a pond!"');
-  assert.equal(text([yard([person('Bob', { visited: false, liked: true })])]), 'Bob liked Borrowed Afternoon.');
+  assert.equal(text([yard([person('Bob', { liked: true, ...line('What a pond!') })])]), 'Bob visited Borrowed Afternoon, gave it a heart and wrote "What a pond!"');
+  assert.equal(text([yard([person('Bob', { visited: false, liked: true })])]), 'Bob gave Borrowed Afternoon a heart.');
   assert.equal(text([yard([person('Bob', { visited: false, ...line('Hello') })])]), 'Bob wrote in the guest book of Borrowed Afternoon: "Hello"');
   assert.equal(text([yard([person(null)])]), 'Somebody visited Borrowed Afternoon.');
-  assert.equal(text([yard([person('Bob', line('One', 1)), person('Cleo', { liked: true, ...line('Two', 2) }), person('Dan')])]), 'Bob, Cleo and Dan visited Borrowed Afternoon. Cleo liked it and wrote "Two", and one more line waits for you.');
+  assert.equal(text([yard([person('Bob', line('One', 1)), person('Cleo', { liked: true, ...line('Two', 2) }), person('Dan')])]), 'Bob, Cleo and Dan visited Borrowed Afternoon. Cleo gave it a heart and wrote "Two", and one more line waits.');
   assert.equal(text([yard(['Bob', 'Cleo', 'Dan', 'Eva', 'Fay'].map(n => person(n, { liked: true })))]), 'Bob, Cleo and 3 others visited Borrowed Afternoon. You have 5 new hearts.');
-  assert.equal(text([yard([person('Bob')]), { id: 'w2', name: 'Kiln Street', people: [person('Bob', { liked: true })] }]), 'Bob visited Borrowed Afternoon and Kiln Street. Bob liked Kiln Street.');
+  assert.equal(text([yard([person('Bob')]), { id: 'w2', name: 'Kiln Street', people: [person('Bob', { liked: true })] }]), 'Bob visited Borrowed Afternoon and Kiln Street. Bob gave Kiln Street a heart.');
   assert.equal(text([], [{ id: 'w3', name: 'Salt Quay', by: 'Ann' }]), 'Ann made you a builder of Salt Quay.');
   assert.equal(text([yard([person('Bob', line('Hi'))])], [{ id: 'w3', name: 'Salt Quay', by: 'Ann' }]), 'Bob visited Borrowed Afternoon and wrote "Hi". Ann made you a builder of Salt Quay.');
-  assert.ok(text([yard([person('Bob', line('x'.repeat(140)))])]).length < 180);
+  assert.ok(text([yard([person('Bob', line('x'.repeat(140)))])]).length < 120);
   assert.deepEqual([tellAway([yard([person('Bob', line('Hi'))])]).open, tellAway([yard([person('Bob')])]).open, tellAway([], [{ id: 'w3', name: 'Q', by: 'A' }]).open], ['book', 'page', 'go']);
 });
 
@@ -47,7 +47,7 @@ test('worlds: whoever comes back is told once what happened', async t => {
   const visit = async () => { await bob.enter('overglass'); await bob.enter(id); };
 
   const news = await away(async () => { await visit(); await bob.request('worlds.like', { world: id, on: true }); await bob.request('worlds.sign', { world: id, text: 'What a pond!' }); });
-  assert.deepEqual(news, { text: 'Bob visited Borrowed Afternoon, liked it and wrote "What a pond!"', world: { id, name: 'Borrowed Afternoon' }, open: 'book' });
+  assert.deepEqual(news, { text: 'Bob visited Borrowed Afternoon, gave it a heart and wrote "What a pond!"', world: { id, name: 'Borrowed Afternoon' }, open: 'book' });
   assert.equal(await away(() => {}), null, 'nothing is told twice');
   hides = true;
   assert.equal((await away(visit)).text, 'Somebody visited Borrowed Afternoon.');

@@ -37,6 +37,9 @@ export function createMemory(app) {
   };
 }
 
+/** ms somebody needs to read this: a second for three words. No sentence of the shell goes away earlier. */
+export const readingTime = text => String(text ?? '').trim().split(/\s+/).length * 1000 / 3;
+
 /** 7 -> "7 m", 1240 -> "1.2 km". */
 export const metres = d => (d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`);
 

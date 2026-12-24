@@ -1,5 +1,6 @@
 // What seven of the fourteen say: Odile, Juno, Osric, Captain Lull, Ansel, Imani and Old Pell. The shape is described in index.js, the voices in shared/people.js.
-// Nobody here knows where Ida is, and nobody says anything about the Hunt.
+// Nobody here knows where Ida is, and nobody says anything about the Hunt. What they do remember is one small thing she did for each of them.
+// Ansel is the only one who puts the sun and the kettle side by side, and he leaves it at that: whoever wants to know more has to have seen the shop.
 
 export const NORTH = {
   odile: {
@@ -10,7 +11,7 @@ export const NORTH = {
     ],
     greet: [
       'Steady light on all streets. One visitor.',
-      'Evening, unchanged. You, back again. Good conditions.',
+      'Calm and clear. My round starts at my own door, so the way home is always lit. Ida Arkwright worked that out. She gave no reason.',
       'Brighter spell arriving from your direction, {name}.',
       '{name}. The forecast said warm, and here you are.',
       'It has been dim without you, {name}. Several days of it. Improving now.',
@@ -68,7 +69,7 @@ export const NORTH = {
     ],
     greet: [
       'There you are again! Is it the flowers, or is it me?',
-      'Would you hold this stem a moment? No? Hello, then!',
+      'Did you know Ida Arkwright once put a label on a crack in the pavement for me? It says NOT YET. Is that not hopeful?',
       '{name}! Did you know the marigolds turn when you come round the corner?',
       '{name}, my dear, shall I pretend I was not watching for you?',
       '{name}! Where have you been so long? Do you know a fern unrolled in the meantime?',
@@ -124,7 +125,7 @@ export const NORTH = {
     ],
     greet: [
       'You have come from a door, I can tell by the dust. Splendid dust. Do not tell me the colour. Tell me the colour.',
-      'Ah! Somebody who goes places. I sharpened a pencil for you, in general.',
+      'My best map? Ida Arkwright went through a door for me and counted. Four hundred and six steps, and one cat. The cat is to scale. I am told.',
       '{name}! I have left a margin for whatever you saw today.',
       '{name}, sit, sit. On every map I draw now there is a small figure that goes first. Guess who. I do.',
       '{name}! Days without a report. I had to draw your whole journey myself. There were sea caves. I assume.',
@@ -180,8 +181,8 @@ export const NORTH = {
       'Mind the kerb. It drops off deep there. Captain Lull. Welcome ashore.',
     ],
     greet: [
-      'Ahoy. Quiet water. Quiet enough.',
       'You again. Tide brings what it likes.',
+      'Evening. One ticket sold so far. To Ida Arkwright. Told her there is no boat. She said, then I am early.',
       '{name}. Come alongside.',
       '{name}. Saw your lights a long way off. Good to have you in harbour.',
       '{name}. Long voyage, that was. Kept your mooring free.',
@@ -239,7 +240,7 @@ export const NORTH = {
     ],
     greet: [
       'You are 7 seconds later than I guessed. I guess for 1 hour each evening.',
-      '2 visits, or more. I would have to look at the list. I have a list.',
+      '1 of my clocks was never right. Ida Arkwright took off its hands. Now it is never wrong, she said. I have checked it 300 times. True.',
       '{name}. 9 seconds early. Do not let it go to your head.',
       '{name}. I set 1 clock to the time you usually come. It is the only one that is right.',
       '{name}. You were gone for days. I counted 3 and then hid the calendar.',
@@ -249,7 +250,7 @@ export const NORTH = {
       ['A tram is due every 35 seconds. It comes after 34, or 35, or 36. That is not a timetable, that is jazz.', 'I like jazz.', 'So does 1 of my clocks. We had to separate them.'],
       ['A second is longer than people think. Watch. There. You could have said 3 kind words.', 'You look well today.', '4 words. In 1 second. That is waste. Thank you.'],
       ['The sun has stood 4.9 degrees over the horizon since it stopped. I measure it, in case it feels watched.', 'And does it?', 'It blinked once. It was a pigeon. That was 1 bad night.'],
-      ['Winding takes 2 hours. By the last clock the first is tired. I know 14 people like that.', 'Take a day off.', 'Which one? They are all 1 long evening.'],
+      ['The evening the sun stopped, 1 kettle began to whistle below the terrace. In the same minute. I wrote both down.', 'Whose kettle was it?', 'Nobody came to take it off. It whistled for 19 minutes. It may be chance. A day has only 1440 minutes, and things have to share them.'],
       ['Eggs: 6 minutes. Tea: 4. A good apology: under 10 seconds, or it turns into a speech.', 'And a good joke?', '3 seconds, then 1 of silence. You are in it now.'],
     ],
     friend: [
@@ -295,8 +296,8 @@ export const NORTH = {
       'You came down those steps too fast. Breathe. There. I am Imani. Now we have met properly.',
     ],
     greet: [
-      'You are back, and still on your feet. Lean on something. Good.',
       'Shoulders down. Lower. That is better. Good evening.',
+      'Back again. Good. Ida Arkwright once mended my shoe while I stood in it. She did not ask me to sit. You, however. Sit.',
       '{name}. You look brighter than last time. Keep doing whatever that was.',
       '{name}. Come here, out of the draught. I saved you the quiet side of the lamp.',
       '{name}. That was too long. You are well, I can see it. Do not do that again.',

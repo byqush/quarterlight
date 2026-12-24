@@ -41,7 +41,7 @@ export function createMoney(eco) {
       list.length ? h('ul.economy-sources', null, list.map(([source, coins]) => {
         const most = capOf(source, each);
         return h('li', null, h('span', null, nameOf(source)), h('span.num.sub', null, `${fmt(coins)} of ${fmt(most)}`), meter(coins, most, nameOf(source)));
-      })) : h('p.economy-sources.sub', null, 'Nothing earned today so far. Visitors in your worlds, hearts and new friends all pay a little.'));
+      })) : h('p.economy-sources.sub', null, 'Nothing earned yet today. Favours, races and games all pay.'));
   }
 
   function line({ amount, balance, reason, other, at }) {

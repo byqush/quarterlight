@@ -209,7 +209,7 @@ export function createHelp(app, ui) {
       if (!find(pageId)) pageId = pages[0]?.id ?? null;
       for (const b of tabs) b.setAttribute('aria-selected', !words.length && b.dataset.tab === tab);
       view.replaceChildren(words.length ? found(words) : tab === 'pages' ? handbook()
-        : h('div', null, h('p.help-lead', null, 'Walk up to anything and look at it: if it can be used, a sign tells you the key. If you get lost, the menu has a way home, and continuing is always free.'), drawKeys(keyGroups()), without()));
+        : h('div', null, h('p.help-lead', null, 'Walk up to anything and look at it: if it can be used, a sign tells you how. If you get lost, the menu has a way home, and continuing is always free.'), drawKeys(keyGroups()), without()));
       view.scrollTop = 0;
     }
     draw();

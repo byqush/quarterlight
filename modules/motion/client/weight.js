@@ -47,6 +47,6 @@ export function weight(app, motion) {
     if (!(flying || early) || line.phase === 'held' || line.phase === 'out' || !may()) { show(false); return; }
     const near = line.inReach() && input.wins(ID);
     show(flying && near);
-    if (near && early) { told = true; motion.hint('line', 'Something high up? Hold [[motion.hook]] and swing from it on your coin line.'); }
+    if (near && early) { told = true; motion.hint('line', 'Something high up? Hold [[motion.hook]] and swing from it.'); }
   }, ORDER.UI);
 }

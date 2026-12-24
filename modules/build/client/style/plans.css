@@ -54,6 +54,8 @@ button.build-plan-card[aria-pressed=true] { background: var(--bulb-well); border
   .build-plan-sheet, .build-plan-do > p, .build-plan-words > p.dim { display: none; }
   .build-plan-do { flex-direction: row; }
 }
+/* two buttons beside each other on a phone: the words need the room of the signs to stay in one line */
+@media (max-width: 480px) { .build-plan-do > button { padding: 0 0.5rem; } .build-plan-do > button > .icon { display: none; } }
 
 /* ── how far a Raising is ────────────────────────────────────────────────────────────────────────────────── */
 .build-raise-bar { --done: 0; height: 0.55rem; background: var(--track); border-radius: 2px; overflow: hidden; }

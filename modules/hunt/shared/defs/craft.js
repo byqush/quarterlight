@@ -12,7 +12,7 @@ export const PROPS = [
   { ...common, id: THING.lamp, title: 'Toy lamp', size: [0.7, 3, 0.7], colliders: [{ c: [0, 1.4, 0], h: [0.1, 1.4, 0.1] }], data: { i: 0, s: 0 }, schema: { i: 'int:0..20', s: 'int:0..400' } },
   { ...common, id: THING.sign, title: 'Sign on a stake', category: 'Signs', size: [2.4, 1.5, 0.2], still: true, colliders: 'none', data: { text: 'GO ON THEN' }, schema: { text: 'string:1..64' } },
   { ...common, id: THING.frame, title: 'What is missing', size: [12, 8, 12], colliders: 'none', data: { n: 1, box: [5, 6, 5] }, schema: { n: 'int:1..3', box: { list: 'num:1..32', min: 3, max: 3 } } },
-  { ...common, id: THING.broom, title: 'Broom', size: [0.6, 1.5, 0.5], colliders: 'none', use: 'Take away what was built', data: { gap: 1 }, schema: { gap: 'int:1..3' } },
+  { ...common, id: THING.broom, title: 'Broom', size: [0.6, 1.5, 0.5], colliders: 'none', use: 'Clear the frame', data: { gap: 1 }, schema: { gap: 'int:1..3' } },
   { ...common, id: THING.crate, title: 'Crate of wood', size: [1.5, 1.1, 1.1], colliders: 'box', use: 'Start building', data: { gap: 1 }, schema: { gap: 'int:1..3' } },
   { ...common, id: THING.mast, title: 'Mast', size: [1.2, 12, 1.2], colliders: [{ c: [0, 6, 0], h: [0.25, 6, 0.25] }] },
   {

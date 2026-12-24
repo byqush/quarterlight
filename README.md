@@ -72,7 +72,7 @@ node tools/report.mjs            one page with everything that was measured
 | `server`, `client`, `shared` | the kernel: rooms, blocks, bodies, saving, drawing |
 | `modules` | everything else, one folder each with its own `README.md` |
 | `tools`, `tests` | how we find out whether it works |
-| `docs` | [the idea](docs/BIBLE.md), [the rules](docs/CONTRACT.md), [who does what](docs/SQUADS.md), [how it is measured](docs/BENCHMARKS.md) |
+| `docs` | [the idea](docs/BIBLE.md), [the rules](docs/CONTRACT.md), [who does what](docs/SQUADS.md), [how it is measured](docs/BENCHMARKS.md), [the order of work](docs/DIRECTOR.md), [what others made that we use](docs/CREDITS.md). [The story](docs/STORY.md) gives the Hunt away: read it last |
 | `types/kernel.d.ts` | what a module can use |
 
 A new part is a new folder in `modules`. Read `docs/CONTRACT.md` first, then look at `modules/core`.

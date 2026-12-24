@@ -78,6 +78,7 @@ export function beam(kit, y) {
     colors.push(k, k, k);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.boundingBox = new THREE.Box3(new THREE.Vector3(-0.75, y, 0), new THREE.Vector3(0.75, y, 0));                              // the picture on the shelf frames the gate, not 26 metres of light nobody sees there
   const mat = new THREE.MeshBasicMaterial({ color: EMBER, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), mesh = new THREE.Mesh(g, mat);
   mesh.castShadow = false;
   mesh.renderOrder = 6;

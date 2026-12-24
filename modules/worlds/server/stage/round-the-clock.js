@@ -2,7 +2,7 @@
 // (client/stage/sets.js). Colours of the sky stay at their default here on purpose: only then do they follow the hour (client/kernel/engine-env.js).
 import { SHAPE } from '../../../../shared/cells.js';
 import { stageTemplate } from '../../shared/stage.js';
-import { CLOCK, hourAt } from '../../shared/props-stage.js';
+import { CLOCK } from '../../shared/props-stage.js';
 
 const { SLAB, PLATE, POST } = SHAPE;
 const C = 32, G = CLOCK.y;                // middle cell of the square, height of the ground
@@ -21,13 +21,11 @@ function ground(w, b) {
   }
 }
 
-/** How many of ten windows are lit at a place on the dial: none until three, then more from house to house, all of them after eight. */
-const litAt = h => Math.max(0, Math.min(10, Math.round((h - 3) * 2.1)));
+/** Behind seven of ten windows somebody is at home. When they put the light on is a matter of the hour (client/kernel/voxels-glsl.js), not of the place on the dial. */
+const pane = n => (n * 7 % 10 < 7 ? 'window-warm' : 'window-dark');
 
 /** A house in a row. Its front runs along x or z; out says to which side the square lies. */
 function house(w, b, { at: [x0, z0], along, out, len, high, skin, trim, roof, door, sign, color }) {
-  const mid = along === 'x' ? [x0 + len / 2, z0] : [x0, z0 + len / 2], share = litAt(hourAt(mid[0] + 0.5, mid[1] + 0.5));
-  const pane = n => (n * 7 % 10 < share ? 'window-warm' : 'window-dark');
   const put = (u, v, y, c) => (along === 'x' ? w.set(x0 + u, G + y, z0 - out * v, c) : w.set(x0 - out * v, G + y, z0 + u, c));
   const deep = 6, top = high * 4, gate = 1 + (len * 3) % (len - 4);
   for (let u = 0; u < len; u++) for (let v = 0; v < deep; v++) {
@@ -41,9 +39,8 @@ function house(w, b, { at: [x0, z0], along, out, len, high, skin, trim, roof, do
   for (let u = 1; u < len - 1; u++) {
     const gateway = u === gate || u === gate + 1;
     put(u, 0, 0, b(gateway ? door : 'stone-smooth'));
-    const shop = share > 1 ? 'window-warm' : 'window-dark';                          // the shops are the first to put the light on
-    put(u, 0, 1, b(gateway ? door : shop));
-    put(u, 0, 2, b(shop));
+    put(u, 0, 1, b(gateway ? door : 'window-warm'));                                 // a shop front
+    put(u, 0, 2, b('window-warm'));
     for (let f = 1; f < high; f++) {
       if (u % 3 === 0) continue;
       const cell = pane(Math.floor(u / 3) * 3 + f * 4 + len);
@@ -73,7 +70,7 @@ const TOWN = [
 
 export default {
   ...stageTemplate('worlds:round-the-clock'),
-  version: 2,
+  version: 3,
   size: [2, 1, 2],
   env: { time: 18, sunPower: 1, ambient: 0.6, fogDensity: 0.003, stars: 1, clouds: 0.3, weather: 'clear', wind: [0.6, 0.2], bloom: 1, ambience: '' },
   rules: { gravity: 24, build: 'none', fly: false, glide: false, voidY: -10, maxPlayers: 30 },

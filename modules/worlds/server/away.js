@@ -1,7 +1,7 @@
 // "While you were away": what happened in somebody's worlds since they were last here, in one or two sentences on one card.
 // Nothing is estimated and nothing is sent that the owner could not read in the guest book or among the visitors anyway. Who hides from this
 // owner or is blocked is not named. A piece of news is told once.
-const QUOTE = 90;                                            // characters of a line from the guest book, the rest is in the book
+const QUOTE = 60;                                            // characters of a line from the guest book, the rest is in the book: a phone has six lines for the whole card
 const NAMES = 2;                                             // named one by one, the others are counted
 const MOST_WELCOMES = 10;
 
@@ -16,10 +16,10 @@ const quote = text => `"${text.length > QUOTE ? `${text.slice(0, QUOTE - 1).trim
 export function tellAway(worlds, welcomes = []) {
   if (!worlds.length && !welcomes.length) return null;
   const said = [], all = worlds.flatMap(w => w.people.map(p => ({ ...p, w }))), lines = all.filter(p => p.line).sort((a, b) => b.line.at - a.line.at);
-  const total = lines.reduce((n, p) => n + p.lines, 0), last = lines[0], more = total > 1 ? `, and ${total === 2 ? 'one more line waits' : `${total - 1} more lines wait`} for you.` : '', top = worlds.toSorted((a, b) => b.people.length - a.people.length)[0];
+  const total = lines.reduce((n, p) => n + p.lines, 0), last = lines[0], more = total > 1 ? `, and ${total === 2 ? 'one more line waits' : `${total - 1} more lines wait`}.` : '', top = worlds.toSorted((a, b) => b.people.length - a.people.length)[0];
   const who = [...new Map(all.map(p => [p.id, p])).values()], named = p => p.name ?? 'Somebody';
   if (worlds.length === 1 && who.length === 1) {
-    const [p] = who, deeds = [...(p.visited ? [`visited ${top.name}`] : []), ...(p.liked ? [p.visited ? 'liked it' : `liked ${top.name}`] : [])];
+    const [p] = who, deeds = [...(p.visited ? [`visited ${top.name}`] : []), ...(p.liked ? [p.visited ? 'gave it a heart' : `gave ${top.name} a heart`] : [])];
     if (p.line) deeds.push(p.visited || p.liked ? `wrote ${quote(p.line.text)}` : `wrote in the guest book of ${top.name}: ${quote(p.line.text)}`);
     said.push(`${named(p)} ${and(deeds)}${p.line ? more : '.'}`);
   } else if (worlds.length) {
@@ -27,8 +27,8 @@ export function tellAway(worlds, welcomes = []) {
     const crowd = first.length ? and([...first, ...(rest ? [some(rest, 'other')] : [])]) : some(who.length, 'person', 'people');
     said.push(worlds.length === 1 ? `${crowd} visited ${top.name}.` : worlds.length === 2 ? `${crowd} visited ${and(worlds.map(w => w.name))}.` : `${crowd} visited ${worlds.length} of your worlds, ${top.name} among them.`);
     const likes = all.filter(p => p.liked), same = likes.length === 1 && last && worlds.length === 1 && likes[0].id === last.id;
-    if (same) said.push(`${named(last)} liked it and wrote ${quote(last.line.text)}${more}`);
-    else if (likes.length === 1) said.push(`${named(likes[0])} liked ${worlds.length === 1 ? 'it' : likes[0].w.name}.`);
+    if (same) said.push(`${named(last)} gave it a heart and wrote ${quote(last.line.text)}${more}`);
+    else if (likes.length === 1) said.push(`${named(likes[0])} gave ${worlds.length === 1 ? 'it' : likes[0].w.name} a heart.`);
     else if (likes.length) said.push(`You have ${likes.length} new hearts.`);
     if (last && !same) said.push(`${named(last)} wrote ${worlds.length === 1 ? '' : `in ${last.w.name}: `}${quote(last.line.text)}${more}`);
   }

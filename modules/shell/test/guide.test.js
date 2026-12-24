@@ -17,11 +17,11 @@ function stage(t, { world = CITY, done = [], state = 'on', props = [], lit = [],
   let clock = 0, tick = null;
   t.mock.method(performance, 'now', () => clock);
   const bus = {}, sent = [], bigs = [], values = { mode: 'play', world, role: world === MINE ? 'owner' : 'visitor' }, classes = new Set();
-  const out = { line: null, sent, bigs, values, classes, prompt: null, marks: new Set(), speaking: false, held: false, still: true };
+  const out = { line: null, sent, bigs, values, classes, prompt: null, marks: new Set(), speaking: false, held: false, still: true, asked: false };
   const now = { state, done: [...done], lit, seen, liked };
   const TOUR = () => ({ ...now, done: [...now.done], steps: ALL, step: now.state === 'on' ? nextStep(STEPS, now.done, values.role === 'owner' ? 'home' : '')?.id ?? null : null, home: { id: MINE.id, name: 'Mine' }, paid: false, novisit: ['overglass', CITY.id, MINE.id] });
   const app = {
-    ui: { h: () => ({}), icon: () => ({}), panel() {}, anyOpen: () => false, root: { classList: { contains: c => classes.has(c) }, querySelector: () => null }, _filming: () => classes.has('cinema') },
+    ui: { h: () => ({}), icon: () => ({}), panel() {}, anyOpen: () => false, root: { classList: { contains: c => classes.has(c) }, querySelector: q => (out.asked && q === '.social-ask' ? {} : null) }, _filming: () => classes.has('cinema') },
     net: { on(id, fn) { out.push = () => fn(TOUR()); }, request(id, d) { sent.push([id, d]); if (id === MSG.did && d.step === OWN_DOOR.id) now.seen = true; return Promise.resolve(TOUR()); } },
     store: { get: k => values[k] }, travel: { busy: false }, bus: { on: (evt, fn) => { bus[evt] = fn; } }, log: { warn() {}, error() {} },
     engine: { onUpdate(fn, order) { assert.equal(order, ORDER.UI); tick = fn; } },
@@ -115,6 +115,19 @@ test('a line that has been read draws back, and comes again with the next step',
   assert.deepEqual([s.line.text, s.line.form], [stepOf('look').away, 'full']);
   await s.wait(12000);
   assert.deepEqual([s.line.form, s.line.short], ['short', stepOf('look').title], 'without a mark a few words stay');
+});
+
+test('while somebody is asked something the line keeps its words, and has its time afterwards', async t => {
+  const s = stage(t, { done: ['walk'], props: [{ id: 't', type: 'core:telescope', x: 20, y: 0, z: 0 }] });
+  await s.enter();
+  s.asked = true;
+  await s.wait(30000);
+  assert.equal(s.line.form, 'full', 'nobody reads two things at once, and on a phone held sideways the question hides the line');
+  s.asked = false;
+  await s.wait(3000);
+  assert.equal(s.line.form, 'full');
+  await s.wait(12000);
+  assert.equal(s.line.form, 'dots');
 });
 
 test('nothing covers what somebody builds or is about to use', async t => {

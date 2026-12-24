@@ -70,6 +70,9 @@
 @media (min-width: 1200px) { .build-strip { width: max-content; max-width: min(62rem, calc(100vw - 4rem)); } }
 .build-strip button.build-key { --face: var(--ink); --face-hi: var(--plate-hi); min-height: 0; height: 1.95rem; margin: 0; padding: 0 0.6rem 0 0.35rem; gap: 0.4rem; border: 1px solid var(--line); box-shadow: none; font: 500 var(--t-sm)/1 var(--font-ui); white-space: nowrap; touch-action: none; }
 .build-strip button.build-key:active { transform: none; box-shadow: none; background: var(--plate-hi); }
+.build-strip button.build-key[aria-pressed=true] { border-color: var(--bulb); box-shadow: inset 0 0 0 1px var(--bulb); font-weight: 600; }
+/* while the strip asks something, a small screen has no room for a prompt between it and the crosshair, and USE would do something else */
+#ui[data-screen=small]:has(.build-strip [aria-pressed]) :is([data-hud='interact'], .touch-key.is-use) { display: none !important; }
 .build-strip button.is-word { cursor: default; }
 .build-strip button.is-word:hover { background: var(--face); }
 .build-keys { display: inline-flex; gap: 0.2rem; }
@@ -128,9 +131,15 @@
 @media (max-width: 760px) and (orientation: portrait) {
   #ui[data-mode=build] .layer.is-hud.is-hud { padding-bottom: max(var(--s2), var(--safe-b)); }
   #ui[data-mode=build] > [aria-label='Touch controls'] { bottom: calc(var(--build-lift, 12rem) - 0.75rem) !important; }
-  #ui[data-mode=build][data-device=touch] [data-hud='shell.dock'] { bottom: calc(196px + var(--build-lift, 12rem)); }
+  /* a third line in the strip lifts only the round buttons: there is room below the dock, but above it stand the first steps */
+  #ui[data-mode=build][data-device=touch] [data-hud='shell.dock'] { bottom: calc(196px + min(var(--build-lift, 12rem), 16.6rem)); }
   #ui[data-mode=build] .shell-dock.shell-dock { grid-template-columns: 1fr 1fr; }
   #ui[data-mode=build][data-device=touch] .at-bottom-left.at-bottom-left { padding-bottom: 134px; }
+  /* a prompt has the height of the round buttons then: it stays left of the one for jumping (28 px from the edge, 82 wide) */
+  #ui[data-mode=build][data-device=touch] [data-hud='interact'] { align-self: stretch; margin-right: calc(118px - var(--s5)); }
+  #ui[data-mode=build][data-device=touch] [data-hud='interact'] > button { text-align: left; }
+  /* USE is only there together with a prompt, does the same and would lie under it: the prompt itself is the button */
+  #ui[data-mode=build][data-device=touch] .touch-key.is-use { display: none !important; }
 }
 
 /* A phone held sideways: no height to give away. The bar gets as flat as it can, between the two thumbs. */

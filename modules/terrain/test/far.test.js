@@ -200,6 +200,23 @@ test('lamps light their surroundings from afar, across the border too, and say w
   assert.equal(coarse(w).lamps, dark.lamps);
 });
 
+test('a step in a wall knows on which side the sun never gets to it, and open land lets every sun in', () => {
+  const w = world(), shutAt = part => Array.from({ length: part.quads }, (_, q) => ({ dir: part.dat[q * 16] & 15, x: Math.min(part.pos[q * 16], part.pos[q * 16 + 8]) / 16, y: part.pos[q * 16 + 1] / 16, bits: part.dat[q * 16 + 3] }));
+  fill(w, 0, 0, 0, 31, 3, 31, STONE);
+  assert.ok(shutAt(coarse(w)).every(s => s.bits === 0), 'nothing stands on a plain');
+  fill(w, 0, 4, 0, 15, 29, 31, STONE);                                     // a wall that looks towards +x, with two steps on the way down
+  fill(w, 16, 4, 0, 17, 19, 31, STONE);
+  fill(w, 18, 4, 0, 19, 9, 31, STONE);
+  const tops = shutAt(coarse(w)).filter(s => s.dir === 2), towards = k => 1 << k;
+  for (const [x, y] of [[16, 20], [18, 10]]) {
+    const step = tops.filter(s => s.x === x && s.y === y);
+    assert.ok(step.length > 0 && step.every(s => (s.bits & towards(4)) !== 0), `the step at ${y} m lies in the shade of the wall behind it`);
+    assert.ok(step.every(s => (s.bits & towards(0)) === 0), 'and in the sun that shines on the wall');
+  }
+  assert.ok(tops.filter(s => s.y === 30).every(s => s.bits === 0), 'the top of the wall sees every sun');
+  assert.ok(tops.filter(s => s.y === 4).every(s => s.bits === 0), 'a large piece of ground does not go dark because one end of it does');
+});
+
 test('a coarse landscape is lighter than the fine one, ragged as it may be', () => {
   const w = landscape([1, 1, 1], 8), rough = coarse(w).quads, exact = fine(w, 0, 0, 0).quads;
   assert.ok(rough < exact * 0.75, `${rough} quads instead of ${exact}`);

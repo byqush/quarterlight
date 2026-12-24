@@ -12,7 +12,7 @@ import { createOut } from './fight/out.js';
 
 const TICKS = 8;                          // clicks one hears while the ring fills
 const FAR = 0.8;                          // metres one may move after a tap on the prompt before it counts as letting go
-const SURE_MS = 2500;                     // giving up takes two presses within this time while a friend could still come
+const SURE_MS = 4000;                     // giving up takes two presses within this time while a friend could still come
 const CROWD = 46, AIM = Math.cos(0.2);    // metres and angle within which somebody who watches can throw a coin
 
 export function create(arena) {
@@ -23,7 +23,7 @@ export function create(arena) {
     const me = arena.me();
     if (me.state !== 'down') return;
     const now = performance.now(), friend = app.players.all().some(p => !p.me && p.extra?.[EXTRA.bout] === me.bout && p.extra[EXTRA.side] === me.side && p.extra[EXTRA.state] === 'up');
-    if (friend && now - sure > SURE_MS) { sure = now; app.ui.toast(`A friend could still lift you. Press ${app.input.device === 'touch' ? 'the button' : app.input.glyph('arena.drop')} once more to give up.`, { kind: 'warn', ms: SURE_MS }); return; }
+    if (friend && now - sure > SURE_MS) { sure = now; hud.sure(SURE_MS); return; }
     sure = 0;
     app.net.request(MSG.drop, {}).catch(err => app.ui.toast(err.message, { kind: 'warn' }));
   }
@@ -142,8 +142,10 @@ export function create(arena) {
 
   // ── the picture belongs to the fight ────────────────────────────────────
   // Whatever the guide or another part wants to have done next waits, with its mark in the world, until one is out again. The Ring says its own goal.
-  let quiet = null;
+  // Everybody else can read it from the class arena-fights on #ui, for example to keep an offer or a badge until the hands are free again.
+  let quiet = null, fights = false;
   function hush(on) {
+    if (on !== fights) app.ui.root.classList.toggle('arena-fights', fights = on);
     if (on === !!quiet) return;
     if (on) quiet = app.tryUse('shell')?.objective?.('Fight', { id: 'arena.fight', priority: 38, sound: null, form: 'dots' }) ?? null;
     else { quiet(); quiet = null; }

@@ -35,7 +35,9 @@ export function createLane(root, layers, lane, roomChanged) {
       return 'beside';
     }
     const width = Math.min(box.width - 1.6 * rem, BELOW * rem);
-    px('x', box.left - page.left + (box.width - width) / 2); px('width', width); px('y', bar.bottom - page.top + 0.4 * rem);
+    px('x', box.left - page.left + (box.width - width) / 2); px('width', width);
+    const tabs = panel.querySelector('.tabs, [role=tablist]')?.getBoundingClientRect(), near = tabs && tabs.width > tabs.height && tabs.top - bar.bottom < 2 * rem;      // pages in a row under the name stay in reach
+    px('y', Math.max(bar.bottom, near ? tabs.bottom : 0) - page.top + 0.4 * rem);
     return 'below';
   }
 
@@ -54,16 +56,18 @@ export function createLane(root, layers, lane, roomChanged) {
     }
     root.style.setProperty('--toast-top', low ? `${low + 12}px` : '0px');
     // And whatever stands at the right edge, such as an invitation, begins below the toasts when there is no room for both side by side.
-    const box = lane.getBoundingClientRect(), beside = box.height > 0 && box.left > innerWidth / 2;
-    root.style.setProperty('--toast-room', beside ? `${Math.max(0, Math.round(box.bottom - rightSlot.getBoundingClientRect().top))}px` : '0px');
+    const box = lane.getBoundingClientRect(), beside = box.height > 0 && box.left > innerWidth / 2 && [...rightSlot.children].some(el => el.offsetHeight && el.getBoundingClientRect().left < box.right);
+    const room = () => root.style.setProperty('--toast-room', beside ? `${Math.max(0, Math.round(box.bottom - rightSlot.getBoundingClientRect().top))}px` : '0px');
+    room(); room();                                                  // the slot moves up a little as soon as it gets the room, so it is measured twice
   }
 
   const sizes = new ResizeObserver(place);
-  for (const el of [topSlot, lane, ...topSlot.children]) sizes.observe(el);
-  new MutationObserver(list => {
+  for (const el of [topSlot, lane, ...topSlot.children, ...rightSlot.children]) sizes.observe(el);
+  const parts = new MutationObserver(list => {
     for (const { addedNodes, removedNodes } of list) { for (const el of addedNodes) sizes.observe(el); for (const el of removedNodes) sizes.unobserve(el); }
     place();
-  }).observe(topSlot, { childList: true });
+  });
+  for (const el of [topSlot, rightSlot]) parts.observe(el, { childList: true });
   new MutationObserver(place).observe(layers.banner, { childList: true });
   window.addEventListener('resize', place);
   layers.panel.addEventListener('animationend', e => { if (e.animationName === 'panel-in') place(); });

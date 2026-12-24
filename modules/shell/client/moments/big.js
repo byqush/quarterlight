@@ -1,5 +1,6 @@
 // The lit sign for moments that matter: a marquee whose bulbs catch one after another. It waits in the same line as ui.banner (a function instead of a title), so the
 // two never cover each other, and it steps aside for a countdown, which cannot wait.
+import { readingTime } from '../lib.js';
 
 const TONES = ['bulb', 'ember', 'rose', 'teal', 'ash'];
 const SOUND = 'marquee:ignite';
@@ -103,7 +104,7 @@ export function createBig({ app }, { steady, counting }) {
   function big(title, sub = '', { tone = 'bulb', sound = SOUND, ms = USUAL } = {}) {
     const sign = {
       title: String(title ?? '').trim(), sub: String(sub ?? '').trim(), tone: TONES.includes(tone) ? tone : 'bulb', sound,
-      ms: Math.min(LONGEST, Math.max(SHORTEST, Number(ms) || USUAL)),
+      ms: Math.min(LONGEST, Math.max(SHORTEST, Number(ms) || USUAL, FIRST + readingTime(`${title} ${sub}`))),
     };
     if (!sign.title) return;
     app.ui.banner(turn => {

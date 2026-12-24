@@ -57,6 +57,18 @@ test('the square tells the hour by the side one stands on', () => {
   for (const hour of [1, 3, 6, 9, 11.5]) assert.ok(Math.abs(at(hour) - hour) < 1e-6, `${at(hour)} is not ${hour}`);
 });
 
+test('every house of the clock has lamps behind its windows: when they burn is a matter of the hour, not of the place on the dial', () => {
+  const { w } = make(STAGE_TEMPLATES.find(t => t.id === 'worlds:round-the-clock'), 1), warm = reg.blocks.get('core:window-warm').num, dark = reg.blocks.get('core:window-dark').num;
+  const sides = new Map();
+  for (let y = 0; y < w.size[1]; y++) for (let z = 0; z < w.size[2]; z++) for (let x = 0; x < w.size[0]; x++) {
+    const n = w.get(x, y, z) & 1023, hour = Math.floor(hourAt(x + 0.5, z + 0.5)) % 12;
+    if (n === warm || n === dark) sides.set(hour, [(sides.get(hour)?.[0] ?? 0) + (n === warm), (sides.get(hour)?.[1] ?? 0) + 1]);
+  }
+  const rows = [...sides].filter(([, [, panes]]) => panes > 20);
+  assert.ok(rows.length >= 5, 'the town goes round half of the square');
+  for (const [hour, [lit, panes]] of rows) assert.ok(lit > panes * 0.5 && lit < panes, `${lit} of ${panes} windows at ${hour} o'clock`);
+});
+
 test('every floor of the library weighs less, up to a jump that crosses the dome', () => {
   const zones = libraryZones(), pull = zones.map(z => z[2].gravity);
   for (let i = 1; i < pull.length; i++) assert.ok(pull[i] < pull[i - 1]);

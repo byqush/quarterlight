@@ -17,7 +17,7 @@ The design, the messages and the owners of all files, those of the kernel includ
 
 | Member | What it does |
 | --- | --- |
-| `copies()` | opens the panel "Copies of this world" |
+| `copies()` | opens the panel "World copies" |
 | `watch({ id, ids, label, onEnd })`, `unwatch()`, `watching()` | look over somebody's shoulder; `ids` are the people the arrow keys go through |
 | `line()` | `{ online, ping, jitter, late, in, out, kinds, grade }`, grade is `good`, `fair`, `poor` or `gone` |
 
@@ -34,7 +34,7 @@ Browser bus, from the kernel: `net:lost { restart }` (`restart`: the server said
 
 | Key | What it does |
 | --- | --- |
-| U | "Copies of this world". In build mode U takes back the last step |
+| U | "World copies". In build mode U takes back the last step |
 | F3 | the performance panel, with "Your connection" under it |
 | Arrow keys, RB and LB | while watching: the next person and the one before |
 | Esc, Backspace, B | stop watching |

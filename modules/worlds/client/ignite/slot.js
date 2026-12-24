@@ -232,7 +232,7 @@ export function createSlot(app, c) {
     if (!here) return;
     if (isLit() || !isMine()) { c.parts.atlas.page(here.id); return; }
     const open = here.visibility === 'public' ? 'Its door is open to everybody already.' : 'From then on everybody can find it and walk in. You can close it again in its settings.';
-    if (await app.ui.confirm(`One coin lights ${here.name}, once and for ever. ${open}`, { yes: 'Drop the coin', no: 'Not yet' })) c.parts.ignite.ignite(here.id);
+    if (await app.ui.confirm(`Light ${here.name}?\nOne coin does it, once and for ever. ${open}`, { yes: 'Drop the coin', no: 'Not yet' })) c.parts.ignite.ignite(here.id);
   }
   function connect(prop) {
     offs.get(prop.id)?.();

@@ -23,6 +23,7 @@ Three things are never written: that Ida is dead, what happened to her, and what
 - A stranger once knew her at a door by the way she stood there with her bag. `hunt/server/traces/book.js` (coat)
 - She tried one of Amalgam's meters fairly: it is well made, it counts one thing, and it could not say whether anybody had a good time. `hunt/server/traces/book.js` (meter)
 - Of all her runs down the Mile she remembers only the slowest. `hunt/server/traces/book.js` (framed)
+- She has done one small thing for nearly everybody in Overglass, quietly, and gives no reason. `folk/server/lines/north.js`, `folk/server/lines/south.js`
 - She owns more than one hammer, and three crates called FUSES, MORE FUSES and NOT FUSES. `hunt/server/memory/world.js`, `hub/server/city/halls.js`
 
 ### Her life, in order
@@ -40,7 +41,7 @@ Three things are never written: that Ida is dead, what happened to her, and what
 - People answer. The machine grows into a universe of worlds. `docs/BIBLE.md`
 - One evening she leaves in the middle of a game. The note says BACK IN A MINUTE. `docs/BIBLE.md`, `hunt/server/memory/world.js`
 - The machine is still running, and her coin still stands on the glass. `docs/BIBLE.md`
-- She says it herself on the first tape and on the last one: back in a minute. If the kettle is off by then, somebody was here. `hunt/server/traces/book.js` (first), `hunt/server/memory/lines.js`
+- She says it herself on the first tape and on the last one: back in a minute. The last one goes on: if the kettle is off by then, you were here. `hunt/server/traces/book.js` (first), `hunt/server/memory/lines.js`
 - Nobody in the city knows where she is. `folk/server/lines/north.js` (first lines)
 
 ### What she left lying about
@@ -48,6 +49,7 @@ Three things are never written: that Ida is dead, what happened to her, and what
 - Thirteen traces, each in another place: tapes, notes and labels. None is needed for a trial. `hunt/server/traces/book.js`, `hunt/shared/defs/traces.js`
 - The first is an answering machine on the terrace of Overglass, tagged NOT BROKEN. LEAVE ON. `hunt/server/traces/book.js`
 - The thirteenth hangs on the marquee of the player's own world: LIT. KNEW YOU WOULD. IDA. `hunt/server/traces/book.js` (lit)
+- A label that is no trace: NOT YET, across a crack in the pavement before the flower stall. She put it there for Juno. `folk/client/life/crack.js`, `folk/server/life.js`
 - She made twelve things for herself that do more than they should. There is a fixed number of each, and each carries her label. `economy/shared/artifacts.js`, `economy/shared/help.js`
 - Of the Second Dawn there is only one. It works once, for every world. Her label: FOR EVERYBODY. `economy/shared/artifacts.js`
 - The bell that calls company to you says UNTESTED. `economy/shared/artifacts.js`
@@ -84,50 +86,78 @@ Three things are never written: that Ida is dead, what happened to her, and what
 - Amalgam numbers what it takes. Five things from Ida's corner became ITEM 0417 to ITEM 0421. `hunt/server/memory/answers.js`
 - The plate beside them: FIVE ITEMS PUT IN ORDER. PLEASE DO NOT RESTORE. `hunt/client/memory/things.js`
 - One of its meters stands at the end of the shut chute, where a game by Ida waits. `hunt/server/nerve/meter.js`, `hunt/client/nerve/hall.js`
+- It meters every chute that nobody has driven for one night. A man comes to look for wheel marks, and his form says used or unused. `race/shared/defs/fen.js`
 - It breaks up old arcades in the yard of the Breakers. `arena/shared/defs/yard.js`
 - Under Amalgam's notice about collections somebody has written by hand how to take the meters off again. It is signed O. W., like Odile Wick. `folk/server/raid.js`
-- Sterling Grist is its Chief Continuity Officer: courteous, tidy, never raises his voice. No player has met, heard or read him yet. `docs/BIBLE.md`
+
+### Sterling Grist, its Chief Continuity Officer
+
+- He is courteous and tidy and never raises his voice. `docs/BIBLE.md`
+- Nobody has met him. He writes: his letters lie in a tray beside the bell of the office, sixty words at most, signed by hand. `folk/server/raid/letters.js`, `folk/client/raid/letter.js`
+- On top lies what is news to the reader: a door of their own, the last visit of the Collectors, or the bell, for whoever has never rung it. Two letters are always there. `folk/server/raid/letters.js`, `folk/server/raid/tray.js`
+- Every arcade that Amalgam owns had closed before Amalgam came, each time because nobody had paid for the light, and none has closed again. He believes this. `folk/server/raid/letters.js` (bell)
+- Amalgam counts its coins, twice. The number is always the same, and that is a comfort to him. `folk/server/raid/letters.js` (coins)
+- It tidied only one corner of Ida's shop, because everything else had a label and five things had none. He still wonders whether they were in order before. `folk/server/raid/letters.js` (coins)
+- He once went to see Ida, to tell her that her excellent work should have a price. The label said back in a minute, and he waited one minute. `folk/server/raid/letters.js` (minute)
+- He is glad when people keep the brass bolts. Amalgam, too, began with collecting something. `folk/server/raid/letters.js` (held)
+- He likes a street under hoods: no sign calls him there, and he hears his own steps. `folk/server/raid/letters.js` (hoods)
+- He goes into the worlds behind covered doors, touches nothing and looks around. When he praises one, he means it. `folk/server/raid/letters.js` (hooded)
+- He asks the owner of a freed door who pays for the light on an evening when nobody comes. Nobody has answered him. `folk/server/raid/letters.js` (freed)
+- He always writes Miss Ida Arkwright, in full. He respects her and does not understand her. `folk/server/raid/letters.js`
 
 ## The people of Overglass
 
 Fourteen live here. Each wants one thing. What they say to a close friend is the truth about them.
 
+Eleven of them remember one small thing that Ida did for them. Nobody has a second one, and nobody says why she did it. If you write about them, leave it at that.
+
+- One need not be a friend to hear it: it comes with the second or the third hello. `folk/server/talk/memory.js`
+- Tam speaks of her only to a friend, Pell to a friend and when he asks for a favour. Dot does not say the name at all. `folk/server/lines/north.js`, `folk/server/lines/south.js`, `folk/shared/favours.js`
+
 ### Odile Wick, lamplighter
 
 - She wants every lamp lit at once, for one minute. Somebody always blows one out. `folk/shared/people.js`
 - She is afraid of the dark. Nobody has guessed. `folk/server/lines/north.js`
+- Her round starts at her own door, so the way home is always lit. Ida worked that out and gave no reason. The two belong together, and nobody says so. `folk/server/lines/north.js`
 - She has stopped being angry about the one dark lamp and counts instead. Once she let one go out herself, to see who would notice. `folk/server/lines/north.js`
 - She has a photograph of a morning. It is overexposed. `folk/server/lines/north.js`
 - A bulb over the tram stop burned for eleven years, and she wants to hang it up unlit. `folk/shared/defs/pets.js`, `folk/server/pets/finds.js`
+- When a door is freed, she writes to its owner and names those who did it. `folk/server/raid.js`
 
 ### Juno Fennimore, flower seller
 
 - She looks for one flower that grew here by itself. Everything she sells was raised under neon. `folk/shared/people.js`
 - She once found a green tip by the canal and told nobody. It was a bottle. `folk/server/lines/north.js`
 - A pressed dandelion between two pages of a price list may be the flower she looks for. `folk/shared/defs/pets.js`
+- She checks all the cracks in the pavement. Across the one before her stall Ida stuck a label: NOT YET. `folk/server/lines/north.js`, `folk/client/life/crack.js`
 
 ### Osric Plumb, map seller
 
 - He draws maps of worlds he has only been told about, because doors make him dizzy. `folk/shared/people.js`
 - He once put one foot through a door, the left one. `folk/server/lines/north.js`
 - What he says about the city may be wrong. He always adds that he was told so. `folk/server/lines/north.js`
+- His best map is of a world that Ida went into for him and counted: four hundred and six steps, and one cat. `folk/server/lines/north.js`
 
 ### Captain Lull, ferryman without a ferry
 
 - The licence came, the uniform came, the canal came. The boat did not. `folk/server/lines/north.js`
 - He gets seasick. `folk/server/lines/north.js`
 - On his whistle is scratched: two long means I am coming back. `folk/shared/defs/pets.js`
+- He has sold one ticket, to Ida. He told her that there is no boat, and she said: then I am early. `folk/server/lines/north.js`
 
 ### Ansel Verge, clockmaker
 
 - He owns 212 clocks and waits for one person who is exactly on time. `folk/server/lines/north.js`
 - He was born two weeks late and has been catching up for 51 years. `folk/server/lines/north.js`
 - One clock he never winds. It shows the minute the sun stopped. He was looking at his shoes. `folk/server/lines/north.js`
+- Another one was never right. Ida took off its hands, and now it is never wrong. `folk/server/lines/north.js`
+- In the minute in which the sun stopped, a kettle began to whistle below the terrace. Nobody came to take it off, and it whistled for nineteen minutes. He wrote both down and says that it may be chance. `folk/server/lines/north.js`
 
 ### Imani Vesper, night nurse
 
 - She has not sat down since the sun stopped. She waits for the end of her shift, and the evening does not end. `folk/server/lines/north.js`
 - To a close friend she admits that she once did, on the canal steps, for eleven breaths. The two are meant to disagree. `folk/server/lines/north.js`
+- Ida once mended her shoe while she stood in it, and did not ask her to sit. `folk/server/lines/north.js`
 
 ### Old Pell, pigeon keeper
 
@@ -140,6 +170,7 @@ Fourteen live here. Each wants one thing. What they say to a close friend is the
 
 - Sewed uniforms for Amalgam for one season, and quit in a yellow coat. `folk/server/lines/south.js`
 - Cannot sew for herself: her hands shake. Juno is the only one who says she of Coco. `folk/server/lines/south.js`, `folk/server/lines/north.js` (Juno)
+- Ida sharpened the scissors, and asked after one test cut who had used them on paper. It was Coco. `folk/server/lines/south.js`
 
 ### Big Tam, noodle cook
 
@@ -156,22 +187,33 @@ Fourteen live here. Each wants one thing. What they say to a close friend is the
 
 - He prints only what he has checked, so the paper is thin. `folk/shared/people.js`
 - It has one subscriber: Fitch. `folk/server/lines/south.js`
+- Ida found a mistake on page two and told him quietly. He printed it loud. `folk/server/lines/south.js`
 
 ### Teodor Rosin, violin maker
 
 - The city hums one chord. He has every note of it but one, and that one comes from under the Glass. `folk/server/lines/south.js`
+- Ida oiled his door and left one squeak in it, the F, because he would miss it. It tells him that somebody is coming. `folk/server/lines/south.js`
 
 ### Gus Ampersand, signwriter
 
 - He has one red tin left, for one more really good name. `folk/server/lines/south.js`
+- Ida ordered five words from him and brought one back: PROBABLY. She did not need it, she said. `folk/server/lines/south.js`
 
 ### Wren Tully, mechanic
 
 - She wants to build one machine that wants something. Her small ones already follow people, and she cannot find the wire that does it. `folk/server/lines/south.js`
+- Ida made her a small hammer, because the big one shouts at the machines. `folk/server/lines/south.js`
 
-### Somebody else
+### Fen, who drives cart 13
 
-- Fen sits at the side of the Mile with cart 13, which has stopped again. She says that she drives it every night. She lives in no other story yet. `race/client/mile/fen.js`
+- She is not one of the fourteen. She waits beside the Mile, because the cart has stopped again. It only wants a push. `race/client/mile/fen.js`, `race/shared/defs/fen.js`
+- She drives the service chute every night, so Amalgam puts no meter on it and it belongs to nobody. `race/shared/defs/fen.js`
+- She used to drive two chutes. One Tuesday she was tired and drove only one, and she does not make much of it. `race/shared/defs/fen.js`
+- For the man from Amalgam she leaves some wheel marks. He has a number, so she told him hers: thirteen. `race/shared/defs/fen.js`
+- The cart once ran for three nights without a push. She did not trust it. `race/shared/defs/fen.js`
+- She counts the nights in chalk on the wall beside her, in two rows. The lower row breaks off, and there stands TUESDAY. `race/client/mile/fen.js`
+- She tells all this on the way down, to whoever drives behind her. She knows how often somebody has done that, and for six rides it is something new each time. `race/shared/defs/fen.js`, `race/server/mile.js`
+- She never says what anybody should do. `race/shared/defs/fen.js`
 
 ## Places, and why they are called that
 
@@ -209,6 +251,7 @@ Fourteen live here. Each wants one thing. What they say to a close friend is the
 - Here the coins run down between the worlds. The race down is one mile long and called the Unwinding Mile. `race/server/worlds.js`, `docs/BIBLE.md`
 - Every cart once stood in front of a shop and rocked for a coin, until somebody cut it loose. `docs/squads/L14.md`, `race/shared/defs/carts.js`
 - In the garage hang notices of owners who miss a swan and a milk float. Both stand on show a few metres away. `race/server/world/garage.js`, `race/shared/defs/carts.js`
+- The service chute is a short way beside the Mile, behind a shutter. It is still free because Fen drives it every night. `race/client/mile/fen.js`, `race/shared/defs/fen.js`
 - The shut chute beside the Mile has been out of order since a Tuesday. At its end stands a game by Ida. `hunt/server/nerve/world.js`, `hunt/client/nerve/hall.js`
 
 ### The other houses
@@ -224,6 +267,7 @@ Fourteen live here. Each wants one thing. What they say to a close friend is the
 
 - It is always the last quarter of dusk in Overglass. The sun stands just under five degrees above the horizon and does not move. `hub/server/worlds.js`, `client/kernel/engine-env.js` (in the main folder)
 - The sun once moved and then stopped. That was years ago, and the people of the city were there. `folk/server/lines/north.js` (Juno, Ansel, Imani)
+- In the same minute a kettle began to whistle. Only Ansel puts the two side by side. `folk/server/lines/north.js` (Ansel)
 - No text gives a year. Ages are told for Ida at nine and eleven, and she speaks of herself at thirty. `hunt/server/traces/book.js` (seat)
 
 ## Decided
@@ -235,23 +279,23 @@ Where two versions were possible, this one holds.
 3. The Repair Shop is hers, not was hers. She is only out for a minute.
 4. The doors under a hood stay open. Amalgam takes the light, not the way.
 5. The sun stopped. It did not always stand still, and nobody arrived after it.
-6. A number of Amalgam belongs to one thing only.
+6. A number of Amalgam belongs to one thing only. No Collector is number thirteen: that is Fen.
 7. Dot was once on the tables. She is not on them today, and has to say why.
+8. Sterling Grist does not lie. Amalgam closes no arcade, it buys those that have closed. What he leaves out is what comes after: METERS: 12. PEOPLE: 0., and then the yard of the Breakers. Nobody points this out, a player has to put it together.
+9. The chute that Fen left out one Tuesday is the shut chute, and nobody says so. It was before Ida left, because the label on its lid is hers. The chalk beside Fen is no calendar: no text counts the strokes.
+10. The five words that Ida ordered from Gus were BACK IN A MINUTE and PROBABLY. Nobody says this either.
+11. A number that somebody says is never a clue, also not Osric's four hundred and six steps. People here are exact, and no trial asks for a number.
 
 ## Open questions
 
 Good ones. Leave them open, and hint if you like:
 
-1. Where is she? Somebody opened the clasp of Pell's pigeon gently, by hand. Nothing else in the city says that the letter arrived.
+1. Where is she? Somebody opened the clasp of Pell's pigeon gently, by hand. Nothing else in the city says that the letter arrived. How sure she was of coming back, Gus knows: she did not need the word PROBABLY.
 2. Who was the man on the pier? Never answer this one. The fourth quarter is the answer.
-3. Why did the sun stop? A hint that it was that evening would be enough.
+3. Why did the sun stop? The one hint is Ansel's kettle, which began to whistle in the same minute. Nobody says whose kettle it was, and it must stay possible that this is chance.
 4. Who played best of five with Dot, and who came to Tam every night for a year? Both could be Ida. Nobody has decided.
-5. What is the note that Teodor is missing?
+5. What is the note that Teodor is missing? Not the F, that one is in his door.
 6. Who oils the machine?
 7. Why is the hall called The Tuppenny? The word is an old one for two pence, and no text says more.
-
-Not good yet:
-
-1. Sterling Grist has no line, no letter and no signature. The other side has a slogan, but nobody who believes in it.
-2. Fen has no reason to be on the Mile every night.
-3. Only Tam and Pell name Ida, and Dot nearly does. The other eleven could each have one sentence.
+8. Who pays for the light on an evening when nobody comes? Grist asks, and he means it. A door in Overglass burns for ever for one coin, but nobody has told him.
+9. What did they collect, the people who began Amalgam? Grist only says that this is how it started.

@@ -10,7 +10,7 @@ export const HELP = [
   {
     id: 'net:copies', title: 'Copies of a world', group: 'Playing',
     body: 'When a world is full, a second copy of it opens, then a third. They share the same blocks, but people only meet inside one copy.\n\n'
-      + 'The panel Copies of this world, [[panel.net.copies]], shows how many people are in each, and where your friends are. One press takes you over.',
+      + 'The panel World copies, [[panel.net.copies]], shows how many people are in each, and where your friends are. One press takes you over.',
   },
   {
     id: 'net:watch', title: 'Watching somebody', group: 'People',

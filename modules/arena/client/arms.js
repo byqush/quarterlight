@@ -240,7 +240,7 @@ export function create(arena) {
   function teach() {
     const shell = app.tryUse('shell'), still = () => arena.me().state === 'up';                    // whoever lies there has other worries
     if (!still()) return;
-    shell?.hint?.('arena.arms.strike', '[[arena.strike]] strikes. Hold it for a heavy blow.', { once: true, still });
+    shell?.hint?.('arena.arms.strike', '[[arena.strike]] to hit. Hold it for a heavy blow.', { once: true, still });
     shell?.hint?.('arena.arms.guard', '[[arena.guard]] stops what comes from the front.', { once: true, still });
     shell?.hint?.('arena.arms.swap', '[[arena.swap]] to throw instead.', { once: true, still });
   }

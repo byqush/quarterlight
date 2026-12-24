@@ -35,7 +35,8 @@ button.net-copy-notice:hover { background: var(--plate); }
 @keyframes net-watch-in { from { opacity: 0; transform: translateY(0.6rem); } }
 
 /* what belongs to the own body is out of the picture meanwhile */
-#ui[data-mode=watch] :is([data-hud="interact"], [data-hud="net.landing"], [data-hud="shell.compass"], [data-hud="shell.objective"], [data-hud="shell.hint"], .shell-pins, .crosshair, .touch-key) { display: none; }
+#ui[data-mode=watch] :is([data-hud="interact"], [data-hud="net.landing"], [data-hud="shell.compass"], [data-hud="shell.objective"], [data-hud="shell.hint"], .shell-pins, .crosshair) { display: none; }
+#ui[data-mode=watch] .touch-key { display: none !important; }      /* the kernel shows them with a style of their own */
 
 /* ── being watched: a quiet lamp under the coins ─────────────────────────────────────────────────────────── */
 .net-watch-eyes { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.6rem 0.3rem; border-radius: var(--corner); background: rgba(13, 16, 32, 0.78); box-shadow: inset 2px 0 0 var(--sky); font-size: var(--t-sm); font-weight: 600; text-shadow: none; }
@@ -45,7 +46,15 @@ button.net-copy-notice:hover { background: var(--plate); }
 .net-watch-eyes.is-folded > .net-watch-names { display: none; }
 
 @media (max-width: 760px) {
+  .net-copy { gap: var(--s3); padding: var(--s3) var(--s2); }
+  .net-copy > button, .net-copy-here { width: 4.6rem; }
+  .net-copy-line { flex-wrap: wrap; gap: 0 var(--s3); }
+  .net-copy-line > * { white-space: nowrap; }
   .net-watch-who { min-width: 7rem; }
   .net-watch-bar > button { min-width: var(--touch); padding: 0 0.7rem; }
+}
+/* Upright the menu would lie over the key Stop. The round keys are away meanwhile, so the bar takes their place below it. */
+@media (max-width: 760px) and (orientation: portrait) {
+  #ui[data-device=touch] [data-hud="net.watching"] { margin-bottom: -5rem; }
 }
 .calm :is(.net-copy-notice, .net-watch-bar) { animation: none; }

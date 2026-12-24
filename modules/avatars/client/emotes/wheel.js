@@ -165,6 +165,7 @@ export function createWheel(app, { rings, onPick, onRepeat, note }) {
     return far;
   }
   layer.addEventListener('pointermove', e => { if (open && !input.locked && e.pointerType !== 'touch') point(e); });
+  layer.addEventListener('touchstart', e => e.preventDefault(), { passive: false });      // the wheel is gone when the click of the tap would come, and it would press what lay below
   layer.addEventListener('pointerdown', e => {
     if (!open) return;
     e.preventDefault(); e.stopPropagation();

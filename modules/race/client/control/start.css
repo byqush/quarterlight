@@ -1,0 +1,27 @@
+/* The word about GO. It stands where hints stand, below the cart and between the thumbs, so the numbers and the road stay free. Loaded by start.js. Owner: W14.4. */
+.race-start { display: inline-flex; align-items: center; gap: 0.6rem; width: max-content; max-width: min(40rem, 86vw); padding: 0.55rem 1rem 0.6rem 0.9rem; background: var(--ink); border-left: 3px solid var(--bulb); border-radius: var(--corner); box-shadow: var(--lift); color: var(--paper); font: 500 var(--t-lg)/1.5 var(--font-ui); text-align: left; text-shadow: none; text-wrap: balance; }
+.race-start p { margin: 0; }
+.race-start kbd { margin: 0 0.1em; }
+.race-start .icon { flex: none; }
+.race-start.is-done { background: var(--teal-well); border-color: var(--teal); color: var(--teal-text); }
+.hud-part:has(> .race-start) { max-width: none; }          /* the middle column is narrow, a sentence may stand out of it */
+
+#ui[data-screen=small] .race-start { font-size: var(--t-md); line-height: 1.45; }
+#ui[data-device=touch] .race-start { margin-bottom: 8.6rem; }
+@media (max-height: 520px) and (orientation: landscape) { #ui[data-device=touch] .race-start { max-width: min(19rem, 44vw); margin-bottom: 0.4rem; } }
+/* upright the keys of the dock stand at the right edge: the sentence stays left of them */
+#ui[data-device=touch][data-screen=small][data-shape=tall] .hud-part:has(> .race-start) { align-self: flex-start; margin-right: var(--dock); }
+#ui[data-device=touch][data-screen=small][data-shape=tall] .race-start { max-width: calc(100vw - var(--dock) - 2rem); }
+
+/* On a phone held sideways a wide sentence in the middle would push the line with the time out of its box, so whoever drives gets sentences that take no
+   width there. And while the card of the grid hangs in the middle, no time is running yet that somebody would want to read beside it. */
+@media (max-height: 520px) and (orientation: landscape) {
+  #ui.race-drive-on[data-device=touch] :is(.hud-part:has(> .race-start), [data-hud='shell.hint']) { width: 0; }
+  #ui.race-drive-on[data-device=touch] :is(.hud-part:has(> .race-start), [data-hud='shell.hint']) > * { translate: -50% 0; max-width: min(18.6rem, 44vw); }          /* and none lies on the Back key */
+  #ui:has(.race-wait) [data-hud='race.corner'] { visibility: hidden; }
+}
+
+/* On a phone held upright the place of the hints lies across the road ahead. Whoever drives reads them in the sky: above the horizon, and one message below the
+   place where messages begin (--toast-top, client/kernel/ui-lane.js), so that "The first one has finished" does not lie on them. */
+#ui.race-drive-on[data-device=touch][data-screen=small][data-shape=tall] [data-hud='shell.hint'] { position: absolute; left: max(0.9rem, var(--safe-l)); top: calc(var(--toast-top, 0px) + 4.7rem); margin: 0; }
+#ui.race-drive-on[data-device=touch][data-screen=small][data-shape=tall] [data-hud='shell.hint'] > * { max-width: min(15.3rem, 64vw); margin: 0; }

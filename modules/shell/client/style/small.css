@@ -53,7 +53,17 @@ button.shell-dock-key[aria-pressed=true] > .icon { color: inherit; }
   #ui[data-device=touch] .at-right { padding-top: 7rem; }                    /* below the dock, above the jump button */
   #ui[data-device=touch][data-mode=build] .at-right { padding-top: 10rem; }   /* the dock has a third row then */
   #ui[data-device=touch] :is(.at-right, .at-bottom-right) { margin-right: 0; }
-  #ui[data-device=touch]:not(:has(.has-centre)) .toast-lane { right: calc(max(var(--s5), var(--safe-r)) + var(--dock) + var(--inset-right)); width: 19rem; }
+  /* messages stand left of the dock and end before the crosshair */
+  #ui[data-device=touch]:not(.is-open, :has(.has-centre, .dialog)) .toast-lane { right: calc(max(var(--s5), var(--safe-r)) + var(--dock)); width: min(19rem, calc(50vw - max(var(--s5), var(--safe-r)) - var(--dock) - 0.7rem)); }
+  .world-name { white-space: normal; text-wrap: balance; }                    /* the compass leaves little room, so a long name goes on below, as it does upright */
+  /* beside an open panel a third of the picture is left: room for the next step and the coins, not for the sign of the world and the compass too */
+  #ui.is-open :is([data-hud='ui.world'], [data-hud='shell.compass']) { visibility: hidden; }
+}
+
+/* messages while a panel stands at the side: in what it leaves. A narrow window has nothing left beside it, so there they lie on its upper edge */
+#ui.is-open:not(:has(.has-centre, .dialog)) .toast-lane { right: calc(max(var(--s4), var(--safe-r)) + var(--inset-right)); width: min(24rem, calc(100vw - var(--inset-left) - var(--inset-right) - 2 * var(--s4))); }
+@media (max-width: 760px) {
+  #ui.is-open:not(:has(.has-centre, .dialog)) .toast-lane { top: calc(var(--safe-t) + 0.6rem); left: 0; right: 0; margin: 0 auto; align-items: center; width: min(24rem, calc(100vw - 1.2rem)); }
 }
 
 /* ── the stick before anybody has found it: as large as the real one, where a thumb rests ───────────────────── */

@@ -1,15 +1,23 @@
 // Fen and cart 13. She waits in the lay-by at the foot of the tower; whoever stops and gives her a push sees her open the shutter of the service chute and drive ahead.
-// Owner: W14.2. The server decides who has helped (server/mile.js). Her drive is only seen here: she leads whoever sits before this screen.
+// Owner: W14.2. The server decides who has helped (server/mile.js). Her drive is only seen here: she leads whoever sits before this screen. What she says: shared/defs/fen.js.
 import { MSG } from '../../shared/ids.js';
 import { quatOf } from '../../shared/ribbon.js';
 import { CHUTE, FEN } from '../../shared/defs/tracks.js';
 import { DRIVE } from '../../shared/defs/drive.js';
+import { FEN_KNOWS, linesFor, readMs } from '../../shared/defs/fen.js';
 
 const OFFER = 14;                            // metres in which the key is hers, also while one still rolls: a slip of the finger must not cost the race
 const CLOSE = 8, SLOW = 1.8;                 // the server allows a little more
 const HEAR = 34;                             // metres in which she talks
 const LEAD = 22;                             // metres she stays ahead
 const TALL = 3.4;                            // of the shutter
+const FORK = CHUTE.from - FEN.s;             // metres of her way that lie on the Mile
+const FIRST = 14, NEXT = 100;                // metres down the chute at which she says the first thing, and from there to the next
+
+/** The strokes on the wall beside her. from: metres on the Mile of the oldest; step, week: metres from one to the next, and more after seven; nights: so many so far, other: so many for the other chute. */
+const TALLY = { from: FEN.s + 18.6, step: 0.22, week: 0.26, nights: 116, other: 71 };
+/** Her hand, for the one word: each letter in lines, each line a row of points, x and y in steps of a letter that is four wide and six high. */
+const TUESDAY = ['0646 2620', '06004046', '46060040 0333', '460603434000', '00062644422000', '002640 1232', '062346 2320'];
 
 const LOOKS = {
   kind: 'human', build: 'medium', height: 0.98, skin: '#a86f45', face: { eyes: 'wide', eyeColor: '#6b4423', brows: 'thick', mouth: 'smirk', marks: 'freckles', beard: 'none' },
@@ -18,21 +26,29 @@ const LOOKS = {
 };
 const CART13 = { body: 'bumper', paint: '#f5ecdd', trim: '#38d6c4', glow: '#38d6c4', trail: 'none', horn: 'honk', number: 13 };
 
-/** What she says, by what is going on. */
-const LINES = {
-  wait: 'Thirteen has stopped again. It does that.',
-  stop: 'Hey! Could you stop a moment?',
-  push: 'Good of you. It only wants a push.',
-  go: 'Ha! It runs. The shutter over there is mine. Stay behind me.',
-  chute: 'I drive this every night. Mind your hat.',
-  bye: 'There you are. The yard is straight down.',
-};
+/** One line after the other: each stands as long as it takes to read it, and waits until she has come as far as it wants. */
+export function createTalk() {
+  const list = [];
+  let line = '', until = 0;
+  return {
+    /** from: metres of her way. */
+    add(text, from = 0) { list.push({ text, from }); },
+    clear() { list.length = 0; line = ''; until = 0; },
+    /** The line that stands there at this moment, or ''. now: ms, way: metres. */
+    at(now, way) {
+      if (now < until) return line;
+      line = '';
+      if (list.length && way >= list[0].from) { line = list.shift().text; until = now + readMs(line); }
+      return line;
+    },
+  };
+}
 
 export function createFen(race, road) {
   const { app } = race, { THREE } = app.engine, { h } = app.ui, kit = app.props.kit, { main, short } = road;
-  const root = new THREE.Group(), cart = new THREE.Group(), spot = main.point(FEN.s, FEN.u, 0, {}), frame = {}, p = {}, total = CHUTE.from - FEN.s + short.length;
-  const helped = new Set();
-  let mode = 'wait', way = 0, speed = 0, side = FEN.u, lift = 0, said = '', until = 0, waved = 0, roll = 0, asked = false, raceId = null, bumped = 0;
+  const root = new THREE.Group(), cart = new THREE.Group(), spot = main.point(FEN.s, FEN.u, 0, {}), frame = {}, p = {}, total = FORK + short.length;
+  const helped = new Set(), talk = createTalk();
+  let mode = 'wait', way = 0, speed = 0, side = FEN.u, lift = 0, said = '', lines = linesFor(0), inside = false, waved = 0, roll = 0, asked = false, raceId = null, bumped = 0;
   root.name = 'race.mile.fen';
 
   // ── her, the cart, and what she has put up around it ────────────────────
@@ -48,9 +64,40 @@ export function createFen(race, road) {
   const board = kit.sign('CART 13\nTHANK YOU, I KNOW', { color: '#1c1830', back: '#ffd27a', size: 0.3, font: 'barlow' });
   board.position.set(0, 1.25, 0.06);
   camp.add(place(kit.group(kit.box(0.08, 1.7, 0.08, dark, [-0.7, 0.85, 0]), kit.box(0.08, 1.7, 0.08, dark, [0.7, 0.85, 0]), board), FEN.s - 7, 7.2, 0.35));
-  root.add(camp, cart, fen.object);
+  const tally = createTally();
+  root.add(camp, tally, cart, fen.object);
   app.engine.lit(camp); app.engine.lit(cart);
   app.voxels.emitter('race.fen', [spot.x - 3, spot.y + 2.6, spot.z + 2], [15, 11, 6]);
+
+  /**
+   * On the wall beside her: a stroke of chalk for every night, seven to a week, in two rows, one for each of the two chutes she used to drive. The lower row ends on a Tuesday, and there
+   * she has written the word. Read from the road, from left to right, two triangles to a line. This stretch of the Mile is never wound up, so the wall is always there.
+   */
+  function createTally() {
+    const pos = [], nor = [], idx = [], chalk = '#f5ecdd', wild = n => { const x = Math.sin(n * 91.7) * 4375.5; return x - Math.floor(x) - 0.5; };       // no two strokes of a hand are the same
+    /** A line on the wall from (a, v) to (b, w): metres to the right of the oldest stroke, and metres up. */
+    const line = (a, v, b, w, wide = 0.05) => {
+      const k = wide / 2 / Math.hypot(b - a, w - v), x = (b - a) * k, y = (w - v) * k, from = pos.length / 3;
+      for (const [right, up] of [[a + y, v - x], [b + y, w - x], [b - y, w + x], [a - y, v + x]]) {
+        main.at(TALLY.from - right, frame);
+        const u = frame.half - 0.02, high = main.rise(frame.half, frame.half, frame.curl) + up;
+        pos.push(frame.x + frame.rx * u + frame.ux * high, frame.y + frame.ry * u + frame.uy * high, frame.z + frame.rz * u + frame.uz * high);
+        nor.push(-frame.rx, -frame.ry, -frame.rz);
+      }
+      idx.push(from, from + 1, from + 2, from, from + 2, from + 3);
+    };
+    const at = night => night * TALLY.step + Math.floor(night / 7) * TALLY.week;
+    const stroke = (night, low, n) => line(at(night) + wild(n) * 0.03, low + wild(n + 0.2) * 0.03, at(night) + wild(n + 0.4) * 0.09, low + 0.25 + wild(n + 0.6) * 0.04);
+    for (let night = 0; night < TALLY.nights; night++) stroke(night, 0.38, night);
+    for (let night = 0; night < TALLY.other; night++) stroke(night, 0.07, night + 400);
+    TUESDAY.forEach((letter, i) => {
+      const left = at(TALLY.other - 1) + 0.24 + i * 0.215, point = (row, k) => [left + row[k] * 0.038, 0.06 + row[k + 1] * 0.045];
+      for (const row of letter.split(' ')) for (let k = 2; k < row.length; k += 2) line(...point(row, k - 2), ...point(row, k), 0.04);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+    return new THREE.Mesh(g, app.engine.material({ color: chalk, rough: 1, rim: 0, glow: chalk, glowPower: 0.26 }));
+  }
 
   // ── the shutter along the edge of the Mile ──────────────────────────────
   const shutter = createShutter();
@@ -75,27 +122,35 @@ export function createFen(race, road) {
     const q = main.pose(middle, -(frame.half + 0.02), 0);
     // it hangs on the shutter, faces the road, and goes down with it
     sign.position.set(q.x + frame.ux * 1.5, q.y + frame.uy * 1.5, q.z + frame.uz * 1.5);
-    sign.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-frame.tx, -frame.ty, -frame.tz), new THREE.Vector3(frame.ux, frame.uy, frame.uz), new THREE.Vector3(frame.rx, frame.ry, frame.rz)));
+    sign.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(frame.tx, frame.ty, frame.tz), new THREE.Vector3(frame.ux, frame.uy, frame.uz), new THREE.Vector3(frame.rx, frame.ry, frame.rz)));
     sign.updateMatrix();
     object.add(door, sign);
     return { object, set(k) { object.position.y = -k * (TALL + 0.4); object.visible = k < 0.995; } };
   }
 
   // ── what she says ───────────────────────────────────────────────────────
-  const words = h('p.race-mile-words', {}), key = h('kbd', {}), what = h('span', {}, 'Give cart 13 a push'), offer = h('div.race-mile-offer', {}, key, what);
+  const sheet = h('link', { rel: 'stylesheet', href: app.url('mile/fen.css') });
+  document.head.append(sheet);
+  const words = h('p.race-mile-words', {}), key = h('kbd', {}), what = h('span', {}, 'Give cart 13 a push');
+  const offer = h('button.race-mile-offer', { tabindex: '-1', onclick: () => app.input.press('race.help') }, key, what);          // on a phone this is the key
   const box = h('div.race-mile-say', { role: 'status' }, h('b.race-mile-name', {}, 'Fen'), words, offer);
   const hud = app.ui.hud({ id: 'race.fen', slot: 'bottom', order: 2, mount(el) { el.append(box); } });
-  let shown = '';
-  function say(line, withKey) {
-    const now = line ? `${line}|${withKey}` : '';
-    if (now === shown) return;
-    shown = now;
+  let shown = '', keyed = false;
+  function say(line, withKey = false) {
+    if (line === shown && withKey === keyed) return;
+    shown = line; keyed = withKey;
     box.classList.toggle('is-on', !!line);
-    box.classList.toggle('has-key', !!withKey);
+    box.classList.toggle('has-key', withKey);
     if (!line) return;
-    words.textContent = LINES[line];
+    words.textContent = line;
     if (withKey) key.textContent = app.input.glyph('race.help');
     if (line !== said) { said = line; app.audio.play('race:mile-fen', { volume: 0.5 }); }
+  }
+  /** Have we met? When nobody answers she takes me for a stranger, and that does no harm. */
+  async function meet() {
+    let times = 0;
+    try { ({ times } = await app.net.request(FEN_KNOWS)); } catch (err) { app.log.debug('Fen does not remember:', err.message); }
+    lines = linesFor(times);
   }
 
   const me = () => app.store.get('me')?.id;
@@ -105,7 +160,7 @@ export function createFen(race, road) {
   const rolling = () => { const c = race.drive.cart; return Math.hypot(c.vx, c.vy, c.vz); };
 
   const offs = [
-    app.input.action('race.help', { label: 'Give cart 13 a push', group: 'Driving', keys: ['KeyE'], pad: 'X', priority: 40, touch: { label: 'Push', order: 1 }, when: () => onMile() && !mine() && mode === 'wait' && away() < OFFER }, {
+    app.input.action('race.help', { label: 'Give cart 13 a push', group: 'Driving', keys: ['KeyE'], pad: 'X', priority: 40, when: () => onMile() && !mine() && mode === 'wait' && away() < OFFER }, {
       async down() {
         if (asked) return;
         asked = true;
@@ -114,12 +169,13 @@ export function createFen(race, road) {
       },
     }),
     app.net.on(MSG.helped, ({ user }) => { helped.add(user); if (user === me()) start(); }),
-    app.bus.on('race:run', ({ run }) => { const id = run?.race ?? null; if (id !== raceId) { raceId = id; reset(); } }),
+    app.bus.on('race:run', ({ run }) => { const id = run?.race ?? null; if (id !== raceId) { raceId = id; reset(); if (run?.track === 'mile') meet(); } }),
   ];
 
   function start() {
     if (mode !== 'wait') return;
-    mode = 'go'; way = 0; speed = 0; side = FEN.u; until = race.now() + 5200;
+    mode = 'go'; way = 0; speed = 0; side = FEN.u; inside = false;
+    talk.clear(); talk.add(lines.go);
     app.fx.burst('steam', [spot.x, spot.y + 0.8, spot.z], { count: 30, scale: 1.4 });
     app.fx.burst('sparks', [spot.x, spot.y + 0.4, spot.z], { color: '#38d6c4', count: 20 });
     app.audio.play('race:mile-start', { at: [spot.x, spot.y + 0.6, spot.z] });
@@ -127,7 +183,7 @@ export function createFen(race, road) {
     app.audio.play('race:mile-shutter', { at: [p.x, p.y, p.z] });
     fen.stop();
   }
-  function reset() { helped.clear(); home('wait'); }
+  function reset() { helped.clear(); talk.clear(); home('wait'); }
   function home(next) { mode = next; way = 0; speed = 0; side = FEN.u; stand(); }
 
   /** Back in the lay-by: the cart at the edge, she beside it, looking up the road. */
@@ -139,7 +195,7 @@ export function createFen(race, road) {
 
   /** Puts cart and driver at `way` metres of her way: a piece of the Mile, then the chute. */
   function drive(dt) {
-    const on = way < CHUTE.from - FEN.s ? main : short, s = on === main ? FEN.s + way : way - (CHUTE.from - FEN.s), pose = on.pose(Math.min(s, on.length - 0.5), side, 0.02);
+    const on = way < FORK ? main : short, s = on === main ? FEN.s + way : way - FORK, pose = on.pose(Math.min(s, on.length - 0.5), side, 0.02);
     cart.position.set(pose.x, pose.y, pose.z); cart.quaternion.fromArray(pose.q);
     roll -= speed * dt / 0.26;
     for (const wheel of model.wheels) wheel.rotation.x = roll;
@@ -150,15 +206,17 @@ export function createFen(race, road) {
   }
 
   function lead(dt) {
-    const at = road.placeOf(race.drive.id), now = race.now();
-    if (!at || !race.drive.active) { home('home'); return; }
-    const own = at.short ? CHUTE.from - FEN.s + at.s : at.s <= CHUTE.from + 40 ? at.s - FEN.s : total + at.s - CHUTE.to, end = total - 16;
+    const at = road.placeOf(race.drive.id);
+    if (!at || !race.drive.active) { talk.clear(); home('home'); return; }
+    const own = at.short ? FORK + at.s : at.s <= CHUTE.from + 40 ? at.s - FEN.s : total + at.s - CHUTE.to, end = total - 16;
+    // On the long way round nobody hears her.
+    if (at.short && !inside) { inside = true; lines.chute.forEach((line, i) => talk.add(line, FORK + FIRST + i * NEXT)); }
     if (mode === 'go') {
       const want = Math.min(own + LEAD, end), fast = Math.max(0, Math.min(46, rolling() + (want - way) * 1.3));
       speed += Math.max(-40 * dt, Math.min(17 * dt, fast - speed));
       way = Math.max(way + speed * dt, Math.min(own + 7, end));                      // nobody runs over their guide
       side += ((way > end - 40 ? -3 : 0) - side) * (1 - Math.exp(-1.6 * dt));
-      if (way >= end - 0.5) { mode = 'bye'; speed = 0; until = now + 3200; fen.play('wave'); }
+      if (way >= end - 0.5) { mode = 'bye'; speed = 0; talk.add(inside ? lines.bye : lines.there); fen.play('wave'); }
       drive(dt);
     } else if (own > total + 70) home('home');
   }
@@ -191,7 +249,7 @@ export function createFen(race, road) {
       shutter.set(lift * lift * (3 - 2 * lift));
 
       const eye = app.engine.camera.position, seen = (eye.x - fen.object.position.x) ** 2 + (eye.y - fen.object.position.y) ** 2 + (eye.z - fen.object.position.z) ** 2 < 150 * 150;
-      cart.visible = fen.object.visible = seen;
+      cart.visible = fen.object.visible = tally.visible = seen;
       if (seen) {
         if ((mode === 'wait' || mode === 'home') && now > waved) { waved = now + 3600; fen.play('wave'); }
         fen.update(dt);
@@ -200,17 +258,15 @@ export function createFen(race, road) {
       }
       if (mode === 'wait') {
         if (!on || mine() || near > HEAR) say('');
-        else if (near < CLOSE && fast < SLOW) say('push', true);
-        else if (near < OFFER) say('stop', false);
-        else if (fast < 16) say('wait', false); else say('');
-      } else if (mode === 'go') say(now < until ? 'go' : way > CHUTE.from - FEN.s + 60 && way < CHUTE.from - FEN.s + 190 ? 'chute' : '');
-      else if (mode === 'bye') say(now < until ? 'bye' : '');
-      else say('');
+        else if (near < CLOSE && fast < (keyed ? 2 * SLOW : SLOW)) say(lines.push, true);       // a key that stands there does not jump away under a thumb
+        else if (near < OFFER) say(lines.stop);
+        else say(fast < 16 ? lines.wait : '');
+      } else say(talk.at(now, way));
     },
     dispose() {
       for (const off of offs) off();
       app.voxels.emitter('race.fen', null);
-      hud.remove(); fen.dispose(); model.dispose?.(); lamp.dispose();
+      hud.remove(); sheet.remove(); fen.dispose(); model.dispose?.(); lamp.dispose();
       root.removeFromParent(); app.engine.dispose(root);
     },
   };

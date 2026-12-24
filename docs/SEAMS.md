@@ -75,4 +75,4 @@ clock-driven sky and disables adaptive quality. When everything is on screen, `w
 
 Remote bodies are drawn 120 ms in the past, interpolated between snapshots, and carried forward by velocity for at most 200 ms when snapshots are late.
 
-`client/kernel/engine-glsl.js` holds the shared lighting model. The chunk material and `engine.material()` both use it with `engine.uniforms`, so blocks, props and people match.
+`client/kernel/engine-glsl.js` holds the shared lighting model. The chunk material and `engine.material()` both use it with `engine.uniforms`, so blocks, props and people match. The shaders of the blocks exist twice: with the define DAY for worlds in which the hour can change, without it for Overglass, where it is always dusk. `voxels.js` chooses on arrival (`looks.setDay`), and both are built while the title stands (`engine._samples`).

@@ -65,27 +65,31 @@ export function create(club) {
     world(choice.eye, eye); world(choice.aim, aim);
     const way = eye.sub(aim), long = way.length(), wall = app.physics.ray(aim.toArray(), way.divideScalar(long).toArray(), long + 0.4, { props: false });
     if (wall) { const part = Math.max(0.3, (wall.t - 0.4) / long); choice.eye = choice.eye.map((v, i) => choice.aim[i] + (v - choice.aim[i]) * part); }
-    const now = { eye: [...choice.eye], aim: [...choice.aim], fov: choice.fov };
+    const now = { eye: [...choice.eye], aim: [...choice.aim], fov: choice.fov }, there = new THREE.PerspectiveCamera(), goal = [0, 0, 0];
     let shown = '';
+    /** Where the four buttons are going to be in the window. Asked of the place the eye flies to, so the words above the lanes stand right from the first moment. */
+    function settle(to, aspect) {
+      const { innerWidth: w, innerHeight: hgt } = window, key = s.phase === 'play' ? `${w}|${hgt}|${aspect}` : '';
+      if (key === shown) return;
+      shown = key;
+      if (!key) return;
+      there.fov = to.fov; there.aspect = aspect; there.updateProjectionMatrix();
+      there.position.copy(world(goal, spot)); there.lookAt(world(to.aim, spot)); there.updateMatrixWorld();
+      const { x: bx, w: bw, d: bd } = TABLE.bed, z = (0.5 - LINE) * bd, at = x => { world([x, TABLE.top + 0.015, z], spot).project(there); return [(spot.x + 1) / 2 * w, (1 - spot.y) / 2 * hgt]; };
+      screen.place([0, 1, 2, 3].map(i => { const x = bx + (i - 1.5) * bw / 4, [px, py] = at(x); return [px, py, Math.abs(at(x + 0.08)[0] - px)]; }));
+    }
     return {
       update(cam, dt) {
         const to = s.phase === 'play' ? POSES.play : choice, k = club.calm() ? 1 : 1 - Math.exp(-dt * 5), tall = cam.aspect < 1 ? 1 / cam.aspect : 1;
-        let rest = 0;
         for (let i = 0; i < 3; i++) {
-          const goal = to.aim[i] + (to.eye[i] - to.aim[i]) * (1 + (tall - 1) * 0.55), d = goal - now.eye[i], a = to.aim[i] - now.aim[i];
-          now.eye[i] += d * k; now.aim[i] += a * k; rest += Math.abs(d) + Math.abs(a);
+          goal[i] = to.aim[i] + (to.eye[i] - to.aim[i]) * (1 + (tall - 1) * 0.55);
+          now.eye[i] += (goal[i] - now.eye[i]) * k; now.aim[i] += (to.aim[i] - now.aim[i]) * k;
         }
         now.fov += (to.fov - now.fov) * k;
         world(now.eye, eye); world(now.aim, aim);
         cam.position.copy(eye); cam.up.set(0, 1, 0); cam.lookAt(aim);
-        if (cam.fov !== now.fov || cam._lanesAspect !== cam.aspect) { cam.fov = now.fov; cam._lanesAspect = cam.aspect; cam.updateProjectionMatrix(); shown = ''; }
-        if (rest > 0.002) { shown = ''; return; }
-        const { innerWidth: w, innerHeight: hgt } = window, key = `${w}|${hgt}|${s.phase}`;       // it rests: where are the buttons in the window now?
-        if (key === shown) return;
-        shown = key;
-        cam.updateMatrixWorld();
-        const { x: bx, w: bw, d: bd } = TABLE.bed, z = (0.5 - LINE) * bd, at = x => { world([x, TABLE.top + 0.015, z], spot).project(cam); return [(spot.x + 1) / 2 * w, (1 - spot.y) / 2 * hgt]; };
-        screen.place([0, 1, 2, 3].map(i => { const x = bx + (i - 1.5) * bw / 4, [px, py] = at(x); return [px, py, Math.abs(at(x + 0.08)[0] - px)]; }));
+        if (cam.fov !== now.fov || cam._lanesAspect !== cam.aspect) { cam.fov = now.fov; cam._lanesAspect = cam.aspect; cam.updateProjectionMatrix(); }
+        settle(to, cam.aspect);
       },
     };
   }
@@ -280,7 +284,7 @@ export function create(club) {
     if (s.run) { const now = app.net.now(); s.run.tick(now); countDown(now); screen.during.progress(s.run.progress(now)); }
     if (s.lostAt && performance.now() - s.lostAt > LINE_MS) { end('lost', 'The connection was lost, so the song stopped.'); return; }
     const p = app.player;
-    if (Math.abs(p.x - s.prop.x) + Math.abs(p.z - s.prop.z) > FAR * Math.max(1, s.prop.scale || 1) * 1.4) end('left', 'You are too far from the table now. Come back whenever you like.');
+    if (Math.abs(p.x - s.prop.x) + Math.abs(p.z - s.prop.z) > FAR * Math.max(1, s.prop.scale || 1) * 1.4) end('left', 'You are too far from the table now.');
   }, ORDER_LATE);
   app.bus.on('net:lost', () => { if (me) me.lostAt = performance.now(); });
   app.bus.on('net:back', () => { if (me) me.lostAt = 0; else setTimeout(giveBack, 600); });
@@ -306,7 +310,7 @@ export function create(club) {
     if (!me || me.id !== id) { if (seated && !asking) app.net.request(MSG.leave, { id }).catch(() => {}); return; }        // after a reload: nobody sits there any more
     if (!seated) {                                                             // the news that the table itself is gone comes a moment later
       end('over');
-      setTimeout(() => app.ui.toast(app.props.get(id) ? 'Your place at the table is free again. Come back whenever you like.' : 'Somebody has taken the table away.', { kind: 'warn' }), 250);
+      setTimeout(() => app.ui.toast(app.props.get(id) ? 'Your place at the table is free again.' : 'Somebody has taken the table away.', { kind: 'warn' }), 250);
       return;
     }
     if (state.players[1 - me.side]) me.rivalColor = state.players[1 - me.side].color;

@@ -103,7 +103,7 @@ function watchPrograms() {
   G.attachShader = function (p, s) { whole.set(p, (whole.get(p) ?? '') + text.get(s)); return attachShader.call(this, p, s); };
   G.linkProgram = function (p) {
     const t = whole.get(p), on = [...new Set(t.match(/#define (USE_\w+|DOUBLE_SIDED|FLIP_SIDED|OPAQUE)/g))].map(s => s.slice(8)).join(' ');
-    window.__built.push({ name: /#define SHADER_NAME (.*)/.exec(t)?.[1] ?? '', type: /#define SHADER_TYPE (.*)/.exec(t)?.[1] ?? '', on, shaft: t.includes('uTravel'), twice: built.has(t) });
+    window.__built.push({ name: /#define SHADER_NAME (.*)/.exec(t)?.[1] ?? '', type: /#define SHADER_TYPE (.*)/.exec(t)?.[1] ?? '', on, shaft: t.includes('uTravel'), block: t.includes('uLook'), day: t.includes('#define DAY '), twice: built.has(t) });
     built.add(t);
     return linkProgram.call(this, p);
   };
@@ -118,7 +118,7 @@ function watchPrograms() {
   };
 }
 
-test('from the title into the city: the kernel has its shaders before PLAY, and neither a preview nor another quality builds one', { timeout: 170000 }, async () => {
+test('from the title into the city: the kernel has its shaders before PLAY, and neither a preview nor another quality nor a world with a day builds one', { timeout: 170000 }, async () => {
   const s = await server({ only: ['core'] });
   let browser = null;
   try {
@@ -155,6 +155,7 @@ test('from the title into the city: the kernel has its shaders before PLAY, and 
     const early = await page.evaluate(() => window.__built.splice(0)), before = early.length;
     assert.ok(before > 40, `only ${before} programs were built while the title stood there`);
     assert.equal(early.filter(p => p.shaft).length, 1, 'the shaft has its shader before PLAY');
+    assert.equal(early.filter(p => p.day).length, 4, 'blocks, panes, plants and the far view have the shader of a world with a day before PLAY');
     await page.getByRole('button', { name: 'PLAY', exact: true }).click();
     await page.waitForFunction(() => window.QL_READY === true, null, { timeout: 60000 });
     await page.waitForTimeout(1500);
@@ -176,6 +177,18 @@ test('from the title into the city: the kernel has its shaders before PLAY, and 
       return out;
     });
     assert.deepEqual(after, { preview: [], quality: [] });
+
+    // Blocks have two shaders: one for the city, where it is always dusk, and one for worlds with a day. Neither is built on the way.
+    const { slug } = await s.kernel.worlds.create({ name: 'Noon', template: 'core:meadow', ownerId: null, visibility: 'public' });
+    const trip = await page.evaluate(async slug => {
+      const { engine, travel } = app, kinds = () => engine.scene.children.filter(o => /^voxels/.test(o.name)).flatMap(o => { const out = []; o.traverse(m => { if (m.isMesh) out.push(!!m.material.defines.DAY); }); return out; });
+      window.__built.splice(0);
+      await travel.to(slug);
+      const there = kinds();
+      await travel.to('overglass');
+      return { there: [...new Set(there)], back: [...new Set(kinds())], built: window.__built.splice(0).filter(p => p.block) };
+    }, slug);
+    assert.deepEqual(trip, { there: [true], back: [false], built: [] });
 
     // a full-screen pass is left out until its shader is there
     const drawn = await page.evaluate(async () => {

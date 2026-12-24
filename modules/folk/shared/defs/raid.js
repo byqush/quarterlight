@@ -1,4 +1,4 @@
-// What Amalgam brings along: the meter over a marquee, the bell of the office, and the brass bolts one keeps. Owner: W19.5.
+// What Amalgam brings along: the meter over a marquee, the bell of the office, the letters beside it, and the brass bolts one keeps. Owner: W19.5.
 import { BOLT, PROP } from '../ids.js';
 
 export const ITEMS = [
@@ -16,6 +16,11 @@ export const PROPS = [
     id: PROP.bell, title: 'Office bell', category: 'Overglass', tags: ['bell', 'amalgam'], size: [1.1, 0.65, 0.5], colliders: 'none', hidden: true, use: 'Ring for service', range: 3.2,
     data: { stand: false }, schema: { stand: 'bool' },
   },
+  {
+    // news: one word for what has just happened in the city. When it changes, the lamp burns again for everybody (server/raid/tray.js).
+    id: PROP.tray, title: 'Letter tray', category: 'Overglass', tags: ['letter', 'amalgam'], size: [0.8, 0.65, 0.6], colliders: 'none', hidden: true, use: 'Read the letter', range: 3,
+    data: { stand: false, news: 'rest' }, schema: { stand: 'bool', news: 'string:1..40' },
+  },
 ];
 
 export const HELP = [
@@ -23,7 +28,7 @@ export const HELP = [
     id: 'folk:raid', title: 'Collectors', group: 'The city',
     body: `Amalgamated Amusements wants a meter on every door. Now and then its Collectors walk out of the office and hang one on a lit doorway, with a grey hood over the marquee. The doorway keeps working.
 
-If you do not want to wait, go to the Amalgam office and ring the bell on the counter. The compass leads you there. After a visit the office is closed for ten minutes.
+If you do not want to wait, go to the Amalgam office and ring the bell on the counter. The compass leads you there. After a visit the office is closed for ten minutes. Beside the bell lies a letter. It is not always the same one.
 
 - The bag: every Collector carries one. Go up to him from behind and press [[interact.use]] to pull the cord. Without his bag he goes home.
 - His eyes: from the front he only stamps your card, and that takes two seconds. When he works on the meter he turns his back to the street.

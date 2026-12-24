@@ -2,3 +2,5 @@
 
 /* While the eyes follow the coin nothing is within reach of the hands. */
 .hunt-craft-watching [data-hud='interact'] { visibility: hidden; }
+/* On a phone held upright a hint stands in the middle of the picture, and there the coin rolls: this one stands lower. */
+#ui.hunt-craft-watching[data-device=touch][data-screen=small][data-shape=tall] [data-hud='shell.hint'] > * { margin-bottom: 0.4rem; }

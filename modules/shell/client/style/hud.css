@@ -107,6 +107,13 @@
 .shell-party.is-many .shell-mate-name { flex: 0 1 auto; }
 .shell-party.is-many .shell-mate-where { flex: 1 1 0; }
 
+/* ── the corners beside the compass ───────────────────────────────────────────────────────────────────────── */
+/* The bar of building beside an open shelf leaves the outer columns very narrow. Up here the room goes as far as the compass: the name of a world uses it, and the coins grow inwards. */
+@media (min-width: 761px) {
+  .hud-part:has(> .world-sign) { max-width: max(100%, calc(50vw - (var(--inset-left) + var(--inset-right)) / 2 - 13rem - var(--s5) - var(--s4))); }
+  .hud-part:has(> .coin-box) { max-width: none; }
+}
+
 /* ── small windows: the people beside the compass are only their initials ─────────────────────────────────── */
 @media (max-width: 760px) {
   .shell-objective { max-width: 100%; padding: 0.4rem 0.7rem 0.45rem 0.6rem; font-size: 0.95rem; }

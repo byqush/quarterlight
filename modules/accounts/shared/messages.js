@@ -22,9 +22,9 @@ export const MEASURES = {
 /** Who may do something to you. 'friends' needs the social module; without it nobody counts as a friend. */
 export const PRIVACY = {
   whisper: { label: 'Who may whisper to you', start: 'everyone' },
-  invite: { label: 'Who may invite you to parties and worlds', start: 'everyone' },
+  invite: { label: 'Who may invite you', start: 'everyone' },
   trade: { label: 'Who may offer you a trade', start: 'everyone' },
-  where: { label: 'Who may see which world you are in', start: 'everyone' },
+  where: { label: 'Who may see where you are', start: 'everyone' },
 };
 export const CIRCLES = [{ value: 'everyone', label: 'Everyone' }, { value: 'friends', label: 'Friends' }, { value: 'nobody', label: 'Nobody' }];
 

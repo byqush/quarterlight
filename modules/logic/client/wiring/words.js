@@ -3,7 +3,7 @@ import { bestPorts } from '../../shared/ports.js';
 
 export const CHOICES = 9;                                // one for each number key
 
-const labelOf = (list, id) => list?.find(p => p.id === id)?.label ?? id;
+export const labelOf = (list, id) => list?.find(p => p.id === id)?.label ?? id;
 
 /** 'Button "GO"': the title, and the words somebody wrote on it, because three buttons are hard to tell apart. */
 export function nameOf(prop, def) {
@@ -13,6 +13,15 @@ export function nameOf(prop, def) {
 
 /** "Pressed, then Door: Open or close" */
 export const sentence = (fromDef, out, toName, toDef, input) => `${labelOf(fromDef.outs, out)}, then ${toName}: ${labelOf(toDef.ins, input)}`;
+
+/**
+ * What tells the wires of one choice apart: [{ out, in, tells, does }] -> one short text each. Which two machines they join is known by then, and an
+ * end that is the same for all of them is left out. Five rows that begin with the same eight words are read by nobody.
+ */
+export function brief(ways) {
+  const same = end => ways.every(w => w[end] === ways[0][end]);
+  return ways.map(w => (same('out') ? w.does : same('in') ? w.tells : `${w.tells}, then: ${w.does}`));
+}
 
 /**
  * Every sensible wire between two machines, the best one first. The first click may have been on either end, so both directions count;

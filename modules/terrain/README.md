@@ -59,6 +59,8 @@ A line that breaks costs nothing: the sparks stay where they are and `mine` tell
 - Pattern `bands`: broad beds of rock (red rock, sandstone, clay). `strata` stays for thin layers: slate, plywood.
 - Grass hangs over more than half of a side, and on slabs and stairs it starts at the top of the shape.
 - Clear and tinted panes have a pale edge where they meet a wall and slanted streaks of sky that glide as one walks by.
+- A block that stands for a lit room (`room: true`, and all glass with the pattern `window`) is a dark pane with a little sky in it by day. Towards evening one room after the other lights up. The light it throws around itself does not follow the hour.
+- Beyond the shadow map steps that lie in the shade of their own wall stay dark: fine blocks ask the light volume towards the sun, coarse ones carry a mask for eight directions of the sun (`voxels-lod.js`).
 - Beyond the fine world a coarse one is drawn, to 450 metres (300 at quality 0).
 
 ## Tests

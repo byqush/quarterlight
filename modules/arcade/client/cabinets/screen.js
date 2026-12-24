@@ -7,6 +7,7 @@ import { byTouch } from '../stick.js';
 import { rectFor } from './layout.js';
 
 const SHARP = 1280;                                  // real pixels of the glass at most, across
+const NOTE = 44;                                     // pixels a line under the glass needs
 
 /** act: { leave(), again(), pressed() } */
 export function createScreen(arcade, stick, act) {
@@ -42,7 +43,10 @@ export function createScreen(arcade, stick, act) {
     const fresh = touch !== s.touch, { layout, glass, canvas } = s, r = s.rect = rectFor(vw, vh, touch, layout);
     s.vw = vw; s.vh = vh; s.touch = touch;
     Object.assign(glass.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
-    s.note.style.top = `${r.y + r.h + 10}px`;
+    const below = r.y + r.h + 10, beside = vh - below < NOTE;                  // a phone held sideways has no room under the glass, only next to it
+    s.note.classList.toggle('is-beside', beside);
+    s.note.style.top = beside ? '' : `${below}px`;
+    s.note.style.maxWidth = beside ? `${r.x}px` : '';
     const wide = Math.round(Math.min(SHARP, r.w * Math.min(2, devicePixelRatio || 1)) / 4) * 4;
     canvas.width = wide; canvas.height = wide * 3 / 4;
     if (!fresh) return;
@@ -62,19 +66,17 @@ export function createScreen(arcade, stick, act) {
     if (view !== 'result') { s.over.hidden = true; s.over.replaceChildren(); }
   }
 
+  /** The keys of this game. On a phone they are written on the buttons themselves. */
+  const keys = () => (s.touch ? null : h('ul.arcade-keys', null, stick.signs(s.game).map(k => h('li', null, k.signs.map(t => h('kbd', null, t)), h('span', null, k.words)))));
   /** The rule stands there for a moment, with the keys of this game. */
-  function rule(words = '') {
-    const { game, touch } = s;
-    show('rule', h('h2', null, game.title), h('p', null, game.line), words ? h('p.arcade-news', null, words) : null,
-      touch ? null : h('ul.arcade-keys', null, stick.signs(game).map(k => h('li', null, k.signs.map(t => h('kbd', null, t)), h('span', null, k.words)))));
-  }
+  function rule(words = '') { show('rule', h('h2', null, s.game.title), h('p', null, s.game.line), words ? h('p.arcade-news', null, words) : null, keys()); }
   let counted = null;
-  /** Two begin together. */
+  /** Two begin together. Whoever was playing already hears who comes; whoever comes has not seen the keys yet. */
   function count(n, players, side, words = '') {
     if (s.view === 'count' && counted?.isConnected) { if (counted.textContent !== String(n)) counted.textContent = String(n); return; }
     counted = h('b.arcade-count', null, String(n));
     const name = (p, i) => h('span', { class: i === side ? 'is-me' : '', style: { '--tone': i ? s.game.color2 : s.game.color } }, p.name);
-    show('count', h('p.arcade-names', null, name(players[0], 0), h('small', null, s.game.mode === 'together' ? 'with' : 'against'), name(players[1], 1)), counted, h('p', null, s.game.line), words ? h('p.arcade-news', null, words) : null);
+    show('count', h('p.arcade-names', null, name(players[0], 0), h('small', null, s.game.mode === 'together' ? 'with' : 'against'), name(players[1], 1)), counted, h('p', null, s.game.line), words ? h('p.arcade-news', null, words) : keys());
   }
   const wait = words => show('wait', h('h2', null, s.game.title), h('p', null, words));
 
@@ -115,6 +117,9 @@ export function createScreen(arcade, stick, act) {
     s.over.hidden = false;
     s.over.setAttribute('role', 'status');
     s.over.classList.toggle('is-record', !!r.record);
+    // When there is much to say the table is what gives way, from below; one's own line and the button stay.
+    const rest = [...s.over.querySelectorAll('.arcade-top > :not(.is-me)')];
+    while (rest.length > 1 && s.over.scrollHeight > s.over.clientHeight) rest.pop().remove();
   }
 
   return {

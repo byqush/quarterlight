@@ -9,7 +9,7 @@ needs a push. Builders get the same roads for their own worlds. Why it is as it 
 - **Drive**: hold the drift in a bend, let go when the sparks are white, and it shoves. Lit pads, a pedal pressed exactly on GO and the wake of somebody in front push as well. All carts drive exactly alike.
 - **Race**: use a sign; in a cart it is enough to roll past it slowly. Everybody within 60 m, everybody in this world who sits in a cart, and the whole party, in any world, get a card and join with one key. A "Not now" is a no to that one race. Up to eight. Alone it starts after 4.5 seconds.
 - **Come back for more**: medals, best times beside the signs, the own ghost from the second race on, coins, and one next thing after every race.
-- **Stop for Fen**, 806 m down the Mile. Whoever gives cart 13 a push gets a way that others do not have.
+- **Stop for Fen**, 806 m down the Mile. Whoever gives cart 13 a push gets a way that others do not have, and hears on it why she drives there every night. She knows who comes back, and says something else then.
 - **Dress the cart** at the turntable in the garage: six shapes, colours, number, trails and horns. Some are free, some cost coins, some are earned.
 - **Build a track** in one's own world from the shelf Racing: straight, bend, ramp, loop, jump, booster, start arch, checkpoint, cart stand. The pieces click together, the arch says what is missing.
 
@@ -20,13 +20,14 @@ needs a push. Builders get the same roads for their own worlds. Why it is as it 
 | Part | Server | Browser | Shared |
 | --- | --- | --- | --- |
 | Driving | `carts.js`: seats, placing, what movement is believed | `drive.js`, `drive/`: input, bodies, camera, marks and sparks | `drive.js` one step of a cart, `defs/drive.js` its numbers |
-| The Mile and the land | `mile.js`: who has helped; `world/chutes.js` | `mile.js`, `mile/`: unrolling road, obstacles, Fen, scenery; `strip.js` the paint of a road | `defs/tracks.js` both tracks |
+| The Mile and the land | `mile.js`: who has helped, and whom Fen knows; `world/chutes.js` | `mile.js`, `mile/`: unrolling road, obstacles, Fen, scenery; `strip.js` the paint of a road | `defs/tracks.js` both tracks, `defs/fen.js` what Fen says |
 | Garage | `garage.js`, `world/garage.js` | `garage.js`, `garage/` | `defs/carts.js` parts and prices |
 | Race control | `control.js`, `control/races.js`, `control/ghosts.js` | `control.js`, `control/` | `defs/control.js` pay, medals, what comes next |
 | Builders' kit, HUD, sound | `kit.js` | `kit.js`, `kit/`, `show.js`, `show/` | `defs/kit.js` pieces, joints, circuits |
 
 - `shared/ribbon.js` the shape of a road: `Ribbon` (a middle line with width, bank and curled edges) and `Road` (where am I on it). `shared/track.js` gates, laps, order, medals. All of it runs in Node.
-- `shared/ids.js` every name, message, schema and number of a race. `shared/site.js` who stands where in The Chutes.
+- `shared/ids.js` every name, message, schema and number of a race, but for the one question about Fen, `race.fen`, which is in `shared/defs/fen.js`. `shared/site.js` who stands where in The Chutes.
+- Fen speaks while people drive: at most a dozen words at a time, each line for as long as it takes to read it (`readMs`), and all of them before the finish. The test counts.
 - The world is built again when `VERSION` in `server/world/chutes.js` or `server/world/garage.js` goes up.
 
 ## What the server decides
@@ -46,7 +47,7 @@ hangs in the air or comes before GO. Its speed limit lies a little above the fas
 
 ## Saved
 
-Scores `race:change` and `race:mile` (ms, `meta { place, count, medal }`). In the store of the module: under `user:<id>` the keys `look`, `parts`, `run:<track>`, `way:<track>` (the ghost) and `medal:<track>:<medal>`; under `world:<id>` the keys `times:<track>`.
+Scores `race:change` and `race:mile` (ms, `meta { place, count, medal }`). In the store of the module: under `user:<id>` the keys `look`, `parts`, `run:<track>`, `way:<track>` (the ghost), `medal:<track>:<medal>` and `fen` (how often somebody has driven behind her down the service chute); under `world:<id>` the keys `times:<track>`.
 
 ## Coins
 

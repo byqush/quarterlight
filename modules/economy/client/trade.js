@@ -41,7 +41,8 @@ export function create(eco) {
     waiting = next;
     if (next) {
       chipText.textContent = `Waiting for ${next.name}`;
-      chipMore.textContent = next.may?.from === false ? `Only ${next.name} can give something here. ${next.why}` : next.may?.to === false ? `${next.name} cannot give anything back yet. ${HALF_MINUTE}` : HALF_MINUTE;
+      // The name stands above, the time burns below, and why that is so stands on the table itself, where there is room for it.
+      chipMore.textContent = next.may?.from === false ? 'Only they can give something here.' : next.may?.to === false ? 'They cannot give anything back yet.' : HALF_MINUTE;
       chipFuse.style.setProperty('--fuse', `${Math.max(1, (next.until - app.net.now()) / 1000)}s`);
       chipFuse.getAnimations?.().forEach(a => { a.cancel(); a.play(); });
     }
@@ -59,7 +60,7 @@ export function create(eco) {
     try {
       const { trade, open, until, may, why, name } = await ask('trade', { user: userId });
       if (!trade) { await notYet(name, why); return; }
-      if (!open && !table) wait({ trade, user: userId, until, may, why, name: app.players.get(userId)?.name ?? 'the other one' });
+      if (!open && !table) wait({ trade, user: userId, until, may, name: app.players.get(userId)?.name ?? 'the other one' });
     } catch (err) { warn(err); }
   }
   /** Neither of the two may hand anything over: nobody is asked to an empty table. Here is all that is missing, and the way to it. */
@@ -91,9 +92,9 @@ export function create(eco) {
   app.net.on(TELL.asked, ({ trade, from, until, may }) => {
     const reply = yes => { questions.delete(trade); ask('trade-answer', { trade, yes }).catch(warn); };
     const q = {
-      id: `economy.trade:${from.id}`, icon: 'handshake', tone: 'bulb', title: `${from.name} wants to trade`, 
-      text: !may.to ? `You cannot give anything yet, but ${from.name} can give you something.` : !may.from ? `${from.name} cannot give anything yet. What you put on the table would be a gift.` : 'You both put things on a table. Nothing is swapped before you both agree.',
-      yes: 'Come to the table', no: 'Not now', seconds: Math.max(3, Math.round((until - app.net.now()) / 1000)), onYes: () => reply(true), onNo: () => reply(false), onGone: () => questions.delete(trade),
+      id: `economy.trade:${from.id}`, icon: 'handshake', tone: 'bulb', title: `${from.name} wants to trade`,
+      text: !may.to ? 'You cannot give anything back yet.' : !may.from ? 'Only you can give something here. It would be a gift.' : 'Nothing is swapped before you both agree.',
+      yes: 'Trade', no: 'Not now', seconds: Math.max(3, Math.round((until - app.net.now()) / 1000)), onYes: () => reply(true), onNo: () => reply(false), onGone: () => questions.delete(trade),
     };
     questions.set(trade, (app.tryUse('social')?.ask ?? plainAsk)(q));
   });
@@ -157,7 +158,7 @@ export function create(eco) {
     if (!table) return;
     cut = table;
     forget();
-    app.ui.toast('The connection was lost in the middle of the trade. As soon as it is back, you hear how the trade ended.', { kind: 'warn', icon: 'handshake' });
+    app.ui.toast('The connection broke in the middle of the trade. Once it is back, you hear how it ended.', { kind: 'warn', icon: 'handshake' });
   });
   // The server clears the table when it notices the break. If both had agreed before that, the swap was done all the same: only the server knows.
   app.bus.on('net:back', async () => {
@@ -298,9 +299,10 @@ export function create(eco) {
       }
 
       function drawBag() {
+        el.classList.toggle('is-taking', !!table.give);               // nothing to put down: on a phone the own half gives its room to the reason
         if (table.give) {
-          const why = `${table.give} ${table.other.may}`;
-          if (below.dataset.why !== why) { below.dataset.why = why; bag.clear(); below.replaceChildren(eco.board.notice?.(table.give) ?? h('p', null, table.give), table.other.may ? h('p.sub', null, 'You can still be given something. Agree when you like what lies on the other side.') : ''); }
+          // What is possible all the same is said beside the big button.
+          if (below.dataset.why !== table.give) { below.dataset.why = table.give; bag.clear(); below.replaceChildren(eco.board.notice?.(table.give) ?? h('p', null, table.give)); }
           return;
         }
         if (below.dataset.why !== '') { below.dataset.why = ''; below.replaceChildren(tools, strip); }

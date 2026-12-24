@@ -239,7 +239,7 @@ export function createMirror(app, parts) {
       };
       fold();
       small.addEventListener('change', fold);
-    } else { go.append('Done'); foot.append(status, h('button.ghost', { 'data-act': 'reset', onclick: () => room.reset() }, 'Throw changes away'), go); }
+    } else { go.append('Done'); foot.append(status, h('button.ghost', { 'data-act': 'reset', onclick: () => room.reset() }, 'Undo all'), go); }
 
     function buttons() {
       if (!room) return;

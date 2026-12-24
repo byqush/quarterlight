@@ -16,8 +16,11 @@ function page({ role = 'user', boot = [] }) {
     http: { async get(url) { assert.equal(url, '/api/boot'); log.asked++; const a = boot.length > 1 ? boot.shift() : boot[0]; if (a instanceof Error) throw a; return a; } },
     _halt: (title, text, label) => log.halts.push({ title, text, label }),
   };
-  createClosing({ app });
-  return { app, log, say: d => heard.get(MSG.closing)(d), lose() { app.net.online = false; bus.get('net:lost')({ restart: true }); } };
+  const closing = createClosing({ app });
+  return {
+    app, log, closing, say: d => heard.get(MSG.closing)(d),
+    lose() { app.net.online = false; bus.get('net:lost')({ restart: true }); }, back() { app.net.online = true; bus.get('net:back')(); },
+  };
 }
 const wait = ms => new Promise(done => setTimeout(done, ms));
 const goingBack = { at: Date.now() + 100, why: 'Everything here goes back to 24 December, 02:56.', back: true, to: '24 December, 02:56' };
@@ -47,13 +50,21 @@ test('when the doors close, only the computer of the server reads that it comes 
     const p = page({});
     p.say({ at: Date.now() + 5000, why: 'New lamps.', back: false, shut, to: '' });
     const { textContent } = p.log.nodes.find(n => n.tag === 'small');
-    p.say({ at: null, why: '', back: false, shut: false, to: '' });
-    return textContent;
+    assert.equal(p.closing.shut, false, 'the doors are still open');
+    p.lose();
+    const outside = p.closing.shut;
+    p.back();
+    assert.equal(p.closing.shut, false);
+    p.lose();
+    assert.equal(p.closing.shut, false, 'a line that breaks later has nothing to do with the doors');
+    return [textContent, outside];
   };
   try {
-    assert.match(read('192.168.0.20', true), /when the doors are open/);
-    assert.match(read('localhost', true), /same spot/);
-    assert.match(read('192.168.0.20', false), /same spot/);
+    for (const [hostname, shut, words, outside] of [['192.168.0.20', true, /when the doors are open/, true], ['localhost', true, /same spot/, false], ['192.168.0.20', false, /same spot/, false]]) {
+      const [text, out] = read(hostname, shut);
+      assert.match(text, words);
+      assert.equal(out, outside, `${hostname}: the sign of the line asks whether the doors were closed for this device`);
+    }
   } finally { delete globalThis.location; }
 });
 

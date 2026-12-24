@@ -67,7 +67,8 @@ try {
     await file.saveAs(`${OUT}/saved.png`);
     await wait(800);
     assert.match(file.suggestedFilename(), /^Quarterlight Lantern Pier \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.png$/);
-    assert.equal(requests.filter(r => r === 'socket' || r.method() !== 'GET' || /png|picture/.test(r.url())).length, 0, 'no request carries the picture');
+    // The script that makes the file inside the page is fetched with the first picture (core, pictures-worker.js). It carries nothing.
+    assert.equal(requests.filter(r => r === 'socket' || r.method() !== 'GET' || (/png|picture/.test(r.url()) && r.resourceType() !== 'script')).length, 0, 'no request carries the picture');
     const bytes = fs.readFileSync(`${OUT}/saved.png`);
     const seen = await app(async (app, b64) => {
       const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob().catch(() => new Blob())).catch(() => null);

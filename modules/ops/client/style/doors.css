@@ -45,6 +45,9 @@
 }
 @media (max-height: 480px) {
   .ops-doors-share { grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr); gap: var(--s4); }
+  /* Closer together, or the other addresses end below the edge of a phone held sideways. */
+  .ops-doors-way { gap: var(--s1); }
+  .ops-doors-way > .label, .ops-doors-others { margin-top: var(--s1); }
   .ops-doors-closed { padding: 0; gap: var(--s2); }
   .ops-doors-closed > .icon { display: none; }
   .ops-doors-tab { gap: var(--s3); }

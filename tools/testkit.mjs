@@ -8,6 +8,7 @@
 //   await s.stop();
 //
 // Every method of a client is described in lib-client.mjs. s.kernel is the live kernel, for looking behind the curtain.
+import './lib-assert.mjs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from './lib-args.mjs';

@@ -39,6 +39,8 @@ const off = app.tryUse('build')?.tool({
 
 A tool without `takes: 'block'` gives way to Blocks as soon as somebody chooses a block, unless `keeps()` says that it is in the middle of something.
 
+An entry of `hud()` with `on: true` or `on: false` is one of several to choose from, and `on` marks the one that counts now (`aria-pressed`; the wires ask that way which of two ways was meant). On a small screen the prompt and USE step aside while such entries stand, because the same finger would do both.
+
 Bus: `build:mode { active }`, `build:tool { tool, old }`, `build:tools`, `build:step`, `build:slots { slot }`, `build:style`, `build:selection { box }`, `build:history`, `build:shelf`, `build:refused { why }`, `build:edit { entry, cells, quiet, label }`, `build:thing { entry, step }`, `build:sites`.
 
 `take(blockId, { slot } = {})` puts a block into the hand: into the slot named (0 to 8), else where the bar holds it already, else into the current slot. It starts building, takes the tool Blocks and returns true when the player holds the block. It is lent for this visit only: a corner of the slot is teal, the shelf does not remember it, and when the player leaves the world the own block is back with its shape. F5 and a broken line are no end of a visit. When the player puts something else into that slot, that choice stays.

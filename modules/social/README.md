@@ -22,7 +22,7 @@ Talking, friends, parties, Rows, the Rally, letters and voice. The design, the m
 | `people(tab)` | opens the People panel: `friends`, `here`, `party`, `row` or `letters`. Without a tab it opens at what waits for an answer, else where it was left |
 | `ask({ id, icon, title, text, tone, yes, no, seconds, onYes, onNo, onGone })` | a question card at the right edge, answered with Y or N. For every squad that lets one player ask another something |
 
-The card that runs out first is on top and owns the keys. For 450 ms after another card came to the top the keys do nothing, so nobody answers a question they have not seen.
+The card that runs out first is on top and owns the keys. For 450 ms after another card came to the top the keys do nothing, so nobody answers a question they have not seen. On a phone only the card on top is there, the next one comes after it. Held sideways it stands left of the dock, below the messages, and the line of the next step makes room (`client/styles/kit.css`). There a `text` of about 200 characters fits above its buttons, no more.
 
 ## Events on the server bus
 

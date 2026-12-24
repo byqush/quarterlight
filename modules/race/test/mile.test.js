@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { MSG } from '../shared/ids.js';
 import { CHUTE, FEN, MILE, OBSTACLES, houseTracks, supports } from '../shared/defs/tracks.js';
+import { FEN_KNOWS, linesFor, readMs } from '../shared/defs/fen.js';
 import { FRONT, YARD } from '../shared/site.js';
 import { crosses, forks } from '../shared/track.js';
+import { createTalk } from '../client/mile/fen.js';
 import { at, touch } from '../client/mile/obstacles.js';
 import { stripGeometry } from '../client/strip.js';
 import { pilot } from './pilot.js';
@@ -154,5 +156,66 @@ test('Fen: whoever has stopped beside her as well is credited, whoever stands el
     assert.deepEqual(cid.got(MSG.helped).map(d => d.user).sort(), [ann.me.id, bob.me.id].sort(), 'everybody hears of the two');
     assert.equal(bob.got(MSG.run).at(-1)?.helped, true);
     assert.ok(!cid.got(MSG.run).some(r => r.helped));
+  } finally { await s.stop(); }
+});
+
+test('Fen: what she says is read before the finish, is new for whoever comes back, and never says what anybody should have done', () => {
+  const rides = [0, 1, 2, 3, 4, 5].map(linesFor), chutes = rides.flatMap(l => l.chute);
+  for (const [times, l] of rides.entries()) {
+    const way = [l.go, ...l.chute, l.bye];
+    for (const line of [l.wait, l.stop, l.push, l.there, ...way]) {
+      assert.ok(line && line.split(' ').length <= 13, `${times}: at thirty metres per second nobody reads more than a dozen words: ${line}`);
+      assert.doesNotMatch(line, /hatch|lamp|quarter|trial|lever|coin|thank|good of you|kind of you|right thing|\bkeys?\b|press/i, `${times}: she knows nothing of the Hunt, and praises nobody`);
+    }
+    assert.ok(way.reduce((ms, line) => ms + readMs(line), 0) < 19000, `${times}: the fastest cart needs nineteen seconds from the push to the finish`);
+  }
+  assert.equal(new Set(chutes).size, chutes.length, 'six rides, and nothing on the way is said twice');
+  assert.notEqual(rides[0].stop, rides[1].stop, 'she sees at once who comes there');
+  assert.deepEqual(linesFor(6), linesFor(2), 'then it begins anew');
+});
+
+test('Fen: one line after the other, each for as long as it takes to read it, and none before its place', () => {
+  const talk = createTalk(), one = 'One two three.', two = 'Four five.';
+  assert.equal(talk.at(0, 0), '');
+  talk.add(one); talk.add(two, 50);
+  assert.equal(talk.at(1000, 0), one);
+  assert.equal(talk.at(1000 + readMs(one) - 1, 90), one, 'it stands until it is read, however fast somebody drives');
+  assert.equal(talk.at(1000 + readMs(one), 20), '', 'she has not come as far yet');
+  assert.equal(talk.at(5000, 50), two);
+  talk.add(one);
+  talk.clear();
+  assert.equal(talk.at(5001, 99), '', 'whoever gets out hears no more');
+});
+
+test('Fen: she knows who has driven behind her, counts every run once, and nobody who took the long way', async () => {
+  const s = await server({ only: ['core', 'race'] });
+  try {
+    const ann = await s.client({ name: 'Ann' }), bob = await s.client({ name: 'Bob' }), all = [ann, bob], [branch] = mile.branches, every = branch.ribbon.length / (branch.gates.length + 1);
+    for (const c of all) await c.enter('chutes');
+    const room = s.kernel.rooms.all().find(r => r.players.has(ann.me.id)), carts = room.data.raceCarts, body = c => room.players.get(c.me.id), run = c => room.data.raceControl.runOf(body(c));
+    const knows = async c => (await c.request(FEN_KNOWS)).times;
+    assert.equal(await knows(ann), 0, 'a stranger');
+    for (const c of all) await c.request(MSG.open, { track: 'mile' });
+    for (const c of all) await c.request(MSG.ready).catch(() => {});                 // refused once they are off, which is just as well
+    while (room.now < Math.max(...all.map(c => run(c)?.startAt ?? Infinity)) + 80) await sleep(50);
+    /** Rolls over a place on a road, like somebody who drives. */
+    async function over(c, ribbon, m) {
+      const cart = carts.of(body(c));
+      carts.place(cart, ribbon.pose(m - 3, 0, 0.05));
+      await sleep(30);
+      for (let i = 1; i <= 6; i++) { const p = ribbon.pose(m - 3 + i, 0, 0.05); c.drive({ netId: cart.netId, x: p.x, y: p.y, z: p.z, qx: p.q[0], qy: p.q[1], qz: p.q[2], qw: p.q[3], vx: 0, vy: 0, vz: 0 }); await sleep(45); }
+    }
+    const last = branch.gates.length - 3;
+    for (const c of all) Object.assign(run(c), { helped: true, gate: branch.from });
+    await over(bob, mile.ribbon, mile.gates[branch.from + 1].s + 40);
+    assert.deepEqual([run(bob).gate, run(bob).branch], [branch.from + 1, ''], 'Bob has helped, and drives on along the Mile');
+    Object.assign(run(ann), { branch: branch.id, gate: last - 2 });
+    await over(ann, branch.ribbon, every * last);
+    assert.equal(run(ann).gate, last - 1); assert.equal(await knows(ann), 0, 'she has not heard it all yet');
+    await over(ann, branch.ribbon, every * (last + 1));
+    assert.equal(run(ann).gate, last); assert.equal(await knows(ann), 1);
+    await over(ann, branch.ribbon, every * (last + 2));
+    assert.equal(run(ann).gate, last + 1); assert.equal(await knows(ann), 1, 'one run is one night');
+    assert.equal(await knows(bob), 0);
   } finally { await s.stop(); }
 });

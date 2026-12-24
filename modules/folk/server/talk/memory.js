@@ -58,11 +58,15 @@ export function createMemory(folk) {
   }
   const unheard = (one, pool, count) => { let n = 0; for (let i = 0; i < count; i++) if (!((one.heard[pool] ?? 0) & (1 << i))) n++; return n; };
 
-  /** Greetings are for degrees of friendship; whoever was away for days hears that first. */
+  /**
+   * Greetings are for degrees of friendship; whoever was away for days hears that first.
+   * The two for anybody come before those with a name: one of them is about Ida, and nobody should have to become a friend to hear it.
+   */
   function greeting(one) {
     const away = one.at ? (k.now() - one.at) / DAY : 0, long = GREET.findIndex(g => g.days > 0);
     if (away >= GREET[long].days && one.points >= GREET[long].from) return long;
-    return pick(one, 'greet', GREET.length, i => i !== long && one.points >= GREET[i].from);
+    const early = GREET.some((g, i) => !g.from && !((one.heard.greet ?? 0) & (1 << i)));
+    return pick(one, 'greet', GREET.length, i => i !== long && (early ? !GREET[i].from : one.points >= GREET[i].from));
   }
 
   function happened(one, event) {

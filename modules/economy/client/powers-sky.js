@@ -88,7 +88,7 @@ export function createSkies(tools) {
   const EVENING = { time: 18.45, cycle: 0, zenith: '#241a5c', horizon: '#ff6a2a', ground: '#2a1730', sun: '#ff9148', fog: '#6b3143', fogDensity: 0.0055, sunPower: 1.5, stars: 0.95, clouds: 0.6, bloom: 1.15 };
   draw('long-dusk', u => {
     const end = u.ms / 1000, mine = players.get(u.by)?.me, off = env.override(`economy.dusk:${u.id}`, EVENING, { priority: 20, fade: u.age > 3000 ? 0.8 : 3.5 });
-    const start = cue(0, () => { audio.play('economy:dusk'); ui.banner('Long Dusk', { sub: mine ? 'The evening stays until you are done with it. One minute, that is.' : `${u.data.name} has stopped the evening here`, tone: 'ember', ms: 4200 }); });
+    const start = cue(0, () => { audio.play('economy:dusk'); ui.banner('Long Dusk', { sub: mine ? 'The evening stays until you are done with it. One minute, that is.' : `${u.data.name} has stopped the evening here`, tone: 'ember', ms: 5200 }); });
     let since = 0;
     return {
       step(age, dt) {

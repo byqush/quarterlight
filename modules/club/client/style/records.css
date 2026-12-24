@@ -48,6 +48,8 @@
 @media (max-width: 760px) {
   .club-records-crate { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
   .club-records-deck, .club-records-foot { flex-wrap: wrap; }
+  .club-records-foot { gap: var(--s2) var(--s4); }
+  .club-records-note { flex-basis: 100%; text-wrap: balance; }      /* beside the button it would be a column of five lines */
 }
 /* a phone held sideways: the picture beside the words, two rows of four without scrolling */
 @media (max-height: 500px) and (min-width: 640px) {
@@ -57,6 +59,7 @@
   .club-records-crate { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
   .club-records-sleeve { grid-template-rows: auto minmax(2rem, 1fr) auto; padding-bottom: 0.25rem; }
   .club-records-art { aspect-ratio: 3.6; border-bottom-width: 3px; }
+  .club-records-deck:has(> .club-records-scope:not([hidden])) ~ .club-records-crate .club-records-art { aspect-ratio: 4.5; }      /* the two keys above need the room */
   .club-records-name { padding: 0.4rem 0.55rem 0; font-size: 0.86rem; }
   .club-records-mood { padding: 0.15rem 0.55rem 0; font-size: var(--t-sm); }
   .club-records-foot { min-height: 2.4rem; padding-block: 0.2rem; }

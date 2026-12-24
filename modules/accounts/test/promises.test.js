@@ -139,7 +139,7 @@ test('in the browser: the card of the host, and a farewell that nothing disturbs
     await page.locator('.dialog input[type=password]').fill(PASS);
     await page.getByRole('button', { name: 'Delete for good' }).click();
     await wait(() => document.body.innerText.includes('GOODNIGHT, VERA'));
-    await sleep(1800);                                             // the farewell lasts 2.6 s, then the title comes
+    await sleep(1800);                                             // the farewell lasts 4.6 s, then the title comes
     assert.equal(await app(() => window.dials), 0, 'the browser does not knock again after leaving');
     assert.equal(await page.locator('#ql-halt').count(), 0);
   });

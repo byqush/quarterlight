@@ -86,7 +86,8 @@ export function create(shell) {
     spoke = now;
     if (making) return 'full';
     if (mode !== 'play' || app.player.mode === 'seat' || app.interact.current()) return 'dots';
-    if (step.id === 'walk' || (readFor += passed) < READ_MS) return 'full';                 // whoever has not walked yet still needs the keys
+    if (!app.ui.root.querySelector('.social-ask')) readFor += passed;                       // a question is read first, and on a phone held sideways it hides the line
+    if (step.id === 'walk' || readFor < READ_MS) return 'full';                             // whoever has not walked yet still needs the keys
     return at ? 'dots' : 'short';
   }
 

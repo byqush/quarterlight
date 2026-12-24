@@ -20,6 +20,8 @@ An amusement hall with eight games of our own. Go up to a cabinet, press the key
 
 Rules in `shared/games/<id>.js` (pure, 60 steps a second), pictures and sounds in `client/games/<id>.js`.
 
+The rule of a game stands on the glass before a run: 4.6 seconds the first time somebody plays it in this browser, a glance of about one second after that. Any key of the game begins at once (`client/cabinets/rules.js`, `eager` in `client/stick.js`).
+
 ## Service `arcade`
 
 | Side | Function | |

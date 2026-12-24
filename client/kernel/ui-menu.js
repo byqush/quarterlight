@@ -81,8 +81,8 @@ export function createMenu(app, ui, panels) {
     else ui.toast('There is no connection right now. Go home as soon as it is back.', { kind: 'warn' });
   }
 
-  // A label, so that the words under a button press it too.
-  const deckButton = (cls, name, label, run) => h('label.deck-key', null, h(`button.round.${cls}`, { onclick: run, 'aria-label': label, title: label }, icon(name, 20)), h('span', { 'aria-hidden': 'true' }, label));
+  // A label, so that the words under a button press it too. brief: what stands there where the whole label would end in dots.
+  const deckButton = (cls, name, label, run, brief = label) => h('label.deck-key', null, h(`button.round.${cls}`, { onclick: run, 'aria-label': label, title: label }, icon(name, 20)), h('span', { 'aria-hidden': 'true' }, brief));
 
   /** A sign at the lower edge while the list goes on below it. */
   function moreSign(list) {
@@ -99,7 +99,7 @@ export function createMenu(app, ui, panels) {
 
   function mount(el) {
     const me = app.store.get('me'), world = app.store.get('world'), here = app.players?.all?.().length ?? 1;
-    const hour = new Date().getHours();
+    const hello = new Date().getHours() < 5 ? 'STILL UP' : 'YOU\'VE GOT NEXT', phone = Math.min(innerWidth, innerHeight) <= 480;         // on a phone, upright or not, a long name has no room beside other words
     const groups = new Map(GROUPS.map(([id, title]) => [id, { title, items: [] }]));
     for (const e of panels.menuEntries()) {
       const id = e.group.toLowerCase();
@@ -116,13 +116,13 @@ export function createMenu(app, ui, panels) {
     el.append(
       h('div.cab-marquee', null, h('i.bulbs.chase', { 'aria-hidden': 'true' }), h('strong', null, 'QUARTERLIGHT'), h('i.bulbs.chase', { 'aria-hidden': 'true' })),
       h('div.cab-glass.screen', null,
-        h('p', null, h('span.truncate', null, me ? `${hour < 5 ? 'STILL UP' : 'YOU\'VE GOT NEXT'}, ${me.name}` : 'YOU\'VE GOT NEXT'), h('span.cab-coins', null, `◎ ${fmt(app.store.get('coins', 0))}`)),
+        h('p', null, h('span.truncate', null, !me ? 'YOU\'VE GOT NEXT' : phone && me.name.length > 9 ? me.name : `${hello}, ${me.name}`), h('span.cab-coins', null, `◎ ${fmt(app.store.get('coins', 0))}`)),
         world ? h('p.cab-where', null, h('span.truncate', null, world.name), h('span', null, here === 1 ? 'JUST YOU HERE' : `${here} PEOPLE HERE`)) : null),
       h('nav.cab-groups', { 'aria-label': 'Menu', class: shown.length < 2 ? 'is-single' : '' }, h('div.cab-columns', null, shown.map(g => h('section', { class: g.items.length > LONG ? 'is-long' : '' }, h('div', null, h('h3.label', null, g.title), entry(g.items[0])), g.items.slice(1).map(entry))))),
       h('div.cab-deck', null,
         deckButton('is-ember', 'play', 'Resume', () => ui.closeAll()),
         deckButton('is-teal', 'house', 'Go home', () => goHome(inHub)),
-        before && !before.city ? deckButton('is-bulb', 'door-open', `Back to ${before.name}`, () => go(() => { stepping = true; return app.travel.to(before.id).finally(() => { stepping = false; }); })) : null,       // from there the way back would be the way home
+        before && !before.city ? deckButton('is-bulb', 'door-open', `Back to ${before.name}`, () => go(() => { stepping = true; return app.travel.to(before.id).finally(() => { stepping = false; }); }), phone && before.name.length > 8 ? 'Go back' : undefined) : null,       // from there the way back would be the way home
         deckButton('is-ash', 'log-out', 'Sign out', signOut),
         deckButton('is-rose', 'power', 'Quit to title', goodbye)),
     );

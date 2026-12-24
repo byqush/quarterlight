@@ -8,8 +8,9 @@ The people of Overglass, the favours they ask for, small machines that follow yo
 | The talk: lines, memory, friendship | `server/talk.js`, `server/lines/` | `client/talk.js` |
 | Companions | `server/pets.js` | `client/pets.js` |
 | Favours | `server/favours.js`, texts in `shared/favours.js` | `client/favours.js` |
-| Pigeons, cats, moths, passers-by | `server/life.js` | `client/life.js` |
+| Pigeons, cats, moths, passers-by, and the crack in the pavement Juno tells about | `server/life.js` | `client/life.js` |
 | Raids | `server/raid.js` | `client/raid.js` |
+| The letters of Sterling Grist, in the tray beside the bell | `server/raid/letters.js`, `server/raid/tray.js` | `client/raid/letter.js` |
 
 A part that breaks is reported and left out, the others carry on. Names that travel or are saved stand only in `shared/ids.js`.
 
@@ -19,11 +20,13 @@ A part that breaks is reported and left out, the others carry on. Names that tra
 
 **Events, server bus:** `folk:quest { userId, id }` when a favour is done, `folk:raid { state: 'start' | 'won' | 'gone', world, helpers }`.
 
+**The tray:** the server decides which letters lie in it for one reader, in this order: about a door of their own (a meter hangs on it, or it was freed), about the last visit (held, for half an hour; or covers that still hang), about the bell for whoever has never rung it, and two that always lie there. Every further press gives the next one, and when something has happened it starts at the top again. The prop carries one word, `news`, and its lamp burns for whoever has not read the last letter since that word changed. The rules for writing one stand in `letters.js`.
+
 **State of the room:** `folk.p.<id>` and `folk.c.<no>` (the walk of a person and of a Collector), `folk.raid`, `folk.ways` (the paths of the passers-by).
 
-**Saved** in the store of the module: scope `user:<id>` holds `talk`, `favours`, `pets`, `pet-gift`, `liked`; scope `global` holds `meters` (hoods that still hang, who has loosened a bolt of them, and whose bolts are not paid yet), `raids` (how many started, were won, were lost), `news`, `model`.
+**Saved** in the store of the module: scope `user:<id>` holds `talk`, `favours`, `pets`, `pet-gift`, `liked`, `office` (has ever rung the bell, and the door of theirs that was freed); scope `global` holds `meters` (hoods that still hang, who has loosened a bolt of them, and whose bolts are not paid yet), `raids` (how many started, were won, were lost), `news`, `model`.
 
-**Props:** `folk:meter`, `folk:bell`, `folk:bench`, `folk:grain`, `folk:pigeons`, `folk:cat`, `folk:moths`, `folk:passers`; the last four can be placed in a world of one's own. **Items:** `folk:bolt`, `folk:pet-<kind>`, `folk:lost-<thing>`.
+**Props:** `folk:meter`, `folk:bell`, `folk:tray`, `folk:bench`, `folk:crack`, `folk:grain`, `folk:pigeons`, `folk:cat`, `folk:moths`, `folk:passers`; the last four can be placed in a world of one's own. **Items:** `folk:bolt`, `folk:pet-<kind>`, `folk:lost-<thing>`.
 
 **Marks in Overglass:** `folk-<place>` for all fourteen, `amalgam-office`, `portal`, `mirror`, `lookout`. A missing mark means that one person less stands there, or that a favour which needs it is not asked.
 

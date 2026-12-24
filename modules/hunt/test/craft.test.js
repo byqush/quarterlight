@@ -227,6 +227,10 @@ test('building, refusing, rolling, earning and coming back', { timeout: 60000 },
     // the broom takes only what one may take
     goTo(s, 'Bob', room.props.all(THING.broom).find(p => p.data.gap === 2)); await sleep(120);
     await assert.rejects(bob.request('prop.use', { id: room.props.all(THING.broom).find(p => p.data.gap === 2).id }), /Whoever built it/);
+    const broom = room.props.all(THING.broom).find(p => p.data.gap === 1), five = SOLUTION[0].length / 4;
+    goTo(s, 'Ann', broom); await sleep(120);
+    assert.deepEqual(await ann.request('prop.use', { id: broom.id, payload: { ask: true } }), { taken: 0, all: five, friends: five, others: 0 }, 'the question knows what would go');
+    assert.equal(room.voxels.get(...SOLUTION[0].slice(0, 3)), SOLUTION[0][3], 'and nothing has gone yet');
 
     // the round closes and opens again
     room.close();

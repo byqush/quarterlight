@@ -21,7 +21,7 @@ export const STEPS = [
   },
   {
     id: 'use', by: 'server', title: 'Try something', keys: ['interact.use'], mark: null,
-    say: 'Go up to the {thing} and use it.', away: 'Find something you can use. A sign shows what to press.', done: 'Most things here do something.',
+    say: 'Go up to the {thing} and use it.', away: 'Find something to use. A sign shows what to press.', done: 'Most things here do something.',
   },
   {
     id: 'look', by: 'server', pin: 'accounts:look', title: 'Become someone', keys: [], key: 'KeyK', label: 'Mirror', mark: 'mirror', prop: 'avatars:mirror', needs: { client: { avatars: 'wardrobe' } },
@@ -46,7 +46,7 @@ export const STEPS = [
   },
   {
     id: 'coin', by: 'server', pin: 'accounts:lit', title: 'Light your marquee', keys: ['interact.use'], key: 'KeyL', label: 'Your marquee', mark: null, prop: 'worlds:slot', needs: { client: { worlds: 'create' }, server: 'worlds' },
-    say: 'Drop a coin in. Your marquee, the sign of your world, lights up over the city.', away: 'Your marquee, the sign of your world, is still dark. Go and drop a coin in.', done: 'Lit. The whole city can see it.',
+    say: 'Drop a coin in, and your sign lights up over the city.', away: 'Your world is still dark. Go home and drop a coin in.', done: 'Lit. The whole city can see it.',
     act: { service: 'worlds', call: 'page', label: 'Show my world' },
   },
 ];

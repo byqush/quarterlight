@@ -7,7 +7,9 @@ export const HOUSE = 'folk';                  // written into `by` of every prop
 export const PROP = {
   meter: 'folk:meter',                        // the grey hood and coin meter over a dimmed marquee (W19.5)
   bell: 'folk:bell',                          // "Ring for service" on the counter of the Amalgam office: calls the Collectors (W19.5)
+  tray: 'folk:tray',                          // the letters of Sterling Grist beside that bell (L19)
   bench: 'folk:bench',                        // the tray of small machines beside the mechanic (W19.3)
+  crack: 'folk:crack',                        // a crack in the pavement before the flower seller, and what Ida stuck over it (L19)
   grain: 'folk:grain',                        // the grain box beside the pigeon keeper (W19.4)
   pigeons: 'folk:pigeons', cat: 'folk:cat', moths: 'folk:moths', passers: 'folk:passers',        // for builders: put life into your own world (W19.4)
 };

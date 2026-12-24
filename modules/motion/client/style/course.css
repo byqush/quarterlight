@@ -69,3 +69,12 @@
   .motion-table { min-height: 0; }
 }
 @media (max-width: 560px) { .motion-result { flex-wrap: wrap; width: 92vw; } .motion-result-side { padding-left: 0; border-left: 0; white-space: normal; } .motion-table-medals { grid-template-columns: 1fr; } }
+
+/* ── hints, while a phone has keys under both thumbs ── */
+/* held sideways a wide sentence would lie on Again */
+@media (max-height: 520px) and (orientation: landscape) {
+  #ui.motion-runs[data-device=touch] [data-hud='shell.hint'] { width: 0; }
+  #ui.motion-runs[data-device=touch] [data-hud='shell.hint'] > * { translate: -50% 0; max-width: min(18.6rem, 44vw); }
+}
+/* held upright their place lies across whoever climbs or glides: here they stand below them, right above the round keys */
+#ui:is(.motion-runs, .motion-glides)[data-device=touch][data-screen=small][data-shape=tall] .shell-hint { margin-bottom: 0.4rem; }

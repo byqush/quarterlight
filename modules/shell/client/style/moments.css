@@ -80,6 +80,8 @@
 .shell-count-lamps > .is-lit { background: radial-gradient(circle, #fffaf0 0 22%, var(--tone) 62%); box-shadow: 0 0 0.9rem color-mix(in srgb, var(--tone) 70%, transparent); }
 @keyframes shell-count-in { from { opacity: 0.2; transform: translateX(-50%) scale(1.32); } }
 @media (max-width: 760px) { .shell-count::before { left: -50vw; width: 100vw; } .shell-count-number { font-size: min(9.5rem, calc(80vw / var(--chars) / 0.78)); } }
+@media (max-width: 760px) and (orientation: portrait) { .shell-count { top: 3.5rem; } }          /* below the card of the game in the corner, with its button to leave */
+@media (max-height: 520px) { .shell-count-number { font-size: min(7.2rem, calc(60vw / var(--chars) / 0.78)); } }          /* the number has half the height of the picture above the middle */
 
 /* ── board: who is here, as long as Tab is held ──────────────────────────────────────────────────────────── */
 .hud-part:has(> .shell-board) { position: relative; z-index: 5; width: 0; height: 0; }

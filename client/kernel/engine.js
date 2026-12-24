@@ -22,7 +22,7 @@ function makeUniforms() {
   return {
     uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: color(), uSkyLight: color(), uGroundLight: color(),
     uFogColor: color(), uFogSun: color(), uFogDensity: { value: 0 }, uFogHeight: { value: FOG_HEIGHT }, uWind: { value: new THREE.Vector2() },
-    uWet: { value: 0 }, uPale: { value: 0 }, uNight: { value: 0 }, uShadowMap: { value: null }, uShadowMatrix: { value: new THREE.Matrix4() }, uShadowParams: { value: new THREE.Vector4(0, 1, 0, 1) },
+    uWet: { value: 0 }, uPale: { value: 0 }, uDay: { value: 0 }, uNight: { value: 0 }, uShadowMap: { value: null }, uShadowMatrix: { value: new THREE.Matrix4() }, uShadowParams: { value: new THREE.Vector4(0, 1, 0, 1) },
   };
 }
 
@@ -148,6 +148,7 @@ export function createEngine(app) {
     u.uWet.value = look.wet;
     u.uNight.value = look.night;
     u.uPale.value = look.pale;
+    u.uDay.value = look.day;
     sky.apply(look);
     post.settings.uBloom.value = look.bloom * (0.085 + 0.055 * look.night);
     post.settings.uDusk.value = 0.35 + 0.65 * Math.max(look.twilight, look.night);
@@ -255,6 +256,8 @@ export function createEngine(app) {
     _order: thing => programs.order(thing),
     /** The same for many things, or functions that make one, so slowly that nobody feels it. */
     _later: things => programs.later(things),
+    /** Functions that make one thing each whose shader only other worlds need. engine-samples.js puts them at the end of its list. */
+    _samples: [],
     /** A material for a full-screen pass whose shader is ordered now, for a pass that must not come late. */
     _screen(...args) { const material = screenMaterial(...args); screen.order(material); return material; },
     /** The sky of the world we are in. instant is for arriving, otherwise it fades. */

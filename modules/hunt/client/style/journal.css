@@ -127,7 +127,16 @@ button.hunt-journal-skip { position: absolute; z-index: 1; right: max(var(--s4),
   .hunt-journal-sign { gap: var(--s3); padding: var(--s3); }
   .hunt-journal-sign-coin svg { width: 84px; height: 84px; }
   .hunt-journal-sign q { font-size: 1.1rem; }
+  /* a name of one long word keeps to one line */
+  .hunt-journal-give { gap: var(--s3); }
+  .hunt-journal-give > svg { width: 3.2rem; height: 3.2rem; }
+  .hunt-journal-to { font-size: 1.45rem; }
 }
+/* upright the hand stays left of the menu, with its key below the words */
+#ui[data-device=touch][data-screen=small][data-shape=tall] [data-hud='hunt.out'] { align-self: flex-start; margin-right: var(--dock); }
+#ui[data-device=touch][data-screen=small][data-shape=tall] .hunt-journal-out { flex-wrap: wrap; row-gap: var(--s2); }
+#ui[data-device=touch][data-screen=small][data-shape=tall] .hunt-journal-out > .grow { flex: 1 1 calc(100% - 44px - var(--s3)); max-width: calc(100% - 44px - var(--s3)); }
+#ui[data-device=touch][data-screen=small][data-shape=tall] .hunt-journal-out > button { margin-left: calc(44px + var(--s3)); }
 /* a phone held sideways: little height */
 @media (max-height: 480px) and (min-width: 600px) {
   #panel-hunt-journal .panel-body { padding: var(--s2); }

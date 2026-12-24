@@ -16,19 +16,25 @@ uniform float uFogHeight;    // fog thins out above this height, metres
 uniform float uWet;          // 0 dry .. 1 soaked
 uniform float uNight;        // 0 day .. 1 night
 uniform float uPale;         // 0 up to a soft morning .. 1 noon: how far pale ground is held back
+uniform float uDay;          // 0 from dusk to dawn .. 1 by day: how many of the lamps behind windows are out
 uniform highp sampler2DShadow uShadowMap;   // compares by itself and blends four neighbours
 uniform mat4 uShadowMatrix;  // world to shadow map texture space
 uniform vec4 uShadowParams;  // x: 1 when shadows are on, y: one texel, z: depth bias, w: fade distance
 `;
 
 export const QL_FUNCS = /* glsl */`
+// How much sun there is where the shadow map does not reach. Blocks in a world with a day know better and set it before they ask for light (voxels-glsl.js).
+#ifndef DAY
+const
+#endif
+float qlBeyond = 1.0;
 float qlShadow(vec3 wp, vec3 n, vec3 eye) {
-  if (uShadowParams.x < 0.5) return 1.0;
+  if (uShadowParams.x < 0.5) return qlBeyond;
   float d = distance(wp, eye), fade = smoothstep(uShadowParams.w * 0.75, uShadowParams.w, d);
-  if (fade >= 1.0) return 1.0;
+  if (fade >= 1.0) return qlBeyond;
   vec4 sp = uShadowMatrix * vec4(wp + n * 0.06, 1.0);
   vec3 s = sp.xyz / sp.w;
-  if (s.x <= 0.0 || s.x >= 1.0 || s.y <= 0.0 || s.y >= 1.0 || s.z >= 1.0) return 1.0;
+  if (s.x <= 0.0 || s.x >= 1.0 || s.y <= 0.0 || s.y >= 1.0 || s.z >= 1.0) return qlBeyond;
   vec2 rim = abs(s.xy - 0.5) * 2.0;
   fade = max(fade, smoothstep(0.88, 1.0, max(rim.x, rim.y)));       // the map follows the viewer in steps: its border must not show
   float z = s.z - uShadowParams.z, t = uShadowParams.y, lit = 0.0;
@@ -36,7 +42,7 @@ float qlShadow(vec3 wp, vec3 n, vec3 eye) {
   lit += texture(uShadowMap, vec3(s.xy + vec2(1.125, -0.375) * t, z));
   lit += texture(uShadowMap, vec3(s.xy + vec2(0.375, 1.125) * t, z));
   lit += texture(uShadowMap, vec3(s.xy + vec2(-1.125, 0.375) * t, z));
-  return mix(lit * 0.25, 1.0, fade);
+  return mix(lit * 0.25, qlBeyond, fade);
 }
 
 // albedo  linear surface colour        n     unit normal, world space      v    unit vector from surface to eye

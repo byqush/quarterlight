@@ -23,6 +23,8 @@ export default {
       stat: (name, fn) => keep(stats, name, fn),
       /** Opens the handbook at a page or at the best page about a topic. */
       help: topic => app.ui.help(topic),
+      /** True while this device is cut off because the doors were closed. */
+      shut: () => ops.closing.shut,
     };
     const ops = {
       app, api,

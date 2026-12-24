@@ -10,9 +10,11 @@ export function createPanel(shell, { guide, turn }) {
     mount(el) { body = el; draw(); return () => { body = null; }; },
   });
 
+  /** What there is to do. Two of the steps happen in a world of one's own, and whoever stands in it is not sent there. */
+  const task = step => (!AT_HOME.includes(step.id) ? step.away : guide.atHome() ? step.say : tour.home ? step.away : HOMELESS);
+
   function row(id, i) {
-    const step = stepOf(id), done = tour.done.includes(id), now = tour.step === id, act = done ? null : guide.button(step, tour.home);
-    const words = done ? step.done : AT_HOME.includes(id) && !tour.home ? HOMELESS : step.away;
+    const step = stepOf(id), done = tour.done.includes(id), now = tour.step === id, act = done ? null : guide.button(step, tour.home), words = done ? step.done : task(step);
     return h('li.shell-first-row', { class: done ? 'is-done' : now ? 'is-now' : '', 'aria-current': now ? 'step' : null },
       h('span.shell-first-bulb', { 'aria-hidden': 'true' }, done ? icon('check', 18) : String(i + 1)),
       h('div.shell-first-words', null, h('div.item-title', null, step.title, h('span.sr-only', null, done ? ', done' : now ? ', next' : '')), h('div.item-sub', null, words)),

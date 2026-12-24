@@ -13,7 +13,7 @@ import { createInspector } from './wiring/inspector.js';
 import { createShelf } from './wiring/shelf.js';
 import { sounds } from './wiring/sounds.js';
 import { createView } from './wiring/view.js';
-import { misfit, nameOf, pairs, sentence, tryPort } from './wiring/words.js';
+import { brief, labelOf, misfit, nameOf, pairs, tryPort } from './wiring/words.js';
 
 const CHOICE_MS = 9000;
 const EYE = 1.5;
@@ -81,15 +81,16 @@ export function wiring(app, tools) {
     if (!list.length) { say(misfit(first.def, second.def)); return; }
     const options = list.map(p => {
       const [a, b] = p.flip ? [second, first] : [first, second];
-      return { from: a.id, out: p.o, to: b.id, in: p.i, kind: p.kind, text: sentence(a.def, p.o, nameOf(b.prop, b.def), b.def, p.i) };
+      return { from: a.id, out: p.o, to: b.id, in: p.i, kind: p.kind, tells: labelOf(a.def.outs, p.o), does: labelOf(b.def.ins, p.i) };
     });
+    brief(options).forEach((text, i) => { options[i].text = text; });
     const next = options.find(w => !view.wires.has(keyOf(w)));
     if (!next) { say('These two are connected in every way there is.', 'info'); view.release(); return; }
     if (sending) return;
     sending = true;
     try { if (!(await link(next))) return; } finally { sending = false; }
     view.release();
-    if (options.length > 1) choose({ title: `${nameOf(first.prop, first.def)} and ${nameOf(second.prop, second.def)}`, options, made: next, at: second.id });
+    if (options.length > 1) choose({ title: `${nameOf(first.prop, first.def)} and ${nameOf(second.prop, second.def)}`, options, made: next });
   });
 
   function choose(next) {
@@ -188,7 +189,9 @@ export function wiring(app, tools) {
     id: 'logic.wiring', range: 6, priority: 50, run: inspect,
     label: () => { const m = view.machine ?? view.machineOf(view.wire?.from); return m ? `Settings: ${nameOf(m.prop, m.def)}` : 'Settings'; },
     at() {
-      if (!view.on || placer.active || view.source || !(view.machine || view.wire) || (choice && choice.at === view.machine?.id)) return null;
+      // Also while other ways are offered, though its sign is hidden then (wiring.css): otherwise the same key would suddenly play the game or press the button.
+      if (!view.on || placer.active || view.source || !(view.machine || view.wire)) return null;
+      if (!view.machine && app.ui.root.dataset.screen === 'small') return null;          // a wire says what it does under the crosshair, and a phone has no room for both
       const p = app.player, flat = Math.cos(p.pitch) * 0.6;
       spot[0] = p.x - Math.sin(p.yaw) * flat; spot[1] = p.y + EYE + Math.sin(p.pitch) * 0.6; spot[2] = p.z - Math.cos(p.yaw) * flat;
       return spot;
@@ -214,8 +217,12 @@ export function wiring(app, tools) {
         if (down) { if (name === 'tip') tryIt(); else cut(); }
         return true;
       },
-      hud: () => (view.source ? [{ keys: ['build.main'], text: 'Connect it' }, { keys: ['build.alt'], text: 'Let go' }]
-        : [{ keys: ['build.main'], text: 'Start a wire' }, { keys: ['build.tip'], text: 'Try it' }, { keys: ['build.shape'], text: 'Cut' }, { keys: ['logic.shelf'], text: 'Machines and games', press: 'logic.shelf' }]),
+      hud() {
+        const ways = bar.entries(), start = { keys: ['build.main'], text: 'Start a wire' };
+        if (ways) return [...ways, start];
+        if (view.source) return [{ keys: ['build.main'], text: 'Connect it' }, { keys: ['build.alt'], text: 'Let go' }];
+        return [start, { keys: ['build.tip'], text: 'Try it' }, { keys: ['build.shape'], text: 'Cut' }, { keys: ['logic.shelf'], text: 'Machines and games', press: 'logic.shelf' }];
+      },
     });
   });
 }

@@ -6,13 +6,14 @@
 .worlds-way-name { font: 400 clamp(1.7rem, 4.6vw, 3.6rem)/1.08 var(--font-sign); color: var(--bulb-hot); text-transform: uppercase; overflow-wrap: anywhere; text-shadow: 0 0 1.2rem var(--ember), 0 3px 0 var(--ink); }
 .worlds-way-sub { font: 400 clamp(1.1rem, 2vw, 1.5rem)/1 var(--font-screen); letter-spacing: 0.08em; color: var(--paper); text-shadow: 0 2px 0 var(--ink), 0 0 0.6rem var(--ink); }
 /* the names above people live in a HUD layer of their own, without columns */
-:is(#ui.worlds-falling, #ui.worlds-igniting) > .layer.is-hud:not(:has(.hud-col)) { visibility: hidden; }
+:is(#ui.worlds-falling, #ui.worlds-igniting, #ui.worlds-watching) > .layer.is-hud:not(:has(.hud-col)) { visibility: hidden; }
 #ui.worlds-falling .busy { display: none; }                 /* the chute says the same, with its own words */
 @keyframes worlds-way-in { from { opacity: 0; transform: scale(0.82); } }
 
 /* ── the ceremony ── */
 #ui.worlds-igniting .crosshair { display: none; }
-#ui.worlds-igniting .hud-part:not([data-hud="worlds-ignite"]) { opacity: 0; transition: opacity var(--calm); }
+/* not only transparent: whoever taps to skip must not press a button that nobody sees */
+:is(#ui.worlds-igniting, #ui.worlds-watching) .hud-part:not([data-hud="worlds-ignite"]) { opacity: 0; visibility: hidden; transition: opacity var(--calm), visibility 0s var(--calm); }
 #ui.worlds-igniting .hud-slot.at-center { transform: none; }      /* on a phone the slot is shifted, and the bars would be shifted and cut with it */
 .worlds-ignite { position: fixed; inset: 0; pointer-events: none; }
 .worlds-ignite::before, .worlds-ignite::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: var(--bezel); animation: worlds-ignite-bar 700ms ease-out both; }

@@ -70,7 +70,7 @@ export function createVerdict() {
 /** The worst side of the line in one sentence. */
 export function complaint({ ping, jitter, late }) {
   const slow = ping / 350, rough = Math.max(jitter / 150, late / 0.25);
-  return slow >= rough ? 'Your connection is slow. What you do reaches the others late.' : 'Your connection is unsteady. The others may move in jumps.';
+  return slow >= rough ? 'Your connection is slow. The others see you late.' : 'Your connection is unsteady. The others may move in jumps.';
 }
 
 const kb = v => `${v > 0 && v < 50 ? '< 0.1' : (v / 1000).toFixed(v >= 99950 ? 0 : 1)} kB/s`;

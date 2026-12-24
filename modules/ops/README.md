@@ -26,6 +26,7 @@ In the browser, `app.tryUse('ops')`:
 | `stat(name, fn)` | a number of this browser on the page Now. Returns an Off |
 | `help(topic)` | opens the handbook: at a page (`'ops:rewind'`, or only `'rewind'`), or at the best page about a few words |
 | `rewind(worldId)` | opens the tape of a world |
+| `shut()` | true while this device is cut off because the doors were closed. The sign of `net` for a lost line asks |
 
 On the server, `k.tryUse('ops')`: `stat(name, fn)`, a number or a short text. `fn` may be async. It is asked every two seconds while an admin looks, and once a minute if it takes longer than 8 ms.
 

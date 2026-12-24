@@ -8,14 +8,14 @@
 import { SORTS, TAGS } from '../../shared/messages.js';
 
 const PAGE = 24, PAUSE = 260;                          // cards at a time; ms after the last letter before the server is asked
-export const TAB_WORDS = { bright: 'Brightest', new: 'New', friends: 'Friends here', mine: 'Mine', liked: 'Liked', house: 'Built by the house' };
+export const TAB_WORDS = { bright: 'Brightest', new: 'New', friends: 'Friends here', mine: 'Mine', liked: 'Your hearts', house: 'Built by the house' };
 const SORT_WORDS = { glow: 'Brightest first', new: 'Newest first', likes: 'Most hearts', visits: 'Most visited', name: 'By name' };
 const NOTHING = {
   bright: ['moon-star', 'No lights yet.'],
   new: ['sparkles', 'Nobody has opened a world yet. The first one could be yours.'],
   friends: ['users-round', 'None of your friends is in an open world right now.'],
   mine: ['orbit', 'You have not made a world yet. It takes less than a minute.'],
-  liked: ['heart', 'Worlds you like are kept here. You find the heart on the page of every world.'],
+  liked: ['heart', 'Worlds you give a heart to are kept here. The heart is on the page of every world.'],
   house: ['house', 'The house has nothing open right now.'],
 };
 export const number = n => Number(n || 0).toLocaleString('en-GB');
@@ -54,6 +54,7 @@ export function createList(app, c, el, { state, tabs, choose, change = () => {},
 
   function paint() {
     for (const b of pages?.children ?? []) b.setAttribute('aria-selected', String(b.dataset.tab === state.tab));
+    pages?.querySelector('[aria-selected=true]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });         // on a phone the row is wider than the window
     const words = state.tag && !TAGS.includes(state.tag) ? [state.tag, ...TAGS] : TAGS;             // wrights may use words of their own
     tag.replaceChildren(h('option', { value: '' }, 'Every kind'), ...words.map(t => h('option', { value: t }, t[0].toUpperCase() + t.slice(1))));
     tag.value = state.tag ?? '';

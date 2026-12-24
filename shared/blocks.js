@@ -15,6 +15,8 @@
 //   plants     tuft, tall, wheat, reeds, fern, twigs, bramble, toadstool, daisy, poppy, spikes, sunflower. Only with form: 'plant', which stands as two
 //              crossed pictures in its cell. Give it solid: false. color is stem and leaf, color2 flower, ear or berry
 // `scale` makes a pattern finer (2 = half as large). Turning a block turns the pattern on its top and bottom, and the direction of `push`.
+// `room: true` says that a block stands for a lit room behind glass: its light goes out by day and comes on towards evening (client/kernel/voxels-glsl.js).
+// Every block of glass with the pattern window does so by itself, unless it says `room: false`. Lamps, neon, screens and marquees shine at every hour.
 
 export const PATTERNS = [
   'flat', 'grain', 'noise', 'plaster', 'velvet', 'cloth', 'neon', 'lamp',
@@ -401,7 +403,7 @@ export default function registerBlocks(reg) {
   family('Glass', { pattern: 'leaded', rough: 0.12, sound: 'glass' }, [
     [560, 'leaded-sunset', 'Sunset stained glass', '#ffb03e', '#e03a5c', { opacity: 0.62, tags: ['church', 'chapel', 'window', 'leaded', 'red', 'orange'] }],
     [561, 'leaded-sea', 'Harbour stained glass', '#6fe0b8', '#2f62d0', { opacity: 0.62, tags: ['church', 'chapel', 'window', 'leaded', 'blue', 'teal'] }],
-    [562, 'leaded-lit', 'Lit stained glass', '#ffc65a', '#d8416e', { glow: 0.8, light: [9, 6, 3], tags: ['church', 'chapel', 'window', 'leaded', 'lantern'] }],
+    [562, 'leaded-lit', 'Lit stained glass', '#ffc65a', '#d8416e', { glow: 0.8, light: [9, 6, 3], room: true, tags: ['church', 'chapel', 'window', 'leaded', 'lantern'] }],
     [563, 'glass-brick', 'Glass bricks', '#bfd8d6', '#eef8f4', { pattern: 'tile', opacity: 0.6, tags: ['wall', 'bathroom', 'pool', 'bar'] }],
   ]);
   family('City', { rough: 0.2, sound: 'stone' }, [

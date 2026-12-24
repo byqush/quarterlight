@@ -47,7 +47,7 @@ export function createRowPage(c, rows) {
       h('div.social-row-line', { 'aria-hidden': 'true' }, EXAMPLES.map(look => h('span', null, picture(look, 400)))),
       h('h3', null, 'Nobody stands alone in a Row'),
       h('p', null, 'A Row is a team that lasts, with a banner, a tag on every name and up to six worlds of its own. Call a Rally, and everybody in it can be at your side with one press.'),
-      guest ? h('div.social-row-guest', null, icon('key-round', 22), h('p', null, 'You are playing as a guest. A Row needs a captain who can come back, so add a password to your name first.'),
+      guest ? h('div.social-row-guest', null, icon('key-round', 22), h('p', null, 'A Row needs a captain who can come back. Add a password to your name first.'),
         h('button.primary', { onclick: addPassword, data: { keep: 'password' } }, 'Add a password'))
         : h('button.primary.big', { onclick: () => open('form'), data: { keep: 'found' } }, icon('flag', 20), 'Start a Row'),
       h('p.dim', null, 'You can also join one: its captain or a keeper has to invite you.'));

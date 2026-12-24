@@ -183,7 +183,8 @@ function defineSounds(app) {
     },
   });
   add('letter', 0.42, 0.9, k => { k.paper(2600, 0, 0.3, 0.12); k.note(587.3, 0.1, 0.2, 0.32, 'triangle'); k.note(880, 0.2, 0.17, 0.5, 'triangle'); });
-  add('paper', 0.36, 0.6, k => { k.paper(1900, 0, 0.35, 0.14); k.paper(3100, 0.13, 0.28, 0.1); k.paper(2300, 0.27, 0.22, 0.2); });
+  // The crackles fall differently every time, up to 5 dB apart: at 0.36 the softest ones were not to be heard any more (modules/club/test/loudness.test.js).
+  add('paper', 0.5, 0.6, k => { k.paper(1900, 0, 0.35, 0.14); k.paper(3100, 0.13, 0.28, 0.1); k.paper(2300, 0.27, 0.22, 0.2); });
   add('stamp', 0.5, 0.5, k => { k.note(92, 0, 0.7, 0.14); k.note(138, 0.004, 0.35, 0.08, 'triangle'); k.paper(900, 0, 0.35, 0.06); k.paper(2400, 0.16, 0.16, 0.16); });
   add('gift', 0.44, 0.5, k => { k.note(220, 0, 0.45, 0.09, 'triangle'); k.note(330, 0.012, 0.2, 0.06); k.note(1174.7, 0.03, 0.1, 0.32); });
 }

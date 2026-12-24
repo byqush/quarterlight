@@ -15,6 +15,7 @@ import { startServer } from '../tools/lib-server.mjs';
 import { floorAt, percentiles, runBots } from '../tools/lib-bots.mjs';
 import { lanAddresses } from '../tools/lib-start.mjs';
 import { calm, server } from '../tools/testkit.mjs';
+import { large } from '../tools/lib-assert.mjs';
 import { play } from '../tools/play.mjs';
 import { makeCell, SHAPE } from '../shared/cells.js';
 
@@ -32,6 +33,21 @@ before(() => {
 }\n`);
 });
 after(() => fs.rmSync(WORK, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+
+/** Node wants 10 GB to show that two lists of four thousand small things differ, and a player hangs together with the whole server. */
+test('a comparison of something large fails at once and in a few lines, with the place where the two sides part', () => {
+  const make = () => ({ list: Array.from({ length: 4000 }, (_, i) => ({ i, name: `thing ${i}`, at: [i, i + 1, i + 2] })) }), a = make(), b = make();
+  const told = fn => { try { fn(); } catch (err) { return err; } return null; };
+  assert.equal(told(() => { assert.deepEqual(a, b); assert.equal(a, a); }), null, 'two that are the same');
+  b.list[3210].at[1] = 'moved';
+  const apart = told(() => assert.deepEqual(a, b)), nobody = told(() => assert.equal(a, null, 'nobody is here'));
+  assert.match(apart.message, /They part at \.list\.3210\.at\.1:\n  is         3211\n  should be  'moved'/);
+  assert.match(nobody.message, /^nobody is here \(too large/);
+  for (const err of [apart, nobody]) { assert.ok(err instanceof assert.AssertionError); assert.ok(err.message.length < 5000, `${err.message.length} letters`); assert.ok(!large(err.actual, err.expected)); }
+  const small = told(() => assert.deepEqual({ a: 1 }, { a: 2 }));
+  assert.equal(small.operator, 'deepStrictEqual', 'what is small fails as always');
+  assert.deepEqual(small.actual, { a: 1 });
+});
 
 /** Runs a tool like a person would. NODE_TEST_CONTEXT would make a nested test runner believe it is part of this one. */
 function start(args, opts = {}) {

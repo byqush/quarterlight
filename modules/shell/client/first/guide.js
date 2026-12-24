@@ -129,7 +129,7 @@ export function createGuide(shell) {
   }
 
   return {
-    line, button, ownDoor,
+    line, button, ownDoor, atHome,
     /** In a world somebody else made. */
     visiting: () => !!world() && !inCity() && !atHome(),
     /** What to say to a visitor here. */

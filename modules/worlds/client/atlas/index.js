@@ -97,7 +97,7 @@ export function setupAtlas(app, c) {
     }
     turn(view);
     flip = () => turn(view === 'sky' ? 'list' : 'sky', true);
-    return () => { flip = null; part?.stop(); part = null; memory.search = ''; };
+    return () => { flip = null; part?.stop(); part = null; memory.search = ''; key.remove(); seg.remove(); };        // the head stays when the open atlas is opened once more, for example by More worlds
   }
 
   const atlas = ui.panel({ id: 'worlds-atlas', title: 'Atlas', icon: 'telescope', size: 'full', key: 'KeyM', menu: { label: 'Atlas', order: 10, group: 'play' }, mount });

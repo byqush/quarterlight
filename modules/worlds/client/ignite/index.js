@@ -33,6 +33,8 @@ export function setupIgnite(app, c) {
     let over = false;
     look.set(glass?.x ?? eye.x, (glass?.y ?? eye.y) + 48, glass?.z ?? eye.z);
     const ahead = look.clone().sub(start).setY(0).normalize();
+    ui.root.classList.add('cinema', 'worlds-watching');                    // nothing stands before the name: on a phone the dock would cover half of it
+    offs.push(() => ui.root.classList.remove('cinema', 'worlds-watching'));
     function stop() {
       if (over) return;
       over = true;
@@ -58,8 +60,8 @@ export function setupIgnite(app, c) {
         goal.setFromRotationMatrix(m.lookAt(eye, look, up));
         q.slerp(goal, 1 - Math.exp(-dt * 2.6));
         cam.quaternion.copy(q);
-        // On an upright screen the whole name still has to fit.
-        const fits = s ? Math.atan(s.wide * 0.58 / eye.distanceTo(s.center) / cam.aspect) * 2 * 180 / Math.PI : 60, wide = Math.min(96, Math.max(60, fits));
+        // On an upright screen the whole name still has to fit: 22 letters stand in one line, and a phone needs 107 degrees for them.
+        const fits = s ? Math.atan(s.wide * 0.58 / eye.distanceTo(s.center) / cam.aspect) * 2 * 180 / Math.PI : 60, wide = Math.min(110, Math.max(60, fits));
         cam.fov += (wide + (32 - wide) * k - cam.fov) * (1 - Math.exp(-dt * 2.5));               // closer to the door as the light goes in
         cam.updateProjectionMatrix();
       },
@@ -128,21 +130,24 @@ export function setupIgnite(app, c) {
   });
 
   // ── the coin ──────────────────────────────────────────────────────────
+  /** While #ui carries this name the kernel keeps every message back. The ceremony takes it away when it is over. */
+  const hush = on => ui.root.classList.toggle('worlds-igniting', on);
   async function drop(worldId) {
+    const prop = here()?.id === worldId ? slot.nearest() : null;
     let answer;
-    try { answer = await c.ask('ignite', { world: worldId }); } catch (err) { c.say(err); return; }
+    if (prop) hush(true);                                                             // the coins for it come in before the answer, and their message would tell the end of the scene
+    try { answer = await c.ask('ignite', { world: worldId }); } catch (err) { hush(false); c.say(err); return; }
     const { card, again, house } = answer;
     c.changed(card);
-    if (again) { ui.toast(`${card.name} is lit already, and open to everybody.`, { kind: 'good' }); return; }
+    if (again) { hush(false); ui.toast(`${card.name} is lit already, and open to everybody.`, { kind: 'good' }); return; }
     ui.closeAll();
     mine = card;
     if (inHub()) return;                                                              // the news is on its way to everybody here
-    const prop = here()?.id === card.id ? slot.nearest() : null;
-    if (prop) await ceremony.run(prop, { name: card.name, house });
+    if (prop) await ceremony.run(prop, { name: card.name, house }).finally(() => hush(false));
     else {
       app.audio.play('coin:insert');
-      ui.banner(`${card.name} is lit`, { sub: house ? 'The house lent the coin.' : '1 coin in.', tone: 'bulb', ms: 2200 });
-      await new Promise(done => { setTimeout(done, 1500); });
+      ui.banner(`${card.name} is lit`, { sub: house ? 'The house lent the coin.' : '1 coin in.', tone: 'bulb', ms: 3600 });
+      await new Promise(done => { setTimeout(done, 2800); });
     }
     if (!app.net.online || app.travel.busy || inHub()) return;
     await app.travel.to(HUB).catch(err => app.log.warn('The way to the city was closed:', err.message));      // travel tells the player itself

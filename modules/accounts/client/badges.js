@@ -3,7 +3,8 @@ import { TELL } from '../shared/messages.js';
 import { drawPin } from './badge-art.js';
 import { createBadgeTab } from './badge-tab.js';
 
-const SHOW_MS = 4200, BUSY_MS = 2600;         // one pin, and one pin while others are waiting
+const SHOW_MS = 4200, BUSY_MS = 2600;         // one pin, and one pin while others are waiting: at least so long
+const WORD_MS = 330;                          // and never shorter than its words need
 const FALL_MS = 330;                          // from the top of the sign until it lands
 const ONE_BY_ONE = 4;                         // more than this at once and the rest comes on one sign
 const HANDFUL = 7;                            // pins on that sign
@@ -82,7 +83,7 @@ export function createBadges(a) {
       const el = build(), calm = ui.root.classList.contains('calm');
       const land = setTimeout(() => { el.classList.add('is-down'); app.audio.play('accounts:pin'); }, calm ? 0 : FALL_MS);
       layer.append(el);
-      const long = ms();
+      const long = Math.max(ms(), (el.innerText.match(/\S+/g)?.length ?? 0) * WORD_MS);
       setTimeout(() => el.classList.add('is-leaving'), long);
       setTimeout(() => { clearTimeout(land); el.remove(); signs--; end(); next(); }, long + 260);
     });
@@ -100,7 +101,7 @@ export function createBadges(a) {
   let handsFull = 0;                          // until when somebody is in the middle of something
   for (const evt of ['build:edit', 'build:thing']) app.bus.on(evt, () => { handsFull = performance.now() + HANDS_FULL; });
   app.net.on('avatars.duo', d => { const me = app.store.get('me')?.id; if (d.a === me || d.b === me) handsFull = performance.now() + HANDS_FULL; });
-  const badMoment = () => ui.anyOpen() || Boolean(app.store.get('logic.game')) || performance.now() < handsFull;
+  const badMoment = () => ui.anyOpen() || Boolean(app.store.get('logic.game')) || ui.root.matches('.is-racing, .arena-fights, .arena-asks, .motion-runs, .hunt-traces-reading') || performance.now() < handsFull;
 
   /** One sign at a time is asked for, so whatever arrives meanwhile can still be put together. A sign never hangs over a panel somebody is reading, a game or a wall that is just going up. */
   function next() {

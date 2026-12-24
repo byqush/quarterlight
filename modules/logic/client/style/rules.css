@@ -75,6 +75,12 @@
   .logic-game-clock { font-size: 2.1rem; }
   .logic-slot { width: 13.5rem; }
 }
+/* beside the dock of a phone, or beside a docked panel, its column is narrower than the card, which then grows inwards and not under the edge */
+.hud-part:is([data-hud='logic.game'], [data-hud='logic.ticket']) { max-width: none; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .logic-game { width: 11rem; }
+  .logic-slot { width: 13.5rem; }
+}
 [data-screen=small] .logic-ticket ol, [data-screen=small] .logic-ticket h4 { display: none; }
 [data-screen=small] .logic-game-clock { font-size: 2rem; }
 [data-screen=small] .logic-game-rows li:nth-child(n + 3):not(.is-me) { display: none; }

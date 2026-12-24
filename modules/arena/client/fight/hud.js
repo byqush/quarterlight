@@ -1,5 +1,6 @@
 // What a fighter reads without looking for it: health and shield, the time while lying there, the ring that fills while lifting, and a mark over everybody who lies.
 import { EXTRA, FULL, TIME } from '../../shared/ids.js';
+import { createPlace } from './place.js';
 
 const LOW = 30, HURT = 60;                                    // health at which the bar changes its colour
 const ROUND = 2 * Math.PI * 27;                               // length of the ring in its own units
@@ -41,8 +42,7 @@ export function createHud(arena, { drop }) {
     h('div.arena-health-side', null, shieldRow, h('div.arena-health-bar', null, lag, fill), word));
   const veil = h('div.arena-veil', { 'aria-hidden': 'true' });
   app.ui.root.append(veil);
-  const health = app.ui.hud({ id: 'arena.health', slot: 'bottom', order: 20, mount(el) { el.append(bar); } });
-  health.show(false);
+  const health = createPlace(app, 'arena.health', bar, { low: 20, high: 10.5 });
   let shown = '', wasShield = 0, wasSafe = null;
 
   function showHealth(me, now, safeUntil) {
@@ -69,12 +69,14 @@ export function createHud(arena, { drop }) {
   function say(on, hp) { const text = !on ? '' : wasSafe ? 'Nobody can hurt you yet' : hp <= LOW ? (['ring', 'lot'].includes(arena.me().kind) ? 'Low health' : 'Low health. Keep away to heal') : ''; if (word.textContent !== text) word.textContent = text; word.hidden = !text; }
 
   // ── lying there ─────────────────────────────────────────────────────────
-  const dial = ring(h, 'is-down'), title = h('strong'), line = h('p'), key = h('kbd'), end = h('button.small.ghost.arena-down-end', { onclick: () => drop() }, key, h('span', null, 'Give up'));
+  const dial = ring(h, 'is-down'), title = h('strong'), line = h('p'), key = h('kbd'), endWord = h('span'), end = h('button.small.ghost.arena-down-end', { onclick: () => drop() }, key, endWord);
   const lying = h('div.arena-down', { role: 'status' }, dial.el, h('div.arena-down-words', null, title, line, end));
   const down = app.ui.hud({ id: 'arena.down', slot: 'bottom', order: 19, mount(el) { el.append(lying); } });
   down.show(false);
-  let isDown = false, whole = TIME.down, wasTitle = '', wasLine = '';
+  let isDown = false, whole = TIME.down, wasTitle = '', wasLine = '', sureUntil = 0;
   const put = (t, l) => { if (t !== wasTitle) title.textContent = wasTitle = t; if (l !== wasLine) line.textContent = wasLine = l; };
+  /** Giving up takes a second press while a friend could still come. The key itself says so, because that is where one looks. */
+  function sure(ms) { sureUntil = performance.now() + ms; }
 
   /** The nearest friend who still stands. */
   function helper(me) {
@@ -105,6 +107,8 @@ export function createHud(arena, { drop }) {
     lying.classList.toggle('is-last', left < LAST);
     put('You are down', friend ? `${friend.name} can lift you and is ${Math.max(1, Math.round(friend.distance))} m away.` : 'Nobody is left who could lift you.');
     end.hidden = !friend;
+    const asks = performance.now() < sureUntil, word = asks ? 'Press again to give up' : 'Give up';
+    if (endWord.textContent !== word) { endWord.textContent = word; end.classList.toggle('is-asking', asks); }
   }
 
   // ── lifting somebody ────────────────────────────────────────────────────
@@ -150,7 +154,7 @@ export function createHud(arena, { drop }) {
   app.bus.on('world:leave', () => { for (const id of [...marks.keys()]) release(id); showLift(null, 0); });
 
   return {
-    veil, showLift,
+    veil, showLift, sure,
     frame(me, now, safeUntil) { showHealth(me, now, safeUntil); showDown(me, now); showMarks(me, now); },
   };
 }

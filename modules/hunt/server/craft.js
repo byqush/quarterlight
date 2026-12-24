@@ -158,7 +158,7 @@ export function create(hunt) {
   function award(ids) { for (const id of ids) if (nameOf(id) && !engine.has(id, 'craft')) try { engine.award(id, 'craft'); } catch (err) { k.log.error('The quarter of Craft could not be given:', err); } }
   function thank({ room }, hands) {
     award(hands);
-    for (const p of room.players.values()) if (!hands.has(p.id) && !engine.has(p.id, 'craft')) p.send('notice', { text: 'The coin is home, but none of the blocks are yours. Start building, and the frames show again. Put one block into a frame and pull the lever: then the quarter is yours too.', kind: 'info' });
+    for (const p of room.players.values()) if (!hands.has(p.id) && !engine.has(p.id, 'craft')) p.send('notice', { text: 'The coin is home without a block of yours. Start building, put one into a frame and pull the lever: then the quarter is yours too.', kind: 'info' });
   }
 
   // ── who may build where ─────────────────────────────────────────────────
@@ -203,18 +203,23 @@ export function create(hunt) {
     if (!canBuild() && !r.home) player.send('notice', { text: SAY.build, kind: 'warn' });
     return pull(r, player, prop.data.gap);
   } });
-  k.props.handle(THING.broom, { use(room, prop, player) {
+  // With { ask: true } it only says what would go, for the question before it: `all` of them, how many of these are from `friends`, how many of `others` stay.
+  k.props.handle(THING.broom, { use(room, prop, player, payload) {
     const r = roundOf(room) ?? k.fail(SAY.main), cells = [];
     if (r.run) k.fail(SAY.rolling);
-    let others = 0;
+    let others = 0, friends = 0;
     for (const [key, b] of r.blocks) {
       const [x, y, z] = key.split(',').map(Number);
       if (gapAt(x, y, z)?.n !== prop.data.gap) continue;
-      if (b.by === player.id || player.id === r.owner) cells.push(x, y, z, 0); else others++;
+      if (b.by !== player.id && player.id !== r.owner) { others++; continue; }
+      cells.push(x, y, z, 0);
+      if (b.by !== player.id) friends++;
     }
     if (!cells.length) k.fail(others ? 'Nothing in this frame is yours. Whoever built it can take it away.' : 'This frame is empty already.');
+    const all = cells.length / 4;
+    if (payload?.ask) return { taken: 0, all, friends, others };
     room.edit(cells, { by: player.id, save: false });
-    return { taken: cells.length / 4 };
+    return { taken: all };
   } });
 
   // ── the page in the journal ─────────────────────────────────────────────

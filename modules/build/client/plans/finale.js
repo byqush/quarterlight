@@ -91,7 +91,7 @@ export function createFinale(app) {
     const names = s.view.helpers.map(p => p.name), top = s.at[1] + s.clip.size[1];
     app.audio.play('build:chord', { at: [s.mid[0], top, s.mid[2]] });
     app.audio.play('crowd:cheer', { at: s.mid, volume: 0.55 });
-    app.ui.banner(`${s.view.title} stands`, { sub: names.length ? `Raised by ${nameList(names, s.view.count - names.length, 4)}` : 'Raised together', tone: 'bulb', ms: 5200 });
+    app.ui.banner(`${s.view.title} stands`, { sub: names.length ? `Raised by ${nameList(names, s.view.count - names.length, 4)}` : 'Raised together', tone: 'bulb', ms: 4400 + 500 * Math.min(4, names.length) });      // a longer list takes longer to read
     if (calm()) return;
     for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) app.fx.burst('confetti', [s.at[0] + dx * s.clip.size[0], top + 0.4, s.at[2] + dz * s.clip.size[2]], { count: 40 });
   }

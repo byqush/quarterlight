@@ -58,6 +58,17 @@ test('the dusk of the city gets none of that: not from the night, not from the b
   assert.equal(look({ time: 12.6 }).pale, 1);
 });
 
+test('the lamps behind windows go on one by one in the evening, are out by day, and a storm at noon lights them again', () => {
+  const day = env => look(env).day;
+  assert.equal(day({ time: 18.6, fogDensity: 0.0032, stars: 0.8, clouds: 0.4 }), 0, 'the city keeps every light it has');
+  for (const time of [19, 20.6, 23, 0.5, 3, 5]) assert.equal(day({ time }), 0, `all are on at ${time}`);
+  for (const time of [7.6, 10, 12.3, 15, 16.8]) assert.ok(day({ time }) > 0.98, `all are out at ${time}`);
+  let last = 1, between = 0;
+  for (let time = 16.8; time < 18.65; time += 0.05) { const d = day({ time }); assert.ok(d <= last, `one goes out again at ${time.toFixed(2)}`); if (d > 0 && d < 1) between++; last = d; }
+  assert.ok(between >= 20, `${between * 3} minutes from the first lamp to the last`);
+  assert.ok(day({ time: 12.3, weather: 'storm' }) < 0.3);
+});
+
 test('a pale land has a horizon: its haze is darker than the sky above it', () => {
   const l = look({ time: 7.4, zenith: '#b9c6e6', horizon: '#ffe3d2', ground: '#d9d5df', sun: '#ffdcb8', sunPower: 0.8, ambient: 0.5, fog: '#e9dce2', fogDensity: 0.008 });
   assert.ok(lum(l.fog) < 0.75 * lum(l.horizon), `${lum(l.fog).toFixed(2)} under ${lum(l.horizon).toFixed(2)}`);

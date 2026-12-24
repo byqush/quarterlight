@@ -26,6 +26,7 @@ export function createTouch(app, host) {
   function button(label, action, size, name, when) {
     const el = h(`div.touch-key.is-${name}`, { role: 'button', 'aria-label': label, style: `${round(size)}pointer-events:auto` }, label);
     const b = { el, action, when, on: false, finger: null, x: 0, y: 0, far: 0 };
+    el.addEventListener('touchstart', e => e.preventDefault(), { passive: false });      // no click after the tap: it would press what the button has just opened
     el.addEventListener('pointerdown', e => {
       e.preventDefault();
       if (b.finger !== null) return;
@@ -80,7 +81,7 @@ export function createTouch(app, host) {
       } else if (!want && b.on) taken[taken.indexOf(b)] = null;
       show(b, want);
     }
-    if (extras.size > extra.length) for (const [rec, b] of extras) if (!extra.includes(rec)) { show(b, false); if (taken.includes(b)) taken[taken.indexOf(b)] = null; b.el.remove(); extras.delete(rec); }
+    for (const [rec, b] of extras) if (!extra.includes(rec)) { show(b, false); if (taken.includes(b)) taken[taken.indexOf(b)] = null; b.el.remove(); extras.delete(rec); }
   }
 
   function build() {

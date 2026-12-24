@@ -52,6 +52,7 @@
 .arena-down.is-lifted { border-left-color: var(--teal); }
 .arena-down.is-lifted .arena-ring-dial { color: var(--teal); }
 .arena-down-end { margin-top: 0.25rem; }
+.arena-down-end.is-asking { color: var(--bulb); box-shadow: inset 0 0 0 2px var(--bulb); }
 .arena-down-end[hidden], .arena-down-end kbd[hidden] { display: none; }
 
 .arena-lifting { position: absolute; left: 50%; top: 47%; z-index: var(--z-hud); transform: translateX(-50%); display: grid; justify-items: center; gap: 0.5rem; pointer-events: none; color: var(--paper); font: 600 1.15rem/1.2 var(--font-ui); white-space: nowrap; }
@@ -74,23 +75,34 @@
 .arena-out-word .icon { flex: none; margin-top: 0.1rem; color: var(--bulb); }
 .arena-out-row { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.7rem; margin-top: 0.3rem; }
 
+/* Held upright the bar hangs at the top (fight/hud.js), and whoever lies there reads it beside the dock, not under it. */
 @media (max-width: 760px) {
-  .arena-health { width: min(64vw, 17rem); padding: 0.4rem 0.6rem; gap: 0.5rem; }
-  .arena-health-num { font-size: 1.9rem; }
-  .arena-health-bar { height: 1.15rem; }
-  .arena-health-word { font-size: 0.9rem; }
+  .arena-health { width: min(92vw, 24rem); padding: 0.35rem 0.6rem; gap: 0.6rem; }
+  .arena-health-num { font-size: 1.7rem; }
+  .arena-health-bar { height: 1rem; }
+  .arena-health-word { font-size: 0.95rem; }
   .arena-ring-dial { width: 4rem; height: 4rem; }
-  .arena-down { max-width: 92vw; padding: 0.5rem 0.8rem 0.5rem 0.5rem; gap: 0.7rem; }
+  .hud-part[data-hud='arena.down'] { align-self: flex-start; margin-right: var(--dock, 0px); }
+  .arena-down { max-width: calc(100vw - var(--dock, 0px) - 2rem); padding: 0.5rem 0.8rem 0.5rem 0.5rem; gap: 0.7rem; }
   .arena-down strong { font-size: 1.2rem; }
   .arena-down p { font-size: 1rem; }
   .arena-lifting { top: 52%; }
-  .arena-out-line { max-width: 92vw; font-size: 0.98rem; }
+  .arena-out-line { width: min(92vw, 24rem); padding: 0.45rem 0.8rem; font-size: 1rem; }
   .arena-out-row > button { flex: 1 1 auto; }
 }
 @media (max-height: 480px) {
-  .arena-health { width: 14rem; padding: 0.3rem 0.5rem; }
+  .arena-health { width: 18.5rem; padding: 0.3rem 0.5rem; }
   .arena-health-num { font-size: 1.6rem; }
   .arena-health-bar { height: 0.95rem; }
+  .arena-health-word { font-size: 0.95rem; }
+  .hud-part[data-hud='arena.down'] { align-self: center; margin-right: 0; }
+  .arena-down { max-width: 26rem; padding: 0.35rem 0.9rem 0.35rem 0.5rem; gap: 0.7rem; }
+  .arena-down strong { font-size: 1.15rem; }
+  .arena-down p { font-size: 1rem; }
+  .arena-out-line { width: auto; max-width: 19.5rem; padding: 0.35rem 0.7rem; font-size: 0.95rem; line-height: 1.25; }        /* between the stick and the keys */
+  /* The two cards at the end stand at the right, so that messages find room beside them and never lie over their first lines. */
+  #panel-arena-out, #panel-arena-pit { margin-left: auto; }
+  #ui:has(#panel-arena-out, #panel-arena-pit) .toast-lane { left: max(var(--s5), var(--safe-l)); right: auto; width: calc(100vw - 27rem - 3 * var(--s5)); margin: 0; align-items: flex-start; }
   .arena-ring-dial { width: 3.4rem; height: 3.4rem; }
   .arena-lifting { top: 46%; }
   .arena-lifting .arena-ring-dial { width: 4.4rem; height: 4.4rem; }

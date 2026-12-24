@@ -5,6 +5,7 @@ import registerBlocks, { PATTERNS } from '../../../shared/blocks.js';
 import { Registries } from '../../../shared/registry.js';
 import { SOUNDS, VoxelWorld, buildBlockInfo } from '../../../shared/voxel.js';
 import { PADDED, meshChunk, meshTable, padChunk } from '../../../client/kernel/voxels-mesh.js';
+import { isRoom } from '../../../client/kernel/voxels-glsl.js';
 import { LAYERS, PLANTS, PLANT_SHEETS, SIZE, SPAN, layersOf, paintLayer } from '../../../client/kernel/voxels-patterns.js';
 import { VARY, varyOf } from '../../../client/kernel/voxels-vary.js';
 
@@ -66,6 +67,12 @@ test('there are at least forty new blocks, each with a free number, a title, wor
   }
   const looks = fresh.map(b => `${b.pattern} ${b.color} ${b.color2}`);
   assert.equal(new Set(looks).size, looks.length, 'two new blocks look the same');
+});
+
+test('only what stands for a room behind glass follows the hour: no lamp, no neon, no screen, no paper wall', () => {
+  assert.deepEqual(all.filter(isRoom).map(b => b.id).sort(), ['core:leaded-lit', 'core:window-cool', 'core:window-dark', 'core:window-rose', 'core:window-warm']);
+  assert.equal(isRoom({ pattern: 'window', sound: 'glass', room: false }), false, 'a definition has the last word');
+  assert.equal(isRoom({ pattern: 'lamp', sound: 'glass', room: true }), true);
 });
 
 test('plants stand in their cell, stop nobody and use one of the plant pictures', () => {

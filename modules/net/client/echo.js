@@ -187,6 +187,7 @@ function createSign(app, onBack) {
     clearTimeout(timer);
     const show = () => {
       shown = true;
+      if (app.tryUse('ops')?.shut?.()) { say('poor', 'The doors are closed', 'Leave this page open, and you come back by yourself when they open again.'); return; }
       const n = app.net._waiting?.() ?? 0, kept = n ? `Your place is kept, and your last ${n === 1 ? 'block' : `${n.toLocaleString('en-US')} blocks`} with it.` : 'Your place is kept.';
       say('fair', restart ? 'The server is restarting' : 'Connection lost', `${kept} You come back by yourself.`);
       timer = setTimeout(() => say('poor', restart ? 'The server is not back yet' : 'Still no connection', 'This page goes on trying. You will come back to this very spot.'), STILL_AWAY);
@@ -197,7 +198,7 @@ function createSign(app, onBack) {
     clearTimeout(timer);
     if (!shown) return;
     shown = false;
-    say('good', 'You are back', 'Go on where you were.');
+    say('good', 'You are back', '');               // no more than that: a race or a run may have ended meanwhile, and says so itself right below
     onBack();
     timer = setTimeout(() => { box.hidden = true; }, SIGN_BACK);
   });

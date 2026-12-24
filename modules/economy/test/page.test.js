@@ -199,7 +199,7 @@ test('double clicks, the keyboard, a broken line and the names of things', { tim
 
       const id = await trade(true), had = coins();
       await app(a => a.bus.emit('net:lost', {}));                                 // her page has noticed, the server has not: the swap goes on
-      await says('As soon as it is back');
+      await says('Once it is back, you hear how it ended.');
       await bob.next('economy.trade-over', d => d.trade === id && d.done, 6000);
       await app(a => a.bus.emit('net:back', {}));
       await says('From Bob: 5 coins.');

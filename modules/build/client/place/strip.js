@@ -52,6 +52,7 @@ export function createStrip(app, core) {
     const right = e => { const r = e.currentTarget.getBoundingClientRect(); return e.clientX > r.left + r.width / 2; };
     cell.button = h('button.build-key', {
       hidden: true, tabindex: '-1',
+      ontouchstart: e => e.preventDefault(),          // no click after the tap: the key has worked by then, and what it opened lies under the finger and would be pressed
       onpointerdown(e) { if (e.button !== 0) return; e.preventDefault(); cell.pointer = e.pointerId; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* a finger that is gone already */ } down(right(e)); },
       onpointerup: e => { if (e.pointerId === cell.pointer) up(); }, onpointercancel: e => { if (e.pointerId === cell.pointer) up(); }, onlostpointercapture: e => { if (e.pointerId === cell.pointer) up(); },
       onclick(e) { e.currentTarget.blur(); if (e.detail === 0) { down(); up(); } },                  // pressed without a pointer: by a gamepad, a screen reader, a script
@@ -77,7 +78,7 @@ export function createStrip(app, core) {
     el,
     /** Writes only what is different, so it may be called often. */
     refresh() {
-      const list = entries(), now = `${core.tool()?.title}\n${list.map(e => `${signsFor(app, e.keys).join('+')}|${e.text}|${e.press ?? e.keys?.[0]}`).join('\n')}`;
+      const list = entries(), now = `${core.tool()?.title}\n${list.map(e => `${signsFor(app, e.keys).join('+')}|${e.text}|${e.press ?? e.keys?.[0]}|${e.on ?? ''}`).join('\n')}`;
       if (now === shown) return;
       shown = now;
       name.textContent = core.tool()?.title ?? '';
@@ -90,6 +91,7 @@ export function createStrip(app, core) {
         cell.run = both ?? (press === null ? null : down => pressAction(app, core, press, down));
         cell.button.classList.toggle('is-word', cell.run === null);
         cell.button.classList.toggle('is-pair', both !== null);
+        if (e.on === undefined) cell.button.removeAttribute('aria-pressed'); else cell.button.setAttribute('aria-pressed', String(e.on));          // one of several, and whether it is the one that counts
         cell.keys.replaceChildren(...glyphs.map(g => h('kbd', null, g)));
         cell.text.textContent = e.text;
       });

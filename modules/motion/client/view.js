@@ -21,5 +21,7 @@ export function view(app, motion) {
     const shake = landing(thud);
     motion.rumble(shake[0], shake[1], shake[2]);
   }, ORDER.CAMERA - 10);
+  // On a phone held upright a hint would lie across the wing: as long as it carries somebody, hints stand below (style/course.css).
+  app.bus.on('player:mode', ({ mode }) => app.ui.root.classList.toggle('motion-glides', mode === 'glide'));
   sticks(app, motion);
 }

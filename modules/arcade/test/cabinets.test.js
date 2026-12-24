@@ -131,17 +131,40 @@ test('in the browser: three seconds from the key to the game, a friend watches a
     };
     const begin = async () => { stand('Ann', 1.4); await wait(first, n => /^Play/.test(n.label), 8000, 'the prompt'); await key('e'); return wait(first, n => n.mine?.frame > 0, 6000, 'the first step'); };
 
-    // three seconds
-    stand('Ann', 2.2); stand('Bob', 2.2);
-    await wait(first, n => /^Play/.test(n.label), 8000, 'the prompt');
-    const ms = await page.evaluate(async () => {
-      const { probe } = await import(`/modules/arcade/${'client/cabinets.js'}`), t0 = performance.now(), press = type => dispatchEvent(new KeyboardEvent(type, { code: 'KeyE', key: 'e', bubbles: true }));
-      press('keydown'); setTimeout(() => press('keyup'), 60);
-      while (!(probe.api.playing()?.frame > 0) && performance.now() - t0 < 9000) await new Promise(r => setTimeout(r, 5));
-      return performance.now() - t0;
-    });
-    t.diagnostic(`${Math.round(ms)} ms from the key to the first step`);
-    assert.ok(ms < 3000, `${Math.round(ms)} ms from the key to the first step`);
+    /** From E to the first step. hurry: she presses the key of the game as soon as she sees the glass, and holds it for a moment. */
+    const way = async hurry => {
+      stand('Ann', 2.2);
+      await wait(first, n => /^Play/.test(n.label), 8000, 'the prompt');
+      const { ms, on } = await page.evaluate(async hurry => {
+        const { probe } = await import(`/modules/arcade/${'client/cabinets.js'}`), t0 = performance.now(), key = (type, code, name) => dispatchEvent(new KeyboardEvent(type, { code, key: name, bubbles: true }));
+        let down = false;
+        key('keydown', 'KeyE', 'e'); setTimeout(() => key('keyup', 'KeyE', 'e'), 60);
+        while (!(probe.api.playing()?.frame > 0) && performance.now() - t0 < 12000) {
+          if (hurry && !down && document.querySelector('.arcade-screen.is-there')) { down = true; key('keydown', 'Space', ' '); }
+          await new Promise(r => setTimeout(r, 5));
+        }
+        const ms = Math.round(performance.now() - t0);
+        await new Promise(r => setTimeout(r, 300));
+        const { on } = probe.api.playing().state;
+        if (down) key('keyup', 'Space', ' ');
+        return { ms, on };
+      }, hurry);
+      t.diagnostic(`${ms} ms from the key to the first step${hurry ? ', in a hurry' : ''}`);
+      return { ms, on };
+    };
+    // the first time there is time to read the rule
+    const { ms: read } = await way(false);
+    assert.ok(read > 4000 && read < 8000, `the rule can be read, and then it begins by itself: ${read} ms`);
+    await page.keyboard.press('Escape'); await free('the rule has been read');
+    // three seconds for everybody who knows it, and for whoever does not want to wait: that press counts already
+    const { ms: again } = await way(false);
+    assert.ok(again < 3000, `${again} ms from the key to the first step`);
+    await page.keyboard.press('Escape'); await free('a glance');
+    await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ql.arcade.')) localStorage.removeItem(k); }); await page.reload(); await page.waitForFunction(() => window.QL_READY === true, null, { timeout: 90000 }); await sleep(800);
+    stand('Bob', 2.2);
+    const { ms, on } = await way(true);
+    assert.ok(ms < 3000, `${ms} ms from the key to the first step, although it is the first time`);
+    assert.equal(on, true, 'the tram drives with the press that has begun the run');
 
     // Bob watches, lays his coin, and has his turn
     await wait(bob, n => n.seen?.frame > 60, 8000, 'the run on the glass beside her');
@@ -155,7 +178,7 @@ test('in the browser: three seconds from the key to the game, a friend watches a
     const turn = await wait(bob, n => n.turn, 3000, 'his turn');
     assert.match(turn.turn, /got next/); assert.match(turn.label, /your turn/);
     await bob.key('e');
-    await wait(bob, n => n.mine?.frame > 0, 5000, 'he plays');
+    await wait(bob, n => n.mine?.frame > 0, 9000, 'he plays, and it is his first time');
     await free('Bob has begun, she is out of his way', { still: false });
     await bob.page.keyboard.press('Escape');
     await until(() => state()?.phase !== 'play', 4000, 'he has got up');

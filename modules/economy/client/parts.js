@@ -87,7 +87,7 @@ export function create(eco) {
       hide(p);
       audio.play(event ? 'economy:part-event' : 'economy:part-found');
       fx.burst('coin', at, { color: colourOf(item), count: event ? 14 : 3, scale: event ? 1.4 : 0.8 });
-      if (event) { fx.burst('confetti', at); app.ui.banner(cards.title(item), { sub: 'About one part in two hundred is one of these', tone: 'bulb' }); }
+      if (event) { fx.burst('confetti', at); app.ui.banner(cards.title(item), { sub: 'About one part in two hundred is one of these', tone: 'bulb', ms: 5000 }); }
       announce(item, left);
     } catch (err) {
       if (!/close enough/.test(err.message)) { app.ui.toast(err.message, { kind: 'info' }); p.asked = Infinity; }

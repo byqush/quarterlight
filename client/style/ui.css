@@ -32,7 +32,7 @@
 .hud-slot.at-top { transition: opacity var(--calm); }
 .has-banner .hud-slot.at-top { opacity: 0; }
 .cinema .crosshair { display: none; }
-.cinema .hud-part { opacity: 0; transition: opacity var(--calm); }
+.cinema .hud-part { opacity: 0; visibility: hidden; transition: opacity var(--calm), visibility 0s var(--calm); }          /* not only transparent: a tap to skip a scene must not press what lies there */
 
 /* the round buttons under the right thumb, client/kernel/player-touch.js */
 .touch-key.is-jump { right: calc(28px + env(safe-area-inset-right)); bottom: calc(36px + env(safe-area-inset-bottom)); }
@@ -168,13 +168,14 @@ button.round:focus-visible { outline-offset: 6px; border-radius: 50%; }
 
 .player-card { margin-bottom: var(--s4); }
 .player-greet { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); gap: var(--s2); margin-bottom: var(--s3); }
-.player-greet > button { flex-direction: column; gap: 0.3rem; min-height: 4.4rem; margin: 0; padding: 0.5rem 0.3rem 0.45rem; font-size: var(--t-sm); line-height: 1.15; overflow-wrap: anywhere; }
+.player-greet > button { flex-direction: column; gap: 0.3rem; min-height: 4.4rem; margin: 0; padding: 0.5rem 0.2rem 0.45rem; font: 600 var(--t-md)/1.15 var(--font-tight); overflow-wrap: anywhere; }
 .player-greet > button > .icon { color: var(--bulb); }
 .player-more { color: var(--paper-dim); }
 .player-more > .icon:last-child { transition: transform var(--quick); }
 .player-more[aria-expanded=true] > .icon:last-child { transform: rotate(180deg); }
 .player-rest { margin-left: var(--s3); border-left: 1px solid var(--line-hi); }
 .player-rest[hidden] { display: none; }
+@media (max-width: 480px) { #panel-player .panel-head h2 { font-size: 1.15rem; white-space: normal; text-wrap: balance; } }          /* a long name goes on below instead of ending in dots */
 .initials { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 3.4rem; height: 2.4rem; padding: 0 0.5rem; border-radius: var(--corner); background: var(--well); border: 2px solid var(--tone, var(--ash)); font: 400 1.6rem/1 var(--font-screen); color: var(--paper); }
 
 /* ── settings ────────────────────────────────────────────────────────────────────────────────────────────── */

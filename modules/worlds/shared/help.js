@@ -34,7 +34,7 @@ export const HELP = [
   {
     id: 'worlds:atlas', title: 'The atlas', group: GROUP,
     body: '[[panel.worlds-atlas]] opens the night sky of worlds. Every light is a world somebody made, and its place never changes. Lines join the worlds of one builder. A light that breathes has people in it.\n\n'
-      + '- Choose a light to open its page: who made it, who is there, the way in.\n- [[worlds.view]] turns the sky into a list, with search and words to find worlds by.\n- A heart on the page, or at a guest book, keeps a world under Liked. Have a look inside first.\n\n'
+      + '- Choose a light to open its page: who made it, who is there, the way in.\n- [[worlds.view]] turns the sky into a list, with search and words to find worlds by.\n- A heart on the page, or at a guest book, keeps a world under Your hearts. Have a look inside first.\n\n'
       + `Every world has a guest book on its page. If you have been there, you can leave up to ${MOST.entries} lines and cross them out again.`,
   },
   {

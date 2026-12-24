@@ -6,7 +6,7 @@ const ASK_MS = 1000;                    // so often a browser asks whether the s
 
 export function createClosing({ app }) {
   const { ui } = app, { h } = ui;
-  let at = null, back = null, timer = 0, part = null, seconds = null, why = null, rest = null, last = null;
+  let at = null, back = null, out = false, shut = false, timer = 0, part = null, seconds = null, why = null, rest = null, last = null;
 
   function mount(el) {
     seconds = h('b.num');
@@ -20,7 +20,7 @@ export function createClosing({ app }) {
     last = left;
     seconds.textContent = left ? String(left) : '...';
   }
-  function end() { clearInterval(timer); part?.remove(); part = null; at = last = back = null; }
+  function end() { clearInterval(timer); part?.remove(); part = null; at = last = back = null; out = false; }
 
   /**
    * A copy does not know anybody who came after it was made. The kernel would knock for them for ever and promise that they come back by themselves,
@@ -51,19 +51,26 @@ export function createClosing({ app }) {
     }
     at = d.at;
     back = d.back ? { to: d.to ?? '' } : null;
+    out = d.shut && !HERE.test(location.hostname);
     last = null;
+    const words = d.back ? 'Whatever was made after that will be gone. Whoever came later signs up again.'
+      : out ? 'Everything is saved. You can play from this device again when the doors are open.'
+        : 'Everything is saved. Stay here, you come back to the same spot.';
     // The line at the top lies under an open panel. Whoever reads the atlas or a letter should not be surprised by the dark.
-    if (ui.anyOpen()) ui.toast(`${d.why} ${d.back ? 'Whatever was made after that will be gone.' : 'Everything is saved.'}`, { kind: 'warn', icon: 'lamp', ms: 9000 });
+    if (ui.anyOpen()) ui.toast(`${d.why} ${words}`, { kind: 'warn', icon: 'lamp', ms: 9000 });
     part ??= ui.hud({ id: 'ops.closing', slot: 'top', order: -90, mount });
     why.textContent = d.why;
-    rest.textContent = d.back ? 'Whatever was made after that will be gone. Whoever came later signs up again.'
-      : d.shut && !HERE.test(location.hostname) ? 'Everything is saved. You can play from this device again when the doors are open.'
-        : 'Everything is saved. Stay here, you come back to the same spot.';
+    rest.textContent = words;
     clearInterval(timer);
     timer = setInterval(draw, 200);
     draw();
   });
   // Once the line is gone the kernel says so itself, and after it is back the announcement is over.
-  app.bus.on('net:lost', () => { const went = back; end(); if (went) stillKnown(went.to); });
-  return { get at() { return at; } };
+  app.bus.on('net:lost', () => { const went = back; shut = out; end(); if (went) stillKnown(went.to); });
+  app.bus.on('net:back', () => { shut = false; });
+  return {
+    get at() { return at; },
+    /** The line is gone because the doors were closed for this device. The sign of the line asks, or it would promise that one comes back soon. */
+    get shut() { return shut; },
+  };
 }

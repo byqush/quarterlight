@@ -18,6 +18,8 @@ import { LightVolume } from './voxels-volume.js';
 import { createGhosts, createIcons } from './voxels-preview.js';
 import { LAYERS } from './voxels-patterns.js';
 
+const HOME = 'overglass';          // the one place without a day. It keeps the light it was painted in: beyond its shadows everything lies in the last sun
+
 export function createVoxels(app) {
   const { engine } = app, { renderer, scene } = engine;
   const report = err => app._report('kernel', err, 'voxels');
@@ -26,6 +28,7 @@ export function createVoxels(app) {
   const builder = createBuilder({ pool, renderer, scene, looks, volume, report, view: () => engine.quality.get('view') });
   const far = createFar({ pool, scene, looks, engine, builder, report });
   const ghosts = createGhosts({ scene, looks });
+  engine._samples.push(...looks.twins());
   const listeners = new Set(), lamps = new Map();
   let frameMs = 0, info = null, plants = null, world = null, sky = null, drawIcon = null, ready = false;
 
@@ -304,6 +307,7 @@ export function createVoxels(app) {
       world = new VoxelWorld(next.size, info);
       sky = new SkyMap(world);
       pool.all({ t: 'enter', chunks: world.chunks });
+      looks.setDay(next.slug !== HOME);
       volume.enter(world);
       builder.enter(world);
       far.enter(world);

@@ -45,7 +45,7 @@ export function create(o) {
   // Only an admin gets here, so a server without one can never be opened from the inside. The launcher looks once more before it opens.
   o.on('network', { role: 'admin', rate: [6, 60] }, (ctx, { open }) => {
     if (open === isOpen()) k.fail(open ? 'The doors are open already.' : 'The doors are closed already.');
-    const why = open ? `${ctx.user.name} opens the doors for friends on this network.` : `${ctx.user.name} closes the doors. After that only the computer Quarterlight runs on can play.`;
+    const why = `${ctx.user.name} ${open ? 'opens the doors for friends on this network.' : 'closes the doors.'}`;      // what that means for a device its own page says (client/closing.js)
     return { at: o.closing.ask({ do: 'network', open }, { by: ctx.user, why, seconds: SECONDS_BEFORE }) };
   });
 

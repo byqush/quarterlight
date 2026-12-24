@@ -1,5 +1,6 @@
 // What the other seven say: Coco, Big Tam, Dot, Fitch, Teodor, Gus and Wren. The shape is described in index.js, the voices in shared/people.js.
 // Fitch never claims that something happened: true news come from server/talk.js, which hears the events of this server.
+// Five of them tell a small thing Ida did for them. Tam keeps her bowl warm, and Dot does not say the name that stands above hers.
 
 export const SOUTH = {
   coco: {
@@ -10,7 +11,7 @@ export const SOUTH = {
     ],
     greet: [
       'You again, in that. I had nearly recovered. Come closer.',
-      'Chin up, the collar follows. There. Good evening.',
+      'Chin up. Ida Arkwright sharpened these scissors. One test cut, and she asked who had used them on paper. I blushed down to the lining.',
       '{name}. You walked in like velvet today. Do not ask me what you walked in like before.',
       '{name}, darling. Everybody else is lining. You are the coat.',
       '{name}! Days! I had to look at grey people. Stand there and be a colour for a moment.',
@@ -181,7 +182,7 @@ export const SOUTH = {
     ],
     greet: [
       'READER RETURNS! Correction: you may not have read it. You did return, though!',
-      'EVENING CONTINUES! No correction. That one always holds.',
+      'OLD NEWS, STILL TRUE! Ida Arkwright found a mistake on page two! She told me quietly! I printed it LOUD! Best correction ever!',
       '{name} SEEN ON THE SQUARE! By me! Just now! That is a source!',
       '{name}! EXCLUSIVE! I saved you the only copy without a fold! Correction: one fold!',
       'WHERE WAS {name}? Paper asks for days! Correction: I asked. The paper is me!',
@@ -237,7 +238,7 @@ export const SOUTH = {
     ],
     greet: [
       'Those steps again. The second one is always the softer. Good evening.',
-      'You come in on the upbeat. Hardly anybody does.',
+      'Ida Arkwright oiled my door and asked which squeak I would miss. The F. She left it in. It says that somebody is coming. Good evening.',
       '{name}. You are half a tone brighter today. Something went well.',
       '{name}. When you come round the corner, the square stops being out of tune.',
       '{name}. There was a long rest where you usually are. I am glad the piece goes on.',
@@ -294,7 +295,7 @@ export const SOUTH = {
     ],
     greet: [
       'You. Three letters. Always works.',
-      'Evening. Seven letters, one of them silent for no reason.',
+      'Evening. Ida Arkwright ordered five words and brought one back. PROBABLY. Eight letters. She did not need it, she said.',
       '{name}. That would look good over a door. I have thought about it.',
       '{name}. I keep a line free for you. Straight, no serifs.',
       '{name}. Long gap. In lettering we call that a mistake. Here I will let it stand.',
@@ -351,7 +352,7 @@ export const SOUTH = {
     ],
     greet: [
       'Pass me the. Never mind. Got it. Hello.',
-      'Quiet, little one, we have. Yes. You again. Good.',
+      'Hello. I have a small. Hammer. Ida Arkwright made it for me. She said the big one shouts at the machines. It does. It did.',
       '{name}. Good. You have thumbs. Hold here.',
       '{name}! The machines knew. They all turned to the. See? To you.',
       '{name}. Long time. The small one waited by the door. I did not tell it to. I may have, too.',

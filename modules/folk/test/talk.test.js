@@ -48,6 +48,21 @@ test('voices keep their rules', () => {
   for (const [place, text] of spoken('imani')) assert.doesNotMatch(text, /how are you/i, place);
 });
 
+test('the neighbours remember Ida: one small thing each, and nothing that nobody knows', () => {
+  const about = id => all(LINES[id]).filter(([, text]) => /\bIda\b/.test(text)).map(([place]) => place);
+  // Tam and Pell speak about her with friends, and Dot does not say whose name stands above hers. The others say it to anybody, in the second greeting.
+  assert.deepEqual(about('tam'), ['friend.0']); assert.deepEqual(about('pell'), ['friend.0']); assert.deepEqual(about('dot'), []);
+  for (const { id } of PEOPLE) if (!['tam', 'pell', 'dot'].includes(id)) assert.deepEqual(about(id), ['greet.1'], id);
+  for (const { id } of PEOPLE) for (const [place, text] of all(LINES[id])) if (/\bIda\b/.test(text)) {
+    assert.doesNotMatch(text, /\b(dead|died|death|gone|grave|poor|sad|miss her|disappeared|vanished|last time)\b/i, `${id}.${place} is not sad and claims nothing`);
+    assert.doesNotMatch(text, /\b(her (hair|eyes|face|hands|coat|glasses)|tall|small woman|young|pretty)\b/i, `${id}.${place} does not say what she looks like`);
+  }
+  // The sun and the kettle: one person puts them side by side, and leaves it open.
+  const kettle = Object.entries(LINES).flatMap(([id, book]) => all(book).filter(([, text]) => /kettle/i.test(text) && /\bsun\b/i.test(text)).map(([place]) => `${id}.${place}`));
+  assert.deepEqual(kettle, ['ansel.talk.4.0']);
+  assert.match(LINES.ansel.talk[4][2], /may be chance/);
+});
+
 test('words are filled, joined and cut', () => {
   assert.equal(fill('{name}: {what} {name}', { name: '{what}', what: '$&' }), '{what}: $& {what}');
   assert.equal(inside('Copper wire'), 'copper wire'); assert.equal(inside('The Twice-Struck Coin'), 'Twice-Struck Coin'); assert.equal(inside('Lamp'), 'lamp');
@@ -98,6 +113,11 @@ test('no line comes twice before all were heard', async () => {
     assert.deepEqual(greets(0), [0, 1]); assert.deepEqual(greets(10), [0, 1, 2]); assert.deepEqual(greets(50), [0, 1, 2, 3]);
     assert.equal(memory.edit(user, 'gus', one => { one.at = s.kernel.now() - 4 * 86400000; return memory.greeting(one); }), GREET.findIndex(g => g.days));
     assert.equal(talk.friendship(user, 'gus'), 50);
+    // The second one is about Ida. It is among the first two for everybody, also for somebody who made friends with a present before the second hello.
+    for (const [who, points] of [['odile', 0], ['coco', 12], ['wren', 60]]) {
+      const two = [1, 2].map(() => memory.edit(user, who, one => { one.points = points; one.at = s.kernel.now(); return memory.greeting(one); }));
+      assert.deepEqual(two.sort(), [0, 1], `${who}, ${points} points`);
+    }
   } finally { await s.stop(); }
 });
 

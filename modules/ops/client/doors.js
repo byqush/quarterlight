@@ -113,7 +113,7 @@ export function create(ops) {
     const { addresses, port } = door, url = addressOf(addresses[chosen], port);
     return h('div.ops-doors-share', null, code(url), h('div.ops-doors-way', null,
       h('h3', null, 'Point a telephone camera here'),
-      h('p.sub', null, 'It has to be on the same network, usually the Wi-Fi at home. A name is enough to play.'),
+      h('p.sub', null, 'It has to be on the same network, usually your home Wi-Fi. A name is enough to play.'),
       h('div.label', null, 'Or type this into any browser'),
       h('p.ops-doors-address', null, url),
       copyButton(url, 'button.primary'),
