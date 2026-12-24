@@ -121,3 +121,23 @@ the director looks at it and saves a version in git.
 - Repairs, first part: script `.tmp/repairs1-run.js` (carries its arguments), eleven packages with disjoint files, 104 findings, at most eight agents at once; a second agent runs every proof again.
 - Second part, when "Start" is done and committed: what lies in client/kernel, modules/worlds, http and title (findings 1 to 12, 18, 101 to 104 of `.tmp/readers/short.txt`).
 - Order: first these repairs, then the ten judges on the repaired copy, then one round of repairs from what they find.
+
+### Repairs of the readers, first part, result (2026-12-24, commits e39dfee, d6aac2d, 7eb187e)
+
+- 22 agents, 2.1 hours, no failure. 104 findings: all cured but two, which were refused with good reason (that the address of a private world is taken cannot be hidden; the handbook says so instead of promising the contrary).
+  Every proof was run again by a second agent, who tried to get around the cures and repaired many further points.
+- Small things that stay: guests cannot fight for coins (they are told beforehand); only whoever removed a cornerstone can bring it back, and not after a restart; somebody else at the same address can make a fresh sign-in wait up to 60 s.
+
+### Start faster, result (2026-12-24, commit f5523a2)
+
+- From the stopped server to the title 1.4 s instead of 3.1, PRESS START to the open city 3.4 s instead of 4.6 by a clock that used to stop too early, a second visit asks for 2 files instead of 951. Measured again by the director in four turns with the old copy.
+- The fourth agent, who measured, saw that the gain into the city was only on the clock and not in the picture, and cured that. Without somebody who looks, a wrong number would have been reported.
+- Left out: a compile cache for the server (10 of 400 ms on a quiet machine).
+- Found on the way: three things of the arena took anything for wires, and one that was no list stopped all machines of a world. The rule is strict now, and a test asks every gadget of every module (commit 729bece).
+
+### Repairs of the readers, second part, and the words (started 2026-12-24, from commit 729bece)
+
+- Repairs: script `.tmp/repairs2-run.js` (carries its arguments): K1 keys, line, sound and what happens when the server cannot save; K2 the picture on every computer; K3 modules/worlds, the file server, the title.
+- Words, story and money: script `.tmp/words.js`, no arguments. Six editors read every sentence of nineteen modules (the four of the repairs left out), one reader compares the story over all modules and writes `docs/STORY.md`,
+  an accountant holds what is earned against what things cost, and an opponent checks them. No browser, because K2 measures pictures.
+- Then: commit, benchmark, frozen copy `.tmp/frozen/w3`, ten judges (`.tmp/judges1-run.js`), one round of repairs, final verification.

@@ -60,6 +60,23 @@ Independent agents that did not build the thing play it and look at it. Same que
 
 (newest first)
 
+### 2026-12-24, after "Start", measured by the director on a quiet machine
+
+In turns with the copy of wave 3, four times each, median:
+
+| | wave 3 | now |
+| --- | --- | --- |
+| Double-click to the title | 3.1 s | **1.4 s** |
+| PRESS START to the open city, without the pauses for typing | 4.6 s | **3.4 s** |
+| Files asked for on a second visit | 951 | 2 |
+
+The clock of the old copy stopped when the code believed that somebody stands in the city; the new one stops when the curtain is open. So the second line is a little better than it looks.
+What made the difference: the server names every file at once, the shaders are built side by side while the title stands, and the title no longer waits for the modules.
+The first report claimed a gain into the city that nobody could have seen: only the clock had moved. The agent who filmed both versions found that out and cured it. Since then: a number about something visible counts when somebody has looked at it.
+
+The view over the city (quality 2, ahead) takes 6.9 ms, 11.2 at the 95th percentile. When everything that rests is drawn into the shadow map anew, every few seconds, that one picture holds 349 draw calls and 944,000 triangles,
+five percent over the budget for triangles, and still takes less than 13 ms.
+
 ### 2026-12-24, after wave 3 (22 modules), measured by the director on a quiet machine
 
 | Overglass, 1600x900 | median ms | 95th percentile | JavaScript | graphics chip | draw calls | triangles |
