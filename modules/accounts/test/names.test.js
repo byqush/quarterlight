@@ -24,7 +24,7 @@ test('a name that looks like another one is that name', async t => {
   await s.client({ name: 'Paul', password: PASS });
   await s.client({ name: 'Ian', password: PASS });
   for (const [name, taken] of [['PauI', 'Paul'], ['Pau\u01C0', 'Paul'], ['lan', 'Ian'], ['ian', 'Ian'], ['B0ss', 'Boss']]) assert.equal((await guest(name)).json.taken, taken, name);
-  for (const name of ['KerneI', 'lda', 'Adm1n', 'M0derator 3']) assert.match((await guest(name)).json.error, /reserved/, name);
+  for (const name of ['KerneI', 'lda', 'Adm1n', 'M0derator 3', 'GM', '\u041C\u041E\u0500', '\u13C0\u13B7']) assert.match((await guest(name)).json.error, /reserved/, name);
   for (const name of ['Lan', 'Elia', 'Ella', 'KAI', 'Kal', 'Leila', 'Lella', 'Ali', 'All', 'Max 0', 'Max10', 'Boss 3']) assert.equal((await guest(name)).json.me?.name, name);
   const cat = await s.client({ name: 'Cat' });
   await assert.rejects(cat.request('me.update', { name: 'Boss\u{E0102}' }), /already has that name/);

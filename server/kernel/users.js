@@ -35,6 +35,7 @@ const TWINS = new Map([                                               // Cyrilli
   ['ıɑɡᴀʙᴄᴅᴇɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢꜰ', 'iagabcdeghijklmnoprstuvwyzf'],
   ['ᎠᎡᎢᎪᎫᎬᎳᎷᎻᏀᏃᏔᏚᏙᏞᏟᏢᏦᏴ', 'DRTAJEWMHGZWSVLCPKB'],                // Cherokee
   ['ⲀⲂⲈⲌⲎⲒⲔⲘⲚⲞⲢⲤⲦⲨⲬ', 'ABEZHIKMNOPCTYX'],                      // Coptic
+  ['\u0500', 'D'],                                                    // a Cyrillic letter that is drawn like a d in either size
   ['\u01C0\u0196\uA7AE\uA7FE', 'lIII'],                                // a click sound and three letters of rare languages, each a bare stroke
 ].flatMap(([from, to]) => { const like = [...to]; return [...from].map((c, i) => [c, like[i]]); }));
 
