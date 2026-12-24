@@ -112,3 +112,12 @@ the director looks at it and saves a version in git.
 - "Start": script `.tmp/start.js`. Three builders (files, shaders, what can wait), then one who measures wave 2, wave 3 and now in turns.
 - Readers: script `.tmp/readers.js`. Twelve readers and an opponent for each, all in the frozen copy `.tmp/frozen/w3a`; nobody of them changes the platform. What they confirm goes into the packages of the next repairs.
 - Then: a new frozen copy with the faster start, ten judges (`.tmp/judges1.js` with `.tmp/judges1-args.json`; the tenth plays somebody who has long wished for such a place), and one round of repairs from both lists.
+
+### The readers, result (2026-12-24), and the repairs from it (started from commit 9176d86)
+
+- 24 agents, 41 minutes. 120 findings, 119 held: 117 because the opponent tried them out on a real server or in a page, 2 by reading. 7 severe, 58 bad, 54 small. The ten mistakes that came back most often stand in `docs/CONTRACT.md`, "What the readers taught us".
+- The worst: a failed whisper comes back addressed to everybody; a double click at the swap board buys a second offer nobody chose; "Take back" of a ready-made game deletes what friends built there since; anybody can wear the exact name of another
+  with an invisible character in it; when the database cannot be written for four seconds, one person who closes the page stops the server, and what was built meanwhile is thrown away a minute after the last one leaves.
+- Repairs, first part: script `.tmp/repairs1-run.js` (carries its arguments), eleven packages with disjoint files, 104 findings, at most eight agents at once; a second agent runs every proof again.
+- Second part, when "Start" is done and committed: what lies in client/kernel, modules/worlds, http and title (findings 1 to 12, 18, 101 to 104 of `.tmp/readers/short.txt`).
+- Order: first these repairs, then the ten judges on the repaired copy, then one round of repairs from what they find.
