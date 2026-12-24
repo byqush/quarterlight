@@ -116,14 +116,19 @@ export function createTravel(app) {
     leaving = play('leave', info);
     return leaving;
   }
-  function uncover(info) {
-    app.engine._curtain(false);
+  /** The world is ours again, but still covered: what is told now may be built behind the curtain. */
+  function stand() {
     leaving = null;
     travel.busy = false;
-    app.player.hold('travel', false);
     app.ui.busy(false);
     store.set('mode', 'play');
-    return play('arrive', info);
+  }
+  function show(info) {
+    app.engine._curtain(false);
+    app.player.hold('travel', false);
+    const shown = play('arrive', info);
+    bus.emit('world:shown', {});
+    return shown;
   }
 
   // ── going somewhere ───────────────────────────────────────────────────
@@ -156,7 +161,7 @@ export function createTravel(app) {
       await covered;
       if (trip === mine) trip = null;
       travel.busy = false;
-      if (room && leaving) await uncover(info);                          // back to where we were; without a world the picture stays covered
+      if (room && leaving) { stand(); await show(info); }                          // back to where we were; without a world the picture stays covered
       app.ui.toast(err.message, { kind: 'bad' });
       throw err;
     } finally {
@@ -202,6 +207,9 @@ export function createTravel(app) {
     safely('props enter', () => app.props._enter(d.props ?? []));
   }
 
+  let warming = 0;
+  const shaders = async () => { warming++; try { await app.engine._warm(); } catch (err) { app._report('kernel', err, 'shaders'); } finally { warming--; } };
+
   /** world.enter arrived, asked for or not: a door on the server may also move us. */
   async function enter(d) {
     const run = ++runs, info = trip?.info ?? { to: d.world.id, from: room?.world ?? null, world: null, instance: null }, opts = trip?.opts;
@@ -219,7 +227,7 @@ export function createTravel(app) {
     net._hold(HOLD.MODULES);
     const slow = setTimeout(() => { if (run === runs) app.ui.busy(true, `Opening ${d.world.name}`); }, 900);
     const { x, y, z } = d.you, t0 = performance.now();
-    const shaders = () => app.engine._warm().catch(err => app._report('kernel', err, 'shaders')), early = setInterval(shaders, 250);       // the driver can begin while the rest is still on its way
+    const early = setInterval(() => { if (!warming) shaders(); }, 250);                   // the driver can begin while the rest is still on its way
     let solid = await within(ready.promise, GROUND_LIMIT);
     if (run === runs) safely('edits again', () => net._enterWorld(d.world.id));
     if (run === runs && solid) solid = await within(app.voxels._settled(x, y, z, NEAR), Math.max(1000, GROUND_LIMIT - (performance.now() - t0)));
@@ -236,13 +244,17 @@ export function createTravel(app) {
     const { world, role } = room;
     landed = true;
     landing = run;
-    const shown = uncover(info);
+    stand();
     bus.emit('world:enter', { world, role, first: !again && firstVisit(localStorage, store.get('me')?.id ?? '', world.id) });
     if (run !== runs) return;                                   // a listener sent us on at once
     for (const key of Object.keys(state)) bus.emit('state', { key, value: state[key] });
     net._hold(HOLD.NONE);
     trip?.resolve();
-    await shown;
+    // Modules put their own things into the world when they hear that somebody has arrived. Their shaders are built together before the curtain opens,
+    // not one after the other in the first picture.
+    await within(shaders(), SHADERS_LIMIT);
+    if (landing !== run || travel.busy) return;                 // we were sent on meanwhile: the picture stays covered for the next arrival
+    await show(info);
     let frames = 0;
     const off = app.engine.onUpdate(() => {
       if (++frames < 3) return;
@@ -480,7 +492,7 @@ export function createTravel(app) {
         if (landed) {
           let ok = false;
           try { ok = await goOn(run); } catch (err) { if (err.offline) throw err; }
-          if (ok && run === runs && leaving) await uncover({ to: room.world.id, from: room.world, world: room.world, instance: room.instance });      // the server had begun to move us, and thought better of it
+          if (ok && run === runs && leaving) { stand(); await show({ to: room.world.id, from: room.world, world: room.world, instance: room.instance }); }      // the server had begun to move us, and thought better of it
           if (ok) return;
         }
         try { await anew(here(), run); } catch (err) {

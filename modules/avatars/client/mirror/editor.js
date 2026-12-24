@@ -52,17 +52,20 @@ function bare(look, id) {
   return l;
 }
 
-/** Small pictures of whole looks, drawn one after the other by one figure and one preview that rests while nothing is asked. */
-export function createThumbs(app, host) {
+/**
+ * Small pictures of whole looks, drawn one after the other by one figure and one preview that rests while nothing is asked.
+ * after: a promise. The first picture waits for it, so that the large figure of the room is never late because of the small ones.
+ */
+export function createThumbs(app, host, after) {
   const { h } = app.ui, canvas = h('canvas', { 'aria-hidden': 'true' }), kept = new Map(), queue = [];
   canvas.style.cssText = `position:absolute;left:0;top:0;width:${PICTURE}px;height:${PICTURE}px;opacity:0;pointer-events:none;z-index:-1`;
   host.append(canvas);
-  let figure = null, holder = null, view = null, camera = null, current = null, gone = false;
+  let figure = null, holder = null, view = null, camera = null, current = null, may = false, gone = false;
 
   function step() {
     const done = current;
     current = null;
-    if (done) canvas.toBlob(blob => { if (blob && !gone) { done.url = URL.createObjectURL(blob); done.say(done.url); } });       // toBlob copies the picture at once
+    if (done) app.use('core.pictures').blob(canvas).then(blob => { if (blob && !gone) { done.url = URL.createObjectURL(blob); done.say(done.url); } });       // takes what the canvas shows now
     const job = queue.shift();
     if (!job) { if (!done) canvas.style.display = 'none'; return; }
     const [y, span, turn] = SHOTS[job.shot], far = span / 2 / Math.tan(12 * Math.PI / 180);
@@ -74,13 +77,17 @@ export function createThumbs(app, host) {
     job.taken = true;
     current = job;
   }
-  function start(look) {
-    figure = app.avatars.create(look);
+  function wake() {
+    if (gone || !may || !queue.length) return;
+    canvas.style.display = 'block';
+    if (view) return;
+    figure = app.avatars.create(queue[0].look);
     holder = new app.engine.THREE.Group();
     holder.add(figure.object);
     figure.motion({ mode: 'walk', speed: 0, vy: 0, flags: 1, yaw: 0, pitch: 0 });
     view = app.engine.preview({ width: PICTURE, height: PICTURE, canvas, build(scene, cam) { camera = cam; cam.fov = 24; cam.far = 30; scene.add(holder); return step; } });
   }
+  after.then(() => { may = true; wake(); });
 
   return {
     get(look, shot) {
@@ -94,7 +101,7 @@ export function createThumbs(app, host) {
         queue.push(job);
         if (kept.size > 400) { const [old, first] = kept.entries().next().value; if (first.url) { kept.delete(old); URL.revokeObjectURL(first.url); } }
       }
-      if (!job.url) { if (!view) start(look); canvas.style.display = 'block'; }
+      wake();
       return job.promise;
     },
     /** Forgets what was asked for and not drawn yet. Asking again puts it back in line. */
@@ -268,7 +275,7 @@ export function createEditor(app, el, { recipe, onChange = () => {} }) {
   const stage = createStage(app, { look, label: 'The figure, on a turntable. Left and right turn, up and down come closer.' });
   const body = h('div.avatars-mirror-body'), tabs = h('div.tabs', { role: 'tablist' }, TABS.map(t => h('button', { role: 'tab', 'data-tab': t.id, onclick: () => show(t.id) }, icon(t.icon, 18), t.title)));
   const root = h('div.avatars-mirror.is-embedded', null, h('div.avatars-mirror-left', null, stage.el, h('div.avatars-mirror-tools', null, h('button.small', { onclick: () => change(somebody(app, look), { focus: 'full', react: 'full' }) }, icon('dices', 18), 'Somebody else'))), h('div.avatars-mirror-right', null, tabs, body));
-  const thumbs = createThumbs(app, root);
+  const thumbs = createThumbs(app, root, stage.shown);
   function change(next, { focus = null, react = null } = {}) {
     look = app.avatars.normalize(next);
     stage.set(look);

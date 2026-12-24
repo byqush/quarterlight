@@ -139,7 +139,7 @@ function scenery(app) {
 }
 
 /**
- * Returns { el, set(look), focus(view), react(view), turn(radians), dispose() }.
+ * Returns { el, shown, set(look), focus(view), react(view), turn(radians), dispose() }. shown: a promise, kept as soon as the figure can be seen.
  * name: for people who have not chosen a look. hint: says how to turn the figure. label: what a screen reader calls the picture.
  */
 export function createStage(app, { look, name, hint = true, label = 'You, on a turntable. Left and right turn, up and down come closer.' }) {
@@ -149,6 +149,7 @@ export function createStage(app, { look, name, hint = true, label = 'You, on a t
   const now = { y: VIEWS.full[0], span: VIEWS.full[1], turn: VIEWS.full[2] - (calm() ? 0 : 1.6) }, goal = { y: now.y, span: now.span, turn: VIEWS.full[2] };
   const still = { mode: 'walk', speed: 0, vy: 0, flags: 1, yaw: Math.PI, pitch: 0 };
   let view = null, size = '', timer = 0, near = 0, spin = 0, drag = null, pulse = 0, reacted = -Infinity, place = 'full', gone = false;
+  const shown = Promise.withResolvers();
 
   figure.object.rotation.y = Math.PI;                // figures look towards -Z, the camera stands at +Z
   figure.object.position.y = 0.112;
@@ -195,7 +196,8 @@ export function createStage(app, { look, name, hint = true, label = 'You, on a t
       camera.fov = FOV; camera.near = 0.2; camera.far = 20; camera.aspect = w / hi;
       scene.add(room.group);
       frame(camera, 0);
-      return dt => frame(camera, dt);
+      let pictures = 0;
+      return dt => { frame(camera, dt); if (++pictures === 2) shown.resolve(); };       // the second picture begins: the first one is on the page
     } });
   }
   // the size stands on the canvas itself: the engine would otherwise write its first size there, and the picture would not follow the window
@@ -245,7 +247,7 @@ export function createStage(app, { look, name, hint = true, label = 'You, on a t
   });
 
   return {
-    el, focus, turn,
+    el, focus, turn, shown: shown.promise,
     set(next) { figure.recipe(next); aim(); },
     /** The figure looks at what is new, and the bulbs flare up. */
     react(what = 'full') {

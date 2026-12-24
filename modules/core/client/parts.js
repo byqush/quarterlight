@@ -14,8 +14,12 @@ const FINISH = {
   metal: { rough: 0.32, metal: 0.85 },
 };
 
+/** On while a thing is put into the batch whose body is there already: the same door with another name. Then only its words are of interest, and no shape is made. */
+let wordsOnly = false;
+
 export class Parts {
   constructor(kit) {
+    this.wordsOnly = wordsOnly;
     this.kit = kit;
     this.THREE = kit.THREE;
     this.bins = new Map();            // finish or glow key -> { opts, shapes, surf }
@@ -40,6 +44,7 @@ export class Parts {
    * turns between both powers, `speed` times a second, and shapes of set 1 shine while those of set 0 rest.
    */
   add(shape, color, finish = 'paint', at, rot) {
+    if (this.wordsOnly) return this;
     const { Matrix4, Vector3, Quaternion, Euler, Color } = this.THREE;
     const { glow = 0, dim = 0, speed = 0, set = 0 } = typeof finish === 'object' ? finish : {}, now = set ? dim : glow;
     const key = glow ? `glow:${color}:${glow}:${dim}:${speed}:${set}` : finish;
@@ -55,17 +60,20 @@ export class Parts {
     return this;
   }
 
-  box(w, h, d, color, at, { finish, rot, bevel = 0 } = {}) { return this.add(this.kit.box(w, h, d, this.blank, undefined, { bevel }), color, finish, at, rot); }
-  cyl(top, bottom, h, color, at, { finish, rot, seg = 12 } = {}) { return this.add(this.kit.cyl(top, bottom, h, this.blank, undefined, seg), color, finish, at, rot); }
+  box(w, h, d, color, at, { finish, rot, bevel = 0 } = {}) { return this.wordsOnly ? this : this.add(this.kit.box(w, h, d, this.blank, undefined, { bevel }), color, finish, at, rot); }
+  cyl(top, bottom, h, color, at, { finish, rot, seg = 12 } = {}) { return this.wordsOnly ? this : this.add(this.kit.cyl(top, bottom, h, this.blank, undefined, seg), color, finish, at, rot); }
   tube(points, r, color, { finish, seg = 10, sides = 6 } = {}) {
+    if (this.wordsOnly) return this;
     const { CatmullRomCurve3, TubeGeometry, Vector3 } = this.THREE;
     return this.add(new TubeGeometry(new CatmullRomCurve3(points.map(p => new Vector3(...p))), seg, r, sides), color, finish);
   }
   lathe(profile, color, at, { finish, seg = 14, rot } = {}) {
+    if (this.wordsOnly) return this;
     const { LatheGeometry, Vector2 } = this.THREE;
     return this.add(new LatheGeometry(profile.map(p => new Vector2(p[0], p[1])), seg), color, finish, at, rot);
   }
   ball(r, color, at, { finish, detail = [10, 7], squash = 1 } = {}) {
+    if (this.wordsOnly) return this;
     const g = new this.THREE.SphereGeometry(r, detail[0], detail[1]);
     if (squash !== 1) g.scale(1, squash, 1);
     return this.add(g, color, finish, at);
@@ -81,6 +89,7 @@ export class Parts {
 
   /** Bulbs that take turns, every second one lit. */
   bulbs(points, { r = 0.05, color = '#ffd27a', bright = 2.6, dim = 0.5, speed = 2.4 } = {}) {
+    if (this.wordsOnly) return this;
     const shape = this.bulbShape(r);
     points.forEach((at, i) => this.add(shape, color, { glow: bright, dim, speed, set: i % 2 }, at));
     return this;
@@ -199,6 +208,10 @@ const FAR = 1e10;
 
 /** Squared distances to the nearest zero along one row or column. */
 function sweep(f, from, step, n, d, v, z) {
+  // Most rows and columns lie outside of the letters: whatever is the same from end to end stays as it is.
+  let same = 1;
+  while (same < n && f[from + same * step] === f[from]) same++;
+  if (same === n && (f[from] === 0 || f[from] === FAR)) return;
   let k = 0;
   v[0] = 0; z[0] = -FAR; z[1] = FAR;
   for (let q = 0; q < n; q++) d[q] = f[from + q * step];
@@ -513,7 +526,9 @@ function createBatch(app) {
   /** Shows a model where a prop stands. parts() makes it; models with the same key share one body. Returns what the view of the prop has to hold: usually nothing. */
   function put(prop, parts, key) {
     drop(prop.id);
-    const model = parts();
+    let model;
+    wordsOnly = shapes.has(key);
+    try { model = parts(); } finally { wordsOnly = false; }
     if (!solid || !letters) return model.build();
     const { words, rest } = write(model.lines), it = { prop, slot: slot(), goal: [0, 0, 0, 1], shape: shapeOf(key, model), words, cell: cellOf(prop), from: 0 };
     items.set(prop.id, it);

@@ -8,6 +8,7 @@ import { createSeats } from './seats.js';
 import { createTelescope } from './telescope.js';
 import { createDrinks } from './drinks.js';
 import { Parts, batchOf, lightOf } from './parts.js';
+import { blobOf } from './pictures.js';
 import { ORDER } from '../../../shared/constants.js';
 
 export default {
@@ -67,6 +68,7 @@ export default {
     props.model('core:vending', { build: street.vending, use: drinks.take });
     app.provide('core.seats', { sit: seats.sit });
     app.provide('core.doors', doors.service);
+    app.provide('core.pictures', { blob: blobOf });
     app.provide('core.batch', { put: batch.put, drop: batch.drop, stats: batch.stats, parts: kit => new Parts(kit), lightOf });
   },
 };

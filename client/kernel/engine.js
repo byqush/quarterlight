@@ -2,10 +2,11 @@
 // and offers app.engine as described in types/kernel.d.ts.
 import * as THREE from 'three';
 import { createLoop } from './engine-loop.js';
+import { createPrograms, deletePatiently } from './engine-programs.js';
 import { createEnv } from './engine-env.js';
 import { createSky, makeNoiseTexture } from './engine-sky.js';
 import { createShadow } from './engine-shadow.js';
-import { createPost, createScreen } from './engine-post.js';
+import { createPost, createScreen, screenMaterial } from './engine-post.js';
 import { createPreviews } from './engine-preview.js';
 import { QLMaterial, createLit, disposeTree } from './engine-material.js';
 import { createGovernor, LEVELS, RUNGS, START_RUNG } from './engine-quality.js';
@@ -31,32 +32,12 @@ function findCanvas() {
   return canvas;
 }
 
-/**
- * A program must not be deleted while the graphics card still builds it: the browser asks once more whether it is ready and then writes
- * "glGetProgramiv: Program object expected" into the console. Such a program is kept until it is done.
- */
-function deletePatiently(gl) {
-  const parallel = gl.getExtension('KHR_parallel_shader_compile');
-  if (!parallel) return;
-  const drop = gl.deleteProgram, late = new Set();
-  let timer = 0;
-  const done = p => gl.isContextLost() || !gl.isProgram(p) || gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR);
-  function sweep() {
-    timer = 0;
-    for (const p of late) if (done(p)) { late.delete(p); drop.call(gl, p); }
-    if (late.size) timer = setTimeout(sweep, 100);
-  }
-  gl.deleteProgram = p => {
-    if (!p || done(p)) { drop.call(gl, p); return; }
-    late.add(p);
-    timer ||= setTimeout(sweep, 100);
-  };
-}
-
 export function createEngine(app) {
   const params = app.params ?? {}, canvas = findCanvas();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, depth: false, stencil: false, powerPreference: 'high-performance' });
   deletePatiently(renderer.getContext());
+  // Copying a texture (the shadow map, every picture), three.js asks the card for these five as long as nobody has set them, and the first picture of a world would wait for the answers.
+  for (const name of ['ROW_LENGTH', 'IMAGE_HEIGHT', 'SKIP_PIXELS', 'SKIP_ROWS', 'SKIP_IMAGES']) renderer.state.pixelStorei(renderer.getContext()[`UNPACK_${name}`], 0);
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;           // our last pass writes finished sRGB, nothing may convert it again
   renderer.setPixelRatio(1);
@@ -70,8 +51,9 @@ export function createEngine(app) {
   const ownerNow = () => app.owner ?? 'kernel', report = (owner, err, where) => app._report(owner, err, where);
   const loop = createLoop({ owner: ownerNow, report });
   const env = createEnv({ now: () => app.net?.now() ?? Date.now(), still: params.still === true });
+  const programs = createPrograms({ renderer, scene, camera, report });
   const noise = makeNoiseTexture(), sky = createSky({ scene, noise, uniforms }), shadow = createShadow({ renderer, scene, uniforms, clock: () => time });
-  const post = createPost({ renderer, scene, camera, noise, uniforms, report, owner: ownerNow });
+  const screen = createScreen(renderer, programs), post = createPost({ renderer, draw: screen, scene, camera, noise, uniforms, report, owner: ownerNow });
   const stats = createStats(), timer = createGpuTimer(renderer.getContext()), look = {};
   let time = 0, last = 0, running = false, lost = false, resized = true;
 
@@ -192,7 +174,7 @@ export function createEngine(app) {
   }
 
   // ── the frame ─────────────────────────────────────────────────────────
-  const previews = createPreviews({ renderer, draw: createScreen(renderer), uniforms, report, owner: ownerNow, limit: () => LEVELS[level].previews });
+  const previews = createPreviews({ renderer, draw: screen, programs, uniforms, report, owner: ownerNow, limit: () => LEVELS[level].previews });
 
   function draw(dt) {
     if (resized) resize();
@@ -221,7 +203,7 @@ export function createEngine(app) {
     uniforms.uTime.value = time;
     loop.frame(dt, time);
     const t1 = performance.now();
-    if (!lost) draw(dt);
+    if (!lost) { draw(dt); programs.frame(); }
     const t2 = performance.now(), gpu = timer.take();
     loop.charge('engine', t2 - t1);
     stats.push(interval, t2 - t0, gpu);
@@ -232,6 +214,7 @@ export function createEngine(app) {
   canvas.addEventListener('webglcontextrestored', () => { lost = false; resized = true; timer.reset(); shadow.touch(true); });
   new ResizeObserver(() => { resized = true; }).observe(canvas);
   setQuality(fixedByAddress ?? app.settings?.get('quality') ?? 'auto');
+  programs.order(scene);                                           // so far that is the sky: it is built while the other scripts arrive
   app.settings?.on('quality', v => { if (fixedByAddress === null) setQuality(v); });
 
   return {
@@ -255,7 +238,14 @@ export function createEngine(app) {
     /** Tileable noise texture, see makeNoiseTexture. */
     _noise: noise,
     _curtain(on) { post.curtain = on; },
-    _warm: () => post.warm(),
+    /** Orders the shaders of everything that is in the scene, at once. Resolves when they are ready to draw, those of what came meanwhile included. */
+    _warm: () => programs.built(scene),
+    /** Orders the shaders of a thing for the light of the world. Answers with a function that says whether they are ready. */
+    _order: thing => programs.order(thing),
+    /** The same for many things, or functions that make one, so slowly that nobody feels it. */
+    _later: things => programs.later(things),
+    /** A material for a full-screen pass whose shader is ordered now, for a pass that must not come late. */
+    _screen(...args) { const material = screenMaterial(...args); screen.order(material); return material; },
     /** The sky of the world we are in. instant is for arriving, otherwise it fades. */
     _env: (next, instant) => env.world(next, instant),
     _start() {

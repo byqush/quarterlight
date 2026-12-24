@@ -31,7 +31,7 @@ test('colours are free and a second player sees them', async () => {
   assert.equal(k.wallet.balance(me.id), coins);
   await until(() => me.avatar.worn.back.c[0] === '#ff7a3d');
   assert.ok(await seen, 'Bob heard nothing of it');
-  assert.deepEqual(dyes.at(-1), { userId: me.id, itemId: 'avatars:test-coat', finish: 'plain' });
+  assert.deepEqual(dyes.at(-1), { userId: me.id, itemId: 'avatars:test-coat', stack: coat.id, finish: 'plain' });
 });
 
 test('a finish without a pot is refused and changes nothing', async () => {

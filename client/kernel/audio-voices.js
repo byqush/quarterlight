@@ -1,7 +1,7 @@
 // Playing sounds: one-shots with a voice limit, loops that sleep while nobody can hear them, and where they are in space.
 import { rng } from '../../shared/rng.js';
 import { ORDER } from '../../shared/constants.js';
-import { bake } from './audio-bake.js';
+import { bake, freeMoment } from './audio-bake.js';
 import { dulled, through } from './audio-space.js';
 
 const MAX_SHOTS = 36, MAX_LOOPS = 14;
@@ -12,11 +12,12 @@ const AFTER_MS = 50;                // so soon after another sound of the interf
 const FAINT = 0.004;
 const LOOK_MS = 130, LOOK_AGAIN_MS = 900;       // how soon a loop looks again for what stands in its way when somebody moved, and when nobody did
 const NOTHING = { shade: () => 0, spare: () => 0 };
-const idle = () => new Promise(go => (globalThis.requestIdleCallback ? requestIdleCallback(go, { timeout: 250 }) : setTimeout(go, 16)));
+const SPARE_MS = 4000;              // while a world is being built nobody has time for sounds that were not asked for: then only one in so many ms
+const TAKE_MS = 60;                 // but one that is begun is finished soon, because somebody may be waiting for it by now
 
 /** `lanes` are the bus inputs by name; `onDuck({ to, ms })` lowers the music for a big moment; `space` knows the walls (audio-space.js). */
 export function createVoices(app, sounds, onDuck, space = NOTHING) {
-  let ctx = null, lanes = null, clock = null, frame = 0, seed = 1, turn = 0;
+  let ctx = null, lanes = null, clock = null, frame = 0, seed = 1, turn = 0, late = 0;
   const bank = new Map();           // id -> { takes, wait, last, lastTake }
   const shots = [], loops = [], unknown = new Set(), hearers = new Set();
 
@@ -47,23 +48,29 @@ export function createVoices(app, sounds, onDuck, space = NOTHING) {
     if (!e) bank.set(id, e = { takes: null, wait: null, last: -1e9, lastTake: 0 });
     return e;
   }
-  /** Renders a sound if that has not happened yet; resolves when it can be played. */
-  function prepare(def) {
+  /** Renders a sound if that has not happened yet; resolves when it can be played. rest: see bake. */
+  function prepare(def, rest) {
     const e = entry(def.id);
     if (e.takes || !def.seconds) return Promise.resolve(e);
-    e.wait ??= bake(ctx, def).then(takes => { e.takes = takes; return e; }, err => {
+    e.wait ??= bake(ctx, def, rest).then(takes => { e.takes = takes; return e; }, err => {
       e.takes = [];                 // silent from now on, reported once
       app.log.error(`sound "${def.id}" of ${def.module} could not be made`, err);
       return e;
     });
     return e.wait;
   }
-  /** Everything but the ambience is made in the background after the first gesture, one sound per idle moment. */
+  /**
+   * Everything but the ambience is made in the background after the first gesture, one sound per free moment: first those that say `soon`, because the way into the
+   * city needs them, then the others in the order of the registry, the kernel before the modules. What is asked for earlier is made at once.
+   * The registry is asked again for every sound: whoever clicks on the title early does so while the modules are still bringing theirs.
+   */
   async function warmUp() {
-    for (const def of sounds.all()) {
-      if (!def.seconds || def.bus === 'ambience') continue;
-      await idle();
-      await prepare(def);
+    const open = def => def.seconds && !bank.get(def.id)?.wait && (def.soon || def.bus !== 'ambience');
+    for (;;) {
+      await freeMoment(SPARE_MS);
+      const all = sounds.all(), def = all.find(d => d.soon && open(d)) ?? all.find(open);
+      if (!def) return;
+      await prepare(def, () => freeMoment(TAKE_MS));
     }
   }
   function find(id) {
@@ -191,7 +198,9 @@ export function createVoices(app, sounds, onDuck, space = NOTHING) {
     if (e.takes?.length || !def.seconds) start(def, e, o, volume, rate);
     else if (!e.takes) {
       const later = { ...o, at: o.at && [...o.at] };             // callers reuse their options
-      prepare(def).then(() => { if (e.takes.length && performance.now() - now < LATE_MS) start(def, e, later, volume, rate); });
+      prepare(def).then(() => {
+        if (performance.now() - now >= LATE_MS) late++; else if (e.takes.length) start(def, e, later, volume, rate);
+      });
     }
   }
 
@@ -297,6 +306,7 @@ export function createVoices(app, sounds, onDuck, space = NOTHING) {
     takes(id) { const def = find(id); if (!def) return null; const e = entry(id); if (!e.takes) prepare(def); return e.takes?.length ? e.takes : null; },
     /** time: the SoundClock of the music, for sounds that are asked for with `when`. */
     open(context, inputs, time = null) { ctx = context; lanes = inputs; clock = time; return warmUp(); },
-    stats: () => ({ shots: shots.length, loops: loops.length, sounding: loops.filter(l => l.voice).length, ready: [...bank.values()].filter(e => e.takes?.length).length }),
+    /** late: how many sounds were not heard because they were not ready in time. */
+    stats: () => ({ late, shots: shots.length, loops: loops.length, sounding: loops.filter(l => l.voice).length, ready: [...bank.values()].filter(e => e.takes?.length).length }),
   };
 }

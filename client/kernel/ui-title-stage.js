@@ -144,35 +144,39 @@ function room(T) {
 }
 const WINDOW = [-1.62, 2.2, 1.05, 0.42];
 
-/** The lit front of the marquee and the label somebody stuck under the glass. */
+/** The lit front of the marquee and the label somebody stuck under the glass. paint() needs the letters, everything else does not. */
 function signs(T) {
   const canvas = document.createElement('canvas');
   canvas.width = 1024; canvas.height = 512;
-  const g = canvas.getContext('2d');
-  const face = g.createLinearGradient(0, 0, 0, 384);
-  face.addColorStop(0, '#ffdf9a'); face.addColorStop(0.55, '#ffc465'); face.addColorStop(1, '#ff9a4a');
-  g.fillStyle = face; g.fillRect(0, 0, 1024, 384);
-  g.fillStyle = 'rgba(255, 79, 123, 0.9)'; g.fillRect(0, 318, 1024, 14); g.fillStyle = '#7a2a3a'; g.fillRect(0, 338, 1024, 8);
-  g.font = '134px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const fit = Math.min(1, 930 / g.measureText('QUARTERLIGHT').width);
-  g.save(); g.translate(512, 176); g.scale(fit, 1.32);
-  g.lineJoin = 'round'; g.lineWidth = 20; g.strokeStyle = '#3a1022'; g.strokeText('QUARTERLIGHT', 0, 6); g.fillStyle = '#fff6df'; g.fillText('QUARTERLIGHT', 0, 0);
-  g.restore();
-  g.fillStyle = '#e9dcc0'; g.fillRect(0, 392, 420, 120); g.fillStyle = '#2a2233'; g.textAlign = 'left'; g.font = '46px VT323, monospace';
-  g.fillText('NOT BROKEN. LEAVE ON.', 26, 432); g.fillText('THANK YOU.       I.A.', 26, 478);
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
+  function paint() {
+    const g = canvas.getContext('2d');
+    const face = g.createLinearGradient(0, 0, 0, 384);
+    face.addColorStop(0, '#ffdf9a'); face.addColorStop(0.55, '#ffc465'); face.addColorStop(1, '#ff9a4a');
+    g.fillStyle = face; g.fillRect(0, 0, 1024, 384);
+    g.fillStyle = 'rgba(255, 79, 123, 0.9)'; g.fillRect(0, 318, 1024, 14); g.fillStyle = '#7a2a3a'; g.fillRect(0, 338, 1024, 8);
+    g.font = '134px Bungee, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const fit = Math.min(1, 930 / g.measureText('QUARTERLIGHT').width);
+    g.save(); g.translate(512, 176); g.scale(fit, 1.32);
+    g.lineJoin = 'round'; g.lineWidth = 20; g.strokeStyle = '#3a1022'; g.strokeText('QUARTERLIGHT', 0, 6); g.fillStyle = '#fff6df'; g.fillText('QUARTERLIGHT', 0, 0);
+    g.restore();
+    g.fillStyle = '#e9dcc0'; g.fillRect(0, 392, 420, 120); g.fillStyle = '#2a2233'; g.textAlign = 'left'; g.font = '46px VT323, monospace';
+    g.fillText('NOT BROKEN. LEAVE ON.', 26, 432); g.fillText('THANK YOU.       I.A.', 26, 478);
+    map.needsUpdate = true;
+  }
   const part = (w, h, u0, v0, u1, v1) => { const p = new T.PlaneGeometry(w, h), uv = p.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) ? u1 : u0, uv.getY(i) ? v1 : v0); return p; };
   const material = glow => new T.MeshBasicMaterial({ map, color: new T.Color(glow, glow, glow), toneMapped: false });
   const marquee = new T.Mesh(part(0.62, 0.2, 0, 0.25, 1, 1), material(1.5)), label = new T.Mesh(part(0.098, 0.028, 0, 0, 0.41, 0.234), material(0.34));
   marquee.position.set(0, 1.707, 0.3205);
   marquee.rotation.x = -Math.atan2(0.028, 0.263);
-  return { marquee, label, map };
+  return { marquee, label, map, paint };
 }
 
 const smooth = t => t * t * (3 - 2 * t), rush = t => t * t * t;
 
+/** The room is ready to be made as soon as there is an engine. open() puts it into the picture. */
 export function createStage(app) {
   const { THREE: T, scene, camera } = app.engine, group = new T.Group(), attract = createAttract();
   group.position.y = BASE_Y;
@@ -256,19 +260,19 @@ export function createStage(app) {
   const dust = new T.Points(dustGeo, new T.ShaderMaterial({ uniforms: { ...shared, uSize: dustSize }, vertexShader: DUST_VERT, fragmentShader: DUST_FRAG, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
   dust.frustumCulled = false;
   group.add(shaft, dust);
-  scene.add(group);
+  const built = app.engine._order(group);
 
   // ── camera ────────────────────────────────────────────────────────────
-  const oldFov = camera.fov, FOV = 34, tan = Math.tan(FOV * Math.PI / 360);
+  const FOV = 34, tan = Math.tan(FOV * Math.PI / 360);
   const views = {
     room(aspect) { const d = Math.max(4.45, 1.25 / (tan * aspect)); return { pos: v(d * 0.27, 1.3, d * 0.963), look: v(0, 0.97, 0.1), fov: FOV, sway: 1 }; },
     glass(aspect) { const d = aspect < 1.25 ? GLASS_H / 2 / tan * 0.92 : Math.max(GLASS_H / 0.84, GLASS_W / (0.94 * aspect)) / 2 / tan; return { pos: glassAt.clone().addScaledVector(normal, d), look: glassAt.clone(), fov: FOV, sway: 0 }; },
     inside() { return { pos: glassAt.clone().addScaledVector(normal, 0.1), look: glassAt.clone().addScaledVector(normal, -1), fov: 62, sway: 0 }; },
   };
+  let oldFov = 0, stop = null, release = null, over = false;
   let name = 'room', from = views.room(camera.aspect), to = from, begun = 0, length = 0, ease = smooth, time = 0, lastDraw = -1, idle = true, flash = 0;
   const now = { pos: from.pos.clone(), look: from.look.clone(), fov: FOV, sway: 1 }, pointer = { x: 0, y: 0, sx: 0, sy: 0 }, probe = new T.PerspectiveCamera();
   const onMove = e => { pointer.x = e.clientX / innerWidth * 2 - 1; pointer.y = e.clientY / innerHeight * 2 - 1; };
-  window.addEventListener('pointermove', onMove);
 
   function place(cam, dt) {
     if (name !== 'inside') to = views[name](cam.aspect);
@@ -285,9 +289,8 @@ export function createStage(app) {
     cam.lookAt(now.look.x, now.look.y + BASE_Y, now.look.z);
     if (cam.fov !== now.fov) { cam.fov = now.fov; cam.updateProjectionMatrix(); }
   }
-  const release = app.camera.push('title', { update: place }, { blend: 0, priority: 1000 });
 
-  const stop = app.engine.onUpdate(dt => {
+  function frame(dt) {
     time += dt;
     shared.uTime.value = time;
     dustSize.value = app.engine.canvas.clientHeight || 800;
@@ -297,9 +300,32 @@ export function createStage(app) {
     lamps[1].color.copy(base[1]).multiplyScalar(flicker);
     art.marquee.material.color.setScalar(1.5 * flicker);
     glass.uPower.value = 1 + flash * 2.5;
-  }, 0);
+  }
+
+  function enter() {
+    art.paint();
+    from = to = views[name](camera.aspect);
+    oldFov = camera.fov;
+    scene.add(group);
+    window.addEventListener('pointermove', onMove);
+    release = app.camera.push('title', { update: place }, { blend: 0, priority: 1000 });
+    stop = app.engine.onUpdate(frame, 0);
+    app.engine._curtain(false);
+  }
 
   return {
+    /** Puts the room into the picture when its shaders are ready, and leaves it dark until then. The words over it are there already. */
+    open() {
+      app.engine._curtain(true);
+      return new Promise(done => {
+        const look = () => {
+          if (!over && !built()) { setTimeout(look, 16); return; }
+          if (!over) enter();
+          done();
+        };
+        look();
+      });
+    },
     /** Moves the camera to a view: 'room', 'glass' or 'inside'. */
     go(next, seconds) { from = { pos: now.pos.clone(), look: now.look.clone(), fov: now.fov, sway: now.sway }; name = next; to = views[next](camera.aspect); begun = time; length = app.ui._calm() && next !== 'inside' ? 0.01 : seconds; ease = next === 'inside' ? rush : smooth; },
     /** The attract pages run only while nobody has pressed start. */
@@ -314,11 +340,14 @@ export function createStage(app) {
       return { left, top, width: w - left * 2, height: h - top * 2 };
     },
     dispose() {
-      stop();
-      release();
-      window.removeEventListener('pointermove', onMove);
-      camera.fov = oldFov;
-      camera.updateProjectionMatrix();
+      over = true;
+      if (stop) {
+        stop();
+        release();
+        window.removeEventListener('pointermove', onMove);
+        camera.fov = oldFov;
+        camera.updateProjectionMatrix();
+      }
       app.engine.dispose(group);
       group.removeFromParent();
       map.dispose();

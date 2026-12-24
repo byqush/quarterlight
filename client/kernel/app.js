@@ -3,15 +3,19 @@
 import { Bus } from '../../shared/bus.js';
 import { Registries } from '../../shared/registry.js';
 import { NAME } from '../../shared/constants.js';
+import { buildBlockInfo } from '../../shared/voxel.js';
 
 const HOME = 'overglass';
+const BASE = new URL('../..', import.meta.url).pathname;                  // '/v/<version>/', see server/kernel/http-files.js
 const PARTS = [
-  // name, file, create function, and whether the game can run without it
-  ['store', 'store.js', 'createStore'], ['settings', 'settings.js', 'createSettings'], ['http', 'http.js', 'createHttp'], ['net', 'net.js', 'createNet'],
-  ['engine', 'engine.js', 'createEngine'], ['audio', 'audio.js', 'createAudio', 'optional'], ['ui', 'ui.js', 'createUi'], ['input', 'input.js', 'createInput'],
-  ['physics', 'physics.js', 'createPhysics'], ['voxels', 'voxels.js', 'createVoxels'], ['fx', 'fx.js', 'createFx', 'optional'], ['camera', 'camera.js', 'createCamera'],
-  ['player', 'player.js', 'createPlayer'], ['interact', 'interact.js', 'createInteract'], ['avatars', 'avatars.js', 'createAvatars'], ['players', 'players.js', 'createPlayers'],
-  ['ents', 'ents.js', 'createEnts'], ['props', 'props.js', 'createProps'], ['travel', 'travel.js', 'createTravel'], ['title', 'title.js', 'createTitle'], ['modules', 'modules.js', 'createModules'],
+  // name, file, create function, and whether the game can run without it. The names of the files are written out because the server reads them here.
+  ['store', () => import('./store.js'), 'createStore'], ['settings', () => import('./settings.js'), 'createSettings'], ['http', () => import('./http.js'), 'createHttp'],
+  ['net', () => import('./net.js'), 'createNet'], ['engine', () => import('./engine.js'), 'createEngine'], ['audio', () => import('./audio.js'), 'createAudio', 'optional'],
+  ['ui', () => import('./ui.js'), 'createUi'], ['input', () => import('./input.js'), 'createInput'], ['physics', () => import('./physics.js'), 'createPhysics'],
+  ['voxels', () => import('./voxels.js'), 'createVoxels'], ['fx', () => import('./fx.js'), 'createFx', 'optional'], ['camera', () => import('./camera.js'), 'createCamera'],
+  ['player', () => import('./player.js'), 'createPlayer'], ['interact', () => import('./interact.js'), 'createInteract'], ['avatars', () => import('./avatars.js'), 'createAvatars'],
+  ['players', () => import('./players.js'), 'createPlayers'], ['ents', () => import('./ents.js'), 'createEnts'], ['props', () => import('./props.js'), 'createProps'],
+  ['travel', () => import('./travel.js'), 'createTravel'], ['title', () => import('./title.js'), 'createTitle'], ['modules', () => import('./modules.js'), 'createModules'],
 ];
 
 /** Reads the address parameters for tools and tests, see docs/SEAMS.md. */
@@ -64,11 +68,16 @@ function halt(title, text, label = 'Try again', run = () => location.reload()) {
   button.focus();
 }
 
+/** Notes when a step of the start began, for tools/bench.mjs --why. */
+const mark = name => performance.mark(`ql:${name}`);
+
 export async function createApp() {
+  mark('loading the kernel');
   const services = new Map(), told = new Set(), broken = [];
   const app = window.app = {
     id: 'kernel', owner: null, params: readParams(location.search), log: createLog(), reg: new Registries(),
-    url: path => `/client/${String(path).replace(/^\/+/, '')}`,
+    _base: BASE,
+    url: path => `${BASE}client/${String(path).replace(/^\/+/, '')}`,
     provide(name, api) {
       if (services.has(name)) throw new Error(`The service "${name}" is already provided.`);
       services.set(name, api);
@@ -94,10 +103,13 @@ export async function createApp() {
   window.addEventListener('unhandledrejection', ev => app._report(ownerOf(ev.reason), ev.reason, 'promise'));
 
   const fill = import('../../shared/blocks.js');
-  const files = await Promise.allSettled(PARTS.map(([, file]) => import(`./${file}`)));
+  const files = await Promise.allSettled(PARTS.map(([, load]) => load()));
   try { (await fill).default(app.reg); } catch (err) { broken.push(['blocks.js', err]); }
 
-  PARTS.forEach(([name, file, create, optional], i) => {
+  const rest = document.getElementById('modules');
+  if (rest) document.head.append(rest.content);               // now the files of the modules may come, see page() in server/kernel/http-files.js
+  mark('building the kernel');
+  PARTS.forEach(([name, , create, optional], i) => {
     if (name === 'title' && app.params.auto) optional = true;
     if (broken.length) return;                                // later parts may lean on the missing one and would only repeat its failure
     try {
@@ -105,8 +117,8 @@ export async function createApp() {
       app[name] = files[i].value[create](app);
       if (!app[name]) throw new Error(`${create} returned nothing`);
     } catch (err) {
-      app._report('kernel', err, file);
-      if (optional) app[name] = silent(); else broken.push([file, err]);
+      app._report('kernel', err, `${name}.js`);
+      if (optional) app[name] = silent(); else broken.push([`${name}.js`, err]);
     }
   });
   app.boot = () => boot(app, broken);
@@ -137,27 +149,33 @@ async function boot(app, broken) {
     halt(`${NAME.toUpperCase()} COULD NOT START`, `A part of the game is missing or broken.\n${broken.map(([file, err]) => `${file}: ${err?.message ?? err}`).join('\n')}`);
     return;
   }
-  let step = 'reaching the server';
+  let step;
+  const next = name => { step = name; mark(name); };
   try {
+    next('reaching the server');
     const hello = await app.http.get('/api/boot');
     if (hello.me) app.store.set('me', hello.me);
-    step = 'loading the modules';
-    await app.modules._load(hello.modules);
-    const { buildBlockInfo } = await import('../../shared/voxel.js');
-    app.blockInfo = buildBlockInfo(app.reg);
-    app.voxels._setInfo(app.blockInfo);
-    step = 'starting the picture';
+    next('starting the picture');
     await app.engine._start();
     if (app.params.quality !== null) app.engine.quality.set(app.params.quality);
-    step = 'starting the modules';
+    // The title needs nothing of the modules, so it does not wait for them: they come while somebody reads it and types a name.
+    const signedIn = app.params.auto ? null : signIn(app, hello);
+    signedIn?.catch(() => {});                                // the await below hears of it; until then it must not count as nobody's mistake
+    next('loading the modules');
+    await app.modules._load(hello.modules);
+    app.blockInfo = buildBlockInfo(app.reg);
+    app.voxels._setInfo(app.blockInfo);
+    next('starting the modules');
     await app.modules._setup();
     await app.modules._start();
-    step = 'signing in';
-    await signIn(app, hello);
-    step = 'connecting';
+    const { _settings: panel } = app.ui;
+    if (panel.isOpen) { panel.close(); panel.open(); }        // opened over the title already: now those of the modules are in it as well
+    next('signing in');
+    await (signedIn ?? signIn(app, hello));
+    next('connecting');
     await app.net._connect();
     for (const entry of app._early?.splice(0) ?? []) tellServer(app, entry);
-    step = 'travelling';
+    next('travelling');
     await arrive(app);
     app.bus.emit('ready', {});
   } catch (err) {

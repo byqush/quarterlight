@@ -39,7 +39,7 @@ function defineSounds(app) {
   };
   app.audio.define('avatars:mirror-cloth', { bus: 'ui', volume: 0.5, seconds: 0.4, jitter: 0.08, make(ctx, out, at) { brush(ctx, out, at, { from: 900, to: 2600, gain: 0.5, long: 0.16 }); brush(ctx, out, at + 0.12, { from: 2200, to: 700, gain: 0.35, long: 0.2 }); } });
   app.audio.define('avatars:mirror-coins', { bus: 'ui', volume: 0.5, seconds: 0.8, make(ctx, out, at) { for (const [t, f] of [[0, 2217], [0.07, 2794], [0.15, 2349]]) { ping(ctx, out, at + t, f, 0.22, 0.32); ping(ctx, out, at + t, f * 2.58, 0.07, 0.16); } } });
-  app.audio.define('avatars:mirror-bulbs', { bus: 'ui', volume: 0.45, seconds: 1.3, make(ctx, out, at) { [294, 440, 587, 740].forEach((f, i) => { ping(ctx, out, at + i * 0.08, f, 0.16, 0.8, 'triangle'); brush(ctx, out, at + i * 0.08, { from: 3000, to: 1800, gain: 0.12, long: 0.03 }); }); } });
+  app.audio.define('avatars:mirror-bulbs', { soon: true, bus: 'ui', volume: 0.45, seconds: 1.3, make(ctx, out, at) { [294, 440, 587, 740].forEach((f, i) => { ping(ctx, out, at + i * 0.08, f, 0.16, 0.8, 'triangle'); brush(ctx, out, at + i * 0.08, { from: 3000, to: 1800, gain: 0.12, long: 0.03 }); }); } });
 }
 
 export function createMirror(app, parts) {
@@ -201,7 +201,7 @@ export function createMirror(app, parts) {
       ? h('header.avatars-mirror-head.is-first', null, h('div.grow', null, h('h2', null, 'Who are you today?'), h('p.sub', null, 'You can come back to the mirror whenever you like.')))
       : h('header.avatars-mirror-head', null, icon('shirt', 24), h('h2.grow', null, 'Wardrobe'), close);
     const root = h('div.avatars-mirror', { class: first ? 'is-first' : '' }, left, h('div.avatars-mirror-right', null, head, tabs, body, foot));
-    const thumbs = createThumbs(app, root);
+    const thumbs = createThumbs(app, root, stage.shown);
 
     const hidden = place => room.entry(place)?.def.title ?? null;
     const signPage = h('div.avatars-mirror-sections');

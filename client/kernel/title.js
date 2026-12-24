@@ -4,11 +4,14 @@ import { eyeButton } from './ui-dom.js';
 import { readLast, watchLast } from './ui-last.js';
 import { createStage } from './ui-title-stage.js';
 import { WARP_FRAG } from './ui-title-glsl.js';
+import { samples } from './engine-samples.js';
 
 const HOME = 'overglass';
 const FALL = 1.05;                // seconds from the form to the inside of the glass
+const LAMPS = [0.1, 0.45];         // seconds after the form: the shaft begins to shine, and is all there is. The room goes dark as soon as the server answers, and nobody shall look at black
 const TUNNEL = 2.2;               // shortest time in the shaft, so that it is a journey and not a flicker
 const FIRST = ['Copper', 'Velvet', 'Paper', 'Midnight', 'Lucky', 'Amber', 'Static', 'Tin', 'Quiet', 'Rainy', 'Loose', 'Second', 'Late', 'Brass', 'Tilted', 'Sunday'];
+const FONTS = ['20px Bungee', '20px VT323', '500 16px Barlow'], FONTS_LATE = 2500;       // ms after which the title stands there in whatever letters there are
 const LAST = ['Fox', 'Moth', 'Lantern', 'Comet', 'Otter', 'Kite', 'Button', 'Relay', 'Sparrow', 'Marble', 'Umbrella', 'Biscuit', 'Heron', 'Pocket', 'Whistle', 'Magpie'];
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const tidy = name => String(name).normalize('NFC').replace(/\s+/g, ' ').trim();
@@ -16,6 +19,9 @@ const tidy = name => String(name).normalize('NFC').replace(/\s+/g, ' ').trim();
 export function createTitle(app) {
   const { ui } = app, { h, icon } = ui, last = id => readLast(window.localStorage, id);
   let toCity = false;               // the second choice under CONTINUE
+  // The room is made here, long before it is seen: its shaders are built and the letters come while the scripts of the modules are still on their way.
+  const stage = app.params.auto ? null : createStage(app);
+  const letters = Promise.race([Promise.all(FONTS.map(f => document.fonts.load(f, 'Aığ'))), new Promise(done => setTimeout(done, FONTS_LATE))]).catch(() => {});
   watchLast(app);
 
   /** Where the way through the glass ends for this player, for app.js: { world, name, at, ... }, or null when nobody knows better than the address of the page. */
@@ -26,13 +32,13 @@ export function createTitle(app) {
 
   async function run(boot) {
     app.store.set('mode', 'title');
-    // Signs and screens are painted into pictures, so their letters have to be here first.
-    await Promise.race([Promise.all(['20px Bungee', '20px VT323', '500 16px Barlow'].map(f => document.fonts.load(f, 'Aığ'))), new Promise(done => setTimeout(done, 2500))]).catch(() => {});
+    await letters;
     const calmSky = app.engine.env.override('title', { fogDensity: 0, stars: 0, clouds: 0, weather: 'clear', bloom: 1.15 }, { priority: 1000, fade: 0 });
-    const stage = createStage(app);
+    const warp = createWarp();
+    stage.open().then(() => app.engine._later([...app.engine.scene.children, ...samples(app.engine)]));       // now nobody is in a hurry: what the world will need is built
     const me = await new Promise(resolve => ui.screen('title', el => mount(el, stage, boot?.me ?? null, resolve)));
     app.store.set('me', me);
-    leave(stage, me, calmSky);
+    leave(stage, me, calmSky, warp);
     return me;
   }
 
@@ -191,11 +197,16 @@ export function createTitle(app) {
   }
 
   // ── through the glass ───────────────────────────────────────────────────
-  /** Runs beside the loading of the first world. The interface asks for the picture back through fade(0), see ui._warp. */
-  function leave(stage, me, calmSky) {
-    const { THREE } = app.engine, calm = ui._calm();
+  /** The shaft. Its shader is ordered while the title stands: ordered with PLAY, the picture would stay black between the glass and the first lamps. */
+  function createWarp() {
     const u = { uTravel: { value: 0 }, uIn: { value: 0 }, uHole: { value: 0 }, uAspect: { value: 1.7 }, uTwist: { value: 0 } };
-    let material = null, t = 0, gone = false, opening = -1, openFor = 0.9, ended = null;
+    return { u, material: app.engine._screen(u, WARP_FRAG, { transparent: true }) };
+  }
+  /** Runs beside the loading of the first world. The interface asks for the picture back through fade(0), see ui._warp. */
+  function leave(stage, me, calmSky, { u, material }) {
+    const calm = ui._calm();
+    const began = performance.now();
+    let t = 0, gone = false, opening = -1, openFor = 0.9, ended = null;
     ui._sound('portal:warp');
     ui.root.classList.add('is-warping');
     stage.idle(false);
@@ -204,14 +215,14 @@ export function createTitle(app) {
     const covered = calm ? ui._cover(1, 300) : null;
     const offPass = app.engine.pass({
       id: 'title.warp', order: 40, enabled: () => u.uIn.value > 0,
-      render(ctx) { material ??= ctx.material(u, WARP_FRAG, { transparent: true }); u.uAspect.value = ctx.width / ctx.height; ctx.blend(material); },
+      render(ctx) { u.uAspect.value = ctx.width / ctx.height; ctx.blend(material); },
     });
     const drop = () => { if (gone) return; gone = true; stage.dispose(); calmSky(); };
 
     const offFrame = app.engine.onUpdate(dt => {
-      t += dt;
+      t = (performance.now() - began) / 1000;                 // by the clock: dt leaves out most of a long picture, and while a world is being built there are many
       if (calm) { if (t > 0.32) drop(); return; }
-      u.uIn.value = Math.min(1, Math.max(0, (t - FALL * 0.62) / (FALL * 0.36)));
+      u.uIn.value = Math.min(1, Math.max(0, (t - LAMPS[0]) / (LAMPS[1] - LAMPS[0])));
       u.uTravel.value += dt * Math.min(9, 1.5 + t * 4.5);
       u.uTwist.value = Math.sin(t * 0.55) * 0.35;
       if (t > FALL * 1.02) drop();
@@ -225,7 +236,7 @@ export function createTitle(app) {
       drop();
       offFrame();
       offPass();
-      material?.dispose();
+      material.dispose();
       ui.screen('title', null);
       ui.root.classList.remove('is-warping');
       tell();
@@ -240,7 +251,7 @@ export function createTitle(app) {
     }
     const over = new Promise(resolve => { ended = resolve; });
     ui._warp(open);
-    app.bus.once('world:enter', () => open());                   // a travel effect of a module may never ask for the picture back
+    app.bus.once('world:shown', () => open());                   // a travel effect of a module may never ask for the picture back
     app.log.info(`Hello, ${me.name}.`);
   }
 

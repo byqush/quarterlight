@@ -12,12 +12,24 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
   <link rel="icon" href="/client/style/icon.svg" type="image/svg+xml">
+  <!-- Everything the title shows is asked for here. What it would ask for later has to wait behind the hundreds of files of the modules. -->
   <link rel="preload" href="/vendor/@fontsource/vt323/files/vt323-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/@fontsource/vt323/files/vt323-latin-ext-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/vendor/@fontsource/bungee/files/bungee-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/@fontsource/bungee/files/bungee-latin-ext-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/@fontsource/barlow/files/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/@fontsource/barlow/files/barlow-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/@fontsource/barlow/files/barlow-latin-ext-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/@fontsource/barlow/files/barlow-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/@fontsource/barlow/files/barlow-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/lucide-static/icons/sliders-horizontal.svg" as="fetch" crossorigin>
+  <link rel="preload" href="/api/boot" as="fetch" crossorigin>
   <link rel="stylesheet" href="/client/style/tokens.css">
   <link rel="stylesheet" href="/client/style/base.css">
   <link rel="stylesheet" href="/client/style/ui.css">
   <link rel="stylesheet" href="/client/style/title.css">
+  <!-- The server puts a version into these addresses and names every script in front of main.js, see server/kernel/http-files.js. -->
   <script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }</script>
   <script type="module" src="/client/main.js"></script>
 </head>

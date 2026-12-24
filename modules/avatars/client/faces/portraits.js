@@ -120,7 +120,7 @@ export function createPortraits(app, { keep = KEEP } = {}) {
       }
       view.stop();
       if (gl.isContextLost()) return null;           // it may have been lost while drawing: once more when it is back
-      const blob = await new Promise(done => { finish(canvas, px).toBlob(done, 'image/webp', 0.93); });
+      const blob = await app.use('core.pictures').blob(finish(canvas, px), 'image/webp', 0.93);
       if (!blob) throw new Error('No picture could be drawn.');
       return await asAddress(blob);
     } finally { view?.stop(); clear?.(); }

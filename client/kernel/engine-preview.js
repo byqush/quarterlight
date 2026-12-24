@@ -16,7 +16,7 @@ void main() {
   gl_FragColor = vec4(c * t.a, t.a);
 }`;
 
-export function createPreviews({ renderer, draw, uniforms, report, owner, limit }) {
+export function createPreviews({ renderer, draw, programs, uniforms, report, owner, limit }) {
   const views = [], sized = new WeakMap(), targets = new Map(), copy = screenMaterial({ tInput: { value: null } }, COPY);
   const color = (r, g, b) => new THREE.Color().setRGB(r, g, b);
   const studio = {
@@ -24,6 +24,7 @@ export function createPreviews({ renderer, draw, uniforms, report, owner, limit 
     uFogColor: color(0.2, 0.17, 0.3), uFogSun: color(0.5, 0.3, 0.25), uFogDensity: 0, uWet: 0, uNight: 0.4, uShadowParams: new THREE.Vector4(0, 1, 0, 1),
   };
   const world = {};
+  draw.order(copy);
   let next = 0;
 
   function inStudio(fn) {
@@ -66,13 +67,13 @@ export function createPreviews({ renderer, draw, uniforms, report, owner, limit 
   }
 
   return {
-    /** Draws what is due, before the world is drawn over it. The first picture is always made, further ones only while the canvas can be seen. */
+    /** Draws what is due, before the world is drawn over it. The first picture is always made, as soon as its shaders are ready, further ones only while the canvas can be seen. */
     render(dt) {
       let n = Math.min(views.length, limit());
       for (const v of views) v.wait += dt;
       for (let i = 0; i < views.length && n > 0; i++) {
         const view = views[(next + i) % views.length];
-        if (view.wait < EVERY || (view.drawn && !view.canvas.checkVisibility())) continue;
+        if (view.wait < EVERY || (view.drawn ? !view.canvas.checkVisibility() : !view.built())) continue;
         n--;
         next = (views.indexOf(view) + 1) % views.length;
         const step = Math.min(view.wait, 0.1);
@@ -100,11 +101,15 @@ export function createPreviews({ renderer, draw, uniforms, report, owner, limit 
       camera.lookAt(0, 0.9, 0);
       const key = new THREE.DirectionalLight(0xffe2c4, 3);
       key.position.copy(studio.uSunDir);
+      // The lights are a part of every shader. With a sun that could throw shadows, but never does, the studio has the same as the world, and nothing is built twice.
+      key.castShadow = true;
+      key.shadow.autoUpdate = false;
       scene.add(key, new THREE.HemisphereLight(0xc4ccff, 0x6a4a58, 2.2));
-      const view = { width: w, height: h, scene, camera, canvas, pen: canvas.getContext('2d'), wait: EVERY, drawn: false, owner: owner(), update: null, clear: new THREE.Color(), stop: null };
+      const view = { width: w, height: h, scene, camera, canvas, pen: canvas.getContext('2d'), wait: EVERY, drawn: false, owner: owner(), update: null, built: null, clear: new THREE.Color(), stop: null };
       view.stop = () => { const i = views.indexOf(view); if (i >= 0) views.splice(i, 1); };
       view.update = build(scene, camera) ?? null;
       camera.updateProjectionMatrix();
+      view.built = programs.order(scene, scene, camera);
       views.push(view);
       return { canvas, stop: view.stop };
     },

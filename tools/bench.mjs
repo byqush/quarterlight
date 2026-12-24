@@ -7,6 +7,8 @@
 //   loss     blocks that are gone after the server was stopped, and after it was killed
 //   crowd    the server with a room full of bots
 //
+// With --why it measures nothing of this and says instead where the time of the start goes, see bench-why.mjs.
+//
 // A run without --name, --only and another --world is an official one: it measures all of it and is kept in tests/results/bench.json, together
 // with the machine and whether that was busy. Every other run compares frames and crowd with the last one of its name, unless --parts asks for more.
 import fs from 'node:fs';
@@ -18,6 +20,7 @@ import { startServer } from './lib-server.mjs';
 import { listen, machine, saveRun, worse } from './lib-report.mjs';
 import { makeWorld, openStage, openTheDoors } from './journeys/kit.mjs';
 import { play } from './play.mjs';
+import { why } from './bench-why.mjs';
 import { OP } from '../shared/protocol.js';
 
 const SPEC = {
@@ -29,6 +32,11 @@ const SPEC = {
   size: ['size', [1600, 900], 'window size'],
   parts: ['list', null, 'measure only these: frames, start, block, memory, loss, crowd'],
   port: ['number', null, 'port of the private server (default: a free one)'],
+  why: ['flag', false, 'only the start, with a profile: files, steps, waits for the graphics card, time by file and function'],
+  times: ['number', 3, 'with --why: how many starts'],
+  line: ['numbers', null, 'with --why: a slow line to the title, as ms,Mbit/s: --line 20,20'],
+  again: ['flag', false, 'with --why: the way to the title for somebody who was here before'],
+  root: ['text', null, 'with --why: another copy of the project, to compare with'],
 };
 const LIMIT_MS = 6000;                   // title, city and a new world
 const PARTS = ['frames', 'start', 'block', 'memory', 'loss', 'crowd'];
@@ -214,7 +222,11 @@ async function measureLife(opts, wants, wrong) {
     await ann.write('YOUR NAME', 'Ann');
     start.mirrorMs = await clock(() => ann.do('press PLAY', 'until "STEP THROUGH" 40000'));
     await sleep(1200);
-    start.cityMs = await clock(async () => { await ann.do('press "STEP THROUGH"'); await ann.arrives('overglass'); });
+    start.cityMs = await clock(async () => {
+      await ann.do('press "STEP THROUGH"');
+      await ann.arrives('overglass');
+      await ann.sees('the open curtain', () => window.QL_READY === true && !document.querySelector('.is-warping'), { within: 30000 });      // we stand there before it opens
+    });
     start.standMs = start.formMs + start.mirrorMs + start.cityMs;
     await part('memory', () => measureMemory(ann, stage));
     if (wants('start') || wants('block') || wants('loss')) {
@@ -292,6 +304,7 @@ function table(result, before) {
 }
 
 await main('node tools/bench.mjs --name before', SPEC, async opts => {
+  if (opts.why) return why(opts);
   const official = !opts.name && !opts.only && opts.world === 'overglass', parts = opts.parts ?? (official ? PARTS : ['frames', 'crowd']);
   for (const p of parts) if (!PARTS.includes(p)) throw new Error(`There is no part "${p}". There are: ${PARTS.join(', ')}`);
   const wants = p => parts.includes(p) && (p !== 'crowd' || opts.bots > 0), wrong = [];

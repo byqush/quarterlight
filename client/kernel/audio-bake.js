@@ -7,6 +7,9 @@ const SEAM = 0.4;                   // seconds of crossfade that hide the joint 
 const WINDOW = 0.1;
 const SHOT_LEVEL = 0.2, LOOP_LEVEL = 0.1, PEAK = 0.9;
 
+/** Waits until the page has nothing better to do, at most `most` milliseconds. */
+export const freeMoment = most => new Promise(go => { if (globalThis.requestIdleCallback) requestIdleCallback(go, { timeout: most }); else setTimeout(go, 16); });
+
 /** Two biquads after ITU-R BS.1770: how loud the ear finds each frequency, designed for any sample rate. */
 export function weighting(rate) {
   const shelf = (() => {
@@ -88,12 +91,14 @@ function finishLoop(ctx, whole, def) {
 /**
  * def.seconds is required. def.variants (default 1) different takes; def.loop makes one seamless loop; def.stereo keeps two channels;
  * def.hz is the sample rate, lower for long beds without treble. Resolves to a list of AudioBuffers.
+ * rest() is awaited between two takes: a sound that nobody has asked for yet is made in portions. Left out, it is made as fast as possible.
  */
-export async function bake(ctx, def) {
+export async function bake(ctx, def, rest = null) {
   const rate = Math.min(def.hz ?? ctx.sampleRate, ctx.sampleRate), takes = def.loop ? 1 : def.variants ?? 1;
   const slot = Math.ceil((def.loop ? LEAD + def.seconds + SEAM : def.seconds) * rate);
   const off = new OfflineAudioContext(def.stereo ? 2 : 1, slot * takes, rate);
   for (let i = 0; i < takes; i++) {
+    if (i && rest) await rest();
     const at = i * slot / rate, gate = off.createGain();
     if (takes > 1) {                // a take must not ring into the next one
       gate.gain.setValueAtTime(1, Math.max(0, at + def.seconds - 0.006));

@@ -10,6 +10,7 @@ import { createFeel } from './player-feel.js';
 
 const DT = 1 / PHYS_HZ, REPORT = 1 / PSTATE_HZ;
 const AWAY_MS = 180000;
+const LOCKED_S = 1.5;            // seconds somebody tries in vain to walk out of something solid before they are taken back to the start
 const LOST_MS = 3000;            // when no answer to a respawn comes, we help ourselves
 const EYES = { slide: 0.95, seat: 1.15, down: 0.35, glide: 1.5, grind: 1.5, swim: BODY.eye };
 const STAIR = 0.62;              // steps up to this height are taken by the feet, higher ones only by the whole body
@@ -24,7 +25,7 @@ export function createPlayer(app) {
   const drawn = { x: 0, y: 0, z: 0 }, local = { x: 0, y: 0, z: 0, ox: 0, oy: 0, oz: 0, ride: null, yaw: 0 };
   let world = null, role = 'visitor', inside = false, stepping = false, time = 0, driver = null, zoned = false;
   let lift = 0, sink = 0, ramp = false, wasLift = 0, eye = BODY.eye, wasMode = 'walk';
-  let seq = 0, warp = 0, since = 0, active = performance.now(), lostAt = 0, why = '', moved = false;
+  let seq = 0, warp = 0, since = 0, active = performance.now(), lostAt = 0, why = '', moved = false, locked = 0;
 
   const p = {
     yaw: 0, pitch: 0, mode: 'walk', flags: 0, alive: true, avatar: null,
@@ -241,12 +242,22 @@ export function createPlayer(app) {
         core.taps(input);
         const rec = handlers.get(p.mode) ?? handlers.get('air');
         if (!guard(rec, p.mode, () => rec.h.step(p, input, dt)) && rec.owner !== 'kernel') p.setMode('air');
+        if (moved && body.stuck) tryOut(dt); else locked = 0;
         if (moved) smooth(dt); else { lift *= Math.exp(-16 * dt); sink = 0; ramp = false; }
         p.feel.step(dt);
       }
       if (p.alive && !holds.size && body.y < (world.rules.voidY ?? DEFAULT_RULES.voidY)) p.respawn('void');
     } finally { stepping = false; input._stepped(); }
     remember();
+  }
+
+  /** Nothing free around a body that is inside something solid: whoever wants to walk and cannot move at all is taken back to the start. */
+  function tryOut(dt) {
+    if (!(input.move.x || input.move.z) || Math.hypot(body.x - before.x, body.z - before.z) > 0.01) { locked = 0; return; }
+    if ((locked += dt) < LOCKED_S) return;
+    locked = 0;
+    app.ui?.toast('You were walled in with no way out, so you are back at the start.', { kind: 'info' });
+    p.respawn('walled');
   }
 
   /** Held in the middle of a jump, or right after the server has put us somewhere: down to the ground that is close, instead of hanging there in the pose of falling. */

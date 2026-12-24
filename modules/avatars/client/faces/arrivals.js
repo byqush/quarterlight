@@ -146,7 +146,7 @@ const chime = (notes, air) => (ctx, out, at) => {
 
 export function createArrivals(app) {
   const { engine, bus, fx, audio } = app, { scene } = engine, windows = createWindows(engine), shows = new Map(), moment = {}, comes = createBudget(4, 0.6), goes = createBudget(4, 0.6);
-  audio.define('avatars:arrive', { bus: 'sfx', volume: 0.42, seconds: 1.7, near: 4, far: 46, jitter: 0.01, make: chime([[0.02, 587.33, 0.2, 0.9], [0.13, 880, 0.2, 1.1], [0.3, 1174.66, 0.13, 1.2]], [500, 2600, 0.07, 0.5]) });
+  audio.define('avatars:arrive', { soon: true, bus: 'sfx', volume: 0.42, seconds: 1.7, near: 4, far: 46, jitter: 0.01, make: chime([[0.02, 587.33, 0.2, 0.9], [0.13, 880, 0.2, 1.1], [0.3, 1174.66, 0.13, 1.2]], [500, 2600, 0.07, 0.5]) });
   audio.define('avatars:leave', { bus: 'sfx', volume: 0.36, seconds: 1.3, near: 4, far: 46, jitter: 0.01, make: chime([[0, 880, 0.17, 0.6], [0.14, 587.33, 0.18, 0.9]], [2400, 380, 0.07, 0.6]) });
   fx.define('avatars:motes', [
     { shape: 'soft', count: 12, color: ['tint', 'tint', '#fff0c8'], base: WARM, glow: 2, life: [0.7, 1.5], size: [0.012, 0.028], grow: 0.4, speed: [0.1, 0.5], cone: 0.7, lift: 0.7, radius: 0.5, drag: 0.8, extra: 0.2 },
@@ -231,7 +231,14 @@ export function createArrivals(app) {
   app.net.on('avatars.fresh', ({ user }) => { const p = app.players.get(user); if (p && !(p.me && app.camera.mode === 'first')) arrive(p, p.me ? LANDING : 0); });
   bus.on('player:join', ({ player }) => arrive(player));
   bus.on('player:leave', ({ player }) => depart(player));
-  bus.on('world:enter', () => { if (app.camera.mode !== 'first') arrive(app.players.get(app.store.get('me')?.id), LANDING); });
+  // Our own arrival begins when the curtain opens. It stays closed after world:enter until the shaders are built, and the show would be over behind it.
+  let arriving = false;
+  bus.on('world:enter', () => { arriving = true; });
+  bus.on('world:shown', () => {
+    if (!arriving) return;                            // the picture came back without a new world: a journey was refused
+    arriving = false;
+    if (app.camera.mode !== 'first') arrive(app.players.get(app.store.get('me')?.id), LANDING);
+  });
   bus.on('world:leave', () => { for (const show of [...shows.values()]) end(show); windows.flush(); });
 
   return {

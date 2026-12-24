@@ -100,10 +100,16 @@ export function createGhosts({ scene, looks }) {
 }
 
 const ICON = 96, COLS = 16, SCALE = ICON / 1.76;   // pixels per picture, pictures per row of a sheet, pixels per metre
+const SOON = 400, SLOWLY = 300;                     // ms: the sheet for the first shelf is begun when the title has stood for a moment; pause between two steps when somebody was faster and is in a world already
+const WAIT = 'the graphics card is busy';           // what a step of drawSheet says when the next one would have to wait
+const freeMoment = go => (globalThis.requestIdleCallback ? requestIdleCallback(go) : setTimeout(() => go({ timeRemaining: () => 5 }), 50));
 
-/** Pictures of blocks. All blocks of one shape are drawn when the first is asked for; a picture is cut out when it is needed. */
+/**
+ * Pictures of blocks. All blocks of one shape are drawn on one sheet; a picture is cut out when it is needed.
+ * A sheet takes a third of a second. The one every shelf begins with is made ahead, in steps of a few milliseconds, while somebody reads the title.
+ */
 export function createIcons({ renderer, looks, table, defs }) {
-  const sheets = new Map(), urls = new Map(), cut = document.createElement('canvas');
+  const sheets = new Map(), begun = new Map(), urls = new Map(), cut = document.createElement('canvas'), pen = cut.getContext('2d', { willReadFrequently: true });
   cut.width = cut.height = ICON;
   // A studio: a warm key light, a violet sky, no fog, no shadows, always the same whatever the hour in the world is.
   const lights = {
@@ -111,18 +117,24 @@ export function createIcons({ renderer, looks, table, defs }) {
     uGroundLight: { value: new THREE.Color(0.3, 0.26, 0.32) }, uFogColor: { value: new THREE.Color(0.4, 0.36, 0.44) }, uFogSun: { value: new THREE.Color(0, 0, 0) }, uFogDensity: { value: 0 }, uFogHeight: { value: 0 },
     uWind: { value: new THREE.Vector2() }, uWet: { value: 0 }, uNight: { value: 0 }, uShadowMap: { value: null }, uShadowMatrix: { value: new THREE.Matrix4() }, uShadowParams: { value: new THREE.Vector4(0, 1, 0, 1) },
   };
+  const solid = looks.material({ lights, studio: 1 }), clear = looks.material({ lights, studio: 1, clear: true });
 
-  function drawSheet(shape) {
+  /**
+   * Draws a sheet, step by step: every yield is a place to stop. It says WAIT when the graphics card has not finished yet.
+   * Whoever cannot wait goes on with next(true): then the rest is done at once, whatever it takes.
+   */
+  function* drawSheet(shape) {
     // Seen from the corner (1, 1, 1), the steps (2, 0, -2) and (-1, 2, -1) run exactly to the right and upwards. So every block can stand on
     // whole metres, which keeps its pattern in place, and still fill a neat sheet that is drawn at once. The first stands in the top left corner.
     const list = defs.filter(Boolean), rows = Math.ceil(list.length / COLS), stepX = Math.sqrt(8), stepY = Math.sqrt(6);
     const w = Math.ceil(COLS * stepX * SCALE), h = Math.ceil(rows * stepY * SCALE), places = new Map(), centre = new THREE.Vector3();
-    const scene = new THREE.Scene(), solid = looks.material({ lights, studio: 1 }), clear = looks.material({ lights, studio: 1, clear: true });
-    const camera = new THREE.OrthographicCamera(-stepX / 2, w / SCALE - stepX / 2, stepY / 2, stepY / 2 - h / SCALE, 1, 400);
+    const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-stepX / 2, w / SCALE - stepX / 2, stepY / 2, stepY / 2 - h / SCALE, 1, 400);
     camera.position.setScalar(100);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
-    list.forEach((def, i) => {
+    let hurry = false;
+    for (const [i, def] of list.entries()) {
+      if (i % COLS === 0) hurry = yield;
       const x = i % COLS, y = -Math.floor(i / COLS), part = meshOne(makeCell(def.num, table[def.num] & 4 ? 0 : shape), table), box = new THREE.Box3();
       const plant = def.form === 'plant' ? PLANTS[def.pattern] : null, size = plant ? Math.min(1.85, 1.62 / plant.tall) : 1;      // a low plant is shown larger, not as a dot at the bottom
       for (const [piece, material] of [[part.solid, plant ? clear : solid], [part.clear, clear]]) if (piece) {
@@ -135,41 +147,103 @@ export function createIcons({ renderer, looks, table, defs }) {
       if (plant) box.max.y = plant.tall * 16;
       box.getCenter(centre).multiplyScalar(size / 16).add(scene.children.at(-1).position).project(camera);
       places.set(def.num, [Math.round((centre.x + 1) / 2 * w - ICON / 2), Math.round((1 - centre.y) / 2 * h - ICON / 2)]);
-    });
-    const target = new THREE.WebGLRenderTarget(w, h, { samples: 4 }), pixels = new Uint8Array(w * h * 4);
+    }
+    // The sheet is as large as three screens. The graphics card would hold its breath over that, so it is drawn and fetched in strips, one row of pictures each.
+    // Somebody who cannot wait would have to wait for every strip: for them it is one piece.
+    const high = hurry ? h : Math.ceil(h / rows), target = new THREE.WebGLRenderTarget(w, high, { samples: 4 }), canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const sheet = canvas.getContext('2d', { willReadFrequently: true });
+    try {
+      if (!hurry) {
+        const built = finished(inStudio(target, () => renderer.compileAsync(scene, camera)));
+        while (!hurry && !built.yes) hurry = yield WAIT;
+      }
+      for (let top = 0; top < h; top += high) {
+        const pixels = new Uint8Array(w * high * 4);
+        camera.setViewOffset(w, h, 0, top, w, high);
+        inStudio(target, () => renderer.render(scene, camera));
+        if (!hurry) {
+          const read = finished(renderer.readRenderTargetPixelsAsync(target, 0, 0, w, high, pixels));
+          while (!hurry && !read.yes) hurry = yield WAIT;
+          if (read.error) throw read.error;                // better no sheet than one with a hole that is kept for ever
+        }
+        if (hurry) renderer.readRenderTargetPixels(target, 0, 0, w, high, pixels);
+        develop(sheet, pixels, w, high, top);
+      }
+      return { canvas, places };
+    } finally {
+      for (const m of scene.children) m.geometry.dispose();
+      target.dispose();
+    }
+  }
+
+  /** Whether a promise has been kept, for somebody who only looks in from time to time. One that is broken counts too, and says why. */
+  function finished(promise) {
+    const it = { yes: false, error: null };
+    promise.then(() => { it.yes = true; }, err => { it.yes = true; it.error = err; });
+    return it;
+  }
+
+  /** Runs fn with the renderer set up for the sheet, and leaves it as it was. */
+  function inStudio(target, fn) {
     const before = { target: renderer.getRenderTarget(), alpha: renderer.getClearAlpha(), color: renderer.getClearColor(new THREE.Color()), auto: renderer.autoClear, shadow: renderer.shadowMap.enabled };
     renderer.setRenderTarget(target);
     renderer.setClearColor(0, 0);
     renderer.autoClear = true;
     renderer.shadowMap.enabled = false;
-    renderer.render(scene, camera);
-    renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
-    renderer.setRenderTarget(before.target);
-    renderer.setClearColor(before.color, before.alpha);
-    renderer.autoClear = before.auto;
-    renderer.shadowMap.enabled = before.shadow;
-    for (const m of scene.children) m.geometry.dispose();
-    solid.dispose(); clear.dispose(); target.dispose();
-    return { canvas: toCanvas(pixels, w, h), places };
+    try { return fn(); } finally {
+      renderer.setRenderTarget(before.target);
+      renderer.setClearColor(before.color, before.alpha);
+      renderer.autoClear = before.auto;
+      renderer.shadowMap.enabled = before.shadow;
+    }
   }
 
   /** The shader has already made finished colours; what is left is to turn the rows around and take out the multiplied alpha. */
-  function toCanvas(pixels, w, h) {
-    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d'), image = ctx.createImageData(canvas.width = w, canvas.height = h), out = image.data;
+  function develop(sheet, pixels, w, h, top) {
+    const image = sheet.createImageData(w, h), out = image.data;
     for (let y = 0; y < h; y++) out.set(pixels.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
     for (let i = 3; i < out.length; i += 4) { const a = out[i]; if (a > 0 && a < 255) for (let k = i - 3; k < i; k++) out[k] = Math.min(255, out[k] * 255 / a); }
-    ctx.putImageData(image, 0, 0);
-    return canvas;
+    sheet.putImageData(image, 0, top);
   }
 
+  const inWorld = () => looks.volume.uVolRgb.value !== null;
+
+  /** Makes a sheet in the free moments of the page. Somebody who needs it earlier finishes it in icon(). */
+  function ahead(shape) {
+    if (begun.has(shape) || sheets.has(shape)) return;
+    const work = drawSheet(shape);
+    begun.set(shape, work);
+    const go = moment => {
+      if (begun.get(shape) !== work) return;
+      if (!looks.painted) { setTimeout(() => freeMoment(go), SOON); return; }
+      try {
+        let step;
+        do step = work.next(false); while (!step.done && step.value !== WAIT && moment.timeRemaining() > 4 && !inWorld());
+        if (!step.done) { if (inWorld()) setTimeout(() => freeMoment(go), SLOWLY); else freeMoment(go); return; }
+        sheets.set(shape, step.value);
+        begun.delete(shape);
+      } catch (err) { begun.delete(shape); throw err; }
+    };
+    setTimeout(() => freeMoment(go), SOON);
+  }
+  function atOnce(shape) {
+    const work = begun.get(shape) ?? drawSheet(shape);
+    begun.delete(shape);
+    for (;;) { const step = work.next(true); if (step.done) return step.value; }
+  }
+
+  /** The address of the picture of a block. Before the first world is entered it is empty. */
   return function icon(num, shape = 0) {
     const key = num * 8 + (shape & 7), known = urls.get(key);
     if (known) return known;
     let sheet = sheets.get(shape & 7);
-    if (!sheet) { sheet = drawSheet(shape & 7); if (looks.painted) sheets.set(shape & 7, sheet); }
-    const place = sheet.places.get(num), ctx = cut.getContext('2d');
-    ctx.clearRect(0, 0, ICON, ICON);
-    if (place) ctx.drawImage(sheet.canvas, place[0], place[1], ICON, ICON, 0, 0, ICON, ICON);
+    // Without a world there is no shelf: then it is voxels.js that asks, so that the sheet is there in time.
+    if (!sheet && !inWorld()) { ahead(shape & 7); return ''; }
+    if (!sheet) { sheet = atOnce(shape & 7); if (looks.painted) sheets.set(shape & 7, sheet); }
+    const place = sheet.places.get(num);
+    pen.clearRect(0, 0, ICON, ICON);
+    if (place) pen.drawImage(sheet.canvas, place[0], place[1], ICON, ICON, 0, 0, ICON, ICON);
     const url = cut.toDataURL();
     if (looks.painted) urls.set(key, url);     // before the patterns are painted a picture is only a sketch, ask again later
     return url;

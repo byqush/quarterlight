@@ -23,6 +23,9 @@ function facade(part, names, as) {
   return face;
 }
 
+/** Lets the title draw and answer between two modules. A timer, because it stands behind everything that waits already; scheduler.yield() would go first. */
+const breathe = () => new Promise(done => setTimeout(done));
+
 export function createModules(app) {
   const list = [], byId = new Map();
 
@@ -51,7 +54,7 @@ export function createModules(app) {
     };
     own.id = id;
     own.log = app.log.child(id);
-    own.url = path => `/modules/${id}/client/${String(path).replace(/^\/+/, '')}`;
+    own.url = path => `${app._base ?? '/'}modules/${id}/client/${String(path).replace(/^\/+/, '')}`;
     own.provide = as(app.provide);
     own.bus = Object.create(app.bus, { owner: { value: id, writable: true } });
     for (const [part, names] of Object.entries(REGISTERS)) if (app[part]) own[part] = facade(app[part], names, as);
@@ -94,6 +97,7 @@ export function createModules(app) {
         rec.app = scope(rec);
         if (typeof rec.client?.setup !== 'function') continue;
         try { await owned(rec.id, () => rec.client.setup(rec.app)); } catch (err) { fail(rec, 'setup', err); }
+        await breathe();
       }
     },
 
@@ -101,6 +105,7 @@ export function createModules(app) {
       for (const rec of list) {
         if (rec.failed || typeof rec.client?.start !== 'function') continue;
         try { await owned(rec.id, () => rec.client.start(rec.app)); } catch (err) { fail(rec, 'start', err); }
+        await breathe();
       }
     },
 

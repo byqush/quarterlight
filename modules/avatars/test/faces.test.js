@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Shelf, fitAll, fitHead, takeNext } from '../client/faces/portraits.js';
 import { spread, stepAt } from '../client/faces/plates.js';
-import { createBudget, lengthOf, momentOf } from '../client/faces/arrivals.js';
+import * as THREE from 'three';
+import { createArrivals, createBudget, lengthOf, momentOf } from '../client/faces/arrivals.js';
 import { rng } from '../../../shared/rng.js';
 
 const T = Math.tan(22 * Math.PI / 360);
@@ -132,4 +133,19 @@ test('arrivals: a rush is thinned out, and later there is room again', () => {
   assert.equal(budget.take(10.3), false);
   assert.equal(budget.take(10.7), true);
   assert.equal(Array.from({ length: 30 }, () => budget.take(60)).filter(Boolean).length, 4);
+});
+
+test('arrivals: our own begins when the curtain opens, not behind it, and not when a journey was refused', () => {
+  const heard = {}, seen = [], me = { id: 'me', me: true, x: 0, y: 0, z: 0, color: '#ffffff', avatar: { appear: k => seen.push(k) } }, nothing = () => {};
+  createArrivals({
+    engine: { THREE, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), uniforms: { uFogDensity: { value: 0 } }, time: 100, onUpdate: nothing },
+    bus: { on: (name, fn) => { heard[name] = fn; } }, net: { on: nothing }, fx: { define: nothing }, audio: { define: nothing }, camera: { mode: 'third' },
+    ui: { root: { classList: { contains: () => false } } }, players: { get: id => (id === 'me' ? me : null) }, store: { get: () => ({ id: 'me' }) },
+  });
+  heard['world:enter']();
+  assert.deepEqual(seen, [], 'nobody can see it yet');
+  heard['world:shown']();
+  assert.deepEqual(seen, [0], 'now the body is put together');
+  heard['world:shown']();
+  assert.deepEqual(seen, [0], 'the same world again');
 });

@@ -105,22 +105,26 @@ void main() {
   gl_FragColor = vec4(lb < lo || lb > hi ? a : b, 1.0);
 }`;
 
-/** One triangle that covers the picture, drawn with any ShaderMaterial. */
-export function createScreen(renderer) {
+/** One triangle that covers the picture, drawn with any ShaderMaterial. draw.order(material) has its shader built, draw.ready(material) says whether it is, and orders it if nobody has. */
+export function createScreen(renderer, programs) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const mesh = new THREE.Mesh(geometry), scene = new THREE.Scene(), camera = new THREE.Camera();
   mesh.frustumCulled = false;
   scene.add(mesh);
   scene.matrixWorldAutoUpdate = false;
-  return function draw(material, target) {
+  const asked = new WeakMap();                    // material -> says whether its shader is ready
+  function draw(material, target) {
     const auto = renderer.autoClear;
     mesh.material = material;
     renderer.autoClear = false;
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
     renderer.autoClear = auto;
-  };
+  }
+  draw.order = material => { mesh.material = material; asked.set(material, programs.order(mesh, scene, camera)); };
+  draw.ready = material => { if (!asked.has(material)) draw.order(material); return asked.get(material)(); };
+  return draw;
 }
 
 /** A material for a full-screen pass: give it uniforms and a fragment shader with vUv. */
@@ -132,10 +136,9 @@ const HDR = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: TH
 const SMALL = { ...HDR, type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, depthBuffer: false };   // half the memory traffic, enough for a blur
 const LDR = { ...HDR, type: THREE.UnsignedByteType, depthBuffer: false };
 
-export function createPost({ renderer, scene, camera, noise, uniforms, report, owner }) {
-  const draw = createScreen(renderer);
+export function createPost({ renderer, draw, scene, camera, noise, uniforms, report, owner }) {
   const main = new THREE.WebGLRenderTarget(4, 4, HDR);
-  let curtain = false;
+  let curtain = true;                             // until the title or the first world has something to show
   main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
   const spares = { hdr: [], ldr: [] }, mips = [];
   let width = 4, height = 4, steps = 5, passes = [], current = main, stage = 'hdr';
@@ -146,6 +149,7 @@ export function createPost({ renderer, scene, camera, noise, uniforms, report, o
   const up = screenMaterial({ tInput: { value: null }, uTexel: texel(), uGain: { value: 1 } }, UP, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true });
   const edge = screenMaterial({ tInput: { value: null }, uTexel: texel() }, EDGE);
   const tone = screenMaterial({ tInput: { value: null }, tBloom: { value: null }, uNoise: { value: noise }, uBloom: { value: 1 }, uExposure: { value: 1 }, uDusk: { value: 1 }, uFrame: { value: 0 }, uAspect: { value: 1.7 } }, TONE);
+  for (const material of [bright, down, up, tone, edge]) draw.order(material);
 
   function spare() {
     const list = spares[stage];
@@ -154,6 +158,7 @@ export function createPost({ renderer, scene, camera, noise, uniforms, report, o
     return t;
   }
 
+  // A pass whose shader is still being built is left out of the picture: it comes a moment later, but nothing has to stop for it.
   // What a pass of a module receives. Before PASS.TONE the picture is linear light, after it display colours 0..1,
   // and after PASS.EDGE it is on the canvas (the one moment to copy the canvas).
   const ctx = {
@@ -162,6 +167,7 @@ export function createPost({ renderer, scene, camera, noise, uniforms, report, o
     get depth() { return main.depthTexture; },
     /** Runs a full-screen material that reads tInput (and tDepth, uTexel when it has them) and makes its output the new picture. */
     apply(material) {
+      if (!draw.ready(material)) return;
       const u = material.uniforms, target = spare();
       if (u.tInput) u.tInput.value = current.texture;
       if (u.tDepth) u.tDepth.value = main.depthTexture;
@@ -170,7 +176,7 @@ export function createPost({ renderer, scene, camera, noise, uniforms, report, o
       current = target;
     },
     /** Draws a full-screen material on top of the picture with the material's own blending. It must not read depth or input. */
-    blend(material) { draw(material, stage === 'canvas' ? null : current); },
+    blend(material) { if (draw.ready(material)) draw(material, stage === 'canvas' ? null : current); },
     /** Draws a full-screen material into a target of your own. */
     draw,
     material: screenMaterial,
@@ -243,11 +249,6 @@ export function createPost({ renderer, scene, camera, noise, uniforms, report, o
 
     /** While a curtain hangs in front of everything the world behind it is not drawn, only what the curtain itself paints. */
     set curtain(on) { curtain = on; },
-    /** Makes all shaders of the scene at the same moment, so that the graphics driver works on them side by side. Resolves when they are ready to draw. */
-    warm() {
-      renderer.setRenderTarget(main);                              // the shaders depend on where they draw to
-      try { return renderer.compileAsync(scene, camera); } finally { renderer.setRenderTarget(null); }
-    },
 
     render(dt, time) {
       ctx.dt = dt;

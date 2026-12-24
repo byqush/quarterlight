@@ -60,6 +60,7 @@ export function createShadow({ renderer, scene, uniforms, clock }) {
   const sun = new THREE.DirectionalLight(0xffffff, 1), sky = new THREE.HemisphereLight(0xffffff, 0x000000, 1);
   sun.name = 'sun';
   sky.name = 'sky-light';
+  sun.castShadow = true;                              // also at the quality without shadows: the lights are a part of every shader, and with another number of them all would be built anew
   scene.add(sun, sun.target, sky);
 
   let shadowMap = null, inner = null;
@@ -85,7 +86,6 @@ export function createShadow({ renderer, scene, uniforms, clock }) {
     range = newRange;
     free('rest'); free('all');                          // three.js makes new ones
     shadow.map = uniforms.uShadowMap.value = null;
-    sun.castShadow = size > 0;
     wanted = true;
     if (!size) return;
     shadow.mapSize.set(size, size);

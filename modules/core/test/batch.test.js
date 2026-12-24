@@ -57,6 +57,27 @@ test('things come, move, change their words and go, and the picture follows; ico
     room.props.remove(sign.id);
     await until('nothing is left', n => n.things + n.calls + n.cells + n.tiles === 0);
 
+    // the same thing with other words: its body is there already and is not made again
+    const twins = await app(a => {
+      const { put, drop, parts } = a.use('core.batch'), { kit } = a.props, own = kit.box, made = [];
+      let boxes = 0;
+      kit.box = (...args) => { boxes++; return own.apply(kit, args); };
+      const plate = text => () => parts(kit).box(1, 1, 0.1, '#804020', [0, 1, 0]).bulbs([[0, 2, 0]]).words(text, 0.9, 0.3, [0, 1, 0.1]);
+      const at = (id, x) => ({ id, x, y: 8, z: 50, yaw: 0, scale: 1 });
+      try {
+        for (const [id, x, text, key] of [['t1', 40, 'ONE', 'plate'], ['t2', 42, 'TWO', 'plate'], ['t3', 44, 'THREE', 'another']]) { put(at(id, x), plate(text), key); made.push(boxes); }
+        for (const id of ['t1', 't2', 't3']) drop(id);
+        put(at('t1', 40), plate('ONE'), 'plate'); made.push(boxes);                     // nobody has the body any more: it is made anew
+        try { put(at('t2', 42), () => { throw new Error('broken'); }, 'plate'); } catch { /* as it should */ }
+        parts(kit).box(1, 1, 1, '#ffffff', [0, 0, 0]); made.push(boxes);               // and nobody else is left without shapes
+      } finally { kit.box = own; }
+      return made;
+    });
+    assert.deepEqual(twins, [1, 1, 2, 3, 4]);
+    const plate = await until('the plate has its words', n => n.things === 1 && n.words === 1 && n.body);
+    assert.ok(plate.body[0] < 39.6 && plate.body[3] > 40.4);
+    await app(a => a.use('core.batch').drop('t1'));
+
     const sizes = await app(async (a, kinds) => {
       const out = [];
       for (const id of kinds) { a.props.ghost(id, { x: 60, y: 8, z: 60, ok: true }); out.push([id, (await a.props.picture(id)).length]); }

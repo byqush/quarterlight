@@ -211,7 +211,11 @@ export function createMini(app) {
       const v = show({ width, height, env, spin: 0, ...look, onError: err => { v.stop(); reject(err); }, onDraw() {
         if (asked) return;
         asked = true;
-        setTimeout(() => v.canvas.toBlob(blob => { v.stop(); if (blob) resolve(blob); else reject(new Error('The picture could not be made.')); }, 'image/webp', 0.86));
+        setTimeout(async () => {                                                   // when it is drawn
+          const blob = await app.use('core.pictures').blob(v.canvas, 'image/webp', 0.86);
+          v.stop();
+          if (blob) resolve(blob); else reject(new Error('The picture could not be made.'));
+        });
       } });
       v.set({ source, still: true });
     });

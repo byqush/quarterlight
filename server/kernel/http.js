@@ -9,6 +9,7 @@ import { gzip } from 'node:zlib';
 import { extname, join, sep } from 'node:path';
 import { NAME, PROTOCOL, ROLES, VERSION, roleAtLeast } from '../../shared/constants.js';
 import { check } from '../../shared/schema.js';
+import { createFiles } from './http-files.js';
 
 const BODY_LIMIT = 64 * 1024;
 const DEFAULT_RATE = [300, 60];
@@ -27,6 +28,7 @@ const HEADERS = {
 };
 
 const TEXT = /^(?:text\/|application\/json|image\/svg)/, WORTH_BYTES = 1400;        // below that it fits into one packet anyway
+const FOR_GOOD = 'public, max-age=31536000, immutable';                            // only for addresses with a version, see http-files.js
 const pack = promisify(gzip);
 
 const plainAddress = a => String(a ?? '').replace(/^::ffff:/, '').replace(/%.*$/, '');
@@ -166,7 +168,6 @@ export function createHttp(kernel) {
   // ── files ───────────────────────────────────────────────────────────────
   /** Maps a decoded path to [folder it must stay in, path inside it, long cache], or null when it is not public. */
   function publicFile(parts) {
-    if (parts.length === 1 && parts[0] === '') return [join(root, 'client'), ['index.html'], false];
     if (!parts.every(safeSegment)) return null;
     const [area, ...rest] = parts;
     if (area === 'client' && rest.length) return [join(root, 'client'), rest, false];
@@ -180,55 +181,64 @@ export function createHttp(kernel) {
   }
 
   // Guests get text files compressed, each packed once per version. This computer itself gains nothing from it.
-  const packed = new Map();              // file -> { tag, body: Promise<Buffer> }
-  function packedFile(file, tag, data) {
-    let p = packed.get(file);
+  const packed = new Map();              // address -> { tag, body: Promise<Buffer> }
+  function packedFile(path, tag, data) {
+    let p = packed.get(path);
     if (p?.tag !== tag) {
-      packed.set(file, p = { tag, body: pack(data, { level: 7 }) });
-      p.body.catch(() => packed.delete(file));
+      packed.set(path, p = { tag, body: pack(data, { level: 7 }) });
+      p.body.catch(() => packed.delete(path));
     }
     return p.body;
   }
   const wantsPacked = (req, type, size) => size >= WORTH_BYTES && TEXT.test(type) && !LOOPBACK.has(plainAddress(req.socket.remoteAddress))
     && /\bgzip\b(?!\s*;\s*q=0(?:\.0*)?\s*(?:,|$))/.test(req.headers['accept-encoding'] ?? '');
 
-  let page = { tag: '', html: '', policy: '' };
-  /** index.html may contain one inline script: the import map. Its exact text is allowed through its hash. */
-  function preparePage(tag, data) {
-    if (page.tag === tag) return page;
-    const html = data.toString('utf8').replace(/\r\n?/g, '\n');       // browsers hash the text after this very step
+  const files = createFiles({ publicFile, modules: () => kernel.modules._boot() });
+
+  /** The page may contain one inline script: the import map. Its exact text is allowed through its hash. */
+  function mapHash(html) {
     const maps = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(([, attrs]) => /\btype\s*=\s*["']?importmap/i.test(attrs));
-    const hashes = maps.map(([, , text]) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`);
-    return page = { tag, html, policy: hashes.join(' ') };
+    return maps.map(([, , text]) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`).join(' ');
   }
   const policy = (host, scripts = '') => [
     "default-src 'self'", `script-src 'self'${scripts && ` ${scripts}`}`, "worker-src 'self' blob:", "style-src 'self'", "style-src-attr 'unsafe-inline'", "img-src 'self' data: blob:",
     "font-src 'self'", "media-src 'self' blob:", `connect-src 'self' ws://${host}`, "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
   ].join('; ');
 
+  /** Sends a file, packed for guests, or only the word that the browser has it already. */
+  async function sendFile(req, res, { path, type, tag, cache, size, load }) {
+    const small = wantsPacked(req, type, size), etag = `"${tag}${small ? '-gz' : ''}"`;
+    const headers = { ETag: etag, 'Cache-Control': cache, 'Content-Type': type, ...(TEXT.test(type) && { Vary: 'Accept-Encoding' }) };
+    const known = String(req.headers['if-none-match'] ?? '').split(',').some(t => t.trim().replace(/^W\//, '') === etag);
+    if (known) { res.writeHead(304, headers); res.end(); return; }
+    let data = await load();
+    if (small) { data = await packedFile(path, tag, data); headers['Content-Encoding'] = 'gzip'; }
+    send(req, res, 200, data, headers);
+  }
+  const typeOf = path => MIME[extname(path).toLowerCase()] ?? 'application/octet-stream';
+
+  async function servePage(req, res) {
+    const html = await files.page() ?? fail('That does not exist here.', 404);
+    res.setHeader('Content-Security-Policy', policy(req.headers.host, mapHash(html)));
+    const tag = createHash('sha256').update(html).digest('hex').slice(0, 16);
+    return sendFile(req, res, { path: '/', type: MIME['.html'], tag, cache: 'no-cache', size: Buffer.byteLength(html), load: () => Buffer.from(html) });
+  }
+
   async function serveFile(req, res, parts) {
+    if (parts.length === 1 && parts[0] === '') return servePage(req, res);
+    const versioned = parts[0] === 'v' && parts.length > 2;
+    if (versioned) {
+      const [, version, ...rest] = parts, path = `/${rest.join('/')}`, file = files.find(version, path);
+      if (file) return sendFile(req, res, { path, type: typeOf(path), tag: file.sum.slice(0, 16), cache: FOR_GOOD, size: file.data.length, load: () => file.data });
+      parts = rest;                      // a page from before an update, or a file no version knows: it gets what is there now, and may not keep it unasked
+    }
     const [folder, inside, longCache] = publicFile(parts) ?? fail('That does not exist here.', 404);
     const missing = err => { if (['ENOENT', 'ENOTDIR', 'ENAMETOOLONG', 'EISDIR'].includes(err.code)) fail('That does not exist here.', 404); throw err; };
     const asked = join(folder, ...inside);
     const [base, file, info] = await Promise.all([realpath(folder), realpath(asked), stat(asked)]).catch(missing);
     if (!info.isFile() || !file.startsWith(base + sep)) fail('That does not exist here.', 404);
-    const type = MIME[extname(file).toLowerCase()] ?? 'application/octet-stream', small = wantsPacked(req, type, info.size), isPage = parts[0] === '';
-    const tag = `"${info.size.toString(36)}-${Math.floor(info.mtimeMs * 1000).toString(36)}${small ? '-gz' : ''}"`;
-    const headers = {
-      ETag: tag, 'Cache-Control': longCache ? 'public, max-age=604800' : 'no-cache',
-      'Content-Type': type, ...(TEXT.test(type) && { Vary: 'Accept-Encoding' }),
-    };
-    let data = null;
-    if (isPage) {
-      const { html, policy: scripts } = preparePage(tag, await readFile(file));
-      res.setHeader('Content-Security-Policy', policy(req.headers.host, scripts));
-      data = html;
-    }
-    const known = String(req.headers['if-none-match'] ?? '').split(',').some(t => t.trim().replace(/^W\//, '') === tag);
-    if (known) { res.writeHead(304, headers); res.end(); return; }
-    data ??= await readFile(file);
-    if (small) { data = await packedFile(file, tag, data); headers['Content-Encoding'] = 'gzip'; }
-    send(req, res, 200, data, headers);
+    const tag = `${info.size.toString(36)}-${Math.floor(info.mtimeMs * 1000).toString(36)}`;
+    return sendFile(req, res, { path: file, type: typeOf(file), tag, cache: longCache && !versioned ? 'public, max-age=604800' : 'no-cache', size: info.size, load: () => readFile(file) });
   }
 
   // ── one request ─────────────────────────────────────────────────────────
@@ -328,6 +338,7 @@ export function createHttp(kernel) {
         server.off('error', failed);
         server.on('error', err => log.error('http:', err));
         config.port = server.address().port;
+        void files.page().catch(err => log.error('the page:', err));      // reads all files once, so the first visitor does not wait for that
         done();
       });
     }),

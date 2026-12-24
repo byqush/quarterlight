@@ -9,13 +9,15 @@
 // Tracks: music:dusk music:build music:race music:memory music:arena music:wander music:arcade
 //
 // define(id, { bus, volume, make }) plays make() live each time. With `seconds` it is rendered once and replayed for almost nothing, and is brought
-// to the same loudness as the library; then also: variants, jitter (random pitch), loop, stereo, near, far (metres), priority, duck: { to, ms }.
+// to the same loudness as the library; then also: variants, jitter (random pitch), loop, stereo, near, far (metres), priority, duck: { to, ms },
+// soon: true (heard on the way into the city: made before all others).
 // yields: 1..3 for a general sound of the interface, which stays away when something more telling is asked for in the same moment.
 // play(id, { at, volume, rate, when }): `when` is the server time (ms, up to about 2 s ahead) at which it shall be heard, on the same clock as the music.
 import { createVoices } from './audio-voices.js';
 import { createMusic } from './audio-music.js';
 import { createScene } from './audio-scene.js';
 import { createSpace } from './audio-space.js';
+import { freeMoment } from './audio-bake.js';
 import uiSounds from './audio-sounds-ui.js';
 import worldSounds from './audio-sounds-world.js';
 import beds from './audio-beds.js';
@@ -117,12 +119,13 @@ export function createAudio(app) {
     audio.ready = ctx.state === 'running';
     voices.open(ctx, mixer.lanes, music.clock);
     music.open(ctx, mixer.lanes.music);
-    space.open(ctx, mixer.lanes.sfx, mixer.deep, mixer.deep, () => new Promise(go => setTimeout(go, 60))).catch(err => app.log.error('The reverb could not be made, sounds stay dry.', err));
+    space.open(ctx, mixer.lanes.sfx, mixer.deep, mixer.deep, () => freeMoment(1000)).catch(err => app.log.error('The reverb could not be made, sounds stay dry.', err));
   }
   if (!mute) {
     for (const evt of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(evt, wake, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => level('master', 0.15));
-    if (navigator.userActivation?.hasBeenActive) wake();
+    // Somebody who has clicked on this page before it was ready hears the world when they are in it. On the title the first gesture is still to come.
+    if (navigator.userActivation?.hasBeenActive) app.bus.once('ready', wake);
   }
 
   createScene(app, {

@@ -18,6 +18,8 @@ import { posterOf } from './posters.js';
 import { createMini } from './view.js';
 
 const PICTURES = 160;
+/** A free moment of the page, or soon after when it has none. */
+const freeMoment = () => new Promise(go => { if (globalThis.requestIdleCallback) requestIdleCallback(go, { timeout: 400 }); else setTimeout(go, 30); });
 
 export function createCore(app) {
   const { ui } = app, { h, icon } = ui, pictures = new Map(), queue = [];
@@ -66,22 +68,24 @@ export function createCore(app) {
   };
 
   // ── pictures ────────────────────────────────────────────────────────────
-  // Drawn one after the other: each costs a few milliseconds, and a list of sixty worlds must not stop the game.
+  // Drawn one after the other, each in a free moment: a list of sixty worlds must not stop the game, nor eight screens in the city the arrival.
   async function poster(paint) {
     const canvas = Object.assign(document.createElement('canvas'), { width: COVER.w * 2, height: COVER.h * 2 });          // the page of a world shows it large
     paint(canvas.getContext('2d'), canvas.width, canvas.height);
-    return new Promise((resolve, reject) => { canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('This browser cannot draw the picture.'))), 'image/webp', 0.9); });
+    const blob = await app.use('core.pictures').blob(canvas, 'image/webp', 0.9);
+    if (!blob) throw new Error('This browser cannot draw the picture.');
+    return blob;
   }
   async function next() {
     if (drawing) return;
     drawing = true;
     while (queue.length) {
+      await freeMoment();
       const { card, resolve, reject } = queue.shift();
       try {
         const paint = posterOf(card), blob = paint ? await poster(paint) : await c.mini.still({ world: card.id, updated: card.updated }, card.sky, { width: COVER.w / (globalThis.devicePixelRatio || 1), height: COVER.h / (globalThis.devicePixelRatio || 1), turn: 0.7 + (parseInt(card.id.slice(-3), 36) || 0) % 7 * 0.2, tilt: 0.36, near: 0.56 });
         resolve(URL.createObjectURL(blob));
       } catch (err) { reject(err); }
-      await new Promise(r => { setTimeout(r, 30); });
     }
     drawing = false;
   }

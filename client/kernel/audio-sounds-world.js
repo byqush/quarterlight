@@ -138,7 +138,7 @@ const places = [
     k.tone({ f: k.vary(760, 0.25), to: 1500, glide: 0.05, gain: 0.3, a: 0.002, d: 0.06 }, room);
     k.tone({ f: k.vary(1300, 0.2), to: 1900, glide: 0.04, gain: 0.12, a: 0.002, d: 0.05, t: 0.06 }, room);
   }),
-  sound('far:arcade', { bus: 'ambience', volume: 0.14, seconds: 2.6, variants: 3, stereo: true, jitter: 0.02 }, k => {
+  sound('far:arcade', { soon: true, bus: 'ambience', volume: 0.14, seconds: 2.6, variants: 3, stereo: true, jitter: 0.02 }, k => {
     const room = k.hall(1.8, 1.2, 1500), lp = k.filter('lowpass', 1500, 0.8, room), scale = [62, 64, 66, 69, 71, 74, 76, 78];
     const steps = 5 + Math.floor(k.rnd() * 5), pace = 0.07 + 0.05 * k.rnd();
     let i = Math.floor(k.rnd() * 5);

@@ -196,12 +196,15 @@ export function createFar({ pool, scene, looks, engine, builder, report }) {
   material.uniforms.uGlow = { value: null };
   const eye = new THREE.Vector3(), lastEye = new THREE.Vector3(Infinity, 0, 0);
   let world = null, pages = null, epoch = 0, todo = null, busy = null, after = null, shown = null, lamps = null;
-  let working = 0, resting = false, wake = Infinity, warm = false, ms = 0, jobs = 0, jobMs = 0;
+  let working = 0, resting = false, wake = Infinity, ms = 0, jobs = 0, jobMs = 0;
   let ready = [], glows = new Map();                                       // chunk -> its estimated lamp light, kept for a lost graphics context
   const HIDDEN = 1, SHOWN = 2;                                             // shown[i]: 0 when there is no piece
 
   const viewOf = () => quality.get('view');
   const reachOf = () => Math.max(viewOf(), quality.get('far'));
+
+  // Built in a quiet moment, so the first piece on screen costs nothing.
+  engine._later([new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Uint16Array(12), 4)), material)]);
 
   /** Metres over the ground from the eye to a chunk, measured like the builder does. */
   function distance(i) {
@@ -328,23 +331,13 @@ export function createFar({ pool, scene, looks, engine, builder, report }) {
     }
   }
 
-  /** Compiles the shader in the background, so the first piece on screen costs nothing. */
-  function warmUp() {
-    if (warm) return;
-    warm = true;
-    const stage = new THREE.Scene();
-    stage.add(new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Uint16Array(12), 4)), material));
-    root.visible = false;
-    renderer.compileAsync(stage, new THREE.Camera()).catch(report).finally(() => { root.visible = true; });
-  }
-
   function frame(camera) {
     if (!world) return;
     const t0 = performance.now(), view = viewOf(), reach = reachOf();
     camera.getWorldPosition(eye);
     if (edge.x !== view || edge.y !== reach) { edge.set(view, reach); resting = false; }
     if (lastEye.distanceToSquared(eye) > 64) { lastEye.copy(eye); resting = false; }
-    if (ready.length) { warmUp(); apply(); }
+    if (ready.length) apply();
     work(t0);
     swap(view, reach);
     ms += (performance.now() - t0 - ms) * 0.05;
