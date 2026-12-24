@@ -338,9 +338,9 @@ export function createSupervisor(o) {
     write();
     log(`Quarterlight stopped unexpectedly (${code})${reason ? `: ${reason}` : ''}`);
     if (crashes.filter(c => Date.now() - c.at < CRASH_WINDOW_MS).length >= CRASH_LIMIT) {
-      return offer(['', `Quarterlight fell over ${CRASH_LIMIT} times in five minutes, so I stop starting it again.`, reason ? `The last thing it said: ${reason}` : `It said nothing about why (${code}).`]);
+      return offer(['', `Quarterlight crashed ${CRASH_LIMIT} times in five minutes, so I stop starting it again.`, reason ? `The last thing it said: ${reason}` : `It said nothing about why (${code}).`]);
     }
-    say('', code === 'start' ? 'Quarterlight did not start.' : `Quarterlight fell over (${code}).`, ...(reason ? [`The last thing it said: ${reason}`] : []), 'Starting it again ...');
+    say('', code === 'start' ? 'Quarterlight did not start.' : `Quarterlight crashed (${code}).`, ...(reason ? [`The last thing it said: ${reason}`] : []), 'Starting it again ...');
     if (code === 'start') await nap(1000);
     const from = Date.now();
     if (want && await hasOwner(dataDir)) { want = false; open = true; }                  // it goes dark anyway, so nobody has to wait twice

@@ -29,7 +29,7 @@ export function tellAway(worlds, welcomes = []) {
     const likes = all.filter(p => p.liked), same = likes.length === 1 && last && worlds.length === 1 && likes[0].id === last.id;
     if (same) said.push(`${named(last)} liked it and wrote ${quote(last.line.text)}${more}`);
     else if (likes.length === 1) said.push(`${named(likes[0])} liked ${worlds.length === 1 ? 'it' : likes[0].w.name}.`);
-    else if (likes.length) said.push(`You have ${likes.length} new likes.`);
+    else if (likes.length) said.push(`You have ${likes.length} new hearts.`);
     if (last && !same) said.push(`${named(last)} wrote ${worlds.length === 1 ? '' : `in ${last.w.name}: `}${quote(last.line.text)}${more}`);
   }
   if (welcomes.length) said.push(welcomes.length === 1 ? `${welcomes[0].by} made you a builder of ${welcomes[0].name}.` : `You are a builder of ${and(welcomes.slice(0, 3).map(x => x.name))}${welcomes.length > 3 ? ' and more' : ''} now.`);

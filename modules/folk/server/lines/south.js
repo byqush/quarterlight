@@ -61,7 +61,7 @@ export const SOUTH = {
 
   tam: {
     first: [
-      'New guest! One bowl, big, for the thin one! Sit! I am Tam! Big Tam! There is no small one!',
+      'New guest! KITCHEN! Somebody new! Sit! I am Tam! Big Tam! There is no small one!',
       'You! Yes! Hungry! I see it from here! Tam is the name, noodles is the game! Sit!',
       'Welcome! One stool free, always! I am Tam! The kitchen is also Tam! KITCHEN! ONE MORE!',
     ],
@@ -125,7 +125,7 @@ export const SOUTH = {
     greet: [
       'Still here? Good. I like a slow learner with stamina.',
       'Evening, sweetheart. You blinked. I would have had you there.',
-      '{name}. Cute hands. Slow, but cute. How do I know? I watch.',
+      '{name}. How are the thumbs? Do not tell me. I watch.',
       '{name}, pet. Sit with an old woman and let her win something.',
       '{name}! I thought you had found somebody easier to lose to. There is nobody. Come here.',
     ],
@@ -138,8 +138,8 @@ export const SOUTH = {
       ['Losing is like cold tea. You can stand there and complain, or you can make a new cup.', 'I hate cold tea.', 'Good. Hate it properly, and then put the kettle on.'],
     ],
     friend: [
-      'You find me on old cabinets all over the city. Always second. Always under the same name. I dust hers, too.',
-      'I do not want the top line, pet. I want to see the face of whoever pushes me down one. I would buy them a cake.',
+      'I was on every old cabinet in this city, love. Always second. Always under the same name. Then somebody wiped the scores. Hers, nobody dared.',
+      'I do not want the top line, pet. I want to see the face of whoever beats me. I would buy them a cake.',
       'My husband never beat me once. In forty years I let him win one time. He knew. He was so angry. Lovely man.',
     ],
     close: 'My eyes are going, love. I play by ear now, mostly. You did not notice, did you? That is the best score I ever had.',
@@ -300,7 +300,7 @@ export const SOUTH = {
       '{name}. Long gap. In lettering we call that a mistake. Here I will let it stand.',
     ],
     talk: [
-      ['Nine letters. You could do it in five.', 'I had not said anything.', 'Exactly. Zero. Now you are getting it.'],
+      ['That was long. You could do it in five letters.', 'Which five?', 'Hello. The rest is decoration.'],
       ['Somebody ordered a sign that says OPEN. On a wall. No door. I painted it. It is the best thing on that street.', 'People must stop there.', 'They look for the door. One has started to build it.'],
       ['The S is the hardest. Everybody thinks it is the Q. The Q is only an O that is leaving.', 'And the easiest?', 'I. One stroke. Most people still overdo it.'],
       ['An exclamation mark is a full stop that lost its nerve.', 'Fitch uses three.', 'I sell him the paint. I do not sleep well.'],
@@ -345,7 +345,7 @@ export const SOUTH = {
 
   wren: {
     first: [
-      'Hold this. No. That. Good hands. I am Wren. The thing at your foot is only curious.',
+      'Careful. Not you. The thing at your foot. It is only curious. I am Wren. I fix. Things.',
       'Shh, not you. The spring. There. Oh. A person. Wren Tully. I fix. Mostly.',
       'You are not from the. No. Hello. Wren. Mechanic. Do not step on the small one.',
     ],

@@ -49,7 +49,7 @@ export const HELP = [
       + '**The Lot** is for two to eight, in two sides that are filled evenly. With an odd number the smaller side gets shields until both are equally strong. Whoever comes with a party stays together where the numbers allow it.\n\n'
       + '- Lights out: ten lights put out win. A friend who is lifted in time does not count.\n- Three lamps: stand close to a lamp and it turns to your colour. Every lamp you hold gives a point a second, a hundred win.\n\n'
       + 'Stakes: 0, 10, 25 or 50 coins. Everybody sees the stake before the start, and it counts only when all have chosen the same. The winners share it. If a match cannot be finished, or ends in a draw, everybody gets it back. Whoever leaves in the middle leaves the stake there.\n\n'
-      + 'To fight for coins your name needs a password and 50 coins earned here; the 60 you started with do not count. Fighting for nothing is open to everybody, and a win is a win.\n\n'
+      + 'To fight for coins your name needs a password and 100 coins earned here. The 60 you started with and coins for friends, visitors, hearts or given quarters do not count. Everybody may fight without coins, and a win is a win.\n\n'
       + 'Nobody there? After 20 seconds you are asked whether a machine will do. Against machines there is never a stake, and it does not count as a win.\n\n'
       + 'The same people earn from each other three times a day. After that you fight for the fun of it.',
   },

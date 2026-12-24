@@ -114,9 +114,11 @@ export function createCeremony(app, c, slot) {
         base.hold('worlds.ignite', true);
         offs.push(() => base.hold('worlds.ignite', false));
         offs.push(app.input.capture('worlds.ignite', { key(e) { if (e.type === 'keydown' && !e.repeat) skip(); }, mouse(e) { if (e.type === 'mousedown') skip(); } }));
+        const now = app.audio.music.now();
+        let record = now.own ? now.id : '';                                        // somebody may have put on a record only for themselves
         app.audio.music.stop(900);
-        offs.push(() => app.audio.music.play(''));
-        for (const evt of ['net:lost', 'world:leave']) offs.push(app.bus.on(evt, () => finish(false)));
+        offs.push(() => app.audio.music.play(record));
+        offs.push(app.bus.on('net:lost', () => finish(false)), app.bus.on('world:leave', () => { record = ''; finish(false); }));      // a record ends with the world it was put on in
 
         // whoever dropped the coin looks up at it
         base.yaw = Math.atan2(base.x - p.x, base.z - p.z);

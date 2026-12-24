@@ -55,7 +55,7 @@ export function create(app, core) {
     if (aim.kind === 'prop' && !aim.plant) return things.take(aim.prop);
     const cell = aim.plant?.value ?? (aim.kind === 'block' ? aim.value : 0), def = cell ? app.voxels.info.defs[cellNum(cell)] : null;
     if (!def) return false;
-    if (def.hidden) { app.ui.toast('This block belongs to the house and cannot be picked up.', { kind: 'info' }); return false; }
+    if (def.hidden) { app.ui.toast('Nobody can build with this block. Choose another one.', { kind: 'info' }); return false; }
     const i = core.slots().findIndex(s => s?.kind === 'block' && s.id === def.id);
     if (i >= 0) core.setSlot(i); else core.putSlot(core.slot, { kind: 'block', id: def.id });
     core.setStyle({ shape: cellShape(cell) });                   // now that its slot is the one in the hand: the shape belongs to the slot

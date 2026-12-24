@@ -97,7 +97,7 @@ export function setupCabinet(app, c, open) {
   app.props.model('worlds:wish', {
     build,
     update(view, prop, dt, t) {
-      const s = view.userData.wish, beat = calm() ? 0 : Math.floor(t * 2.2) % 2;
+      const s = view.userData.wish, beat = c.steady() ? 0 : Math.floor(t * 2.2) % 2;
       if (beat !== s.beat) { s.beat = beat; s.bulbs.forEach((set, i) => { for (const m of set.children) m.material = (i === beat) ? s.on : s.off; }); }
       const { player } = app, near = (player.x - prop.x) ** 2 + (player.y - prop.y) ** 2 + (player.z - prop.z) ** 2 < NEAR * NEAR;
       if (near && !s.asked && !app.travel.busy) fetchWorld(s);

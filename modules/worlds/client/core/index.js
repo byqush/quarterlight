@@ -11,6 +11,7 @@
 //   c.copy(text)             puts a text on the clipboard -> Promise<boolean>
 //   c.skies()                all moods to choose from: ours, then those of the atmosphere squad
 //   c.calm()                 true while nothing may fly or turn
+//   c.steady()               true while no light may blink or run: 'Flashing light' is off, or everything is calm
 //   c.parts                  the other parts, filled by client/index.js: wish, keep, atlas, ignite, stage. Read it when you need it, not in setup
 import { ASK, TELL, COVER } from '../../shared/messages.js';
 import { MOODS } from '../../shared/moods.js';
@@ -34,6 +35,7 @@ export function createCore(app) {
     on: (what, fn) => app.net.on(TELL[what], fn),
     say: err => ui.toast(err.message, { kind: 'bad' }),
     calm: () => ui.root.classList.contains('calm'),
+    steady: () => c.calm() || app.settings.get('shell.flashes') === false,
     skies() {
       const more = app.tryUse('atmos')?.skies?.() ?? [], known = new Set(MOODS.map(m => m.id));
       return [...MOODS, ...more.filter(m => m?.id && m.env && !known.has(m.id)).map(m => ({ line: '', ...m }))];
@@ -121,20 +123,21 @@ export function createCore(app) {
     return el;
   };
 
-  // ── the like button ─────────────────────────────────────────────────────
+  // ── the heart ─────────────────────────────────────────────────────
   c.heart = card => {
     const count = h('span.num', null, String(card.likes));
     const el = h('button.worlds-heart', { disabled: card.mine }, icon('heart', 16), count);
     const paint = () => {
-      const words = `${card.likes} ${card.likes === 1 ? 'like' : 'likes'}`;
+      const words = `${card.likes} ${card.likes === 1 ? 'heart' : 'hearts'}`;
       el.setAttribute('aria-pressed', String(card.liked));
-      el.setAttribute('aria-label', card.mine ? `${words} from your visitors` : `Like, ${words}`);
-      el.title = card.mine ? 'Likes from your visitors' : card.liked ? 'You like it' : 'Like it';
+      el.setAttribute('aria-label', card.mine ? `${words} from your visitors` : `Give it a heart, ${words}`);
+      el.title = card.mine ? 'Hearts from your visitors' : card.liked ? 'You gave it a heart' : 'Give it a heart';
       count.textContent = String(card.likes);
     };
     paint();
     el.addEventListener('click', async e => {
       e.stopPropagation();
+      const had = document.activeElement === el;                    // a button that is switched off loses the keyboard
       el.disabled = true;
       try {
         Object.assign(card, await c.ask('like', { world: card.id, on: !card.liked }));
@@ -143,6 +146,7 @@ export function createCore(app) {
         c.changed(card);
       } catch (err) { c.say(err); }
       el.disabled = card.mine;
+      if (had && document.activeElement === document.body) el.focus({ preventScroll: true });
     });
     return el;
   };

@@ -50,7 +50,7 @@ export function createSafety(a) {
     shown.add(id);
     inTurn(async () => {
       const answer = await ui.dialog({
-        title: 'A moderator asks you to stop', body: words(reason, 'This is a warning. Nothing else happens if it ends here.'),
+        title: 'A moderator asks you to stop', body: words(reason, 'This is a warning. If you stop now, nothing else happens.'),
         actions: [{ id: 'ok', label: 'I understand', primary: true }],
       });
       if (answer) try { localStorage.setItem(READ, key); } catch { /* a browser without storage shows it again next time */ }

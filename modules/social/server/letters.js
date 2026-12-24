@@ -88,7 +88,7 @@ export function createLetters(s) {
     if (!def || def.tradable === false) k.fail(`${title} cannot be given away.`);
     if (stack.equipped) k.fail(`You are wearing ${title}. Take it off first.`);
     if (stack.qty < qty) k.fail(`You do not have that many: ${title}.`);
-    if (!k.inventory.move(id, to, qty)) k.fail(`${title} could not be put in the envelope.`);
+    if (!k.inventory.move(id, to, qty)) k.fail(`${title} could not be sent. Take it out of the letter and try again.`);
     return { item: stack.item, qty };
   }
 

@@ -53,7 +53,7 @@ export function create(arena) {
       write(skipWord, ready ? `Waiting, ${state.ready.length} of ${state.people} ready` : phase === 'plate' ? 'Stay, next wave now' : 'Next wave now');
     }
     more.hidden = !(mine && phase === 'plate');
-    if (!more.hidden) write(more, out ? 'Stay on it. You are about to go up.' : take ? `The plate in the middle is lit. Stand on it and leave with all ${count(take, 'coin')}. Whoever is carried out keeps half.` : 'The plate in the middle is lit. Stand on it if you want to leave.');
+    if (!more.hidden) write(more, out ? 'Stay on it. You are about to go up.' : take ? `The plate in the middle is lit. Stand on it and leave with all ${count(take, 'coin')}. If your light goes out, you keep half.` : 'The plate in the middle is lit. Stand on it if you want to leave.');
   }
   app.input.action('arena.skip', { label: 'The Pit: next wave now', group: 'Fighting', keys: ['KeyR'], pad: 'Y', priority: 15, when: () => on && !skip.hidden && !skip.disabled, touch: { label: 'Next', order: 5 } }, { down: () => send({ do: 'skip' }) });
 
@@ -128,7 +128,7 @@ export function create(arena) {
   /** What the coins of this visit became, in a sentence. */
   function money(d) {
     if (d.paid === null) return d.take ? `You broke machines worth ${count(d.take, 'coin')}.` : '';
-    if (d.capped) return `${count(d.paid, 'coin')} for you. That is all the Breakers pay in a day; at midnight there is more.`;
+    if (d.capped) return `${count(d.paid, 'coin')} for you. The Pit pays you no more today. After midnight it does again.`;
     if (!d.take) return '';
     return d.how === 'walked' || d.how === 'won' || d.how === 'over' ? `${count(d.paid, 'coin')} for you, all of your take.` : `${count(d.paid, 'coin')} for you, half of your take of ${d.take}.`;
   }
@@ -167,7 +167,7 @@ export function create(arena) {
     try {
       const answer = await app.props.use(prop.id);
       if (!answer?.choose) return;
-      const said = await app.ui.dialog({ title: 'Where do you want to begin?', body: 'You have cleared the Magnet. The first five waves can be skipped, their coins as well.', actions: [{ id: '1', label: 'At wave 1' }, { id: String(WAVES.late), label: `At wave ${WAVES.late}`, primary: true }] });
+      const said = await app.ui.dialog({ title: 'Where do you want to begin?', body: 'You have beaten the Magnet, so you may skip the first five waves. Their coins are skipped as well.', actions: [{ id: '1', label: 'At wave 1' }, { id: String(WAVES.late), label: `At wave ${WAVES.late}`, primary: true }] });
       if (said) await app.props.use(prop.id, { from: Number(said.action) });
     } catch (err) { app.ui.toast(err.message, { kind: 'warn', ms: 4000 }); }
   }

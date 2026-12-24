@@ -25,7 +25,7 @@ export function createPreviews({ renderer, draw, programs, uniforms, report, own
   };
   const world = {};
   draw.order(copy);
-  let next = 0;
+  let next = 0, density = globalThis.devicePixelRatio;
 
   function inStudio(fn) {
     for (const k of Object.keys(studio)) { world[k] = uniforms[k].value; uniforms[k].value = studio[k]; }
@@ -66,9 +66,19 @@ export function createPreviews({ renderer, draw, programs, uniforms, report, own
     view.pen.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
   }
 
+  /** The pixels of a view: as many as the screen shows, but it is drawn on the main canvas first and has to find room there. */
+  function fit(view) {
+    const screen = renderer.domElement, k = Math.min(globalThis.devicePixelRatio || 1, 2, screen.width / view.wide, screen.height / view.high);
+    view.canvas.width = view.width = Math.max(1, Math.floor(view.wide * k));
+    view.canvas.height = view.height = Math.max(1, Math.floor(view.high * k));
+    view.wait = EVERY;
+    view.drawn = false;                                                    // it is empty now
+  }
+
   return {
     /** Draws what is due, before the world is drawn over it. The first picture is always made, as soon as its shaders are ready, further ones only while the canvas can be seen. */
     render(dt) {
+      if (globalThis.devicePixelRatio !== density) { density = globalThis.devicePixelRatio; for (const v of views) fit(v); }        // the window was dragged to another screen
       let n = Math.min(views.length, limit());
       for (const v of views) v.wait += dt;
       for (let i = 0; i < views.length && n > 0; i++) {
@@ -86,11 +96,6 @@ export function createPreviews({ renderer, draw, programs, uniforms, report, own
     },
 
     add({ width, height, build, canvas = document.createElement('canvas') }) {
-      const scale = Math.min(globalThis.devicePixelRatio || 1, 2), screen = renderer.domElement;
-      const fit = Math.min(scale, screen.width / width, screen.height / height);          // it is drawn on the main canvas first
-      const w = Math.max(1, Math.floor(width * fit)), h = Math.max(1, Math.floor(height * fit));
-      canvas.width = w;
-      canvas.height = h;
       // The size on the page is ours to set as long as nobody else has: a panel that shows a new view on its old canvas gets the new size.
       const { style } = canvas, before = sized.get(canvas);
       if (!style.width || style.width === before?.w) style.width = `${width}px`;
@@ -105,7 +110,8 @@ export function createPreviews({ renderer, draw, programs, uniforms, report, own
       key.castShadow = true;
       key.shadow.autoUpdate = false;
       scene.add(key, new THREE.HemisphereLight(0xc4ccff, 0x6a4a58, 2.2));
-      const view = { width: w, height: h, scene, camera, canvas, pen: canvas.getContext('2d'), wait: EVERY, drawn: false, owner: owner(), update: null, built: null, clear: new THREE.Color(), stop: null };
+      const view = { wide: width, high: height, width: 1, height: 1, scene, camera, canvas, pen: canvas.getContext('2d'), wait: EVERY, drawn: false, owner: owner(), update: null, built: null, clear: new THREE.Color(), stop: null };
+      fit(view);
       view.stop = () => { const i = views.indexOf(view); if (i >= 0) views.splice(i, 1); };
       view.update = build(scene, camera) ?? null;
       camera.updateProjectionMatrix();

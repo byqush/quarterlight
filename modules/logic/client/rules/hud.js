@@ -23,7 +23,7 @@ export function createHud(app, tools, now) {
     if (!me || game.kind === 'run') return '';
     if (game.phase === 'over') return game.kind === 'round' && !game.waiting?.includes(me.id) ? 'Once more' : '';
     if (game.phase !== 'lobby' || me.set) return '';
-    return !game.waits ? 'I am ready' : !game.alone ? '' : game.players.length === 1 ? 'Play alone' : 'Start without more';
+    return !game.waits ? 'I am ready' : !game.alone ? '' : game.players.length === 1 ? 'Play alone' : 'Start now';
   }
   const mayAgain = () => { const { game, me } = now.mine; return !!me && playing() && (game.kind === 'run' ? me.state !== 'count' : !!word(now.mine)); };
   app.input.action('logic.game.again', { label: 'Ready, or start the run again', group: 'Games', keys: ['KeyR'], pad: 'RB', when: mayAgain }, { down: again });
@@ -40,8 +40,8 @@ export function createHud(app, tools, now) {
   }
 
   const pips = (done, of) => (of > PIPS
-    ? h('p.logic-game-count', null, `Gate ${Math.min(done + 1, of)} of ${of}`)
-    : h('div.logic-game-pips', { role: 'img', 'aria-label': `${done} of ${of} gates` }, Array.from({ length: of }, (_, i) => h('i', { class: i < done ? 'is-done' : i === done ? 'is-next' : '' }))));
+    ? h('p.logic-game-count', null, `Checkpoint ${Math.min(done + 1, of)} of ${of}`)
+    : h('div.logic-game-pips', { role: 'img', 'aria-label': `${done} of ${of} checkpoints` }, Array.from({ length: of }, (_, i) => h('i', { class: i < done ? 'is-done' : i === done ? 'is-next' : '' }))));
   const lives = n => h('div.logic-game-lives', { role: 'img', 'aria-label': `${n} ${n === 1 ? 'life' : 'lives'} left` }, Array.from({ length: Math.min(n, 9) }, () => h('i')));
   const key = (id, text, run) => h('button.ghost.small', { type: 'button', onclick: run }, cap(app, id), text);
 
@@ -65,7 +65,7 @@ export function createHud(app, tools, now) {
     if (game.phase === 'lobby') return me.set ? 'Waiting for the others' : game.players.length === 1 ? 'Waiting for company' : `${game.players.length} are in`;
     if (me.state === 'ready') return 'Run under the start line';
     if (me.state === 'count') return 'Get ready';
-    if (me.state === 'out') return 'No lives left. You look on';
+    if (me.state === 'out') return 'No lives left. You can watch';
     if (me.state === 'home') return 'You are home. Wait for the others';
     if (me.state !== 'run' || game.phase === 'over') return '';
     if (game.of && me.step >= game.of && me.next.length) return 'Now the finish';

@@ -67,7 +67,7 @@ test('the party stands again after a restart, and the next door does not separat
   assert.equal(partyOf(ann), null, 'the party of another evening does not come back by itself');
   for (const c of [ann, bob]) await c.request('social.party.get');
   const over = await ann.next('social.party.over');
-  assert.deepEqual(over, { text: 'The party ended with the restart.', going: false, who: ['Bob'] });
+  assert.deepEqual(over, { text: 'The server was restarted, and the party ended.', going: false, who: ['Bob'] });
   assert.deepEqual(await ann.request('social.party.back'), { asked: 1 });
   assert.deepEqual(await bob.request('social.party.back'), { asked: 0 }, 'both had the same idea, and that is a yes');
   assert.deepEqual(partyOf(bob).members.sort(), [ann.me.id, bob.me.id].sort());

@@ -41,7 +41,7 @@ export function create(arcade) {
       try { const got = await app.net.request(MSG.tables, { game: game.id }); if (n === asked) { data = got; draw(); } } catch (err) {
         if (n !== asked) return;
         ever.replaceChildren(); today.replaceChildren();
-        way.replaceChildren(`The tables did not come: ${err.message} `, h('button.small', { onclick: load }, 'Try again'));
+        way.replaceChildren(`The tables are not here yet. ${err.message} `, h('button.small', { onclick: load }, 'Try again'));
       }
     }
     const me = () => app.store.get('me')?.id;
@@ -58,7 +58,7 @@ export function create(arcade) {
       const { mine, next } = data;
       if (!mine) return [`You are not on this table yet. One run of ${game.title} is enough, and it costs nothing.`];
       if (mine.rank === 1) return ['The top line is yours. Until somebody comes along.'];
-      return next ? [h('b', null, points(next.score - mine.score + 1)), ` points more than your best and you pass ${next.ida ? 'Ida' : next.name}.`] : ['Nobody stands above you alone. One point more and the line is yours.'];
+      return next ? [h('b', null, points(next.score - mine.score + 1)), ` points more than your best and you pass ${next.ida ? 'Ida' : next.name}.`] : ['You share the top score. One point more and the top line is yours.'];
     }
     function count() {
       const n = app.store.get('items', []).reduce((sum, s) => sum + (s.item === TICKET ? s.qty : 0), 0);

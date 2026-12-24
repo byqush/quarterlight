@@ -146,7 +146,7 @@ test('worlds: keeping a world', async t => {
     const call = await vic.next(TELL.called);
     assert.equal(call.from.name, 'Ann');
     assert.equal(call.card.id, id);
-    await refused(ann.request('worlds.call', { world: id, userId: vic.me.id }), /has your call/);
+    await refused(ann.request('worlds.call', { world: id, userId: vic.me.id }), /have asked Vic already/);
     await refused(sue.request('worlds.answer', { call: call.call, yes: true }), /over/);           // not hers
     const arrived = vic.next('world.enter', d => d.world.id === id);
     await vic.request('worlds.answer', { call: call.call, yes: true });

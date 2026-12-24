@@ -21,6 +21,31 @@ export async function copy({ app, c }, text) {
   else app.ui.toast(`Your browser does not let me copy. It is: ${text}`, { kind: 'warn', ms: 9000 });
 }
 
+const names = list => (list.length > 4 ? `${list.slice(0, 3).join(', ')} and ${list.length - 3} others` : list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0]);
+
+const MOST_AT_ONCE = 100;                        // names in one message, see 'home' in shared/messages.js
+/** Sends people home, and says when somebody can come back all the same. */
+async function sendHome(s, people) {
+  const { app, c, ui } = s, coded = people.filter(p => p.code).map(p => p.name), one = people.length === 1;
+  for (let i = 0; i < people.length; i += MOST_AT_ONCE) await c.ask('home', { world: s.d.card.id, who: people.slice(i, i + MOST_AT_ONCE).map(p => p.userId) });
+  app.audio.play('door:close');
+  ui.toast(`${names(people.map(p => p.name))} ${one ? 'is' : 'are'} on the way home.${coded.length ? ` ${one ? 'They have' : `${names(coded)} ${coded.length > 1 ? 'have' : 'has'}`} a code that still lets them in. You can withdraw it under Invitations.` : ''}`, coded.length ? { kind: 'warn', icon: 'ticket', ms: 9000 } : { kind: 'good' });
+  if (s.open()) await s.load();
+}
+
+/**
+ * The door is closed, and somebody it is closed to still stands inside. A guest who was called looks just like a stranger from here, so the owner is asked, by name.
+ * who(p): only about people this says yes to.
+ */
+export async function whoStays(s, who = () => true) {
+  const { card, may } = s.d;
+  if (!may.manage) return;
+  const left = (await s.c.ask('keep', { world: card.id })).here.filter(p => p.shut && who(p)), one = left.length === 1;
+  if (!left.length) return;
+  const them = names(left.map(p => p.name));
+  if (await s.ui.confirm(`${them} ${one ? 'is' : 'are'} still in ${card.name}. Send them home?\nThe door is closed, but whoever is inside stays, and sees and hears what happens there. ${one ? 'You can also send them later' : 'You can also send them one by one'}, under Visiting right now.`, { yes: 'Send them home', no: 'Let them stay' })) await sendHome(s, left);
+}
+
 /** Opens or closes the doors. The first time a world opens to everybody, the coin is offered. */
 async function setAccess(s, id) {
   const { app, c, ui, d } = s, { card, may } = d;
@@ -39,6 +64,11 @@ async function setAccess(s, id) {
   }
   await s.patch({ visibility: id });
   app.audio.play(id === 'private' ? 'door:close' : 'door:open');
+  if (id === 'private') {
+    if (s.open()) s.draw();                       // the door is seen to be closed while the question stands there
+    await whoStays(s);
+  }
+  if (s.open()) await s.load();                  // whoever is in there now has other buttons, whichever way the door went
 }
 
 export function peopleTab(s, el) {
@@ -51,6 +81,11 @@ export function peopleTab(s, el) {
     if (done) ui.toast(done, { kind: 'good' });
     s.draw();
   }, button);
+  const remove = p => async button => {
+    if (!await role(p, 'visitor')(button)) return;
+    await s.try(() => whoStays(s, x => x.userId === p.userId));
+    if (s.open()) await s.load();
+  };
   const ban = p => async button => {
     if (await ui.confirm(`Ban ${p.name} from ${card.name}?\nThey leave at once and cannot come back until you let them.`, { yes: 'Ban', no: 'Cancel', danger: true })) role(p, 'banned', `${p.name} cannot come here any more.`)(button);
   };
@@ -88,7 +123,7 @@ export function peopleTab(s, el) {
   const builders = [...by('owner'), ...by('editor')].map(p => person(s, p, {
     line: p.role === 'owner' ? ` ${p.userId === me ? 'You, the owner' : 'The owner'}` : p.userId === me ? ' You' : undefined,
     actions: manage && p.role === 'editor' ? [
-      { label: 'Hand over', help: `Give the whole world to ${p.name}`, run: handOver(p) }, { label: 'Remove', help: 'No longer a builder', run: role(p, 'visitor') }] : [],
+      { label: 'Hand over', help: `Give the whole world to ${p.name}`, run: handOver(p) }, { label: 'Remove', help: 'No longer a builder', run: remove(p) }] : [],
   }));
   const section = h('section', null, h('h3', null, 'Builders'), builders.length ? h('div.list', null, builders) : h('p.sub', null, 'Nobody but the house.'));
   if (manage) {
@@ -106,7 +141,8 @@ export function peopleTab(s, el) {
   // ── who is here, who is not welcome ──
   if (d.here.length) {
     el.append(h('section', null, h('h3', null, 'Visiting right now'), h('div.list', null, d.here.map(p => person(s, p, {
-      line: ' Here', actions: manage ? [{ label: 'Make builder', run: role(p, 'editor', `${p.name} can build here now.`) }, { label: 'Ban', kind: 'danger', run: ban(p) }] : [],
+      line: p.code ? ' Here, with a code' : ' Here', actions: manage ? [{ label: 'Make builder', run: role(p, 'editor', `${p.name} can build here now.`) },
+        ...(p.shut ? [{ label: 'Send home', help: 'Back to the city. The door is closed behind them', run: b => s.try(() => sendHome(s, [p]), b) }] : []), { label: 'Ban', kind: 'danger', run: ban(p) }] : [],
     })))));
   }
   const banned = by('banned');

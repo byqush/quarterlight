@@ -71,7 +71,7 @@ export function create(hunt) {
 
   function words(text, what) {
     const said = String(text ?? '').replace(/\s+/g, ' ').trim(), clean = k.tryUse('accounts')?.clean?.(said, { strict: true }) ?? { ok: true, text: said };
-    if (!clean.ok) k.fail(what === 'name' ? clean.reason : 'Those words do not belong on a stone. Please say it another way.');
+    if (!clean.ok) k.fail(what === 'name' ? clean.reason : 'Everybody will be able to read that line. Please choose other words for it.');
     return clean.text;
   }
   async function answer(player, room, name, line) {
@@ -100,7 +100,7 @@ export function create(hunt) {
     if (!four(id)) k.fail('It takes four quarters.');
     if (!cabinets.has(room, id)) k.fail('The cabinet has gone down again. Look at the four slots, and it comes back. Your words are kept.');
     const name = words(d.name, 'name'), line = words(d.line, 'line').slice(0, LINE);
-    if ([...name].length < NAME[0]) k.fail('Two letters are the least. What is it called?');
+    if ([...name].length < NAME[0]) k.fail('The name needs at least two letters. What is it called?');
     if (name.length > NAME[1]) k.fail(`The name may have ${NAME[1]} letters. Make it a little shorter.`);
     const work = answer(player, room, name, line).finally(() => busy.delete(id));
     busy.set(id, work);

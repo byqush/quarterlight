@@ -51,7 +51,7 @@ export function createPanel(folk, favours) {
     const { open, today, most, people } = favours.get(), waiting = people?.filter(p => p.asks).length ?? 0;
     const state = today >= most ? 'ALL PAID FAVOURS OF TODAY ARE DONE' : `${today} OF ${most} PAID FAVOURS TODAY`;
     body.replaceChildren(
-      h('div.folk-glass.screen', { role: 'status' }, h('span', null, state), h('span', null, waiting ? `${waiting} WAITING TO ASK` : 'COME BACK TOMORROW')),
+      h('div.folk-glass.screen', { role: 'status' }, h('span', null, state), h('span', null, waiting ? `${waiting} WAITING TO ASK` : open.length ? `${open.length} PROMISED` : people ? 'COME BACK TOMORROW' : '')),
       open.length ? h('ul.folk-promises', null, ...open.map(promise))
         : h('p.folk-nothing', null, icon('hand-heart', 22), h('span', null, waiting ? 'You have promised nothing. Somebody below has something to ask: choose them, and a mark leads you there.' : 'You have promised nothing, and nobody needs anything more today. A talk is always free.')),
       h('h3', null, 'Friends in the city'),

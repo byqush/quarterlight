@@ -82,7 +82,7 @@ test('medals and scores appear, boards of built games do not', () => onServer(as
   k.bus.emit('motion:course', { userId: ann.me.id, course: 't', ms: 41234, medal: 'gold' });
   k.bus.emit('motion:course', { userId: ann.me.id, course: 't', ms: 99999, medal: null });
   await soon(() => cityOf(s).state.get(STATE.scores)?.length, 'the table');
-  assert.deepEqual(texts(s), ['Ann: gold on the Proving Stairs, First Flight, 0:41.2']);
+  assert.deepEqual(texts(s), ['Ann: gold on The Proving Stairs, First Flight, 0:41.2']);
   const tables = cityOf(s).state.get(STATE.scores);
   assert.deepEqual(tables.map(t => t.title), ['The Proving Stairs: First Flight']);
   assert.equal(tables[0].rows[0][1], 41234);
@@ -93,7 +93,7 @@ test('medals and scores appear, boards of built games do not', () => onServer(as
   k.bus.emit('race:finish', { userId: ann.me.id, track: 'mile', ms: 83456, place: 1, count: 4 });
   k.bus.emit('combat:wave', { room: null, wave: 5, players: [ann.me.id] });
   k.bus.emit('club:drop', { room: null, count: 2 });
-  assert.deepEqual(texts(s).slice(0, 2), ['Ann held wave 5 in the Breakers', 'Ann ran the Unwinding Mile in 1:23.4']);
+  assert.deepEqual(texts(s).slice(0, 2), ['Ann held wave 5 in The Breakers', 'Ann ran the Unwinding Mile in 1:23.4']);
   assert.ok(!/help|stop/i.test(texts(s).join()));
 }));
 

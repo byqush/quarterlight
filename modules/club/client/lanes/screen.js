@@ -136,7 +136,7 @@ export function createScreen(club, act) {
     gap() {
       if (!live.rival || live.rival.classList.contains('is-gone')) return;
       const d = live.mine - live.theirs;
-      live.lead.textContent = d === 0 ? 'level with you' : d > 0 ? `${fmt(d)} behind you` : `${fmt(-d)} ahead of you`;
+      live.lead.textContent = d === 0 ? 'same score as you' : d > 0 ? `${fmt(d)} behind you` : `${fmt(-d)} ahead of you`;
     },
     hit(g, off) {
       if (view !== 'play') return;

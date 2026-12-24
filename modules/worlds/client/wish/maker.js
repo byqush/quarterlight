@@ -187,7 +187,7 @@ export function createMaker(app, c) {
     let gone = false, stop = null;
     const start = () => {
       el.replaceChildren(h('p.screen.worlds-wish-wait', { role: 'status' }, 'LOOKING FOR LAND'));
-      c.ask('templates').then(({ templates, left }) => {
+      c.ask('templates').then(({ templates, left, wait }) => {
         if (gone) return;
         if (!templates.length) throw new Error('There is no land to build on right now.');
         lands = templates;
@@ -196,7 +196,7 @@ export function createMaker(app, c) {
         if (Number.isInteger(wanted?.seed)) draft.seeds[draft.land] = { list: [wanted.seed >>> 0], at: 0 };
         if (typeof wanted?.name === 'string' && wanted.name) { draft.name = wanted.name.slice(0, LIMITS.worldName); draft.named = true; }
         el.replaceChildren();
-        stop = fill(el, left);
+        stop = fill(el, left, wait);
       }).catch(err => {
         if (gone) return;
         el.replaceChildren(h('div.empty', null, icon('circle-alert'), h('p', null, err.message), h('button', { onclick: start }, 'Try again')));
@@ -206,7 +206,7 @@ export function createMaker(app, c) {
     return () => { gone = true; stop?.(); };
   }
 
-  function fill(el, left) {
+  function fill(el, left, wait) {
     const sky = [OWN, ...c.skies()];
     if (!sky.some(m => m.id === draft.mood)) draft.mood = OWN.id;
     const moodOf = () => sky.find(m => m.id === draft.mood), envOf = () => moodOf().env ?? landOf(draft.land).env, sourceOf = () => ({ template: draft.land, seed: seedOf(draft.land) });
@@ -350,7 +350,7 @@ export function createMaker(app, c) {
     // ── the button ────────────────────────────────────────────────────────
     const limit = app.store.get('me')?.role === 'guest' ? MOST.guestWorlds : MOST.worlds;
     const go = h('button.primary.worlds-wish-go', { onclick: () => make(), 'data-autofocus': true, disabled: left < 1 }, 'MAKE IT');
-    const small = h('p.worlds-wish-left', { class: left < 1 ? 'is-full' : '' }, left < 1
+    const small = h('p.worlds-wish-left', { class: left < 1 || wait ? 'is-full' : '' }, wait && left > 0 ? wait : left < 1
       ? `You own ${limit} worlds, and that is the limit${limit === MOST.guestWorlds ? ' for a guest' : ''}. Take one down to make room.`
       : `Private until you open it. You can make ${left} ${left === 1 ? 'more, the last one' : 'more'}.`);
 

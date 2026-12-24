@@ -93,6 +93,11 @@ test('a wish is announced to everybody, can be taken back, and reaches the launc
   assert.equal(wish.open, true);
   assert.equal(takeWish(s.dataDir), null, 'it is taken only once');
   closing.stay();
+
+  const shut = bob.next(MSG.closing, d => d.why === 'Doors close.');
+  closing.ask({ do: 'network', open: false }, { by, why: 'Doors close.', seconds: 60 });
+  assert.equal((await shut).shut, true, 'whoever plays from another device hears that the doors close');
+  closing.stay();
 });
 
 test('a wish that makes no sense is dropped', () => {

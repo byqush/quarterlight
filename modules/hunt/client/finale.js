@@ -21,7 +21,7 @@ export function create(hunt) {
     try {
       const r = await app.props.use(prop.id);
       if (r.kind === 'cabinet') scene.start(prop, r);
-      else if (r.kind === 'wait') app.ui.toast(`${r.name} stands before the last cabinet and is thinking. You have got next.`, { ms: 6000 });
+      else if (r.kind === 'wait') app.ui.toast(`${r.name} stands before the last cabinet and is thinking. Stay in the city, and you will hear when it is free.`, { ms: 6000 });
       else panel.open(r);
     } finally { asking = false; }
   }
@@ -41,7 +41,7 @@ export function create(hunt) {
         const has = mine.find(x => x.id === q.id);
         return h('li', { class: has ? 'is-lit' : '' }, quarterDrawing(h, q.id, { size: 64, lit: !!has }), h('span', null, !has ? 'Empty' : q.id === 'fourth' && has.from?.name ? `From ${has.from.name}` : q.title));
       })),
-      h('p.hunt-finale-say', null, done ? (r.name ? `They are in. ${r.name} came out of it.` : 'They are in. You have answered her question.') : fits(got)),
+      h('p.hunt-finale-say', null, done ? (r.name ? `Your four quarters are in. ${r.name} came out of them.` : 'Your four quarters are in. You have answered her question.') : fits(got)),
       done ? h('p.hunt-finale-next', null, r.place === 1 ? 'You were the first.' : `You were the ${nth(r.place)}.`) : page?.next?.text ? h('p.hunt-finale-next', null, page.next.text) : null,
       holder?.id ? h('p.hunt-finale-holder', null, holder.id === me ? 'The coin belongs to you.' : `The coin belongs to ${holder.name}.`) : null,
       h('div.hunt-finale-row', null,
@@ -56,7 +56,7 @@ export function create(hunt) {
       return hunt.onPage(() => draw(el, r));
     },
   });
-  app.net.on(TRACE.turn, () => { app.ui.toast('The last cabinet is free. You have got next.', { ms: 7000 }); app.audio.play('ui:confirm'); });
+  app.net.on(TRACE.turn, () => { app.ui.toast('The last cabinet is free. Look at the four slots, and it comes up for you.', { ms: 7000 }); app.audio.play('ui:confirm'); });
 
   // ── the new world ───────────────────────────────────────────────────────
   let off = null, timer = 0, edits = null;

@@ -71,7 +71,7 @@ test('words keep their addressee, and nothing is said to be over, on or delivere
       await whisper(dan, 'only Dan may know');
       await dan.close();
       await enter(false);
-      await refused('Dan is not here right now');
+      await refused('Dan is not online right now');
       await enter(true);
       assert.deepEqual(await line(), ['whisper', 'To Dan', 'only Dan may know']);
       await key('Escape');

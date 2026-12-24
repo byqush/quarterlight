@@ -8,8 +8,8 @@ export function createPlate(app, core, tools) {
   const cap = (...keys) => h('span.build-co-keys', { 'aria-hidden': 'true' }, keys.map(k => h('kbd', null, k)));
   const button = (cls, label, run, ...inside) => h(`button.${cls}`, { type: 'button', title: label, 'aria-label': label, tabindex: '-1', onclick(e) { e.currentTarget.blur(); run(); } }, ...inside);
 
-  const title = h('b'), wide = h('span'), ways = h('div.build-co-ways', { role: 'group', 'aria-label': 'What it does' }), forms = h('div.build-co-forms', { role: 'group', 'aria-label': 'Form' }), note = h('p.build-co-note');
-  const wayKeys = h('div.build-co-head', null, 'What it does'), formKeys = h('div.build-co-head', null, 'Form'), sizeKeys = h('div.build-co-head', null, 'Size');
+  const title = h('b'), wide = h('span'), ways = h('div.build-co-ways', { role: 'group', 'aria-label': 'What it does' }), forms = h('div.build-co-forms', { role: 'group', 'aria-label': 'Shape' }), note = h('p.build-co-note');
+  const wayKeys = h('div.build-co-head', null, 'What it does'), formKeys = h('div.build-co-head', null, 'Shape'), sizeKeys = h('div.build-co-head', null, 'Size');
   const fill = h('i'), track = h('div.build-co-track', null, fill);
   const less = button('build-co-step', 'Smaller', () => tool?.resize(tool.now.size - 1), icon('minus')), more = button('build-co-step', 'Larger', () => tool?.resize(tool.now.size + 1), icon('plus'));
   const el = h('div.build-co', { hidden: true, role: 'group', 'aria-label': 'Options of the tool' }, h('header', null, title, wide), wayKeys, ways, note, formKeys, forms, sizeKeys, h('div.build-co-size', null, less, track, more));
@@ -24,7 +24,7 @@ export function createPlate(app, core, tools) {
     forms.replaceChildren(...shapes);
     forms.hidden = formKeys.hidden = !shapes.length;
     wayKeys.replaceChildren('What it does', cap(...signsOf(app, 'build.extra')));
-    formKeys.replaceChildren('Form', cap(...signsOf(app, 'build.shape')));
+    formKeys.replaceChildren('Shape', cap(...signsOf(app, 'build.shape')));
     sizeKeys.replaceChildren('Size', cap(...signsFor(app, ['Shift', 'Wheel'])));
   }
 

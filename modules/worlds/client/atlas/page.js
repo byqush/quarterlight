@@ -84,7 +84,7 @@ export function mountPage(app, c, el, ref, { find, at }) {
   function paintFacts() {
     const made = new Date(card.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), stat = (n, words) => h('div.stat', null, h('b', null, number(n)), h('span', null, words));
     facts.replaceChildren(...[
-      h('div.worlds-page-stats', null, stat(card.people, card.people === 1 ? 'person there now' : 'people there now'), stat(card.visits, card.visits === 1 ? 'visit' : 'visits'), stat(card.likes, card.likes === 1 ? 'like' : 'likes')),
+      h('div.worlds-page-stats', null, stat(card.people, card.people === 1 ? 'person there now' : 'people there now'), stat(card.visits, card.visits === 1 ? 'visit' : 'visits'), stat(card.likes, card.likes === 1 ? 'heart' : 'hearts')),
       card.friends.length ? h('p.worlds-page-friends', null, icon('users-round', 18), `${names(card.friends)} ${card.friends.length === 1 ? 'is' : 'are'} there right now.`) : null,
       card.tags.length ? h('div.row.wrap.gap-s', { role: 'group', 'aria-label': 'Words for this world' }, card.tags.map(t => h('button.chip', { data: { do: `tag-${t}` }, title: `More worlds with "${t}"`, onclick: () => find({ tag: t }) }, t))) : null,
       card.house ? null : h('p.dim', null, `Made on ${made}.`),

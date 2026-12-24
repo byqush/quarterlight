@@ -13,7 +13,7 @@
 //   page     nothing happened, but the page reads differently now
 import { MSG, QUARTERS, TRIALS, quarterOf } from '../shared/ids.js';
 
-const PAY = { clue: 10, first: 20, trial: 100, fourth: 100, given: 100, finale: 250 };
+const PAY = { clue: 10, first: 20, trial: 100, fourth: 20, given: 20, finale: 250 };      // the gift is worth the name on it: two new names could give each other theirs
 const DEBOUNCE_MS = 150;
 const UNHEARD = 'engine.unheard', NEWS_MS = 2500;      // note: quarters that came while nobody was there to hear of it; told after an arrival, first the place, then the news
 
@@ -145,7 +145,7 @@ export function createEngine(k) {
 
   /** null when from may give their quarter to to, otherwise the sentence why not. */
   function mayGive(from, to) {
-    if (from === to) return 'You cannot use your own. That is the only rule it has.';
+    if (from === to) return 'You cannot use your own. You can only give it to somebody else.';
     const g = db.get('SELECT to_name FROM hunt_given WHERE user_id = ?', from);
     if (g) return `You gave yours to ${g.to_name}. There was only one.`;
     if (!started(from)) return 'You do not know yet what you are holding. Find something of Ida\'s first.';

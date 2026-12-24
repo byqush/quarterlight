@@ -286,7 +286,7 @@ export function createVoice(c) {
     lamp.dataset.state = talking ? 'live' : can ? 'ready' : state === 'asking' ? 'asking' : 'deaf';
     sign.replaceChildren(icon(can || talking || state === 'asking' ? 'mic' : 'ear', 20));
     words.textContent = talking ? 'ON AIR' : state === 'asking' ? 'Allow the microphone' : can ? `Hold ${key} to ${kit.byTouch() ? 'speak' : 'talk'}` : 'Listening';
-    sub.textContent = n ? `${n} ${n === 1 ? 'person' : 'people'} in earshot` : 'nobody in earshot';
+    sub.textContent = n ? `${n} ${n === 1 ? 'person' : 'people'} in voice range` : 'nobody in voice range';
   }
   app.settings.on('input.bindings', draw);
   app.store.on('mode', draw);

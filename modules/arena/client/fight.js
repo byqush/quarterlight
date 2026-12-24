@@ -23,11 +23,11 @@ export function create(arena) {
     const me = arena.me();
     if (me.state !== 'down') return;
     const now = performance.now(), friend = app.players.all().some(p => !p.me && p.extra?.[EXTRA.bout] === me.bout && p.extra[EXTRA.side] === me.side && p.extra[EXTRA.state] === 'up');
-    if (friend && now - sure > SURE_MS) { sure = now; app.ui.toast('Your friends could still lift you. Once more, and your light goes out.', { kind: 'warn', ms: SURE_MS }); return; }
+    if (friend && now - sure > SURE_MS) { sure = now; app.ui.toast(`A friend could still lift you. Press ${app.input.device === 'touch' ? 'the button' : app.input.glyph('arena.drop')} once more to give up.`, { kind: 'warn', ms: SURE_MS }); return; }
     sure = 0;
     app.net.request(MSG.drop, {}).catch(err => app.ui.toast(err.message, { kind: 'warn' }));
   }
-  app.input.action('arena.drop', { label: 'Lying down: do not wait', group: 'Fighting', keys: ['KeyR'], pad: 'Y', priority: 20, when: () => arena.me().state === 'down' }, { down: drop });
+  app.input.action('arena.drop', { label: 'Lying down: give up', group: 'Fighting', keys: ['KeyR'], pad: 'Y', priority: 20, when: () => arena.me().state === 'down' }, { down: drop });
 
   const hud = createHud(arena, { drop }), feel = createFeel(arena, hud), out = createOut(arena);
 
@@ -137,7 +137,7 @@ export function create(arena) {
   app.interact.add({
     id: 'arena.cheer', priority: -1,
     at: () => { if (!watched()) return null; const e = app.player.eye(), l = app.player.look(); return [e[0] + l[0] * 0.9, e[1] + l[1] * 0.9, e[2] + l[2] * 0.9]; },      // right before the eye: open() has looked already
-    label: () => `Coin for the shield of ${watched()?.name ?? 'the fighter'}, ${CHEER.price}`, enabled: () => !!watched(), run: cheer,
+    label: () => `Shield for ${watched()?.name ?? 'the fighter'}, ${CHEER.price} coins`, enabled: () => !!watched(), run: cheer,
   });
 
   // ── the picture belongs to the fight ────────────────────────────────────

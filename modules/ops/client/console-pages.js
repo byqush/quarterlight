@@ -16,7 +16,7 @@ const LOG = '/api/ops/log';
 const MAX_SAY = Number(/\.\.(\d+)$/.exec(SCHEMA.say.text)[1]);
 const STEP_KEYS = { ArrowRight: 1, ArrowLeft: -1 };
 const DASH = '–';
-const UNSAVED = { full: 'The disk is full: make room on it.', locked: 'Another program holds their file: close it, a backup perhaps.', other: 'The end of the log says why.' };
+const UNSAVED = { full: 'The disk is full: make room on it.', locked: 'Another program holds the file with the worlds, perhaps a backup: close that program.', other: 'The end of the log says why.' };
 const TONES = { good: 'circle-check', warn: 'triangle-alert', bad: 'octagon-alert', wait: 'hourglass' };
 
 // ── arithmetic ────────────────────────────────────────────────────────────
@@ -60,15 +60,15 @@ export function grown(trace, key) {
 export function judge({ now, metrics, trace, clock }) {
   const s = trace.at(-1), off = (metrics?.modules ?? []).filter(m => !m.on), falls = (now?.crashes ?? []).filter(c => clock - c.at < JUST_NOW);
   const say = (tone, text, trouble = false) => ({ tone, text, trouble });
-  if (!s) return say('wait', 'Taking the pulse.');
-  if (now?.saving) return say('bad', `${now.saving.worlds === 1 ? 'One world' : `${now.saving.worlds} worlds`} cannot be saved. ${UNSAVED[now.saving.why] ?? UNSAVED.other} Leave the server running until then.`, now.saving.why === 'other');
+  if (!s) return say('wait', 'Asking the server how it is.');
+  if (now?.saving) return say('bad', `${now.saving.worlds === 1 ? 'One world' : `${now.saving.worlds} worlds`} cannot be saved. ${UNSAVED[now.saving.why] ?? UNSAVED.other} Leave the server running until it saves again.`, now.saving.why === 'other');
   if (off.length) return say('bad', off.length === 1 ? `${off[0].title} is switched off. Everything else runs.` : `${off.length} parts are switched off: ${off.map(m => m.title).join(', ')}.`, true);
-  if (s.step > STEP_BAD) return say('bad', `The server is far too slow: a step takes ${digits(s.step)} ms, and people feel it.`);
-  if (now?.closing) return say('warn', 'The lights go off in a moment, and everybody has been told.');
-  if (falls.length) return say('warn', `The server fell over ${falls.length === 1 ? 'once' : `${falls.length} times`} in the last ten minutes and got up again.`, true);
+  if (s.step > STEP_BAD) return say('bad', `The server is far too slow: a step takes ${digits(s.step)} ms, and people feel it. Close other programs on its computer.`);
+  if (now?.closing) return say('warn', 'The server stops in a moment, and everybody has been warned.');
+  if (falls.length) return say('warn', `The server crashed ${falls.length === 1 ? 'once' : `${falls.length} times`} in the last ten minutes. It runs again.`, true);
   if (s.step > STEP_BUDGET) return say('warn', `The server is working hard: a step takes ${digits(s.step)} ms, and ${STEP_BUDGET} would be comfortable.`);
   const late = grown(trace, 'late'), errors = grown(trace, 'errors');
-  if (late) return say('warn', `The server stood still for a moment, ${late === 1 ? 'once' : `${late} times`} in the last minute. Something else keeps this computer busy.`);
+  if (late) return say('warn', `The server stood still for a moment, ${late === 1 ? 'once' : `${late} times`} in the last minute. Perhaps another program keeps its computer busy.`);
   if (errors) return say('warn', `${many(errors, 'error')} in the last minute. Everything still runs.`, true);
   if (s.traffic > TRAFFIC_BUDGET) return say('warn', `Each person receives ${bytes(s.traffic)} per second. On a slow connection that will stutter.`);
   if (!metrics || !now) return say('warn', 'It runs, but some of the numbers did not arrive.');
@@ -177,7 +177,7 @@ export function nowPage({ ops, go }, el) {
   const sayIt = h('button', { type: 'submit', disabled: true }, icon('megaphone', 18), 'Say it');
   const say = h('form.ops-console-act', { onsubmit: e => { e.preventDefault(); if (line.value.trim()) speak(); } }, h('label.field-label', { for: line.id }, 'Say to everybody'), h('div.row', null, h('div.grow', null, line), sayIt),
     h('p.field-help', null, 'It goes to everybody at once, in every world.'));
-  const again = h('button.danger', { onclick: restart, disabled: true, 'aria-describedby': 'ops-console-why' }, icon('rotate-ccw', 18), 'Restart'), stay = h('button.good', { onclick: keep, hidden: true }, icon('lamp', 18), 'Keep the lights on');
+  const again = h('button.danger', { onclick: restart, disabled: true, 'aria-describedby': 'ops-console-why' }, icon('rotate-ccw', 18), 'Restart'), stay = h('button.good', { onclick: keep, hidden: true }, icon('undo-2', 18), 'Take it back');
   const why = h('p.field-help', { id: 'ops-console-why' }, 'Asking whether START.bat is there.');
   const power = h('div.ops-console-act', { role: 'group', 'aria-label': 'Restart' }, h('span.field-label', null, 'The whole server'), h('div.row', null, again, stay), why);
 
@@ -222,9 +222,9 @@ export function nowPage({ ops, go }, el) {
     again.disabled = !launcher;
     if (at !== null) {
       const left = Math.max(0, Math.ceil((at - app.net.now()) / 1000));
-      put(why, left ? `The lights go off in ${left < 120 ? `${left} s` : span(left)}. Until then you can take it back.` : 'The lights are going off now.');
+      put(why, left ? `The server stops in ${left < 120 ? `${left} s` : span(left)}. Until then you can take it back.` : 'The server is stopping now.');
       stay.disabled = left === 0;
-    } else put(why, seen.now === null ? 'Asking whether START.bat is there.' : launcher ? 'Everybody is warned first, and comes back by themselves.' : 'This button sleeps: only START.bat can start the server again, and it was started without it.');
+    } else put(why, seen.now === null ? 'Asking whether START.bat is there.' : launcher ? 'Everybody is warned first, and comes back by themselves.' : 'Not possible right now: only START.bat can start the server again, and it was started without it.');
   }
   // After the announcement itself has been taken in by ../closing.js.
   const offClosing = app.net.on(MSG.closing, () => queueMicrotask(showPower)), clock = setInterval(() => { if (ops.closing.at !== null) showPower(); }, 250);
@@ -235,7 +235,7 @@ export function nowPage({ ops, go }, el) {
     tiles.step.set(s.step === null ? DASH : `${digits(s.step)} ms`, s.step === null ? null : s.step > STEP_BAD ? 'bad' : s.step > STEP_BUDGET ? 'warn' : 'good',
       s.step === null ? 'unknown' : s.step > STEP_BUDGET ? `over the ${STEP_BUDGET} ms it may take` : `of ${STEP_BUDGET} ms it may take`);
     tiles.traffic.set(s.traffic === null ? DASH : `${bytes(s.traffic)}/s`, s.traffic === null ? null : s.traffic > TRAFFIC_BUDGET ? 'warn' : 'good',
-      s.traffic === null ? 'measuring' : s.traffic > TRAFFIC_BUDGET ? 'a lot for a slow line' : 'easy for any line');
+      s.traffic === null ? 'measuring' : s.traffic > TRAFFIC_BUDGET ? 'a lot for a slow connection' : 'easy for any connection');
     const first = trace.find(x => x.memory !== null), minutes = first ? (s.t - first.t) / 60000 : 0, more = first && s.memory !== null ? s.memory - first.memory : 0, still = Math.abs(more) < 0.1 * (first?.memory ?? 0);
     tiles.memory.set(s.memory === null ? DASH : bytes(s.memory), minutes >= 1 && still ? 'good' : null,
       s.memory === null ? 'unknown' : minutes < 1 ? 'in use now' : still ? 'steady' : `${more > 0 ? 'up' : 'down'} ${bytes(Math.abs(more))} in ${Math.round(minutes)} min`);
@@ -246,7 +246,7 @@ export function nowPage({ ops, go }, el) {
     const list = seen.now?.rooms ?? null;
     put(roomCount, list?.length ? String(list.length) : '');
     swap(rooms, JSON.stringify(list), ...(!list ? [h('li.dim', null, 'Unknown: the server did not say.')] : !list.length ? [h('li.dim', null, 'No world is open.')] : list.map(r =>
-      h('li', { class: r.players ? '' : 'is-empty' }, icon('globe', 16), h('span.grow.truncate', { title: r.name }, r.name, r.instance === 'main' ? null : h('span.dim', null, ' own copy')), h('span.num', null, r.players ? many(r.players, 'person', 'people') : 'empty')))));
+      h('li', { class: r.players ? '' : 'is-empty' }, icon('globe', 16), h('span.grow.truncate', { title: r.name }, r.name, r.instance === 'main' ? null : h('span.dim', null, ' another copy')), h('span.num', null, r.players ? many(r.players, 'person', 'people') : 'empty')))));
   }
 
   function showNumbers() {
@@ -354,13 +354,13 @@ export function troublePage({ ops }, el) {
   function rows(d, launcher, written) {
     const see = written ? ' The lines below say what happened.' : '';
     return [
-      ...d.off.map(m => row('bad', 'power', `${m.title} is switched off`, `${sentence(m.reason ?? 'nobody noted why')} It comes back with the next restart, once the cause is gone.`)),
-      ...d.crashes.map(c => row('warn', 'rotate-ccw', `The server fell over ${when(c.at)}`, `It ended with ${c.code === null || c.code === undefined ? 'no code' : `code ${c.code}`}, and START.bat started it again.`,
-        tail(c.tail) ? h('details', null, h('summary', null, 'Its last words'), h('pre', { tabindex: '0' }, tail(c.tail))) : null)),
+      ...d.off.map(m => row('bad', 'power', `${m.title} is switched off`, `${sentence(m.reason ?? 'the reason was not written down')} It comes back with the next restart, once the cause is gone.`)),
+      ...d.crashes.map(c => row('warn', 'rotate-ccw', `The server crashed ${when(c.at)}`, `It ended with ${c.code === null || c.code === undefined ? 'no code' : `code ${c.code}`}, and START.bat started it again.`,
+        tail(c.tail) ? h('details', null, h('summary', null, 'The last lines before that'), h('pre', { tabindex: '0' }, tail(c.tail))) : null)),
       ...d.erring.map(m => row('warn', 'bug', `${m.title}: ${many(m.errors, 'error')} ${since}`, `It still runs.${see}`)),
-      d.kernel ? row('warn', 'bug', `The kernel: ${many(d.kernel, 'error')} ${since}`, `Everything still runs.${see}`) : null,
+      d.kernel ? row('warn', 'bug', `The core of the server: ${many(d.kernel, 'error')} ${since}`, `Everything still runs.${see}`) : null,
       d.browsers ? row('warn', 'bug', `Browsers of players: ${many(d.browsers, 'error')} ${since}`, `Something broke on the screen of a player.${see}`) : null,
-      launcher === false ? row('note', 'file-text', 'Nobody counts falls right now', 'Only START.bat notices when the server falls over, and starts it again.') : null,
+      launcher === false ? row('note', 'file-text', 'Nobody is looking after the server', 'Only START.bat starts the server again after a crash, and it was started without it.') : null,
     ].filter(Boolean);
   }
 

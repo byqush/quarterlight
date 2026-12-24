@@ -23,14 +23,14 @@ export const HELP = [
     id: 'folk:raid', title: 'Collectors', group: 'The city',
     body: `Amalgamated Amusements wants a meter on every door. Now and then its Collectors walk out of the office and hang one on a lit doorway, with a grey hood over the marquee. The doorway keeps working.
 
-If you do not want to wait, go to the office of Amalgamated and ring the bell on the counter. The compass leads you there. It needs a rest of ten minutes afterwards.
+If you do not want to wait, go to the Amalgam office and ring the bell on the counter. The compass leads you there. After a visit the office is closed for ten minutes.
 
 - The bag: every Collector carries one. Go up to him from behind and press [[interact.use]] to pull the cord. Without his bag he goes home.
 - His eyes: from the front he only stamps your card, and that takes two seconds. When he works on the meter he turns his back to the street.
 - With a friend: one stands before him and talks, the other pulls.
 - The meter: four bolts. Press [[interact.use]] while the needle is in the lit part of the dial, and one jumps out. A Collector who is left alone screws them back in.
 
-All hoods down and all bags empty: the doors burn again, and everybody who helped is paid. If time runs out, the hoods stay until somebody takes them off. You can do that whenever you like.
+All meters off and all bags empty: the doors burn again, and everybody who helped is paid. If time runs out, the meters stay on the doors. You can still take them off then. After twenty minutes Odile Wick does it.
 
 Keep the brass bolts. Wren Tully, the mechanic, likes them.`,
   },

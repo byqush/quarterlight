@@ -110,7 +110,7 @@ export function create(eco) {
         const t = toy(), back = t ? saved(t.item, amount) : [];
         story.replaceChildren(cards.about({ item: picked }), h('h4.label', null, 'You get back'),
           back.length ? h('ul.economy-bench-parts', null, back.map(p => h('li.is-enough', null, h('div.economy-bench-part', null, pictures.picture(p.item, 40), h('span.economy-bench-part-name', null, title(p.item)), h('span.num.economy-bench-count', null, `+${fmt(p.qty)}`)))))
-            : h('p.sub', null, `Nothing would be left of so few. It takes ${fewestToSave(picked)} of them.`), h('p.sub', null, 'About half of the parts survive. The rest was glue and good will.'));
+            : h('p.sub', null, `Nothing would be left of so few. It takes ${fewestToSave(picked)} of them.`), h('p.sub', null, 'You get back half of the parts at most. The rest was glue and good will.'));
         return;
       }
       const r = recipe(), editions = r.group === 'artifacts' ? leftOf(r) : null, of = defOf(picked).data?.edition;

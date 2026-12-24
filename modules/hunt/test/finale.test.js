@@ -50,7 +50,7 @@ test('four quarters, two clicks: one public world, one coin, and the second pers
     const wait = await bob.look();
     assert.deepEqual([wait.kind, wait.name], ['wait', 'Ann']);
     await assert.rejects(ann.answer('fucking lighthouse'), /name/);
-    await assert.rejects(ann.answer('   a  '), /2 characters|Two letters/);
+    await assert.rejects(ann.answer('   a  '), /2 characters|at least two letters/);
     assert.equal(answers(k, ann.id).length, 0);
 
     const [one, two] = await Promise.all([ann.answer(), ann.answer('Something else')]);
@@ -211,6 +211,6 @@ test('what is found and what is paid for it are saved together, or neither', asy
     k.wallet.grant = grant;
     assert.deepEqual([k.db.get('SELECT COUNT(*) AS n FROM hunt_traces').n, hunt.quarters(id), heard], [0, [], []]);
     assert.deepEqual([hunt.clue(id, 'first'), hunt.gift(id, baker)], [true, true], 'and it can be found again');
-    assert.equal(k.wallet.balance(id), before + 120);
+    assert.equal(k.wallet.balance(id), before + 40);
   } finally { await s.stop(); }
 });

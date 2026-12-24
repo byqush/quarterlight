@@ -127,7 +127,7 @@ export class Boss {
     this.t.safeUntil = Math.max(this.t.safeUntil, this.now + TURN);
     this.play('turn', TURN);
     this.ent.set({ phase });
-    this.blow({ shape: 'circle', r: this.def.r + 2.4, ms: 1000, amount: 10, push: 13, up: 4, word: 'When it changes its ways it throws everybody off. Step back for a moment.' });
+    this.blow({ shape: 'circle', r: this.def.r + 2.4, ms: 1000, amount: 10, push: 13, up: 4, word: 'When the horn sounds it throws everybody off. Step back for a moment.' });
     this.gifts();
   }
   /** Bulbs roll out of it when it changes: whoever stands in the teal light when it is full gets some health back. */
@@ -296,12 +296,12 @@ export function create(arena) {
   function ring(room, prop, player) {
     if (Math.hypot(player.x - prop.x, player.y - prop.y, player.z - prop.z) > 5) k.fail('Go closer to the bell.');
     if (room.data.arenaHall) return room.data.arenaHall.ring(player);
-    return arena.kit?.ring?.(room, prop, player) ?? k.fail('This bell has lost its tongue.');
+    return arena.kit?.ring?.(room, prop, player) ?? k.fail('This bell does not work right now. Try again in a moment.');
   }
   k.net.on(MSG.boss, { schema: SCHEMA.boss, rate: [4, 5], room: true }, ({ player, room }, { boss, prop: id }) => {
     const prop = room.props.get(id);
     if (prop?.type !== PROP.bell) k.fail('That bell is no longer there.');
-    if ((prop.data.boss ?? 'magnet') !== boss) k.fail('This bell calls somebody else.');
+    if ((prop.data.boss ?? 'magnet') !== boss) k.fail('This bell calls another machine now. Try again.');
     return ring(room, prop, player);
   });
   return { api: { spawn, ring, count: room => rooms.get(room)?.size ?? 0 } };

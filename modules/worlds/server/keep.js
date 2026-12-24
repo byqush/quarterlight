@@ -5,7 +5,7 @@
 // Who may do what: visitors and strangers nothing. Builders look at everything, save states and call people.
 // Moderators change what 'world.settings' changes. Everything else belongs to the owner (and to admins).
 import { FLAGS } from '../../../shared/constants.js';
-import { MOST, TELL } from '../shared/messages.js';
+import { HUB, MOST, TELL } from '../shared/messages.js';
 import { createAsks } from './asks.js';
 import { createInvites } from './invites.js';
 
@@ -45,19 +45,30 @@ export function createKeep(k, w) {
 
   // ── what the panel shows ────────────────────────────────────────────────
   const face = id => { const u = k.users.get(id); return u?.name ? { userId: id, name: u.name, color: u.color, initials: u.initials, online: k.users.isOnline(id) } : null; };
+  const nameOf = id => k.users.get(id)?.name || 'Somebody';
   const members = worldId => k.worlds.members(worldId).map(m => { const f = face(m.userId); return f && { ...f, role: m.role }; }).filter(Boolean);
 
+  const owed = new Map();                 // user id -> { world, by }: sent home while their line was broken, so they go when it is back
+  /** Is the door closed to this person? Whoever is inside then stays all the same, but could not come back by themselves. */
+  const shut = (world, userId) => !k.worlds.can(k.users.get(userId), world, 'visit');
+  const inside = worldId => new Set(k.rooms.byWorld(worldId).flatMap(room => [...room.players.keys()]));
+  /** Everybody who is in there without belonging to the world. shut: see above; code: they hold a code that lets them in again. Both only for the owner. */
+  function guests(world, user) {
+    const known = new Set(k.worlds.members(world.id).map(m => m.userId)), mine = k.worlds.can(user, world, 'manage');
+    return [...inside(world.id)].filter(u => u !== user.id && !known.has(u) && !owed.has(u)).map(u => { const f = face(u); return f && mine && shut(world, u) ? { ...f, shut: true, code: invites.holds(world.id, u) } : f; }).filter(Boolean);
+  }
+
   w.on('keep', { rate: [30, 10] }, (ctx, { world: ref }) => {
-    const world = builders(ref, ctx.user), { id } = world, me = ctx.user.id;
-    const here = new Set(k.rooms.byWorld(id).flatMap(room => [...room.players.keys()])), known = new Set(k.worlds.members(id).map(m => m.userId));
+    const world = builders(ref, ctx.user), { id } = world, me = ctx.user.id, here = inside(id);
     const may = { settings: settles(world, ctx.user), manage: k.worlds.can(ctx.user, world, 'manage') };
     return {
       card: w.card(world, ctx.user), world: { id, slug: world.slug, system: world.system }, may,
       env: world.env, rules: world.rules, spawn: world.spawn, members: members(id),
-      here: [...here].filter(u => u !== me && !known.has(u)).map(face).filter(Boolean),
+      here: guests(world, ctx.user),
       friends: w.cards.friendsOf(me).filter(u => !here.has(u) && k.users.isOnline(u) && invites.reachable(u, me)).map(face).filter(Boolean),
       invites: may.manage ? invites.list(id) : [],
       states: k.worlds.snapshots(id), most: { states: STATES, invites: MOST.invites }, days: w.life.days(id), stays: w.life.stays(id),
+      wait: w.wait(ctx.user, 'The name and the words of your world have to stay as they are until then.'),
     };
   });
 
@@ -111,6 +122,31 @@ export function createKeep(k, w) {
       if (was === 'editor' && role === 'visitor') k.net.toUser(id, 'notice', { text: `You are no longer a builder of ${world.name}.`, kind: 'info' });
     }
     return { members: members(world.id) };
+  });
+
+  // ── sending home ────────────────────────────────────────────────────────
+  // A door that is closed keeps people out and puts nobody out: whoever was called or came with a code may not "visit" either, and is welcome.
+  // Which of them is, only the owner knows. So the browser asks, with names, and this sends the ones who shall go.
+  async function sendHome(world, userId, by) {
+    owed.delete(userId);
+    if (k.rooms.ofUser(userId)?.world.id !== world.id || !shut(world, userId)) return;
+    if (!k.users.isOnline(userId)) { owed.set(userId, { world, by }); return; }
+    await k.rooms.send(userId, k.worlds.bySlug(HUB).id);
+    k.net.toUser(userId, 'notice', { text: `${by} has closed ${world.name} to visitors, so you are back in the city. An invitation lets you in again.`, kind: 'info' });
+  }
+  const later = (...of) => { sendHome(...of).catch(err => k.log.warn('Somebody could not be sent home:', err.message)); };
+  k.bus.on('room:back', ({ player }) => { const o = owed.get(player.id); if (o) later(o.world, player.id, o.by); });
+  k.bus.on('room:leave', ({ player }) => owed.delete(player.id));
+
+  w.on('home', { rate: [20, 10] }, async (ctx, { world: ref, who }) => {
+    const world = w.own(ref, ctx.user), there = inside(world.id), named = [...new Set(who)].filter(id => id !== ctx.user.id && there.has(id));
+    const free = named.find(id => !shut(world, id));
+    if (free && named.length === 1) fail(`${nameOf(free)} may come in here at any time. Make the world private first, or ban them.`);
+    // The kernel's words for a journey that fails are meant for the one who travels, so they stay here.
+    await Promise.all(named.map(id => sendHome(world, id, ctx.user.name).catch(err => { if (!err.expose) k.log.error('on the way home:', err); })));
+    const here = guests(world, ctx.user), left = here.filter(p => p.shut && named.includes(p.userId)).map(p => p.name);
+    if (left.length) fail(`Still in ${world.name}: ${left.join(', ')}. Try again in a moment.`);
+    return { here };
   });
 
   // ── the arrival point ───────────────────────────────────────────────────

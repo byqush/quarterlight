@@ -203,7 +203,7 @@ export class Match {
     const { name, side } = f;
     f.player.send('notice', { text: `You are out of the match.${this.stake ? ` Your ${this.stake} coins stay in it.` : ''}`, kind: 'warn' });
     if (this.machine) { this.finish(null, 'left'); return; }
-    if (this.on(side).length) { this.tell(why === 'line' ? `The line of ${name} did not come back. The match goes on.` : `${name} has left. The match goes on.`); this.level(); return; }
+    if (this.on(side).length) { this.tell(why === 'line' ? `${name} did not come back online. The match goes on.` : `${name} has left. The match goes on.`); this.level(); return; }
     this.gone = name;
     this.finish(this.on(other(side)).length ? other(side) : null, why === 'line' ? 'line' : 'left');
   }
@@ -239,7 +239,7 @@ export class Match {
       const won = side ? f.side === side : null, mine = SIDES.indexOf(f.side);
       if (f.state !== 'up') fight.up(f, FULL);
       this.guard(f, this.leaveAt + TIME.safe);
-      const pay = counted ? this.k.tryUse('economy')?.reward?.(f.id, { coins: won ? RULES.coins.win : RULES.coins.other }, won ? 'A win in the Breakers' : 'A good fight in the Breakers', `arena:${this.id}:${f.id}`) : null;
+      const pay = counted ? this.k.tryUse('economy')?.reward?.(f.id, { coins: won ? RULES.coins.win : RULES.coins.other }, won ? 'A win in The Breakers' : 'A good fight in The Breakers', `arena:${this.id}:${f.id}`) : null;
       const total = this.duel && won && counted ? this.win(f.id) : null;
       f.player.send(TELL.ring, {
         do: 'result', place: this.place, kind: this.kind, won, why, gone: this.gone ?? null, score: [this.score[mine], this.score[1 - mine]], stake: this.stake, each: won ? each : 0,

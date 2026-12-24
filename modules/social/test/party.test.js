@@ -205,7 +205,7 @@ test('a full world keeps the others where they are and says why', async () => {
   await ann.enter(booth.id);
   await until(() => [bob, cat].filter(c => roomOf(c) === roomOf(ann)).length === 1, 'one of them fits');
   const left = roomOf(bob) === roomOf(ann) ? cat : bob;
-  await left.next('notice', d => /no space left beside Ann in Booth/.test(d.text));
+  await left.next('notice', d => /Ann went to Booth, which is full/.test(d.text));
   assert.equal((await ann.next('social.party.behind')).text, 'Booth is full.');
   assert.equal(roomOf(left).world.id, square.id);
 });
@@ -365,7 +365,7 @@ test('eight is the most', async () => {
   await more[0].request('social.party.leave');
   await ann.request('social.party.invite', { to: idOf(more[4]) });
   const { party } = await more[4].next('social.party.invited');
-  await assert.rejects(bob.request('social.party.invite', { to: idOf(more[0]) }), /would not fit/);
+  await assert.rejects(bob.request('social.party.invite', { to: idOf(more[0]) }), /says yes, your party is full/);
   await more[4].request('social.party.answer', { party, yes: true });
   assert.equal(partyOf(ann).members.length, 8);
   await Promise.all(more.map(c => c.close()));
@@ -385,7 +385,7 @@ test('a Rally reaches three worlds, one press brings people to the light, and th
 
   await bob.enter(garden.id);
   await cat.enter('overglass');
-  await assert.rejects(ask(dan, 'social.rally'), /do not stand in a Row/);
+  await assert.rejects(ask(dan, 'social.rally'), /not in a Row/);
   const { told, until: end } = await ask(ann, 'social.rally');
   assert.equal(told, 2);
   assert.deepEqual(heard, [{ rowId: 'row1', userId: idOf(ann), worldId: square.id }]);

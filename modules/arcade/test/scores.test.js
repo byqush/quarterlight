@@ -220,5 +220,5 @@ test('without the economy tickets are still paid, and the counter says that it i
   assert.ok(got.tickets > 0);
   assert.equal(tickets(ann), got.tickets);
   const counter = room.props.add({ type: PROP.counter, x: me.x, y: me.y, z: me.z, yaw: 0 }, { save: false });
-  await assert.rejects(ann.request('prop.use', { id: counter.id }), /closed tonight/);
+  await assert.rejects(ann.request('prop.use', { id: counter.id }), /closed right now/);
 });

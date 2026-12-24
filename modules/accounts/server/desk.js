@@ -119,7 +119,7 @@ export function createDesk(a, safety) {
   });
 
   // ── worlds off the map ──────────────────────────────────────────────────
-  const refusal = mark => `A moderator took this world off the map. The reason: ${mark.reason} Talk to whoever looks after this place.`;
+  const refusal = mark => `A moderator took this world out of the atlas. The reason: ${mark.reason} Talk to whoever looks after this place.`;
   let asking = null;                      // whoever is changing a world by hand right now: { user, id }
 
   a.ask('accounts.hide', (ctx, { world: id, reason, report }) => {
@@ -127,17 +127,17 @@ export function createDesk(a, safety) {
     if (world.system) k.fail('This world belongs to the house and stays where it is.');
     if (owner?.id === ctx.user.id) k.fail('That is your own world. Change it in its settings.');
     if (owner) safety.may(ctx.user, owner);
-    if (hiddenMark(id)) k.fail('This world is off the map already.');
+    if (hiddenMark(id)) k.fail('This world is out of the atlas already.');
     const said = safety.reasonOf(reason), why = /[.!?…]$/.test(said) ? said : `${said}.`, about = report === undefined ? null : safety.openReport(ctx.user, report);
     if (about && about.targetId !== id) k.fail('That report is about something else.');
     k.db.tx(() => {
       k.store.set(`world:${id}`, 'hidden', { by: ctx.user.name, reason: why, at: k.now() });
       data.log.note(ctx.user, 'hide', { id, name: world.name }, `${why}${owner ? ` World of ${owner.name}` : ''}${about ? ` (report ${about.id})` : ''}`);
-      if (about) safety.settle(ctx.user, about, 'acted', `Off the map: ${why}`.slice(0, 200));
+      if (about) safety.settle(ctx.user, about, 'acted', `Out of the atlas: ${why}`.slice(0, 200));
     });
     if (world.visibility === 'public') k.worlds.update(id, { visibility: 'unlisted' });
     if (about) safety.thank(ctx.user, about);
-    if (owner) safety.later(owner.id, `Your world ${world.name} was taken off the map by a moderator. The reason: ${why}`, 'warn');
+    if (owner) safety.later(owner.id, `Your world ${world.name} was taken out of the atlas by a moderator. The reason: ${why}`, 'warn');
     safety.tellStaff();
     return { world: worldOf(id) };
   });
@@ -160,8 +160,8 @@ export function createDesk(a, safety) {
     if (patch.visibility !== 'public' || !hiddenMark(world.id)) return;
     if (!isStaff(by) || by.id === world.ownerId && by.role !== 'admin') { k.after(0, () => { if (hiddenMark(world.id)) k.worlds.update(world.id, { visibility: 'unlisted' }); }); return; }
     k.store.del(`world:${world.id}`, 'hidden');
-    data.log.note(by, 'show', { id: world.id, name: world.name }, 'may be on the map again');
-    if (world.ownerId && world.ownerId !== by.id) safety.later(world.ownerId, `Your world ${world.name} is on the map again.`, 'good');
+    data.log.note(by, 'show', { id: world.id, name: world.name }, 'may be in the atlas again');
+    if (world.ownerId && world.ownerId !== by.id) safety.later(world.ownerId, `Your world ${world.name} is in the atlas again.`, 'good');
     safety.tellStaff();
   });
 

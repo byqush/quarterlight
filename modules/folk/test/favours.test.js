@@ -41,7 +41,7 @@ before(async () => {
   await begin();
   await somebody('Ann');
 });
-/** The economy pays 300 coins a day for one kind of thing: enough for six favours, too little for all of them. So two players share this work. */
+/** The economy pays 240 coins a day from the townsfolk: enough for six favours, too little for all of them. So two players share this work. */
 async function somebody(name) {
   ann = await s.client({ name, password: 'lanterns at noon' });
   me = ann.me.id;

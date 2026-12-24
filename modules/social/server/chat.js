@@ -13,7 +13,7 @@ const LOOKS_AFTER = new Set(['mod', 'admin']);       // roles that others see be
 const LONGEST_SYSTEM = 600;
 
 const HELP = [
-  'The word before the line says who hears you: this world, your party, your Row, or a whisper. Choose it there.',
+  'The sign in front of the line says who hears you: this world, your party, your Row, or a whisper. Choose it there.',
   '/p text: to your party',
   '/r text: to your Row',
   '/w name text: only to that person',
@@ -54,7 +54,7 @@ export function createChat(s) {
       return { place: `party:${party.id}`, ears: party.members };
     }
     if (channel === 'row') {
-      const row = s.rows.of(me) ?? k.fail('You do not stand in a Row yet. The People panel shows how to found one.');
+      const row = s.rows.of(me) ?? k.fail('You are not in a Row yet. You can start one in the People panel, on the page Row.');
       if (group && group !== row.id) k.fail('You wrote that for another Row. Choose again who hears it.');
       return { place: `row:${row.id}`, ears: s.rows.members(row.id).map(m => m.id) };
     }
@@ -74,7 +74,7 @@ export function createChat(s) {
     s.mayReach(me, to);
     // Somebody who takes no whispers looks exactly like somebody who blocked you: nobody is told which of the two it is.
     if (k.tryUse('accounts')?.allows?.(to, 'whisper', me) === false) k.fail(`${name} cannot be reached.`);
-    if (!k.users.isOnline(to)) k.fail(`${name} is not here right now. A letter would wait for them.`);
+    if (!k.users.isOnline(to)) k.fail(`${name} is not online right now. A letter would wait for them.`);
     const line = { ...lineOf('whisper', kind, speaker(ctx.user), text), to: { id: to, name } };
     s.tellMany([me, to], 'social.line', line);
   }

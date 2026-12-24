@@ -40,7 +40,7 @@ export function create(arcade) {
   /** Where one stands after leaving: on the pavement, the hall behind and the city ahead. Without these marks at the place where everybody arrives. */
   function outside() {
     const city = k.worlds.bySlug(CITY), door = city?.marks['arcade-door']?.[0], front = city?.marks['arcade-front']?.[0];
-    if (!city) k.fail('The city is dark at the moment. Try again in a little while.');
+    if (!city) k.fail('The way to the city is closed right now. Try again in a moment.');
     if (!door || !front) return { world: city.id };
     const yaw = door.data?.yaw ?? 0, sin = Math.sin(yaw), cos = Math.cos(yaw), far = (front.x - door.x) * sin + (front.z - door.z) * cos + STEP;
     return { world: city.id, at: [door.x + sin * far, front.y, door.z + cos * far], yaw: yaw + Math.PI };

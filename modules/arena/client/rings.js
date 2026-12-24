@@ -12,7 +12,7 @@ const AGAIN = 25000;                       // ms after the end in which the key 
 const SURE = 4000;                         // ms in which a second press gives the match up
 const CARD = 8000;                         // ms the result stays
 const NAME = { ring: 'the Ring', lot: 'the Lot' }, PLACES = ['ring', 'lot'];
-const coins = n => (n ? `${n} coins` : 'nothing'), forStake = n => (n ? `for ${n} coins` : 'for nothing');
+const coins = n => `${n} coins`, forStake = n => (n ? `for ${n} coins` : 'without coins');
 
 export function create(arena) {
   const { app } = arena, { ui, input, net } = app, { h } = ui;
@@ -63,14 +63,14 @@ export function create(arena) {
         body.replaceChildren(...[
           h('p.arena-ring-rule', null, lot ? 'Two sides, two to eight people. With an odd number the smaller side gets shields.' : 'One against one. Whoever wins two rounds first has won. A round lasts a minute at most.'),
           h('section', null, h('h3', null, running ? 'After the match that is on' : 'On the list'),
-            list.length ? h('ul.arena-ring-list', null, list.map(e => h('li', { class: e === me ? 'is-me' : '' }, h('i', { 'aria-hidden': 'true' }), h('b', null, e === me ? 'You' : e.name), h('span', null, e.stake ? `${e.stake} coins` : 'for nothing'), e.away ? h('em', null, 'line broken') : lot && e.ready ? h('em', null, 'ready') : null)))
+            list.length ? h('ul.arena-ring-list', null, list.map(e => h('li', { class: e === me ? 'is-me' : '' }, h('i', { 'aria-hidden': 'true' }), h('b', null, e === me ? 'You' : e.name), h('span', null, e.stake ? `${e.stake} coins` : 'without coins'), e.away ? h('em', null, 'offline') : lot && e.ready ? h('em', null, 'ready') : null)))
               : h('p.arena-ring-nobody', null, "YOU'VE GOT NEXT")),
           lot ? h('section', null, h('h3', null, 'What wins'), h('div.arena-ring-modes', { role: 'group', 'aria-label': 'What wins' },
             [['teams', 'Lights out', `The first side that puts out ${RULES.to.teams} lights.`], ['lamp', 'Three lamps', `Stand by a lamp to turn it. Each one you hold gives a point a second. ${RULES.to.lamp} win.`]].map(([id, title, text]) =>
               h('button.card', { type: 'button', disabled: bound, 'aria-pressed': String(mode === id), data: { key: id }, onclick: () => { mode = id; touched = true; draw(); } }, h('span.card-title', null, title), h('span.card-meta', null, text))))) : null,
           h('section', null, h('h3', null, 'At stake, each'), h('div.arena-ring-stakes', { role: 'group', 'aria-label': 'Stake of each person' },
             STAKES.map(v => h('button', { type: 'button', disabled: bound || v > has || (!!v && !!barred), 'aria-pressed': String(stake === v), data: { key: `s${v}` }, onclick: () => { stake = v; touched = true; draw(); } }, v ? h('span.coins', null, String(v)) : 'Nothing'))),
-            h('p.arena-ring-note', { class: short ? 'is-short' : '' }, barred ? `${barred} ${bound && stake ? 'Wait for the next match: fighting for nothing is open to everybody.' : 'Fighting for nothing is open to everybody, and a win is a win.'}` : short ? `You have ${has} coins. Wait for the next match, or start one for less.`
+            h('p.arena-ring-note', { class: short ? 'is-short' : '' }, barred ? `${barred} ${bound && stake ? 'Wait for the next match: everybody may fight without coins.' : 'Everybody may fight without coins, and a win is a win.'}` : short ? `You have ${has} coins. Wait for the next match, or start one for less.`
               : !stake ? (has < STAKES[1] ? `You have ${has} coins, so this one is for the fun of it.` : 'For the fun of it. It still counts as a win.')
               : bound ? `${host.name} has set this. ${lot ? 'The winners share' : 'The winner takes'} ${pot} coins. A draw gives everything back.` : `${lot ? 'The winners share' : 'The winner takes'} ${pot} coins. It counts only when everybody has chosen ${stake}. A draw gives it back.`)),
           h('p.arena-ring-error', { role: 'alert', hidden: !error }, error),
@@ -104,10 +104,10 @@ export function create(arena) {
       }
       if (others.length && running) return { key: `${place}:next`, title, text: `You and ${others.length === 1 ? others[0].name : `${others.length} others`} are next.`, sub: `Playing ${forStake(e.stake)}`, no: off };
       const gone = others.find(x => x.away);
-      if (gone) return { key: `${place}:gone:${e.ready}`, title, text: `The line of ${gone.name} is broken.`, sub: s.go ? 'The place is kept for' : '', until: s.go, yes: e.ready ? null : ['Ready', () => ask('ready', place)], no: off };
+      if (gone) return { key: `${place}:gone:${e.ready}`, title, text: `${gone.name} is offline.`, sub: s.go ? 'The place is kept for' : '', until: s.go, yes: e.ready ? null : ['Ready', () => ask('ready', place)], no: off };
       if (others.length) return { key: `${place}:ready:${e.ready}`, title, text: e.ready ? 'Waiting for the others.' : `${others.length === 1 ? `${others[0].name} is` : `${others.length} others are`} there. Ready?`, sub: `${e.stake ? `${e.stake} coins each. ` : ''}${s.go ? 'Starts by itself in' : ''}`, until: s.go, yes: e.ready ? null : ['Ready', () => ask('ready', place)], no: off };
-      if (s.offer && no !== `${place}:machine`) return { key: `${place}:machine`, title, text: 'Nobody yet. Will a machine do?', sub: 'Without a stake, and it does not count as a win.', yes: ['Spar with a machine', () => ask('machine', place)], no: ['Keep waiting', () => { no = `${place}:machine`; }] };
-      return { key: `${place}:wait`, title, text: 'Your name is on the list. Waiting for somebody.', sub: e.stake ? `${e.stake} coins at stake` : 'For nothing', no: off };
+      if (s.offer && no !== `${place}:machine`) return { key: `${place}:machine`, title, text: 'Nobody yet. Will a machine do?', sub: 'Without a stake, and it does not count as a win.', yes: ['Fight a machine', () => ask('machine', place)], no: ['Keep waiting', () => { no = `${place}:machine`; }] };
+      return { key: `${place}:wait`, title, text: 'Your name is on the list. Waiting for somebody.', sub: e.stake ? `${e.stake} coins at stake` : 'Without coins', no: off };
     }
     for (const place of PLACES) {
       const s = stateOf(place), [a] = s?.list ?? [], m = app.store.get('world')?.marks?.[MARK[`${place}Corner`]]?.[0];
@@ -116,9 +116,9 @@ export function create(arena) {
       if (no === key) continue;
       const what = place === 'ring' ? '' : a.mode === 'lamp' ? ', three lamps' : ', lights out';
       return {
-        key, title: place === 'ring' ? 'THE RING' : 'THE LOT', text: `${a.name} waits${s.list.length > 1 ? ` with ${s.list.length - 1} more` : ''}. ${a.stake ? `${a.stake} coins each` : 'For nothing'}${what}.`,
+        key, title: place === 'ring' ? 'THE RING' : 'THE LOT', text: `${a.name} waits${s.list.length > 1 ? ` with ${s.list.length - 1} more` : ''}. ${a.stake ? `${a.stake} coins each` : 'Without coins'}${what}.`,
         sub: poor ? `${poor}${place !== 'ring' ? ' Wait for the next one.' : free ? '' : ' Offer less at the post.'}` : '',
-        yes: poor ? (free ? ['Offer to fight for nothing', () => ask('sign', place, { stake: 0 })] : place === 'ring' ? ['Offer less', () => open(place)] : null) : [place === 'ring' ? `Fight ${forStake(a.stake)}` : `Join ${forStake(a.stake)}`, () => ask('sign', place, { stake: a.stake, ...(place === 'lot' ? { mode: a.mode } : {}) })],
+        yes: poor ? (free ? ['Fight without coins', () => ask('sign', place, { stake: 0 })] : place === 'ring' ? ['Offer less', () => open(place)] : null) : [place === 'ring' ? `Fight ${forStake(a.stake)}` : `Join ${forStake(a.stake)}`, () => ask('sign', place, { stake: a.stake, ...(place === 'lot' ? { mode: a.mode } : {}) })],
         no: ['Not now', () => { no = key; }],
       };
     }
@@ -154,7 +154,7 @@ export function create(arena) {
     const [place, m] = fights();
     if (performance.now() < sureUntil) { sureUntil = 0; ask('leave', place); return; }
     sureUntil = performance.now() + SURE;
-    ui.toast(m.machine ? `${input.glyph('arena.ring.leave')} once more, and you are out.` : `Leaving gives the match away${m.stake ? `, and your ${m.stake} coins` : ''}. ${input.glyph('arena.ring.leave')} once more if you mean it.`, { kind: 'warn', ms: SURE });
+    ui.toast(m.machine ? `Press ${input.glyph('arena.ring.leave')} once more to leave.` : `If you leave, you lose the match${m.stake ? ` and your ${m.stake} coins` : ''}. Press ${input.glyph('arena.ring.leave')} once more to leave.`, { kind: 'warn', ms: SURE });
   } });
 
   // ── what one sees and hears of a match ──────────────────────────────────
@@ -191,11 +191,11 @@ export function create(arena) {
     if (m.phase === 'round' && old.phase !== 'round') {
       const { side, why } = m.last ?? {}, s = side === 'teal' ? 1 : 0;
       play('bell', { ...spot, rate: 0.8 });
-      call(!side ? 'NOBODY GETS IT' : s === i ? 'YOUR ROUND' : `ROUND TO ${m.sides[s].name}`.toUpperCase(), !side ? (why === 'time' ? 'Both were equally well after a minute.' : 'Both fell at once.') : why === 'time' ? 'Time is up. More health takes it.' : `${m.sides[Math.max(0, i)].score} : ${m.sides[i < 0 ? 1 : 1 - i].score}`, side ?? 'bulb', RULES.between - 300);
+      call(!side ? 'NOBODY GETS IT' : s === i ? 'YOUR ROUND' : `ROUND TO ${m.sides[s].name}`.toUpperCase(), !side ? (why === 'time' ? 'Both had the same health after a minute.' : 'Both fell at once.') : why === 'time' ? 'Time is up. More health wins the round.' : `${m.sides[Math.max(0, i)].score} : ${m.sides[i < 0 ? 1 : 1 - i].score}`, side ?? 'bulb', RULES.between - 300);
     }
     if (m.phase === 'over' && old.phase !== 'over' && i < 0) call(m.why === 'cancelled' ? 'NO RESULT' : m.winner ? `${m.sides[m.winner === 'teal' ? 1 : 0].name} WINS`.toUpperCase() : 'A DRAW', `${m.sides[0].score} : ${m.sides[1].score}`, m.winner ?? 'bulb', 5000);
     if (m.extra && !old.extra) call('THE NEXT POINT WINS', '', 'bulb', 3000);
-    if (m.waits && !old.waits) call(`WAITING FOR ${m.waits.name}`.toUpperCase(), 'The line broke. Fifteen seconds, then the match is over for them.', 'bulb', 5000);
+    if (m.waits && !old.waits) call(`WAITING FOR ${m.waits.name}`.toUpperCase(), `They are offline. After ${RULES.lost / 1000} seconds the match is over for them.`, 'bulb', 5000);
   }
   app.bus.on('state', ({ key, value }) => { for (const place of PLACES) if (key === STATE[place]) { follow(place, value?.match ?? null); look(); } });
 
@@ -204,8 +204,8 @@ export function create(arena) {
     const c = current();
     if (c?.[0] !== 'lot') return;
     const me = arena.me(), us = me.bout === c[1].bout ? me.side : null;
-    if (d.do === 'lamp') { const at = app.store.get('world')?.marks?.[MARK.lotLamp]?.[d.n]; play(us && d.side !== us ? 'lost' : 'lamp', at ? { at: [at.x, at.y + 4, at.z] } : undefined); if (at) app.fx.burst('sparks', [at.x, at.y + 4.5, at.z], { count: 18, color: d.side === 'teal' ? '#38d6c4' : '#ff7a3d' }); if (us) call(d.side === us ? 'THIS LAMP IS YOURS' : 'THEY TOOK A LAMP', ['The lamp before ember', 'The lamp in the middle', 'The lamp before teal'][d.n] ?? '', d.side, 1900); return; }
-    if (d.do === 'out') { play(!us || d.side === us ? 'point' : 'lost'); if (c[1].kind !== 'lamp') call(d.by ? `${d.by} put ${d.name} out` : `${d.name} went out`, '', d.side, 2000); }
+    if (d.do === 'lamp') { const at = app.store.get('world')?.marks?.[MARK.lotLamp]?.[d.n]; play(us && d.side !== us ? 'lost' : 'lamp', at ? { at: [at.x, at.y + 4, at.z] } : undefined); if (at) app.fx.burst('sparks', [at.x, at.y + 4.5, at.z], { count: 18, color: d.side === 'teal' ? '#38d6c4' : '#ff7a3d' }); if (us) call(d.side === us ? 'THIS LAMP IS YOURS' : 'THEY TOOK A LAMP', LAMPS[d.n] ?? '', d.side, 1900); return; }
+    if (d.do === 'out') { play(!us || d.side === us ? 'point' : 'lost'); if (c[1].kind !== 'lamp') call(d.by ? `${d.by} put out ${d.name}'s light` : `${d.name}'s light went out`, '', d.side, 2000); }
   });
 
   /** The card at the end: what happened, what it brought, and what comes next. */
@@ -214,7 +214,7 @@ export function create(arena) {
     card?.();
     play(d.won ? 'win' : d.won === null ? 'bell' : 'lose');
     const title = d.why === 'left' && d.machine ? 'STOPPED' : d.won === null ? 'A DRAW' : d.won ? 'YOU WIN' : d.place === 'lot' ? 'THEY WIN' : `${d.other} WINS`.toUpperCase();
-    const how = d.gone ? (d.why === 'line' ? `The line of ${d.gone} did not come back.` : `${d.gone} gave up.`) : d.why === 'time' ? 'Time was up.' : d.why === 'extra' ? 'The last point decided it.' : d.why === 'rounds' ? 'Five rounds were enough.' : `Against ${!d.machine ? d.other : d.place === 'ring' ? `${d.other}, a machine` : 'machines'}.`;
+    const how = d.gone ? (d.why === 'line' ? `${d.gone} did not come back online.` : `${d.gone} gave up.`) : d.why === 'time' ? 'Time was up.' : d.why === 'extra' ? 'The last point decided it.' : d.why === 'rounds' ? 'Five rounds were enough.' : `Against ${!d.machine ? d.other : d.place === 'ring' ? `${d.other}, a machine` : 'machines'}.`;
     const money = !d.stake ? null : d.won ? `The stakes are yours: ${d.each} coins` : d.won === null ? `Your ${d.stake} coins came back` : `Your ${d.stake} coins are gone`;
     const wins = d.total ? `${d.total === 1 ? 'Your first win' : `${d.total} wins`} on the board of the Ring` : d.machine ? 'Machines do not count. People do.' : !d.played ? 'Too short to count.' : !d.counted ? 'You have earned enough from each other today. This one was for fun.' : null;
     let cancelled = false, close = null;

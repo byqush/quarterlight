@@ -179,7 +179,7 @@ export function createBoards(race) {
     if (mine && !top.some(r => r.rank === mine.rank)) rows.push(h('li.race-times-gap', { 'aria-hidden': 'true' }), row({ ...mine, name: me?.name ?? 'You', initials: me?.initials ?? '' }));
     return [
       medals ? h('ul.race-times-medals', { 'aria-label': 'Medals' }, MEDALS.map(m => h('li', { class: mine && mine.ms <= medals[m] ? 'is-won' : '' }, medalIcon(h, m), h('span', null, MEDAL_NAMES[m]), h('b', null, clock(medals[m]))))) : null,
-      rows.length ? h('ol.race-times-rows', null, rows) : h('p.race-times-empty', null, 'Nobody has come in on this road yet. YOU\u2019VE GOT NEXT.'),
+      rows.length ? h('ol.race-times-rows', null, rows) : h('p.race-times-empty', null, 'Nobody has finished on this road yet. YOU\u2019VE GOT NEXT.'),
     ].filter(Boolean);
   }
   return { records: id => page.open(id) };

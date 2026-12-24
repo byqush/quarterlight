@@ -287,7 +287,7 @@ function stand(piece, s, dir) {
 }
 
 const SAY = {
-  none: 'No checkpoints yet. Put up at least one, or close the road under this arch to a ring.',
+  none: 'No checkpoints yet. Put up at least one, or join the road under this arch into a ring.',
   open: 'This road does not come back to the arch. Close the ring, or let the race end at the last checkpoint: that is a setting of the arch.',
   gap: 'This road does not come back to the arch. Close the ring, or put up checkpoints that show the way.',
   twice: n => `Two checkpoints carry the number ${n}. Give one of them another number.`,
@@ -430,10 +430,10 @@ export const KIT_PROPS = [
 export const KIT_HELP = [{
   id: 'race:kit', title: 'Build a race track', group: 'Building',
   body: 'Everything for a track lies on the shelf under Racing.\n\n'
-    + '- Put down a straight, then look past its end and put down the next piece: it clicks onto the open road. [[build.turn]] turns it the other way round, so a bend goes left and a ramp goes down.\n'
+    + '- Put down a straight, then look past its end and put down the next piece: it joins the open end. [[build.turn]] turns it the other way round, so a bend goes left and a ramp goes down.\n'
     + '- All pieces fit a grid of 16 metres. Four bends make the smallest ring, and what you add on one side you add on the opposite side.\n'
-    + '- Set the start arch across the road, looking the way people shall drive. Over a closed ring it is ready at once. Go up to it and press [[interact.use]].\n'
-    + '- No road? Checkpoints on open ground make a track as well. One drives through them in the order of their numbers.\n'
+    + '- Set the start arch across the road, facing the way people will drive. If the road is a ring, it is ready at once. Go up to it and press [[interact.use]].\n'
+    + '- No road? Checkpoints on open ground make a track as well. People drive through them in the order of their numbers.\n'
     + '- A cart stand always keeps one cart ready for whoever comes by.\n\n'
     + 'If something is missing, the arch says what. Laps and the name of the track are in its settings: choose the arch while building and press [[build.shape]].',
 }];

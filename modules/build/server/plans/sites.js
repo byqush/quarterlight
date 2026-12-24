@@ -171,17 +171,17 @@ export function createSites(k, library) {
   const overlap = (a, as, b, bs) => a.every((v, i) => v < b[i] + bs[i] && b[i] < v + as[i]);
 
   k.net.on(MSG.RAISE, { schema: { id: 'id', at: 'vec3', turns: 'int:0..3', mirror: ['', 'x', 'z'] }, rate: [10, 30], room: true }, ({ user, room, player }, d) => {
-    if (!k.worlds.can(user, room.world, 'build', { room })) k.fail('Only people who may build here can call for a Raising. In a world of your own you always can.');
+    if (!k.worlds.can(user, room.world, 'build', { room })) k.fail('Only people who may build here can start a Raising. In a world of your own you always can.');
     if (!d.at.every(Number.isInteger)) k.fail('That place does not exist.');
     const { title, clip: flat } = library.open(d.id, user), turned = turnClip(flat, d.turns), clip = d.mirror ? mirrorClip(turned, d.mirror) : turned, { at } = d, { size } = room.voxels;
     if (!countCells(clip)) k.fail('This blueprint holds things but no blocks, so there is nothing to pour. Put it down instead.');
-    if (at.some((v, i) => v < 0 || v + clip.size[i] > size[i])) k.fail('There is no room for it here: the world ends.');
+    if (at.some((v, i) => v < 0 || v + clip.size[i] > size[i])) k.fail('There is no room for it: the world ends here. Try it further in.');
     if (gapTo(at, clip.size, player.x, player.y, player.z) > LIMIT.reach * 1.25) k.fail('That is too far away from you.');
     const sites = sitesOf(room);
     if (sites.size >= LIMIT.sites) k.fail(`There are ${LIMIT.sites} Raisings in this world already. Finish one of them first, or call it off.`);
     for (const s of sites.values()) if (overlap(at, clip.size, s.at, s.clip.size)) k.fail(`"${s.title}" is being raised there already. Find a place beside it.`);
     const cells = clipCells(clip, at);
-    if (!k.worlds.can(user, room.world, 'build', { room, cells })) k.fail('You cannot build in that place.');
+    if (!k.worlds.can(user, room.world, 'build', { room, cells })) k.fail('You cannot build in that place. Try another one.');
     const progress = new Progress(clip, at, readerOf(room));
     if (!progress.left) k.fail('Exactly this stands there already.');
     // Its things and its stone come last, after all the work. The other Raisings here want theirs as well.
@@ -205,7 +205,7 @@ export function createSites(k, library) {
   k.net.on(MSG.POUR, { schema: { site: 'id', at: 'vec3' }, rate: [70, 10], room: true }, ({ user, room, player }, d) => {
     const site = need(room, d.site), progress = site.rooms.get(room), now = k.now();
     if (site.finale) k.fail('It is complete. Look up.');
-    if (now - (player.data.buildPouredAt ?? -Infinity) < POUR_MS) k.fail('One pour at a time. Hold the key and it flows by itself.');
+    if (now - (player.data.buildPouredAt ?? -Infinity) < POUR_MS) k.fail('One pour at a time. Wait a moment, then pour again.');
     if (gapTo(site.at, site.clip.size, player.x, player.y, player.z) > REACH + LAG_REACH) k.fail('That is too far away. Come closer to the light.');
     player.data.buildPouredAt = now;
     const people = [...room.players.values()].filter(p => gapTo(site.at, site.clip.size, p.x, p.y, p.z) < 1);
@@ -213,7 +213,7 @@ export function createSites(k, library) {
     const cells = progress.next(pourSize(progress.total), d.at, (x, y, z) => !people.some(p => inside(p, x, y, z))), before = progress.left;
     // It is built with the right of whoever called for it, or of the one who pours. Both may have lost it since, and then it rests.
     const may = who => Boolean(who) && k.worlds.can(who, room.world, 'build', { room, cells });
-    if (!may(k.users.get(site.byId)) && !may(user)) k.fail(site.byId === user.id ? 'This Raising rests: you called for it, and you may not build here now. Ask the owner of the world, or call it off.' : `This Raising rests: ${site.byName} called for it and may not build here now. ${site.byName} or the owner of the world can call it off.`);
+    if (!may(k.users.get(site.byId)) && !may(user)) k.fail(site.byId === user.id ? 'This Raising rests: you started it, and you may not build here now. Ask the owner of the world, or call it off.' : `This Raising rests: ${site.byName} started it and may not build here now. ${site.byName} or the owner of the world can call it off.`);
     if (!cells.length) k.fail(people.length === 1 && people[0] === player ? 'You are standing where the next blocks belong. Step aside and pour again.' : 'Somebody stands where the next blocks belong.');
     pouring = site;
     try { room.edit(cells, { by: user.id }); } finally { pouring = null; }
@@ -225,7 +225,7 @@ export function createSites(k, library) {
 
   k.net.on(MSG.CALL_OFF, { schema: { site: 'id' }, rate: [10, 10], room: true }, ({ user, room }, d) => {
     const site = need(room, d.site);
-    if (user.id !== site.byId && !roleAtLeast(user.role, 'mod') && !k.worlds.can(user, room.world, 'manage')) k.fail('Only the one who called for this Raising or the owner of the world can call it off.');
+    if (user.id !== site.byId && !roleAtLeast(user.role, 'mod') && !k.worlds.can(user, room.world, 'manage')) k.fail('Only the one who started this Raising or the owner of the world can call it off.');
     if (site.finale) k.fail('It is complete, and nobody can stop it now.');
     forget(site, 'off');
     return {};

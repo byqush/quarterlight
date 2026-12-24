@@ -4,7 +4,7 @@ export const HELP = [
   {
     id: 'avatars:look', title: 'Be somebody', group: 'You',
     body: 'Press [[panel.avatars]], or use a dressing mirror, to choose who you are: a person, an alley cat, a robot, a star diver, a block golem or a paper lantern. Faces, hair and everyday clothes are free, all of them, always.\n\n'
-      + 'Nobody sees anything before you press Done. Until then you can undo every step, or throw all of it away. If the page is loaded anew in between, your unfinished look is still there.\n\n'
+      + 'Nobody sees anything before you press Done. Until then you can undo every step, or throw all of it away. If you reload the page in between, your unfinished look is still there.\n\n'
       + 'Outfits keeps six whole looks, clothes included, and puts any of them on in one go.',
   },
   {
@@ -16,7 +16,7 @@ export const HELP = [
   {
     id: 'avatars:hand', title: 'Something in your hand', group: 'You',
     body: 'A lantern, a sparkler, a megaphone: choose it in the Closet under In the hand, then press [[avatars.use]]. Everybody close by sees and hears it.\n\n'
-      + 'If something in your pocket uses the same key, the pocket goes first.',
+      + 'Did you put something from your bag in your pocket? If it uses the same key, it goes first.',
   },
   {
     id: 'avatars:emotes', title: 'Say it without typing', group: 'People',

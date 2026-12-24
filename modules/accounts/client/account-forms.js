@@ -124,7 +124,7 @@ export function createForms(a) {
     const me = app.store.get('me'), date = new Date(app.net.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase();
     let timer = 0;
     const copyButton = h('button', { onclick: async () => {
-      if (!await copy(groups(code).join('-'))) { ui.toast('This browser does not let me copy. Write the code down instead.', { kind: 'warn' }); return; }
+      if (!await copy(groups(code).join('-'))) { ui.toast('Copying does not work in this browser. Write the code down instead.', { kind: 'warn' }); return; }
       clearTimeout(timer);
       copyButton.replaceChildren(icon('check', 18), 'Copied');
       timer = setTimeout(() => copyButton.replaceChildren(icon('copy', 18), 'Copy'), COPIED_MS);
@@ -138,7 +138,7 @@ export function createForms(a) {
             h('p.accounts-account-code', { 'aria-label': [...code].join(' ') }, groups(code).map(g => h('span', null, g))),
             h('p.accounts-account-ticket-low', null, h('span.truncate', null, `FOR ${me.name}`), h('span', null, 'GOOD FOR ONE SIGN-IN'))),
           h('div.accounts-account-stub', { 'aria-hidden': 'true' }, h('span', null, 'KEEP THIS')))),
-      h('p.sub', null, 'Write it down or keep it with your passwords. It is shown only now: the server saves a fingerprint of it, not the code. When you need it, type it in place of your password.'),
+      h('p.sub', null, 'Write it down or keep it with your passwords. It is shown only now, because the server does not keep the code itself. When you need it, type it in place of your password.'),
       h('div.row.wrap', null, h('button.primary', { onclick: done }, 'I have written it down'), copyButton));
   }
 
@@ -160,7 +160,7 @@ export function createForms(a) {
           line('minus', 'What you built in worlds of other people'),
           app.tryUse('social') ? line('minus', 'Letters you have sent') : null,
           line('minus', 'The list of coins that changed hands')))),
-      h('p', null, 'If staff ever had to deal with this account, their log keeps that entry, name included. Nobody can bring the rest back, not even they.'));
+      h('p', null, 'If a moderator ever had to act on this account, the log keeps that entry, name included. Nobody can bring the rest back.'));
   }
 
   /** Asks until it is done or given up. Resolves true when the account is gone. */

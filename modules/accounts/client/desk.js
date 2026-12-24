@@ -203,7 +203,7 @@ function reportsPage(d, el) {
       if (person) blocks.push(h('button.small.accounts-desk-maker', { onclick: () => d.go('people', person.id) }, icon('user', 16), `Look at ${person.name}`));
       blocks.push(hideForm(d, { world: r.world, whyNot: r.whyNot, reason: SAY[r.reason] ?? '', report: r.id, beside: nothing }));
     } else {
-      blocks.push(h('p.sub', null, r.world?.hidden ? 'This world is off the map already.' : r.world ? 'This world belongs to the house. An admin can change what stands in it.' : 'Nothing is left to act on.'));
+      blocks.push(h('p.sub', null, r.world?.hidden ? 'This world is out of the atlas already.' : r.world ? 'This world belongs to the house. An admin can change what stands in it.' : 'Nothing is left to act on.'));
       nothing.dataset.first = '';
       blocks.push(h('div.accounts-desk-actions', null, nothing));
     }

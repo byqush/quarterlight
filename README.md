@@ -46,7 +46,7 @@ It looks at everything, changes nothing, and names one thing to do.
 | The picture stutters | Menu, *Settings*, and there the graphics. **F3** shows how fast your computer draws |
 | A friend cannot get in | Both devices in the same network? Has Windows allowed Node.js for *private* networks? Is your home network marked as private? |
 | Another program has the port | The window offers another one. Or choose one: `START.bat --port 2626` |
-| It fell over | It gets up by itself. After three falls in five minutes it stops and offers the newest good copy |
+| The server crashed | It starts again by itself. After three crashes in five minutes it stops and offers the newest good copy |
 | It cannot save | The game and the window say why: the disk is full, or another program holds the file with the worlds. Put that right, and leave the server running until it says that it saves again |
 
 You need Windows 10 or 11, [Node.js](https://nodejs.org) 22.16 or newer, and a current browser. The graphics of an ordinary laptop are enough.

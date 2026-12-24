@@ -18,7 +18,9 @@ export const TIMES = {
   grace: 20000,                          // an empty city waits this long: a page that is loaded anew must not cost the evening
 };
 const POST = 5;                          // metres from the top of a lamp to its foot: near the foot is near the lamp
-const PRIZE = 80;                        // coins, once a day
+const two = n => String(n).padStart(2, '0');
+/** The day by the clock of this computer, '2026-12-24', as the economy counts it. With the day of Greenwich the prize could be had twice in one evening. */
+export function dayOf(ms) { const d = new Date(ms); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; }
 
 const keyOf = (x, y, z) => x + y * 512 + z * 512 * 512;
 const mixColor = (a, b, t) => { let out = '#'; for (let i = 1; i < 7; i += 2) out += Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0'); return out; };
@@ -57,7 +59,7 @@ class City {
   fresh() {
     this.phase = 'night';                            // night, dawn (every street is awake), dusk (falling asleep again)
     this.order = [];
-    this.helpers = new Map();                        // user id -> name of everybody who woke something
+    this.helpers = new Map();                        // user id -> { name, streets } of everybody whose spark woke something, and where
     this.round = (this.round ?? 0) + 1;              // timers of an earlier night find out that they are too late
     this.dawnAt = 0;
     this.lastWoke = this.room.now;
@@ -83,11 +85,11 @@ class City {
   set(player, x, y, z) {
     const { k, room } = this, { voxels } = room, now = room.now, left = this.stock.get(player.id) ?? 0;
     if (this.phase !== 'night') k.fail(this.phase === 'dawn' ? 'Everything is awake. Keep your sparks.' : 'The city is falling asleep. One moment.');
-    if (left < 1) k.fail('No sparks left. Pick one of yours up again.');
+    if (left < 1) k.fail('No sparks left. Take one of yours back first.');
     if (now - (player.data.terrainSparkAt ?? 0) < TIMES.pause) k.fail('One spark at a time.');
     const eye = [player.x, player.y + EYE, player.z], to = [x + 0.5 - eye[0], y + 0.5 - eye[1], z + 0.5 - eye[2]], far = Math.hypot(...to);
-    if (far > FIRST_LIGHT.reach + SLACK) k.fail('That is too far away.');
-    if (!voxels.inside(x, y, z) || voxels.get(x, y, z) !== 0) k.fail('There is no room for a spark.');
+    if (far > FIRST_LIGHT.reach + SLACK) k.fail('That is too far away. Go closer.');
+    if (!voxels.inside(x, y, z) || voxels.get(x, y, z) !== 0) k.fail('There is no room for a spark. Try beside it.');
     if (!SIDES.some(([i, j, l]) => voxels.solid(x + i, y + j, z + l))) k.fail('A spark needs something to sit on.');
     const wall = voxels.raycast(eye, to, far);
     if (wall && wall.t < far - 0.9) k.fail('There is a wall in between.');
@@ -101,7 +103,6 @@ class City {
     const lamp = this.nearest(x + 0.5, y + 0.5, z + 0.5, FIRST_LIGHT.catch);
     if (lamp) {
       spark.street = lamp.street;
-      this.helpers.set(player.id, player.name);
       this.later(FIRST_LIGHT.step, () => this.wake(lamp, 0, player));
     }
     this.tellStock(player.id);
@@ -153,6 +154,10 @@ class City {
     if (lamp.awake || this.phase !== 'night') return;
     const list = this.streets[lamp.street];
     lamp.awake = true;
+    if (!dir) {                                      // woken by a spark, not by its neighbour: of two sparks at one lamp only the first counts
+      if (!this.helpers.has(player.id)) this.helpers.set(player.id, { name: player.name, streets: new Set() });
+      this.helpers.get(player.id).streets.add(lamp.street);
+    }
     this.lastWoke = this.room.now;
     this.edit(this.windows(lamp.panes, [lamp.x, lamp.y, lamp.z, NUM.awake + lamp.street]));
     this.tellLamps();
@@ -181,7 +186,7 @@ class City {
     this.phase = 'dawn';
     this.dawnAt = room.now;
     room.state.set(STATE.dawn, this.dawnAt);
-    room.send(MSG.dawn, { names: [...this.helpers.values()].slice(0, 24) });
+    room.send(MSG.dawn, { names: [...this.helpers.values()].slice(0, 24).map(h => h.name) });
     this.steps.forEach((cells, n) => this.later(TIMES.finale + n * TIMES.floor, () => {
       const out = [];
       for (let i = 0; i < cells.length; i += 4) out.push(cells[i], cells[i + 1], cells[i + 2], cells[i + 3] === 0 ? NUM.dialAwake : cells[i + 3] === 1 ? NUM.window : NUM.awake + 2);
@@ -189,11 +194,12 @@ class City {
     }));
     for (let n = 1; n <= 4; n++) this.later(TIMES.finale + floors * TIMES.floor * n / 4, () => room.setEnv(sky(0.25 + 0.75 * n / 4)));
     this.later(TIMES.finale + floors * TIMES.floor + 400, () => { this.edit(this.windows(this.rest, [])); for (const spark of [...this.sparks.values()]) this.home(spark); });
-    const userIds = [...this.helpers.keys()], pay = k.tryUse('economy')?.reward, day = new Date(room.now).toISOString().slice(0, 10);
+    const userIds = [...this.helpers.keys()], pay = k.tryUse('economy')?.reward, day = dayOf(room.now);
     k.bus.emit('terrain:dawn', { room, userIds });
     if (!pay) return;
-    for (const id of userIds) if (room.players.has(id)) {
-      try { pay(id, { coins: PRIZE }, 'Woke the city of First Light', `terrain:dawn:${id}:${day}`); } catch (err) { k.log.warn(`First Light could not pay: ${err.message}`); }
+    for (const [id, { streets }] of this.helpers) if (room.players.has(id)) {
+      const coins = Math.min(FIRST_LIGHT.most, streets.size * FIRST_LIGHT.pay);
+      try { pay(id, { coins }, 'Woke the city of First Light', `terrain:dawn:${id}:${day}`); } catch (err) { k.log.warn(`First Light could not pay: ${err.message}`); }
     }
   }
 

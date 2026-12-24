@@ -11,7 +11,7 @@ const SHOWN = 10;                      // lines of a table
 const MOST = 1000;                     // lines read to find a place and the next name
 const CLOCK_MS = 5000;                 // between two looks whether a new day has begun
 const LINES = 'arcade.lines';
-const STOOD_STILL = 'The machine stood still for too long, so this run is not on the table.';
+const STOOD_STILL = 'This run stood still for more than 15 seconds, so it is not on the table.';
 
 /** What runs in this process at the moment; the tests settle runs through it that nobody has the time to play. */
 export const live = { scores: null, runs: null };

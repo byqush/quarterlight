@@ -82,7 +82,7 @@ function createTool(app, build, shape) {
     if (w.id === 'paint' && !block) { app.ui.toast('Take a block into your hand first. The ground gets its colour.', { kind: 'warn' }); return; }
     if (block && !usable(block)) { app.ui.toast(`Nobody can paint with ${named(block)}. Take something solid.`, { kind: 'warn' }); return; }
     const at = look();
-    if (!at) { audio.play('ui:error', { volume: 0.5 }); return; }
+    if (!at) { app.ui.toast('That is too far away. Look down at the ground close to you.', { kind: 'warn' }); audio.play('ui:error', { volume: 0.5 }); return; }
     const t = performance.now();
     stroke = { way: w, block, world: world(), at, last: at, fields: [], entry: null, changed: 0, from: t, pushed: t, saidAt: 0, seed: (Math.random() * 0xffffffff) >>> 0 };
     push([at], w.first);
@@ -195,7 +195,7 @@ function createTool(app, build, shape) {
       if (stroke) return [{ keys: [], text: 'Let go when it is done', press: 'build.main' }, { keys: ['build.alt'], text: 'Take it back' }];
       const lines = [{ keys: ['build.main'], text: `${WAYS[way].title}, hold for more` }];
       if (way === 0) lines.push({ keys: ['build.alt'], text: 'Paint with what you look at' });
-      return [...lines, { keys: ['Shift', 'Wheel'], text: 'Size' }, { keys: ['build.extra'], text: 'Next way' }];
+      return [...lines, { keys: ['Shift', 'Wheel'], text: 'Size' }, { keys: ['build.extra'], text: `Next: ${WAYS[(way + 1) % WAYS.length].title}` }];
     },
   };
   build.tool(def);

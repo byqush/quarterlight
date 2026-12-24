@@ -101,7 +101,7 @@ export function createAudio(app) {
 
   /** Browsers allow sound only after a gesture, and may take it away again; so every gesture makes sure it runs. */
   function wake() {
-    if (mute || starting || audio.ctx?.state === 'running') return;
+    if (mute || starting || app._halted || audio.ctx?.state === 'running') return;
     starting = true;
     try {
       if (!audio.ctx) open(new AudioContext({ latencyHint: 'interactive' }));

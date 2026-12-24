@@ -86,7 +86,7 @@ export function createScene(hunt) {
     async function send(e) {
       e.preventDefault();
       if (go.disabled) return;
-      if (name.value.trim().length < NAMES[0]) { error.textContent = 'Two letters are the least. What is it called?'; name.focus(); return; }
+      if (name.value.trim().length < NAMES[0]) { error.textContent = 'The name needs at least two letters. What is it called?'; name.focus(); return; }
       busy(true);
       try {
         const done = await app.net.request(MSG.finale, { name: name.value.trim(), line: line.value.trim() });

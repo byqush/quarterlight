@@ -124,7 +124,7 @@ export function createWork(app, core, mirrors) {
       });
     },
     remove() {
-      each(box => { if (act('Clearing', { cells: clearCells(world(), box), removes: inside(box).map(p => p.id) }) === false) say('It is empty already.'); });
+      each(box => { if (act('Taking away',{ cells: clearCells(world(), box), removes: inside(box).map(p => p.id) }) === false) say('It is empty already.'); });
     },
 
     /** Something else in the same place, and the selection goes with it. */

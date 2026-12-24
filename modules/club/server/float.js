@@ -102,7 +102,7 @@ export function create({ k, inFloat }) {
 
   k.net.on(MSG.beat, { schema: SCHEMA.beat, rate: [12, 3], room: true }, ({ room, player }, data) => {
     const here = evenings.get(room);
-    if (!here) k.fail('There is no floor here that listens.');
+    if (!here) k.fail('Jumps only count on the floor of The Float.');
     return here.jump(player, data);
   });
   return {};

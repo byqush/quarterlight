@@ -230,8 +230,9 @@ test('old accounts get what they had reached already', async () => {
     const world = await k.worlds.create({ name: 'Old', template: 'core:void', ownerId: id, visibility: 'public' });
     await bob.enter(world.id); await soon();
     for (const table of ['badges', 'progress', 'marks']) k.db.run(`DELETE FROM accounts_${table}`);
-    await c.reconnect(); await sleep(1000);
-    const have = k.tryUse('accounts').badges(id).map(b => b.id);
-    for (const badge of ['own-name', 'made', 'visitors-1']) assert.ok(have.includes(`accounts:${badge}`), badge);
+    await c.reconnect();
+    const want = ['own-name', 'made', 'visitors-1'].map(b => `accounts:${b}`), missing = () => { const have = k.tryUse('accounts').badges(id).map(b => b.id); return want.filter(b => !have.includes(b)); };
+    for (let i = 0; i < 100 && missing().length; i++) await sleep(50);
+    assert.deepEqual(missing(), []);
   } finally { await s.stop(); }
 });

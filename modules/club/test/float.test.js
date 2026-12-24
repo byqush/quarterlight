@@ -40,9 +40,9 @@ test('more people have less to do each, but it stays work', () => {
 test('what cannot be true does not count', () => {
   const c = new Charge(), now = START + 20000, beat = beatOf(now), good = { id: 'a', beat, off: 0, now, onFloor: true, part: 'groove' };
   assert.match(c.jump({ ...good, onFloor: false }), /floor/);
-  assert.match(c.jump({ ...good, beat: beat + 4 }), /not now/);
-  assert.match(c.jump({ ...good, beat: beat - 4 }), /not now/);
-  assert.match(c.jump({ ...good, off: 200 }), /beside/);
+  assert.match(c.jump({ ...good, beat: beat + 4 }), /in time/);
+  assert.match(c.jump({ ...good, beat: beat - 4 }), /in time/);
+  assert.match(c.jump({ ...good, off: 200 }), /off the beat/);
   for (const part of ['hush', 'float', 'landing']) assert.match(c.jump({ ...good, part }), /rests/);
   assert.equal(c.value, 0);
   assert.ok(c.jump(good) > 0);
@@ -141,7 +141,7 @@ test('one Drop: refusals, power, one event with the right count, none in an empt
     a.x = GLOBE.x; a.z = GLOBE.z; a.y = GLOBE.floor;
     const first = await jump(ann);
     assert.ok(first.gain > 0.02 && first.gain < 0.05);
-    await assert.rejects(ann.request(MSG.beat, { beat: beatOf(s.kernel.now()) + 40, off: 0 }), /not now/);
+    await assert.rejects(ann.request(MSG.beat, { beat: beatOf(s.kernel.now()) + 40, off: 0 }), /in time/);
     await assert.rejects(ann.request(MSG.beat, { beat: beatOf(s.kernel.now()) - 1, off: 0 }), /counted/);
 
     jumpTo(drop - 700);

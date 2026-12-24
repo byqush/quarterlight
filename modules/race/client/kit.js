@@ -105,8 +105,8 @@ export function create(race) {
     const { tracks, problems } = race.layout(), all = lying();
     if (type === PROP.start && !problems.length && tracks.size) hint('ready', 'The track is ready. Go up to the arch and use it: [[interact.use]].');
     else if (type === PROP.start) hint('arch', 'The arch is up. It tells you what the track still needs.');
-    else if (type === PROP.gate) hint('gate', 'Checkpoints count on by themselves. One drives through them in this order.');
-    else if (openEnds(all).length === 0) { if (!tracks.size) hint('closed', 'The road is closed. Now put the start arch across it, looking the way people shall drive.'); } else if (all.length === 1) hint('first', 'Look at one of the bright arrows and put down the next piece. [[build.turn]] turns it the other way round.');
+    else if (type === PROP.gate) hint('gate', 'Checkpoints number themselves. People drive through them in that order.');
+    else if (openEnds(all).length === 0) { if (!tracks.size) hint('closed', 'The road is a ring now. Put the start arch across it, facing the way people will drive.'); } else if (all.length === 1) hint('first', 'Look at one of the bright arrows and put down the next piece. [[build.turn]] turns it the other way round.');
   }
 
   /** Hands the thing one looks at over to the tool that can select, move and change it. */
@@ -142,7 +142,7 @@ export function create(race) {
       const away = { keys: ['build.alt'], text: 'Take away' };
       if (over) return [{ keys: ['build.main'], text: 'Select' }, { keys: ['build.shape'], text: 'Change it' }, away];
       if (!spot.type || (!spot.ok && !ghost)) return [{ keys: [], text: spot.why || 'Look at the ground' }];
-      const type = hand()?.id, list = [{ keys: ['build.main'], text: spot.open ? 'Click onto the road' : 'Put down' }];
+      const type = hand()?.id, list = [{ keys: ['build.main'], text: spot.open ? 'Join to the road' : 'Put down' }];
       if (!type || type !== PROP.straight || !spot.open) list.push({ keys: ['build.turn'], text: isPiece(type) && !alike(type) ? (type === PROP.bend ? 'Left or right' : type === PROP.ramp ? 'Up or down' : 'Other way round') : 'Turn' });
       if (type && isPiece(type) && !alike(type) && !spot.open) list.push({ keys: ['build.extra'], text: 'Quarter turn' });
       if (build.aim.kind === 'prop') list.push(away);

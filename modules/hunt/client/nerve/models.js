@@ -98,7 +98,7 @@ export function clockModel(hunt) {
       short.position.set(0, cy, 0.44); long.position.set(0, cy, 0.5);
       const text = words(kit, 'PLEASE HURRY', 0.86, [0, 1.32, 0.235], { font: 'bungee', color: '#fff0c8', glow: 0.45 }), [w] = text.userData.size;
       text.scale.setScalar(Math.min(1, 4.5 / w));
-      const small = words(kit, 'TIME IS MONEY. NOTICE 0417, AMALGAMATED AMUSEMENTS', 0.21, [0, 0.8, 0.235], { color: '#c9c4d6', glow: 0.5 });
+      const small = words(kit, 'TIME IS MONEY. NOTICE 0012, AMALGAMATED AMUSEMENTS', 0.21, [0, 0.8, 0.235], { color: '#c9c4d6', glow: 0.5 });
       const view = kit.group(kit.join(still), short, long, text, small);
       view.userData = { short, long, last: -1 };
       return view;

@@ -26,11 +26,11 @@ export class Charge {
   jump({ id, beat, off, now, onFloor, part }) {
     if (!onFloor) return 'Only jumps on the lit floor count.';
     if (!DANCED.has(part)) return 'The ring rests until everybody is down again.';
-    if (Math.abs(now - timeOf(beat, BPM)) > WINDOW) return 'That beat is not now.';
+    if (Math.abs(now - timeOf(beat, BPM)) > WINDOW) return 'That jump did not arrive in time. Try the next beat.';
     const before = this.last.get(id);
     if (before && beat <= before.beat) return 'That beat has been counted.';
     const { worth } = grade(off);
-    if (worth === 0) return 'That was beside the beat.';
+    if (worth === 0) return 'That was off the beat.';
     this.last.set(id, { beat, at: now });
     const n = Math.max(1, this.dancers(now)), was = this.value;
     this.value = Math.min(1, was + worth / (ALONE * n ** TOGETHER));

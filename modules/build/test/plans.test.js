@@ -166,7 +166,7 @@ test('the drawer has an end', async t => {
   const s = await server({ only: ONLY }); t.after(() => s.stop());
   const ann = await s.client({ name: 'Ann' }), card = await save(ann, 'One', wall(3)), r = s.kernel.db.get('SELECT * FROM build_blueprints WHERE id = ?', card.id);
   for (let i = 1; i < LIMIT.blueprints; i++) s.kernel.db.run(`INSERT INTO build_blueprints (${Object.keys(r).join(', ')}) VALUES (${Object.keys(r).map(() => '?').join(', ')})`, ...Object.values({ ...r, id: `bp_${i}` }));
-  await refused(save(ann, 'One more', wall(3)), /all the drawer holds/);
+  await refused(save(ann, 'One more', wall(3)), /nobody can keep more/);
 });
 
 // ── the Raising ───────────────────────────────────────────────────────────
@@ -298,7 +298,7 @@ test('a Raising rests while its caller may not build, unless somebody pours who 
   room().edit([at[0] + 5, FLOOR, at[2], 103]);                                 // something of Ann's stands in its place
   assert.equal((await pour(cid)).placed, 1, 'a helper needs no right of their own');
   s.kernel.worlds.setRole(w.id, bob.me.id, 'visitor');
-  await refused(pour(bob), /rests: you called for it/); await refused(pour(cid), /rests: Bob called for it and may not build here now/);
+  await refused(pour(bob), /rests: you started it/); await refused(pour(cid), /rests: Bob started it and may not build here now/);
   s.kernel.worlds.setRole(w.id, bob.me.id, 'banned');
   await refused(pour(cid), /rests/);
   assert.equal(room().voxels.get(at[0] + 5, FLOOR, at[2]), 103);

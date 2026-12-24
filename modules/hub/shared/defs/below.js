@@ -49,7 +49,7 @@ export const PROPS = [
     schema: { teeth: 'int:8..40', speed: 'num:-2..2', color: 'color', upright: 'bool', offset: 'num:-7..7', carry: 'bool?' },
     fields: [
       { key: 'teeth', label: 'Teeth', type: 'number', min: 8, max: 40 },
-      { key: 'speed', label: 'Turns, negative for left', type: 'number', min: -2, max: 2 },
+      { key: 'speed', label: 'Speed, below 0 turns right', type: 'number', min: -2, max: 2 },
       { key: 'color', label: 'Metal', type: 'color' },
       { key: 'upright', label: 'Standing', type: 'toggle' }, carries,
     ],
@@ -78,15 +78,15 @@ export const BADGES = [{ id: ALL_TWELVE, title: 'Exact Change', blurb: 'Find all
 export const HELP = [
   {
     id: 'hub:above', title: 'Roofs and the coinway', group: 'Overglass',
-    body: 'Brass chutes run over the city, and they carry people as well as coins. One begins on the arrival terrace, at the southern end of the railing: go up the step and walk straight off its edge.\n\n'
-      + '- [[jump]] leaves a chute at any point, [[crouch]] simply lets go.\n'
-      + '- The house THE WAY UP stands on the corner of the south avenue. Its stair is open day and night, and the roofs behind it hang together.\n'
+    body: 'Ride over the city on the coinway: brass chutes that carry people as well as coins. One begins on the arrival terrace, at the southern end of the railing: go up the step and walk straight off its edge.\n\n'
+      + '- You can leave a chute at any point: [[jump]] jumps off, [[crouch]] lets you drop.\n'
+      + '- The house THE WAY UP stands on the corner of the south avenue. Its stair is open day and night, and from its top you can walk on from roof to roof.\n'
       + '- Twelve coins once fell out of the machine and were never swept up. They only show themselves to somebody who comes close. The slate beside the stair keeps count for you and repeats the last hint.',
   },
   {
     id: 'hub:below', title: 'Below the Glass', group: 'Overglass',
-    body: 'The machine under the plaza is no picture. A service door behind the arrival terrace leads down to it.\n\n'
+    body: 'You can go down to the machine under the plaza. A service door behind the arrival terrace leads there.\n\n'
       + '- Lying gears and pistons marked with a bright ring carry whoever stands on them, there and in your own worlds. Under Things, Machine, the switch is called "Carries people".\n'
-      + '- What the lever does you find out best by pulling it. It rests for three minutes afterwards.',
+      + '- There is a lever down there. Pull it to find out what it does. It moves once every three minutes.',
   },
 ];

@@ -42,7 +42,7 @@ export function create(ops) {
       state = next;
       const [newest] = state.copies, now = net.now(), age = newest ? now - newest.at : 0, low = state.free !== null && state.free < LOW;
       facts.replaceChildren(
-        fact('Newest copy', newest ? age < 60000 ? 'just now' : `${span(age / 1000)} ago` : 'none yet', newest ? (age < LONG_AGO ? 'You are safe up to there.' : 'Nothing has changed since, or no copy could be made.') : 'Make one now, or wait a few minutes.', newest ? (age < LONG_AGO ? 'good' : 'warn') : 'warn'),
+        fact('Newest copy', newest ? age < 60000 ? 'just now' : `${span(age / 1000)} ago` : 'none yet', newest ? (age < LONG_AGO ? 'You can go back to that moment.' : 'Nothing has changed since, or no copy could be made.') : 'Make one now, or wait a few minutes.', newest ? (age < LONG_AGO ? 'good' : 'warn') : 'warn'),
         fact('Next one', state.busy ? 'right now' : state.next < 60000 ? 'in a moment' : `in ${span(state.next / 1000)}`, 'By itself, if something changed.'),
         fact('Room on the disk', state.free === null ? 'unknown' : bytes(state.free), low ? 'That is little. Without room no copy is made.' : 'Enough for many copies.', low ? 'bad' : 'good'));
 
@@ -78,7 +78,7 @@ export function create(ops) {
     }
     async function back(c, time, button) {
       const people = app.store.get('online');
-      if (!await ui.confirm(`Take everything back to ${time}?\nWhatever happened since then is gone for everybody: worlds, blocks, coins, friends, letters, and accounts made after it.\nHow it is now is kept as a copy first, so you can come forward again. Everybody${Number.isInteger(people) && people > 1 ? ` (${people} people are here)` : ''} is warned ${SECONDS_BEFORE} seconds before, and the lights go off for a moment.`, { yes: 'Go back', no: 'Stay here', danger: true })) return;
+      if (!await ui.confirm(`Take everything back to ${time}?\nWhatever happened since then is gone for everybody: worlds, blocks, coins, friends, letters, and accounts made after it.\nHow it is now is kept as a copy first, so you can come forward again. Everybody${Number.isInteger(people) && people > 1 ? ` (${people} people are here)` : ''} is warned ${SECONDS_BEFORE} seconds before, and the server stops for a moment.`, { yes: 'Go back', no: 'Stay here', danger: true })) return;
       act(app, button, async () => { await net.request(MSG.back, { file: c.file, seconds: SECONDS_BEFORE }, { timeout: 60000 }); app.audio.play('tape:click'); });
     }
 
@@ -90,7 +90,7 @@ export function create(ops) {
     }
     const again = ms => { clearTimeout(timer); return setTimeout(look, ms); };
     el.classList.add('ops-copies');
-    look().then(() => { if (!gone && state) el.append(h('p.ops-note.ops-copies-where', null, 'They lie in ', h('b.ops-copies-path', null, state.folder), '. Take one along on another disk now and then: a copy beside the original does not help when the computer breaks. Inside are also the locked passwords of everybody, so give a copy to nobody. That is why it cannot be downloaded here.')); });
+    look().then(() => { if (!gone && state) el.append(h('p.ops-note.ops-copies-where', null, 'They lie in ', h('b.ops-copies-path', null, state.folder), '. Put one on another disk now and then: a copy beside the original does not help when the computer breaks. Inside are also the locked passwords of everybody, so give a copy to nobody. That is why it cannot be downloaded here.')); });
     return () => { gone = true; clearTimeout(timer); };
   }
 

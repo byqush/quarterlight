@@ -41,7 +41,7 @@ test('worlds: bringing people in and building together', async t => {
   await t.test('call() sends the card that opens a private world', async () => {
     assert.throws(() => worlds.call(id, V, B), /not here, or it is private/);
     worlds.call(id, A, B);
-    assert.throws(() => worlds.call(id, A, B), /has your call already/);
+    assert.throws(() => worlds.call(id, A, B), /have asked Bob already/);
     const card = await bob.next(TELL.called), arrived = bob.next('world.enter', d => d.world.id === id);
     await bob.request('worlds.answer', { call: card.call, yes: true });
     await arrived;

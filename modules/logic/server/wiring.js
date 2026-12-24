@@ -18,7 +18,7 @@ export function wiring(k, { engine }) {
   const blips = new WeakMap();                          // node -> Map port -> what ends the blip
 
   const can = (user, room) => k.worlds.can(user, room.world, 'build', { room });
-  const mayBuild = ctx => { if (!can(ctx.user, ctx.room)) k.fail('You cannot build in this world.'); };
+  const mayBuild = ctx => { if (!can(ctx.user, ctx.room)) k.fail('You cannot build here. In a world of your own you always can.'); };
   const on = (type, schema, rate, fn) => k.net.on(type, { schema, role: 'guest', rate, room: true }, (ctx, d) => fn(ctx, d) ?? {});
 
   /** Starts a change that ends by itself. A second try while it lasts ends it at once. */

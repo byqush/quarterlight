@@ -38,7 +38,7 @@ export const HELP = [
     id: 'arena:bosses', title: 'The Magnet and the Press', group: 'Playing',
     body: 'Two big machines. The Magnet comes in the fifth wave of the Pit, the Press in the tenth, and the Press also comes when somebody rings the bell of the dark hall behind the Pit.\n\n'
       + '- Before every blow a shape lights up on the floor. The light runs to its edge, and then it lands.\n- While it is closed, two thirds of what you do bounce off. After a big blow it lies open for a few seconds: hit it then.\n'
-      + '- Twice it changes its ways, and lamps with teal light roll out of it. Stand in one until it is full, and it mends you.\n- A blow that you turn back with a fresh shield opens it as well.\n\n'
+      + '- Twice a horn sounds: new attacks begin, and lamps with teal light roll out of it. Stand in one until it is full, and it heals you.\n- A blow that you turn back with your shield opens it as well.\n\n'
       + 'The hall takes up to eight people, and the Press gets heavier with every one of them. The time counts for everybody who was there from the beginning, and coins go to everybody who hit it, also when they did not stand to the end.',
   },
   {

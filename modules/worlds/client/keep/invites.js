@@ -1,5 +1,5 @@
 // W07.2: invitations. The tab with codes and calls, the card of a call that arrives, the place where a code is typed, and the entry on other players.
-import { person, copy } from './people.js';
+import { person, copy, whoStays } from './people.js';
 
 const HOUR = 3600000, DAY = 24 * HOUR;
 const DAYS = [[1, 'A day'], [7, 'A week'], [30, '30 days']];
@@ -19,7 +19,7 @@ function choice(h, label, options, value, change) {
 const calling = async (app, c, card, p) => {
   await c.ask('call', { world: card.id, userId: p.userId ?? p.id });
   app.audio.play('coin:one');
-  app.ui.toast(`${p.name} has your call. It rings for two minutes.`, { icon: 'megaphone' });
+  app.ui.toast(`${p.name} has been asked to come. They have two minutes to answer.`, { icon: 'megaphone' });
 };
 
 export function invitesTab(s, el) {
@@ -27,9 +27,9 @@ export function invitesTab(s, el) {
 
   // ── a call, for people who are online ──
   const called = s.called ??= new Set();
-  el.append(h('section', null, h('h3', null, 'Call a friend'), d.friends.length
-    ? h('div.list', null, d.friends.map(p => person(s, p, { actions: [{ label: called.has(p.userId) ? 'Called' : 'Call here', kind: 'good', run: b => s.try(async () => { await calling(app, c, card, p); called.add(p.userId); b.textContent = 'Called'; }, b) }] })))
-    : h('p.sub', null, 'Friends who are online and somewhere else show up here. You can also call anybody you meet: walk up to them, greet them and pick "Invite to a world of yours".')));
+  el.append(h('section', null, h('h3', null, 'Ask a friend to come'), d.friends.length
+    ? h('div.list', null, d.friends.map(p => person(s, p, { actions: [{ label: called.has(p.userId) ? 'Asked' : 'Ask to come', kind: 'good', run: b => s.try(async () => { await calling(app, c, card, p); called.add(p.userId); b.textContent = 'Asked'; }, b) }] })))
+    : h('p.sub', null, 'Friends who are online and somewhere else show up here. You can also ask anybody you meet: walk up to them, greet them and pick "Invite to a world of yours".')));
   if (!may.manage) return;
 
   // ── codes ──
@@ -46,13 +46,22 @@ export function invitesTab(s, el) {
     h('div.worlds-keep-make', null, role.el, days.el, make), what,
     d.invites.length ? h('div.worlds-keep-codes', null, d.invites.map(i => ticket(i))) : h('p.sub', null, 'No code is out there right now. Make one and send it any way you like.')));
 
+  /** The code opens nothing any more. Whoever came with it and is in there now stays, so the owner is asked about them. */
+  async function withdraw(i) {
+    const guests = i.role === 'visitor' && i.used ? (await c.ask('keep', { world: card.id })).here.filter(p => p.code).map(p => p.userId) : [];
+    await s.ask('uninvite', { code: i.code });
+    app.audio.play('door:close');
+    if (s.open()) s.draw();
+    if (guests.length) await whoStays(s, p => !p.code && guests.includes(p.userId));
+  }
+
   function ticket(i) {
-    const used = i.role === 'editor' ? 'for one builder' : i.used ? `${i.used} of ${i.most} came: ${i.who.join(', ')}${i.used > i.who.length ? ' and more' : ''}` : 'nobody has used it yet';
+    const used = i.role === 'editor' ? 'for one builder' : i.used ? `${i.used} of ${i.most} came: ${i.who.join(', ')}${i.used > i.who.length ? ' and more' : ''}${i.used < i.most ? '' : '. Nobody new gets in with it, but they can come back'}` : 'nobody has used it yet';
     return h('div.worlds-keep-ticket', { data: { code: i.code } },
       h('div.worlds-keep-code', null, h('span.screen', null, i.code), h('span', null, i.role === 'editor' ? 'TO BUILD' : 'TO VISIT')),
       h('div.row.spread.gap-s', null, h('span.field-help.grow', null, `${left(i.until - app.net.now())}, ${used}`),
         h('button.small', { onclick: () => copy(s, i.code) }, icon('copy', 16), 'Copy'),
-        h('button.small.ghost', { onclick: e => s.try(async () => { await s.ask('uninvite', { code: i.code }); app.audio.play('door:close'); s.draw(); }, e.currentTarget) }, 'Withdraw')));
+        h('button.small.ghost', { onclick: e => s.try(() => withdraw(i), e.currentTarget) }, 'Withdraw')));
   }
 }
 
@@ -152,11 +161,11 @@ function loneCard(app) {
     Promise.resolve().then(() => fn?.()).catch(err => app.ui.toast(err.message, { kind: 'bad' }));
   }
   const when = () => !!now && !app.tryUse('social')?.ask;
-  app.input.action('worlds.come', { label: 'Come when somebody calls', group: 'People', keys: ['KeyY'], hidden: true, when }, { down: () => end(now, 'yes') });
-  app.input.action('worlds.stay', { label: 'Stay when somebody calls', group: 'People', keys: ['KeyN'], hidden: true, when }, { down: () => end(now, 'no') });
+  app.input.action('worlds.come', { label: 'Come when somebody asks you', group: 'People', keys: ['KeyY'], hidden: true, when }, { down: () => end(now, 'yes') });
+  app.input.action('worlds.stay', { label: 'Stay when somebody asks you', group: 'People', keys: ['KeyN'], hidden: true, when }, { down: () => end(now, 'no') });
 
   return d => {
-    hud ??= app.ui.hud({ id: 'worlds.call', slot: 'right', order: 51, mount(el) { el.append(box = h('div.worlds-call-box', { role: 'region', 'aria-label': 'Somebody calls you', 'aria-live': 'polite' })); } });
+    hud ??= app.ui.hud({ id: 'worlds.call', slot: 'right', order: 51, mount(el) { el.append(box = h('div.worlds-call-box', { role: 'region', 'aria-label': 'Somebody asks you to come', 'aria-live': 'polite' })); } });
     if (now) end(now, 'no');                                                // one door at a time; the older question gets a polite no
     const q = now = { d, timer: setTimeout(() => end(q, 'gone'), d.seconds * 1000) };
     const key = id => h('kbd', { 'aria-hidden': 'true' }, app.input.glyph(id));

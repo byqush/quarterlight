@@ -43,7 +43,7 @@ export function createRaces(race, hooks) {
     const track = race.track(room, trackId) ?? k.fail('There is no such track here.'), old = mine.get(player.id);
     if (running(old) && old.race.room === room && old.race.track.id === track.id && old.race.phase !== 'run') return old.race;
     let g = waiting(room, track.id);
-    if (g && g.racers.size >= RULES.most) k.fail(`All ${RULES.most} places on this grid are taken. Use the sign again when they are off.`);
+    if (g && g.racers.size >= RULES.most) k.fail(`All ${RULES.most} places in this race are taken. Try again when it has started.`);
     if (running(old)) drop(old, 'quit');
     if (!g) {
       const asked = hooks.ask(room, player, track), now = k.now();
@@ -114,14 +114,14 @@ export function createRaces(race, hooks) {
   /** The answer to a card. user may be anywhere. */
   async function join(user, raceId) {
     const g = races.get(raceId);
-    if (!g || g.phase !== 'open') k.fail('They are off already. The next race is yours: use the sign.');
+    if (!g || g.phase !== 'open') k.fail('That race has already started. You can start the next one yourself.');
     const here = g.room.players.get(user.id);
     if (here) {                                                                         // without a card it is the same as using the sign, and that one has to stand at
       if (!g.racers.has(user.id) && !g.asked.has(user.id) && !hooks.near(g.room, here, g.track)) k.fail('That start is too far away. Go there first.');
       return open(g.room, here, g.track.id);
     }
     if (!g.asked.has(user.id)) k.fail('Nobody asked you to join that race.');
-    if (g.racers.size >= RULES.most) k.fail(`All ${RULES.most} places are taken. Use the sign for the next race.`);
+    if (g.racers.size >= RULES.most) k.fail(`All ${RULES.most} places in this race are taken. You can start the next one yourself.`);
     const old = mine.get(user.id);
     if (running(old)) drop(old, 'quit');
     const r = add(g, user, null);

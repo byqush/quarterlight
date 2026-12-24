@@ -161,13 +161,13 @@ export function createGoal(shell, { card }) {
     }
     if (f.home && !home) {
       const worlds = app.tryUse('worlds');
-      if (typeof worlds?.create !== 'function') { app.ui.toast('First you need a world of your own, and the world maker is not here right now.', { kind: 'warn' }); return; }
+      if (typeof worlds?.create !== 'function') { app.ui.toast('First you need a world of your own, and none can be made right now. Try again a little later.', { kind: 'warn' }); return; }
       if (await app.ui.confirm('That goes into a world of your own, and you have none yet. Make one now?', { yes: 'Make a world', no: 'Not yet' })) worlds.create();
       return;
     }
     if (f.home) { await goThen(id, `That is done in a world of your own. Go to ${home.name} now?`, 'Go there', () => app.travel.to(home.id)); return; }
     if (!inCity()) { await goThen(id, 'That is in Overglass. Go there now?', 'Go there', () => app.travel.home()); return; }
-    app.ui.toast(id === 'heart' ? 'No door of somebody else is lit right now. Ask again a little later.' : 'That place is dark tonight. Ask again a little later.', { kind: 'warn' });
+    app.ui.toast(id === 'heart' ? 'No door to somebody\'s world is lit right now. Open the atlas and pick a world there.' : 'That place is closed right now. Try again a little later.', { kind: 'warn' });
   }
 
   // ── on the way ──────────────────────────────────────────────────────────

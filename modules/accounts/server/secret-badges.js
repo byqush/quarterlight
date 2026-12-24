@@ -14,7 +14,7 @@ export const SECRETS = [
 ].map((d, i) => ({ ...d, group: 'secret', order: i + 1 }));
 
 /** What a stranger reads on somebody's card. */
-export const VEILED = { title: 'A secret', blurb: 'This one is on no list. Ask the person who wears it.' };
+export const VEILED = { title: 'A secret badge', blurb: 'Only the person who wears it knows what it is for. Ask them.' };
 
 const QUESTION = 'what would you build';
 const asks = name => (name ?? '').toLowerCase().replace(/[^a-z]+/g, ' ').trim() === QUESTION;

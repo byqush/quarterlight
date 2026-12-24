@@ -129,7 +129,7 @@ export function createLetters(c) {
     heap = [];
     heapTimer = 0;
     if (c.people.isOpen('letters')) return;
-    say(`${n === 1 ? 'A letter' : `${n} letters`}${who.size === 1 ? ` from ${l.name}` : ''}.${rattles ? ` Something rattles in ${n === 1 ? 'it' : 'them'}.` : ''}`);
+    say(`${n === 1 ? 'A letter' : `${n} letters`}${who.size === 1 ? ` from ${l.name}` : ''}.${rattles ? ` There is a gift in ${n === 1 ? 'it' : 'them'}.` : ''}`);
   }
   c.kit.whenOnline(() => box.load());
 

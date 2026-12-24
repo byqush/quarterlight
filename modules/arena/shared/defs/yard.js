@@ -40,7 +40,7 @@ export const HELP = [
   {
     id: 'arena:start', title: 'The Breakers', group: 'Playing',
     body: 'The yard where Amalgam breaks up old arcades. The machines that do it can be broken as well.\n\nIn a fight you have health, the arm in your hand and a shield.\n\n- [[arena.strike]] strikes or throws.\n'
-      + '- A lit shape on the floor shows where a blow will land. When the light reaches its edge, be somewhere else.\n- Wait six seconds without being hit and you mend by yourself.\n'
+      + '- A lit shape on the floor shows where a blow will land. When the light reaches its edge, be somewhere else.\n- After six seconds without a hit you begin to heal, but not in the Ring or the Lot.\n'
       + '- Without health you lie down for 20 seconds. A friend can lift you: step close and hold [[interact.use]].\n- Alone, or when nobody comes, your light goes out. You stand up again outside, and going back in is free.\n\n'
       + 'Whoever only watches can put coins into the shield of somebody who fights: look at them and press [[interact.use]].\n\n'
       + 'Stakes in the Ring and the Lot are taken from everybody or from nobody. A person can put 200 coins at stake in a day, and gets them back if the server stops in the middle.\n\n'

@@ -82,7 +82,7 @@ export function createBadgeTab(a, state, icon) {
     function drawDetail() {
       const d = state.def(chosen);
       if (!d) { detail.replaceChildren(); return; }
-      const group = GROUPS.find(g => g.id === d.group)?.title ?? (d.group === 'secret' ? 'On no list' : GROUPS.at(-1).title);
+      const group = GROUPS.find(g => g.id === d.group)?.title ?? (d.group === 'secret' ? 'Secret badge' :GROUPS.at(-1).title);
       detail.replaceChildren(h('div.accounts-badge-stage', null, quiet(icon(d, LARGE, { blank: !has(d) }))),
         h('div.accounts-badge-words', null, h('span.label', null, group), h('h3', null, d.title), h('p', null, d.blurb), ...status(d).filter(Boolean)),
         ...(has(d) ? [h('div.accounts-badge-act', null, pinButton(d))] : []));
@@ -95,10 +95,10 @@ export function createBadgeTab(a, state, icon) {
     drawSockets();
     drawDetail();
     const nodes = [
-      h('header.accounts-badge-head', null, h('div', null, h('h3', null, 'Badges'), h('p.sub', null, `${mine} of ${all.length}${secrets.length ? `, and ${secrets.length} on no list` : ''}. Every one is for something you did.`)), sockets),
+      h('header.accounts-badge-head', null, h('div', null, h('h3', null, 'Badges'), h('p.sub', null, `${mine} of ${all.length}${secrets.length ? `, and ${secrets.length} secret` : ''}. Every one is for something you did.`)), sockets),
       h('div.accounts-badge-body', null,
         h('div.accounts-badge-groups', null, groups.filter(g => g.list.length).map(g => section(g.title, `${g.list.filter(has).length} of ${g.list.length}`, g.list)),
-          section('On no list', null, secrets, 'Some badges are not written down anywhere. You will know when it happens.')),
+          section('Secret badges', null, secrets, 'Some badges are not written down anywhere. You will know when it happens.')),
         detail),
     ];
     return { nodes, on: { pins() { drawSockets(); drawDetail(); }, progress() { for (const t of tiles.values()) t.update(); drawDetail(); } } };

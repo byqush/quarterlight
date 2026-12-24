@@ -120,7 +120,7 @@ export function create(o) {
   o.on('restart', { rate: [6, 60] }, (ctx, { seconds }) => ({ at: closing.ask({ do: 'restart' }, { by: ctx.user, why: 'Quarterlight restarts in a moment.', seconds }) }));
 
   o.on('stay', {}, () => {
-    if (closing.at !== null && k.now() >= closing.at) k.fail('Too late, the launcher has the order already. Quarterlight is back in a few seconds.');
+    if (closing.at !== null && k.now() >= closing.at) k.fail('Too late, it has begun already. Quarterlight is back in a few seconds.');
     closing.stay();
     return {};
   });

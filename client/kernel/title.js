@@ -63,7 +63,7 @@ export function createTitle(app) {
       started = true;
       ui._sound('coin:insert');
       prompt.hidden = true;
-      stage.flash();
+      if (app.settings.get('shell.flashes') !== false) stage.flash();
       stage.go('glass', 1.25);
       setTimeout(() => { stage.idle(false); crt.hidden = false; show(known ? 'continue' : 'guest'); }, ui._calm() ? 60 : 720);
       crt.inert = !ui._calm();
@@ -149,21 +149,22 @@ export function createTitle(app) {
       continue: goOn, taken,
       guest: () => form({
         title: 'WHO HAS NEXT?', fields: [{ ...nameField, autocomplete: 'nickname', extra: dice }], action: 'PLAY',
-        sub: known?.guest ? `${known.name} is a guest without a password. Whoever starts a new name here leaves that one behind.` : 'A name is enough. You can add a password later.',
+        sub: known?.guest ? `${known.name} is a guest without a password. Keep that name to go on where you were. A new name leaves it behind.` : 'A name is enough. You can add a password later.',
         async send({ name }) {
           const answer = await app.http.post('/api/guest', { name }), mine = answer.me.name;
-          if (mine !== tidy(name)) ui.toast(`Somebody here is called ${tidy(name)} already, so you are ${mine}.`, { ms: 9000 });       // waits until the world is there
+          if (mine !== tidy(name) && answer.me.id !== known?.id) ui.toast(`Somebody here is called ${tidy(name)} already, so you are ${mine}.`, { ms: 9000 });       // waits until the world is there
           return answer;
         },
         after: [link('Sign in', 'signin'), link('Create an account', 'signup'), known ? link(`Back to ${known.name}`, 'continue') : null],
       }),
       signin: () => form({
-        title: 'WELCOME BACK', fields: [nameField, { key: 'password', label: 'PASSWORD', type: 'password', max: 200, autocomplete: 'current-password', extra: eye }], action: 'SIGN IN',
+        title: 'WELCOME BACK', sub: known?.guest ? `${known.name} is a guest without a password. Signing in as somebody else leaves that one behind.` : null, fields: [nameField, { key: 'password', label: 'PASSWORD', type: 'password', max: 200, autocomplete: 'current-password', extra: eye }], action: 'SIGN IN',
         send: v => app.http.post('/api/login', v), after: [link('Create an account', 'signup'), link('Back', before())],
       }),
       signup: () => form({
-        title: 'A NAME OF YOUR OWN', sub: 'Your password stays on this machine, and nobody can send you a new one. Keep it somewhere safe.',
-        fields: [nameField, { key: 'password', label: 'PASSWORD, 8 CHARACTERS OR MORE', type: 'password', max: 200, autocomplete: 'new-password', extra: eye }], action: 'CREATE ACCOUNT',
+        title: 'A NAME OF YOUR OWN',
+        sub: `${known?.guest ? `Keep the name ${known.name}, and it keeps everything. Another name leaves that guest behind. ` : 'Your password goes only to the computer this place runs on. '}Nobody can send you a new password, so keep it somewhere safe.`,
+        fields: [{ ...nameField, value: known?.guest ? known.name : '' }, { key: 'password', label: 'PASSWORD, 8 CHARACTERS OR MORE', type: 'password', max: 200, autocomplete: 'new-password', extra: eye }], action: 'CREATE ACCOUNT',
         send: v => app.http.post('/api/signup', v), after: [link('I have one already', 'signin'), link('Back', known ? 'continue' : 'guest')],
       }),
     };
@@ -176,7 +177,7 @@ export function createTitle(app) {
       crt.replaceChildren(pages[next]());
       const name = crt.querySelector('input[name=name]');
       if (name && typed) name.value = typed;
-      focusFirst();
+      if (next === 'signup' && known?.guest && name.value === known.name) { name.focus(); name.select(); } else focusFirst();      // whoever is somebody else types over it
     }
     function focusFirst() { ([...crt.querySelectorAll('input')].find(i => !i.value) ?? crt.querySelector('[data-autofocus], button.primary'))?.focus(); }
 

@@ -125,7 +125,7 @@ export function checkDatabase(file) {
     db = new DatabaseSync(at, { readOnly: true });
     db.exec('PRAGMA busy_timeout = 2000');
     const [first] = db.prepare('PRAGMA integrity_check(1)').all().map(r => r.integrity_check);
-    if (first !== 'ok') return no('This copy is damaged: some of its pages do not fit together.');
+    if (first !== 'ok') return no('This copy is damaged: parts of it cannot be read.');
     const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(r => r.name));
     if (!NEEDED.every(t => tables.has(t))) return no('This is not a Quarterlight database.');
     return { ok: true, text: 'This copy is whole.' };
@@ -189,7 +189,7 @@ export function swapIn(dataDir, file) {
     for (const side of ['', '-wal']) if (fs.existsSync(from + side)) fs.copyFileSync(from + side, ready + side);
     fold(ready);
     const again = checkDatabase(ready);
-    if (!again.ok) { removeWith(ready); return no('The copy could not be laid ready.'); }
+    if (!again.ok) { removeWith(ready); return no('The copy could not be prepared. Try another one.'); }
 
     if (fs.existsSync(live)) {
       let whole = true;
@@ -207,6 +207,6 @@ export function swapIn(dataDir, file) {
   } catch (err) {
     if (ready) try { removeWith(ready); } catch { /* the next attempt clears it away */ }
     const why = err.code === 'ENOSPC' ? 'The disk is full.' : `Going back did not work: ${err.message}.`;
-    return { ok: false, text: `${why} The database is still the one from before.`, kept };
+    return { ok: false, text: `${why} Everything is still as it was before.`, kept };
   }
 }

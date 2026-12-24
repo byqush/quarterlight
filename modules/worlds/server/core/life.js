@@ -105,6 +105,8 @@ export function createLife(k, w) {
   const written = (worldId, userId) => db.get('SELECT count(*) AS n FROM worlds_book WHERE world_id = ? AND user_id = ?', worldId, userId).n;
   /** Why this person cannot write now, or '' when they can. */
   function obstacle(world, user) {
+    const wait = w.wait(user, 'The guest book has to wait until then. You can still read it.');
+    if (wait) return wait;
     if (!wasThere(world.id, user.id) && world.ownerId !== user.id) return 'Only people who have been here can write in the book.';
     if (written(world.id, user.id) >= MOST.entries) return `You have written ${MOST.entries} lines here. Cross one out to write another.`;
     return '';
@@ -119,7 +121,6 @@ export function createLife(k, w) {
   w.on('sign', { rate: [6, 60] }, (ctx, { world: ref, text }) => {
     const world = w.need(ref, ctx.user), no = obstacle(world, ctx.user);
     if (no) k.fail(no);
-    if (k.tryUse('accounts')?.muted?.(ctx.user.id)) k.fail('You cannot write right now.');
     const row = { id: k.uid('g'), user_id: ctx.user.id, text: w.words(text), at: now() };
     db.run('INSERT INTO worlds_book VALUES (?, ?, ?, ?, ?)', row.id, world.id, row.user_id, row.text, row.at);
     k.bus.emit('worlds:signed', { worldId: world.id, userId: ctx.user.id });

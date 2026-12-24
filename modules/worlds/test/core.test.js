@@ -21,7 +21,7 @@ test('worlds: core', async t => {
   await bob.enter('overglass');
   const { card } = await ann.request('worlds.create', { name: 'Ann\'s Yard', template: 'core:studio', seed: 7 });
 
-  await t.test('a new world is private and nobody else learns that it exists', async () => {
+  await t.test('a new world is private and nobody else gets its card or its picture', async () => {
     assert.equal(card.visibility, 'private');
     assert.equal(card.mine, true);
     assert.equal(card.lit, false);

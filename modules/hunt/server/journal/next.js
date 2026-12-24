@@ -4,7 +4,7 @@
 // itself wants to have said.
 import { CITY, MARK, SLUG, TRIALS } from '../../shared/ids.js';
 
-const COUNT = ['No pane burns', 'One pane burns', 'Two panes burn', 'Three panes burn'];
+const COUNT = ['No pane is lit', 'One pane is lit', 'Two panes are lit', 'Three panes are lit'];
 const NUMBER = ['nobody', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const ORDER = ['memory', 'craft', 'nerve'];      // the shop is next door, the race is the longest way
 const CLOSE = 70, FOND = 25;                     // friendship, 0 to 100, see the service of modules/folk
@@ -18,8 +18,8 @@ function giver({ folk, friend, others }) {
   if (others === 1) return { text: 'One person who is online still holds theirs.', go: null };
   if (others > 1) return { text: `${others < NUMBER.length ? NUMBER[others][0].toUpperCase() + NUMBER[others].slice(1) : others} people who are online still hold theirs.`, go: null };
   if (friend && friend.points > 0) {
-    const how = friend.points >= FOND ? 'is fond of you, but not that fond yet' : 'has begun to know you, no more than that';
-    return { text: `${friend.name} ${how}.`, go: { world: CITY, mark: friend.mark, label: friend.name } };
+    const how = friend.points >= FOND ? 'likes you, but is not a close friend yet' : 'hardly knows you yet';
+    return { text: `${friend.name} ${how}. A favour brings you closer.`, go: { world: CITY, mark: friend.mark, label: friend.name } };
   }
   return { text: folk ? 'Nobody on this server can give you one yet: it takes a second player, or a friend among the townsfolk.' : 'Nobody on this server can give you one yet: it takes a second player.', go: null };
 }
@@ -42,25 +42,25 @@ export function nextStep(q) {
   if (!state.started) return step('Something is ringing on the terrace.', { world: CITY, mark: q.first, label: 'The terrace' });
 
   if (state.finale) {
-    const mine = state.given ? '' : ' You still hold yours. Who has none?';
+    const mine = state.given ? '' : ' You still hold a quarter to give away. Who has none?';
     if (q.world) return step(`You answered her question, and ${q.world.name} came out of it.${mine}`, { world: q.world.slug, label: q.world.name });
     return step(`You answered her question.${mine || ' What comes now is yours.'}`);
   }
 
   const won = TRIALS.filter(id => got.has(id)).length;
-  if (won === TRIALS.length && got.has('fourth')) return step('Four panes burn. At the foot of the great coin is a plaque with four slots.', { world: CITY, mark: MARK.plaque, label: 'The great coin' });
+  if (won === TRIALS.length && got.has('fourth')) return step('All four panes are lit. At the foot of the great coin is a plaque with four slots.', { world: CITY, mark: MARK.plaque, label: 'The great coin' });
 
   const find = id => trials.find(t => t.id === id), open = ORDER.map(find).filter(t => t && !t.solved && !t.missing);
   if (open.length) {
     const t = open[0];
-    if (!won && t.id === 'memory' && !q.seenShop) return step('Below the terrace stands the lowest house of the city, one lamp on. It was her Repair Shop.', { world: CITY, mark: MARK.shop, door: SLUG.shop, label: 'The Repair Shop' }, 'memory');
+    if (!won && t.id === 'memory' && !q.seenShop) return step('Below the terrace stands the lowest house of the city, one lamp on. It is Ida\'s Repair Shop.', { world: CITY, mark: MARK.shop, door: SLUG.shop, label: 'The Repair Shop' }, 'memory');
     const own = q.nextOf(t.id);
     return step(own?.text || t.riddle || `${t.title} is still open.`, own?.go ?? null, t.id);
   }
 
   const shut = trials.filter(t => t.missing && !t.solved);
   if (!got.has('fourth')) {
-    const who = giver(q), head = shut.length ? `${COUNT[won]}, and more cannot be won on this server. The fourth never can` : `${COUNT[won]}. The fourth cannot be won`;
+    const who = giver(q), head = shut.length ? `${COUNT[won]}, and nothing more can be won on this server. The fourth is always a gift` : `${COUNT[won]}. The fourth cannot be won`;
     return step(`${head}: somebody has to give you theirs. ${who.text}`, who.go, 'fourth');
   }
   const names = list(shut.map(t => t.title)), why = [...new Set(shut.map(t => t.missing))].join(' ');

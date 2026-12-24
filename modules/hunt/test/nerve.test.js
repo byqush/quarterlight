@@ -223,7 +223,7 @@ test('only who got her going again may open the hatch, and the quarter needs the
     assert.equal(inside.state.get(STATE.meter).presses, 1);
     ann.clear(); bob.clear();
     const told = await bob.next(NERVE.told, null, 45000);
-    assert.match(told.text, /Your own begins in The Chutes/);
+    assert.match(told.text, /not yours yet\. Your own way to it begins with the Mile, in The Chutes/);
     assert.deepEqual(quarters(a), ['nerve']); assert.deepEqual(quarters(b), []);
     assert.ok(inside.props.all('core:portal').length === 1 && inside.voxels.get(SITE.shutter.x, SITE.shutter.y0, SITE.shutter.z0) === 0, 'the way home is open');
     const free = (x, z) => [0, 1].every(h => inside.voxels.get(x, SITE.walkY + h, z) === 0);

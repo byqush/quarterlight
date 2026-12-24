@@ -52,7 +52,7 @@ test('a voice arrives beside its speaker, fades with the distance, and is sent o
       await p.app(wire, NEAR.voice);
       await p.app(app => { app.settings.set('social.voice', true); });
     }
-    for (const p of [ann, bob]) await p.wait(() => document.querySelector('.social-voice-lamp')?.textContent.includes('1 person in earshot'), 20000);
+    for (const p of [ann, bob]) await p.wait(() => document.querySelector('.social-voice-lamp')?.textContent.includes('1 person in voice range'), 20000);
 
     const [a, b] = await Promise.all([ann, bob].map(p => p.app(app => app.store.get('me').id)));
     /** Bob stands d metres from Ann, she holds the key: what he hears. */

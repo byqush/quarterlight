@@ -97,7 +97,7 @@ export function createBoard({ app, device }) {
       m.brief ? null : h('span.shell-board-initials', { role: 'cell', style: { '--tone': tone } }, p.initials),
       h('span.shell-board-name', { role: 'cell' }, p.name),
       h('span.shell-board-signs', { role: 'cell' }, p.talks ? sign('talks', 'mic', 'Talking') : null, p.builds ? sign('builds', 'hammer', 'Building') : null, p.away ? sign('away', 'moon', 'Away') : null,
-        p.owner ? sign('wright', 'crown', 'Wright') : null, p.party ? sign('party', 'users', 'Party') : p.friend ? sign('friend', 'heart', 'Friend') : null,
+        p.owner ? sign('wright', 'crown', 'Owner') : null, p.party ? sign('party', 'users', 'Party') : p.friend ? sign('friend', 'heart', 'Friend') : null,
         p.me ? [sign('me', 'user', 'You'), m.brief ? null : h('span.shell-board-ping', null, app.net.online ? `${Math.round(app.net.ping)} ms` : 'offline')] : null),
       m.cols.map((c, i) => h('span.shell-board-value', { role: 'cell', class: i === key ? 'is-key' : '' }, cellText(p.values[i]))));
   }
@@ -114,7 +114,7 @@ export function createBoard({ app, device }) {
       head(), m.people.slice(i * per, (i + 1) * per).map(p => row(p, m)))));
     view.replaceChildren(
       h('header.shell-board-head', null, h('strong.shell-board-title', null, m.name),
-        h('span.shell-board-count', null, h('b', null, n), n === 1 ? ' person here' : ' people here', m.most ? h('span', null, full ? ', the house is full' : `, room for ${m.most}`) : null)),
+        h('span.shell-board-count', null, h('b', null, n), n === 1 ? ' person here' : ' people here', m.most ? h('span', null, full ? ', and no room for more' : `, ${m.most} at most`) : null)),
       lists, ...(device.kind === 'touch' ? [h('p.shell-board-foot', null, 'Tap to close')] : []),
     );
     lists.scrollTop = top;

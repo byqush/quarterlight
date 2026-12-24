@@ -27,13 +27,13 @@ function sounds(app) {
   add('charge', { caption: 'It charges', seconds: 1 }, (ctx, out, at) => { noise(ctx, out, at, { f: 260, to: 1700, gain: 0.8, a: 0.18, d: 0.5, q: 0.8 }); tone(ctx, out, at, { f: 60, to: 150, gain: 0.5, a: 0.2, d: 0.4, type: 'sawtooth' }); });
   add('open', { caption: 'Steam. Its core lies open', seconds: 1.6, priority: 4 }, (ctx, out, at) => { noise(ctx, out, at, { f: 5200, to: 2200, gain: 0.55, a: 0.03, d: 1.3, q: 0.5, type: 'highpass' }); clang(ctx, out, at, { f: 190, gain: 0.4, d: 0.5 }); [392, 523.3, 784].forEach((f, i) => tone(ctx, out, at + 0.12 + i * 0.09, { f, gain: 0.28, d: 0.4, type: 'triangle' })); });
   add('close', { caption: 'It closes again', seconds: 0.6, volume: 0.6 }, (ctx, out, at) => { clang(ctx, out, at, { f: 150, gain: 0.5, d: 0.35, bright: 0.4 }); tone(ctx, out, at, { f: 300, to: 110, gain: 0.3, d: 0.2 }); });
-  add('turn', { caption: 'A factory horn. It changes its ways', seconds: 2, priority: 4 }, (ctx, out, at) => { for (const f of [87.3, 110, 116.5, 174.6]) tone(ctx, out, at, { f, to: f * 0.985, gain: 0.26, a: 0.12, d: 1.5, type: 'sawtooth' }); noise(ctx, out, at, { f: 700, gain: 0.2, a: 0.1, d: 1.2 }); });
+  add('turn', { caption: 'A factory horn. New attacks begin', seconds: 2, priority: 4 }, (ctx, out, at) => { for (const f of [87.3, 110, 116.5, 174.6]) tone(ctx, out, at, { f, to: f * 0.985, gain: 0.26, a: 0.12, d: 1.5, type: 'sawtooth' }); noise(ctx, out, at, { f: 700, gain: 0.2, a: 0.1, d: 1.2 }); });
   add('call', { caption: 'It rings for help', seconds: 1.4 }, (ctx, out, at) => { for (let i = 0; i < 6; i++) clang(ctx, out, at + i * 0.14, { f: 880, gain: 0.25, d: 0.16, bright: 1.2 }); });
   add('fall', { caption: 'It comes apart', seconds: 3.6, priority: 5, volume: 1 }, (ctx, out, at) => {
     for (let i = 0; i < 14; i++) clang(ctx, out, at + i * 0.13 + Math.random() * 0.1, { f: 90 + Math.random() * 420, gain: 0.32 * (1 - i * 0.04), d: 0.5 });
     tone(ctx, out, at, { f: 130, to: 24, gain: 0.9, a: 0.4, d: 1.4 }); noise(ctx, out, at + 0.5, { f: 1400, to: 90, gain: 0.8, a: 0.3, d: 1.6, q: 0.5 });
   });
-  add('gift', { caption: 'A lamp mends somebody', seconds: 0.9, volume: 0.7, priority: 2 }, (ctx, out, at) => { [523.3, 659.3, 987.8].forEach((f, i) => tone(ctx, out, at + i * 0.07, { f, gain: 0.35, d: 0.5, type: 'triangle' })); });
+  add('gift', { caption: 'A lamp heals somebody', seconds: 0.9, volume: 0.7, priority: 2 }, (ctx, out, at) => { [523.3, 659.3, 987.8].forEach((f, i) => tone(ctx, out, at + i * 0.07, { f, gain: 0.35, d: 0.5, type: 'triangle' })); });
 }
 
 export function create(arena) {
@@ -152,7 +152,7 @@ export function create(arena) {
     if (hp <= 0) return 'Broken';
     if (isOpen(act)) return 'Open. Hit it now';
     if (act.n === 'enter') return BOSSES[kind].sub;
-    if (act.n === 'turn') return 'It changes its ways. Teal light mends';
+    if (act.n === 'turn') return 'New attacks. Teal light heals you';
     return LINES[kind]?.[act.n] ?? CLOSED;
   }
   function frame() {
@@ -193,7 +193,7 @@ export function create(arena) {
     arena.fight?.still?.();
     const many = last.names.length, others = last.names.filter(n => n !== me.name);
     app.ui.banner('THE PRESS IS BROKEN', { sub: `${clock(last.ms)}${last.record ? ', the fastest so far' : ''}`, tone: 'ember', ms: 4600 });
-    setTimeout(() => { if (arena.inYard()) show(h('b', null, clock(last.ms)), h('span', null, many > 1 ? `With ${others.slice(0, 2).join(' and ')}${others.length > 2 ? ` and ${others.length - 2} more` : ''}. In the Pit it waits again, at the end of wave 10.` : 'Alone. Up to eight can ring that bell: bring a friend, and it brings more iron.')); }, 5200);
+    setTimeout(() => { if (arena.inYard()) show(h('b', null, clock(last.ms)), h('span', null, many > 1 ? `With ${others.slice(0, 2).join(' and ')}${others.length > 2 ? ` and ${others.length - 2} more` : ''}. You can meet it again in the Pit, in wave 10.` : 'Alone. Up to eight can fight it together: bring a friend, and it brings more iron.')); }, 5200);
   });
   app.bus.on('world:leave', () => { clearTimeout(afterTimer); after.show(false); zone(false); live.clear(); heat = 0; on = null; hud.show(false); });
 

@@ -76,7 +76,7 @@ export function create(eco) {
       list.classList.toggle('is-bare', !tiles.length);
       if (!tiles.length) {
         if (stocking) list.append(cards.empty('backpack', 'There is nothing in your bag that you could sell.'));
-        else if (data.mine) list.append(cards.empty('store', 'Your counter is ready, you are not quite.', eco.board?.notice?.(data.no) ?? h('p', null, data.no)));
+        else if (data.mine) list.append(cards.empty('store', 'Your counter is ready, but you cannot sell yet.', eco.board?.notice?.(data.no) ?? h('p', null, data.no)));
         else list.append(cards.empty('store', counter() ? 'Nothing is for sale here right now.' : 'The shelves are empty today. Come back tomorrow.'));
       }
       if (at >= 0) list.children[Math.min(at, list.children.length - 1)]?.focus?.({ preventScroll: true });

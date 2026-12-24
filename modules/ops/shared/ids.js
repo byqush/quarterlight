@@ -10,7 +10,7 @@ export const MSG = {
   say: 'ops.say',              // { text } -> { heard }       admin: one sentence for everybody
   restart: 'ops.restart',      // { seconds } -> { at }       admin
   stay: 'ops.stay',            // {} -> {}                    admin: takes an announced restart back
-  closing: 'ops.closing',      // told to everybody: { at, why, back, to } the lights go off at this server time; at null: they stay on; back: what is not in the copy will be gone, to: the moment it is from, in words
+  closing: 'ops.closing',      // told to everybody: { at, why, back, shut, to } the lights go off at this server time; at null: they stay on; shut: the doors close, other devices are out afterwards; back: what is not in the copy will be gone, to: the moment it is from, in words
   // copies of everything (vault)
   vault: 'ops.vault',          // {} -> VAULT                 admin
   keep: 'ops.keep',            // { label } -> VAULT          admin: a copy now

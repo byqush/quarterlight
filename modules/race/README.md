@@ -50,7 +50,7 @@ Scores `race:change` and `race:mile` (ms, `meta { place, count, medal }`). In th
 
 ## Coins
 
-Coming in 10 (Small Change) or 20 (the Mile), 5 for each of up to three people beaten, at most 300 a day through `economy.reward`. Medals once: gold 40, silver 25, bronze 15, and a better one brings the lesser ones with it.
+Coming in 10 (Small Change) or 12 (the Mile), 5 for each of up to three people beaten, at most 150 a day through `economy.reward`. Medals once: gold 40, silver 25, bronze 15, and a better one brings the lesser ones with it.
 
 ## Keys
 

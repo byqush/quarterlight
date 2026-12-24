@@ -135,7 +135,7 @@ export function createTravel(app) {
   async function to(worldId, opts = {}) {
     if (trip || travel.busy) throw new Error('You are already on your way.');
     if (!net.online || returning) {
-      const err = new Error('The line is down right now. Your place here is kept, go on when it is back.');
+      const err = new Error('There is no connection right now. Your place here is kept, go on when it is back.');
       app.ui.toast(err.message, { kind: 'warn' });
       throw err;
     }
@@ -271,7 +271,7 @@ export function createTravel(app) {
     net._hold(HOLD.NONE);
     clearTimeout(rest);
     rest = setTimeout(() => app.player.hold('line', true), REST);
-    if (travel.busy) app.ui.busy(true, 'The line broke on the way. Trying again');
+    if (travel.busy) app.ui.busy(true, 'The connection was lost on the way. Trying again');
     prepare(runs);
   }
   function lineBack() {

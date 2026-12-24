@@ -77,7 +77,7 @@ export function createForm(app, core, { tool }) {
       const data = dataOf(prop);
       for (const f of def.fields ?? []) { const c = createField(app, def, f, data[f.key], (value, atOnce) => change(prop.id, def, f, value, atOnce)); if (c) fields.set(f.key, c); }
       sizes = createSizes(tool().state());
-      const again = h('button', { title: 'Take one like this into the hand', onclick() { const p = tool().selected(); tool().letGo(); if (p) tool().take(p); } }, icon('copy', 18), 'Another one');
+      const again = h('button', { title: 'Into your hand, to put down one more', onclick() { const p = tool().selected(); tool().letGo(); if (p) tool().take(p); } }, icon('copy', 18), 'Take one like this');
       const away = h('button.danger', { onclick: () => tool().remove() }, icon('trash-2', 18), 'Take away');
       el.append(h('div.build-thing-form', null,
         h('header', null, h('img', { alt: '', src: props.icon(def.id) }), h('div', null, h('b', null, def.title), h('span', null, def.category))),

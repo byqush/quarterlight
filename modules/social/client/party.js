@@ -56,7 +56,7 @@ export function createParty(c) {
     const answer = yes => async () => { invites.delete(d.party); await request('answer', { party: d.party, yes }); };
     invites.set(d.party, c.ask({
       id: `party:${d.party}`, face: kit.face(d.from, 44), title: `Travel with ${d.from.name}?`, tone: 'teal', sound: 'social:party-ask',
-      text: party ? `${d.from.name} asks you into a party. You would leave yours.` : d.size > 1 ? `There is a place for you in a party of ${d.size}.` : 'A party goes through every door together.',
+      text: party ? `${d.from.name} invites you into a party. If you say yes, you leave yours.` : d.size > 1 ? `There is a place for you in a party of ${d.size}.` : 'A party goes through every door together.',
       yes: 'Come along', no: 'Not now', seconds: Math.max(3, (d.until - net.now()) / 1000),
       onYes: answer(true), onNo: answer(false), onGone: () => { invites.delete(d.party); },
     }));
@@ -64,10 +64,10 @@ export function createParty(c) {
 
   async function invite(to) {
     await request('invite', { to });
-    ui.toast('The question is on its way.', { kind: 'good', icon: 'users-round' });
+    ui.toast('Your invitation is on its way.', { kind: 'good', icon: 'users-round' });
   }
   ui.playerMenu({
-    id: 'social.party', label: 'Ask into my party', icon: 'users-round', order: 30,
+    id: 'social.party', label: 'Invite into your party', icon: 'users-round', order: 30,
     when: p => !has(p.id) && (party?.members.length ?? 1) < MOST.party, run: p => invite(p.id),
   });
 
@@ -95,8 +95,8 @@ export function createParty(c) {
 
   /** I lead, and somebody could not follow: who, why, and the one thing that helps. */
   net.on('social.party.behind', d => {
-    const names = d.who.map(p => p.name), title = `${list(names)} could not come along`, only = names.length === 1;
-    const act = d.call.length ? { yes: only ? `Call ${names[0]}` : 'Call them', onYes: () => callAll(d.who.filter(p => d.call.includes(p.id))) }
+    const names = d.who.map(p => p.name), title = `${list(names)} could not come along`;
+    const act = d.call.length ? { yes: 'Ask them to come', onYes: () => callAll(d.who.filter(p => d.call.includes(p.id))) }
       : d.join ? { yes: `Back to ${d.who.find(p => p.id === d.join).name}`, onYes: () => net.request('social.join', { id: d.join }) } : null;
     if (!act) { ui.toast(`${title}. ${d.text}`, { icon: 'users-round', kind: 'warn', ms: 8000 }); return; }
     c.ask({ id: 'party.behind', face: kit.face(d.who[0], 44), title, text: d.text, tone: 'bulb', no: 'Go on alone', seconds: 40, ...act });
@@ -113,7 +113,7 @@ export function createParty(c) {
     c.ask({
       id: 'party.over', icon: 'users-round', title: d.text, text: `You travelled with ${list(d.who)}.`, tone: 'teal', sound: 'social:party-ask', seconds: 60,
       yes: d.going ? 'Go back in' : 'Form it again', no: 'Not now',
-      onYes: async () => { if ((await request('back')).asked) ui.toast('The question is on its way.', { kind: 'good', icon: 'users-round' }); },
+      onYes: async () => { if ((await request('back')).asked) ui.toast('Your invitation is on its way.', { kind: 'good', icon: 'users-round' }); },
     });
   });
 

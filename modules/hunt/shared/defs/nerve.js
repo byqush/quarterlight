@@ -55,7 +55,7 @@ export const REACH = 4;                // metres from the meter to press its but
 const ENDS = { hidden: true, category: 'Signs' };
 export const PROPS = [
   {
-    ...ENDS, id: PROP.hatch, title: 'A shut chute', tags: ['ida', 'chute'], size: [4, 4.1, 2.4], use: 'Open the hatch', range: 3.8,
+    ...ENDS, id: PROP.hatch, title: 'The Shut Chute', tags: ['ida', 'chute'], size: [4, 4.1, 2.4], use: 'Open the hatch', range: 3.8,
     colliders: [{ c: [0, 1.9, -0.6], h: [1.75, 1.9, 0.8] }, { c: [2.15, 1.3, -0.2], h: [0.16, 1.3, 0.16] }],
   },
   { ...ENDS, id: THING.clock, title: 'Clock in a hurry', tags: ['amalgam', 'clock'], size: [5, 7, 0.6], mount: 'wall', colliders: 'none', light: { rgb: [9, 9, 13], at: [0, 4, 2] } },
@@ -71,9 +71,9 @@ export const BLOCKS = [
 export const ITEMS = [];
 export const HELP = [
   {
-    id: 'hunt:nerve', title: 'The shut chute', group: 'The Hunt',
-    body: 'In the yard of The Chutes stands a hatch with a sign: out of order. Beside it is a lamp, and it burns for some people and not for others. It has to do with how they ride the Mile.\n\n'
-      + 'Behind the hatch one goes on foot. Whoever falls lands in a net and climbs back up, as often as they like.\n\n'
-      + 'Friends who stand beside you can come along. They earn the quarter as well when the lamp burns for them, too.',
+    id: 'hunt:nerve', title: 'The Shut Chute', group: 'The Hunt',
+    body: 'In the yard of The Chutes stands a hatch with a sign: out of order. Beside it is a lamp, and it is lit for some people and not for others. It has to do with how they ride the Mile.\n\n'
+      + 'Behind the hatch you go on foot. If you fall, you land in a net and climb back up, as often as you like.\n\n'
+      + 'Friends who stand beside you can come along. They earn the quarter as well if the lamp is lit for them, too, and they go all the way with you.',
   },
 ];

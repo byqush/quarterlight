@@ -73,8 +73,8 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
   root.name = 'voxels';
   scene.add(root);
   const blocks = createPages({ parent: root, material: materials.solid, name: 'blocks', castShadow: true, plants }), panes = createPanes({ parent: root, material: materials.clear, name: 'panes' });
-  let world = null, flags, inWork, known, touched, since, lightSeq, meshSeq, table = null, spent = 0, drawn, near, groups, seq = 1, epoch = 0;
-  let ready = [], settles = [];
+  let world = null, flags, inWork, known, touched, since, lightSeq, lightDone, meshSeq, table = null, spent = 0, drawn, near, groups, seq = 1, epoch = 0;
+  let ready = [], answered = [], settles = [];       // answered: edits whose last job is done. They go before everything else, in the order in which they were finished
   const eye = new THREE.Vector3(), ahead = new THREE.Vector3(), focus = new THREE.Vector3();
   const padded = new Uint16Array(PADDED), glimpse = [0, 0, 0, 0], one = { rgb: new Uint16Array(1), sd: new Uint8Array(2) };
   const totals = { jobs: 0, meshMs: 0, lightMs: 0, worstMesh: 0, worstLight: 0 };
@@ -194,19 +194,28 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
 
   // Light boxes all go to the first worker, one after another, so a newer one can never be overtaken by an older one.
   function relight(box, group) {
-    const mine = epoch;
+    const mine = epoch, asked = seq;
     eachChunk(box, (a, b, c) => { lightSeq[world.chunkIndex(a, b, c)] = seq; });
     group.left++;
     pool.ask(0, { t: 'relight', box }, res => {
       if (mine !== epoch) return;
-      if (res) { count(res); finish(group, () => volume.putBox(box, res.light, group.wave), true); } else finish(group, null, true);
+      if (res) { count(res); finish(group, () => putLight(box, res.light, group.wave, asked), true); } else finish(group, null, true);
+      unseen();
     });
+  }
+
+  /** An edit that had to wait for a mesh can come after a newer one. Its light is out of date by then: the chunks are lit once more instead. */
+  function putLight(box, light, wave, asked) {
+    let late = false;
+    eachChunk(box, (a, b, c) => { if (lightDone[world.chunkIndex(a, b, c)] > asked) late = true; });
+    eachChunk(box, (a, b, c) => { if (late) mark(a, b, c, LIGHT | URGENT); else lightDone[world.chunkIndex(a, b, c)] = asked; });
+    if (!late) volume.putBox(box, light, wave);
   }
 
   /** One job of a group is done; when it was the last, everything goes on screen together. first: light goes before meshes. */
   function finish(group, run, first) {
     if (run) { if (first) group.run.unshift(run); else group.run.push(run); }
-    if (--group.left === 0) ready.unshift({ bytes: 0, now: true, run() { for (const fn of group.run) fn(); } });
+    if (--group.left === 0) answered.push({ bytes: 0, run() { for (const fn of group.run) fn(); } });
   }
 
   // ── choosing and applying ─────────────────────────────────────────────
@@ -257,15 +266,31 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
     pool.ask(w, { t: 'build', cx, cy, cz, mesh: (f & MESH) !== 0, light: (f & LIGHT) !== 0 }, res => {
       if (mine !== epoch) return;
       const apply = res && (() => {
-        if (f & LIGHT) { if (lightSeq[i] >= asked) mark(cx, cy, cz, LIGHT); else volume.putChunk(i, res.light); }
+        if (f & LIGHT) { if (lightSeq[i] >= asked) mark(cx, cy, cz, LIGHT); else { lightDone[i] = asked; volume.putChunk(i, res.light); } }
         if (f & MESH && meshSeq[i] < asked) show(i, cx, cy, cz, res.mesh);
       });
       const bytes = res ? (res.mesh?.solid?.pos.byteLength ?? 0) * 1.5 + (res.light ? 131072 : 0) : 0, done = () => { inWork[i] = 0; };
       if (res) count(res);
       if (waiting) { for (let g = 0; g < waiting.length; g++) finish(waiting[g], g === 0 ? () => { apply?.(); done(); } : null, false); } else ready.push({ bytes, now: urgent, run() { apply?.(); done(); } });
+      unseen();
       pump();
     });
   }
+
+  /** Puts what the workers have sent into the world, as much as one picture can take. all: everything. */
+  function apply(all = false) {
+    const t0 = performance.now(), budget = settles.length ? COVERED : BUDGET;
+    let bytes = 0, n = 0;
+    while (answered.length || ready.length) {
+      if (!all && !answered.length && !ready[0].now && n > 0 && (performance.now() - t0 > budget.ms || bytes > budget.bytes)) break;
+      const item = answered.shift() ?? ready.shift();
+      bytes += item.bytes; n++;
+      try { item.run(); } catch (err) { report(err); }
+    }
+  }
+
+  /** A hidden page draws no pictures, and what waited for the next one would pile up for hours while others build. */
+  function unseen() { if (globalThis.document?.hidden) { apply(true); pump(); } }
 
   function show(i, cx, cy, cz, { solid, clear }) {
     const x = cx * CHUNK, y = cy * CHUNK, z = cz * CHUNK, on = near[cx + cz * world.chunks[0]] === 1;
@@ -287,14 +312,7 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
     spent = 0;
     camera.getWorldPosition(eye); camera.getWorldDirection(ahead);
     if (settles.length) focus.copy(settles[0].at); else focus.copy(eye);
-    const t0 = performance.now(), budget = settles.length ? COVERED : BUDGET;
-    let bytes = 0, n = 0;
-    while (ready.length) {
-      if (!ready[0].now && n > 0 && (performance.now() - t0 > budget.ms || bytes > budget.bytes)) break;
-      const item = ready.shift();
-      bytes += item.bytes; n++;
-      try { item.run(); } catch (err) { report(err); }
-    }
+    apply();
     pump();
     hideFar();
     panes.frame(camera);
@@ -333,13 +351,13 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
     enter(next) {
       world = next;
       const n = world.count;
-      flags = new Uint8Array(n); inWork = new Uint8Array(n); known = new Uint8Array(n); touched = new Float64Array(n); since = new Float64Array(n); lightSeq = new Float64Array(n); meshSeq = new Float64Array(n);
-      drawn = new Uint8Array(n); near = new Uint8Array(next.chunks[0] * next.chunks[2]); groups = new Map(); ready = [];
+      flags = new Uint8Array(n); inWork = new Uint8Array(n); known = new Uint8Array(n); touched = new Float64Array(n); since = new Float64Array(n); lightSeq = new Float64Array(n); lightDone = new Float64Array(n); meshSeq = new Float64Array(n);
+      drawn = new Uint8Array(n); near = new Uint8Array(next.chunks[0] * next.chunks[2]); groups = new Map(); ready = []; answered = [];
     },
     leave() {
       epoch++;
       blocks.clear(); panes.clear();
-      world = null; ready = [];
+      world = null; ready = []; answered = [];
       for (const s of settles) s.resolve();
       settles = [];
     },
@@ -349,6 +367,6 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
     /** After the graphics context was lost. The pages keep their content and three.js sends it again by itself. */
     rebuild() {},
     sizes: () => ({ blocks: blocks.totals(), panes: panes.totals() }),
-    pending() { let n = ready.length; if (world) for (let i = 0; i < flags.length; i++) if (flags[i] || inWork[i]) n++; return n; },
+    pending() { let n = ready.length + answered.length; if (world) for (let i = 0; i < flags.length; i++) if (flags[i] || inWork[i]) n++; return n; },
   };
 }

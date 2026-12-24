@@ -33,6 +33,7 @@ function find(names) {
       if (!own.length) throw new Error(`Module ${name} has no tests in modules/${name}/test`);
       return own;
     }
+    if (['client', 'server', 'shared'].includes(name)) return filesUnder(ROOT, name).filter(isTest);
     const file = `tests/${name}.test.js`;
     if (fs.existsSync(path.join(ROOT, file))) return [file];
     throw new Error(`"${name}" is neither a module, nor a test file, nor the name of one in tests/`);

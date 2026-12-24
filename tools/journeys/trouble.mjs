@@ -152,7 +152,7 @@ export default {
       id: 'banned', title: 'Somebody is banned, and the door stays shut', tolerate: REFUSED,
       async run(j) {
         await decide('Bob', 'Ban', AGAIN);
-        await ann.do('until "The line is cut now" 4000', 'wait 400');
+        await ann.do('until "They have to leave now" 4000', 'wait 400');
         await ann.picture('the decision');
         await ann.press('Ban');
         await j.expect('the ban is on record with its reason and the name of Ann', () => { const [s] = j.truth.sanctions(j.b); return s?.kind === 'ban' && s.reason === AGAIN && s.byName === 'Ann'; });

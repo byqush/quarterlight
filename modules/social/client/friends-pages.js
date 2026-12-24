@@ -110,7 +110,7 @@ export function createFriendPages(c, f) {
       return row(p.id, p, world ? `In ${world.name}` : 'Online', 'on', `${state}${join}`,
         () => [join ? goTo(p, 'Join') : null, small('call', 'megaphone', `Ask ${p.name} to come here`, () => f.call(p.id)), whisper(p), end(p)]);
     }
-    return row(p.id, p, seen ? `Last here ${kit.ago(seen)}` : 'Away', 'off', state, () => [letter(p), end(p)]);
+    return row(p.id, p, seen ? `Last online ${kit.ago(seen)}` : 'Not online', 'off', state, () => [letter(p), end(p)]);
   };
 
   function mountFriends(el) {
@@ -130,7 +130,7 @@ export function createFriendPages(c, f) {
       toggle.checked = f.share();
     } });
     el.append(h('div.social-friend-foot', null, h('label', { for: 'social-friend-share' }, h('strong', null, 'Friends may see where I am'),
-      h('span', null, 'They see the name of the world and can join you. Private worlds are never shown.')), toggle));
+      h('span', null, 'This counts for your party and your Row too. They see the name of the world and can join you. A private world shows only to people who may enter it.')), toggle));
 
     async function search(e) {
       e.preventDefault();
@@ -151,11 +151,11 @@ export function createFriendPages(c, f) {
       const who = found && (f.friends().find(p => p.id === found.id) ?? found), bond = who && f.bond(who.id), others = p => p.id !== who?.id && fits(p);
       const online = of('online').sort((a, b) => Number(b.place.join) - Number(a.place.join)), offline = of('offline').sort((a, b) => b.place.seen - a.place.seen);
       sections.draw([
-        { id: 'found', title: 'Found', rows: !who ? [] : [bond === 'friend' ? friendRow(who) : row(who.id, who, bond === 'asks' ? 'Wants to be friends' : bond === 'sent' ? 'Has your request' : who.online ? 'Online' : 'Not here right now', who.online ? 'on' : 'off', bond, () => approach(who, bond))] },
+        { id: 'found', title: 'Found', rows: !who ? [] : [bond === 'friend' ? friendRow(who) : row(who.id, who, bond === 'asks' ? 'Wants to be friends' : bond === 'sent' ? 'Has your request' : who.online ? 'Online' : 'Not online right now', who.online ? 'on' : 'off', bond, () => approach(who, bond))] },
         { id: 'asks', title: 'Want to be friends', rows: f.asks().filter(others).map(p => row(p.id, p, `Asked ${kit.ago(p.at)}`, p.online ? 'on' : 'off', 'asks', () => approach(p, 'asks'))) },
         { id: 'here', title: 'In this world', rows: of('here').map(friendRow) },
         { id: 'online', title: 'Online', rows: online.map(friendRow) },
-        { id: 'offline', title: 'Away', rows: offline.map(friendRow) },
+        { id: 'offline', title: 'Not online', rows: offline.map(friendRow) },
         { id: 'sent', title: 'Have your request', rows: f.sent().filter(others).sort(byName).map(p => row(p.id, p, 'Waiting for an answer', p.online ? 'on' : 'off', 'sent', () => approach(p, 'sent'))) },
       ]);
       const total = f.friends().length + f.asks().length + f.sent().length;

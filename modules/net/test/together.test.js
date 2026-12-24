@@ -93,7 +93,7 @@ test('everybody who could not come is named, with a reason', async () => {
   assert.deepEqual(moved, ids([a, b, c]));
   assert.equal(room.players.size, 3);
   assert.deepEqual(left.map(l => l.id), [gone.me.id, 'u_unknown', d.me.id, extra.me.id]);
-  assert.match(left[0].reason, /not here right now/);
+  assert.match(left[0].reason, /not online right now/);
   assert.match(left[2].reason, /not welcome/);
   assert.match(left[3].reason, /holds 3 people at most/);
   assert.equal((await net.gather([gone.me.id], w.id)).room, null);
@@ -270,7 +270,7 @@ test('through a door: along when it is open, with a sentence when it is not', as
   assert.equal(body(ben)._extra.watched, 1);
 
   await k.rooms.send(ben.me.id, shut.id);
-  assert.match((await ann.next('net.watching')).reason, /a door that is closed to you/);
+  assert.match((await ann.next('net.watching')).reason, /a world that is closed to you/);
   assert.equal(roomOf(ann).world.id, open.id);
 
   await ben.enter(open.id);

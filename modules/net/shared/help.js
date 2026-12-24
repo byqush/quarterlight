@@ -2,10 +2,10 @@
 
 export const HELP = [
   {
-    id: 'net:line', title: 'When the line drops', group: 'Playing',
+    id: 'net:line', title: 'When the connection is lost', group: 'Playing',
     body: 'Your place is kept for half a minute. You need not do anything: the page finds its way back by itself, and you go on where you stood.\n\n'
       + 'Others see you standing still meanwhile, with CONTINUE? and a countdown above your head, as on any good machine. Continuing is always free here. What you built in the last seconds is kept and sent again, however long it takes. What somebody else has built there meanwhile stays, and if a block of yours does not make it, you are told.\n\n'
-      + '[[ui.perf]] shows how your line is doing.',
+      + '[[ui.perf]] shows how good your connection is.',
   },
   {
     id: 'net:copies', title: 'Copies of a world', group: 'Playing',

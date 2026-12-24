@@ -1,5 +1,5 @@
 // Earning. Every reward of every squad comes through reward(): paid once per key, with a limit per day, and always with a reason the player can read.
-import { DAY_CAP, PAY, TELL } from '../shared/rules.js';
+import { DAY_CAP, EARN_NOT, PAY, TELL } from '../shared/rules.js';
 
 const KEEP_DAYS = 8, DAY_MS = 86400000;
 const two = n => String(n).padStart(2, '0');
@@ -54,7 +54,7 @@ export function createPay(k, goods) {
       }
       if (pay) {
         k.wallet.grant(userId, pay, reason);
-        if (source !== 'welcome') db.run('INSERT INTO economy_people VALUES (?, ?) ON CONFLICT DO UPDATE SET earned = earned + excluded.earned', userId, pay);
+        if (!EARN_NOT.test(key ?? '')) db.run('INSERT INTO economy_people VALUES (?, ?) ON CONFLICT DO UPDATE SET earned = earned + excluded.earned', userId, pay);
       }
       const given = [];
       for (const { item, qty } of list) { const stack = goods.give(userId, item, qty, { how: reason }); if (stack) given.push({ item, qty, meta: stack.meta }); }

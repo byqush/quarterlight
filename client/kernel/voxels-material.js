@@ -115,6 +115,7 @@ uniform sampler3D uVolRgb, uVolSd;
 uniform vec3 uVolSize;
 uniform float uStudio;         // 1: no world around it (icons), light comes from the uniforms alone
 uniform float uDetail;         // quality level 0..3
+uniform float uSteady;         // 1: nothing may flicker
 uniform vec4 uTint;            // colour and strength laid over everything (ghosts)
 ${QL_UNIFORMS}
 ${QL_FUNCS}
@@ -304,6 +305,7 @@ void main() {
   if (glow > 0.0) {
     float power = 1.0;
     if (anim == 1) power = 0.72 + 0.28 * sin(uTime * 1.9 + dot(cell, vec3(0.31, 0.17, 0.23)));
+    else if (anim == 2 && uSteady > 0.5) power = 0.86;                  // what it is on average
     else if (anim == 2) { float h = hash13(cell + 7.0), k = hash13(vec3(floor(uTime * (7.0 + h * 6.0)), h * 91.0, 3.0)); power = k > 0.86 ? 0.35 : 0.86 + k * 0.16; }
     if (mode == 2 && vMore.y < -0.5) { vec2 bulb = floor(vUv.zw * 4.0); power *= fract((bulb.x + bulb.y) * 0.25 - uTime * 0.9) < 0.5 ? 1.0 : 0.12; }
     vec3 shine;
@@ -375,7 +377,7 @@ export function createLooks(renderer, shared) {
     generateMipmaps: true, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
   });
   const volume = { uVolRgb: { value: null }, uVolSd: { value: null }, uVolSize: { value: new THREE.Vector3(1, 1, 1) } };
-  const own = { uLook: { value: table }, uPaint: { value: paint }, uDetail: { value: 2 }, ...volume };
+  const own = { uLook: { value: table }, uPaint: { value: paint }, uDetail: { value: 2 }, uSteady: { value: 0 }, ...volume };
   const gl = renderer.getContext();
   const plants = new Uint8Array(NUMS);
   let painted = 0;
@@ -388,7 +390,7 @@ export function createLooks(renderer, shared) {
   });
 
   return {
-    volume, detail: own.uDetail, material,
+    volume, detail: own.uDetail, steady: own.uSteady, material,
     /** 1 for every block number that is a plant. */
     plants,
     get painted() { return painted === LAYERS.length; },

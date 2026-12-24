@@ -35,7 +35,7 @@ export function createCrate(club) {
       });
       const back = h('button', { onclick: usual });
       el.classList.add('club-records');
-      el.append(h('div.club-records-deck', null, disc, h('div.club-records-now', null, label, title), scope), quiet, h('div.club-records-crate', { role: 'group', 'aria-label': 'Sleeves' }, cards.map(c => c.card)),
+      el.append(h('div.club-records-deck', null, disc, h('div.club-records-now', null, label, title), scope), quiet, h('div.club-records-crate', { role: 'group', 'aria-label': 'Records' }, cards.map(c => c.card)),
         h('div.club-records-foot', null, note, back));
 
       function louder() {
@@ -79,8 +79,8 @@ export function createCrate(club) {
         if (busy !== null) return 'One moment …';
         if (told) return told;
         if (own) return 'Only you hear this, until you leave this world.';
-        if (forAll) return 'Take a sleeve: the record changes for everybody, and stays on.';
-        return world.system ? 'This place chooses its own music. Take a sleeve to hear another one alone.' : mayChoose() ? 'Take a sleeve to hear it alone. Nobody else will notice.' : 'The builders of this world choose its music. Take a sleeve to hear another one alone.';
+        if (forAll) return 'Choose a record: it plays for everybody, and stays on.';
+        return world.system ? 'This place chooses its own music. Choose a record to hear it alone.' : mayChoose() ? 'Choose a record to hear it alone. Nobody else will notice.' : 'The builders of this world choose its music. Choose a record to hear it alone.';
       }
       function paint() {
         const world = app.store.get('world') ?? {}, state = music.now(), own = state.own && state.id !== '', id = own ? state.id : state.world, can = mayChoose(), tone = TRACKS.find(t => t.id === id)?.color;

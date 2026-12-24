@@ -12,7 +12,7 @@ const sec = ms => `${Number((ms / 1000).toFixed(2))} s`;
 /** What an arm does, as [words, number] taken from the numbers the server counts with. */
 export function facts(id) {
   const a = ARMS[id];
-  if (a.kind === 'shield') return [['holds back', `${Math.round(a.keeps * 100)} %`], ['to throw a blow back', `last ${sec(a.parry)}`], ['of your pace', `${Math.round(a.slow * 100)} %`]];
+  if (a.kind === 'shield') return [['holds back', `${Math.round(a.keeps * 100)} %`], ['to turn a blow back', `first ${sec(a.parry)}`], ['walking speed', `${Math.round(a.slow * 100)} %`]];
   const { light: l, heavy: h } = a, out = [['light', l.amount]];
   if (l.combo) out.push(['third', Math.round(l.amount * l.combo.times)]);
   out.push(['heavy', h.count ? `${h.count} × ${h.amount}` : h.amount], a.kind === 'shot' ? KINDS[l.shot].splash ? ['burst', `${KINDS[l.shot].splash} m`] : ['flies', `${KINDS[l.shot].speed} m/s`] : ['reach', `${l.reach} m`]);

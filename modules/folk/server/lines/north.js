@@ -187,7 +187,7 @@ export const NORTH = {
       '{name}. Long voyage, that was. Kept your mooring free.',
     ],
     talk: [
-      ['A canal. Three bridges. No ferry. Somebody ordered these in the wrong sequence.', 'We could build you a boat.', 'We could. Aye. Say that again some time. Slower.'],
+      ['A canal. Two bridges. Three boats, and each of them is somebody\'s house. No ferry. Somebody ordered these in the wrong sequence.', 'We could build you a boat.', 'We could. Aye. Say that again some time. Slower.'],
       ['The tram has a bell. A ship has a bell. That is where it ends. A tram cannot drift.', 'You could take the tram.', 'I have. I stood at the front. It did not help.'],
       ['Wet street, last light. If you look at it sideways. That is open sea.', 'I can nearly see it.', 'Nearly is how every sailor starts.'],
       ['Pigeons are gulls that settled down. I do not judge. Pell would hear of it.', 'You miss the gulls.', 'They stole my lunch nine years running. Aye. I miss them.'],
@@ -248,7 +248,7 @@ export const NORTH = {
       ['I own 212 clocks and they give me 212 opinions.', 'Which one do you trust?', 'Number 40. It stopped. It is right 2 times a day and never argues.'],
       ['A tram is due every 35 seconds. It comes after 34, or 35, or 36. That is not a timetable, that is jazz.', 'I like jazz.', 'So does 1 of my clocks. We had to separate them.'],
       ['A second is longer than people think. Watch. There. You could have said 3 kind words.', 'You look well today.', '4 words. In 1 second. That is waste. Thank you.'],
-      ['The sun has stood 11 degrees over the roofs since I came. I measure it, in case it feels watched.', 'And does it?', 'It blinked once. It was a pigeon. That was 1 bad night.'],
+      ['The sun has stood 4.9 degrees over the horizon since it stopped. I measure it, in case it feels watched.', 'And does it?', 'It blinked once. It was a pigeon. That was 1 bad night.'],
       ['Winding takes 2 hours. By the last clock the first is tired. I know 14 people like that.', 'Take a day off.', 'Which one? They are all 1 long evening.'],
       ['Eggs: 6 minutes. Tea: 4. A good apology: under 10 seconds, or it turns into a speech.', 'And a good joke?', '3 seconds, then 1 of silence. You are in it now.'],
     ],
@@ -359,7 +359,7 @@ export const NORTH = {
       '{name}! The staff had begun to ask. Number seven wrote you off. I have spoken to number seven.',
     ],
     talk: [
-      ['Number six was promoted. He is now in charge of the fountain. We have no fountain. He is very busy.', 'Give him my regards.', 'In writing, if you can. He is like that since the promotion.'],
+      ['Number six was promoted. He is now in charge of the fountain. Nobody has told the fountain. He is very busy.', 'Give him my regards.', 'In writing, if you can. He is like that since the promotion.'],
       ['The young ones think a statue is a chair. I say nothing. It is a chair.', 'What does the statue say?', 'It has never complained. That is what I call a colleague.'],
       ['We hold a meeting every evening on the wire. Nobody speaks first. It can take hours.', 'What is it about?', 'Bread, on paper. Really it is about being together.'],
       ['Number eleven refuses to fly. He takes the tram. He has his own seat.', 'Does he pay?', 'There is no conductor. He looks at the driver\'s desk. One eye. That has always been enough.'],

@@ -158,7 +158,7 @@ export function setupPhoto(app, a) {
       app.audio.play('atmos:shutter');
       if (!a.steady()) mine.sheet.blink();
       const blob = await app.use('core.pictures').blob(copy);                 // copy.toBlob would stop the page until the graphics card has done everything else
-      if (!blob) throw new Error('This browser could not make a file of the picture.');
+      if (!blob) throw new Error('This browser could not save the picture. Take it again, or use another browser.');
       const name = fileName(store.get('world')?.name, new Date());
       save(blob, name);
       if (now === mine) mine.panel.saved(copy, name);
@@ -179,7 +179,7 @@ export function setupPhoto(app, a) {
     let sky = null, fresh = true, looked = -Infinity, unseen = null;
 
     try {
-      const eye = createEye(app, a, { moved: () => end('Somebody moved you, so you are back in your own shoes.'), stirred: () => { fresh = true; } });
+      const eye = createEye(app, a, { moved: () => end('Somebody moved you, so the camera is put away.'), stirred: () => { fresh = true; } });
       leave.push(() => eye.end());
 
       const does = mine.does = {
@@ -272,10 +272,10 @@ export function setupPhoto(app, a) {
   bus.on('world:leave', () => end());
   bus.on('net:lost', () => end());
   bus.on('panel:open', ({ id }) => { if (id !== 'atmos.photo') end(); });
-  bus.on('player:hurt', () => end('You were hurt, so you are back in your own shoes.'));
+  bus.on('player:hurt', () => end('You were hurt, so the camera is put away.'));
   bus.on('respawn', () => end());
-  app.net.on('you.warp', () => end('Somebody moved you, so you are back in your own shoes.'));
-  app.net.on('you.impulse', () => end('Somebody pushed you, so you are back in your own shoes.'));
+  app.net.on('you.warp', () => end('Somebody moved you, so the camera is put away.'));
+  app.net.on('you.impulse', () => end('Somebody pushed you, so the camera is put away.'));
 
   return {
     get on() { return now !== null; },

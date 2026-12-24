@@ -4,7 +4,7 @@ import { MASTS, RING, WIDE } from '../../shared/tram.js';
 import { C, G } from './ground.js';
 import { marks as streetMarks } from './marks.js';
 
-export const VERSION = 2;
+export const VERSION = 3;
 
 const PERSON = 1.2;                                        // metres that a mark without a size keeps free, for somebody who stands there
 const NUDGES = [0, 1, -1, 2, -2, 3, -3, 4.5, -4.5];        // degrees something moves along the ring until its place is free
@@ -61,6 +61,6 @@ export function furniture(w, random) {
   }
   for (const [deg, r, turn, text, color] of [[22, 61.6, 0, 'COLD FIZZ', '#38d6c4'], [113, 61.6, 0, 'HOT BROTH', '#ff7a3d'], [202, 61.4, 0, 'STARFRUIT', '#ffd27a'], [292, 61.6, 0, 'COLD FIZZ', '#ff4f7b']]) prop('core:vending', deg, r, { turn, data: { text, color } });
   for (const deg of [82, 172, 262, 352]) prop('core:clock', deg, 43.2);
-  prop('core:notice-board', 9, 42.6, { data: { title: 'NEW HERE?', text: 'Every lit door is somebody\'s world. Walk in.\nEvery dark one is waiting for yours.\nContinuing is always free.' } });
+  prop('core:notice-board', 9, 42.6, { data: { title: 'NEW HERE?', text: 'Every lit door is somebody\'s world. Walk in.\nThe one under the coin is yours.\nContinuing is always free.' } });
   prop('core:notice-board', 189, 42.6, { data: { title: 'PLEASE', text: 'Do not lean on the coin.\nIt has stood for years and nobody knows why.' } });
 }

@@ -111,9 +111,9 @@ export function createPanel(app, core, { pictures, sites, starters, save }) {
   }
 
   function empty() {
-    if (loading) return h('div.empty', null, h('p', null, 'Opening the drawer ...'));
-    if (tab === 'shared') return h('div.empty', null, icon('users'), h('p', null, 'Nobody has shared a blueprint yet. Yours could be the first: draw one, then switch on "Everybody may use it".'));
-    return h('div.empty', null, icon('drafting-compass'), h('p', null, 'Your drawer is empty. Select something you have built, keep it as a blueprint, and you can put it down again in every world.'),
+    if (loading) return h('div.empty', null, h('p', null, 'Fetching the blueprints ...'));
+    if (tab === 'shared') return h('div.empty', null, icon('users'), h('p', null, 'Nobody has shared a blueprint yet. Yours could be the first: make one, then switch on "Everybody may use it".'));
+    return h('div.empty', null, icon('drafting-compass'), h('p', null, 'You have no blueprints yet. Select something you have built, keep it as a blueprint, and you can put it down again in every world where you may build.'),
       core.selection ? h('button.primary', { onclick: () => save(core.selection) }, 'Keep what is selected')
         : h('button', { onclick: () => { aside(); core.setTool('select'); } }, 'Select something'));
   }
@@ -142,7 +142,7 @@ export function createPanel(app, core, { pictures, sites, starters, save }) {
     view.board.replaceChildren(h('div.build-raise-list', null, list.map(s => {
       const done = s.total - s.left, p = app.player, away = Math.round(Math.hypot(s.at[0] + s.size[0] / 2 - p.x, s.at[2] + s.size[2] / 2 - p.z));
       return h('article', null,
-        h('div', null, h('h3', null, s.title), h('p.dim', null, `Called by ${s.by.name}, ${away < 8 ? 'right here' : `${number(away)} m from you`}`),
+        h('div', null, h('h3', null, s.title), h('p.dim', null, `Started by ${s.by.name}, ${away < 8 ? 'right here' : `${number(away)} m from you`}`),
           h('div.build-raise-bar', { style: { '--done': String(done / Math.max(1, s.total)) } }, h('i')),
           h('p.num', null, `${number(done)} of ${number(s.total)} blocks`, s.helpers.length ? `, poured by ${nameList(s.helpers.map(q => q.name), s.count - s.helpers.length)}` : '')),
         (s.by.id === me || keeper) && !s.finale ? h('button.small', { onclick: () => callOff(s) }, 'Call off') : null);

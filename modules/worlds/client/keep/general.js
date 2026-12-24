@@ -68,6 +68,7 @@ export function worldTab(s, el) {
       h('span.field-help.grow', null, s.here() ? (card.cover ? '' : 'Drawn from the blocks until you take one.') : 'Go there to take a picture.')));
   }
 
+  if (d.wait) el.append(h('p.worlds-keep-note', { role: 'status' }, d.wait));
   const now = { name: card.name, blurb: card.blurb, tags: card.tags }, was = JSON.stringify(now), draft = { ...now, ...s.draft.world };
   const save = h('button.primary', { onclick: () => s.try(async () => {
     const patch = Object.fromEntries(Object.entries(draft).filter(([key, v]) => JSON.stringify(v) !== JSON.stringify(now[key])));
@@ -142,7 +143,7 @@ function worldForBuilders(s, el) {
   const { c, h, d: { card } } = s;
   el.append(h('div.worlds-keep-cover', null, c.picture(card)), h('p', null, card.blurb || 'Nothing is written about this world yet.'),
     ...(card.tags.length ? [h('div.row.wrap.gap-s', null, card.tags.map(t => h('span.chip', null, t)))] : []),
-    h('p.worlds-keep-note', null, `You are a builder here. The name, the sky and the rules are for ${card.by || 'the owner'} to change. You can save states before you try something big, and call people in.`));
+    h('p.worlds-keep-note', null, `You are a builder here. The name, the sky and the rules are for ${card.by || 'the owner'} to change. You can save states before you try something big, and ask people to come.`));
 }
 
 // ── Sky ───────────────────────────────────────────────────────────────────
@@ -272,7 +273,7 @@ export function removeTab(s, el) {
   }, go) }, `Take down ${card.name}`);
   el.append(
     h('h3', null, 'Take this world down'),
-    h('p.sub', null, 'Everything built here goes, with its saved states, its guest book, its likes and its invitations. Whoever is inside is brought to Overglass. Nobody can bring it back, not even you.'),
+    h('p.sub', null, 'Everything built here goes, with its saved states, its guest book, its hearts and its invitations. Whoever is inside is brought to Overglass. Nobody can bring it back, not even you.'),
     ...(card.visibility === 'private' ? [] : [h('p.sub', null, 'If you only want to be alone in it, make it private under People. Nothing is lost then.')]),
     h('div.field', null, h('label.field-label', { for: 'worlds-keep-gone' }, 'Type the name of the world to go on: ', h('b.worlds-keep-word', null, card.name)), field),
     h('div', null, go));

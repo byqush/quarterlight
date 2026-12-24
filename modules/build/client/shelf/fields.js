@@ -3,6 +3,7 @@
 import { check } from '../../../../shared/schema.js';
 
 export const SWATCHES = ['#f5ecdd', '#ffd27a', '#ffb13d', '#ff7a3d', '#ff4f7b', '#d58bff', '#6aa8ff', '#38d6c4', '#8fd16a', '#a5532f', '#8d8799', '#0d1020'];
+const SWATCH_NAMES = ['Cream', 'Pale yellow', 'Amber', 'Orange', 'Pink', 'Violet', 'Blue', 'Teal', 'Green', 'Brown', 'Grey', 'Night blue'];
 const AREA = 60;                       // characters from which a text gets several lines
 const SLIDER = 200;                    // more steps than this are typed, not pulled
 let serial = 0;
@@ -79,7 +80,7 @@ export function createField(app, def, field, value, on) {
 
   if (kind === 'color') {
     const own = h('input', { id, type: 'color', value: value ?? '#ffd27a', title: 'Any other colour', oninput: () => { light(own.value); on(own.value); } });
-    const chips = SWATCHES.map(c => h('button.build-thing-swatch', { style: { '--c': c }, title: c, 'aria-label': `Colour ${c}`, onclick: () => { own.value = c; light(c); on(c); } }));
+    const chips = SWATCHES.map((c, i) => h('button.build-thing-swatch', { style: { '--c': c }, title: SWATCH_NAMES[i], 'aria-label': SWATCH_NAMES[i], onclick: () => { own.value = c; light(c); on(c); } }));
     const light = v => chips.forEach((el, i) => el.setAttribute('aria-pressed', SWATCHES[i] === String(v).toLowerCase()));
     light(own.value);
     const m = mark(own);

@@ -20,8 +20,8 @@ export const PROPS = [
 export const HELP = [
   {
     id: 'hub:own-door', title: 'Your own door', group: 'Overglass',
-    body: 'One door on the Glass shows everybody something else: you read the name of your own world on it, a friend beside you reads theirs. Walk through and you are home.\n\n'
-      + '- With several worlds it leads to the newest one whose marquee is lit, and to the newest one while none is.\n'
-      + '- Without a world it says that yours goes here. Walk through it to make one.',
+    body: 'Walk through the door under the coin and you are in your own world. Everybody reads the name of their own world on it, so a friend beside you sees another one.\n\n'
+      + '- With several worlds it leads to the newest one with a lit marquee. If none is lit, it leads to the newest one.\n'
+      + '- Without a world, walk through it to make one.',
   },
 ];

@@ -169,7 +169,7 @@ export function createSelect(app, core, label, work, plate) {
       if (from) return [{ keys: ['build.main'], text: 'Second corner', press: 'build.main' }, { keys: ['Wheel'], text: 'Higher or lower' }, { keys: ['build.alt'], text: 'Start again', press: 'build.alt' }];
       const paste = core.clip ? [{ keys: [app.input.device === 'pad' && !core.selection ? 'build.extra' : 'build.paste'], text: 'Paste', press: 'build.paste' }] : [];
       if (!core.selection) return [{ keys: ['build.main'], text: 'First corner', press: 'build.main' }, ...paste];
-      return [...(app.input.device === 'touch' ? [] : [{ keys: ['build.extra'], text: 'What to do with it' }]), { keys: ['build.further', 'build.closer'], text: 'Shift the frame' }, ...paste, { keys: ['build.alt'], text: 'Let go', press: 'build.alt' }];
+      return [...(app.input.device === 'touch' ? [] : [{ keys: ['build.extra'], text: 'What to do with it' }]), { keys: ['build.further', 'build.closer'], text: 'Move the frame' }, ...paste, { keys: ['build.alt'], text: 'Unselect', press: 'build.alt' }];
     },
   });
 

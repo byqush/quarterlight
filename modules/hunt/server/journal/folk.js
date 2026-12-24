@@ -19,7 +19,7 @@ export const GIVERS = [
   { id: 'pell', name: 'Old Pell', mark: 'pigeon-keeper', voice: 'pigeons are staff with ranks and holidays',
     line: 'Delivered by hand. All pigeons on leave.', says: 'Number four should have brought you this. She is moulting, with full pay. So I carry it myself.' },
   { id: 'coco', name: 'Coco Bastide', mark: 'tailor', voice: 'judges in one breath, forgives in the next',
-    line: 'Never went with my coat. Suits you.', says: 'It never matched a single thing I own. On you it closes the whole cut. Do not thank me. Stand up straight.' },
+    line: 'Never went with my coat. Suits you.', says: 'It never matched a single thing I own. On you it holds the whole outfit together. Do not thank me. Stand up straight.' },
   { id: 'tam', name: 'Big Tam', mark: 'noodle-cook', voice: 'loud, generous, orders to a kitchen',
     line: 'ONE QUARTER, BIG, FOR THE THIN ONE!', says: 'One quarter! On the house! No, keep your coins, sit, take it! And eat something with it!' },
   { id: 'dot', name: 'Dot Marlowe', mark: 'old-champion', voice: 'trash talk of a grandmother',

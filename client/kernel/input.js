@@ -14,6 +14,7 @@ const SPIKE = 400;               // browsers sometimes report an absurd jump of 
 const LOCK_PAUSE = 1300;         // after Escape the browser refuses to lock the mouse again for a moment
 const TURN = 0.9, RUSH = 2.6, RUSH_MS = 450;       // radians per second a key turns the view: at the first touch, and after a moment
 const KEEP = new Set(['F5', 'F11', 'F12']);       // these always belong to the browser
+const OWN_KEYUP = /^(Mouse|Pad|Touch:|Call:|Shift|Control|Alt)/;        // these are always reported when they are let go of, also on a Mac with Cmd held
 
 const MOVES = [
   ['forward', 'Walk forward', ['KeyW', 'ArrowUp']], ['back', 'Walk back', ['KeyS', 'ArrowDown']], ['left', 'Step left', ['KeyA', 'ArrowLeft']], ['right', 'Step right', ['KeyD', 'ArrowRight']],
@@ -23,6 +24,11 @@ const MOVES = [
 ];
 
 const WALK = new Set(['forward', 'back', 'left', 'right']);
+/** What walking and turning are called on a gamepad: no button does it. */
+const STICKS = {
+  forward: 'Left stick up', back: 'Left stick down', left: 'Left stick left', right: 'Left stick right',
+  'look.up': 'Right stick up', 'look.down': 'Right stick down', 'look.left': 'Right stick left', 'look.right': 'Right stick right',
+};
 
 /** True while the keyboard belongs to a text field. */
 function typing(el = document.activeElement) {
@@ -34,7 +40,7 @@ function typing(el = document.activeElement) {
 export function createInput(app) {
   const { canvas } = app.engine;
   const actions = new Map(), byCode = new Map(), down = new Map(), captures = [], onGlass = [], fresh = new Set(), warned = new Set();
-  const move = { x: 0, z: 0 }, look = { x: 0, y: 0 }, mouse = { x: 0, y: 0 }, turned = { x: 0, y: 0 }, keyed = { x: 0, y: 0, ms: 0 }, waiting = new Set();
+  const move = { x: 0, z: 0 }, look = { x: 0, y: 0 }, mouse = { x: 0, y: 0 }, turned = { x: 0, y: 0 }, keyed = { x: 0, y: 0, ms: 0 }, waiting = new Set(), doubtful = new Set();
   let dirty = true, serial = 0, device = 'keys', locked = false, ours = false, wanted = false, lostAt = -Infinity, wasOpen = false, dragging = false, failures = 0, padRun = false, asking = false;
 
   // ── actions and their keys ────────────────────────────────────────────
@@ -97,7 +103,7 @@ export function createInput(app) {
 
   // ── who may listen ────────────────────────────────────────────────────
   const uiOpen = () => !!app.ui?.anyOpen?.();
-  const playing = () => { const m = app.store.get('mode'); return m !== 'title' && m !== 'travel' && m !== undefined; };
+  const playing = () => { const m = app.store.get('mode'); return !app._halted && m !== 'title' && m !== 'travel' && m !== undefined; };
   const active = () => playing() && !captures.length && !uiOpen() && !typing();
 
   function wants(rec) {
@@ -153,6 +159,14 @@ export function createInput(app) {
     down.delete(code);
     if (rec && rec.count > 0 && --rec.count === 0) tell(rec, 'up', e);
   }
+  /**
+   * A Mac tells nobody when a key is let go of while Cmd is down. So when Cmd comes up, no other key counts as held any more.
+   * Somebody who does hold a walking key still walks on with its next repeat, see keydown.
+   */
+  function cmdUp(e) {
+    for (const code of [...down.keys()]) if (!OWN_KEYUP.test(code)) { release(code, e); doubtful.add(code); }
+    waiting.clear();
+  }
   function letGo(rec) {
     for (const [code, r] of down) if (r === rec) down.set(code, null);
     if (rec.count > 0) { rec.count = 0; tell(rec, 'up', { type: 'released' }); }
@@ -162,7 +176,7 @@ export function createInput(app) {
   /** Lets go of everything: focus left, a panel opened, somebody took over. A key still held counts again only when pressed anew. */
   function releaseAll() {
     for (const rec of actions.values()) if (rec.count > 0) letGo(rec);
-    fresh.clear(); waiting.clear();
+    fresh.clear(); waiting.clear(); doubtful.clear();
     padRun = false;
   }
 
@@ -184,6 +198,7 @@ export function createInput(app) {
   // ── keyboard ──────────────────────────────────────────────────────────
   /** Keys that never write anything, so they work even while a text field has the focus. */
   const silentKey = code => /^F\d+$/.test(code);
+  const walksOn = (code, e) => doubtful.delete(code) && WALK.has(choose(code, e)?.id);
 
   window.addEventListener('keydown', e => {
     if (e.isComposing || e.defaultPrevented) return;
@@ -198,14 +213,16 @@ export function createInput(app) {
     if (KEEP.has(code)) return;
     if (typing() && !silentKey(code)) return;
     device = 'keys';
-    if (e.repeat ? down.get(code) : press(code, e)) e.preventDefault();
+    if (e.metaKey && !e.repeat && !OWN_KEYUP.test(code)) release(code, e);      // pressed anew with Cmd held: it was let go of in between, see cmdUp
+    if (e.repeat && !walksOn(code, e) ? down.get(code) : press(code, e)) e.preventDefault();
     else if (locked) e.preventDefault();                            // no page search, no saving of the page, no reload in the middle of a run
   });
   window.addEventListener('keyup', e => {
     const code = keyCode(e.code || e.key);
     if (top() && !typing()) pass('key', e);
+    if (/^Meta/.test(e.code)) cmdUp(e);
     release(code, e);
-    waiting.delete(code);
+    waiting.delete(code); doubtful.delete(code);
     if (isCtrl(code)) walkOn(e);
   });
   // Ctrl is crouch and W is forward: together they would close the page, so the browser asks first.
@@ -271,9 +288,10 @@ export function createInput(app) {
     wanted = true;
     if (locked || asking || device === 'touch') return;
     asking = true;
+    const gesture = navigator.userActivation?.isActive !== false;        // Escape is none for the browser. Whoever closes the menu with it gets the mouse back with the next click
     ask().then(() => { asking = false; failures = 0; }, () => {
       asking = false;
-      if (locked || performance.now() - lostAt < LOCK_PAUSE) return;     // too soon after Escape: the next click works
+      if (!gesture || locked || performance.now() - lostAt < LOCK_PAUSE) return;     // nobody clicked, or too soon after Escape: the next click works
       if (++failures === 2) app.ui.toast('This browser does not hand over the mouse. Hold a button and drag to look around.', { kind: 'warn', ms: 7000 });
     });
   }
@@ -298,8 +316,10 @@ export function createInput(app) {
 
   // ── gamepad ───────────────────────────────────────────────────────────
   const pad = createPad(app, {
-    press, release, used() { device = 'pad'; },
-    playing: active, captured: () => top() !== null,
+    /** The last screen of the page has one button, and A presses it. */
+    press(code, e) { if (app._halted && code === 'PadA') document.querySelector('#ql-halt button')?.click(); return press(code, e); },
+    release, used() { device = 'pad'; },
+    playing: active, captured: () => !app._halted && top() !== null,
     run(code) { if (down.get(code) === actions.get('sprint')) padRun = true; },       // one push of the stick runs until one stops
     gone() {
       padRun = false;
@@ -388,7 +408,7 @@ export function createInput(app) {
     glyph(id) {
       const rec = actions.get(id);
       if (!rec) return '';
-      if (device === 'pad' && rec.pad) return padLabel(rec.pad);
+      if (device === 'pad' && (rec.pad || STICKS[id])) return rec.pad ? padLabel(rec.pad) : STICKS[id];
       if (device === 'touch' && (id === 'jump' || id === 'crouch' || id === 'interact.use')) return 'Tap';
       if (device === 'touch' && rec.touch) return rec.touch.label;
       const key = rec.keys.find(k => !stepsAside(rec, k)) ?? rec.keys[0];

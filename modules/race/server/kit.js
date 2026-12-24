@@ -69,7 +69,7 @@ export function create(race) {
     }
     for (const player of over) {
       race.control.races.quit(player.id);
-      tell(player, 'Somebody changed the road, so this race is over. The arch starts the next one.');
+      tell(player, 'Somebody changed the road, so this race is over.');
     }
   }
 

@@ -123,6 +123,7 @@ export function createLabels({ scene, renderer }) {
   for (const t of [stamp, sheet]) { t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = false; t.premultiplyAlpha = false; }
   sheet.needsUpdate = true;
   document.fonts?.load(`700 44px "Barlow Condensed"`).catch(() => {});             // without it the first words use the system font
+  renderer.domElement.addEventListener('webglcontextrestored', () => slots.fill(null));      // the sheet comes back empty
   const corner = new THREE.Vector2();
   const labels = pool({
     scene, cap, name: 'ql-labels', order: 910, names: ['lAt', 'lTint', 'lForm'], vertexShader: LABEL_VERT, fragmentShader: LABEL_FRAG,

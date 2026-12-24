@@ -39,7 +39,7 @@ export function create(app, core) {
     try {
       const { card } = await app.net.request(MSG.SAVE, { title: answer.values.title.trim() || 'My little house', clip: packed, shared: answer.values.shared }, { timeout: 20000 });
       app.audio.play('ui:confirm');
-      app.ui.toast(`"${card.title}" is in your drawer.`, { kind: 'good', icon: 'drafting-compass' });
+      app.ui.toast(`"${card.title}" is kept. You find it in Blueprints, under Mine.`, { kind: 'good', icon: 'drafting-compass' });
       if (panel.isOpen) panel.open({ tab: 'mine', id: card.id });
       return card;
     } catch (err) { say(err.message); return null; }

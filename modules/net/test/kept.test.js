@@ -22,7 +22,9 @@ async function open(name) {
   p.build = cells => p.app((a, c) => a.voxels.edit(c), cells);
   p.see = list => p.app((a, l) => l.map(c => a.voxels.get(...c)).join(''), list);
   p.told = () => p.page.evaluate(() => window.told.splice(0));
-  p.back = n => p.page.waitForFunction(k => window.returns >= k, n, { timeout: 40000 });
+  let seen = 0;
+  /** Waits until the line is back once more than at the last look. */
+  p.back = async () => { await p.page.waitForFunction(k => (window.returns ?? 0) > k, seen, { timeout: 40000 }); seen = await p.page.evaluate(() => window.returns); };
   p.go = async () => { await p.app((a, w) => a.travel.to(w), id); await p.page.waitForFunction(() => window.QL_READY); };
   return p;
 }
@@ -58,7 +60,7 @@ test('the server is cut off right after a row of blocks and a lamp: everything i
   s.child.kill('SIGKILL');
   await s.exited;
   s = await startServer({ only: ONLY, data, port });
-  await Promise.all([ann.back(1), ben.back(1)]);
+  await Promise.all([ann.back(), ben.back()]);
   await sleep(1500);
   const want = '222200111111';
   assert.deepEqual([await ann.see(cells), await ben.see(cells), await truth(cells)], [want, want, want]);
@@ -75,7 +77,7 @@ test('a friend builds on the same cells while the line is gone and the world is 
   await ann.app((a, [world, u]) => a.net.request('worlds.role', { world, who: u, role: 'editor' }), [id, who]);      // another role: the picture is built anew
   await sleep(6000);
   await ben.page.context().setOffline(false);
-  await ben.back(2);
+  await ben.back();
   await sleep(1500);
   assert.deepEqual([await ben.see(cells), await ann.see(cells), await truth(cells)], ['221111', '221111', '221111']);
   assert.deepEqual((await ben.told()).filter(t => /did not make it/.test(t)), ['2 blocks did not make it. Something else had been built there meanwhile.']);
@@ -90,7 +92,7 @@ test('a page that comes back with the back button does not build a second time w
   assert.equal(await leaves(ann, 'pageshow'), false);
   await sleep(6000);
   await ann.page.context().setOffline(false);
-  await ann.back(2);
+  await ann.back();
   await sleep(1000);
   assert.equal(await truth([cell]), '1');
   await ann.build(as([cell], 0));

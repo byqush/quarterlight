@@ -68,7 +68,7 @@ export const GADGETS = [
 export const HELP = [
   {
     id: 'club:make', title: 'Make music in your world', group: 'Building',
-    body: 'Three things in the shelf under Music, and everybody in the world hears the same note in the same moment.\n\n'
+    body: 'Make music with three things from the shelf, under Music. Everybody in the world hears the same note at the same moment.\n\n'
       + 'Note blocks sound when somebody steps on them. Put them in a row and the row is a melody: run over it. Stand in front of one and press [[interact.use]] to strike it, [[club.tune]] to tune it a step up and [[club.tuneDown]] to go down again.\n\n'
       + 'The step sequencer plays sixteen steps again and again. Press [[interact.use]] and tap lights into the grid, alone or together with a friend. Every row is a note of the same scale, so nothing you tap sounds wrong, and two sequencers with the same tempo always fit together.\n\n'
       + 'Speakers play the nearest running sequencer that has their colour, up to 48 metres away. Without a speaker the sequencer sounds by itself.\n\n'

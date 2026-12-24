@@ -253,12 +253,12 @@ class Graph {
   plan({ from, out, to, in: input, oldOut, oldIn }) {
     const { k } = this, a = this.nodes.get(from), b = this.nodes.get(to);
     if (!a || !b) k.fail('That machine is no longer there.');
-    if (a === b) k.fail('A machine cannot be wired to itself. Lead the wire to another one.');
-    if (!a.def.outs.some(p => p.id === out) || !hasInput(b, input)) k.fail('These two do not fit together.');
+    if (a === b) k.fail('A machine cannot be wired to itself. Choose another one.');
+    if (!a.def.outs.some(p => p.id === out) || !hasInput(b, input)) k.fail('These two cannot be connected like that. Try another machine.');
     const all = wiresOf(a.data), old = oldOut && oldIn ? wireKey(from, { o: oldOut, to, i: oldIn }) : null, key = wireKey(from, { o: out, to, i: input });
     const rest = old && old !== key ? all.filter(w => wireKey(from, w) !== old) : all;
     if (rest.some(w => wireKey(from, w) === key)) return rest === all ? null : rest;
-    if (Math.hypot(b.prop.x - a.prop.x, b.prop.y - a.prop.y, b.prop.z - a.prop.z) > LIMIT.reach) k.fail(`That is too far for one wire: ${LIMIT.reach} metres is the most.`);
+    if (Math.hypot(b.prop.x - a.prop.x, b.prop.y - a.prop.y, b.prop.z - a.prop.z) > LIMIT.reach) k.fail(`That is too far for one wire: ${LIMIT.reach} metres is the most. Put the two closer together.`);
     const wires = this.makeRoom(rest);
     if (wires.length >= LIMIT.wiresOut) k.fail(`At most ${LIMIT.wiresOut} wires can leave one machine. Cut one of them, or put a second machine beside it for the rest.`);
     if (rest === all && this.wires.size >= LIMIT.wires) k.fail(`This world is full: ${LIMIT.wires} wires is the limit. Cut some you no longer need.`);

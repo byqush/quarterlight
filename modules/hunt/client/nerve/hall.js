@@ -173,7 +173,7 @@ export function createHall(hunt) {
 
   function lines(s, n, t) {
     if (s.phase === 'asleep' && !awake) return [];
-    if (s.phase === 'asleep') return [{ text: 'AMALGAMATED AMUSEMENTS', size: 46, color: GREEN, y: 150 }, { text: 'METER 0417. READY.', size: 46, color: GREEN, y: 230 }];
+    if (s.phase === 'asleep') return [{ text: 'AMALGAMATED AMUSEMENTS', size: 46, color: GREEN, y: 150 }, { text: 'METER 0388. READY.', size: 46, color: GREEN, y: 230 }];
     if (s.phase === 'wait') return [{ text: 'ONE MOMENT PLEASE', size: 60, color: GREEN, y: 130 }, { text: `${s.here} OF ${s.of} ARE HERE`, size: 60, color: GREEN, y: 230 }, { text: 'THE OTHERS ARE ON THEIR WAY', size: 36, color: GREEN, y: 320 }];
     if (s.phase !== 'count') return [];
     if (s.until - t > RINGS * STEP) return [{ text: 'THANK YOU', size: 104, color: GREEN, y: 130 }, { text: (s.by || 'PLAYER').toUpperCase(), size: 64, color: PAPER, y: 226 }, { text: 'PLEASE PLAY ON', size: 56, color: GREEN, y: 314 }];

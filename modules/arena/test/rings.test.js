@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARD, EXTRA, MARK, MSG, STATE } from '../shared/ids.js';
-import { LAMP, RULES } from '../shared/defs/rings.js';
+import { EARN_FIRST, EARN_NOT_TEXT } from '../../economy/shared/rules.js';
+import { HELP, LAMP, RULES } from '../shared/defs/rings.js';
 import { Lamps } from '../server/rings/lamps.js';
 import { extraShield, split } from '../server/rings/match.js';
 import { until, yard } from './stage.js';
@@ -112,7 +113,7 @@ test('who is short of coins is told kindly, and nothing is taken from anybody', 
     k.wallet.grant(ann.me.id, 100, 'for the test'); k.wallet.grant(bob.me.id, 12, 'for the test');
     const before = k.wallet.balance(ann.me.id);
     await ask(ann, 'sign', { stake: 25 });
-    await refused(ask(bob, 'sign', { stake: 25 }), /You have 12 coins\. Choose a smaller stake, or fight for nothing/);
+    await refused(ask(bob, 'sign', { stake: 25 }), /You have 12 coins\. Choose a smaller stake, or fight without coins/);
     // Bob agrees to 10 and spends his coins before it begins
     await ask(ann, 'sign', { stake: 10 }); await ask(bob, 'sign', { stake: 10 });
     k.wallet.spend(bob.me.id, 12, 'for the test');
@@ -136,7 +137,7 @@ test('leaving gives the match away, watchers stay outside, a closing room gives 
     const c = room.players.get(cleo.me.id), m = room.world.marks[MARK.ring][0];
     c.teleport(m.x, m.y, m.z);
     await until(() => !at.match.bout.has(c.x, c.y, c.z));
-    await refused(cleo.request(MSG.cheer, { id: ann.me.id }), /fight with what they have/);
+    await refused(cleo.request(MSG.cheer, { id: ann.me.id }), /Nobody gets a shield from the crowd here/);
     assert.equal(arena.fight.of(c), null);
     await ask(bob, 'leave');
     assert.equal(at.match.winner, 'ember'); assert.equal(at.match.why, 'left');
@@ -279,17 +280,18 @@ test('a broken line stops the clock of a duel, and ends it when it stays broken'
 test('coins at stake take what a gift takes, and fighting for nothing is open to everybody', async () => {
   const { s, k, room, ann, bob, stop } = await yard({ only: ['core', 'economy', 'arena'] });
   try {
-    const terms = /password and 50 coins earned here\. You have earned none so far/;
+    const terms = /password and 100 coins earned here\. You have earned none so far/, help = HELP.find(p => p.id === 'arena:ring').body;
+    assert.ok(help.includes(`${EARN_FIRST} coins earned here. ${EARN_NOT_TEXT}`), 'the handbook says what the economy says');
     for (const place of ['ring', 'lot']) {
       await refused(ask(ann, 'sign', { place, stake: 50 }), terms);
-      await refused(ask(ann, 'sign', { place, stake: 10 }), /nothing is open to everybody/);
+      await refused(ask(ann, 'sign', { place, stake: 10 }), /Everybody may fight without coins/);
       await ask(ann, 'sign', { place }); await ask(ann, 'leave', { place });
     }
     assert.match((await ask(ann, 'terms')).no, terms, 'the page knows it before anybody chooses');
     // Cy has a password and has earned enough: he may, and a guest is told not to wait for him to change his mind
-    const cy = await s.client({ name: 'Cy', password: 'lanterns at noon' }), earn = c => k.use('economy').reward(c.me.id, { coins: 50 }, 'for the test', `test:${c.me.id}`);
+    const cy = await s.client({ name: 'Cy', password: 'lanterns at noon' }), earn = c => k.use('economy').reward(c.me.id, { coins: EARN_FIRST }, 'for the test', `test:${c.me.id}`);
     await cy.enter('breakers');
-    await refused(ask(cy, 'sign', { place: 'lot', stake: 25 }), /needs 50 coins earned here\. You have earned none/);
+    await refused(ask(cy, 'sign', { place: 'lot', stake: 25 }), /needs 100 coins earned here\. You have earned none/);
     earn(cy); earn(bob);
     assert.equal((await ask(cy, 'terms')).no, '');
     assert.equal((await ask(bob, 'terms')).no, 'To fight for coins your name needs a password.', 'only what is missing');

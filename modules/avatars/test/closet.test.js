@@ -57,11 +57,11 @@ test('a forged worn in avatars.dress is dropped as well', async () => {
 test('only own things, only where they belong', async () => {
   const cap = bagOf(me.id, 'avatars:lamp-cap'), foreign = bagOf(him.id, 'avatars:lamp-cap');
   await assert.rejects(ann.request('avatars.dress', { clothes: { shoes: cap.id } }), /does not go there/);
-  await assert.rejects(ann.request('avatars.dress', { clothes: { hat: 'i_nobody' } }), /wardrobe/);
-  await assert.rejects(ann.request('avatars.dress', { clothes: { hat: foreign.id } }), /wardrobe/);
+  await assert.rejects(ann.request('avatars.dress', { clothes: { hat: 'i_nobody' } }), /closet/);
+  await assert.rejects(ann.request('avatars.dress', { clothes: { hat: foreign.id } }), /closet/);
   await assert.rejects(ann.request('avatars.dress', { clothes: { tail: cap.id } }), /no such place/);
   const ore = k.inventory.add(me.id, 'avatars:test-ore', 1);
-  await assert.rejects(ann.request('avatars.dress', { clothes: { hat: ore.id } }), /wardrobe/);
+  await assert.rejects(ann.request('avatars.dress', { clothes: { hat: ore.id } }), /closet/);
   assert.deepEqual(k.inventory.equipped(me.id), {});
   assert.deepEqual(k.inventory.equipped(him.id), {});
 });
@@ -106,7 +106,7 @@ test('what is given away is no longer worn', async () => {
   const boots = bagOf(me.id, 'avatars:test-boots');
   k.inventory.move(boots.id, him.id);
   await until(() => !me.avatar.worn.shoes);
-  await assert.rejects(ann.request('avatars.dress', { clothes: { shoes: boots.id } }), /wardrobe/);
+  await assert.rejects(ann.request('avatars.dress', { clothes: { shoes: boots.id } }), /closet/);
 });
 
 test('what the wardrobe sells', () => {

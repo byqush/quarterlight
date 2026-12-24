@@ -42,7 +42,7 @@ export function createKits(k) {
     if (player.id !== game.by) game.theirs.add(prop.id); else if (!game.theirs.has(prop.id)) game.made.set(prop.id, look(prop));
   });
 
-  const mayBuild = ctx => { if (!k.worlds.can(ctx.user, ctx.room.world, 'build', { room: ctx.room })) k.fail('You cannot build in this world.'); };
+  const mayBuild = ctx => { if (!k.worlds.can(ctx.user, ctx.room.world, 'build', { room: ctx.room })) k.fail('You cannot build here. In a world of your own you always can.'); };
 
   // ── people ──────────────────────────────────────────────────────────────
   const stuck = (room, p) => !room.space.fits(p.x, p.y + SLIM, p.z, BODY.width - 2 * SLIM, (p.flags & FLAGS.CROUCH ? BODY.crouch : BODY.height) - 2 * SLIM);
@@ -74,7 +74,7 @@ export function createKits(k) {
   /** Blocks and gadgets of a kit. by: user id. Returns what is needed to take it back. */
   function stamp(room, kit, at, rot, by, save) {
     const plan = planOf(kit), placed = placePlan(plan, at, rot), { min, max } = placed, [sx, sy, sz] = room.voxels.size;
-    if (min[0] < 0 || min[1] < 0 || min[2] < 0 || max[0] >= sx || max[1] >= sy || max[2] >= sz) k.fail('That does not fit here, the world ends too soon.');
+    if (min[0] < 0 || min[1] < 0 || min[2] < 0 || max[0] >= sx || max[1] >= sy || max[2] >= sz) k.fail('That does not fit here: the world ends too soon. Try it further in.');
     const [px, py, pz] = room.world.spawn, box = { min, max }, defOf = p => k.reg.props.get(p.type);
     const within = p => { const def = defOf(p); return reachesInto(p, def?.size ?? [1, 1, 1], box, def?.mount === 'wall'); };
     if (px >= min[0] && px <= max[0] + 1 && pz >= min[2] && pz <= max[2] + 1 && py > min[1] + 0.5 && py <= max[1] + 1) k.fail('People arrive exactly there. Leave the arrival point free.');
@@ -133,7 +133,7 @@ export function createKits(k) {
     const { room, player } = ctx, kit = kitById(id);
     if (!kit) k.fail('There is no such game.');
     mayBuild(ctx);
-    if (Math.hypot(player.x - at[0], player.y - at[1], player.z - at[2]) > REACH) k.fail('That is too far away.');
+    if (Math.hypot(player.x - at[0], player.y - at[1], player.z - at[2]) > REACH) k.fail('That is too far away. Go closer and put it down again.');
     const { what, ...game } = stamp(room, kit, at, rot, player.id, room.saves), list = gamesIn(room);
     list.push({ ...game, by: player.id, title: kit.title, at: k.now() });
     worlds.set(placeOf(room), list);

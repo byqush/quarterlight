@@ -20,7 +20,7 @@ const DOOR = 112;                      // where the door of the tram stands on t
 const RAIL = 186;
 const AHEAD = 170;                     // metres shown on the strip at the bottom
 const STREETS = ['GLASS STREET', 'LOWER RELAY', 'VELVET CORNER', 'THE OLD MINT', 'SEVEN BULBS', 'PIGEON STEPS', 'TIN ROOF LANE', 'HALF PAST', 'FUSE YARD', 'NORTH KETTLE', 'QUIET MARKET', 'LONG WINDOW', 'ORANGE DOOR', 'SPARE KEYS', 'LAST BAKERY', 'UNDER THE CLOCK'];
-const WORDS = { exact: ['EXACT', C.bulb], good: ['GOOD', C.teal], fair: ['A LONG STEP', C.sky], far: ['MIND THE GAP', C.ash], miss: ['THEY WAVED', C.rose] };
+const WORDS = { exact: ['EXACT', C.bulb], good: ['GOOD', C.teal], fair: ['A LONG STEP', C.sky], far: ['A STEP TOO FAR', C.ash], miss: ['THEY WAVED', C.rose] };
 
 const rnd = i => { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.floor(v); };
 
@@ -108,7 +108,7 @@ export function draw(g, s, view) {
   if (last && age < 70) {
     const [words, color] = WORDS[last.grade], up = view.calm ? 0 : Math.max(0, 8 - age);
     text(g, words, 160, 52 + up, { size: 34, color, align: 'center' });
-    if (last.points) text(g, `+${last.points}${last.times > 1 ? `   ${last.times} IN A ROW` : ''}   ${Math.abs(last.off) < 0.05 ? 'TO THE HAIR' : `${Math.round(Math.abs(last.off) * 100)} cm`}`, 160, 76, { size: 18, align: 'center' });
+    if (last.points) text(g, `+${last.points}${last.times > 1 ? `   ${last.times} IN A ROW` : ''}   ${Math.abs(last.off) < 0.05 ? 'PERFECT' : `${Math.round(Math.abs(last.off) * 100)} cm`}`, 160, 76, { size: 18, align: 'center' });
   }
   box(g, 0, 0, 320, 28, '#0d1020cc');
   const left = Math.max(0, Math.ceil(s.clock / 60));

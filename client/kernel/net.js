@@ -1,5 +1,6 @@
 // The one socket to the server: requests, messages, binary frames, the shared clock, and quiet recovery when the line drops.
-import { OP, opOf } from '../../shared/protocol.js';
+import { OP, decodeEdits, encodeEdits, opOf } from '../../shared/protocol.js';
+import { LIMITS } from '../../shared/constants.js';
 
 const RETRY = [150, 400, 900, 1500, 2500, 3500];           // ms before each new attempt, the last one repeats
 const REQUEST_TIMEOUT = 12000;
@@ -9,21 +10,23 @@ const PROBE = 1500, GIVE_UP = 4000;                          // ms without any f
 const LOOK = 250;                  // ms between two looks at that
 const SEND_AGE = 5000;             // an unanswered message older than this is no longer worth delivering
 const QUEUE_MAX = 200;
-const RESTART = 1001;              // close code: the server stops and will be back
+const RESTART = 1001, UNSAVED = 1011;      // close codes: the server stops and will be back. The second: it could not save everything
 // Block edits are kept until the server has answered them. After a break they are sent again and say what stood there when they were made, so that
 // the server can leave alone what somebody else has built there since. What does not make it is counted and said.
 const EDITS_MAX = 600, EDITS_BYTES = 16 * 1024 * 1024;       // more than this cannot wait
 const EDITS_AT_ONCE = 100, EDITS_REST = 30, EDITS_WAIT = 1000;      // frames sent at once after a break, and then per wait in ms: the server takes 40 a second
 const EDITS_ANSWER = 15000;        // ms after which an edit without an answer on a good line was overlooked, and is sent once more
 const EDITS_LATER = 3000, EDITS_TRIES = 20;                  // ms until something the server was too busy for is sent again, and how often
-const EDITS_KEEP = 10000;          // ms an answered edit is remembered: a server that is cut off loses what it had not written down yet (room-save.js: about a second)
+const EDITS_NEAR = 140;            // metres within which a visitor may certainly build (room-edits.js says 240): what was refused as too far away waits until they are that close
+const EDITS_KEEP = 10000;          // ms an answered edit is remembered: a server that is cut off loses what it had not written down yet (room-save.js: about a second).
+                                   // While it says that it cannot save a world ('world.saving'), everything of mine in there is remembered until it can again
 const AGAIN = 1, FRESH = 2;        // second byte of an EDITS frame that says what stood there before: sent after a break, or for the first time and then with the time
-const BUSY = /slower|one minute/;  // refusals that only mean: later
+const BUSY = /slower|one minute/, FAR = /too far away/;      // refusals that only mean: later, and: come closer
 const SHELF = 'ql.waiting';        // edits that wait while the page is loaded again
 export const HOLD = { NONE: 0, MODULES: 1, ALL: 2 };
 
 // Messages of the kernel itself. Everything else belongs to a module and waits until its world has been announced.
-const ALWAYS = new Set(['hello', 'kicked', 'me', 'wallet', 'items', 'notice']);
+const ALWAYS = new Set(['hello', 'kicked', 'me', 'wallet', 'items', 'notice', 'world.saving']);
 const KERNEL = new Set(['world.enter', 'world.back', 'world.ready', 'world.update', 'player.join', 'player.leave', 'player.update', 'prop.add', 'prop.update', 'prop.remove',
   'ent.add', 'ent.state', 'ent.owner', 'ent.remove', 'state', 'edit.reject', 'you.warp', 'you.impulse']);
 
@@ -98,6 +101,32 @@ export function editFrame(buf, was, now = null) {
   if (now !== null) new DataView(out.buffer).setUint16(2, Math.round(now) & 0xffff, true);
   return out.buffer;
 }
+let bundleOp = Math.floor(Math.random() * 0xffffffff);       // the server takes a number it has met for the same edit once more, also after F5
+/**
+ * Many small edits as few large ones, or a long evening of building would go back in one block at a time. A cell that was changed more than once stands in as many of them,
+ * one after the other: the server may have saved any step of the way, and each says what it builds on. Each keeps to a piece of the ground 64 m wide,
+ * because the server takes an edit as a whole or not at all, and one block that is too far away would take all others with it.
+ */
+export function bundled(list, most = EDITS_AT_ONCE) {
+  if (list.length <= most) return list;
+  const times = new Map(), layers = [], out = [], step = LIMITS.editBatch * 4;
+  for (const { buf, was } of list) {
+    const { cells } = decodeEdits(buf);
+    for (let i = 0; i < cells.length; i += 4) {
+      const key = cells[i] + cells[i + 1] * 65536 + cells[i + 2] * 4294967296, n = times.get(key) ?? 0, pieces = layers[n] ??= new Map(), place = (cells[i] >> 6) * 1024 + (cells[i + 2] >> 6);
+      let layer = pieces.get(place);
+      if (!layer) pieces.set(place, layer = { cells: [], was: [] });
+      times.set(key, n + 1);
+      layer.cells.push(cells[i], cells[i + 1], cells[i + 2], cells[i + 3]);
+      layer.was.push(was[i / 4]);
+    }
+  }
+  for (const pieces of layers) for (const layer of pieces.values()) for (let i = 0; i < layer.cells.length; i += step) {
+    const op = bundleOp = (bundleOp + 1) >>> 0 || 1;
+    out.push({ op, buf: encodeEdits(op, 0, layer.cells.slice(i, i + step)), was: Uint16Array.from(layer.was.slice(i / 4, (i + step) / 4)) });
+  }
+  return out;
+}
 /** How many different cells these edits are about. */
 function cellsOf(list) {
   const seen = new Set();
@@ -116,10 +145,12 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
   let greeted = false, settled = false, stopped = false;      // greeted: hello arrived; settled: our place in the world is back too
   let first = null;                                           // promise pieces of the first connection
   let queue = [], held = [], hold = HOLD.NONE;
-  let edits = [], editBytes = 0, editTimer = 0;               // { op, buf, was, at, again, tries } in the order they were made; at: when it was sent, 0 while it waits; again: after a break
+  let edits = [], editBytes = 0, editTimer = 0;               // { op, buf, was, at, again, tries, far } in the order they were made; at: when it was sent, 0 while it waits; again: after a break; far: until we are close
   let done = [], doneBytes = 0;                               // { op, buf, was, t }: answered lately, for the case that the server is cut off
   let run = null, goodbye = false, cut = false;               // run: which start of the server we talk to; goodbye: it said that it stops, so everything was saved; cut: it did not
   const mends = new Set(), shelf = new Map();                 // operations sent after a break; world id -> { name, list, told }: edits of a world we are not in
+  const unsaved = new Set(), parted = new Map();              // worlds the server cannot save right now; world id -> { name, list }: what it answered in such a world before we left it
+  let full = false;                                           // it was said that the page cannot remember more of them
   let missed = 0, why = '';                                   // how many of their cells did not make it, and the reason of the server
 
   const address = () => url ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?asks=1`;       // asks: travel._resume tells the server what we still know
@@ -183,7 +214,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
     if (edits.length >= EDITS_MAX || editBytes + buf.byteLength > EDITS_BYTES) {
       if (open() && settled && !edits.some(e => !e.at)) { put(buf); return; }        // a very busy moment on a good line: it goes out as always
       queueMicrotask(() => app.voxels?._reject(op));                                // after the caller has noted it
-      app.ui?.toast('That is as much as can wait for the line. Go on building when it is back.', { kind: 'warn' });
+      app.ui?.toast('That is as much as can wait for the connection. Go on building when it is back.', { kind: 'warn' });
       return;
     }
     const e = { op, buf, was, at: 0, again: !open() || !settled, tries: 0 };
@@ -209,19 +240,42 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
       return;
     }
   }
-  /** The server had too much to do for something from before the break: it is asked again, and nobody needs to hear of it. */
+  /** The server had too much to do for something from before the break: it is asked again, and nobody needs to hear of it. What is too far away waits until we are there. */
   function postpone({ op, reason } = {}) {
-    const e = BUSY.test(reason ?? '') ? edits.find(o => o.op === op && o.at && o.again) : null;
-    if (!e || ++e.tries > EDITS_TRIES) return false;
+    const far = FAR.test(reason ?? ''), e = far || BUSY.test(reason ?? '') ? edits.find(o => o.op === op && o.at && o.again) : null;
+    if (!e || (far ? near(e) : ++e.tries > EDITS_TRIES)) return false;
     e.at = 0;
+    if (far) { e.far = true; return true; }
     editTimer ||= setTimeout(sendEdits, EDITS_LATER, EDITS_REST);
     return true;
   }
+  /** By its first cell. */
+  function near(e) {
+    const d = new DataView(e.buf), p = app.player;
+    return !!p && Math.hypot(d.getUint16(12, true) - p.x, d.getUint16(16, true) - p.z) < EDITS_NEAR;
+  }
+  const here = () => app.store.get('world')?.id;
+  /** What the server said about saving. After { ok: true } everything it had answered in this world is written down. */
+  function saving({ world, ok }) {
+    if (!ok) { unsaved.add(world); return; }
+    unsaved.delete(world);
+    parted.delete(world);
+    if (!unsaved.size) full = false;
+  }
   /** Looks after the lists a few times a second. */
   function tend(now) {
-    while (done.length && (now - done[0].t > EDITS_KEEP || doneBytes > EDITS_BYTES)) doneBytes -= done.shift().buf.byteLength;
-    const [e] = edits;
-    if (!settled || !e?.at || now - e.at < EDITS_ANSWER) return;
+    const keep = unsaved.has(here());
+    while (done.length && ((!keep && now - done[0].t > EDITS_KEEP) || doneBytes > EDITS_BYTES)) {
+      doneBytes -= done.shift().buf.byteLength;
+      if (!keep || full) continue;
+      full = true;
+      app.ui?.toast('That is as much as this page can remember while the server cannot save. If it stops now, the first of your blocks are missing. Better wait until it saves again.', { kind: 'warn' });
+    }
+    if (!settled || !edits.length) return;
+    const close = edits.find(o => o.far && !o.at && near(o));
+    if (close) { close.far = false; sendEdit(close); return; }
+    const e = edits.find(o => !o.far);
+    if (!e?.at || now - e.at < EDITS_ANSWER) return;
     e.again = true;
     if (++e.tries <= 2) { sendEdit(e); return; }
     mends.add(e.op);
@@ -229,7 +283,13 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
     settleUp();
   }
   /** Once everything from before the break has been answered: what did not make it is said, in one sentence. */
-  function settleUp() { if (mends.size && !edits.some(e => e.again)) sum(); }
+  function settleUp() {
+    if (!mends.size || edits.some(e => e.again && !e.far)) return;
+    sum();
+    const far = edits.filter(e => e.far && !e.told), n = cellsOf(far);
+    for (const e of far) e.told = true;
+    if (n) app.ui?.toast(`${blocks(n)} ${n === 1 ? 'waits' : 'wait'} at the other end of this world. Go there, and ${n === 1 ? 'it goes' : 'they go'} back in.`, { kind: 'warn' });
+  }
   function sum() {
     const n = missed, reason = why;
     mends.clear();
@@ -237,9 +297,10 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
     why = '';
     if (n) app.ui?.toast(`${blocks(n)} did not make it. ${reason || 'Something else had been built there meanwhile.'}`, { kind: 'warn' });
   }
-  /** The server was cut off. What it had answered but may not have written down is asked for once more. */
+  /** The server was cut off. What it had answered but may not have written down is asked for once more, in the other worlds as soon as we are there. */
   function revive() {
-    const list = (app.voxels?._revive?.(done) ?? []).map(e => ({ ...e, at: 0, again: true, tries: 0 }));
+    for (const [id, { name, list }] of parted) shelf.set(id, { name, list: [...bundled(list), ...(shelf.get(id)?.list ?? [])], told: false });
+    const list = (app.voxels?._revive?.(bundled(done)) ?? []).map(e => ({ ...e, at: 0, again: true, tries: 0 }));
     forgetDone();
     edits = [...list, ...edits];
     for (const e of list) editBytes += e.buf.byteLength;
@@ -247,37 +308,51 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
   function forgetDone() { done = []; doneBytes = 0; }
   /** Another world comes. What the last one has not answered waits until we are there again. */
   function leaveWorld(world) {
+    if (world && unsaved.has(world.id) && done.length) parted.set(world.id, { name: world.name, list: done });
     if (world && edits.length) shelf.set(world.id, { name: world.name, list: [...(shelf.get(world.id)?.list ?? []), ...edits], told: false });
     sum();
     dropEdits();
   }
   /** A world stands on the page. Everything of mine that waits for its answer goes into it. */
   function enterWorld(id) {
+    const mine = parted.get(id);
+    parted.delete(id);
+    if (mine) { done = [...mine.list, ...done]; doneBytes = done.reduce((sum, e) => sum + e.buf.byteLength, 0); }
     const waiting = shelf.get(id);
     shelf.delete(id);
     if (waiting) for (const e of waiting.list) { edits.push({ ...e, at: 0, again: true, tries: 0 }); editBytes += e.buf.byteLength; }
     app.voxels?._expect?.(edits);
     if (waiting) sendEdits();
+    tellShelf();
+  }
+  function tellShelf() {
     for (const s of shelf.values()) if (!s.told) {
       s.told = true;
       const n = cellsOf(s.list);
-      app.ui?.toast(`The line broke over ${blocks(n, 'one block')}. ${n === 1 ? 'It waits' : 'They wait'} in ${s.name} until you are back there.`, { kind: 'warn' });
+      app.ui?.toast(`The connection was lost while you built ${blocks(n, 'one block')}. ${n === 1 ? 'It waits' : 'They wait'} in ${s.name} until you are back there.`, { kind: 'warn' });
     }
   }
   /** The page is about to be loaded again: what waits goes with it. */
   function pagehide() {
-    const world = app.store.get('world'), all = new Map(shelf), here = stopped ? [] : [...(net.online || goodbye ? [] : app.voxels?._revive?.(done) ?? []), ...edits];
-    if (world && here.length) all.set(world.id, { name: world.name, list: here });
-    if (!all.size) return;
-    const list = [...all].map(([id, s]) => [id, s.name, s.list.filter(e => e.was).map(e => [e.op, pack(new Uint8Array(e.buf)), pack(new Uint8Array(e.was.buffer, e.was.byteOffset, e.was.byteLength))])]);
-    try { sessionStorage.setItem(SHELF, JSON.stringify({ me: app.store.get('me')?.id, list })); } catch { /* there is no room for it */ }
+    const world = app.store.get('world'), all = new Map(shelf), safe = new Map(parted), mine = stopped ? [] : [...(net.online || goodbye ? [] : app.voxels?._revive?.(bundled(done)) ?? []), ...edits];
+    if (world && mine.length) all.set(world.id, { name: world.name, list: mine });
+    if (world && net.online && unsaved.has(world.id) && done.length) safe.set(world.id, { name: world.name, list: done });
+    if (!all.size && !safe.size) return;
+    const flat = map => [...map].map(([id, s]) => [id, s.name, bundled(s.list.filter(e => e.was)).map(e => [e.op, pack(new Uint8Array(e.buf)), pack(new Uint8Array(e.was.buffer, e.was.byteOffset, e.was.byteLength))])]);
+    const note = { me: app.store.get('me')?.id, run, list: flat(all) };
+    for (const more of [{ parted: flat(safe) }, {}]) try { sessionStorage.setItem(SHELF, JSON.stringify({ ...note, ...more })); return; } catch { /* there is no room for it: what was never answered goes first */ }
   }
   function unshelve(me) {
     try {
       const kept = JSON.parse(sessionStorage.getItem(SHELF) ?? 'null');
       sessionStorage.removeItem(SHELF);
       if (!kept || kept.me !== me) return;
-      for (const [id, name, list] of kept.list) if (list.length) shelf.set(id, { name, told: false, list: list.map(([op, buf, was]) => ({ op, buf: unpack(buf), was: new Uint16Array(unpack(was)) })) });
+      const read = list => list.map(([op, buf, was]) => ({ op, buf: unpack(buf), was: new Uint16Array(unpack(was)), t: performance.now() }));
+      for (const [id, name, list] of kept.list) if (list.length) shelf.set(id, { name, told: false, list: read(list) });
+      // Answered, but not saved when the page was left. The same server has it still; another one may have been cut off in between.
+      for (const [id, name, list] of kept.parted ?? []) {
+        if (kept.run === run) { unsaved.add(id); parted.set(id, { name, list: read(list) }); } else shelf.set(id, { name, told: false, list: [...read(list), ...(shelf.get(id)?.list ?? [])] });
+      }
     } catch { /* no storage, or not ours */ }
   }
   /** After a break: in order, and no faster than the server takes them. What is built meanwhile waits behind. */
@@ -285,7 +360,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
     clearTimeout(editTimer);
     editTimer = 0;
     if (!open() || !settled) return;
-    for (const e of edits) if (!e.at) { if (most-- <= 0) { editTimer = setTimeout(sendEdits, EDITS_WAIT, EDITS_REST); return; } sendEdit(e); }
+    for (const e of edits) if (!e.at && !e.far) { if (most-- <= 0) { editTimer = setTimeout(sendEdits, EDITS_WAIT, EDITS_REST); return; } sendEdit(e); }
   }
 
   // ── receiving ─────────────────────────────────────────────────────────
@@ -407,13 +482,15 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
     for (const e of edits) { e.at = 0; e.again = true; }
     const was = greeted;
     if (was) goodbye = code === RESTART;
+    const stays = code === UNSAVED && unsaved.has(here()) && done.length > 0;
     greeted = settled = false;
     held = [];
     for (const [id, p] of pending) if (p.sent) { pending.delete(id); clearTimeout(p.timer); p.reject(lost()); }
     if (was) {
       net.online = false;
       app.store.set('online', false);
-      if (!stopped) app.bus.emit('net:lost', { restart: code === RESTART });
+      if (!stopped) app.bus.emit('net:lost', { restart: code === RESTART || code === UNSAVED });
+      if (!stopped && stays) app.ui?.toast('The server stopped before it could save. Leave this page open: it remembers your blocks and puts them back when the server runs again.', { kind: 'warn' });
     }
     if (!stopped) again();
   }
@@ -436,10 +513,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
   async function checkSession() {
     try {
       const boot = await app.http.get('/api/boot');
-      if (!greeted && !stopped && !boot?.me) {
-        stop();
-        app._halt('YOU ARE SIGNED OUT', 'Your session on this server has ended. Sign in again to go on.', 'Sign in');
-      }
+      if (!greeted && !stopped && !boot?.me) deliver({ t: 'kicked', d: { ended: true } });      // as if the server had said it, so whoever listens for the end switches off too: the microphone
     } catch { /* the server itself is away: keep trying */ }
   }
 
@@ -465,7 +539,9 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
       return;
     }
     const line = ws;
-    if (before && run !== before && !goodbye) { cut = true; revive(); }
+    const again = before && run !== before, risky = again && !goodbye && unsaved.has(here()), blocksToo = done.length > 0;
+    if (again && !goodbye) { cut = true; revive(); }
+    if (again) { unsaved.clear(); parted.clear(); full = false; }        // it said goodbye: everything is saved. It did not: all of it is on its way or on the shelf
     try { await app.travel?._resume(); } catch (err) { app.log.warn('Could not take our old place again', err); }
     if (line !== ws) return;                                   // lost again meanwhile
     settled = true;
@@ -473,6 +549,8 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
     sendEdits();
     app.bus.emit('net:back', {});
     cut = false;
+    if (risky) app.ui?.toast(`The server stopped before it could save. ${blocksToo ? 'Your blocks go back in now, but things that were set up and what others built' : 'What was built here in the last minutes'} may be missing. Have a look around.`, { kind: 'warn' });
+    tellShelf();
   }
 
   function stop() {
@@ -510,6 +588,8 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
     /** Edits the server has not answered yet, as frames, and how many blocks that is. */
     _unanswered: () => edits.map(e => e.buf),
     _waiting: () => cellsOf(edits),
+    /** True while the server cannot save the world we are in: what it takes from me now may be gone when it stops. */
+    get _unsaved() { return unsaved.has(here()); },
     _leaveWorld: leaveWorld, _enterWorld: enterWorld,
     /** Their world is gone, and nobody will ever answer. */
     _dropEdits: dropEdits,
@@ -533,10 +613,15 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
   net.on('wallet', d => app.store.set('coins', d.balance));
   net.on('items', d => app.store.set('items', d.items ?? []));
   net.on('notice', d => app.ui?.toast(String(d.text ?? ''), { kind: d.kind }));
+  net.on('world.saving', saving);
   net.on('kicked', d => {
+    const inside = !!here();
     stop();
     // final: sent away or signed out, so there is nothing here to go on with. Otherwise another tab has taken over, and this one may take it back.
-    if (d.final) app._halt('YOUR GAME ENDS HERE', d.reason || 'The server closed this connection.', 'Back to the title');
+    // Whoever is turned back before they are in any world comes from the title: a way back to it would lead in a circle.
+    if (d.ended) app._halt('YOU ARE SIGNED OUT', 'Your session on this server has ended. Sign in again to go on.', 'Sign in');
+    else if (d.final && !inside) app._halt('THIS DOOR STAYS SHUT', `${d.reason || 'The server closed this connection.'}\nThere is no way on from this page. Whoever looks after this place can help.`, null);
+    else if (d.final) app._halt('YOUR GAME ENDS HERE', d.reason || 'The server closed this connection.', 'Back to the title');
     else app._halt('THE GAME GOES ON WITHOUT THIS PAGE', d.reason || 'The server closed this connection.', 'Continue here');
   });
   return net;

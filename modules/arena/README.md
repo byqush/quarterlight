@@ -34,7 +34,7 @@ Every part has `create(arena) -> { api?, start? }`, called by `index.js` of its 
 
 **While somebody fights** the objective line of `shell` is taken (`arena.fight`, priority 38, in the Ring `arena.ring`, 40), so the guide waits. It is given back when the fight is over.
 
-**Coins at stake** can go to somebody else, so they take what every gift takes: the Ring and the Lot ask `economy.mayGive` (a password and 50 earned coins). The page asks before anybody chooses (`arena.ring`, `do: 'terms'`), so a stake one may not set is not offered. Fighting for nothing is open to everybody. No match begins while the line of somebody on the list is broken.
+**Coins at stake** can go to somebody else, so they take what every gift takes: the Ring and the Lot ask `economy.mayGive` (a password and 100 coins earned here; coins from friends, likes, visitors and a given quarter do not count). The page asks before anybody chooses (`arena.ring`, `do: 'terms'`), so a stake one may not set is not offered. Fighting for nothing is open to everybody. No match begins while the line of somebody on the list is broken.
 
 **Builders** are left alone by the light of an arena post while their tools are out, if they may build there (`idle` of `fight.open`).
 
@@ -49,7 +49,7 @@ All of them can be changed in the settings, group "Fighting".
 | `arena.swap`: the other arm | Q | Y | Swap |
 | `arena.first`, `arena.second`: one of the two arms | 1, 2 | - | - |
 | `arena.skip`: next wave now | R | Y | Next |
-| `arena.drop`: lying down, do not wait | R | Y | on the card |
+| `arena.drop`: lying down, give up | R | Y | on the card |
 | `arena.ring.yes`, `arena.ring.no`: answer in the Ring or the Lot | Y, N | right, left | Yes, No |
 | `arena.ring.again`, `arena.ring.leave` | R, Backspace | RB, - | Again, Leave |
 | `interact.use` (kernel): lever, posts, bell, rack; held: lift a friend | E | X | tap, or hold |

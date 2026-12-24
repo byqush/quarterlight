@@ -39,6 +39,6 @@ export const ANSWERS = [
     id: 'logic:confetti', title: 'Confetti cannon', category: 'Answers', tags: ['party', 'win'],
     size: [0.7, 1, 0.8], colliders: [{ c: [0, 0.35, 0], h: [0.26, 0.35, 0.3] }],
     data: {}, schema: {},
-    gadget: { icon: 'party-popper', blurb: 'For the moment somebody makes it.', ins: [port('fire', 'Fire')], outs: [] },
+    gadget: { icon: 'party-popper', blurb: 'Throws confetti into the air. Good for a winner.', ins: [port('fire', 'Fire')], outs: [] },
   },
 ];

@@ -29,8 +29,8 @@ export function createPanel(shell, { guide, turn }) {
   function foot() {
     if (tour.state === 'finished') return h('div.foot', null, h('button.primary', { onclick: () => app.ui.closeAll(), data: { autofocus: '' } }, 'Back to the world'));
     const on = tour.state === 'on';
-    return h('div.foot.shell-first-foot', null, h('p.item-sub.grow', null, on ? 'What you do counts in any order.' : 'Nothing will be said until you ask. What you do still counts.'),
-      h('button', { class: on ? 'ghost' : 'primary', data: on ? {} : { autofocus: '' }, onclick: e => flip(!on, e.currentTarget) }, on ? 'Send the guide away' : 'Take them up again'));
+    return h('div.foot.shell-first-foot', null, h('p.item-sub.grow', null, on ? 'What you do counts in any order.' : 'The guide is quiet until you call it back. What you do still counts.'),
+      h('button', { class: on ? 'ghost' : 'primary', data: on ? {} : { autofocus: '' }, onclick: e => flip(!on, e.currentTarget) }, on ? 'Send the guide away' : 'Call the guide back'));
   }
 
   function flip(on, button) {

@@ -190,7 +190,7 @@ export function createMirror(app, parts) {
     const tool = (id, name, label, run) => h('button.square', { 'data-act': id, 'aria-label': label, title: label, onclick: run }, icon(name, 20));
     const undo = tool('undo', 'undo-2', 'Undo', () => room.undo()), redo = tool('redo', 'redo-2', 'Redo', () => room.redo());
     const shuffle = h('button', { 'data-act': 'shuffle', 'data-autofocus': first, onclick: () => room.change(somebody(app, room.full()), { focus: 'full', react: 'full' }) }, icon('dices', 20), 'Somebody else');
-    const strip = first ? null : tool('strip', 'archive-restore', 'Everything from the closet off', () => room.strip());
+    const strip = first ? null : tool('strip', 'archive-restore', 'Take off everything from the closet', () => room.strip());
     const left = h('div.avatars-mirror-left', null, stage.el, h('div.avatars-mirror-tools', null, shuffle, undo, redo, strip));
 
     // right: the choices
@@ -198,7 +198,7 @@ export function createMirror(app, parts) {
     const tabs = h('div.tabs', { role: 'tablist' }, tabsHere.map(t => h('button', { role: 'tab', 'data-tab': t.id, onclick: () => show(t.id) }, icon(t.icon, 18), t.title)));
     const close = h('button.ghost.square.small', { 'aria-label': 'Close the wardrobe', title: 'Close', onclick: leave }, icon('x'));
     const head = first
-      ? h('header.avatars-mirror-head.is-first', null, h('div.grow', null, h('h2', null, 'Who are you today?'), h('p.sub', null, 'You can come back to the mirror whenever you like.')))
+      ? h('header.avatars-mirror-head.is-first', null, h('div.grow', null, h('h2', null, 'Who are you today?'), h('p.sub', null, 'You can change all of it later, in your wardrobe.')))
       : h('header.avatars-mirror-head', null, icon('shirt', 24), h('h2.grow', null, 'Wardrobe'), close);
     const root = h('div.avatars-mirror', { class: first ? 'is-first' : '' }, left, h('div.avatars-mirror-right', null, head, tabs, body, foot));
     const thumbs = createThumbs(app, root, stage.shown);
@@ -249,7 +249,7 @@ export function createMirror(app, parts) {
       if (first) return;
       foot.querySelector('[data-act=reset]').hidden = !dirty;
       status.textContent = odd.length ? `${BODY[room.look().kind] ?? 'This body'} cannot wear this: ${names(odd)}. Out of sight until you change.`
-        : tried.length ? `Only trying on: ${names(tried)}.` : dirty ? 'Nobody has seen this yet.' : '';
+        : tried.length ? `Only trying on: ${names(tried)}.` : dirty ? 'Others see this once you press Done.' : '';
     }
 
     const signNow = () => (first ? { colour, initials: initials.value.trim() } : null);
@@ -281,7 +281,7 @@ export function createMirror(app, parts) {
         keep.drop();
         if (parked) { clearTimeout(parked.timer); parked = null; }               // the panel was closed while the answer was on its way
         app.audio.play('avatars:mirror-bulbs');
-        if (tried.length) app.ui.toast(`Left at the mirror, because it was only tried on: ${names(tried)}.`);
+        if (tried.length) app.ui.toast(`Only tried on, so not worn: ${names(tried)}.`);
       } catch (err) { if (err) app.ui.toast(err.message, { kind: 'warn' }); }
       busy = false;
       go.disabled = false;
@@ -335,7 +335,7 @@ export function createMirror(app, parts) {
 
   const ask = () => app.ui.dialog({
     title: 'Keep this look?', body: 'You changed something, and nobody has seen it yet.',
-    actions: [{ id: 'back', label: 'Back to the mirror' }, { id: 'drop', label: 'Throw it away', danger: true }, { id: 'keep', label: 'Wear it', primary: true }],
+    actions: [{ id: 'back', label: 'Back to the wardrobe' }, { id: 'drop', label: 'Throw it away', danger: true }, { id: 'keep', label: 'Wear it', primary: true }],
   }).then(a => a?.action ?? 'back');
 
   /** The panel was closed from outside (a journey, another module) while something was changed: ask as soon as there is somebody to answer. */
@@ -364,7 +364,7 @@ export function createMirror(app, parts) {
       if (!fresh) arrive();
     } catch (err) {
       if (!room && !parked) parked = p;              // it did not get through: the mirror opens with it next time, also after F5
-      app.ui.toast(parked === p ? `${err.message} Your look waits at the mirror.` : err.message, { kind: 'warn' });
+      app.ui.toast(parked === p ? `${err.message} Your look waits in the wardrobe.` : err.message, { kind: 'warn' });
     }
   }
   /** What the server has to hear about colour and initials. */
@@ -376,7 +376,7 @@ export function createMirror(app, parts) {
     keep.drop();
     try { localStorage.setItem(skipKey(), '1'); } catch { /* private window: then the question comes again next time */ }
     const key = app.input.device === 'keys' && !byTouch(app) ? app.input.glyph('panel.avatars') : '';       // typing the name on a phone counts as keys
-    app.ui.toast(key ? `As you are, then. ${key} opens the mirror whenever you like.` : 'As you are, then. The mirror is in the menu, under Wardrobe, whenever you like.');
+    app.ui.toast(key ? `As you are, then. ${key} opens your wardrobe whenever you like.` : 'As you are, then. Your wardrobe is in the menu, whenever you like.');
   }
   function wasSkipped() { try { return localStorage.getItem(skipKey()) === '1'; } catch { return false; } }
 

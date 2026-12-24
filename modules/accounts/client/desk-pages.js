@@ -15,7 +15,7 @@ const EFFECT = {
   ban: (name, time) => `${name} is signed out now and cannot come back${time}.`,
 };
 const ACT = {
-  warn: 'warned', mute: 'muted', kick: 'sent out', ban: 'banned', lift: 'lifted a measure for', settle: 'settled a report about', hide: 'took off the map', show: 'allowed on the map', role: 'changed the role of',
+  warn: 'warned', mute: 'muted', kick: 'sent out', ban: 'banned', lift: 'lifted a mute or ban of', settle: 'settled a report about', hide: 'took out of the atlas:', show: 'put back into the atlas:', role: 'changed the role of',
 };
 const ROLES = [['user', 'Player'], ['mod', 'Moderator'], ['admin', 'Admin']];
 const BADGE = { mod: 'Moderator', admin: 'Admin', guest: 'Guest' };
@@ -76,7 +76,7 @@ export function measureForm(d, { person, whyNot = null, reach = null, first = nu
     if (options && !options.some(([m]) => m === minutes)) minutes = options[1][0];
     times.replaceChildren(...(options ? [radios(h, 'How long', options, minutes, m => { minutes = m; paint(); })] : []));
     address.replaceChildren(...(kind !== 'ban' ? [] : [reach?.known && !reach.own
-      ? h('div.field.is-toggle.accounts-desk-address', null, h('label', { for: keepOut.id }, h('b', null, 'Keep the address out too'), h('span', null, 'Without it a guest comes back under another name. It also holds for others in the same house: whoever is here from there is sent out too.')), keepOut)
+      ? h('div.field.is-toggle.accounts-desk-address', null, h('label', { for: keepOut.id }, h('b', null, 'Keep the address out too'), h('span', null, 'Without it a guest comes back under another name. Others who share that address, often in the same home, are sent out and kept out too.')), keepOut)
       : h('p.dim', null, reach?.own ? 'They play from this computer, whose address is never kept out.' : 'Their address is not known: they have not been here since the server started.')]));
     paint();
   }
@@ -91,14 +91,14 @@ export function measureForm(d, { person, whyNot = null, reach = null, first = nu
   async function run() {
     const text = why.value.trim();
     problem.textContent = '';
-    if (kind === 'ban' && !await ui.confirm(`Ban ${person.name}${length()}?\nThe line is cut now, and every browser signed in under this name is signed out.\nThey read: ${text}`, { yes: 'Ban', no: 'Back', danger: true })) return;
+    if (kind === 'ban' && !await ui.confirm(`Ban ${person.name}${length()}?\nThey have to leave now, in every browser where they are signed in.\nThey read: ${text}`, { yes: 'Ban', no: 'Back', danger: true })) return;
     const order = { id: person.id, kind, reason: text, ...(TIMES[kind] && { minutes }), ...(report && { report }), ...(kind === 'ban' && keepOut.checked && { address: true }) };
     const answer = await parts.attempt(act, () => d.ask('accounts.punish', order), message => { problem.textContent = message; });
     if (answer) d.done(`${person.name} was ${MEASURES[kind].past}${length()}.${answer.address ? ` The address is kept out too${answer.others ? `, and ${answer.others === 1 ? 'one more person' : `${answer.others} more people`} from there had to go` : ''}.` : ''}`);
   }
 
-  const form = h('section.accounts-desk-form', null, h(report ? 'h4.sr-only' : 'h4', null, report ? 'What to do' : 'Take a measure'),
-    radios(h, 'Measure', Object.entries(MEASURES).map(([id, m]) => [id, icon(ICON[id], 16), m.label]), kind, pick), times,
+  const form = h('section.accounts-desk-form', null, h(report ? 'h4.sr-only' : 'h4', null, report ? 'What to do' : 'What you can do'),
+    radios(h, 'What to do', Object.entries(MEASURES).map(([id, m]) => [id, icon(ICON[id], 16), m.label]), kind, pick), times,
     h('label.field', null, h('span.field-label', null, `The reason, which ${person.name} will read`), why), address, problem,
     h('div.accounts-desk-actions', null, effect, beside, act));
   pick(kind);
@@ -112,11 +112,11 @@ export function hideForm(d, { world, whyNot = null, reason = '', report, beside 
   const problem = h('p.field-error', { role: 'alert' }), why = h('input', { type: 'text', maxlength: REASON.max, value: reason, placeholder: 'What is wrong with it?', oninput: () => { act.disabled = why.value.trim().length < REASON.min; } });
   const act = h('button.primary', { data: { first: '' }, disabled: reason.length < REASON.min, onclick: async () => {
     problem.textContent = '';
-    if (await parts.attempt(act, () => d.ask('accounts.hide', { world: world.id, reason: why.value.trim(), ...(report && { report }) }), message => { problem.textContent = message; })) d.done(`${world.name} is off the map.`);
-  } }, icon('map-pin-off', 17), 'Take it off the map');
-  return h('section.accounts-desk-form', null, h(report ? 'h4.sr-only' : 'h4', null, report ? 'What to do' : `Take ${world.name} off the map`),
+    if (await parts.attempt(act, () => d.ask('accounts.hide', { world: world.id, reason: why.value.trim(), ...(report && { report }) }), message => { problem.textContent = message; })) d.done(`${world.name} is out of the atlas.`);
+  } }, icon('map-pin-off', 17), 'Take out of the atlas');
+  return h('section.accounts-desk-form', null, h(report ? 'h4.sr-only' : 'h4', null, report ? 'What to do' : `Take ${world.name} out of the atlas`),
     h('label.field', null, h('span.field-label', null, `The reason, which ${world.by || 'its owner'} will read`), why),
-    problem, h('div.accounts-desk-actions', null, h('p.sub', null, 'It stays as it is, but nobody finds it any more. Its owner cannot put it back, staff can.'), beside, act));
+    problem, h('div.accounts-desk-actions', null, h('p.sub', null, 'It stays as it is, but the atlas does not show it any more. Its owner cannot put it back, staff can.'), beside, act));
 }
 
 const lengthOf = s => (MEASURES[s.kind]?.timed ? (s.until ? ` for ${span(s.until - s.at)}` : ' until lifted') : '');
@@ -214,9 +214,9 @@ export function peoplePage(d, el, startId) {
 
   function worldRow(w, whyNot) {
     const li = h('li', null, icon('globe', 17), h('div.grow', null,
-      h('p', null, h('b', null, w.name), h('span.badge', { class: w.hidden ? 'bad' : '' }, w.hidden ? `off the map, by ${w.hidden.by}` : w.visibility)), w.hidden ? h('p.sub', null, w.hidden.reason) : w.blurb ? h('p.sub.truncate', null, w.blurb) : null));
-    if (!whyNot && w.hidden) li.append(h('button.small', { onclick: async e => { if (await parts.attempt(e.currentTarget, () => d.ask('world.settings', { id: w.id, patch: { visibility: 'public' } }))) d.done(`${w.name} is on the map again.`); } }, icon('undo-2', 15), 'Allow again'));
-    else if (!whyNot && w.visibility === 'public') li.append(h('button.small', { onclick: e => { e.currentTarget.remove(); const form = hideForm(d, { world: w }); li.after(h('li.is-form', null, form)); form.querySelector('input').focus(); } }, icon('map-pin-off', 15), 'Take off the map'));
+      h('p', null, h('b', null, w.name), h('span.badge', { class: w.hidden ? 'bad' : '' }, w.hidden ? `out of the atlas, by ${w.hidden.by}` : w.visibility)), w.hidden ? h('p.sub', null, w.hidden.reason) : w.blurb ? h('p.sub.truncate', null, w.blurb) : null));
+    if (!whyNot && w.hidden) li.append(h('button.small', { onclick: async e => { if (await parts.attempt(e.currentTarget, () => d.ask('world.settings', { id: w.id, patch: { visibility: 'public' } }))) d.done(`${w.name} is in the atlas again.`); } }, icon('undo-2', 15), 'Allow again'));
+    else if (!whyNot && w.visibility === 'public') li.append(h('button.small', { onclick: e => { e.currentTarget.remove(); const form = hideForm(d, { world: w }); li.after(h('li.is-form', null, form)); form.querySelector('input').focus(); } }, icon('map-pin-off', 15), 'Take out of the atlas'));
     return li;
   }
 

@@ -25,7 +25,7 @@ export function createRowPage(c, rows) {
   // ── without a Row ───────────────────────────────────────────────────────
   async function addPassword() {
     const { name } = app.store.get('me');
-    let body = 'With a password this name is yours, on every computer. Then you can found a Row.';
+    let body = 'With a password this name is yours, on every computer. Then you can start a Row.';
     for (;;) {
       const answer = await app.ui.dialog({
         title: `Keep the name ${name}`, body, fields: [{ key: 'password', label: 'Password, at least 8 characters', type: 'password', autocomplete: 'new-password', max: 200 }],
@@ -49,7 +49,7 @@ export function createRowPage(c, rows) {
       h('p', null, 'A Row is a team that lasts, with a banner, a tag on every name and up to six worlds of its own. Call a Rally, and everybody in it can be at your side with one press.'),
       guest ? h('div.social-row-guest', null, icon('key-round', 22), h('p', null, 'You are playing as a guest. A Row needs a captain who can come back, so add a password to your name first.'),
         h('button.primary', { onclick: addPassword, data: { keep: 'password' } }, 'Add a password'))
-        : h('button.primary.big', { onclick: () => open('form'), data: { keep: 'found' } }, icon('flag', 20), 'Found a Row'),
+        : h('button.primary.big', { onclick: () => open('form'), data: { keep: 'found' } }, icon('flag', 20), 'Start a Row'),
       h('p.dim', null, 'You can also join one: its captain or a keeper has to invite you.'));
   }
 
@@ -88,12 +88,12 @@ export function createRowPage(c, rows) {
         else { c.people.close(); rows.welcome('Your Row stands', 'social:row-found'); }
       } catch (err) { save.disabled = false; say(err.message, /\btag\b/i.test(err.message) ? 'tag' : 'name'); }
     }
-    const save = h('button.primary', { onclick: send }, icon(row ? 'check' : 'flag', 18), row ? 'Save' : 'Found this Row');
+    const save = h('button.primary', { onclick: send }, icon(row ? 'check' : 'flag', 18), row ? 'Save' : 'Start this Row');
     drawBanner(canvas, now.look, 560);
     show();
     return h('div.social-row-form', null,
       h('aside', null, h('div.social-row-hang', null, canvas), name, tag, editor.dice),
-      h('div.social-row-side', null, h('h3', null, row ? 'Change your Row' : 'Found a Row'), fields, editor.el),
+      h('div.social-row-side', null, h('h3', null, row ? 'Change your Row' : 'Start a Row'), fields, editor.el),
       h('footer.foot', null, error, h('button.ghost', { onclick: () => open('page') }, 'Back'), save));
   }
 
@@ -101,7 +101,7 @@ export function createRowPage(c, rows) {
   function placeText(m) {
     if (m.id === kit.me()) return 'You';
     if (m.place.state === 'here') return 'Here with you';
-    if (m.place.state === 'offline') return `Away, last seen ${kit.ago(m.place.seen)}`;
+    if (m.place.state === 'offline') return `Last online ${kit.ago(m.place.seen)}`;
     return m.place.world ? `In ${m.place.world.name}` : 'Online';
   }
   const markOf = m => ({ here: 'here', offline: 'off' })[m.place.state] ?? 'on';
@@ -144,12 +144,12 @@ export function createRowPage(c, rows) {
   async function askSomebody() {
     const people = candidates();
     const list = people.map(p => {
-      const b = kit.button('Invite', async () => { await rows.invite(p.id, p.name); b.replaceWith(h('span.badge.warn', null, 'Asked')); }, { kind: 'good', icon: 'flag' });
+      const b = kit.button('Invite', async () => { await rows.invite(p.id, p.name); b.replaceWith(h('span.badge.warn', null, 'Invited')); }, { kind: 'good', icon: 'flag' });
       return kit.personRow(p, { sub: p.sub, actions: [b] });
     });
     await app.ui.dialog({
-      title: 'Who should stand in your Row?',
-      body: people.length ? h('div.list.social-row-pick', null, list) : `Nobody without a Row is around, and none of your friends are online. Walk up to somebody, ${app.input.device === 'touch' ? 'tap Use' : `press ${app.input.glyph('interact.use')}`}, and choose Invite into your Row.`,
+      title: 'Invite into your Row',
+      body: people.length ? h('div.list.social-row-pick', null, list) : 'There is nobody to invite right now. People in this world and friends who are online appear here, as long as they are not in a Row yet.',
       actions: [{ id: 'ok', label: 'Done', primary: true }],
     });
   }
@@ -239,7 +239,7 @@ export function createRowPage(c, rows) {
         h('div.grow', null,
           h('div.social-row-title', null, h('strong.social-row-name', null, row.name), kit.tag(row)),
           row.motto ? h('p.social-row-motto', null, row.motto) : null,
-          h('p.dim', null, `Founded ${kit.ago(row.created)}. ${{ captain: 'You are the captain.', keeper: 'You are a keeper.', member: 'You are a member.' }[row.rank]}`),
+          h('p.dim', null, `Started ${kit.ago(row.created)}. ${{ captain: 'You are the captain.', keeper: 'You are a keeper.', member: 'You are a member.' }[row.rank]}`),
           call.el,
           h('div.row.wrap.gap-s', null, row.rank === 'captain' ? keep(h('button.small', { onclick: () => open('form') }, icon('paintbrush', 18), 'Name and banner'), 'edit') : null,
             keep(kit.button(row.members.length === 1 ? 'Dissolve' : 'Leave', () => leave(row), { icon: 'log-out', kind: 'ghost' }), 'leave')))),

@@ -28,7 +28,7 @@ export const PROPS = [
 export const BLOCKS = [];
 export const ITEMS = [
   {
-    id: SETTING, title: 'An empty setting', blurb: 'Your quarter lay in it. Somebody else has it now, and your name is on it for ever.',
+    id: SETTING, title: 'An empty coin case', blurb: 'Your quarter lay in it. Somebody else has it now, and your name is on it for ever.',
     kind: 'keepsake', rarity: 'unique', stack: 1, tradable: false, icon: 'hand-heart', color: '#a2762b',
   },
 ];
@@ -37,7 +37,7 @@ export const HELP = [
     id: 'hunt:journal', title: 'The journal', group: 'The Hunt',
     body: 'Ida Arkwright left things behind, all over this place. Whatever you find is written into the journal: [[panel.hunt.journal]].\n\n'
       + 'On the left stands one next thing, and a button that brings you there. On the right are the quarters, the trials, and what you have found.\n\n'
-      + 'There are three trials. You can take them in any order, alone or with a friend beside you. Nothing in them asks what you know from elsewhere: looking is enough.',
+      + 'There are three trials. You can take them in any order, alone or with a friend beside you. You need no knowledge from outside: whatever helps can be found in this place, if you look closely.',
   },
   {
     id: 'hunt:gift', title: 'The fourth quarter', group: 'The Hunt',
@@ -49,7 +49,7 @@ export const HELP = [
   },
   {
     id: 'hunt:board', title: 'The High Board', group: 'The Hunt',
-    body: 'It hangs under the terrace of Overglass, across from the great coin. Ida holds the top line, as everywhere. Below her stand the nine people of this server with the most quarters, and among equals whoever got there first.\n\n'
+    body: 'It hangs under the terrace of Overglass, across from the great coin. Ida holds the top line, as everywhere. Below her stand the nine people of this server with the most quarters. With the same number, whoever got there first stands higher.\n\n'
       + 'Your three letters are on your card. You can change them there.',
   },
 ];

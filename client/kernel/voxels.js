@@ -22,7 +22,7 @@ export function createVoxels(app) {
   const { engine } = app, { renderer, scene } = engine;
   const report = err => app._report('kernel', err, 'voxels');
   const pool = createPool(Math.max(2, Math.min(5, (navigator.hardwareConcurrency || 4) - 3)), report);
-  const looks = createLooks(renderer, engine.uniforms), volume = new LightVolume(renderer, looks.volume);
+  const looks = createLooks(renderer, engine.uniforms), volume = new LightVolume(renderer, looks.volume, engine._steady);
   const builder = createBuilder({ pool, renderer, scene, looks, volume, report, view: () => engine.quality.get('view') });
   const far = createFar({ pool, scene, looks, engine, builder, report });
   const ghosts = createGhosts({ scene, looks });
@@ -247,6 +247,7 @@ export function createVoxels(app) {
 
   engine.onUpdate((dt, t) => {
     const t0 = performance.now();
+    looks.steady.value = engine._steady() ? 1 : 0;
     builder.frame(engine.camera);
     frameMs += (performance.now() - t0 - frameMs) * 0.08;
     far.frame(engine.camera);

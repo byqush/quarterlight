@@ -99,7 +99,7 @@ export function createShelf(app, tools, { carried }) {
           const fits = items.filter(g => !query || matches(query, g.title, g.blurb, name, reg.props.get(g.id).tags ?? []));
           if (fits.length) parts.push(section(titles[name] ?? name, HINTS[name], h('div.logic-machines', null, fits.map(g => machineCard(g, paint)))));
         }
-        list.replaceChildren(...(parts.length ? parts : [h('div.empty', null, icon('search-x'), h('p', null, `Nothing on the shelf is called “${query}”. Try what it should do: open, count, jump.`))]));
+        list.replaceChildren(...(parts.length ? parts : [h('div.empty', null, icon('search-x'), h('p', null, `Nothing here is called “${query}”. Try what it should do: open, count, jump.`))]));
         list.scrollTop = 0;
       }
       choose(tab);

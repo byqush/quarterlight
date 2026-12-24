@@ -228,7 +228,7 @@ test('nobody can put down what is not theirs, or more than there is', async () =
   await assert.rejects(put(ann, trade, [], coins(ann) + 1), /only/);
   await assert.rejects(cat.request('economy.trade-put', { trade, lots: [], coins: 1 }), /over/);
   k.reg.items.add({ id: 'economy:test-badge', title: 'Test badge', kind: 'keepsake', rarity: 'common', tradable: false });
-  await assert.rejects(put(ann, trade, [{ stack: give(ann, 'economy:test-badge').id, qty: 1 }]), /cannot change hands/);
+  await assert.rejects(put(ann, trade, [{ stack: give(ann, 'economy:test-badge').id, qty: 1 }]), /cannot be given away or sold/);
   await ann.request('economy.trade-leave', { trade });
 });
 
@@ -245,7 +245,7 @@ test('what vanishes during the countdown ends the trade, before it only leaves t
   await ready(ann, trade, version); await ready(bob, trade, version);
   k.wallet.spend(bob.me.id, 1, 'A drink');
   const start = sum(ann, bob);
-  assert.match((await over(ann, trade)).reason, /Bob does not have \d+ coins any more\. Nothing changed hands/);
+  assert.match((await over(ann, trade)).reason, /Bob does not have \d+ coins any more\. Nothing was swapped/);
   assert.deepEqual(sum(ann, bob), start);
 
   // coins that only arrive with the swap itself do not count
@@ -276,7 +276,7 @@ test('a line that breaks at any step loses and doubles nothing', async () => {
     await leaver.drop();
     const end = await over(stays, trade);
     assert.equal(end.done, false, step);
-    assert.match(end.reason, step === 'asked' ? /not here any more/ : /lost the connection\. Nothing changed hands/, step);
+    assert.match(end.reason, step === 'asked' ? /not here any more/ : /lost the connection\. Nothing was swapped/, step);
     await leaver.reconnect(); await leaver.enter('overglass');
     together(ann, bob);
     assert.deepEqual(sum(ann, bob), start, step);
@@ -352,12 +352,12 @@ test('two who cannot give are not brought to a table: the one who asks hears all
   eco.reward(ivy.me.id, { coins: 42 }, 'For the test', 'test:ivy');
   const no = await ivy.request('economy.trade', { user: jon.me.id });
   assert.deepEqual([no.trade, no.open, no.name], [null, false, 'Jon']);
-  assert.equal(no.why, `To trade with others you need a password and ${EARN_FIRST} coins earned here. You have earned 42 so far; the ${PAY.welcome} you started with do not count.`);
+  assert.equal(no.why, `To trade with others you need a password and ${EARN_FIRST} coins earned here. You have earned 42 so far. The ${PAY.welcome} you started with and coins for friends, visitors, hearts or given quarters do not count.`);
   await sleep(100);
   assert.equal(jon.got('economy.trade-asked').length, 0);
 
   await ivy.http('POST', '/api/claim', { password: PASS });                               // one of the two is done: only the other is named
-  assert.match((await ivy.request('economy.trade', { user: jon.me.id })).why, /you need 50 coins earned here/);
+  assert.match((await ivy.request('economy.trade', { user: jon.me.id })).why, /you need 100 coins earned here/);
   eco.reward(jon.me.id, { coins: EARN_FIRST }, 'For the test', 'test:jon');
   assert.match(eco.mayGive(jon.me.id), /^Add a password/);
 

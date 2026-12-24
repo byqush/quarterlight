@@ -67,7 +67,7 @@ export function createPanes(hunt) {
     }
     if (news.kind !== 'quarter' || news.quarter === 'fourth') return;      // the fourth has its scene, see scene.js, and what was given away has one, too
     const def = quarterOf(news.quarter), got = (hunt.page?.quarters ?? []).map(q => q.id);
-    announce(hunt, { title: `The quarter of ${def.title}`, sub: `A pane burns. ${got.length} of 4.`, got, pane: news.quarter, tone: def.tone }, { after: remind });
+    announce(hunt, { title: `The quarter of ${def.title}`, sub: `One more pane is lit. ${got.length} of 4.`, got, pane: news.quarter, tone: def.tone }, { after: remind });
   });
   return { remind };
 }

@@ -84,7 +84,7 @@ test('in the three seconds a change ends the trade, also when nobody tells of it
     const id = await glowing(), before = coins(), { trade } = await table(id, true);
     await change(id);
     const end = await over(ann, trade);
-    assert.deepEqual([end.done, /^Bob has changed .*Nothing changed hands\.$/.test(end.reason)], [false, true]);
+    assert.deepEqual([end.done, /^Bob has changed .*Nothing was swapped\.$/.test(end.reason)], [false, true]);
     assert.deepEqual([coins(), owner(id)], [before, bob.me.id]);
   }
 });
@@ -111,7 +111,7 @@ test('a new line in place of one that died without a word ends the trade: nothin
   try {
     await new Promise((done, failed) => { line.once('open', done); line.once('error', failed); });
     const end = await over(bob, trade);
-    assert.deepEqual([end.done, end.reason], [false, 'Ann lost the connection. Nothing changed hands.']);
+    assert.deepEqual([end.done, end.reason], [false, 'Ann lost the connection. Nothing was swapped.']);
     assert.equal(offline, 0, 'nobody went offline, so this is the case that was missed');
     await sleep(3200);
     assert.deepEqual(coins(), before);
@@ -131,7 +131,7 @@ test('when the server stops, both at the table hear it, also when both had agree
   k.bus.emit('server:stop', {});
   for (const c of [ann, bob]) {
     const end = await over(c, trade);
-    assert.deepEqual([end.done, end.reason], [false, 'The house is closing for a moment. Nothing changed hands.']);
+    assert.deepEqual([end.done, end.reason], [false, 'The server is stopping. Nothing was swapped.']);
   }
   await sleep(3200);
   assert.deepEqual(coins(), before);

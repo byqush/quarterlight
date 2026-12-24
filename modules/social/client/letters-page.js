@@ -77,7 +77,7 @@ export function createLettersPage(c, box) {
       // What was begun waits. Without this the only way to a second letter would be to put another name on the first one.
       const other = started ? kit.button('Another letter', () => go({ write: true, other: true }), { icon: 'feather', kind: 'ghost', small: false }) : null;
       if (other) other.dataset.keep = 'other';
-      if (!box.loaded) { el.replaceChildren(kit.empty('mail', 'The post is being sorted.')); return; }
+      if (!box.loaded) { el.replaceChildren(kit.empty('mail', 'Your letters are on their way.')); return; }
       if (!letters.length && !started && !box.people().length) { el.replaceChildren(friendsFirst()); return; }
       if (!letters.length) {
         el.replaceChildren(kit.empty('mail-open', 'No letters yet. Write one, and you may well get an answer. Letters reach your friends and your Row even when they are away.', ...[write, other].filter(Boolean)));
@@ -107,7 +107,7 @@ export function createLettersPage(c, box) {
     for (const g of l.gifts) views.push({ sound: 'social:gift', picture: picture(g.item, 72), title: itemOf(g.item)?.title ?? 'Something unknown', sub: g.qty > 1 ? `×${g.qty}` : null, style: rarity(g.item) });
 
     async function away() {
-      if (!await app.ui.confirm('Throw this letter away?', { yes: 'Throw away', no: 'Keep it', danger: true })) return;
+      if (!await app.ui.confirm(`Throw this letter away?\nIt cannot be brought back.${l.coins || l.gifts.length ? ' What came with it stays yours.' : ''}`, { yes: 'Throw away', no: 'Keep it', danger: true })) return;
       await box.drop(l);
       app.audio.play('social:paper');
       go({});
@@ -216,7 +216,7 @@ export function createLettersPage(c, box) {
       /** Beside the button, where it is read before the next press: messages in the corner wait for each other. */
       function note(text) {
         foot.classList.toggle('is-news', Boolean(text));
-        foot.textContent = text ?? (box.noGifts ? '' : 'Gifts change hands the moment you send.');
+        foot.textContent = text ?? (box.noGifts ? '' : 'Once you press Send, gifts cannot be taken back.');
       }
       const ready = () => { send.disabled = busy || !draft.text.trim(); count.textContent = `${draft.text.length} / ${MOST.letterText}`; };
       const page = h('div.social-paper.is-blank', null,

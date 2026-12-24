@@ -51,7 +51,13 @@ A picture is the cover the owner took, else the poster of a house world (`client
 
 Players carry `extra.worldsBuilder`, true for the builders (not the owner) of the world they stand in.
 
-**Rules it keeps:** a world that is not public is told to nobody but its people, not even as a number: owner, builders, and whoever was called and stands in it right now. Builders find it under Mine and in their sky. A friend who hides their place is not named on cards, in the list or in the sky. A coin is taken once, and never twice for the same world. Likes and lines in a guest book need a visit first.
+**Rules it keeps:** a world that is not public is told to nobody but its people, not even as a number: owner, builders, and whoever was called and stands in it right now. Builders find it under Mine and in their sky. A friend who hides their place is not named on cards, in the list or in the sky. A coin is taken once, and never twice for the same world. Likes and lines in a guest book need a visit first; the heart is on the page of a world and at its guest book. That an address is taken can be found out, because a second world of the same name gets another one: nothing here may promise more.
+
+**Closing the door:** a world made private, or a builder's role taken away, puts nobody out by itself, because a guest who was called may not "visit" either. The owner is asked, with names, and `home` in `server/keep.js` sends to the city whom they choose (`shut` in `here`: the door is closed to this person, `code`: they hold a code that lets them in again). Whose line is broken goes when it is back. Withdrawing a code asks the same about those who came with it and are inside. A code whose places are all taken stays on the list, because those who used it can come back with it until it is withdrawn.
+
+**Muted:** `w.wait(user, more)` in `server/core/index.js` says why and until when, and maker, guest book and settings show it as they open.
+
+**Steady light:** whatever blinks asks `c.steady()` (Flashing light off, or less movement), whatever moves asks `c.calm()`.
 
 **Cost** (quality 2, 1600x900, integrated graphics): at most 0.07 ms per frame in the city, 0.3 ms in the Model Room with 15 people, two draw calls for a name in the sky. Each house world draws in under 120 calls.
 

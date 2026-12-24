@@ -47,7 +47,7 @@ export const TRIGGERS = [
     size: [0.36, 1.2, 0.36], colliders: [{ c: [0, 0.6, 0], h: [0.14, 0.6, 0.14] }],
     data: { length: 5, color: '#ff4f7b', who: 'anyone' }, schema: { length: 'num:1..24', color: 'color', who: whoRule },
     fields: [{ key: 'length', label: 'Length', type: 'number', min: 1, max: 24 }, { key: 'color', label: 'Light', type: 'color' }, whoField],
-    gadget: { icon: 'scan-line', blurb: 'Two posts and a line of light between them. Break it and it tells.', ins: [port('run', 'Switch', 'level')], outs: [port('cut', 'Broken'), port('broken', 'Is broken', 'level')] },
+    gadget: { icon: 'scan-line', blurb: 'Two posts and a line of light between them. Notices who walks through.', ins: [port('run', 'Switch', 'level')], outs: [port('cut', 'Somebody walks through'), port('broken', 'Somebody is in the light', 'level')] },
   },
   {
     id: 'logic:arrival', title: 'Arrival bell', category: 'Triggers', tags: ['join', 'welcome', 'start'],

@@ -102,7 +102,7 @@ button.worlds-wish-go:focus-visible { outline-offset: 4px; }
 .worlds-book { display: flex; flex-direction: column; gap: var(--s4); }
 .worlds-book > button { align-self: center; }
 .worlds-book-of { margin-bottom: var(--s4); }
-.worlds-book-of > b { color: var(--paper); font-weight: 600; }
+.worlds-book-of b { color: var(--paper); font-weight: 600; }
 .worlds-book-write button { margin-bottom: 0; }
 .worlds-book-line { position: relative; }
 .worlds-book-line > input { padding-right: 2.8rem; }

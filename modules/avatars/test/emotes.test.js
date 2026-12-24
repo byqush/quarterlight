@@ -218,7 +218,7 @@ test('no is no, and asking again has to wait longer each time', async () => {
   await ann.request('avatars.answer', { ask: q, yes: false });
   const told = await bob.next('avatars.told');
   assert.deepEqual([told.yes, told.reason], [false, 'no']);
-  await assert.rejects(ask('avatars:hug', bob, ann), /not up for that/);
+  await assert.rejects(ask('avatars:hug', bob, ann), /not free for that/);
   await assert.rejects(ann.request('avatars.answer', { ask: q, yes: true }), /no longer open/);
   assert.equal(cat.got('avatars.duo').length, 0);
 });
@@ -231,8 +231,8 @@ test('blocked people cannot ask, and are not told why', async () => {
   assert.equal((await ann.next('avatars.told', m => m.ask === q)).reason, 'off');
   await assert.rejects(bob.request('avatars.answer', { ask: q, yes: true }), /no longer open/);
   bob.clear();
-  await assert.rejects(ask('avatars:swing'), /^Error: Bob is not up for that right now\.$/);
-  await assert.rejects(ask('avatars:swing', bob, ann), /^Error: Ann is not up for that right now\.$/);
+  await assert.rejects(ask('avatars:swing'), /^Error: Bob is not free for that right now\.$/);
+  await assert.rejects(ask('avatars:swing', bob, ann), /^Error: Ann is not free for that right now\.$/);
   await quiet(50);
   assert.equal(bob.got('avatars.asked').length, 0);
   assert.equal(cat.got('avatars.duo').length, 0);
@@ -255,7 +255,7 @@ test('seated, swimming, far away, away, behind a wall, oneself: no', async () =>
   const G = k.rooms.playerOf(gus.me.id), ask = (id = 'avatars:highfive', from = gus, to = bob) => from.request('avatars.ask', { to: to.me.id, id });
   place(A, 9, 9); place(G, -1);
   B.mode = 'seat'; await assert.rejects(ask(), /sitting/); B.mode = 'walk';
-  G.mode = 'swim'; await assert.rejects(ask(), /feet/); G.mode = 'walk';
+  G.mode = 'swim'; await assert.rejects(ask(), /on the ground/); G.mode = 'walk';
   B.flags |= 64; await assert.rejects(ask(), /away for a moment/); B.flags = 1;
   place(B, 5); await assert.rejects(ask(), /too far/); place(B, 1);
   wall(); await assert.rejects(ask(), /between you/); room.colliders.remove('test:wall');
@@ -275,7 +275,7 @@ test('a wall that appears before the yes, and a ledge without room', async () =>
   room.colliders.remove('test:wall');
   floor(12, 0.2);                                                  // a beam: enough for a handshake along it, not for a dance around each other
   await quiet(20);
-  await assert.rejects(ask('avatars:swing', cat, ann), /level floor/);
+  await assert.rejects(ask('avatars:swing', cat, ann), /flat ground/);
 });
 
 test('asking and taking it back again and again rings nobody', async () => {
@@ -283,7 +283,7 @@ test('asking and taking it back again and again rings nobody', async () => {
   await ivy.enter('overglass'); await jon.enter('overglass');
   place(k.rooms.playerOf(ivy.me.id), -1, -5); place(k.rooms.playerOf(jon.me.id), 1, -5);
   for (let i = 0; i < 2; i++) { await ask('avatars:hug', ivy, jon); await ivy.request('avatars.unask'); }
-  await assert.rejects(ask('avatars:highfive', ivy, jon), /not up for that/);
+  await assert.rejects(ask('avatars:highfive', ivy, jon), /not free for that/);
   await quiet(40);
   assert.equal(jon.got('avatars.asked').length, 2);
   await ivy.close(); await jon.close();

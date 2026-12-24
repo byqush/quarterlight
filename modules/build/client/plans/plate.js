@@ -22,7 +22,7 @@ export function createPlate(app, sites) {
     if (!s) return;
     const done = s.total - s.left;
     title.textContent = s.title;
-    by.textContent = `${s.by.name} called for this Raising`;
+    by.textContent = `${s.by.name} started this Raising`;
     bar.style.setProperty('--done', String(done / Math.max(1, s.total)));
     count.textContent = number(done);
     rest.textContent = ` of ${number(s.total)} blocks`;
@@ -31,7 +31,7 @@ export function createPlate(app, sites) {
     hint.replaceChildren(...({
       rising: [icon('sparkles', 16), 'It is complete. Look up.'],
       pouring: [icon('sparkles', 16), 'It flows. Move along the light.'],
-      build: ['Leave building to pour, or place its blocks by hand.'],
+      build: ['Stop building, then you can pour. Or place its blocks by hand.'],
       here: app.input.device === 'touch' ? ['Tap "Pour blocks". No tools needed.'] : ['Hold', h('kbd', null, app.input.glyph('interact.use')), 'and pour. No tools needed.'],
       far: ['Come closer to help.'],
     }[state]));

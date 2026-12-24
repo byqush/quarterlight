@@ -37,7 +37,7 @@ export function createBroken(arcade) {
     app.input.rumble(0.3, 0.5, 120);
     if (mine.mended) toast(`${part.title}. The machine has one already, but a spare never hurts.`, 'good');
     else if (!a.left) toast(`${part.title}. That was the last one. The machine at the end of the hall is waiting for you.`, 'good', 7000);
-    else toast(`${part.title}. It belongs into the machine that is out of order, at the end of the hall. ${a.left === 2 ? 'Two more are' : 'One more is'} missing.`, 'good', 7000);
+    else toast(`${part.title}. It belongs in the machine that is out of order, at the end of the hall. ${a.left === 2 ? 'Two more are' : 'One more is'} missing.`, 'good', 7000);
   }
   function partModel(kit, id) {
     const brass = kit.mat({ color: '#c89b4a', metal: 0.8, rough: 0.3 }), dark = kit.mat({ color: '#241a1c', rough: 0.8 }), out = kit.group(), lying = m => { m.rotation.z = Math.PI / 2; return m; };

@@ -121,7 +121,7 @@ export function createRewind(ops) {
       kind.textContent = now ? (tape.recording ? 'The tape is running: somebody is building.' : KINDS.now) : KINDS[m.kind] ?? '';
       const stat = (n, one, more) => h('div.stat', null, h('b', null, n.toLocaleString('en-US')), h('span', null, n === 1 ? one : more));
       facts.replaceChildren(...(now || m.kind === 'start' || !(m.cells || m.things) ? [] : [stat(m.cells, 'block changed', 'blocks changed'), stat(m.things, 'thing changed', 'things changed')]));
-      who.textContent = m.by.length ? `Built by ${names(m.by)}` : now ? `${many(list.length - 1, 'moment')} on the tape. It goes back to ${when(local(app, list[0].at))}.` : m.kind === 'start' ? '' : m.cells || m.things ? 'Built by nobody who is still here' : '';
+      who.textContent = m.by.length ? `Built by ${names(m.by)}` : now ? `${many(list.length - 1, 'moment')} on the tape. It goes back to ${when(local(app, list[0].at))}.` : m.kind === 'start' ? '' : m.cells || m.things ? 'Whoever built this has no account here any more' : '';
       run.disabled = now;
       hint.textContent = now ? 'Slide back to see the world as it was.' : 'Everybody inside watches the blocks run back.';
       clearTimeout(timer);

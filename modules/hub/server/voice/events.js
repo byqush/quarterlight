@@ -48,7 +48,7 @@ export function listen(k, news, sign) {
   k.bus.on('motion:course', ({ userId, course, ms, medal }) => {
     if (!medal) return;
     const flight = titleOf(`motion:${course}`)?.split(': ').at(-1);
-    about(userId, `course:${userId}:${course}`, name => `${name}: ${medal} on the Proving Stairs${flight ? `, ${flight}` : ''}, ${clock(ms)}`);
+    about(userId, `course:${userId}:${course}`, name => `${name}: ${medal} on The Proving Stairs${flight ? `, ${flight}` : ''}, ${clock(ms)}`);
   });
   k.bus.on('race:mile', ({ userId, ms }) => about(userId, `mile:${userId}`, name => `${name} ran the Unwinding Mile in ${clock(ms)}`));
   k.bus.on('race:finish', ({ userId, track, ms, place, count }) => {
@@ -66,7 +66,7 @@ export function listen(k, news, sign) {
     const names = players.map(nameOf).filter(Boolean);
     if (!names.length) return;
     const who = names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]} and ${names.length - 1} others`;
-    news.add(`${who} held wave ${wave} in the Breakers`, { key: `wave:${players[0]}`, users: players.slice(0, names.length === 2 ? 2 : 1) });
+    news.add(`${who} held wave ${wave} in The Breakers`, { key: `wave:${players[0]}`, users: players.slice(0, names.length === 2 ? 2 : 1) });
   });
   k.bus.on('hunt:quarter', ({ userId, first }) => {
     about(userId, null, name => (first ? `${name} earned a quarter, the first ever of its kind` : `${name} earned one of Ida's quarters`));
@@ -81,6 +81,6 @@ export function listen(k, news, sign) {
   k.bus.on('club:drop', ({ room, count }) => { if (count >= CROWD && (!room || isOpen(room))) news.add(`${count} people fell upwards together in The Float`, { key: 'club:drop' }); });
   k.bus.on(EVENT.machine, ({ userId, users = [] }) => {
     const friends = users.filter(id => id !== userId), other = friends.length === 1 ? nameOf(friends[0]) : null;
-    about(userId, 'machine', name => (friends.length ? `${name} and ${other ?? `${friends.length > 1 ? friends.length : 'a'} friend${friends.length > 1 ? 's' : ''}`} let the coins run` : `${name} pulled the lever. The coins are running`), other ? friends : []);
+    about(userId, 'machine', name => (friends.length ? `${name} and ${other ?? (friends.length > 1 ? `${friends.length} others` : 'somebody else')} let the coins run` : `${name} pulled the lever. The coins are running`), other ? friends : []);
   });
 }

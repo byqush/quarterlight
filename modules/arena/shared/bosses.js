@@ -6,7 +6,7 @@
 //   press   line, cross, rings, walls, call
 export const BOSSES = {
   magnet: { id: 'magnet', title: 'THE MAGNET', name: 'The Magnet', sub: 'It picks things up. Then it lets go.', r: 1.8, h: 4.2, hp: 700, each: 620, worth: 25 },      // each: health on top for every further person
-  press: { id: 'press', title: 'THE PRESS', name: 'The Press', sub: 'Everything fits, says Amalgam.', r: 2.6, h: 7, hp: 1300, each: 850, worth: 60 },
+  press: { id: 'press', title: 'THE PRESS', name: 'The Press', sub: 'Everything fits, says Amalgam.', r: 2.6, h: 7, hp: 1300, each: 850, worth: 25 },
 };
 export const BOSS_IDS = Object.keys(BOSSES);
 

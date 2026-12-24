@@ -32,7 +32,7 @@ export const ARTIFACTS = [
     { edition: 30, verb: 'Unfold', wait: 90000, ms: 60000, label: 'INDOOR USE PERMITTED.' }),
   artifact('understudy', 'The Understudy', 'epic', 1800, '#d58bff', 'Leaves a copy of you standing where you are. It waves. It is better at parties than you.',
     { edition: 24, verb: 'Introduce', wait: 90000, ms: 90000, label: 'FOR WHEN I AM NOT IN THE MOOD.' }),
-  artifact('ovation', 'The Ovation', 'epic', 1600, '#ff4f7b', 'A spotlight falls on the person you look at and an unseen house rises to its feet.',
+  artifact('ovation', 'The Ovation', 'epic', 1600, '#ff4f7b', 'A spotlight falls on the person you look at, and an audience nobody can see stands up and claps.',
     { edition: 24, verb: 'Applaud', wait: 60000, ms: 12000, label: 'POINT AT SOMEBODY ELSE.' }),
   artifact('pocket-moon', 'The Pocket Moon', 'epic', 2400, '#e8e2ff', 'Hangs a small moon over your head. Near it everybody weighs as much as a moth.',
     { edition: 20, verb: 'Hang up', wait: 90000, ms: 30000, label: 'KEEP AWAY FROM TIDES.' }),

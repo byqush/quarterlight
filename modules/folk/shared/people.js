@@ -33,7 +33,7 @@ export const PEOPLE = [
   },
   {
     id: 'lull', name: 'Captain Lull', trade: 'Ferryman without a ferry', mark: 'ferryman', haunts: ['tram-stop#1', 'folk-noodle-cook'], pals: ['tam', 'pell'], pitch: 0.72,
-    want: 'A ferry. The canal came, the boat did not. Until it does he talks people across to the places he likes.',
+    want: 'A ferry. The canal came, the ferry did not. Until it does he talks people across to the places he likes.',
     voice: 'Slow, wide, nautical, with long pauses written as full stops. "Mind the kerb. It drops off deep there."',
     likes: ['ticket', 'drink', 'rope'],
     recipe: { build: 'strong', height: 1.06, skin: '#5e3a29', face: face('sharp', 'thick', 'calm', { beard: 'full' }), hair: wear('locs', '#9b9aa6'), top: wear('stripes', '#f5ecdd', '#24344d'), bottom: wear('wide', '#24344d'), shoes: wear('boots', '#2a2838'), outer: wear('bomber', '#27485a', '#ffd27a'), hat: wear('cap', '#24344d', '#ffd27a') },
@@ -75,7 +75,7 @@ export const PEOPLE = [
   },
   {
     id: 'dot', name: 'Dot Marlowe', trade: 'Champion, retired twice', mark: 'old-champion', haunts: ['arcade-front#1', 'folk-clockmaker'], pals: ['ansel', 'imani'], pitch: 1.06,
-    want: 'Somebody to beat her. Her three letters are on old cabinets all over the city, always second, always under the same name.',
+    want: 'Somebody to beat her. Her three letters were on every old cabinet in the city, always second, always under the same name.',
     voice: 'Trash talk of a grandmother: competitive, tender, brief. "Cute hands. Slow, but cute."',
     likes: ['ticket', 'coin', 'joystick'],
     recipe: { build: 'curvy', height: 0.88, skin: '#f6d0b1', face: face('sharp', 'thin', 'grin'), hair: wear('bob', '#f2efe6'), top: wear('baseball', '#f5ecdd', '#ff4f7b'), bottom: wear('leggings', '#24344d'), shoes: wear('hightops', '#ff4f7b'), outer: wear('bomber', '#5b2a3c', '#ffd27a'), glasses: wear('shades', '#1d1a26', '#ff7a3d') },

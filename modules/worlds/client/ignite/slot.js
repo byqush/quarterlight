@@ -182,30 +182,31 @@ export function createSlot(app, c) {
   }
 
   // ── what it looks like, s seconds after the coin ──────────────────────
+  // even: no lamp blinks, runs or flares up, each simply comes on in its turn. calm: there is no show either.
   const { calm } = c;
   function paint(view, s, t) {
-    const u = view.userData, { bulbs, count: n } = u, steady = s >= SHOW.end, still = calm(), phase = still ? 0 : Math.floor(t * 3);
-    const look = s === DARK || steady ? `${s < 0 ? 'dark' : 'lit'}${s < 0 ? Math.round((still ? 0.5 : Math.sin(t * 2.6) * 0.5 + 0.5) * 12) : phase % 3}` : null;
+    const u = view.userData, { bulbs, count: n } = u, steady = s >= SHOW.end, still = calm(), even = c.steady(), phase = even ? 0 : Math.floor(t * 3);
+    const look = s === DARK || steady ? `${s < 0 ? 'dark' : 'lit'}${even ? 'even' : ''}${s < 0 ? Math.round((even ? 0.5 : Math.sin(t * 2.6) * 0.5 + 0.5) * 12) : phase % 3}` : null;
     if (look && look === u.shown) return;
     u.shown = look;
     const soft = clamp((s - 0.5) / 2, 0, 1);                                         // calm: one slow brightening instead of the show
-    for (let i = 0; i < 8; i++) bulbs.set(i, s < 0 ? 0 : steady ? 0.75 : still ? soft * 0.75 : s < RELAYS[i] ? 0 : 0.75 + 1.4 * Math.exp(-(s - RELAYS[i]) * 5));
+    for (let i = 0; i < 8; i++) bulbs.set(i, s < 0 ? 0 : steady ? 0.75 : still ? soft * 0.75 : s < RELAYS[i] ? 0 : 0.75 + (even ? 0 : 1.4 * Math.exp(-(s - RELAYS[i]) * 5)));
     const run = (SHOW.ran - SHOW.run) / n;
     for (let i = 0; i < n; i++) {
       let v = 0;
       if (s >= 0) {
         const at = SHOW.run + i * run;
-        if (steady || (!still && s >= SHOW.name + 0.4)) v = still ? 0.85 : (i + phase) % 3 ? 0.62 : 1.5;
+        if (steady || (!still && s >= SHOW.name + 0.4)) v = even ? 0.85 : (i + phase) % 3 ? 0.62 : 1.5;
         else if (still) v = soft * 0.85;
-        else if (s >= at) v = 0.7 + 1.8 * Math.exp(-(s - at) * 7);
+        else if (s >= at) v = 0.7 + (even ? 0 : 1.8 * Math.exp(-(s - at) * 7));
       }
       bulbs.set(8 + i, v);
       bulbs.set(8 + n + i, v);
     }
-    const name = s < 0 ? 0 : steady ? 1 : still ? soft : catching(s - SHOW.name);
+    const name = s < 0 ? 0 : steady ? 1 : still ? soft : even ? clamp((s - SHOW.name) / 1.5, 0, 1) : catching(s - SHOW.name);
     bulbs.set(8 + n * 2, name * 1.3);
     bulbs.set(9 + n * 2, name * 1.3);
-    bulbs.set(10 + n * 2, s >= 0 ? 0 : still ? 1 : 0.35 + 1.5 * (Math.sin(t * 2.6) * 0.5 + 0.5));       // the slot waits for a coin
+    bulbs.set(10 + n * 2, s >= 0 ? 0 : even ? 1 : 0.35 + 1.5 * (Math.sin(t * 2.6) * 0.5 + 0.5));       // the slot waits for a coin
     for (const m of u.names) {
       m.material.color.set(UNLIT).lerp(white, Math.min(1, name));
       m.material.glowPower = name * 0.95;

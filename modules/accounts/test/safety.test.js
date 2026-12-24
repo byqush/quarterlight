@@ -164,7 +164,7 @@ test('sent out within a second; they may come back', async () => {
   await cat.reconnect();
   await cat.close();
   await sleep(150);
-  await refused(mod.request('accounts.punish', { id: cat.me.id, kind: 'kick', reason: 'Once more' }), /not here/);
+  await refused(mod.request('accounts.punish', { id: cat.me.id, kind: 'kick', reason: 'Once more' }), /not online/);
 });
 
 test('a ban ends the line and every session, and says reason and end at the door', async () => {
@@ -220,8 +220,8 @@ test('a world taken off the map stays there until staff allow it again', async (
   await mod.request('accounts.hide', { world: world.id, reason: 'Pictures nobody should see', report: r.id });
   const live = s.kernel.worlds.get(world.id);
   assert.equal(live.visibility, 'unlisted');
-  await refused(ann.request('world.settings', { id: world.id, patch: { visibility: 'public' } }), /off the map/);
-  await refused(ann.request('worlds.ignite', { world: world.id }), /off the map/);
+  await refused(ann.request('world.settings', { id: world.id, patch: { visibility: 'public' } }), /out of the atlas/);
+  await refused(ann.request('worlds.ignite', { world: world.id }), /out of the atlas/);
   s.kernel.worlds.update(world.id, { visibility: 'public' });            // another module by mistake
   await sleep(50);
   assert.equal(live.visibility, 'unlisted');

@@ -22,7 +22,7 @@ export function createPlate(app, core, work, lift) {
     { id: 'replace', icon: 'replace', text: 'Replace', run: () => work.replace(victim()) },
     { id: 'hollow', icon: 'box', text: 'Hollow', run: () => work.hollow() },
     { id: 'stack', icon: 'copy-plus', text: 'Stack', run: () => work.stack() },
-    { id: 'remove', icon: 'trash-2', text: 'Delete', key: 'build.remove', run: () => work.remove() },
+    { id: 'remove', icon: 'trash-2', text: 'Take away', key: 'build.remove', run: () => work.remove() },
     { id: 'paste', icon: 'clipboard-paste', text: 'Paste', key: 'build.paste', when: () => input.device === 'pad' && !!core.clip, run: () => core.setTool('stamp', { clip: core.clip, title: 'Copy' }) },
     { id: 'keep', icon: 'drafting-compass', text: 'Keep as blueprint', when: () => typeof core.blueprints?.save === 'function', run: () => core.blueprints?.save?.(core.selection) },
   ];

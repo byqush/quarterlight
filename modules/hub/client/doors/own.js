@@ -23,7 +23,7 @@ export function createOwnDoor(app) {
     const answer = await doors.enter(prop);
     if (!answer?.create) return;
     const worlds = app.tryUse('worlds');
-    if (typeof worlds?.create !== 'function') { app.ui.toast('The world maker is not here right now. Your door waits for you, come back a little later.', { kind: 'warn', icon: 'door-closed', ms: 4500 }); return; }
+    if (typeof worlds?.create !== 'function') { app.ui.toast('No world can be made right now. Your door waits for you, come back a little later.', { kind: 'warn', icon: 'door-closed', ms: 4500 }); return; }
     app.ui.closeAll();
     worlds.create();
   }

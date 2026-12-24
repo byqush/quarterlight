@@ -17,12 +17,12 @@ export default function (reg) {
       id: 'shell:start', title: 'Getting around', group: 'Start here',
       body: 'You walk with [[walk]]. Your view follows the mouse, the right stick, or your right thumb.\n\n'
         + 'Press [[jump]] to jump. Keep it held while you fall and you glide. A fall does no harm.\n\n'
-        + 'Look at something close by. If it can be used, a sign names the way, usually [[interact.use]].\n\n'
+        + 'Look at something close by. If it can be used, a sign shows what to press, usually [[interact.use]].\n\n'
         + 'Lost? Open the menu and choose Go home. It brings you back to Overglass from any world, and it is always free.',
     },
     {
       id: 'shell:first', title: 'Your first steps', group: 'Start here',
-      body: 'A line at the top tells you what you could do next, and an orange mark hangs where it can be done. That is the guide. Once you have read the line it draws back to a row of lamps, and it comes again with the next step.\n\n'
+      body: 'Follow the line at the top: it tells you what you could do next, and an orange mark hangs where it can be done. That is the guide. After a while the line shrinks to a row of lamps, and the next step brings it back.\n\n'
         + '- What you do counts in any order, and only when you really do it.\n- Every step lights a bulb. When all of them are lit, there are 25 coins for you.\n'
         + '- You can send the guide away: open the menu and choose First steps. The same page shows every step and calls the guide back.\n\n'
         + 'Steps you take without the guide still count.',
@@ -31,7 +31,7 @@ export default function (reg) {
       id: 'shell:tonight', title: 'Tonight, the punch card', group: 'Start here',
       body: 'When the first steps are over, the city hands you a card. It lies in the menu under Tonight, and north is at its top, as on a map.\n\n'
         + '- Every field is a place or a favour. Do it once and the machine punches a hole. It also counts what you did before you had the card.\n'
-        + '- Show me hangs an orange mark where a field is done, one at a time. When you get there, the mark goes, and the field stays open until you have done it.\n'
+        + '- Press Show me, and an orange mark hangs where you can do it, one at a time. The field stays open until you have done it.\n'
         + '- Put it away, and the card never comes out by itself again. It stays in the menu, and the machine keeps punching.\n\n'
         + 'A full card is worth 100 coins, a badge, and the card itself, on a string.',
     },
@@ -51,7 +51,7 @@ export default function (reg) {
       id: 'shell:comfort', title: 'Make it comfortable', group: 'Start here',
       body: 'Open the menu and choose Settings. Changes apply at once, and every one can be taken back.\n\n'
         + '- Interface: the size of the text, stronger contrast, the compass, the hints.\n- Comfort: captions for speech and sounds, colours for eyes that mix some of them up, less movement, no flashing light.\n'
-        + '- Keys: every key and every button of a gamepad can be another one.\n\n'
+        + '- Keys: every key and every button of a gamepad can be changed.\n\n'
         + 'With a gamepad you can write too: choose a line of text, and a board of letters opens.',
     },
   ]);

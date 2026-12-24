@@ -77,7 +77,7 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
     const remove = button === 'alt', on = remove ? reached() : spot();
     if (on === aim && (remove ? aim.kind !== 'block' : !aim.inside)) {
       if (aim.kind === 'none') refuse(remove ? SAY.take : SAY.place);
-      else if (remove) refuse(aim.kind === 'prop' ? 'That is a thing. Take the tool for things.' : 'There is no block.');
+      else if (remove) refuse(aim.kind === 'prop' ? 'That is a thing. The tool "Things" takes it away.' : 'There is no block.');
       else refuse(SAY.edge);
       return;
     }
@@ -232,7 +232,7 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
         ];
       }
       return [
-        { keys: ['build.main'], text: 'Place, hold to draw' }, { keys: ['build.alt'], text: 'Take away' }, { keys: ['build.pick'], text: 'Pick up' },
+        { keys: ['build.main'], text: 'Place, hold to draw' }, { keys: ['build.alt'], text: 'Take away' }, { keys: ['build.pick'], text: 'Take one like this' },
         // The bar has buttons for these two; on glass, where there are no keys to learn, once is enough.
         ...(app.input.device === 'touch' ? [] : [{ keys: ['build.shape'], text: 'Shape' }, ...(turns() ? [{ keys: ['build.turn'], text: 'Turn' }] : [])]), ...(mode ? [{ keys: ['build.extra'], text: `Boxes: ${MODES[mode].title.toLowerCase()}` }] : []),
       ];

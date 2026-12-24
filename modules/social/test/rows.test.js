@@ -60,7 +60,7 @@ test('founding a Row needs a password, a free name and a free tag', async () => 
   assert.equal(made.name, 'Neon Nights'); assert.equal(made.tag, 'NEON'); assert.equal(made.rank, 'captain');
   assert.equal(made.color, '#f5ecdd'); assert.deepEqual(made.look, LOOK); assert.equal(made.rallyAt, 0);
   assert.deepEqual(row(ann), { id: made.id, name: 'Neon Nights', tag: 'NEON', color: '#f5ecdd' });
-  await assert.rejects(found(ann), /already stand/);
+  await assert.rejects(found(ann), /in a Row already/);
   await assert.rejects(found(bob, { name: 'NEON  nights' }), /already is a Row/);
   await assert.rejects(found(bob, { name: 'neon-nights' }), /already is a Row/);
   await assert.rejects(found(bob, { tag: 'NeOn' }), /belongs to Neon Nights/);
@@ -126,9 +126,9 @@ test('invite, accept, decline, and who may invite', async () => {
   const cap = await person('Inviter'), mia = await person('Mia', true), noa = await person('Noa'), out = await person('Outsider');
   const { id } = await found(cap);
   const events = [], off = k.bus.on('social:row', e => events.push(e));
-  await assert.rejects(out.request('social.row.invite', { to: mia.me.id }), /do not stand in a Row/);
+  await assert.rejects(out.request('social.row.invite', { to: mia.me.id }), /not in a Row/);
   await assert.rejects(cap.request('social.row.invite', { to: cap.me.id }), /That is you/);
-  await assert.rejects(cap.request('social.row.invite', { to: 'u_nobody' }), /does not exist/);
+  await assert.rejects(cap.request('social.row.invite', { to: 'u_nobody' }), /no account here/);
   await assert.rejects(mia.request('social.row.answer', { row: id, yes: true }), /run out/);
 
   await cap.request('social.row.invite', { to: mia.me.id });
@@ -142,7 +142,7 @@ test('invite, accept, decline, and who may invite', async () => {
   off();
 
   await assert.rejects(mia.request('social.row.invite', { to: noa.me.id }), /captain and the keepers/);
-  await assert.rejects(cap.request('social.row.invite', { to: mia.me.id }), /already stands in your Row/);
+  await assert.rejects(cap.request('social.row.invite', { to: mia.me.id }), /in your Row already/);
   await cap.request('social.row.invite', { to: noa.me.id });
   await noa.request('social.row.answer', { row: id, yes: false });
   assert.match((await cap.next('notice', d => /Noa/.test(d.text))).text, /rather not/);
@@ -151,7 +151,7 @@ test('invite, accept, decline, and who may invite', async () => {
   await assert.rejects(cap.request('social.row.invite', { to: noa.me.id }), /another Row/);
   await out.close();
   await sleep(100);
-  await assert.rejects(cap.request('social.row.invite', { to: out.me.id }), /not here right now/);
+  await assert.rejects(cap.request('social.row.invite', { to: out.me.id }), /not online right now/);
 });
 
 test('an invitation dies with the rank of whoever sent it', async () => {
@@ -161,7 +161,7 @@ test('an invitation dies with the rank of whoever sent it', async () => {
   await cap.request('social.row.rank', { id: kim.me.id, rank: 'keeper' });
   await kim.request('social.row.invite', { to: leo.me.id });
   await cap.request('social.row.kick', { id: kim.me.id });
-  await assert.rejects(leo.request('social.row.answer', { row: id, yes: true }), /does not count/);
+  await assert.rejects(leo.request('social.row.answer', { row: id, yes: true }), /can no longer do that/);
   assert.equal(row(leo), null);
 });
 
@@ -180,11 +180,11 @@ test('ranks: what captain, keeper and member may do', async () => {
   await assert.rejects(mo.request('social.row.kick', { id: kip.me.id }), /captain and the keepers/);
   await assert.rejects(kip.request('social.row.kick', { id: ken.me.id }), /only send members away/);
   await assert.rejects(kip.request('social.row.kick', { id: cap.me.id }), /only send members away/);
-  await assert.rejects(kip.request('social.row.kick', { id: out.me.id }), /does not stand in your Row/);
+  await assert.rejects(kip.request('social.row.kick', { id: out.me.id }), /is not in your Row/);
   await assert.rejects(cap.request('social.row.kick', { id: cap.me.id }), /leave the Row/);
   await assert.rejects(cap.request('social.row.rank', { id: cap.me.id, rank: 'member' }), /needs a captain/);
-  await assert.rejects(cap.request('social.row.rank', { id: out.me.id, rank: 'keeper' }), /does not stand/);
-  await assert.rejects(out.request('social.row.leave'), /do not stand/);
+  await assert.rejects(cap.request('social.row.rank', { id: out.me.id, rank: 'keeper' }), /is not in your Row/);
+  await assert.rejects(out.request('social.row.leave'), /not in a Row/);
 
   mo.clear();
   await kip.request('social.row.kick', { id: mo.me.id });

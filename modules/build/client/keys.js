@@ -5,8 +5,8 @@
 const BUILDING = [
   // name, label, keys, pad
   ['turn', 'Turn', ['KeyR'], 'Right'], ['turnBack', 'Turn the other way', ['Shift+KeyR']], ['tip', 'Upside down', ['KeyT']],
-  ['shape', 'Next shape', ['KeyX'], 'Left'], ['shapeBack', 'Previous shape', ['Shift+KeyX']], ['extra', 'Other way of this tool', ['KeyG']],
-  ['copy', 'Copy', ['Ctrl+KeyC']], ['cut', 'Cut', ['Ctrl+KeyX']], ['paste', 'Paste', ['Ctrl+KeyV']], ['all', 'Let go of the selection', ['Ctrl+KeyD']], ['remove', 'Remove', ['Delete', 'Backspace']],
+  ['shape', 'Next shape', ['KeyX'], 'Left'], ['shapeBack', 'Previous shape', ['Shift+KeyX']], ['extra', 'Change what the tool does', ['KeyG']],
+  ['copy', 'Copy', ['Ctrl+KeyC']], ['cut', 'Cut', ['Ctrl+KeyX']], ['paste', 'Paste', ['Ctrl+KeyV']], ['all', 'Unselect', ['Ctrl+KeyD']], ['remove', 'Take away what is selected', ['Delete', 'Backspace']],
   ['left', 'Move left', ['ArrowLeft']], ['right', 'Move right', ['ArrowRight']], ['further', 'Move away', ['ArrowUp']], ['closer', 'Move closer', ['ArrowDown']],
   ['up', 'Move up', ['PageUp']], ['down', 'Move down', ['PageDown']],
 ];
@@ -22,7 +22,7 @@ export function bindKeys(app, core) {
 
   input.action('build.toggle', { label: 'Build', group, keys: ['KeyB'], pad: 'RS' }, { down: () => core.toggle() });
 
-  for (const [button, label, keys, pad] of [['main', 'Place', ['Mouse0'], 'RT'], ['alt', 'Take away', ['Mouse2'], 'LT'], ['pick', 'Pick up what you look at', ['Mouse1'], 'Y']]) {
+  for (const [button, label, keys, pad] of [['main', 'Place', ['Mouse0'], 'RT'], ['alt', 'Take away', ['Mouse2'], 'LT'], ['pick', 'Take one like what you look at', ['Mouse1'], 'Y']]) {
     input.action(`build.${button}`, { label, group, keys, pad, when }, {
       down: e => core.pointer({ button, down: true, ...mods(e) }), up: e => core.pointer({ button, down: false, ...mods(e) }),
     });

@@ -17,9 +17,9 @@ const LINES = {
   },
   invite: {
     icon: 'mail-open', needs: ['social', 'worlds', 'avatars'],
-    everyone: 'Anybody can ask you into a party, a Row, a world or a dance.',
-    friends: 'Only friends can ask you into a party, a Row, a world or a dance.',
-    nobody: 'Nobody can ask you along. You can still ask others.',
+    everyone: 'Anybody can invite you to a party, a Row, a world or a dance.',
+    friends: 'Only friends can invite you to a party, a Row, a world or a dance.',
+    nobody: 'Nobody can invite you. You can still invite others.',
   },
   trade: {
     icon: 'arrow-left-right', needs: ['economy'],
@@ -30,8 +30,8 @@ const LINES = {
   where: {
     icon: 'map-pin', needs: null,
     everyone: 'While you are in a public world, your card shows which one.',
-    friends: 'Your card shows it to friends only. Your party and your Row see it too.',
-    nobody: 'Nobody sees it, not even friends. Your own party can still come to your side.',
+    friends: 'Friends see it on your card. Your party and your Row see it too.',
+    nobody: 'Nobody sees it, not even friends. Your own party can still travel to you.',
   },
 };
 
@@ -54,7 +54,7 @@ export function createPrivacy(a) {
   const works = p => roleAtLeast(p.role, 'mod');
   const what = p => (works(p)
     ? `${p.name} looks after this place, so you go on seeing each other. Only whispers and letters between you stop.\n${p.name} is not told.`
-    : `${p.name} disappears from your screen. Neither of you hears the other any more: no chat, no whispers, no invitations.\n${p.name} is not told. To undo it, open the menu, then You and Privacy.`);
+    : `${p.name} disappears from your screen. Neither of you hears the other any more: no chat, no whispers, no invitations.\n${p.name} is not told. To undo it, open the menu, then You, then Privacy.`);
 
   async function ask(p) {
     if (isBlocked(p.id)) {
@@ -133,13 +133,13 @@ export function createPrivacy(a) {
     return row;
   }
   const nobody = () => h('p.accounts-privacy-none', null, icon('user-round-check', 20),
-    h('span', null, 'Nobody. If somebody spoils your evening, press ', h('kbd', null, app.input.glyph('interact.use')), ' beside them and choose Block.'));
+    h('span', null, 'Nobody. If somebody spoils your evening, ', ...(app.input.device === 'touch' ? ['tap Use'] : ['press ', h('kbd', null, app.input.glyph('interact.use'))]), ' beside them, then choose More and Block.'));
 
   a.panel.tab({
     id: 'privacy', label: 'Privacy', icon: 'shield', order: 30,
     mount(el) {
       parts.fill(el, () => Promise.all([app.net.request('accounts.privacy'), app.net.request('accounts.blocks')]), ([{ privacy }, { people }]) => [
-        parts.section('Who may reach you', 'Saved as soon as you press, and true in every world.',
+        parts.section('Who may reach you', 'Saved as soon as you press. It counts in every world.',
           h('div.accounts-privacy-rows', null, Object.keys(PRIVACY).filter(key => !LINES[key].needs || LINES[key].needs.some(running)).map(key => setting(key, privacy[key])))),
         parts.section('Blocked people', people.length ? 'You do not see or hear them, and they cannot reach you. They are not told.' : null,
           people.length ? h('div.list.accounts-privacy-list', null, people.map(blockedRow)) : nobody()),

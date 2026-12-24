@@ -8,7 +8,7 @@ export function createGear(k, closet) {
 
   net.on('avatars.use', { rate: [6, 5], room: true }, ctx => {
     const { id } = ctx.user, held = closet.worn(id).held, def = held && reg.items.get(held.id), at = now();
-    if (!def?.data.use || !(def.data.ms > 0)) k.fail(held ? 'That has no use yet but looks good.' : 'Your hands are empty.');
+    if (!def?.data.use || !(def.data.ms > 0)) k.fail(held ? 'That does nothing. It only looks good.' : 'Your hands are empty.');
     if (at < (busy.get(id) ?? 0) - EARLY) k.fail('It is still going. Give it a moment.');
     busy.set(id, at + def.data.ms);
     const { x, y, z } = ctx.player, blocked = tryUse('accounts')?.blocked, news = { user: id, id: held.id, c: held.c, at };

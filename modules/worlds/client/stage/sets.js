@@ -189,7 +189,7 @@ export function pictureHouse(s) {
   let next = 0;
   s.on('player:leave', ({ player }) => side.delete(player.id));
   s.update((dt, t) => {
-    still.value = s.calm() ? 0 : 1;
+    still.value = s.steady() ? 0 : 1;
     for (const h of stars) { h.pivot.rotation.z = Math.sin(t * 0.5 + h.phase) * 0.012; h.body.rotation.y = Math.sin(t * 0.31 + h.phase) * (h.body === moon ? 0.05 : 0.5); }
     for (const p of s.people) {
       const inside = p.z < screen.z, was = side.get(p.id);

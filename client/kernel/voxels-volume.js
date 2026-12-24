@@ -33,7 +33,9 @@ export function uploadBox(renderer, texture, target, x, y, z, w, h, d, format, t
 }
 
 export class LightVolume {
-  constructor(renderer, uniforms) {
+  /** quiet: says whether new light has to be there at once, without the bright crest of a wave. */
+  constructor(renderer, uniforms, quiet = still) {
+    this.quiet = quiet;
     this.renderer = renderer;
     this.uniforms = uniforms;
     this.world = null;
@@ -82,7 +84,7 @@ export class LightVolume {
    * wave: the lamps that were just lit, [{ x, y, z, r, g, b }] in cells and 0..15, when this light should be seen spreading; otherwise null.
    */
   putBox([x0, y0, z0, x1, y1, z1], light, wave = null) {
-    if (wave !== null && light && !still()) this.waves.begin(x0, y0, z0, x1, y1, z1, light, wave);
+    if (wave !== null && light && !this.quiet()) this.waves.begin(x0, y0, z0, x1, y1, z1, light, wave);
     const w = x1 - x0, h = y1 - y0, d = z1 - z0, { world } = this;
     for (let y = y0; y < y1; y++) for (let z = z0; z < z1; z++) for (let x = x0; x < x1;) {
       const i = world.chunkIndex(x >> 5, y >> 5, z >> 5), end = Math.min(x1, (x | 31) + 1), n = end - x;

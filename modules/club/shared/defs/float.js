@@ -107,13 +107,13 @@ export const PROPS = [
 export const HELP = [
   {
     id: 'club:float', title: 'The Float', group: 'Playing',
-    body: 'A dance floor inside a globe of glass. The tape comes round every two minutes and eight seconds, and once each time round, gravity lets go. Of everybody, at the same moment.\n\n'
+    body: 'Dance on the beat, then float. The dance floor lies inside a globe of glass, and every two minutes and eight seconds gravity lets go. Of everybody, at the same moment.\n\n'
       + '- Jump on the beat with [[jump]]. The tile under you lights up when you hit it, and the ring over the floor gains bulbs.\n'
       + '- The more bulbs burn when the music stops, the longer everybody floats: from sixteen seconds up to twenty-eight.\n'
       + '- With a full ring the floor opens as well.\n'
       + '- One person can fill the ring alone. With more people everybody has less to do.\n\n'
       + 'In the air you drift where you look. Close to a balcony, the ring or the glass, press [[jump]] to push off. When the weight comes back it comes back slowly.\n\n'
-      + 'Lights that flash can be switched off in the settings. They fade then, and the evening stays the same.\n\n'
+      + 'You can switch off Flashing light in the settings under Comfort. The lights fade then, and the evening stays the same.\n\n'
       + 'For your own world the shelf has a mirror ball, a lamp that keeps the beat of the music there, a spotlight, four dance floors and a roll of label tape.',
   },
 ];

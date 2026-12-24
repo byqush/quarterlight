@@ -18,9 +18,11 @@ const any = () => { const it = new Proxy(function () {}, { get: (_, key) => (key
 
 /** An app without a screen, with a clock that is moved by hand. */
 function stage({ flashes, calm = false } = {}) {
-  const flashed = [], lights = new Map(), bursts = [], heard = {}, bus = {}, props = new Map(), out = { flashed, lights, bursts, heard, props, now: 1e9 };
+  /** As in client/kernel/engine.js: whoever wants steady light gets a slow, faint glow. engine.test.js there looks at the real one. */
+  const flash = (color, power, ms) => { const faint = calm || flashes === false; asked.push({ power, ms }); flashed.push({ power: power * (faint ? 0.15 : 1), ms: Math.max(ms, faint ? 1400 : 80) }); };
+  const asked = [], flashed = [], lights = new Map(), bursts = [], heard = {}, bus = {}, props = new Map(), out = { asked, flashed, lights, bursts, heard, props, now: 1e9 };
   const app = {
-    engine: { THREE, canvas: { height: 720 }, camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), onUpdate() {}, dispose() {}, flash: (color, power, ms) => flashed.push({ power, ms }), quality: { get: () => 1 }, uniforms: { uFogDensity: { value: 0 }, uNight: { value: 1 } } },
+    engine: { THREE, canvas: { height: 720 }, camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), onUpdate() {}, dispose() {}, flash, quality: { get: () => 1 }, uniforms: { uFogDensity: { value: 0 }, uNight: { value: 1 } } },
     ui: new Proxy({ root: { classList: { contains: c => c === 'calm' && calm } } }, { get: (o, key) => o[key] ?? any() }),
     settings: { get: key => (key === 'shell.flashes' ? flashes : undefined) },
     bus: { on(evt, fn) { (bus[evt] ??= []).push(fn); }, emit(evt, e) { for (const fn of bus[evt] ?? []) fn(e); } },
@@ -52,12 +54,12 @@ test('lightning: no bolt and only a slow, faint glow without flashing light, and
   }
 });
 
-test('less movement is seen to by the engine, and nothing is made faint twice', () => {
-  for (const flashes of [true, false]) {
-    const s = stage({ flashes, calm: true });
-    assert.equal(s.a.steady(), true);
+test('the engine sees to it that a flash is faint, and nothing is made faint twice', () => {
+  for (const [flashes, calm] of [[true, true], [false, true], [false, false], [true, false]]) {
+    const s = stage({ flashes, calm });
+    assert.equal(s.a.steady(), calm || !flashes);
     s.a.flash('#ffffff', 0.8, 520);
-    assert.deepEqual(s.flashed, [{ power: 0.8, ms: 520 }]);
+    assert.deepEqual(s.asked, [{ power: 0.8, ms: 520 }]);
   }
 });
 

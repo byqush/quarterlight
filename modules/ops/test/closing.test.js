@@ -6,7 +6,8 @@ import { MSG } from '../shared/ids.js';
 
 /** A page with only what the announcement needs. boot: what the server answers, one after another; an Error means it is still away. */
 function page({ role = 'user', boot = [] }) {
-  const heard = new Map(), bus = new Map(), log = { halts: [], stops: 0, asked: 0, removed: 0 }, node = () => ({ textContent: '', append() {}, remove() {} });
+  const heard = new Map(), bus = new Map(), log = { halts: [], stops: 0, asked: 0, removed: 0, nodes: [] };
+  const node = tag => { const n = { tag, textContent: '', append() {}, remove() {} }; log.nodes.push(n); return n; };
   globalThis.document = { getElementById: () => ({ remove() { log.removed++; } }) };
   const app = {
     ui: { h: node, icon: node, hud: d => { d.mount(node()); return { remove() {} }; }, toast() {}, anyOpen: () => false },
@@ -38,6 +39,22 @@ test('who came after the copy reads what happened, even when the server stays aw
   await wait(1300);
   assert.match(nina.log.halts[0].text, /A name is enough/);
   assert.doesNotMatch(nina.log.halts[0].text, /password/);
+});
+
+test('when the doors close, only the computer of the server reads that it comes back to the same spot', () => {
+  const read = (hostname, shut) => {
+    globalThis.location = { hostname };
+    const p = page({});
+    p.say({ at: Date.now() + 5000, why: 'New lamps.', back: false, shut, to: '' });
+    const { textContent } = p.log.nodes.find(n => n.tag === 'small');
+    p.say({ at: null, why: '', back: false, shut: false, to: '' });
+    return textContent;
+  };
+  try {
+    assert.match(read('192.168.0.20', true), /when the doors are open/);
+    assert.match(read('localhost', true), /same spot/);
+    assert.match(read('192.168.0.20', false), /same spot/);
+  } finally { delete globalThis.location; }
 });
 
 test('who is in the copy, and everybody at an ordinary restart, is left alone', async () => {

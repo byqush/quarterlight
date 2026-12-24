@@ -26,7 +26,7 @@ export function createCardView(a, card, { small = false, greet = true, goWorld =
 
   function place(c) {
     if (small) return null;
-    const here = app.players?.get?.(c.id), text = here && !here.me ? 'Here with you' : c.world ? `In ${c.world.name}` : c.online ? 'Around right now' : 'Not here right now';
+    const here = app.players?.get?.(c.id), text = here && !here.me ? 'Here with you' : c.world ? `In ${c.world.name}` : c.online ? 'Online right now' : 'Not online right now';
     return h('p.accounts-card-place', { class: c.online || here ? 'is-on' : '' }, h('i.accounts-card-lamp', { 'aria-hidden': 'true' }), h('span', null, text));
   }
 

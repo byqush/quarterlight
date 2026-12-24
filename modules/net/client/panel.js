@@ -70,7 +70,7 @@ export function createVerdict() {
 /** The worst side of the line in one sentence. */
 export function complaint({ ping, jitter, late }) {
   const slow = ping / 350, rough = Math.max(jitter / 150, late / 0.25);
-  return slow >= rough ? 'Your line is slow. What you do reaches the others late.' : 'Your line is unsteady. The others may move in jumps.';
+  return slow >= rough ? 'Your connection is slow. What you do reaches the others late.' : 'Your connection is unsteady. The others may move in jumps.';
 }
 
 const kb = v => `${v > 0 && v < 50 ? '< 0.1' : (v / 1000).toFixed(v >= 99950 ? 0 : 1)} kB/s`;
@@ -98,11 +98,11 @@ export function createPanel(c) {
       return { row, words, rate };
     });
     const staff = h('section.net-panel-staff', { hidden: true });
-    const box = h('div.net-panel', { 'aria-label': 'Your line' },
-      h('div.net-panel-head', null, h('span', null, 'Your line'), grade), h('div.net-panel-curve', null, canvas, scale),
-      line('trip', 'Round trip'), line('late', 'Late updates'), line('in', 'Coming in'), line('out', 'Going out'),
+    const box = h('div.net-panel', { 'aria-label': 'Your connection' },
+      h('div.net-panel-head', null, h('span', null, 'Your connection'), grade), h('div.net-panel-curve', null, canvas, scale),
+      line('trip', 'There and back'), line('late', 'Late updates'), line('in', 'Coming in'), line('out', 'Going out'),
       h('section.net-panel-kinds', null, kinds.map(k => k.row)),
-      h('section', null, line('usual', 'Server step'), line('slow', 'Slowest 5%'), line('here', 'People here'), line('house', 'In the house')), staff);
+      h('section', null, line('usual', 'Server step'), line('slow', 'Slowest 5%'), line('here', 'People here'), line('house', 'Everybody online')), staff);
     el.append(box);
     const style = getComputedStyle(box), color = name => style.getPropertyValue(name).trim();
     view = { box, cells, grade, canvas, scale, kinds, staff, ctx: canvas.getContext('2d'), colors: { good: color('--teal'), fair: color('--bulb'), poor: color('--rose'), gone: color('--rose'), quiet: color('--line') } };

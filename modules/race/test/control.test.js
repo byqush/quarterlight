@@ -54,7 +54,7 @@ test('words, numbers and ways', () => {
   const flat = [256.31, 12.2, 356.02, 0, 0.7071, 0, 0.7071, 511, 128, 3, 0.5, -0.5, 0.5, -0.5], back = unpackPath(packPath(flat));
   assert.equal(back.length, flat.length);
   flat.forEach((v, i) => assert.ok(Math.abs(v - back[i]) < 0.02, `${i}: ${v} became ${back[i]}`));
-  assert.equal(payFor('change', 1, 1), 10); assert.equal(payFor('mile', 1, 8), 35); assert.equal(payFor('mile', 8, 8), 20); assert.equal(payFor('w-1', 1, 8), 15);
+  assert.equal(payFor('change', 1, 1), 10); assert.equal(payFor('mile', 1, 8), 27); assert.equal(payFor('mile', 8, 8), 12); assert.equal(payFor('w-1', 1, 8), 15);
   assert.notEqual(layoutOf(change), layoutOf(mile));
   const m = change.medals, base = { track: 'change', before: 0, medal: '', ms: m.bronze + 4000 };
   assert.equal(nextOf(base, m).id, 'again');
@@ -260,7 +260,7 @@ test('the starter leaves, somebody says no, two signs at once, and an empty room
     assert.equal(left.by, ann.me.id); assert.deepEqual(left.racers.map(r => r.name), ['Ann']);
     await sleep(left.goAt - s.kernel.now() + 150);
     assert.equal(stateOf(three.race).phase, 'run');
-    await assert.rejects(ben.request(MSG.join, { race: three.race }), /off already/);
+    await assert.rejects(ben.request(MSG.join, { race: three.race }), /already started/);
     await ann.request(MSG.leave);
     assert.equal(room.data.raceControl.runOf(room.players.get(ann.me.id)), null);
     await sleep(120);

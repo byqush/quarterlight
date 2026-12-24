@@ -67,8 +67,8 @@ export function createRally(s) {
   }
 
   s.on('social.rally', ctx => {
-    const { user, player, room } = ctx, row = s.rows.of(user.id) ?? fail('You do not stand in a Row yet. A Rally calls the people of your Row.');
-    if (!s.isOpen(room)) fail('This is a private round. Call the Rally from a world with an open door.');
+    const { user, player, room } = ctx, row = s.rows.of(user.id) ?? fail('You are not in a Row yet. A Rally calls the people of your Row.');
+    if (!s.isOpen(room)) fail('You cannot call a Rally in a private round. Call it when the round is over.');
     s.mayTalk(user.id);
     const now = k.now(), rest = readyAt(row.id) - now;
     if (rest > 0) fail(`Your Row was called a moment ago. The next Rally can start in ${minutes(rest)}.`);
@@ -99,7 +99,7 @@ export function createRally(s) {
     if (s.rows.of(user.id)?.id !== r.row.id) fail('That Rally calls another Row.');
     if (s.blocked(user.id, r.userId)) fail(`${r.by} cannot be reached.`);
     if (s.refusal(r.userId, user.id, r.room.world)) fail('That world is closed to you. Its owner can invite you.');
-    if (!hasSpace(r.room, user)) fail('The place is packed. Try again in a moment.');
+    if (!hasSpace(r.room, user)) fail('That world is full right now. Try again in a moment.');
     const at = placeAround(r.room, r, 2.4) ?? s.beside(r.room, { ...r, yaw: 0 }), { world, instance } = r.room;
     await k.rooms.send(user.id, world.id, { instance, at });
     if (rallies.get(r.id) === r && r.room.players.has(user.id)) {

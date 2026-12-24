@@ -9,7 +9,7 @@ import { SORTS, TAGS } from '../../shared/messages.js';
 
 const PAGE = 24, PAUSE = 260;                          // cards at a time; ms after the last letter before the server is asked
 export const TAB_WORDS = { bright: 'Brightest', new: 'New', friends: 'Friends here', mine: 'Mine', liked: 'Liked', house: 'Built by the house' };
-const SORT_WORDS = { glow: 'Brightest first', new: 'Newest first', likes: 'Most liked', visits: 'Most visited', name: 'By name' };
+const SORT_WORDS = { glow: 'Brightest first', new: 'Newest first', likes: 'Most hearts', visits: 'Most visited', name: 'By name' };
 const NOTHING = {
   bright: ['moon-star', 'No lights yet.'],
   new: ['sparkles', 'Nobody has opened a world yet. The first one could be yours.'],
@@ -34,7 +34,7 @@ export function cardOf(app, c, card, choose) {
       card.lit ? null : h('span.badge', null, 'Not lit yet'))),
     h('span.card-title.truncate', null, card.name),
     h('span.card-meta.worlds-atlas-line', null, h('span.truncate', { class: card.mine ? 'is-mine' : card.house ? 'is-house' : '' }, madeBy(card)),
-      h('span.worlds-atlas-counts.num', null, h('span', { title: 'Visits', 'aria-label': count(card.visits, 'visit') }, icon('footprints', 14), number(card.visits)), h('span', { title: 'Likes', 'aria-label': count(card.likes, 'like') }, icon('heart', 14), number(card.likes)))));
+      h('span.worlds-atlas-counts.num', null, h('span', { title: 'Visits', 'aria-label': count(card.visits, 'visit') }, icon('footprints', 14), number(card.visits)), h('span', { title: 'Hearts', 'aria-label': count(card.likes, 'heart') }, icon('heart', 14), number(card.likes)))));
 }
 
 export function createList(app, c, el, { state, tabs, choose, change = () => {}, autofocus = false, make = false }) {

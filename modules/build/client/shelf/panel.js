@@ -99,7 +99,7 @@ export function createShelf(app, core, keep, looks) {
   }
 
   function nothing() {
-    return h('div.empty', null, icon('search-x'), h('p', null, `Nothing on the shelf answers to “${search.value.trim()}”. A colour, a material or a use will often do.`),
+    return h('div.empty', null, icon('search-x'), h('p', null, `Nothing on the shelf is called “${search.value.trim()}”. Try a colour, a material or a use.`),
       h('div.row.wrap.gap-s', { style: { justifyContent: 'center' } }, IDEAS[kind].map(word => h('button.chip', { onclick: () => { search.value = word; ask(); } }, word))));
   }
 

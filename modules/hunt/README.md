@@ -31,7 +31,7 @@ The Hunt: what Ida left behind, three trials, a fourth quarter that can only be 
 
 ## Names
 
-**Worlds:** `repair-shop` (public; the last evening in it is a private round), `unfinished` and `shut-chute` (private rounds). A template is built anew only when its `version` goes up. **Blocks:** 850 to 899.
+**Worlds:** `repair-shop` (public; Ida's room behind the grey shutter is a private round), `unfinished` and `shut-chute` (private rounds). A template is built anew only when its `version` goes up. **Blocks:** 850 to 899.
 **Keys:** J journal, N take your quarter back while you hold it out, E skips a scene. All can be changed in the settings.
 **Messages:** `shared/ids.js`, those of one part in `shared/defs/<part>.js`. **Tables:** `hunt_traces`, `hunt_quarters`, `hunt_given`, `hunt_finale`; small progress is kept as notes, see `engine.note`.
 **Help pages:** `hunt:journal`, `hunt:gift`, `hunt:board`, `hunt:traces`, `hunt:plaque`, `hunt:nerve`, `hunt:craft`, `hunt:repair-shop`.

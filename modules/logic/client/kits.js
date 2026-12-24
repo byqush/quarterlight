@@ -48,7 +48,7 @@ export function createKits(app, placer) {
         signs.push(app.ui.banner(turn => { app.ui.banner(name, { sub: 'Yours now. Play it, then change it.', tone: 'bulb' }); turn.end(); }));
         if (cleared) app.ui.toast(`${cleared === 1 ? 'One thing' : `${cleared} things`} made room for it: ${what.join(', ')}. Taking the game back brings ${cleared === 1 ? 'it' : 'them'} back.`);
         const shell = app.tryUse('shell');
-        if (app.input.device === 'touch') shell?.hint?.('logic.kit', 'The game starts at its cabinet. How it is wired you see in build mode, under Wires.');
+        if (app.input.device === 'touch') shell?.hint?.('logic.kit', 'The game starts at its cabinet. To see how it is wired, choose Wires in build mode.');
         else shell?.hint?.('logic.kit', 'shows how it is wired. The game itself starts at its cabinet.', { keys: ['logic.wires'] });
         app.bus.emit('logic:kit', { kit: id });
       },

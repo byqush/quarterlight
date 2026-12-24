@@ -4,14 +4,15 @@ import { NERVE } from '../shared/defs/nerve.js';
 import { createWalk } from './nerve/walk.js';
 import { createMeter } from './nerve/meter.js';
 
-const CHUTES = 'chutes', PREFIX = 'nerve', TITLE = 'the shut chute';
+const CHUTES = 'chutes', PREFIX = 'nerve', TITLE = 'the Shut Chute';
 const FALLBACK = [219, 12, 440, 1.78];             // in the yard beside the garage, its front towards whoever arrives, while nobody has set the mark
 const LID_MS = 750;
-const LATE = 'This time it is over. When everybody has left the hall for a while, it closes up and asks anew.';
+const LATE = 'You came when it was already over. If everybody leaves the hall for 20 seconds, the meter starts again.';
 const RIDDLE = 'Being first is not the hard part.';
+const LAMP_ON = 'The lamp beside the Shut Chute is on now.';
 const LATER = [
-  [1, 'Your time is on the board. Hers is not the time she is proud of.'],
-  [3, 'Somebody was at the side of the chute. You will have seen a lamp.'],
+  [1, 'Your time is on the board. Ida\'s is not. The only run she remembers was too slow for it.'],
+  [3, 'Somebody was at the side of the Mile. Did you see the lamp?'],
   [5, 'You were not the only one in there who wanted to get down.'],
 ];
 
@@ -37,16 +38,16 @@ export function create(hunt) {
     hints(userId) {
       const m = mile(userId), t = tries(userId);
       if (!m.helped) return LATER.filter(([runs]) => m.runs >= runs).map(([, text]) => text);
-      const out = ['The chute that was shut has a lamp on now.'];
-      if (t.falls >= 3) out.push('The old signs do not mind how heavy you are. They mind something else.');
+      const out = [LAMP_ON];
+      if (t.falls >= 3) out.push('The old signs do not care how heavy you are. They care about something else.');
       if (t.presses >= 3) out.push('It asks everybody the same question, very politely.');
       if (t.presses >= 8) out.push('You have given it the same answer every time. So has everybody before you.');
       return out;
     },
     next(userId) {
       const m = mile(userId), mark = chutes()?.marks[MARK.chute] ? MARK.chute : undefined;
-      if (m.helped) return { text: 'The chute that was shut has a lamp on now.', go: { world: CHUTES, ...(mark ? { mark } : {}), label: 'The shut chute' } };
-      return { text: m.runs ? 'You know the Mile now. Being first is not the hard part.' : 'Go to The Chutes and ride the Mile once.', go: { world: CHUTES, label: 'The Chutes' } };
+      if (m.helped) return { text: LAMP_ON, go: { world: CHUTES, ...(mark ? { mark } : {}), label: 'The Shut Chute' } };
+      return { text: m.runs ? 'Ride the Mile again. Being first is not the hard part.' : 'Go to The Chutes and ride the Mile once.', go: { world: CHUTES, label: 'The Chutes' } };
     },
   });
 
@@ -59,7 +60,7 @@ export function create(hunt) {
   k.props.handle(PROP.hatch, {
     async use(room, prop, player) {
       if (!hunt.inWorld(room, CHUTES)) k.fail('Rusted shut. This one leads nowhere.');
-      if (!helped(player.id)) k.fail('Shut. The lamp beside it is out. It knows how you ride.');
+      if (!helped(player.id)) k.fail('Shut. The lamp beside it is out. It knows how you ride the Mile.');
       room.send(NERVE.lid, { id: prop.id });
       await new Promise(done => k.after(LID_MS, done));
       if (k.rooms.playerOf(player.id)?.room !== room) return {};
@@ -76,8 +77,8 @@ export function create(hunt) {
 
   function prize(userId, walk) {
     if (engine.has(userId, 'nerve')) return null;
-    if (!helped(userId)) return 'You waited with them. Your own begins in The Chutes.';
-    if (!walk.came(userId)) return 'You came in half way, and this has to be walked from the start. The loud way out takes you there.';
+    if (!helped(userId)) return 'You were there, but this quarter is not yours yet. Your own way to it begins with the Mile, in The Chutes.';
+    if (!walk.came(userId)) return 'You came in half way, and this has to be walked from the start. Follow the big sign WAY OUT, it takes you back there.';
     engine.award(userId, 'nerve');
     return null;
   }

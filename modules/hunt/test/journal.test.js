@@ -46,7 +46,7 @@ test('three panes burn: who could give the fourth, as it really is', () => {
   const ask = more => next({ won: THREE, ...more });
   for (const n of [ask(), ask({ others: 1 }), ask({ friend: { name: 'Imani Vesper', points: 80, mark: 'folk-night-nurse' } })]) {
     assert.equal(n.trial, 'fourth');
-    assert.match(n.text, /^Three panes burn\. The fourth cannot be won: somebody has to give you theirs\./);
+    assert.match(n.text, /^Three panes are lit\. The fourth cannot be won: somebody has to give you theirs\./);
   }
   assert.match(ask().text, /Nobody on this server can give you one yet: it takes a second player, or a friend among the townsfolk\.$/);
   assert.match(ask({ folk: false }).text, /it takes a second player\.$/);
@@ -55,20 +55,20 @@ test('three panes burn: who could give the fourth, as it really is', () => {
   assert.match(ask({ others: 24 }).text, /24 people who are online/);
   const friend = points => ask({ friend: { name: 'Imani Vesper', points, mark: 'folk-night-nurse' } });
   assert.match(friend(80).text, /Imani Vesper would/); assert.equal(friend(80).go.mark, 'folk-night-nurse');
-  assert.match(friend(40).text, /fond of you, but not that fond yet/);
-  assert.match(friend(3).text, /begun to know you/);
+  assert.match(friend(40).text, /likes you, but is not a close friend yet/);
+  assert.match(friend(3).text, /hardly knows you yet/);
 });
 
 test('four panes, the finale, and a server on which something is missing', () => {
   assert.equal(next({ won: FOUR }).go.mark, 'coin-plaque');
   const done = next({ won: FOUR, finale: { place: 1 }, world: { slug: 'a-kite', name: 'A Kite' } });
-  assert.match(done.text, /A Kite/); assert.match(done.text, /You still hold yours/); assert.equal(done.go.world, 'a-kite');
+  assert.match(done.text, /A Kite/); assert.match(done.text, /You still hold a quarter to give away/); assert.equal(done.go.world, 'a-kite');
   assert.doesNotMatch(next({ won: FOUR, finale: { place: 1 }, given: { to: {} } }).text, /still hold/);
   const stuck = next({ won: ['memory', 'fourth'], missing: ['craft', 'nerve'] });
   assert.equal(stuck.go, null);
   assert.match(stuck.text, /nothing left to do here for now\. Nerve and Craft are still dark/);
   assert.match(stuck.text, /Craft is not on this server\./);
-  assert.match(next({ won: ['memory'], missing: ['craft', 'nerve'] }).text, /^One pane burns, and more cannot be won on this server\./);
+  assert.match(next({ won: ['memory'], missing: ['craft', 'nerve'] }).text, /^One pane is lit, and nothing more can be won on this server\. The fourth is always a gift: somebody has to give you theirs\./);
 });
 
 test('in every state there is exactly one next thing, and it is a sentence', () => {
@@ -110,8 +110,8 @@ test('from hand to hand: offer, line, yes, both rows, the setting, and never aga
     assert.deepEqual([offer.id, offer.from.name, offer.line], [id, 'Ann', 'For the way home.']);
     assert.equal(rooms.playerOf(ann.uid)._extra[EXTRA.out], bob.uid);
     await refused(ann.request(MSG.give, { to: cleo.uid }), /holding it out to Bob already/);
-    await refused(cleo.request(MSG.answer, { id, yes: true }), /not held out/);
-    await refused(ann.request(MSG.answer, { id, yes: true }), /not held out/);
+    await refused(cleo.request(MSG.answer, { id, yes: true }), /no longer held out/);
+    await refused(ann.request(MSG.answer, { id, yes: true }), /no longer held out/);
 
     await bob.request(MSG.answer, { id, yes: true });
     const [a, b] = [await ann.next(MSG.handover), await bob.next(MSG.handover)];
@@ -127,7 +127,7 @@ test('from hand to hand: offer, line, yes, both rows, the setting, and never aga
     const p = rooms.playerOf(ann.uid), q = rooms.playerOf(bob.uid);
     assert.ok(Math.abs(Math.hypot(p.x - q.x, p.z - q.z) - 1) < 0.05, 'they stand at arm\'s length');
 
-    await refused(bob.request(MSG.answer, { id, yes: true }), /not held out/);
+    await refused(bob.request(MSG.answer, { id, yes: true }), /no longer held out/);
     await refused(ann.request(MSG.give, { to: cleo.uid }), /gave yours to Bob/);
     await refused(cleo.request(MSG.give, { to: bob.uid }), /already holds one, from Ann/);
     await ann.reconnect();
@@ -148,7 +148,7 @@ test('no, taking it back, two hands at once, leaving, and a hand that comes too 
 
     const two = await hold(ann, cleo);
     await ann.request(MSG.back, {});
-    assert.match((await cleo.next(MSG.offer, m => m.gone && m.id === two)).text, /took the hand back/);
+    assert.match((await cleo.next(MSG.offer, m => m.gone && m.id === two)).text, /took it back/);
 
     const three = await hold(ann, cleo), four = await hold(bob, cleo);
     await cleo.request(MSG.answer, { id: four, yes: true });
@@ -194,7 +194,7 @@ test('whoever has blocked somebody is not offered anything, and a block takes th
     await bob.next(MSG.offer);
     await bob.request('accounts.block', { id: ann.uid, on: true });
     assert.equal((await ann.next(MSG.handover)).why, 'off');
-    await refused(bob.request(MSG.answer, { id, yes: true }), /not held out/);
+    await refused(bob.request(MSG.answer, { id, yes: true }), /no longer held out/);
     await assert.rejects(ann.request(MSG.give, { to: bob.uid }));
     assert.equal(bob.got(MSG.offer).filter(m => !m.gone).length, 0);
     assert.deepEqual(hunt.quarters(bob.uid), []);
@@ -212,7 +212,7 @@ test('a close friend among the townsfolk gives theirs, anybody else does not', a
     // The real friendship is weeks of talk; here the service says what it will say then.
     const friendship = folk.friendship;
     folk.friendship = (userId, id) => (id === 'imani' ? 69 : friendship(userId, id));
-    assert.match((await ann.request(MSG.page, {})).next.text, /Imani Vesper is fond of you, but not that fond yet/);
+    assert.match((await ann.request(MSG.page, {})).next.text, /Imani Vesper likes you, but is not a close friend yet/);
     folk.friendship = (userId, id) => (id === 'imani' ? 70 : friendship(userId, id));
     const page = await ann.request(MSG.page, {});
     assert.match(page.next.text, /Imani Vesper would/);

@@ -178,7 +178,7 @@ export function wiring(app, tools) {
   input.action('logic.drop', { label: 'Let go of the wire, or cut it', group, keys: ['Mouse2'], pad: 'LT', when: own }, { down: () => { if (!release()) cut(); } });
   input.action('logic.try', { label: 'Try a machine', group, keys: ['KeyT'], pad: 'RB', when: own }, { down: tryIt });
   input.action('logic.cut', { label: 'Cut the wire', group, keys: ['KeyX'], when: own }, { down: cut });
-  input.action('logic.shelf', { label: 'Shelf of machines', group, keys: ['KeyQ'], pad: 'Y', allowInUi: true, when: () => shelf.isOpen || free() }, { down: () => { if (shelf.isOpen) shelf.close(); else shelf.open(); } });
+  input.action('logic.shelf', { label: 'Machines and games', group, keys: ['KeyQ'], pad: 'Y', allowInUi: true, when: () => shelf.isOpen || free() }, { down: () => { if (shelf.isOpen) shelf.close(); else shelf.open(); } });
   input.action('logic.back', { label: 'Leave the wires', group, keys: [], pad: 'B', when: own }, { down: () => { if (!release()) close(); } });
   input.action('logic.other', { label: 'Other way to connect', group, keys: [], pad: 'LB', when: () => view.on && !!choice }, { down: () => pick((choice.options.indexOf(choice.made) + 1) % choice.options.length) });
   for (let i = 0; i < 9; i++) input.action(`logic.choice${i + 1}`, { label: `Way ${i + 1} to connect`, group, keys: [`Digit${i + 1}`], hidden: i > 0, when: () => view.on && !!choice?.options[i] }, { down: () => pick(i) });
@@ -214,8 +214,8 @@ export function wiring(app, tools) {
         if (down) { if (name === 'tip') tryIt(); else cut(); }
         return true;
       },
-      hud: () => (view.source ? [{ keys: ['build.main'], text: 'plug it in' }, { keys: ['build.alt'], text: 'let go' }]
-        : [{ keys: ['build.main'], text: 'lead a wire' }, { keys: ['build.tip'], text: 'try' }, { keys: ['build.shape'], text: 'cut' }, { keys: ['logic.shelf'], text: 'machines', press: 'logic.shelf' }]),
+      hud: () => (view.source ? [{ keys: ['build.main'], text: 'Connect it' }, { keys: ['build.alt'], text: 'Let go' }]
+        : [{ keys: ['build.main'], text: 'Start a wire' }, { keys: ['build.tip'], text: 'Try it' }, { keys: ['build.shape'], text: 'Cut' }, { keys: ['logic.shelf'], text: 'Machines and games', press: 'logic.shelf' }]),
     });
   });
 }

@@ -48,7 +48,7 @@ export function createBroken(arcade) {
 
   /** Somebody opens it. With friends beside them, what all of them carry counts together. */
   function open(room, prop, player) {
-    if (!arcade.inHall(room)) k.fail('This one has nobody who could mend it.');
+    if (!arcade.inHall(room)) k.fail('This machine only runs in The Tuppenny.');
     if (far(player, prop) > REACH.broken) k.fail('Come closer to the machine.');
     const v = mine(player.id);
     if (v.mended) { wake(room, player.name); return { way: 'awake', ...told(v) }; }

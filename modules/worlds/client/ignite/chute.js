@@ -80,21 +80,15 @@ const sleep = ms => new Promise(done => { setTimeout(done, ms); });
 export function createChute(app, c) {
   const { ui, engine } = app, { h } = ui, { THREE } = engine;
   const u = { uGo: { value: 0 }, uHole: { value: 1 }, uAspect: { value: 1.7 }, uSpin: { value: 0 }, uEnd: { value: new THREE.Color('#ff9a50') } }, warm = new THREE.Color('#ff9a50'), goal = new THREE.Color();
-  let state = 'off', from = 1, since = 0, info = null, material = null, hum = null, words = null, warming = 0, plain = false;
+  let state = 'off', from = 1, since = 0, info = null, hum = null, words = null, plain = false;
 
   const { calm } = c;
   /** The first trip comes out of the title screen, which brings its own fall; and after a lost line nobody goes anywhere. */
   const quiet = way => calm() || !way?.from || (way.world && way.world.id === way.from.id);
 
-  engine.pass({
-    id: 'worlds.way', order: 45, enabled: () => state !== 'off' || warming > 0,
-    render(ctx) {
-      material ??= ctx.material(u, FRAG, { transparent: true });
-      u.uAspect.value = ctx.width / ctx.height;
-      if (state === 'off') { warming--; u.uHole.value = 1; }
-      ctx.blend(material);
-    },
-  });
+  // Its shader is ordered with the title and kept. Built when somebody falls for the first time, it would hold up that very fall.
+  const material = engine._screen(u, FRAG, { transparent: true });
+  engine.pass({ id: 'worlds.way', order: 45, enabled: () => state !== 'off', render(ctx) { u.uAspect.value = ctx.width / ctx.height; ctx.blend(material); } });
 
   engine.onUpdate(dt => {
     if (state === 'off') return;
@@ -167,9 +161,6 @@ export function createChute(app, c) {
       if (since === mine && state === 'opening') end();
     },
   });
-
-  // The first draw of a shader costs a moment. It is spent quietly some seconds after arriving, not in the middle of the first fall.
-  app.bus.once('world:enter', () => setTimeout(() => { if (state === 'off') warming = 1; }, 2500));
 
   return { get state() { return state; } };
 }

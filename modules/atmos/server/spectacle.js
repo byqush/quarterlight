@@ -79,8 +79,11 @@ export function createSpectacle(k) {
   /** Lights a battery. Answers null, or in one sentence why not. */
   function light(room, prop) {
     const map = lit(room), before = map.get(prop.id);
-    if (before) return k.now() < before.ends ? 'It is burning already. Step back and look up!' : `It is still hot. Give it ${Math.ceil((before.cold - k.now()) / 1000)} more seconds.`;
-    if (burning(room).length >= AT_ONCE) return 'The sky is full of rockets. Wait for a moment.';
+    if (before) {
+      const wait = Math.max(1, Math.ceil((before.cold - k.now()) / 1000));
+      return k.now() < before.ends ? 'It is burning already. Step back and look up!' : `It is still hot. Give it ${wait} more second${wait === 1 ? '' : 's'}.`;
+    }
+    if (burning(room).length >= AT_ONCE) return 'The sky is full of rockets. Wait a moment.';
     if (room.voxels.raycast([prop.x, prop.y + 0.9, prop.z], [0, 1, 0], ROOF)) return 'There is something above it. Put it under the open sky.';
     const { color, shape, count } = prop.data, seed = newSeed(), told = { prop: prop.id, at: k.now() + LEAD_MS, seed, color, shape, count };
     const ends = told.at + lasts(batteryShots(seed, shape, color, count));

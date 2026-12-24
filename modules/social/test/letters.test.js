@@ -132,7 +132,7 @@ test('broken requests do not reach the letter box', async () => {
   await untouched(() => write(ivy, bob, { gifts: Array(4).fill({ stack: bolts.id, qty: 1 }) }), /at most 3/);
   await untouched(() => write(ivy, bob, { text: 'something rude' }), /kindly/);
   await untouched(() => write(ivy, ivy, {}), /That is you/);
-  await untouched(() => write(ivy, 'u_nobody', {}), /does not exist/);
+  await untouched(() => write(ivy, 'u_nobody', {}), /no account here/);
   await ivy.close();
 });
 

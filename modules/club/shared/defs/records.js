@@ -10,8 +10,8 @@ export const PROPS = [
 export const HELP = [
   {
     id: 'club:records', title: 'The music of your world', group: 'Building',
-    body: 'Every world has its music. Yours is chosen with a record player: open the shelf while you build, look under Music and put one down. Then press [[interact.use]] beside it. In the crate stand eight records.\n\n'
-      + 'Whoever may build in a world chooses for everybody. The record changes for all who are there, and it is still on tomorrow. “Back to the usual music” takes it off again. Without a record a world sounds like the time of day it stands in.\n\n'
+    body: 'Choose the music of your world with a record player: open the shelf while you build, look under Music and put one down. Then press [[interact.use]] beside it. In the crate stand eight records.\n\n'
+      + 'The builders of a world choose for everybody. The record changes for all who are there, and it is still on tomorrow. “Back to the usual music” takes it off again. Without a record a world sounds like the time of day it stands in.\n\n'
       + 'Would you rather hear something else alone? Choose “Only me”. As a visitor you always do. It lasts until you leave.\n\n'
       + 'Everybody hears the same bar at the same moment, so you can dance to it together. How loud the music is, or whether there is any, is up to you: Settings, Sound.',
   },

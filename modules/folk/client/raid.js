@@ -161,7 +161,7 @@ export function create(folk) {
     if (strip.stamped) { app.ui.toast('He is still stamping your card. One moment.', { kind: 'warn' }); return; }
     await folk.try('bag', { no });
   }
-  const LABEL = { bag: 'Pull the cord of his bag', talk: 'Speak to him', meter: 'Turn out a bolt', done: 'The door is lit again', open: 'The bag is open' };
+  const LABEL = { bag: 'Pull the cord of his bag', talk: 'Speak to him', meter: 'Loosen a bolt', done: 'The door is lit again', open: 'The bag is open' };
   app.interact.add({
     id: 'folk:raid', priority: 3, range: 4.6, at: () => { if (!focus.kind) return null; spot[0] = focus.at[0]; spot[1] = focus.at[1]; spot[2] = focus.at[2]; return spot; },
     label: () => LABEL[focus.kind] ?? '', enabled: () => focus.kind !== '',
@@ -196,7 +196,7 @@ export function create(folk) {
       app.audio.play('folk:spill', { at });
       for (let i = 0; i < 4; i++) setTimeout(() => { if (here) app.fx.burst('coin', at, { count: 14 }); }, i * 140);
       if (user === me()) { still = now() + BAG_MS; if (focus.kind !== 'meter') set('open', no, at[0], at[1], at[2]); }
-      if (user === me()) app.ui.toast(eyes ? `The cord is open. ${eyes} held his look.` : 'The cord is open. He goes home to fill in a form.', { kind: 'good' });
+      if (user === me()) app.ui.toast(eyes ? `The cord is open. ${eyes} kept him busy.` : 'The cord is open. He goes home to fill in a form.', { kind: 'good' });
       else if (eyes && eyes === app.store.get('me')?.name) app.ui.toast(`He only had eyes for you. ${by} pulled the cord.`, { kind: 'good' });
     },
     seen({ no, user }) {
@@ -209,17 +209,17 @@ export function create(folk) {
       app.ui.toast(alone ? 'He has seen you. Wait until he turns to the meter, then pull the cord from behind.' : 'He has seen you, and he stays with you for a moment. Now a friend can pull the cord from behind.', { ms: 5200 });
     },
     paid(d) { paid = d; finish(); },
-    later({ coins, left }) { app.ui.toast(`The door you worked on burns again.${coins ? ` ${coins} coins and a brass bolt for you.` : ' A brass bolt for you.'} ${left ? `${left === 1 ? 'One more hood hangs' : `${left} more hoods hang`} in the ring.` : 'That was the last hood in the city.'}`, { kind: 'good', ms: 6500 }); },
+    later({ coins, left }) { app.ui.toast(`The door you worked on burns again.${coins ? ` ${coins} coins and a brass bolt for you.` : ' A brass bolt for you.'} ${left ? `${left === 1 ? 'One more meter hangs' : `${left} more meters hang`} in the city.` : 'That was the last meter in the city.'}`, { kind: 'good', ms: 6500 }); },
   };
   app.net.on(MSG.raid, d => { if (here && Object.hasOwn(HEAR, d.what)) HEAR[d.what](d); });
 
   const names = list => (list.length > 3 ? `${list.slice(0, 3).join(', ')} and ${list.length - 3} more` : list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0] ?? '');
   /** One thing that comes next, close enough to walk there. */
   function whatNext(won) {
-    if (!won) return { text: meters.size ? 'The hoods stay until somebody takes them off. Do it in peace: the crosses show you where.' : null };
+    if (!won) return { text: meters.size ? 'Some meters still hang. Take them off in peace: the crosses show you where.' : null };
     const items = app.store.get('items', []), bolts = items.filter(i => i.item === BOLT).reduce((n, i) => n + i.qty, 0), wren = folk.mark(WREN), pet = items.some(i => i.item.startsWith('folk:pet-'));
     if (!wren) return { text: null };
-    return { at: [wren.x, wren.y + 2.3, wren.z], label: 'Wren Tully', text: pet ? `Next: Wren Tully, the mechanic, takes brass bolts for another companion. You have ${bolts}.` : 'Next: Wren Tully, the mechanic, has a small machine that would follow you anywhere. Go and see her.' };
+    return { at: [wren.x, wren.y + 2.3, wren.z], label: 'Wren Tully', text: pet ? `Next: Wren Tully, the mechanic, takes brass bolts for another small machine. You have ${bolts}.` : 'Next: Wren Tully, the mechanic, has a small machine that would follow you anywhere. Go and see her.' };
   }
   /** The end is shown once, with what one has earned: the pay may arrive a moment before or after the state. */
   function finish() {
@@ -231,7 +231,7 @@ export function create(folk) {
     }
     ended = raid.id;
     strip.say(null);
-    const did = mine ? [mine.bolts && `${mine.bolts} bolt${mine.bolts > 1 ? 's' : ''}`, mine.bags && `${mine.bags} bag${mine.bags > 1 ? 's' : ''}`, mine.looks && (mine.looks > 1 ? `held his look ${mine.looks} times` : 'held his look')].filter(Boolean).join(', ') : '';
+    const did = mine ? [mine.bolts && `${mine.bolts} bolt${mine.bolts > 1 ? 's' : ''}`, mine.bags && `${mine.bags} bag${mine.bags > 1 ? 's' : ''}`, mine.looks && (mine.looks > 1 ? `kept a Collector busy ${mine.looks} times` : 'kept a Collector busy')].filter(Boolean).join(', ') : '';
     const got = paid && mine ? [paid.coins && `${paid.coins} coins`, paid.bolts && `${paid.bolts} brass bolt${paid.bolts > 1 ? 's' : ''} to keep`].filter(Boolean).join(' and ') : '', then = mine ? whatNext(won) : { text: won ? null : whatNext(false).text };
     strip.end({ won, head: won ? 'The doors are lit' : 'They have gone home', by: helped.length ? (won ? `Relit by ${names(helped)}.` : `${names(helped)} stood up to them.`) : 'Nobody was there to stop them.', mine: did ? `You: ${did}.${got ? ` ${got[0].toUpperCase()}${got.slice(1)}.` : ''}` : '', then: then.text });
     nextOff?.(); nextOff = null;
@@ -247,13 +247,13 @@ export function create(folk) {
     for (const man of men.values()) near ||= far(man.figure.pose.x, man.figure.pose.z) < NEAR;
     if (!near) return null;
     const doors = raid.doors.filter(d => !d.done).length;
-    if (!raid.bags) return `No bag is left. Turn the bolts out of ${doors === 1 ? 'the last meter' : `${doors} meters`}.`;
+    if (!raid.bags) return `No bag is left. Loosen the bolts of ${doors === 1 ? 'the last meter' : `${doors} meters`}.`;
     if (!doors) return raid.bags === 1 ? 'The doors are free. One bag is still full: pull the cord from behind.' : `The doors are free. ${raid.bags} bags are still full: pull the cords from behind.`;
     if (!meters.size) return 'Follow them. They stop at the nearest lit doors.';
     let mine = null, d = 9;
     for (const m of meters.values()) { const l = far(m.at[0], m.at[2]); if (l < d) { d = l; mine = m; } }
-    if (mine && ![...men.values()].some(man => man.leg.bag && Math.hypot(man.figure.pose.x - mine.at[0], man.figure.pose.z - mine.at[2]) < 6)) return 'Nobody guards this meter any more. Turn out its bolts.';
-    return 'When he turns to the meter, pull the cord of his bag from behind. Then turn out the bolts.';
+    if (mine && ![...men.values()].some(man => man.leg.bag && Math.hypot(man.figure.pose.x - mine.at[0], man.figure.pose.z - mine.at[2]) < 6)) return 'Nobody guards this meter any more. Loosen its bolts.';
+    return 'When he turns to the meter, pull the cord of his bag from behind. Then loosen the bolts.';
   }
 
   function know(value) {
@@ -300,7 +300,7 @@ export function create(folk) {
     const office = folk.inCity() && folk.mark('amalgam-office');
     if (!office) return;
     const sign = [office.x + Math.sin(office.yaw) * 7, office.y + 3.4, office.z + Math.cos(office.yaw) * 7];
-    shell()?.marker?.({ id: 'folk.office', at: () => (raid || far(office.x, office.z) < 9 ? null : sign), label: 'Amalgamated, the office', kind: 'place', range: 70 });
+    shell()?.marker?.({ id: 'folk.office', at: () => (raid || far(office.x, office.z) < 9 ? null : sign), label: 'Amalgam office', kind: 'place', range: 70 });
   });
   app.bus.on('world:leave', () => {
     here = false; raid = null; paid = null; nextOff = null;

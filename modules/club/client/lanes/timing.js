@@ -34,7 +34,7 @@ export function mountTiming(club, el, o = {}) {
     needle.hidden = !result;
     if (result) needle.style.left = place(result.ms);
     if (!result) words.textContent = taps.length || skipped ? `${left} more.` : `Set to ${now} ms at the moment.${heard() ? '' : ' Your sound is off, so follow the lamp.'}`;
-    else if (!result.steady) words.textContent = 'Those taps are all over the place. Keep going, it settles.';
+    else if (!result.steady) words.textContent = 'Your taps are not even yet. Keep going.';
     else { words.textContent = `You are ${inWords(result.ms)}.`; use.textContent = `Use ${limit(result.ms)} ms`; }
   }
   const heard = () => app.audio.ready && app.audio.volume('master') > 0 && app.audio.volume('music') > 0;

@@ -31,8 +31,8 @@ export const TRACES = [
   // ── towards Nerve ───────────────────────────────────────────────────────
   {
     id: 'framed', kind: 'note', title: 'About the frame', place: 'The Chutes', trial: 'nerve', tag: 'ABOUT THE FRAME',
-    text: 'The garage wanted my best time on the Mile for the wall. They got my slowest, in a good frame. '
-      + 'It is the only one I remember anything of. If you have a minute, look at it properly.',
+    text: 'The garage wanted my best time on the Mile for the wall. I brought them my slowest, in a good frame. '
+      + 'It is the only run I remember anything of. They hung up the notice about the swan instead.',
   },
   {
     id: 'meter', kind: 'tape', title: 'Report on a meter', place: 'The Tuppenny', trial: 'nerve', tag: 'REPORT ON ONE METER',
@@ -63,7 +63,7 @@ export const TRACES = [
 
   // ── towards Craft ───────────────────────────────────────────────────────
   {
-    id: 'climb', kind: 'note', title: 'Complaint about the stairs', place: 'The Proving Stairs', trial: 'craft', tag: 'TO WHOEVER BUILT THIS',
+    id: 'climb', kind: 'note', title: 'Complaint about the stairs', place: 'The Proving Stairs', trial: 'craft', tag: 'TO WHOEVER BUILT THIS. (ME.)',
     text: 'I dropped a coin at the top and met it again at the bottom. It had not hurried and it had not jumped. '
       + 'A coin rolls. It does not climb. I would like that written over every staircase.',
   },

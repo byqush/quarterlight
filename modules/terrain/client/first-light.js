@@ -171,7 +171,7 @@ export function createFirstLight(app) {
     view.bulbs.forEach((b, i) => b.classList.toggle('is-lit', i < sparks));
     view.key.textContent = app.input.glyph(KEY) || 'Q';
     view.key.hidden = dawn;
-    view.verb.textContent = dawn ? 'All awake' : sparks > 0 ? 'Set a spark' : 'Call one back';
+    view.verb.textContent = dawn ? 'All awake' : sparks > 0 ? 'Set a spark' : 'Take one back';
     view.button.setAttribute('aria-label', `${view.verb.textContent}. ${sparks} of ${FIRST_LIGHT.sparks} sparks in your hand`);
     view.pips.forEach((p, i) => {
       const [n, all] = lamps[i] ?? [0, 1], awake = names.includes(STREETS[i].name);

@@ -73,7 +73,7 @@ export function createCardTab(a, { look }) {
     errors.color = h('p.field-error', { role: 'alert' });
     fields.color = own;
 
-    const follows = h('p.field-help', { id: 'accounts-edit-follows' }, 'You have not chosen a look yet, so your figure follows your name.');
+    const follows = h('p.field-help', { id: 'accounts-edit-follows' }, 'You have not chosen a look yet. Until you do, your name decides how you look.');
     const avatars = app.tryUse('avatars');
     const wardrobe = avatars?.wardrobe ? h('button', { onclick: () => avatars.wardrobe() }, icon('shirt', 18), 'Change your look') : null;
 
@@ -123,7 +123,7 @@ export function createCardTab(a, { look }) {
         }
       }
       saving = false;
-      if (done && !bad && !problem) ui.toast(stars ? 'Saved. A few words turned into stars.' : 'Saved. Everybody sees your new card.', { kind: 'good', icon: 'id-card' });
+      if (done && !bad && !problem) ui.toast(stars ? 'Saved. Rude words are shown as stars.' : 'Saved. Everybody sees your new card.', { kind: 'good', icon: 'id-card' });
       if (closed) return;
       write();
       if (problem) tell(problem);

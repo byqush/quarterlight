@@ -41,7 +41,7 @@ export function letters(app, el) {
     try {
       await app.net.request('me.update', { initials: value.join('') });
       note.classList.remove('is-wrong');
-      note.textContent = 'Done. That is what they read now.';
+      note.textContent = 'Done. The tables show them now.';
       app.audio.play('ui:confirm');
     } catch (err) { note.classList.add('is-wrong'); note.textContent = err.message; app.audio.play('ui:error'); } finally { busy = false; draw(); }
   }

@@ -6,8 +6,8 @@ const LINES = 100;                               // as many as the server sends 
 const AGAIN = 250;                               // ms after a payment before the page asks again, so that ten payments are one question
 /** The word before the first colon of a reward key, in the words of a player. Others are shown as they are. */
 const SOURCES = {
-  daily: 'First visit of the day', visit: 'Visitors in your worlds', like: 'Likes for your worlds', friend: 'New friends', ignite: 'A lit marquee', build: 'Building', race: 'Racing', combat: 'The Breakers', arena: 'The Breakers',
-  arcade: 'The Tuppenny', hunt: 'The Hunt', folk: 'Townsfolk', logic: 'Games in worlds', club: 'The Float', motion: 'Courses', other: 'Everything else',
+  daily: 'First visit of the day', visit: 'Visitors in your worlds', like: 'Hearts for your worlds', friend: 'New friends', ignite: 'A lit marquee', build: 'Building', race: 'Racing', combat: 'The Breakers', arena: 'The Breakers',
+  arcade: 'The Tuppenny', hunt: 'The Hunt', folk: 'Townsfolk', logic: 'Games in worlds', club: 'The Float', motion: 'Courses', terrain: 'First Light', other: 'Everything else',
 };
 export const nameOf = source => SOURCES[source] ?? `${source[0].toUpperCase()}${source.slice(1)}`;
 export const capOf = (source, each) => (source === 'all' ? each : DAY_CAP[source] ?? each);
@@ -36,12 +36,12 @@ export function createMoney(eco) {
     return h('section.economy-today', null,
       h('div.economy-purse', null, h('span.label', null, 'In your purse'), h('span.coins', null, fmt(app.store.get('coins', 0)))),
       h('div.economy-pay', null,
-        h('div.row.spread', null, h('h3', null, 'Today\'s pay'), h('span.num', null, h('b', null, fmt(sum)), ` of ${fmt(all)}`)), meter(sum, all, 'Pay of today'),
-        h('p.sub', null, full ? `That was all the pay for today. It starts again ${untilText(resets - app.net.now())}.` : `The limits start again ${untilText(resets - app.net.now())}. Trading and prizes of a lifetime do not count.`)),
+        h('div.row.spread', null, h('h3', null, 'Today\'s pay'), h('span.num', null, h('b', null, fmt(sum)), ` of ${fmt(all)}`)), meter(sum, all, 'Today\'s pay'),
+        h('p.sub', null, full ? `That was all the pay for today. It starts again ${untilText(resets - app.net.now())}.` : `The limits start again ${untilText(resets - app.net.now())}. Trading, and prizes you can win only once, do not count.`)),
       list.length ? h('ul.economy-sources', null, list.map(([source, coins]) => {
         const most = capOf(source, each);
         return h('li', null, h('span', null, nameOf(source)), h('span.num.sub', null, `${fmt(coins)} of ${fmt(most)}`), meter(coins, most, nameOf(source)));
-      })) : h('p.economy-sources.sub', null, 'Nothing earned today so far. Visitors in your worlds, likes and new friends all pay a little.'));
+      })) : h('p.economy-sources.sub', null, 'Nothing earned today so far. Visitors in your worlds, hearts and new friends all pay a little.'));
   }
 
   function line({ amount, balance, reason, other, at }) {

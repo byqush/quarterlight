@@ -7,7 +7,7 @@ const SETTLE = 60;                       // ms: news that arrive together redraw
 export function createPartyPage(c, party) {
   const { app, kit } = c, { h, icon } = app.ui;
 
-  const placeText = p => ({ here: 'here with you', offline: 'lost the line, the place is kept for a while' })[p.place.state] ?? (p.place.world ? `in ${p.place.world.name}` : 'in another world');
+  const placeText = p => ({ here: 'here with you', offline: 'lost the connection, the place is kept for a while' })[p.place.state] ?? (p.place.world ? `in ${p.place.world.name}` : 'in another world');
   const markOf = p => ({ here: 'here', offline: 'off' })[p.place.state] ?? 'on';
   const capital = text => text[0].toUpperCase() + text.slice(1);
 
@@ -23,7 +23,7 @@ export function createPartyPage(c, party) {
       }, { icon: 'user-round-minus', kind: 'ghost', title: `Take ${m.name} out of the party` }));
     }
     const words = [m.id === me ? 'you' : placeText(m)];
-    if (!leads && !m.follow) words.push('goes separate ways');
+    if (!leads && !m.follow) words.push('does not follow the leader');
     const row = kit.personRow(m, { mark: markOf(m), actions, sub: capital(words.join(', ')), size: 44 });
     if (leads) row.querySelector('.social-name').append(h('span.badge.warn.social-party-lead', null, icon('crown', 13), 'Leads'));
     for (const b of row.querySelectorAll('button')) b.dataset.keep = `${m.id}|${b.title || b.textContent}`;
@@ -59,7 +59,7 @@ export function createPartyPage(c, party) {
   /** Friends who are online and everybody around, each once. */
   function candidates() {
     const people = new Map(), waiting = new Map(party.asked().map(a => [a.id, a]));
-    for (const a of waiting.values()) people.set(a.id, { person: a, sub: 'Has been asked', mark: 'on' });
+    for (const a of waiting.values()) people.set(a.id, { person: a, sub: 'Has not answered yet', mark: 'on' });
     for (const f of c.friends.list()) if (f.place && f.place.state !== 'offline') people.set(f.id, { person: f, sub: capital(['friend', placeText(f)].join(', ')), mark: markOf(f) });
     for (const p of kit.around()) {
       if (people.has(p.id)) continue;
@@ -68,7 +68,7 @@ export function createPartyPage(c, party) {
     return [...people.values()].filter(e => !party.has(e.person.id)).map(e => ({ ...e, waits: waiting.has(e.person.id) }));
   }
   function askRow({ person, sub, mark, waits }) {
-    const action = waits ? h('span.badge.warn', null, icon('hourglass', 13), 'Asked') : kit.button('Ask along', () => party.invite(person.id), { icon: 'user-round-plus' });
+    const action = waits ? h('span.badge.warn', null, icon('hourglass', 13), 'Invited') : kit.button('Invite', () => party.invite(person.id), { icon: 'user-round-plus' });
     const row = kit.personRow(person, { sub, mark, actions: [action] });
     for (const b of row.querySelectorAll('button')) b.dataset.keep = `ask|${person.id}|${b.textContent}`;
     return row;
@@ -79,11 +79,11 @@ export function createPartyPage(c, party) {
     const p = party.get(), me = kit.me(), people = !p || p.members.length < MOST.party ? candidates() : [], out = [];
     if (p) {
       out.push(head(p, me), h('div.list', null, [...p.members].sort((a, b) => (b.id === p.leader) - (a.id === p.leader)).map(m => memberRow(m, p, me))), travel(p, me));
-      if (people.length) out.push(h('h3', null, 'Ask somebody along'), h('div.list', null, people.map(askRow)));
+      if (people.length) out.push(h('h3', null, 'Invite somebody'), h('div.list', null, people.map(askRow)));
     } else {
       out.push(h('div.social-party-alone', null, icon('users-round', 34), h('div', null, h('h3', null, 'You are on your own right now'),
-        h('p.sub', null, 'A party of up to eight goes through every door together. Ask somebody, and it begins with the first yes.'))));
-      out.push(people.length ? h('div', null, h('h3', null, 'Ask somebody along'), h('div.list', null, people.map(askRow)))
+        h('p.sub', null, 'A party of up to eight goes through every door together. Invite somebody, and it begins with the first yes.'))));
+      out.push(people.length ? h('div', null, h('h3', null, 'Invite somebody'), h('div.list', null, people.map(askRow)))
         : app.store.get('world')?.slug === 'overglass'
           ? kit.empty('footprints', 'The streets are yours right now. Ask a friend to come over.', kit.button('Friends', () => c.people.open('friends'), { icon: 'heart-handshake' }))
           : kit.empty('door-open', 'Nobody is around, and none of your friends are online. Somebody in the city may like company.', kit.button('Go to Overglass', () => app.travel.home(), { icon: 'house' })));

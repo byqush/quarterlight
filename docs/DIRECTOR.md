@@ -141,3 +141,17 @@ the director looks at it and saves a version in git.
 - Words, story and money: script `.tmp/words.js`, no arguments. Six editors read every sentence of nineteen modules (the four of the repairs left out), one reader compares the story over all modules and writes `docs/STORY.md`,
   an accountant holds what is earned against what things cost, and an opponent checks them. No browser, because K2 measures pictures.
 - Then: commit, benchmark, frozen copy `.tmp/frozen/w3`, ten judges (`.tmp/judges1-run.js`), one round of repairs, final verification.
+
+### Repairs of the readers, second part, result (2026-12-24)
+
+- 6 agents, 67 minutes, no failure. 26 points: 24 cured, two in part. The second pair of eyes got through seven cures and mended them: blocks at both ends of a wide world were lost together, the worst picture was remembered for good
+  when somebody left in the middle of an attempt, a dozen rockets still made the sky pulse with "Flashing light" switched off.
+- Blocks somebody builds while the server cannot save are kept by the page and put back after a crash: 12 of 12, before 0 of 12. With one line of the director it holds for things as well.
+
+### Words, story and money, result (2026-12-24)
+
+- 16 agents, 71 minutes, no failure. About 10,600 texts read, some 600 changed, about 40 of them because they were not true. Six editors, six checkers; the checkers changed another 110.
+- `docs/STORY.md` holds 129 facts with their files. Eleven contradictions were found and cured. What was missing, by the judgement of the reader: an opponent who speaks. That is a package of its own now (`.tmp/story2.js`).
+- Money: the best paid evening paid 25 times what an evening of building pays, now about 5 times. A builder has a rare thing on the third evening. The opponent refused three of fifteen proposals, changed nine, and found a hole the accountant
+  had overlooked: a ring of new names that befriend each other. Six ways to print coins were tried out, four are closed, two are limited.
+- The director decided: heart, never like; ask to come, never call; and made five tests independent of a busy computer.

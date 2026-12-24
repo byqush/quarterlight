@@ -49,7 +49,7 @@ export function createCoin({ k, engine }) {
   }
   function news(userId) {
     if (!engine.note(userId, BACK, false)) return;
-    const text = 'Whoever held Ida\'s coin has left for good. Nobody who is still around answered her question before you, so it is yours now. It lies in your bag.';
+    const text = 'Whoever held Ida\'s coin has left for good. Of everybody who is still here, you answered her question first, so it is yours now. It lies in your bag.';
     if (!inventory.count(userId, COIN) || k.net.toUser(userId, 'notice', { text, kind: 'coin' })) engine.setNote(userId, BACK, false);      // a line that is down hears it later
   }
   for (const event of ['room:join', 'room:back']) bus.on(event, ({ player }) => { if (engine.note(player.id, BACK, false)) k.after(TELL_MS, () => news(player.id)); });

@@ -119,7 +119,7 @@ export function createBook(app, c) {
       let off = null, gone = false;
       c.ask('card', { world: ref }).then(({ card }) => {
         if (gone) return;
-        el.append(h('p.sub.worlds-book-of', null, 'What people wrote in ', h('b', null, card.name), '.'));
+        el.append(h('div.row.spread.worlds-book-of', null, h('p.sub', null, 'What people wrote in ', h('b', null, card.name), '.'), c.heart(card)));
         off = book(el, card);
       }).catch(err => { if (!gone) el.append(h('div.empty', null, icon('book-open'), h('p', null, err.message))); });
       return () => { gone = true; off?.(); };

@@ -2,7 +2,7 @@
 const ASKS = {
   together: d => [`${d.by} is waiting at ${d.title}`, 'It takes more than one. Come along?'],
   round: d => (d.waits ? [`${d.by} is waiting at ${d.title}`, 'It needs somebody to play against. You?'] : [`${d.by} starts ${d.title}`, 'There is room for you.']),
-  run: d => [`${d.by} plays ${d.title}`, 'Everybody on their own clock. Run along?'],
+  run: d => [`${d.by} plays ${d.title}`, 'Everybody has their own clock. Run too?'],
 };
 
 export function ring(app) {

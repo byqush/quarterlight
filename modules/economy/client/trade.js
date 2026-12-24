@@ -35,7 +35,7 @@ export function create(eco) {
 
   // ── asking and being asked ──────────────────────────────────────────────
   const HALF_MINUTE = 'They have half a minute to answer.', chipText = h('strong'), chipMore = h('p', null, HALF_MINUTE), chipFuse = h('i.economy-fuse', { 'aria-hidden': 'true' });
-  const chip = app.ui.hud({ id: 'economy.trade-wait', slot: 'right', order: 52, mount(el) { el.append(h('div.economy-asking.takes-clicks', { role: 'status' }, icon('handshake', 22), h('div.grow', null, chipText, chipMore), h('button.small.ghost', { onclick: () => takeBack() }, 'Never mind'), chipFuse)); } });
+  const chip = app.ui.hud({ id: 'economy.trade-wait', slot: 'right', order: 52, mount(el) { el.append(h('div.economy-asking.takes-clicks', { role: 'status' }, icon('handshake', 22), h('div.grow', null, chipText, chipMore), h('button.small.ghost', { onclick: () => takeBack() }, 'Take it back'), chipFuse)); } });
   chip.show(false);
   function wait(next) {
     waiting = next;
@@ -92,7 +92,7 @@ export function create(eco) {
     const reply = yes => { questions.delete(trade); ask('trade-answer', { trade, yes }).catch(warn); };
     const q = {
       id: `economy.trade:${from.id}`, icon: 'handshake', tone: 'bulb', title: `${from.name} wants to trade`, 
-      text: !may.to ? `You cannot give anything yet, but ${from.name} can give you something.` : !may.from ? `${from.name} cannot give anything yet. What you put on the table would be a gift.` : 'You both put things on a table. Nothing changes hands before you both agree.',
+      text: !may.to ? `You cannot give anything yet, but ${from.name} can give you something.` : !may.from ? `${from.name} cannot give anything yet. What you put on the table would be a gift.` : 'You both put things on a table. Nothing is swapped before you both agree.',
       yes: 'Come to the table', no: 'Not now', seconds: Math.max(3, Math.round((until - app.net.now()) / 1000)), onYes: () => reply(true), onNo: () => reply(false), onGone: () => questions.delete(trade),
     };
     questions.set(trade, (app.tryUse('social')?.ask ?? plainAsk)(q));
@@ -121,7 +121,7 @@ export function create(eco) {
       app.audio.play(dark ? 'economy:trade-dark' : 'economy:trade-put');
     } else if (lamp) app.audio.play('economy:trade-lamp');
     if (now.note) message = { text: now.note, bad: true };
-    else if (changed) message = old.you.ready ? { text: `${now.other.name} changed the table, so both lamps are out. Look again.`, bad: true } : null;
+    else if (changed) message = old.you.ready ? { text: `${now.other.name} changed something. Look again, then agree again.`, bad: true } : null;
     else if (dark || now.version !== old.version) message = null;
     redraw?.();
   });
@@ -157,7 +157,7 @@ export function create(eco) {
     if (!table) return;
     cut = table;
     forget();
-    app.ui.toast('The connection broke in the middle of the trade. As soon as it is back, you hear how the trade ended.', { kind: 'warn', icon: 'handshake' });
+    app.ui.toast('The connection was lost in the middle of the trade. As soon as it is back, you hear how the trade ended.', { kind: 'warn', icon: 'handshake' });
   });
   // The server clears the table when it notices the break. If both had agreed before that, the swap was done all the same: only the server knows.
   app.bus.on('net:back', async () => {
@@ -168,7 +168,7 @@ export function create(eco) {
     if (cut !== was) return;
     cut = null;
     if (done) celebrate(was);
-    else app.ui.toast(done === false ? 'The trade is over. Nothing changed hands.' : 'The trade is over. Your bag shows what is yours.', { kind: 'warn', icon: 'handshake' });
+    else app.ui.toast(done === false ? 'The trade is over. Nothing was swapped.' : 'The trade is over. Your bag shows what is yours.', { kind: 'warn', icon: 'handshake' });
   });
 
   // ── the own side ────────────────────────────────────────────────────────
@@ -317,7 +317,7 @@ export function create(eco) {
           }
           if (strip.children[i] !== t.el) strip.insertBefore(t.el, strip.children[i] ?? null);
         });
-        if (!list.length && !strip.querySelector('.empty')) strip.replaceChildren(cards.empty('backpack', 'Your bag holds nothing that could change hands. Coins work too.'));
+        if (!list.length && !strip.querySelector('.empty')) strip.replaceChildren(cards.empty('backpack', 'There is nothing in your bag that you could give. Coins work too.'));
         else if (list.length) strip.querySelector('.empty')?.remove();
       }
 
@@ -342,9 +342,9 @@ export function create(eco) {
         key.disabled = !you.ready && (bare || !!draft || resting);
         if (!key.disabled) { if (held && document.activeElement === document.body) key.focus({ preventScroll: true }); held = false; }
         say.classList.toggle('is-bad', !!message?.bad);
-        say.textContent = message?.text ?? (table.closes ? 'Both agreed. Changing hands now.' : you.ready ? `Waiting for ${them.name} to agree.` : them.ready ? `${them.name} agrees to what lies here now.`
+        say.textContent = message?.text ?? (table.closes ? 'You both agreed. The swap comes in a moment.' : you.ready ? `Waiting for ${them.name} to agree.` : them.ready ? `${them.name} agrees to what lies here now.`
           : bare && table.give ? (them.may ? `${them.name} can put something down for you.` : 'Neither of you can trade yet.')
-            : bare && !them.may ? `${them.name} cannot give anything back yet. What you put down is a gift.` : bare ? 'Choose things from your bag to put them down. Any change puts out both lamps.' : given ? `You get nothing for this. Right if it is a gift.` : 'Nothing changes hands before both lamps are lit.');
+            : bare && !them.may ? `${them.name} cannot give anything back yet. What you put down is a gift.` : bare ? 'Choose things from your bag to put them down. After every change you both agree again.' : given ? 'You get nothing for this. Agree only if it is a gift.' : 'Nothing is swapped before you both agree.');
         tick();
       }
       function tick() {

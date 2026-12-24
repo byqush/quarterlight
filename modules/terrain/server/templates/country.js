@@ -353,7 +353,7 @@ function arrive(c) {
   put('telescope', 3.2, 2.6);
   put('lamp-globe', 0.5, -5.2);
   put('flag', -1.5, 5);
-  put('notice-board', -3.4, 3.6, Math.PI * 0.8, { title: 'LONG COUNTRY', text: 'West: the big tree, then the lighthouse. North: the snow. East: the stone ring. South: the desert. Lanterns stand at the caves.' });
+  put('notice-board', -3.4, 3.6, Math.PI * 0.8, { title: 'LONG COUNTRY', text: 'West: the big tree, then the lighthouse. North: the snow. East: the stone ring. South-east: the desert. Lanterns stand at the caves.' });
   w.spawn(spawn.x + 0.5, y, spawn.z + 0.5, yaw);
   w.mark('spawn', spawn.x, y, spawn.z);
   for (const r of c.rivers) { const s = r.line[2]; w.mark('spring', Math.floor(s.x), s.y - 1, Math.floor(s.z), { river: r.name }); }

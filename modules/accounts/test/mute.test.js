@@ -133,5 +133,5 @@ test('a second report about the same person is added to the first one, and staff
   assert.deepEqual(boss.got('accounts.news'), []);
   s.kernel.db.run('UPDATE accounts_reports SET text = ? WHERE id = ?', 'x'.repeat(3900), r.id);
   s.kernel.net._forgive(ann.me.id);
-  await refused(report('other', 'y'.repeat(200)), /as much as it can/);
+  await refused(report('other', 'y'.repeat(200)), /cannot get any longer/);
 });

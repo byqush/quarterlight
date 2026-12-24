@@ -404,7 +404,7 @@ export function createHistory(app, core, sounds) {
     }
     if (core.refuse()) return;
     const step = stack.pop();
-    if (back && core.editor.stop?.(step.entry)) say(`"${step.entry.label}" ends here, and what is there of it is taken back.`);
+    if (back && core.editor.stop?.(step.entry)) say(`"${step.entry.label}" stops here, and what was done of it is taken back.`);
     (back ? redos : undos).push(step);
     if (back) sounds.undo(); else sounds.redo();
     jobs.push({ step, back });

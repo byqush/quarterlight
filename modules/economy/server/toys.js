@@ -49,7 +49,7 @@ export function create(eco) {
     run: c => launch(c, { low: 14, high: [30, 40], fuse: 700, speed: 27, lean: 4, stay: 3400, most: 24, roof: 'There is a roof over you. A rocket needs the sky.', busy: 'So many rockets at once. Let some of them land first.' }),
   });
   use.usable('economy:chrysanthemum', {
-    run: c => launch(c, { low: 44, high: [56, 66], fuse: 1500, speed: 27, lean: 5, stay: 7500, most: 5, roof: 'This one needs a great deal of sky, and there is a roof in it.', busy: 'Two of these at once spoil each other. Give the sky a moment.' }),
+    run: c => launch(c, { low: 44, high: [56, 66], fuse: 1500, speed: 27, lean: 5, stay: 7500, most: 5, roof: 'There is a roof over you. This one needs a lot of open sky.', busy: 'The sky is full of these right now. Wait until one has faded.' }),
   });
 
   // Paper, a flame and a wish. The way it drifts is chosen so that it does not end in the next wall.

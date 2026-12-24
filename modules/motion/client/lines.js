@@ -120,7 +120,7 @@ export function lines(app, motion) {
       feet[0] = b.x; feet[1] = b.y + 0.03; feet[2] = b.z;
       if (kind === 'rail') app.fx.burst('sparks', feet, { count: Math.round(6 + hard * 16), color: '#ffcf70', scale: 0.8 });
       if (!motion.calm()) app.camera.fov(2 + hard * 3, 260);
-      motion.hint('lines', '[[jump]] lets go and keeps the speed. The next line will take it.');
+      motion.hint('lines', '[[jump]] lets go. You keep your speed for the next rail or zip line.');
     },
     left(kind, how) { me('motion:line-off', how === 'jump' ? 0.7 : 0.45, kind === 'rail' ? 1 : 0.85); motion.rumble(0.1, 0.25, 60); },
     bumped() { me('motion:line-bump', 0.9); motion.rumble(0.8, 0.4, 160); app.camera.shake(0.3, 260); },

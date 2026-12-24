@@ -228,7 +228,7 @@ test('edits of a world one has left wait until one is there again, and it is sai
   net._leaveWorld({ id: 'w1', name: 'Yard' });
   net._enterWorld('w2');
   net._enterWorld('w3');
-  assert.deepEqual(p.told, ['The line broke over one block. It waits in Yard until you are back there.']);
+  assert.deepEqual(p.told, ['The connection was lost while you built one block. It waits in Yard until you are back there.']);
   lines[1].sent.length = 0;
   net._enterWorld('w1');
   assert.deepEqual(shown.at(-1), [3]);

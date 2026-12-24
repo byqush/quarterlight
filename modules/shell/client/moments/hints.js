@@ -101,7 +101,7 @@ export const OWN = [
   { id: 'shell.slide', text: 'Hold [[crouch]] while you run, and you slide.', when: s => s.runFor > 6 && s.mode === 'walk', knows: s => s.mode === 'slide' },
   { id: 'shell.view', text: '[[view]] switches between your own eyes and a look over your shoulder.', when: s => s.played > 60 && s.mode === 'walk', knows: s => s.turnedView },
   { id: 'shell.board', text: 'Hold [[shell.people]] to see everybody who is here.', when: s => s.others > 1 && s.here > SETTLE + 10, knows: s => s.board },
-  { id: 'shell.lost', text: 'Lost? [[panel.help]] knows every key.', touch: 'Lost? The menu knows the way home, and has a handbook.', when: s => s.idleFor > 45, knows: s => s.helped },
+  { id: 'shell.lost', text: 'Lost? [[panel.help]] knows every key.', touch: 'Lost? Open the menu: there is Go home, and Help and keys.', when: s => s.idleFor > 45, knows: s => s.helped },
 ];
 
 /** parts: tour() what the first steps teach, busy() true while a big moment, a countdown or the board has the screen. */
@@ -113,7 +113,7 @@ export function createHints(shell, parts) {
   });
   let part = null, box = null, drawn = null, lastSaid = -Infinity;
 
-  app.settings.define('shell.hints', { label: 'Hints', group: 'Interface', type: 'toggle', default: true, help: 'One sentence when something is new. Each of them appears only once.' });
+  app.settings.define('shell.hints', { label: 'Hints', group: 'Interface', type: 'toggle', default: true, help: 'One sentence when something is new. Most of them appear only once.' });
   app.settings.on('shell.hints', on => { if (!on) { queue.clear(); draw(null); } });
 
   // ── the plate ───────────────────────────────────────────────────────────
@@ -166,7 +166,7 @@ export function createHints(shell, parts) {
   const s = { app, mode: '', modeFor: 0, vy: 0, screen: '', here: 0, played: 0, walkFor: 0, runFor: 0, idleFor: 0, nearFor: 0, others: 0, met: () => Boolean(app.tryUse('social')?.inParty?.()), door: false, board: false, turnedView: false, helped: false };
   let wait = 0, slow = 0, yaw = 0;
 
-  /** While Amalgam has come, or as long as its hood hangs over a door, that door leads nowhere. */
+  /** While Amalgam has come, or as long as its hood hangs over a door, nobody is told to walk in there. The door itself keeps working. */
   const raided = () => ['warn', 'on'].includes(app.store.get('state')?.['folk.raid']?.phase);
   const hooded = door => app.props.all('folk:meter').some(m => Math.hypot(m.x - door.x, m.z - door.z) < HOOD);
 

@@ -35,7 +35,7 @@ Browser bus, from the kernel: `net:lost { restart }` (`restart`: the server said
 | Key | What it does |
 | --- | --- |
 | U | "Copies of this world". In build mode U takes back the last step |
-| F3 | the performance panel, with "Your line" under it |
+| F3 | the performance panel, with "Your connection" under it |
 | Arrow keys, RB and LB | while watching: the next person and the one before |
 | Esc, Backspace, B | stop watching |
 
@@ -53,8 +53,9 @@ A page may wish for a place (`at` in `travel` and `resume`). It gets it only whe
 
 - **Theirs stays.** Each edit says what stood in its cells when it was made. When it comes late, `server/kernel/room-edits.js` leaves out the cells that hold something else by now.
 - **A server that is cut off** loses about its last second. `hello` carries `run`, another one after every start. If it changed without a goodbye (close code 1001), the page asks once more for the blocks and things
-  that were answered in the last ten seconds and still stand as this person left them.
+  that were answered in the last ten seconds, or since the server said that it cannot save (`world.saving`), and still stand as this person left them.
 - **What does not make it is said**, once and with its number: "3 blocks did not make it." and why. `net._missed` counts, `settleUp` speaks.
+- **What is too far away for a visitor** (240 m) waits in the page until they are within 140 m of it, and that is said once.
 - **Edits of a world one is no longer in** wait until one is there again, and that is said too. They survive F5 in `sessionStorage` (`ql.waiting`).
 - At most 600 edits or 16 MB wait. What is beyond that is refused at once, in words.
 - A thing (`props.place`) is a request: it stands there only when the server has said so. If the line broke before the answer came, `place` looks whether it has arrived and asks again if not, for twelve seconds.

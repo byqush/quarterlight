@@ -19,13 +19,13 @@ export const RING = 'ring';
 export const FIELDS = [
   {
     id: 'heart', icon: 'heart', title: 'A heart', needs: ['worlds'], label: 'Somebody\'s world',
-    line: 'Somebody built a world and wonders if you like it.', done: 'They have seen it.',
+    line: 'Visit a world somebody built. If you like it, leave a heart.', done: 'One more heart for them.',
     go: 'Somebody built what is behind this door. If you like it, leave a heart.',
   },
   {
     id: 'mile', icon: 'milestone', title: 'The Unwinding Mile', needs: ['race'], label: 'To the Mile', marks: ['race-display', 'race-door'], badge: 'accounts:mile',
     line: 'The road rolls out in front of you. Drive to its end.', done: 'All the way down.',
-    go: 'The cart on the plinth takes you to the Mile. Get in.',
+    go: 'This cart takes you to the Mile. Take a seat.',
     inside: { world: 'chutes', prop: 'race:board', data: { track: 'mile' }, label: 'The Mile', say: 'This sign starts the Mile. Drive to its end.' },
   },
   {
@@ -47,20 +47,20 @@ export const FIELDS = [
   },
   {
     id: 'arcade', icon: 'joystick', title: 'The Tuppenny', needs: ['arcade'], label: 'The Tuppenny', marks: ['arcade-front', 'arcade-door'], badge: 'accounts:cabinet-1',
-    line: 'Eight games, and Ida leads every table. Finish one.', done: 'Game over. That counts.',
+    line: 'Eight games, and Ida has a score in each. Finish one.', done: 'Game over. That counts.',
     go: 'Any cabinet out here will do. Finish one game.',
     inside: { world: 'tuppenny', prop: 'arcade:cabinet', label: 'A cabinet', say: 'Any cabinet in here will do. Finish one game.' },
   },
   {
     id: 'breakers', icon: 'swords', title: 'The Breakers', needs: ['arena'], label: 'The Breakers', marks: ['arena-door'], badge: 'accounts:wave',
-    line: 'Machines with bad manners. Stand through one wave.', done: 'Still standing.',
+    line: 'Machines with bad manners. Get through one wave.', done: 'Still standing.',
     go: 'Through this door, then pull the red lever.',
-    inside: { world: 'breakers', prop: 'arena:lever', label: 'The red lever', say: 'Pull the red lever, and stand through one wave.' },
+    inside: { world: 'breakers', prop: 'arena:lever', label: 'The red lever', say: 'Pull the red lever, and get through one wave.' },
   },
   {
     id: 'kit', icon: 'dices', title: 'Your own game', needs: ['logic', 'worlds'], label: '', home: true, badge: 'accounts:kit',
-    line: 'Put down a ready game in your world. People come.', done: 'House rules now.',
-    go: 'Take a ready game from the shelf and put it down here.',
+    line: 'Put a ready game into your world, for whoever visits.', done: 'House rules now.',
+    go: 'Choose a ready game under Machines and games, and put it down here.',
   },
 ];
 
@@ -79,8 +79,8 @@ export const isFull = (fields, done) => fields.length > 0 && fields.every(id => 
 export const FULL = { coins: 100, badge: 'shell:regular', item: 'shell:punch-card' };
 
 /** What the card says when it comes out for the first time. */
-export const FIRST_WORDS = 'The city has nine things for you tonight. It keeps count, so you need not.';
-export const firstWords = n => (n === FIELDS.length ? FIRST_WORDS : 'The city has a few things for you tonight. It keeps count, so you need not.');
+export const FIRST_WORDS = 'The city has nine things for you, in any order. There is no hurry.';
+export const firstWords = n => (n === FIELDS.length ? FIRST_WORDS : 'The city has a few things for you, in any order. There is no hurry.');
 
 const NUMBERS = ['Zero', 'One', 'Two', 'Three', 'Four'];
 /** The back of the card: "Two of four quarters". */

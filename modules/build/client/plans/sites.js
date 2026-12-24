@@ -34,7 +34,7 @@ export function createSites(app, core, finale) {
     load(site);
     if (net.now() - view.created < FRESH && !view.finale) {
       if (mine(view.by.id)) app.ui.toast(app.input.device === 'touch' ? 'It stands as a ghost now. Come close and tap "Pour blocks". Everybody can help.' : `It stands as a ghost now. Come close and hold ${app.input.glyph('interact.use')} to pour. Everybody can help.`, { kind: 'good', icon: 'users', ms: 7000 });
-      else { app.ui.toast(`${view.by.name} calls for a Raising: ${view.title}. Everybody can help.`, { icon: 'users', ms: 8000 }); app.audio.play('build:call'); }
+      else { app.ui.toast(`${view.by.name} has started a Raising: ${view.title}. Everybody can help.`, { icon: 'users', ms: 8000 }); app.audio.play('build:call'); }
     }
     changed();
     return site;

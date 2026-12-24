@@ -20,7 +20,7 @@ export function createScene(app, { voices, music, muffle, space = null }) {
     const id = w.env?.music;
     if (id && app.reg.tracks.has(id)) return id;
     if (w.slug === HOME) return 'music:dusk';
-    const hour = w.env?.time ?? 18.6;
+    const hour = w.env?.cycle > 0 ? 12 : w.env?.time ?? 18.6;               // where the day runs, time says nothing about the hour, and one track for all of it does not change every few minutes
     if (hour >= 21 || hour < 5) return 'music:memory';
     return w.system ? 'music:wander' : 'music:build';                       // somewhere made to be walked through, or a place that is still being made
   }
@@ -59,7 +59,7 @@ export function createScene(app, { voices, music, muffle, space = null }) {
     if (id && app.reg.sounds.has(id)) { goal(id, 1); walls = wet ? roof * 0.5 : 0; return; }          // a chosen bed is the sound of the room itself
     walls = roof;
     const w = env.wind, blow = Math.hypot(w?.[0] ?? 0, w?.[1] ?? 0), rough = weather === 'storm' || weather === 'sand' ? 0.6 : weather === 'snow' ? 0.3 : 0;
-    const height = clamp(((app.engine.camera?.position.y ?? 0) - 40) / 80), dark = env.time >= 19.5 || env.time < 5 ? 1 : 0;
+    const height = clamp(((app.engine.camera?.position.y ?? 0) - 40) / 80), hour = app.engine.env?.hour?.() ?? env.time, dark = hour >= 19.5 || hour < 5 ? 1 : 0;
     goal('bed:wind', open * clamp(0.18 + 0.25 * blow + 0.5 * height + rough));
     goal('bed:night', open * dark * near.green * (wet ? 0.2 : 1));
     goal('bed:water', near.water);

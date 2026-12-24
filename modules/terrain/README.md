@@ -30,7 +30,8 @@ parts that are content or tools. The design, the seams and the owners are in `do
 - `terrain:street { room, userId, street, awake }`: somebody woke the last lamp of a street. `awake` is the number of streets that are awake.
 - `terrain:dawn { room, userIds }`: the whole city is awake. `userIds` are all who woke something.
 
-Whoever helped gets 80 coins, once a day, when the economy is there.
+Whoever helped and is still there gets 20 coins for each street in which a spark of theirs woke a lamp, up to 80, once a day, when the economy is there. The day is the one of this computer, as in the economy.
+A share and not the whole prize for one spark: otherwise new names could each set one spark beside somebody who does the work, and all be paid in full.
 
 ## Messages and states of First Light
 

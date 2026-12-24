@@ -154,6 +154,7 @@ Whoever builds a tool that carries blocks from one place to another passes `care
 | `world.update` | `{ patch }` |
 | `me` / `wallet` / `items` | `{ patch }` / `{ balance, amount, reason }` / `{ items: [Stack] }` |
 | `notice` | `{ text, kind }` shown as a toast |
+| `world.saving` | `{ world, ok }`: the server cannot write this world down (false, at the first failure) or can again (true). Pages remember what they built in between |
 | `kicked` | `{ reason, final }`, `final`: there is no way back into the game from this page. Then the socket closes with 4000 (another tab took over) or 4001 (sent away). 1001: the server stops, everything is saved. 1011: it stops and something could not be saved, so pages send their last blocks again |
 
 P = `{ id, netId, name, color, initials, role, avatar, equipped, extra, x, y, z, yaw, pitch, mode, flags }`. E = `{ id, netId, type, owner, state, x, y, z, qx, qy, qz, qw }`.

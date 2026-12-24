@@ -259,7 +259,7 @@ export function createThings(app, core, { looks, tag, form, plate }) {
   /** Into the hand with its settings and its size. */
   function take(p) {
     const def = reg.props.get(p.type);
-    if (!def || def.hidden) { refuse('This one cannot be picked up'); return false; }
+    if (!def || def.hidden) { refuse('Nobody can put down another one of these'); return false; }
     const own = new Set([...Object.keys(def.data ?? {}), ...(def.fields ?? []).map(f => f.key)]);
     looks.set(p.type, { data: Object.fromEntries(Object.entries(structuredClone(p.data ?? {})).filter(([k]) => own.has(k))), scale: p.scale });
     const i = core.slots().findIndex(s => s?.kind === 'prop' && s.id === p.type);
@@ -315,12 +315,12 @@ export function createThings(app, core, { looks, tag, form, plate }) {
       const pad = app.input.device === 'pad';
       if (sel !== null) {
         // A gamepad has one button for both: on a thing it takes away, beside it it lets go.
-        const end = pad ? [{ keys: ['build.alt'], text: aim.kind === 'prop' ? 'Take away' : 'Let go' }] : [{ keys: ['build.remove'], text: 'Take away' }, { keys: ['build.all'], text: 'Let go' }];
+        const end = pad ? [{ keys: ['build.alt'], text: aim.kind === 'prop' ? 'Take away' : 'Unselect' }] : [{ keys: ['build.remove'], text: 'Take away' }, { keys: ['build.all'], text: 'Unselect' }];
         return [handles.hover ? { keys: ['build.main'], text: 'Hold and look' } : { keys: ['build.shape'], text: 'Change it' }, { keys: ['build.turn'], text: 'Turn' }, ...size, grid, ...end];
       }
-      if (aim.kind === 'prop') return [{ keys: ['build.main'], text: 'Select' }, { keys: ['build.alt'], text: 'Take away' }, { keys: ['build.pick'], text: 'Pick up' }, ...(pad && !onTop() ? size : []), ...(app.input.device === 'touch' ? [] : [{ keys: ['sprint'], text: 'Put on top' }])];
+      if (aim.kind === 'prop') return [{ keys: ['build.main'], text: 'Select' }, { keys: ['build.alt'], text: 'Take away' }, { keys: ['build.pick'], text: 'Take one like this' }, ...(pad && !onTop() ? size : []), ...(app.input.device === 'touch' ? [] : [{ keys: ['sprint'], text: 'Put on top' }])];
       if (!inHand()) return [{ keys: ['panel.build.shelf'], text: 'Choose a thing' }];
-      return [{ keys: ['build.main'], text: join.on ? 'Join it on' : row.step(inHand().def, 1) ? 'Put down, hold for a row' : 'Put down' }, { keys: ['build.turn'], text: 'Turn' }, ...size, grid];
+      return [{ keys: ['build.main'], text: join.on ? 'Put down and join' : row.step(inHand().def, 1) ? 'Put down, hold for a row' : 'Put down' }, { keys: ['build.turn'], text: 'Turn' }, ...size, grid];
     },
   };
 

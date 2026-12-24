@@ -107,7 +107,7 @@ export function create(eco) {
     const def = defOf(stack.item);
     if (stack.equipped === POCKET) return onTouch(app) ? ['It waits in the corner of the screen while you walk around.'] : [h('kbd', null, app.input.glyph('economy.use')), 'uses it while you walk around.'];
     if (def?.kind === 'material') return ['A part. Workbenches turn parts into something new.'];
-    if (def && !tradable(def)) return ['This one stays with you: it cannot change hands.'];
+    if (def && !tradable(def)) return ['This one stays with you. It cannot be given away or sold.'];
     return [];
   }
 

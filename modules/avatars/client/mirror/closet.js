@@ -58,7 +58,7 @@ export function createCloset(app, parts, room) {
   // ── the line at the bottom: what was touched last ───────────────────────
   function detail() {
     const def = chosen?.def, stack = def && (room.stacks().find(s => s.id === chosen.id) ?? (chosen.id ? null : room.stacks().find(s => s.item === def.id)));
-    if (!def) { bar.replaceChildren(h('p.sub', null, 'Pick anything. What is not yours yet can be tried on for nothing.')); return; }
+    if (!def) { bar.replaceChildren(h('p.sub', null, 'Pick anything. What is not yours yet can be tried on, and trying costs nothing.')); return; }
     const on = room.entry(def.slot), worn = !!on && on.def.id === def.id && (!stack || on.stack?.id === stack.id), coins = app.store.get('coins', 0) ?? 0, short = def.price - coins;
     const odd = fits(def) ? null : `${BODY[room.look().kind] ?? 'This body'} cannot wear this. It stays in the closet until you choose another body.`;
     const toggle = () => { if (worn) room.wear(def.slot, null, { focus: VIEW_OF[def.slot] }); else room.wear(def.slot, { item: def.id, stack: stack?.id ?? null }, { focus: VIEW_OF[def.slot], react: VIEW_OF[def.slot] }); };

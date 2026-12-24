@@ -5,7 +5,7 @@ import { ASK, TELL, TRADE, tradable } from '../shared/rules.js';
 const ANSWER_MS = 30000, COUNT_MS = 3000, LOOK_MS = 500;
 const PAUSE_MS = 20000;                          // after a no, before the same person may ask the same person again
 const RECALL_MS = 300000;                        // how long a page that was cut off may ask how its trade ended
-const NOTHING = 'Nothing changed hands.';
+const NOTHING = 'Nothing was swapped.';
 
 export function create(eco) {
   const { k, goods } = eco, trades = new Map(), refused = new Map();
@@ -128,7 +128,7 @@ export function create(eco) {
     for (const [id, qty] of want) {
       const stack = k.inventory.get(id), def = goods.defOf(stack?.item);
       if (!stack || stack.userId !== user.id || stack.qty < qty) k.fail('You do not have that many any more.');
-      if (!tradable(def)) k.fail(`${def?.title ?? 'That'} cannot change hands.`);
+      if (!tradable(def)) k.fail(`${def?.title ?? 'That'} cannot be given away or sold.`);
       next.push({ stack: id, item: stack.item, qty, look: lookOf(stack) });
     }
     if (coins > k.wallet.balance(user.id)) k.fail(`You have only ${k.wallet.balance(user.id)} coins.`);
@@ -184,7 +184,7 @@ export function create(eco) {
     } catch (err) {
       if (!err?.expose) k.log.error('a trade could not be finished:', err);
       trades.set(t.id, t);
-      end(t, `${err?.expose ? err.message : 'Something went wrong with the swap.'} ${NOTHING}`);
+      end(t, `${err?.expose ? err.message : 'The swap did not work. Try again.'} ${NOTHING}`);
       return;
     }
     trades.set(t.id, t);
@@ -221,7 +221,7 @@ export function create(eco) {
   // Whoever opens a second tab keeps the place in the room, but the new page knows nothing of the table. It always begins by travelling.
   k.net.use((ctx, type) => { if (type === 'travel' && trades.size) quit(ctx.user.id, 'went away.'); });
   // Said while both can still hear it. Otherwise one of them would read that the other went away, and that one nothing at all.
-  k.bus.on('server:stop', () => { for (const t of [...trades.values()]) end(t, t.open ? `The house is closing for a moment. ${NOTHING}` : null); });
+  k.bus.on('server:stop', () => { for (const t of [...trades.values()]) end(t, t.open ? `The server is stopping. ${NOTHING}` : null); });
   k.bus.on('user:claim', ({ user }) => { const t = tableOf(user.id); if (t) push(t); });      // a guest with a password may give from now on
 
   k.every(LOOK_MS, () => {

@@ -14,7 +14,7 @@ const VERT = /* glsl */`
 attribute vec3 aHome;               // where in the city this light burned before
 attribute vec2 aSeed;
 uniform vec3 uCenter, uRight, uUp, uGoal;
-uniform float uT, uFlyAt, uPixels, uCalm, uTime, uBeat;
+uniform float uT, uFlyAt, uPixels, uCalm, uEven, uTime, uBeat;
 varying vec3 vColor;
 varying float vShare;
 float ease(float t) { t = clamp(t, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
@@ -37,7 +37,7 @@ void main() {
   float size = mix(0.62, 0.44, up) * uPixels / far;                       // the diameter in pixels, halo included
   gl_PointSize = clamp(size, 2.2, 42.0);
   float thin = min(1.0, size / 2.2);
-  float twinkle = 0.86 + 0.14 * sin(uTime * (3.0 + 5.0 * aSeed.y) + aSeed.x * 40.0) * (1.0 - uCalm);
+  float twinkle = 0.86 + 0.14 * sin(uTime * (3.0 + 5.0 * aSeed.y) + aSeed.x * 40.0) * (1.0 - uEven);
   float wave = uBeat * exp(-pow((position.x - mix(-60.0, 60.0, fract((uT - 3.2) / 3.0))) / 5.0, 2.0)) * (1.0 - uCalm);
   vColor = mix(vec3(1.0, 0.42, 0.13), vec3(1.0, 0.72, 0.34), up) * (1.5 + wave * 2.4) * twinkle * thin * thin * exp(-far * 0.0011);
   vShare = seen;
@@ -149,7 +149,7 @@ export function createSkySign(app, c) {
       ...add, vertexShader: VERT, fragmentShader: FRAG,
       uniforms: {
         uTime: engine.uniforms.uTime, uCenter: { value: new THREE.Vector3() }, uRight: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uGoal: { value: new THREE.Vector3(mx, my + 20, mz) },
-        uT: { value: 0 }, uFlyAt: { value: RISE + HOLD }, uPixels: { value: 900 }, uCalm: { value: quiet ? 1 : 0 }, uBeat: { value: 0 }, uFade: { value: 1 },
+        uT: { value: 0 }, uFlyAt: { value: RISE + HOLD }, uPixels: { value: 900 }, uCalm: { value: quiet ? 1 : 0 }, uEven: { value: c.steady() ? 1 : 0 }, uBeat: { value: 0 }, uFade: { value: 1 },
       },
     }));
     const tubes = new THREE.Mesh(new THREE.PlaneGeometry(text.w, text.h), new THREE.ShaderMaterial({ ...add, side: THREE.DoubleSide, vertexShader: TUBE_VERT, fragmentShader: TUBE_FRAG, uniforms: { map: { value: text.map }, uPower: { value: 0 } } }));

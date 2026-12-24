@@ -43,9 +43,9 @@ test('the shutter knows who has been in all four rooms', async () => {
   try {
     const ann = await s.client({ name: 'Ann' });
     await ann.enter(SLUG.shop);
-    await assert.rejects(use(s, 'Ann', ann, 'hunt:shutter'), /do not know her yet.*none of her four rooms/);
+    await assert.rejects(use(s, 'Ann', ann, 'hunt:shutter'), /do not know her yet.*none of her four memories/);
     await visit(s, 'Ann', ann, ROOMS.slice(0, 2));
-    await assert.rejects(use(s, 'Ann', ann, 'hunt:shutter'), err => /two of her four rooms/.test(err.message) && ROOMS.slice(2).every(r => err.message.includes(r.name)) && !err.message.includes(ROOMS[0].name));
+    await assert.rejects(use(s, 'Ann', ann, 'hunt:shutter'), err => /two of her four memories/.test(err.message) && ROOMS.slice(2).every(r => err.message.includes(r.name)) && !err.message.includes(ROOMS[0].name));
     // behind the shutter of the common copy there is nothing, and nobody stays there
     player(s, 'Ann').teleport(...middle(CORNER), 0);
     await until(() => !inBox(CORNER.box, player(s, 'Ann').x, player(s, 'Ann').z));
@@ -90,7 +90,7 @@ test('a wrong try is kind, the third names one thing, tries need time, and what 
 
     // two hands on one thing
     await use(s, 'Bob', bob, THINGS.clock.type);
-    await assert.rejects(use(s, 'Ann', ann, THINGS.clock.type), /Bob has a hand on it/);
+    await assert.rejects(use(s, 'Ann', ann, THINGS.clock.type), /Bob is moving it right now/);
     await sleep(650);
     for (let at = (THINGS.clock.start + 1) % THINGS.clock.choices.length; at !== SOLUTION.clock; at = (at + 1) % THINGS.clock.choices.length) await use(s, 'Bob', bob, THINGS.clock.type);
     for (const key of ['cups', 'chair', 'lamp', 'coin']) await set(s, 'Ann', ann, key, SOLUTION[key]);

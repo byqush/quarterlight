@@ -22,10 +22,10 @@ export function createReport(a) {
 
   function thanks(el, target, answer, blocked) {
     const next = answer.added
-      ? `What you wrote now stands in the report about ${target.name} that you have sent before.${answer.watched ? ' Somebody who looks after this place is here right now and has just been told.' : ' Nobody has settled it yet.'}`
+      ? `Everything you told us about ${target.name} is in one report now.${answer.watched ? ' Somebody who looks after this place is here right now and has just been told.' : ' Nobody has settled it yet.'}`
       : answer.again ? `Your report about ${target.name} is still waiting. It has not been forgotten.`
       : answer.alone ? `It is kept until somebody${answer.alone === 'them' ? ' else' : ''} looks after this place. Until then nobody reads it.`
-      : answer.watched ? 'Somebody who looks after this place is here right now and has just been told.' : 'Whoever looks after this place finds it on the desk as soon as they are here.';
+      : answer.watched ? 'Somebody who looks after this place is here right now and has just been told.' : 'Whoever looks after this place finds it at the Front desk as soon as they are here.';
     el.replaceChildren(h('div.accounts-report-thanks', { role: 'status' },
       icon(answer.again && !answer.added ? 'hourglass' : 'check', 34),
       h('h3', null, answer.added ? 'Added to your report' : answer.again ? 'You have told us already' : 'Thank you for speaking up'),

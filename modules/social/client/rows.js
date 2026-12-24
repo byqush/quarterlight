@@ -72,15 +72,15 @@ export function createRows(c) {
 
   // ── invitations ─────────────────────────────────────────────────────────
   net.on('social.row.invited', d => {
-    const n = d.size === 1 ? 'One person stands' : `${d.size} people stand`;
+    const n = d.size === 1 ? 'One person is' : `${d.size} people are`;
     const close = c.ask({
       id: `row:${d.row.id}`, face: drawBanner(ui.h('canvas.social-row-card', { 'aria-hidden': 'true' }), d.row.look, 192),
-      title: `${d.from.name} asks you into ${d.row.name}`, text: d.row.motto ? `“${d.row.motto}” ${n} in this Row.` : `${n} in this Row.`,
+      title: `${d.from.name} invites you into ${d.row.name}`, text: d.row.motto ? `“${d.row.motto}” ${n} in this Row.` : `${n} in this Row.`,
       tone: 'teal', yes: 'Join the Row', no: 'No thanks', seconds: TIME.invite / 1000 - 2, sound: 'social:row-join',
       async onYes() {
         cards.delete(d.row.id);
         await request('answer', { row: d.row.id, yes: true });
-        welcome('You stand in this Row now', 'social:row-join');
+        welcome('You are in this Row now', 'social:row-join');
       },
       onNo() { cards.delete(d.row.id); return request('answer', { row: d.row.id, yes: false }); },
       onGone() { cards.delete(d.row.id); },
@@ -99,7 +99,7 @@ export function createRows(c) {
   const mayInvite = () => row !== null && row.rank !== 'member';
   async function invite(id, name) {
     await request('invite', { to: id });
-    ui.toast(`${name} has been asked into ${row?.name ?? 'your Row'}.`, { kind: 'good', icon: 'flag' });
+    ui.toast(`${name} has been invited into ${row?.name ?? 'your Row'}.`, { kind: 'good', icon: 'flag' });
   }
   const theirs = p => p.extra?.row ?? null;
   ui.playerMenu({
@@ -119,7 +119,7 @@ export function createRows(c) {
       title: 'A Row',
       body: h('div.social-row-public', null, drawBanner(h('canvas', { role: 'img', 'aria-label': `The banner of ${r.name}` }), r.look, 420),
         h('div', null, h('strong.social-row-name', null, r.name), kit.tag(r), r.motto ? h('p.social-row-motto', null, r.motto) : null,
-          h('p', null, `${people}${r.captain ? `, led by ${r.captain.name}` : ''}. Founded ${kit.ago(r.created)}.`))),
+          h('p', null, `${people}${r.captain ? `, led by ${r.captain.name}` : ''}. Started ${kit.ago(r.created)}.`))),
       actions: [{ id: 'ok', label: 'Close', primary: true }],
     });
   }

@@ -3,7 +3,7 @@ import { SYMMETRIES, reflector, snapCentre } from '../../shared/transform.js';
 import { FAR, TONE } from '../../shared/ids.js';
 
 const REACH = 20, HIGH = 9;            // metres a plane is seen to each side of its centre, and upwards; it works in the whole world
-const NAMES = { x: 'One mirror', z: 'One mirror', xz: 'Two mirrors', turn: 'Four quarters' };
+const NAMES = { x: 'One mirror', z: 'One mirror', xz: 'Two mirrors', turn: 'Four round a centre' };
 const TIMES = { x: 'twice', z: 'twice', xz: 'four times', turn: 'four times, turned' };
 
 /** A soft sheet of light: strongest at the ground in the middle, gone at its edges. */
@@ -94,7 +94,7 @@ export function createMirrors(app, core, label) {
         if (!on) return;
         set(null);
         app.audio.play('ui:close');
-        app.ui.toast('The mirrors are gone. Blocks appear once again.');
+        app.ui.toast('The mirrors are gone. What you build now appears only once.');
       } else if (e.button === 'main' && !(aim.kind !== 'none' && aim.inside)) core.say(aim.kind === 'none' ? FAR.place : FAR.edge);
       else if (e.button === 'main') {
         const first = !on;
@@ -114,7 +114,7 @@ export function createMirrors(app, core, label) {
       return true;
     },
     hud: () => [
-      { keys: ['build.main'], text: on ? 'Move the centre' : 'Set the centre', press: 'build.main' }, { keys: ['build.turn'], text: NAMES[SYMMETRIES[(SYMMETRIES.indexOf(kind) + 1) % 4]], press: 'build.turn' },
+      { keys: ['build.main'], text: on ? 'Move the centre' : 'Set the centre', press: 'build.main' }, { keys: ['build.turn'], text: kind === 'x' ? 'Turn the mirror' : `Next: ${NAMES[SYMMETRIES[(SYMMETRIES.indexOf(kind) + 1) % 4]]}`, press: 'build.turn' },
       ...(on ? [{ keys: ['build.alt'], text: 'End it', press: 'build.alt' }] : []),
     ],
   });

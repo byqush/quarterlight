@@ -64,11 +64,11 @@ export function create(ops) {
     const outside = !HERE.test(location.hostname);
     const means = open
       ? [['users', 'Everybody on the same network can come in with just a name. Good at home, wrong on public Wi-Fi.'],
-        ['lamp', 'The lights go off for a few seconds. Everything is saved, and everybody comes back to the same spot.'],
+        ['lamp', 'The server stops for a few seconds. Everything is saved, and everybody comes back to the same spot.'],
         ['shield', 'Windows may ask on the computer Quarterlight runs on whether Node.js may be reached. Allow it for private networks.']]
-      : [['door-closed', 'Everybody who plays from another computer or a telephone is out, until you open the doors again.'],
-        ['lamp', 'The lights go off for a few seconds. Everything is saved.'],
-        ...(outside ? [['triangle-alert', 'That means you too: you are playing from another device now. Only on the computer Quarterlight runs on can the doors be opened again.']] : [])];
+      : [['door-closed', 'Everybody who plays from another computer or a telephone has to leave, until you open the doors again.'],
+        ['lamp', 'The server stops for a few seconds. Everything is saved.'],
+        ...(outside ? [['triangle-alert', 'That means you too: you are playing from another device now. The doors can only be opened again on the computer Quarterlight runs on.']] : [])];
     const answer = await ui.dialog({
       title: open ? 'Open the doors to your network?' : 'Close the doors?',
       body: h('ul.ops-doors-means', null, means.map(([name, text]) => h('li', null, icon(name, 20), h('span', null, text)))),
@@ -88,7 +88,7 @@ export function create(ops) {
     const left = h('b.num'), tick = () => { const s = Math.max(0, Math.ceil(((ops.closing.at ?? 0) - app.net.now()) / 1000)); left.textContent = s ? `${s} s` : 'a moment'; };
     const back = h('button', { onclick: () => act(app, back, () => app.net.request(MSG.stay)) }, icon('undo-2', 18), 'Take it back'), timer = setInterval(tick, 250);
     tick();
-    return [h('div.ops-doors-soon', { role: 'status' }, icon('lamp', 20), h('span', null, 'The lights go off in ', left), back), () => clearInterval(timer)];
+    return [h('div.ops-doors-soon', { role: 'status' }, icon('lamp', 20), h('span', null, 'The server stops in ', left), back), () => clearInterval(timer)];
   }
 
   /** Draws into el now and whenever something changes, and keeps the focus where it was when that is possible. */
@@ -154,7 +154,7 @@ export function create(ops) {
         last ? h('section', null, h('div.label', null, 'Last change'),
           h('p.ops-doors-last', { class: last.ok ? 'is-good' : 'is-bad' }, icon(last.ok ? 'check' : 'triangle-alert', 20), h('span', null, last.text, h('small', null, `${last.ok ? 'Done' : 'Not done'} ${when(last.at)}`)))) : null,
         open ? note('', h('b', null, 'A friend cannot get in? '), 'Both devices have to be in the same network. On the computer Quarterlight runs on, Windows has to allow Node.js for private networks. ', 'The next double-click on START.bat starts with closed doors again.')
-          : note('', h('b', null, 'Always open at home? '), 'Double-click START-LAN.bat instead of START.bat. The choice is made anew at every start, so a laptop never opens by itself somewhere else.'),
+          : note('', h('b', null, 'Always open at home? '), 'Double-click START-LAN.bat instead of START.bat. You choose again at every start, so a laptop never opens by itself somewhere else.'),
       ], end];
     });
   }

@@ -97,7 +97,7 @@ test('a whisper reaches two people, wherever they are, and leaves no trace in th
   for (const c of [ann, bob, dan]) assert.ok(!(await history(c)).some(l => l.channel === 'whisper'));
   await assert.rejects(say(ann, 'hm', 'whisper', ann), /That is you/);
   await assert.rejects(say(ann, 'hm', 'whisper'), /Whisper to whom/);
-  await assert.rejects(say(ann, 'hm', 'whisper', { me: { id: 'nobody' } }), /does not exist/);
+  await assert.rejects(say(ann, 'hm', 'whisper', { me: { id: 'nobody' } }), /has no account here/);
 });
 
 test('somebody who takes no whispers looks like somebody who cannot be reached', async () => {
@@ -137,7 +137,7 @@ test('the other commands', async () => {
   await assert.rejects(say(ann, '/dance'), /no command "\/dance".*\/help/);
   await assert.rejects(say(ann, '/me'), /What are you doing/);
   await assert.rejects(say(ann, '/p hello'), /not in a party/);
-  await assert.rejects(say(ann, '/r hello'), /not stand in a Row/);
+  await assert.rejects(say(ann, '/r hello'), /not in a Row/);
 });
 
 test('muted people read along, refused words are not sent, rude ones are masked', async () => {

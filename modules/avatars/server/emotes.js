@@ -47,13 +47,13 @@ export function createEmotes(k) {
   /** Why these two cannot do it right now, as a sentence for a, or null. Who blocked whom is never told. */
   function hurdle(a, b, reach) {
     const { room } = a, accounts = k.tryUse('accounts');
-    if (accounts?.blocked(a.id, b.id) || accounts?.allows?.(b.id, 'invite', a.id) === false) return `${b.name} is not up for that right now.`;
-    if (!ready(a)) return a.mode === 'seat' ? 'Stand up first.' : 'Find your feet first, then ask.';
+    if (accounts?.blocked(a.id, b.id) || accounts?.allows?.(b.id, 'invite', a.id) === false) return `${b.name} is not free for that right now.`;
+    if (!ready(a)) return a.mode === 'seat' ? 'Stand up first.' : 'Stand on the ground first, then try again.';
     if (b.flags & FLAGS.AWAY || b._lostAt) return `${b.name} is away for a moment.`;
     if (!ready(b)) return b.mode === 'seat' ? `${b.name} is sitting. Wait until they stand up.` : `${b.name} has no hands free right now.`;
     if (distance(a, b) > reach) return `${b.name} is too far away. Step closer.`;
     if (!clear(room, a.x, a.y, a.z, b)) return `There is something between you and ${b.name}.`;
-    if (duos.has(a.id)) return 'One thing at a time.';
+    if (duos.has(a.id)) return 'You are still doing something with somebody. Step away first.';
     if (duos.has(b.id)) return `${b.name} is busy with somebody else.`;
     return null;
   }
@@ -113,8 +113,8 @@ export function createEmotes(k) {
     if (mine) k.fail(mine.from === a.id ? `You are still waiting for an answer from ${k.users.get(mine.to)?.name ?? 'somebody'}.` : 'Answer the question you were asked first.');
     if (pending(b.id)) k.fail(`${b.name} is thinking about another question.`);
     const wait = waits.get(`${a.id}>${b.id}`), now = k.now();
-    if (wait && wait.until > now) k.fail(`${b.name} is not up for that right now.`);
-    if (!placeFor(ctx.room, a, b, def.loop)) k.fail('There is not enough level floor here for two.');
+    if (wait && wait.until > now) k.fail(`${b.name} is not free for that right now.`);
+    if (!placeFor(ctx.room, a, b, def.loop)) k.fail('There is not enough flat ground here for two. Try it a few steps away.');
     const q = { ask: `q${++count}`, from: a.id, to: b.id, id, room: ctx.room };
     q.stop = k.after(ASK.ms, () => settle(q, 'late', `${b.name} did not answer.`));
     asks.set(q.ask, q);
@@ -141,7 +141,7 @@ export function createEmotes(k) {
     const { room, id } = q, def = k.reg.emotes.get(id), a = room.players.get(q.from), b = room.players.get(q.to);
     if (!a || !b || !def) { settle(q, 'left'); k.fail('They are not here any more.'); }
     const no = hurdle(b, a, ASK.slack), spots = no ? null : placeFor(room, a, b, def.loop);
-    if (!spots) { settle(q, 'off', 'That did not work out. Try again a little closer together.'); k.fail(no ?? 'There is not enough level floor here for two.'); }
+    if (!spots) { settle(q, 'off', 'That did not work out. Try again a little closer together.'); k.fail(no ?? 'There is not enough flat ground here for two. Try it a few steps away.'); }
     settle(q, 'yes');
     waits.delete(`${a.id}>${b.id}`);
     [a, b].forEach((p, i) => { rest(p); const s = spots[i]; p.allowSpeed(BODY.sprint, 800); p.teleport(s.x, s.y, s.z, s.yaw, 'duo'); });

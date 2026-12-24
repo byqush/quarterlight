@@ -130,12 +130,12 @@ export function create(arcade) {
   function waitFor() {
     const name = me.result?.partner ?? 'your friend';
     me.phase = 'wait';
-    screen.wait(`Waiting for ${name}. If nothing comes, you play alone.`);
+    screen.wait(`Waiting for ${name}. If they do not answer, you play alone.`);
   }
   function coinLies(prop, place) {
     const st = stateOf(prop.id), who = st?.phase === 'play' ? st.players.map(p => p.name).join(' and ') : st?.next[0]?.name ?? 'Somebody';
     if (me) leave(true);
-    toast(place === 1 ? `Your coin is on the glass. You are next after ${who}.` : `Your coin is on the glass, number ${place} in the row.`, 'coin');
+    toast(place === 1 ? `Your coin is on the glass. You are next after ${who}.` : `Your coin is number ${place} on the glass.`, 'coin');
   }
 
   const host = {
@@ -161,8 +161,8 @@ export function create(arcade) {
   /** No result has come. What the house has written down counts, everything else is lost, and either is said. */
   function noResult({ unknown: { was }, run }) {
     leave(true);
-    if (was) toast(`${run.game.title}: ${points(was.score)} points. The house counted this run while your line was gone.`, 'info', 6500);
-    else toast('The house lost this run while the line was gone, so it does not count. The next one is free, as always.', 'warn', 6500);
+    if (was) toast(`${run.game.title}: ${points(was.score)} points. The house counted this run while you were offline.`, 'info', 6500);
+    else toast('The house lost this run while you were offline, so it does not count. The next one is free, as always.', 'warn', 6500);
   }
 
   function begin(prop, a) {
@@ -176,7 +176,7 @@ export function create(arcade) {
     s.phase = players.length === 2 ? 'count' : 'rule';
     s.at = now;
     stick.clear();
-    if (players.length === 1) { s.run.begin(Math.max(s.cameAt + GLIDE_MS, now) + RULE_MS - (now - s.cameAt < GLIDE_MS ? GLIDE_MS * 0.5 : 300)); screen.rule(news); } else screen.count(3, players, a.side, news);
+    if (players.length === 1) { s.run.begin(Math.max(s.cameAt + GLIDE_MS, now) + RULE_MS - (now - s.cameAt < GLIDE_MS ? GLIDE_MS * 0.5 : 300)); screen.rule(news || (game.players === 1 && s.run.state?.line !== 0 ? 'Three lamps are your three tries.' : '')); } else screen.count(3, players, a.side, news);
     news = '';
     glasses.own({ id: prop.id, game, state: () => s.run.state, view: { ...s.view, big: false, fx: {} }, painted: true });
     paint(s);
@@ -191,7 +191,7 @@ export function create(arcade) {
 
   // ── a run ends ──────────────────────────────────────────────────────────
   app.net.on(MSG.result, r => {
-    if (r.joined) { news = r.score > 0 ? `${r.joined} steps in. Your ${points(r.score)} count.` : `${r.joined} steps in.`; return; }
+    if (r.joined) { news = r.score > 0 ? `${r.joined} steps in. Your ${points(r.score)} points count.` : `${r.joined} steps in.`; return; }
     if (me?.run?.run === r.run && !r.removed) {
       me.run.settle?.();
       me.result = r;
@@ -201,7 +201,7 @@ export function create(arcade) {
     if (me?.run?.run === r.run) leave(true);
     silent.delete(r.run);
     const why = r.removed ? 'The machine was taken away. ' : '';
-    if (r.score > 0) toast(`${why}${titleOf(r.game)}: ${points(r.score)} points${r.record ? ', the top line of the house' : r.next ? `. ${points(r.next.score - r.score + 1)} more and you pass ${r.next.ida ? 'Ida' : r.next.initials}` : r.best ? ', your best run' : ''}.${r.tickets && !app.tryUse('economy') ? ` +${r.tickets} ${r.tickets === 1 ? 'ticket' : 'tickets'}.` : ''}`, r.record ? 'good' : 'info', 6500);
+    if (r.score > 0) toast(`${why}${titleOf(r.game)}: ${points(r.score)} points${r.record ? ', the top line of this machine' : r.next ? `. ${points(r.next.score - r.score + 1)} more and you pass ${r.next.ida ? 'Ida' : r.next.initials}` : r.best ? ', your best run' : ''}.${r.tickets && !app.tryUse('economy') ? ` +${r.tickets} ${r.tickets === 1 ? 'ticket' : 'tickets'}.` : ''}`, r.record ? 'good' : 'info', 6500);
     else if (why) toast(why.trim(), 'warn');
     if (!r.removed && !r.line) afterwards(r);
   });
@@ -230,7 +230,7 @@ export function create(arcade) {
     if (s.phase === 'rule' && !run.waiting) s.phase = 'play';
     if (s.phase === 'play') { screen.play(); if (run.over) { s.phase = 'counting'; s.at = now; } }
     if (s.phase === 'counting' && s.unknown && !s.result && app.net.online && now - s.at > LATE_MS) { noResult(s); return; }
-    if (s.phase === 'counting') { if (s.result && now >= s.shownAt) showResult(s); else if (!s.result && now - s.at > COUNT_MS && screen.view !== 'wait') screen.wait(app.net.online ? 'The house is counting.' : 'The line is gone. The house counts as soon as it is back.'); }
+    if (s.phase === 'counting') { if (s.result && now >= s.shownAt) showResult(s); else if (!s.result && now - s.at > COUNT_MS && screen.view !== 'wait') screen.wait(app.net.online ? 'The house is counting.' : 'You are offline. The house counts as soon as you are back.'); }
     if (s.phase !== 'result' || now - s.at < 400) { s.view.t = t; paint(s); }
   }, 700);
 
@@ -368,14 +368,14 @@ export function create(arcade) {
     if (me?.id === prop.id) { const { phase } = me; leave(true); if (phase === 'result') toast('The machine was taken away.', 'warn'); }
   });
   app.bus.on('state', onState);
-  app.bus.on('net:lost', () => { if (!me) return; me.unknown = null; screen.note('The line is gone. Your keys are kept.'); });      // the next return asks again
+  app.bus.on('net:lost', () => { if (!me) return; me.unknown = null; screen.note(`You are offline.${me.phase === 'result' ? '' : ' If you are back soon, this run still counts.'}`); });      // the next return asks again
   app.bus.on('net:back', () => { glasses.again(); if (me) { meanwhile(stateOf(me.id)); if (me?.phase !== 'result') me?.run?.resync(); } });
   document.addEventListener('visibilitychange', () => {
     const { hidden } = document;
     if (!me?.run) return;
     me.hidden = hidden;
     stick.clear();
-    if (me.phase === 'rule' || me.phase === 'play') { me.run.quiet(hidden); if (!hidden && !me.run.two) { me.phase = 'rule'; screen.rule('And on it goes.'); } }
+    if (me.phase === 'rule' || me.phase === 'play') { me.run.quiet(hidden); if (!hidden && !me.run.two) { me.phase = 'rule'; screen.rule('The run goes on.'); } }
   });
 
   // ── the machine ─────────────────────────────────────────────────────────

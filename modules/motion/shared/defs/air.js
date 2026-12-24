@@ -5,7 +5,7 @@ export const AIR = [
   {
     id: 'motion:updraft', title: 'Updraft', category: 'Movement', tags: ['wind', 'fan', 'fly', 'glide', 'air', 'up'], size: [3, 0.5, 3], colliders: [{ c: [0, 0.2, 0], h: [1.4, 0.2, 1.4] }],
     data: { height: 24, power: 1, color: '#6aa8ff' }, schema: { height: 'num:4..96', power: 'num:0.3..2', color: 'color' },
-    fields: [num('height', 'Height of the wind, metres', 4, 96), num('power', 'Strength (from 0.8 on it lifts people without a wing)', 0.3, 2), { key: 'color', label: 'Light', type: 'color' }],
+    fields: [num('height', 'Height of the wind, metres', 4, 96), num('power', 'Strength (from 0.8 on it lifts people without the awning)', 0.3, 2), { key: 'color', label: 'Light', type: 'color' }],
   },
   {
     id: 'motion:ring', title: 'Boost ring', category: 'Movement', tags: ['speed', 'fly', 'glide', 'hoop', 'boost'], size: [4.4, 4.4, 0.6], colliders: 'none',
@@ -58,10 +58,10 @@ export const AIR_HELP = [
   {
     id: 'motion:air', title: 'The awning', group: 'Moving',
     body: 'Step off something high and hold [[jump]]. A striped shop awning snaps open over your back, and you fly. Let go and it folds. Nobody has to earn it.\n\n'
-      + '- Look down and you race. Look up, and the speed becomes height again. You never get back quite as much as you spent.\n'
+      + '- Look down to go faster. Look up to turn the speed into height. You never get back quite as much as you spent.\n'
       + '- Look to the side to turn. Steer left or right as well, and you lean further into the curve.\n'
       + '- Steer backwards to brake.\n'
-      + '- Before you land, look up a little: the wing slows down and sets you on your feet.\n\n'
+      + '- Before you land, look up a little: the awning slows down and sets you on your feet.\n\n'
       + 'A column of wind carries you up and holds you while you do nothing. Walk forwards to leave it, or ride it to the top. A ring of bulbs throws you on, whichever side you come from.\n\n'
       + 'In a world where you may build, both stand on the shelf under Movement. The updraft has a height and a strength, the ring can point up or down.',
   },

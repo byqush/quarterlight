@@ -1,7 +1,7 @@
 // The trial of Craft, on the server: who may build where, how the coin rolls, what is kept, who has earned it. Its answer never leaves this folder. Owner: W13.4.
 //
 // State of the room, for everybody in it:
-//   hunt.craft.way   { way: [[x, y, z, s, ramp]], lamps: [[i, x, y, z, s]], line: [[x, z, s]], gaps: [{ n, min, max, s }] }       what one can see anyway
+//   hunt.craft.way   { owner, way: [[x, y, z, s, ramp]], lamps: [[i, x, y, z, s]], line: [[x, z, s]], gaps: [{ n, min, max, s }] }       what one can see anyway; owner: whose copy it is
 //   hunt.craft       { run, startAt, path: [[x, y, z, t, s]], end, why, at, gap, say, dir,      the last run; y is the floor in metres, t seconds after startAt
 //                      front,                                                                  how far colour lies, in cells from the mast
 //                      fresh,                                                                  nobody has pulled or built here before
@@ -26,7 +26,7 @@ const NTH = ['', 'first', 'second', 'third'];
 const SAY = {
   frame: 'She has finished this part. The missing one is inside the lit frame.',
   hers: 'That is hers and stays where it is. Build around it.',
-  things: 'Blocks are all it takes here. Things stay in your bag.',
+  things: 'Only blocks can be placed and taken away here. The things stay as they are.',
   many: `${MOST_BLOCKS} blocks are all the frames can hold. The coin needs far fewer, so take some away first.`,
   main: 'One moment, your own copy of this world is just being opened.',
   rolling: 'The coin is still rolling. Watch where it goes.',
@@ -62,7 +62,7 @@ export function create(hunt) {
     };
     if (blocks.size) room.edit([...blocks].flatMap(([key, b]) => [...key.split(',').map(Number), b.cell]), { save: false });
     room.state.set(STATE.way, {
-      way: WAY.map(c => [c.x, c.y, c.z, c.s, c.ramp ? 1 : 0]), lamps: LAMPS.map(l => [l.i, ...l.post, l.s]), line: LINE, gaps: GAPS.map(g => ({ n: g.n, min: g.min, max: g.max, s: LAMPS[g.lamp].s })),
+      owner, way: WAY.map(c => [c.x, c.y, c.z, c.s, c.ramp ? 1 : 0]), lamps: LAMPS.map(l => [l.i, ...l.post, l.s]), line: LINE, gaps: GAPS.map(g => ({ n: g.n, min: g.min, max: g.max, s: LAMPS[g.lamp].s })),
     });
     r.ready = true;
     sign(r);
@@ -158,7 +158,7 @@ export function create(hunt) {
   function award(ids) { for (const id of ids) if (nameOf(id) && !engine.has(id, 'craft')) try { engine.award(id, 'craft'); } catch (err) { k.log.error('The quarter of Craft could not be given:', err); } }
   function thank({ room }, hands) {
     award(hands);
-    for (const p of room.players.values()) if (!hands.has(p.id) && !engine.has(p.id, 'craft')) p.send('notice', { text: 'The coin is home, on the way of others. Put a block of your own under it and pull again: then it is yours too.', kind: 'info' });
+    for (const p of room.players.values()) if (!hands.has(p.id) && !engine.has(p.id, 'craft')) p.send('notice', { text: 'The coin is home, but none of the blocks are yours. Start building, and the frames show again. Put one block into a frame and pull the lever: then the quarter is yours too.', kind: 'info' });
   }
 
   // ── who may build where ─────────────────────────────────────────────────

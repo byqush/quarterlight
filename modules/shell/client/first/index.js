@@ -120,7 +120,7 @@ export function create(shell) {
   }
 
   function finish(tour) {
-    const wright = tour.done.includes('world') || tour.done.includes('block'), coins = tour.paid ? `${PRIZE} coins for the road.` : '';
+    const wright = tour.done.includes('world') || tour.done.includes('block'), coins = tour.paid ? `Here are ${PRIZE} coins.` : '';
     silence();
     closing = resting = true;
     noise = performance.now();

@@ -88,7 +88,7 @@ function words(game, state, t, id) {
 export function cabinet(app, tools, now) {
   function label(id) {
     const p = app.props.get(id), game = now.games.get(id), title = p?.data.title ?? 'the game', { mine } = now, me = mine.id === id ? mine.me : null;
-    if (game?.waits) return !me ? `Join ${game.players[0]?.name ?? 'the others'} at ${title}` : game.players.length === 1 ? 'Play alone' : 'Start without more';
+    if (game?.waits) return !me ? `Join ${game.players[0]?.name ?? 'the others'} at ${title}` : game.players.length === 1 ? 'Play alone' : 'Start now';
     if (game?.phase === 'lobby') return me ? 'I am ready' : `Join ${title}, ${Math.max(0, Math.ceil((game.t0 - app.net.now()) / 1000))} s left`;
     if (p?.data.kind === 'run') return me ? 'Start again' : `Play ${title}`;
     if (game?.phase === 'on' && game.kind === 'together' && !me && !game.players.some(q => q.state === 'home')) return `Join ${title}`;

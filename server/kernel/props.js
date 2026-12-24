@@ -72,7 +72,7 @@ class RoomProps {
   dataOf(def, data, trusted) {
     const own = copy(def.data ?? {});
     if (data === undefined || data === null) return own;
-    if (!plain(data)) this.kernel.fail('The settings of this thing are not valid.');
+    if (!plain(data)) this.kernel.fail('This thing cannot be set like that. Take back your last change and try again.');
     if (!def.schema) return trusted ? { ...own, ...copy(data) } : own;
     const r = check(def.schema, { ...own, ...data });
     if (!r.ok) { if (trusted) throw new Error(`prop "${def.id}": ${r.error}`); this.kernel.fail(`${r.error[0].toUpperCase()}${r.error.slice(1)}.`); }
@@ -177,7 +177,7 @@ export function createProps(kernel) {
 
   /** The entry of a prop in the room of the asking player, who must be allowed to build there. */
   function builder(ctx, detail) {
-    if (!kernel.worlds.can(ctx.user, ctx.room.world, 'build', { room: ctx.room, ...detail })) fail(kernel.worlds._why() || 'You cannot build in this world.');
+    if (!kernel.worlds.can(ctx.user, ctx.room.world, 'build', { room: ctx.room, ...detail })) fail(kernel.worlds._why() || 'You cannot build here. In a world of your own you always can.');
   }
   const need = (room, id) => room.props.map.get(id) ?? fail('That thing is no longer there.');
   function inWorld(room, { x, y, z }) {
@@ -234,7 +234,7 @@ export function createProps(kernel) {
     inWorld(room, next);
     inReach(ctx, e.prop, next);
     if (data !== undefined) {
-      if (!plain(data)) fail('The settings of this thing are not valid.');
+      if (!plain(data)) fail('This thing cannot be set like that. Take back your last change and try again.');
       if (e.def.schema) clean.data = { ...e.prop.data, ...room.props.dataOf(e.def, { ...e.prop.data, ...data }, false) };
     }
     const prop = room.props.change(e, clean, room.savesFor(ctx.user));

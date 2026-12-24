@@ -6,7 +6,7 @@ export function create({ k }) {
   k.props.handle(PROP.counter, {
     use(room, prop, player) {
       const economy = k.tryUse('economy');
-      if (!economy?.open) k.fail('The counter is closed tonight. Your tickets keep.');
+      if (!economy?.open) k.fail('The counter is closed right now. You keep your tickets.');
       economy.open(player, SHOP);
       return {};
     },

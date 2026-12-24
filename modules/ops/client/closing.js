@@ -1,7 +1,8 @@
 // The announcement that the lights go off for a moment, with the seconds that are left. Everybody sees it. Owner: the lead.
 import { MSG } from '../shared/ids.js';
 
-const ASK_MS = 1000;                     // so often a browser asks whether the server knows it after everything went back
+const HERE = /^(127\.0\.0\.1|localhost|\[::1\])$/;       // this browser runs on the computer of the server: closed doors do not concern it
+const ASK_MS = 1000;                    // so often a browser asks whether the server knows it after everything went back
 
 export function createClosing({ app }) {
   const { ui } = app, { h } = ui;
@@ -37,14 +38,14 @@ export function createClosing({ app }) {
       document.getElementById('ql-halt')?.remove();                                          // the kernel may have been quicker, but it does not know why
       app._halt('EVERYTHING WENT BACK', `${to ? `This place is as it was on ${to} again.` : 'This place is as it was earlier.'} ${guest
         ? 'You came later than that, so it does not know you yet. A name is enough to come in again.'
-        : 'You signed in later than that. Is your account older? Then sign in with your password. If it is not, create it once more.'}`, 'To the title', () => location.assign(location.pathname));
+        : 'You signed in later than that. Is your account older? Then sign in with your password. If it is not, create it once more.'}`, 'Back to the title', () => location.assign(location.pathname));
       return;
     }
   }
 
   app.net.on(MSG.closing, d => {
     if (d.at === null) {
-      if (at !== null) ui.toast('The lights stay on.', { kind: 'good', icon: 'lamp' });
+      if (at !== null) ui.toast('It was called off. The server keeps running.', { kind: 'good', icon: 'lamp' });
       end();
       return;
     }
@@ -52,10 +53,12 @@ export function createClosing({ app }) {
     back = d.back ? { to: d.to ?? '' } : null;
     last = null;
     // The line at the top lies under an open panel. Whoever reads the atlas or a letter should not be surprised by the dark.
-    if (ui.anyOpen()) ui.toast(`${d.why} ${d.back ? 'What was made since then goes with it.' : 'Everything is saved.'}`, { kind: 'warn', icon: 'lamp', ms: 9000 });
+    if (ui.anyOpen()) ui.toast(`${d.why} ${d.back ? 'Whatever was made after that will be gone.' : 'Everything is saved.'}`, { kind: 'warn', icon: 'lamp', ms: 9000 });
     part ??= ui.hud({ id: 'ops.closing', slot: 'top', order: -90, mount });
     why.textContent = d.why;
-    rest.textContent = d.back ? 'What was made since then goes with it. Whoever came later signs up again.' : 'Everything is saved. Stay here, you come back to the same spot.';
+    rest.textContent = d.back ? 'Whatever was made after that will be gone. Whoever came later signs up again.'
+      : d.shut && !HERE.test(location.hostname) ? 'Everything is saved. You can play from this device again when the doors are open.'
+        : 'Everything is saved. Stay here, you come back to the same spot.';
     clearInterval(timer);
     timer = setInterval(draw, 200);
     draw();

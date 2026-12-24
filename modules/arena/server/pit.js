@@ -81,7 +81,7 @@ class Run {
     const { k, fight } = this.arena;
     if (fight.of(player)?.bout === this.bout) k.fail('You are down there already.');
     if (this.phase === 'won') k.fail('The Pit is being swept out. Come back in ten seconds.');
-    if (from !== undefined && from !== 1 && from !== WAVES.late) k.fail(`One begins at wave 1 or at wave ${WAVES.late}.`);
+    if (from !== undefined && from !== 1 && from !== WAVES.late) k.fail(`You can begin at wave 1 or at wave ${WAVES.late}.`);
     if (from === WAVES.late && this.best(player.id) < WAVES.late - 1) k.fail(`Clear wave ${WAVES.late - 1} once, then you may begin at wave ${WAVES.late}.`);
     this.first = from === WAVES.late ? WAVES.late - 1 : 0;
     const m = this.landing();

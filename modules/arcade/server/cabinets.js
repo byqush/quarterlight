@@ -26,7 +26,8 @@ const SHUT_OUT_MS = 20000;             // whoever left a match does not step in 
 const TELL_MS = 200;                   // how often a quiet match says how far it is
 const KEEP_MS = 60000;                 // how long a result waits for somebody whose line broke
 
-const REFUSED = { early: 'That was faster than the machine itself.', late: 'The machine is further on already.', long: 'The machine lost the thread.', keys: 'The machine did not understand that.' };
+const APART = 'Your screen and the machine did not agree any more, so this run has ended. The next one is free.';       // the browser closes the run with this sentence
+const REFUSED = { early: APART, late: APART, long: 'The game stood still for too long, so this run has ended. The next one is free.', keys: APART };
 
 export function create(arcade) {
   const { k } = arcade, desks = new Map();             // room -> Map of prop id -> desk

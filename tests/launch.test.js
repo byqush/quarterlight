@@ -251,7 +251,7 @@ describe('falling over', () => {
     const err = await s.done;
     assert.match(err.message, /has stopped/);
     assert.equal(s.hosts.length, 3);
-    assert.match(s.text(), /fell over 3 times in five minutes/);
+    assert.match(s.text(), /crashed 3 times in five minutes/);
     assert.match(s.text(), /a loose cable/);
     assert.match(s.asked[0], /Type R/);
     assert.deepEqual(swaps, []);

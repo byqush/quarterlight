@@ -9,10 +9,11 @@ import { defineSounds } from './course/sounds.js';
 const NARROW = 1000;                     // pixels: on a phone held sideways the clock needs the room beside the line, so only its first word is shown
 const AGAIN_FOR = 20000;                 // ms after the finish in which R still means "again"
 const WHY = {
-  fly: 'Flying is another sport. The clock is off.',
-  seat: 'Sitting down stops the clock.',
-  teleport: 'You left the flight. The clock is off.',
-  time: 'Ten minutes are over. The clock went to sleep.',
+  fly: 'Flying stops the clock. Walk through the first gate to start again.',
+  seat: 'Sitting down stops the clock. Walk through the first gate to start again.',
+  teleport: 'You left the flight, so the clock has stopped. The first gate starts it again.',
+  time: 'Ten minutes are over, so the clock has stopped. The first gate starts it again.',
+  lost: 'You were offline, so the clock has stopped. The first gate starts it again.',
 };
 
 export function course(app, motion) {
@@ -87,7 +88,7 @@ export function course(app, motion) {
     play(d.medal ? 'course-medal' : 'course-done');
     app.fx.burst(d.medal ? 'coin' : 'sparks', [player.x, player.y + 1.4, player.z], { count: d.medal ? 14 : 24 });
     motion.rumble(0.6, 0.6, 260);
-    if (!d.before) motion.hint('ghost', 'The next time a pale figure runs with you. That is you. [[motion.again]] starts again.', { once: true });
+    if (!d.before) motion.hint('ghost', 'From now on your ghost runs with you: a pale figure, on your best run.', { once: true });
   });
 
   // ── the two keys ────────────────────────────────────────────────────────
@@ -102,6 +103,9 @@ export function course(app, motion) {
   // ── coming and going ────────────────────────────────────────────────────
   bus.on('world:enter', ({ world }) => { if (world.slug === 'proving-stairs') motion.hint('stairs', 'Four gates, four flights. Walk through one and the clock runs.', { once: true }); });
   bus.on('world:leave', () => { off(); hud.clear(); ghost.clear(); state.last = ''; state.doneAt = -Infinity; }, { order: -50 });
-  bus.on('net:lost', off);
+  // The server ends a run as soon as somebody is offline. While they are, another sign covers the screen: it is said when they are back.
+  let cut = false;
+  bus.on('net:lost', () => { cut ||= !!state.run; off(); });
+  bus.on('net:back', () => { if (cut) app.ui.toast(WHY.lost, { kind: 'warn' }); cut = false; });
   app.engine.onUpdate(() => { if (state.run) hud.tick(); }, 700);
 }

@@ -22,7 +22,7 @@ export function models(arena) {
   /** What the screen of a post says: two lines. */
   function words(place, s) {
     const [a, b] = s?.list ?? [], m = s?.match;
-    if (a) return [b && place === 'lot' ? `${s.list.length} ON THE LIST` : b ? `${a.name} + ${b.name}` : `${a.name} WAITS`, a.stake ? `${a.stake} COINS EACH` : 'FOR NOTHING'];
+    if (a) return [b && place === 'lot' ? `${s.list.length} ON THE LIST` : b ? `${a.name} + ${b.name}` : `${a.name} WAITS`, a.stake ? `${a.stake} COINS EACH` : 'NO COINS'];
     if (m && m.phase !== 'over') return ['THEY FIGHT', "YOU'VE GOT NEXT"];
     return ["YOU'VE GOT NEXT", place === 'ring' ? 'ONE AGAINST ONE' : 'TWO TO EIGHT'];
   }

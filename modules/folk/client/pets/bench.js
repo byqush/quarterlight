@@ -225,7 +225,7 @@ export function createBench(folk, bodies) {
       const { name: now } = await folk.ask('name', { stack: own.id, name: wish() });
       typed = false;
       app.audio.play(`folk:pet-${kind}`);
-      app.ui.toast(`It listens to ${now} from now on.`, { kind: 'good', icon: 'paw-print' });
+      app.ui.toast(`Its name is ${now} from now on.`, { kind: 'good', icon: 'paw-print' });
     });
     const call = own => act(async () => {
       const home = Boolean(own.equipped);
@@ -252,7 +252,7 @@ export function createBench(folk, bodies) {
         h('div.folk-machine-about', null, h('h3', null, p.title), h('p', null, p.blurb),
           own || gift || !near ? null : h('p.item-sub', null, `You have ${app.store.get('coins', 0)} coins and ${count(BOLT)} brass bolts.`)),
         h('div.folk-machine-do', null,
-          own || near ? h('div.field', null, h('label.field-label', { for: 'folk-pet-name' }, own ? 'It listens to' : 'It shall be called'), input) : null,
+          own || near ? h('div.field', null, h('label.field-label', { for: 'folk-pet-name' }, 'Its name'), input) : null,
           h('div.folk-machine-keys', null, ...keys), h('p.field-error', { id: 'folk-pet-error', role: 'alert' }, error)));
       if (held) detail.querySelector(`[data-key="${held}"]`)?.focus();
     }

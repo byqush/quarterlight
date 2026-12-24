@@ -183,6 +183,7 @@ test('building, refusing, rolling, earning and coming back', { timeout: 60000 },
     const ann = await s.client({ name: 'Ann' }), bob = await s.client({ name: 'Bob' }), idOf = n => s.kernel.users.byName(n).id;
     const room = await arrive(s, ann, 'Ann');
     assert.equal(room.data.hunt.owner, idOf('Ann'));
+    assert.equal(room.state.get(STATE.way).owner, idOf('Ann'), 'the question before the broom says whose blocks go');
     const state = () => room.state.get(STATE.run);
     assert.equal(state().home, false);
 
@@ -192,8 +193,8 @@ test('building, refusing, rolling, earning and coming back', { timeout: 60000 },
     await refused([56, 27, 98, WOOD, 10, 20, 10, WOOD], 'lit frame');
     await refused([50, 17, 65, AIR], 'hers');
     assert.equal(room.voxels.get(56, 27, 98), 0);
-    await assert.rejects(ann.request('prop.place', { type: 'core:crate', x: 58, y: 28, z: 98, yaw: 0, scale: 1, data: {} }), /Things stay in your bag/);
-    await assert.rejects(ann.request('prop.remove', { ids: [leverOf(room, 0).id] }), /Things stay in your bag/);
+    await assert.rejects(ann.request('prop.place', { type: 'core:crate', x: 58, y: 28, z: 98, yaw: 0, scale: 1, data: {} }), /Only blocks can be placed/);
+    await assert.rejects(ann.request('prop.remove', { ids: [leverOf(room, 0).id] }), /Only blocks can be placed/);
 
     // the first run stops at the first gap and says why
     goTo(s, 'Ann', leverOf(room, 0)); await sleep(120);

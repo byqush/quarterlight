@@ -39,7 +39,7 @@ export function createAccount(a) {
         h('ul', null,
           promise('log-in', 'Come back from anywhere', 'Sign in with any browser that can reach this place.'),
           promise('shield-check', 'Nobody can take it', 'Your name, your worlds and your things belong to you alone.'),
-          promise('cookie', 'Until then it hangs by a thread', 'If this browser forgets you, nobody can bring the name back.'))),
+          promise('cookie', 'Until then it can get lost', 'If this browser forgets you, nobody can bring the name back.'))),
       leaving(() => load(), 'Delete this guest', 'You do not have to: a guest who never returns bothers nobody. But if you like things tidy, everything goes at once.'));
   }
 
@@ -82,7 +82,7 @@ export function createAccount(a) {
         return;
       }
       const has = info.hasRecovery;
-      const status = has ? h('p.accounts-account-status.is-good', null, icon('ticket-check', 20), h('span', null, `Printed ${parts.ago(info.recoveryAt)}. It opens the door once, then you print a new one.`))
+      const status = has ? h('p.accounts-account-status.is-good', null, icon('ticket-check', 20), h('span', null, `Printed ${parts.ago(info.recoveryAt)}. It works once, then you print a new one.`))
         : h('p.accounts-account-status', null, icon('ticket', 20), h('span', null, 'Nobody can send you a forgotten password. A recovery code on paper lets you in without it.'));
       const form = () => forms.passwords({
         fields: [{ key: 'password', label: 'Your password' }], action: 'Print', icon: 'printer', cancel: () => { drawRecovery(); recovery.querySelector('button')?.focus(); },
@@ -120,7 +120,7 @@ export function createAccount(a) {
 
     drawPassword(); drawRecovery(); drawDevices();
     el.replaceChildren(plate(me, `Yours, and here since ${month(info.created)}`), password, recovery, devices,
-      leaving(load, 'Delete account', 'Takes your worlds, your things and your name out of this place. You will see exactly what goes before anything happens.'));
+      leaving(load, 'Delete account', 'Deletes your worlds, your things and your name. You will see exactly what goes before anything happens.'));
   }
 
   // ── leaving for good ────────────────────────────────────────────────────

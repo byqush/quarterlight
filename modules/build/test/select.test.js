@@ -244,7 +244,8 @@ test('cut, move, turn, mirror, stack and paste are one entry each, and taking it
 test('things keep who they are when they are moved, and quick steps wait for each other', async () => {
   const w = workshop(), ids = [...w.things.keys()];
   for (let i = 0; i < 5; i++) w.work.shift(1, 0, 0);
-  await new Promise(done => setTimeout(done, 120));
+  for (let i = 0; i < 500 && w.entries.length < 5; i++) await new Promise(done => setTimeout(done, 10));
+  await w.entries.at(-1).done;
   assert.deepEqual([...w.things.keys()], ids);
   assert.deepEqual([...w.things.values()].map(p => p.x), [26.5, 28.9, 40]);
   assert.deepEqual(w.core.selection.min, [25, 10, 30]);

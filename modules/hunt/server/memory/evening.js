@@ -72,7 +72,7 @@ export function createEvening(hunt, { seenAll, missingNames }) {
     if (!key) k.fail('Nothing happens.');
     if (e.warm) k.fail('Leave it. This is how she had it.');
     const hand = e.hand.get(key), now = k.now();
-    if (hand && hand.id !== player.id && hand.until > now) k.fail(`${hand.name} has a hand on it.`);
+    if (hand && hand.id !== player.id && hand.until > now) k.fail(`${hand.name} is moving it right now. Try again in a moment.`);
     const t = THINGS[key], next = t.each ? e.props.get(key).findIndex(p => p.id === prop.id) : (e.at[key] + 1) % t.choices.length;
     e.hand.set(key, { id: player.id, name: player.name, until: now + HAND_MS });
     e.at[key] = next;
@@ -113,7 +113,7 @@ export function createEvening(hunt, { seenAll, missingNames }) {
         keep(e);
       });
     } catch (err) { e.warm = false; throw err; }
-    for (const id of names) if (!seenAll(id)) tell(id, `${here.has(id) ? 'This is how she had it.' : `While you were out, ${player.name} pulled the switch in Ida's last evening.`} Your own quarter waits until you have been in her rooms. ${stillMissing(missingNames(id))}`, VOICE_MS + 4000);
+    for (const id of names) if (!seenAll(id)) tell(id, `${here.has(id) ? 'This is how she had it.' : `While you were out, ${player.name} pulled the switch in Ida's room.`} Your own quarter waits until you have been in all four of her memories. ${stillMissing(missingNames(id))}`, VOICE_MS + 4000);
     room.send(MEMORY.right, { line: HOME, by: player.name });
     makeWarm(e, false);
     k.after(AWARD_MS, () => { e.over = true; for (const id of names) settle(id); });
@@ -133,7 +133,7 @@ export function createEvening(hunt, { seenAll, missingNames }) {
       k.log.error('The quarter of Memory could not be given:', err);
       if (err?.errcode !== undefined && !again.has(userId)) { again.add(userId); k.after(AGAIN_MS, () => { again.delete(userId); settle(userId); }); }
     }
-    if (fresh && owed.by) tell(userId, `While you were out, ${owed.by} pulled the switch in Ida's last evening. You had a part in it, so the quarter is yours too.`, NEWS_MS);
+    if (fresh && owed.by) tell(userId, `While you were out, ${owed.by} pulled the switch in Ida's room. You had a part in it, so the quarter is yours too.`, NEWS_MS);
     return fresh;
   }
   /** Whoever is out reads it after the next arrival. */
@@ -194,7 +194,7 @@ export function createEvening(hunt, { seenAll, missingNames }) {
     tries: userId => engine.note(userId, NOTE, null)?.tries ?? 0,
     inside: player => inBox(CORNER.box, player.x, player.z),
     /** Lifts the shutter for somebody who knows her. Whoever has done it already goes alone: it stands there solved. */
-    enter: (player, at) => rounds.start(player, SLUG.shop, { prefix: PREFIX, mark: '_evening', title: 'Ida\'s last evening', at, alone: engine.has(player.id, 'memory') || !!engine.note(player.id, NOTE, null)?.warm }),
+    enter: (player, at) => rounds.start(player, SLUG.shop, { prefix: PREFIX, mark: '_evening', title: 'Ida\'s room', at, alone: engine.has(player.id, 'memory') || !!engine.note(player.id, NOTE, null)?.warm }),
     /** An evening that a friend had solved without its host, before names were kept: whoever stands in their own solved room has earned it. */
     late(room, player) {
       const e = rooms.get(room);

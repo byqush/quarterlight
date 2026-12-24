@@ -32,7 +32,7 @@ export function createHost(a, desk) {
         h('p', null, 'Yours is the first name with a password on the computer this place runs on.'),
         h('ul.accounts-host', null,
           line('concierge-bell', 'Reports from players arrive at the Front desk, in the menu. There you can warn, mute or send somebody out.'),
-          line('users', 'You can make others moderators there. It is good to be two: nobody is ever shown a report about themselves, not even you.'),
+          line('users', 'You can make others moderators there. Make at least one: nobody is ever shown a report about themselves, not even you.'),
           line('globe', 'You may change every world here, the city too. Be gentle with what others have built.'),
           line('id-card', 'It is no secret: your card says "Runs this place".'))),
       actions: [{ id: 'desk', label: 'Show me the Front desk' }, { id: 'ok', label: 'All right', primary: true }],

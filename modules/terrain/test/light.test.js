@@ -12,7 +12,7 @@ import { WAVE } from '../../../client/kernel/voxels-wave.js';
 import { server, sleep } from '../../../tools/testkit.mjs';
 import { FIRST_LIGHT, MSG, STATE } from '../shared/ids.js';
 import { CLOCK, HELD, LAMPS, NUM, STREETS } from '../shared/first-light.js';
-import { TIMES } from '../server/first-light.js';
+import { TIMES, dayOf } from '../server/first-light.js';
 
 const reg = new Registries();
 registerBlocks(reg);
@@ -222,7 +222,7 @@ describe('the rules of First Light', () => {
   before(async () => {
     Object.assign(TIMES, { pause: 250, home: 40, finale: 60, floor: 20, lost: 1500, again: 300, grace: 250 });
     FIRST_LIGHT.step = 25; CLOCK.wait = 300;
-    s = await server({ only: ['core', 'terrain'] });
+    s = await server({ only: ['core', 'economy', 'terrain'] });
     ann = await s.client({ name: 'Ann' }); bob = await s.client({ name: 'Bob' });
     await ann.enter(FIRST_LIGHT.slug);
   });
@@ -321,12 +321,23 @@ describe('the rules of First Light', () => {
     const r = room(), told = [];
     s.kernel.bus.on('terrain:dawn', e => told.push(e.userIds));
     await assert.rejects(ann.request(MSG.sleep, {}), /still sleeps/);
+    // Cy wakes one street and is there to the end. Dot only puts her spark beside a lamp that Cy's spark is about to wake.
+    const [cy, dot] = [await s.client({ name: 'Cy' }), await s.client({ name: 'Dot' })], all = [ann, bob, cy, dot], coins = () => all.map(c => s.kernel.wallet.balance(c.me.id));
+    for (const c of [cy, dot]) await c.enter(FIRST_LIGHT.slug);
+    const before = coins(), [first] = streets()[0];
     ann.clear(); bob.clear();
-    for (const n of [0, 3, 4, 5, 6, 7, 8]) await walk(n % 2 ? bob : ann, n);
+    FIRST_LIGHT.step = 600;
+    try { await spark(cy, first); await spark(dot, first); } finally { FIRST_LIGHT.step = 25; }
+    await until('the first lamp', () => awake()[0] > 0);
+    for (const l of streets()[0]) if (l !== first && l.data.i && !streets()[0][l.data.i - 1].data.whole) await spark(cy, l);
+    await until(STREETS[0].name, () => r.state.get(STATE.streets).includes(STREETS[0].name));
+    for (const n of [3, 4, 5, 6, 7, 8]) await walk(n % 2 ? bob : ann, n);
     const dawn = await ann.next(MSG.dawn);
-    assert.deepEqual([...dawn.names].filter(n => n !== 'Eve').sort(), ['Ann', 'Bob']);
+    assert.deepEqual([...dawn.names].sort(), ['Ann', 'Bob', 'Cy'], 'whose spark woke a lamp');
     assert.equal(told.length, 1);
-    assert.ok(told[0].includes(ann.me.id) && told[0].includes(bob.me.id));
+    assert.deepEqual([...told[0]].sort(), [ann, bob, cy].map(c => c.me.id).sort());
+    assert.deepEqual(coins().map((n, i) => n - before[i]), [80, 80, 20, 0], 'a share for each street, and nothing for standing beside it');
+    for (const c of [cy, dot]) await c.close();
     assert.ok(r.state.get(STATE.dawn) > 0);
     const steps = r.world.marks._clock[0].data.steps, last = steps.at(-1);
     await until('the top of the clock', () => (r.voxels.get(last[0], last[1], last[2]) & 1023) === NUM.dialAwake);
@@ -343,6 +354,11 @@ describe('the rules of First Light', () => {
     for (const l of streets().flat()) assert.equal(r.voxels.get(l.x, l.y, l.z) & 1023, NUM.asleep);
     assert.ok(r.overlay.empty, 'nothing is left of the light');
     assert.equal(body(ann)._extra[HELD], 3);
+  });
+
+  test('the prize counts the day of this computer, from midnight to midnight, wherever it stands', () => {
+    assert.equal(dayOf(new Date(2026, 11, 24, 0, 5).getTime()), '2026-12-24');
+    assert.equal(dayOf(new Date(2026, 11, 24, 23, 55).getTime()), '2026-12-24');
   });
 
   test('once everybody has left it is dark again', async () => {

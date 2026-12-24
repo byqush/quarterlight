@@ -47,7 +47,7 @@ export function createScreen(arcade, stick, act) {
     canvas.width = wide; canvas.height = wide * 3 / 4;
     if (!fresh) return;
     s.el.classList.toggle('is-touch', touch);
-    s.away.replaceChildren(...(touch ? [icon('x')] : [h('kbd', null, app.input.device === 'pad' ? 'Start' : 'Esc'), 'Leave']));
+    s.away.replaceChildren(...(touch ? [icon('x')] : [h('kbd', null, app.input.device === 'pad' ? 'Menu' : 'Esc'), 'Leave']));
     s.left.replaceChildren(); s.right.replaceChildren();
     if (touch) { const { left, right } = stick.thumbs(s.game, s.el); if (left) s.left.append(left); s.right.append(...right); }
   }

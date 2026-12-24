@@ -30,7 +30,7 @@ export const HORNS = [
   { id: 'duck', title: 'Rubber duck', price: 40 },
   { id: 'fog', title: 'Foghorn', price: 80 },
   { id: 'van', title: 'Ice cream van', price: 100 },
-  { id: 'fanfare', title: 'Fanfare', price: null, by: 'first', earn: 'Come in first in a race against somebody.' },
+  { id: 'fanfare', title: 'Fanfare', price: null, by: 'first', earn: 'Win a race against somebody.' },
 ];
 /** Lacquer for paint and trim, and the lamps. Every colour has a name, and only these are kept. */
 export const PAINTS = [['#ff7a3d', 'Ember'], ['#ffd27a', 'Bulb'], ['#ff4f7b', 'Rose'], ['#38d6c4', 'Teal'], ['#6aa8ff', 'Sky'], ['#f5ecdd', 'Paper'], ['#241a38', 'Dusk'], ['#8d8799', 'Ash'],
@@ -99,7 +99,7 @@ const list = parts => parts.filter(p => p.price !== 0).map(p => `- **${p.title}*
 export const CART_HELP = [{
   id: 'race:garage', title: 'The garage', group: 'Playing',
   body: 'In The Chutes, behind the place where you arrive, stands the garage. Go up to the turntable and press [[interact.use]] to change the shape, colours, number, trail and horn of your cart. The carts along the back wall can be tried on as well.\n\n'
-    + 'You can try everything on. Trying costs nothing, and what you own is kept at once.\n\n'
+    + 'Trying things on costs nothing. What you own is saved at once.\n\n'
     + '**All carts drive exactly alike.** Nothing you can buy or earn here makes one faster.\n\n'
     + `What is not free from the start:\n\n${list(PARTS)}`,
 }];

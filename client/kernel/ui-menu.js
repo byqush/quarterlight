@@ -78,7 +78,7 @@ export function createMenu(app, ui, panels) {
     if (!inHub) { go(() => app.travel.home()); return; }
     ui.closeAll();
     if (app.net.online) app.player.respawn('home');
-    else ui.toast('The line is down right now. Go home as soon as it is back.', { kind: 'warn' });
+    else ui.toast('There is no connection right now. Go home as soon as it is back.', { kind: 'warn' });
   }
 
   // A label, so that the words under a button press it too.
@@ -168,7 +168,7 @@ export function createPlayerMenu(app, ui) {
       el.closest('.panel').querySelector('h2').textContent = p.name;
       el.append(
         h('div.row.player-card', null, h('span.initials', { style: { '--tone': /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : null } }, p.initials ?? '???'),
-          h('div', null, h('div.item-title', null, p.name), h('div.item-sub', null, ({ guest: 'Guest', user: 'Wright', mod: 'Moderator', admin: 'Runs this place' })[p.role] ?? 'Wright'))));
+          h('div', null, h('div.item-title', null, p.name), h('div.item-sub', null, ({ guest: 'Guest', user: 'Player', mod: 'Moderator', admin: 'Runs this place' })[p.role] ?? 'Player'))));
       if (groups.greet.length) el.append(h('div.player-greet', { role: 'group', 'aria-label': `With ${p.name}` }, groups.greet.map(e => h('button', { onclick: () => act(e, p) }, icon(e.icon ?? 'hand', 26), h('span', null, words(e))))));
       if (groups.do.length) el.append(h('div.list', null, groups.do.map(row)));
       if (groups.more.length) {

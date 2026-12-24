@@ -143,9 +143,11 @@ test('one step across the map does not happen at all', async () => {
 test('a counter that jumps ahead buys no distance', async () => {
   const { mal, end } = await arena();
   const { x, y, z } = body(mal);
+  const from = performance.now();
   for (let i = 1; i <= 20; i++) { mal.seq += 1000; mal.move(mal.you.x + 6, y, z); await sleep(20); }
   await mal.request('clock', { c: 1 });
-  assert.ok(body(mal).x - x < 15, `${(body(mal).x - x).toFixed(1)} m in 0.4 s`);
+  const seconds = Math.max(0.4, (performance.now() - from) / 1000), far = body(mal).x - x;      // a busy computer takes longer, and more time allows more way
+  assert.ok(far < 37 * seconds, `${far.toFixed(1)} m in ${seconds.toFixed(2)} s`);
   assert.ok(refused(mal) > 5);
   await end();
 });

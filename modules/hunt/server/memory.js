@@ -105,14 +105,14 @@ export function create(hunt) {
     missing: () => (k.worlds.bySlug(SLUG.shop) ? null : 'The Repair Shop is not on this server.'),
     hints(userId) {
       const missing = missingNames(userId);
-      if (missing.length) return [missing.length === ROOMS.length ? 'Her shop has four doorways. Each is an evening she remembered.' : `You have not been in ${missing.join(', ')} yet.`];
+      if (missing.length) return [missing.length === ROOMS.length ? 'Her shop has four doorways. Each leads into one of her memories.' : `Still waiting: ${missing.join(', ')}.`];
       const out = ['The same person lives in every room.'];
-      if (evening.tries(userId) >= 5) out.push('Do not read. Look what is the same everywhere.');
+      if (evening.tries(userId) >= 5) out.push('Do not read. Look at what is the same everywhere.');
       return out;
     },
     next(userId) {
       const left = missingNames(userId).length;
-      if (left) return { text: left === ROOMS.length ? 'Four doorways in her Repair Shop lead into evenings she remembered.' : `${left === 1 ? 'One of her rooms is' : `${['', '', 'Two', 'Three'][left]} of her rooms are`} still waiting in the Repair Shop.`, go: { world: SLUG.shop, mark: 'bench', label: 'The Repair Shop' } };
+      if (left) return { text: left === ROOMS.length ? 'Four doorways in her Repair Shop lead into her memories.' : `${left === 1 ? 'One of her memories is' : `${['', '', 'Two', 'Three'][left]} of her memories are`} still waiting in the Repair Shop.`, go: { world: SLUG.shop, mark: 'bench', label: 'The Repair Shop' } };
       return { text: RIDDLE, go: { world: SLUG.shop, mark: 'shutter', label: 'The grey shutter' } };
     },
   });

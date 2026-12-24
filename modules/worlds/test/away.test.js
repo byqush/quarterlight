@@ -17,7 +17,7 @@ test('worlds: the news of an absence in words', () => {
   assert.equal(text([yard([person('Bob', { visited: false, ...line('Hello') })])]), 'Bob wrote in the guest book of Borrowed Afternoon: "Hello"');
   assert.equal(text([yard([person(null)])]), 'Somebody visited Borrowed Afternoon.');
   assert.equal(text([yard([person('Bob', line('One', 1)), person('Cleo', { liked: true, ...line('Two', 2) }), person('Dan')])]), 'Bob, Cleo and Dan visited Borrowed Afternoon. Cleo liked it and wrote "Two", and one more line waits for you.');
-  assert.equal(text([yard(['Bob', 'Cleo', 'Dan', 'Eva', 'Fay'].map(n => person(n, { liked: true })))]), 'Bob, Cleo and 3 others visited Borrowed Afternoon. You have 5 new likes.');
+  assert.equal(text([yard(['Bob', 'Cleo', 'Dan', 'Eva', 'Fay'].map(n => person(n, { liked: true })))]), 'Bob, Cleo and 3 others visited Borrowed Afternoon. You have 5 new hearts.');
   assert.equal(text([yard([person('Bob')]), { id: 'w2', name: 'Kiln Street', people: [person('Bob', { liked: true })] }]), 'Bob visited Borrowed Afternoon and Kiln Street. Bob liked Kiln Street.');
   assert.equal(text([], [{ id: 'w3', name: 'Salt Quay', by: 'Ann' }]), 'Ann made you a builder of Salt Quay.');
   assert.equal(text([yard([person('Bob', line('Hi'))])], [{ id: 'w3', name: 'Salt Quay', by: 'Ann' }]), 'Bob visited Borrowed Afternoon and wrote "Hi". Ann made you a builder of Salt Quay.');

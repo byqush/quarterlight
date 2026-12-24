@@ -69,7 +69,7 @@ export function create(folk) {
   folk.on('stroke', (ctx, { user }) => {
     const { room, player } = ctx, me = ctx.user.id, owner = room?.players.get(user);
     if (!owner || !k.inventory.equipped(user)[PET_SLOT]) k.fail('It has run home.');
-    if (folk.dist(owner, player) > HAND) k.fail('It is too far away to stroke.');
+    if (folk.dist(owner, player) > HAND) k.fail('It is too far away to stroke. Go closer.');
     // Between blocked people nobody hears of it, and whoever strokes cannot tell.
     if (user !== me && k.tryUse('accounts')?.blocked?.(me, user)) return {};
     room.send(MSG.stroked, { user, by: me, at: k.now() }, { near: [owner.x, owner.y, owner.z, HEARD], except: me });

@@ -249,8 +249,8 @@ export function createHttp(kernel) {
 
     const [rawPath, search = ''] = req.url.split(/\?(.*)/s, 2);
     let path;
-    try { path = decodeURIComponent(rawPath); } catch { fail('That address is not valid.'); }
-    if (path[0] !== '/') fail('That address is not valid.');
+    try { path = decodeURIComponent(rawPath); } catch { fail('There is nothing at that address.'); }
+    if (path[0] !== '/') fail('There is nothing at that address.');
     const parts = path.split('/').slice(1), read = req.method === 'GET' || req.method === 'HEAD';
     if (!read && !originAllowed(req)) fail('This request came from another site and was refused.', 403);
 
@@ -290,8 +290,14 @@ export function createHttp(kernel) {
     if (c.user) users._renewSession(c.req, c.res);
     return { server: { name: NAME, version: VERSION, protocol: PROTOCOL }, me: c.user && users._me(c.user), modules: kernel.modules._boot() };
   });
-  signIn('/api/guest', [240, 60], { name: NAME_RULE, another: 'bool?' }, c => users._guest(c.body.name, c.ip, c.body.another));
-  signIn('/api/signup', [30, 60], { name: NAME_RULE, password: PASSWORD_RULE }, c => users._signup(c.body.name, c.body.password, c.ip));
+  /** A guest who types their own name means themselves. A new person of that name would leave the old one behind for good, with coins, things and worlds: nobody signs in without a password. */
+  const isMyName = c => !!c.user?.guest && users.byName(c.body.name)?.id === c.user.id;
+  add('POST', '/api/guest', { rate: [240, 60], schema: { name: NAME_RULE, another: 'bool?' } }, async c => {
+    if (c.body.another || !isMyName(c)) return welcome(c, users._guest(c.body.name, c.ip, c.body.another));
+    users._renewSession(c.req, c.res);             // the session stays: with a new one, an answer that gets lost on the way would lock the guest out for good
+    return { me: users._me(c.user) };
+  });
+  signIn('/api/signup', [30, 60], { name: NAME_RULE, password: PASSWORD_RULE }, c => (isMyName(c) ? users._claim(c.user, c.body.password, c.ip) : users._signup(c.body.name, c.body.password, c.ip)));
   add('POST', '/api/login', { rate: [60, 60], schema: { name: NAME_RULE, password: PASSWORD_RULE } }, async c => {
     const { user, recovered } = await users._enter(c.body.name, c.body.password, c.ip);
     return welcome(c, user, { recovered });

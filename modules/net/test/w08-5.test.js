@@ -200,8 +200,8 @@ test('the panel tells the truth, asks only while it is seen, and the sign stands
       await sleep(4600);
       const text = await panel(), now = await app(app => app.use('net').line()), healthNow = k.use('net').health(), cell = label => new RegExp(`${label}\\s*\\n?\\s*([^\\n]+)`).exec(text)?.[1];
       assert.equal(cell('People here'), '1');
-      assert.equal(cell('In the house'), String(healthNow.people));
-      assert.match(cell('Round trip'), /^\d+ ms ± \d+$/);
+      assert.equal(cell('Everybody online'), String(healthNow.people));
+      assert.match(cell('There and back'), /^\d+ ms ± \d+$/);
       assert.ok(Math.abs(parseFloat(cell('Coming in')) - now.in / 1000) < 0.6, `${cell('Coming in')} on the panel, ${now.in} measured`);
       assert.ok(parseFloat(cell('Server step')) <= healthNow.tick.max);
       assert.doesNotMatch(text, /Turned back/);
@@ -224,7 +224,7 @@ test('the panel tells the truth, asks only while it is seen, and the sign stands
       line.delay = 420;
       await observe(begin + 14000);
       assert.deepEqual(changes, [], 'the open panel says it already');
-      assert.match(await panel(), /Your line\s+Poor/);
+      assert.match(await panel(), /Your connection\s+Poor/);
       await key('F3');
       await wait(() => !document.querySelector('.net-panel'));
       await observe(begin + 19000);

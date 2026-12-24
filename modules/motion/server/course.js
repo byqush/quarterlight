@@ -75,7 +75,7 @@ export function course(k, motion) {
 
   // ── giving up, starting again, breaking lines ───────────────────────────
   k.net.on(MSG.quit, { schema: { again: 'bool?' }, rate: [20, 10], room: true }, ({ player }, { again }) => {
-    if (again) { if (!runs.again(player)) k.fail('You have not started a flight here yet.'); } else runs.end(player, 'quit');
+    if (again) { if (!runs.again(player)) k.fail('You have not started a flight here yet. Walk through a first gate.'); } else runs.end(player, 'quit');
     return {};
   });
   k.bus.on('player:respawn', ({ player }) => { if (runs.runOf(player)) runs.bringBack(player); });

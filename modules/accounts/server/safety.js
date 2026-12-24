@@ -188,7 +188,7 @@ export function createSafety(a) {
   function reasonOf(text) {
     const r = a.clean(text);
     if (!r.ok) k.fail('Give the reason without repeating those words. The report keeps them.');
-    if (r.text.length < 3) k.fail('Give a reason that can be read.');
+    if (r.text.length < 3) k.fail('That reason is too short. Write a few words more.');
     return r.text;
   }
 
@@ -210,7 +210,7 @@ export function createSafety(a) {
   function punish(by, target, { kind, minutes, reason, report, address = false }) {
     may(by, target);
     const measure = MEASURES[kind];
-    if (kind === 'kick' && !k.users.isOnline(target.id)) k.fail(`${target.name} is not here, so there is nobody to send out.`);
+    if (kind === 'kick' && !k.users.isOnline(target.id)) k.fail(`${target.name} is not online, so there is nobody to send out.`);
     if (measure.timed && minutes === undefined) k.fail('Say how long it should last.');
     const why = reasonOf(reason), ms = measure.timed ? minutes * 60000 : 0, until = ms ? k.now() + ms : 0;
     const about = report === undefined ? null : openReport(by, report);
@@ -232,7 +232,7 @@ export function createSafety(a) {
     k.bus.emit('accounts:punished', { userId: target.id, kind, reason: why, until });
     if (kind === 'mute') tellMuted(target.id, saved);
     else if (kind === 'warn') k.net.toUser(target.id, TELL.warned, { id: saved.id, reason: why, at: saved.at });
-    else if (kind === 'kick') k.users.kick(target.id, `You were sent out. The reason: ${sentence(why)} You may come back when you are ready to play nicely.`);
+    else if (kind === 'kick') k.users.kick(target.id, `You were sent out. The reason: ${sentence(why)} You can come back at any time.`);
     else k.users.signOut(target.id, `You are banned ${ms ? `for ${span(ms)}` : 'until somebody lifts it'}. The reason: ${sentence(why)}`);
     const others = keepOut ? clear(door, target.id) : 0;
     tellStaff();
@@ -240,7 +240,7 @@ export function createSafety(a) {
   }
 
   function lift(by, id) {
-    const s = data.sanctions.get(id) ?? k.fail('That measure is not there.');
+    const s = data.sanctions.get(id) ?? k.fail('That mute or ban is no longer there.');
     if (!MEASURES[s.kind].timed) k.fail('Only a mute or a ban can be lifted.');
     const target = k.users.get(s.userId);
     if (target) may(by, target);
@@ -280,7 +280,7 @@ export function createSafety(a) {
     const isNews = !!line && !twice && !`${open.text}\n\n`.includes(`${line}\n\n`);
     if (!isNews && !heardSince.length) return false;
     const all = isNews ? [open.text, line].filter(Boolean).join('\n\n') : open.text;
-    if (all.length > MOST_TEXT) k.fail('Your report holds as much as it can now. Somebody has to look at it first.');
+    if (all.length > MOST_TEXT) k.fail('Your report cannot get any longer. Wait until somebody has looked at it.');
     data.reports.addTo(open.id, all, { ...open.evidence, ...(heardSince.length && { said: [...said, ...heardSince].slice(-MOST_SAID) }) });
     return true;
   }

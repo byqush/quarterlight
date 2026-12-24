@@ -23,7 +23,7 @@ function tick(ctx, out, at, f, gain, d) {
 
 export function sounds(app) {
   const say = (id, volume, seconds, caption, make) => app.audio.define(id, { bus: 'sfx', volume, seconds, caption, make: (ctx, out, at) => { make(ctx, out, at); } });
-  say('logic:game-gate', 0.55, 0.9, 'a gate rings', (ctx, out, at) => {
+  say('logic:game-gate', 0.55, 0.9, 'a checkpoint rings', (ctx, out, at) => {
     for (const [i, f] of [659, 988, 1319].entries()) { bell(ctx, out, at + i * 0.055, f, 0.34, 0.6); bell(ctx, out, at + i * 0.055, f * 2.76, 0.07, 0.22); }
     tick(ctx, out, at, 2600, 0.5, 0.03);
   });

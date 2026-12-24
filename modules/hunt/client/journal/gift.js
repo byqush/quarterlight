@@ -40,7 +40,7 @@ export function createGift(hunt) {
     let line = '', error;
     for (;;) {
       const body = h('div.hunt-journal-give', null, quarterDrawing(h, 'fourth', { size: 72, label: 'Your quarter' }),
-        h('div', null, h('p', null, 'For ', h('strong.hunt-journal-to', null, p.name)), h('p', null, 'Nobody can win this one, and nobody can finish without it. It is the only one you will ever have to give, and your name stays on it for good.'),
+        h('div', null, h('p', null, 'For ', h('strong.hunt-journal-to', null, p.name)), h('p', null, 'Nobody can win this one, and nobody can finish without it. It is the only one you can ever give, and your name stays on it for good.'),
           h('p.hunt-journal-give-far', null, `They hold ${COUNT[won(now)]}.`)));
       const answer = await app.ui.dialog({
         title: 'Give your quarter', body,
@@ -88,7 +88,7 @@ export function createGift(hunt) {
   }
   function ask(a) {
     const { offer } = a, { id, from, line } = offer, seconds = (a.until - app.net.now()) / 1000, title = `${from.name} holds out a quarter`;
-    const text = line ? `“${line}” It is the only one they will ever have to give.` : 'It is the only one they will ever have to give.', social = app.tryUse('social');
+    const text = line ? `“${line}” It is the only one they can ever give.` : 'It is the only one they can ever give.', social = app.tryUse('social');
     if (social?.ask) {
       a.close = social.ask({ id: `hunt.offer.${id}`, face: h('span.hunt-journal-face', { 'aria-hidden': 'true' }, quarterDrawing(h, 'fourth', { size: 40, label: '' })), title, text, tone: 'rose', yes: 'Take it', no: 'Not yet', seconds, onYes: () => answer(id, true), onNo: () => answer(id, false) });
       return;

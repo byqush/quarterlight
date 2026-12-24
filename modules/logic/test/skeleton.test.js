@@ -99,7 +99,7 @@ test('button, gate, lamp, door; a stranger cannot touch the wires', async () => 
     await st.walk(bob, 60, 8, 70);
     await st.until(() => !st.shown(lamp).on);
     await assert.rejects(bob.request('logic.unwire', { from: button.id, out: 'pressed', to: door.id, in: 'toggle' }), /cannot build/);
-    await assert.rejects(ann.request('logic.wire', { from: button.id, out: 'pressed', to: lamp.id, in: 'nothing' }), /do not fit/);
+    await assert.rejects(ann.request('logic.wire', { from: button.id, out: 'pressed', to: lamp.id, in: 'nothing' }), /cannot be connected like that/);
 
     // a whole game goes in and out without a trace
     const count = st.room.props.all().length, cell = st.room.voxels.get(64, 7, 40);

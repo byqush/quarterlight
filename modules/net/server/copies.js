@@ -101,7 +101,7 @@ export function createCopies(s) {
     const most = world.rules.maxPlayers, leave = (id, reason) => left.push({ id, reason });
 
     for (const id of new Set(userIds)) {
-      if (!k.users.get(id) || !k.users.isOnline(id)) leave(id, `${s.nameOf(id)} is not here right now.`);
+      if (!k.users.get(id) || !k.users.isOnline(id)) leave(id, `${s.nameOf(id)} is not online right now.`);
       else if (k.worlds.role(id, worldId) === 'banned') leave(id, `${s.nameOf(id)} is not welcome in ${world.name}.`);
       else if (tokens.size >= MOST.group) leave(id, `No more than ${MOST.group} people can go together.`);
       else if (tokens.size >= most) leave(id, `${world.name} holds ${most} people at most.`);
@@ -120,7 +120,7 @@ export function createCopies(s) {
       for (let i = 0; i < ids.length; i++) {
         const id = ids[i], name = s.nameOf(id);
         waiting.delete(id);
-        if (!k.users.isOnline(id)) leave(id, `${name} is not here right now.`);
+        if (!k.users.isOnline(id)) leave(id, `${name} is not online right now.`);
         else if (!t.holds(id, tokens.get(id))) leave(id, `${name} went somewhere else.`);
         else if (!points && room.players.has(id)) { t.drop(id, tokens.get(id)); moved.push(id); }
         else {

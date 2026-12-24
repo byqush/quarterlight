@@ -11,12 +11,12 @@ export function createBar(app, now) {
 
   function hints() {
     const { view } = now, { machine, wire, source } = view, list = [];
-    if (source) list.push(hint('logic.connect', machine && machine.id !== source.id ? 'plug it in' : 'choose a machine', now.click), hint('logic.drop', 'let go', now.release));
+    if (source) list.push(hint('logic.connect', machine && machine.id !== source.id ? 'connect it' : 'choose a machine', now.click), hint('logic.drop', 'let go', now.release));
     else if (machine) {
-      list.push(hint('logic.connect', 'lead a wire', now.click));
+      list.push(hint('logic.connect', 'start a wire', now.click));
       if (tryPort(machine.def)) list.push(hint('logic.try', 'try it', now.tryIt));
     } else if (wire) list.push(hint('logic.cut', 'cut', now.cut), hint('logic.try', 'try it', now.tryIt));
-    list.push(hint('logic.shelf', 'shelf', now.shelf), hint('logic.wires', 'done', now.leave));
+    list.push(hint('logic.shelf', 'machines and games', now.shelf), hint('logic.wires', 'done', now.leave));
     return list;
   }
 

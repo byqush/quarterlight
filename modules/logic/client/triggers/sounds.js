@@ -67,7 +67,7 @@ export function defineSounds(app) {
   add('plate-down', 0.4, { variants: 2, volume: 0.6 }, (c, o, t) => { tone(c, o, t, 110, { gain: 0.6, long: 0.16, bend: 62 }); clack(c, o, t + 0.03, 180, 0.5); tone(c, o, t + 0.05, note(74), { gain: 0.12, long: 0.25 }); });
   add('plate-up', 0.3, { variants: 2, volume: 0.45 }, (c, o, t) => { tone(c, o, t, 70, { gain: 0.4, long: 0.1, bend: 105 }); clack(c, o, t + 0.04, 230, 0.35); });
   add('plate-one', 0.3, { variants: 2, volume: 0.4, far: 20 }, (c, o, t) => { clack(c, o, t, 260, 0.35); tone(c, o, t + 0.01, note(69), { gain: 0.14, long: 0.18 }); });
-  add('beam-cut', 0.6, { volume: 0.5, caption: 'A light beam breaks' }, (c, o, t) => { tone(c, o, t, 1900, { type: 'sawtooth', gain: 0.12, long: 0.16, bend: 260 }); air(c, o, t, { from: 6000, to: 900, gain: 0.3, long: 0.2 }); clack(c, o, t + 0.02, 300, 0.4); });
+  add('beam-cut', 0.6, { volume: 0.5, caption: 'Somebody crosses a light beam' }, (c, o, t) => { tone(c, o, t, 1900, { type: 'sawtooth', gain: 0.12, long: 0.16, bend: 260 }); air(c, o, t, { from: 6000, to: 900, gain: 0.3, long: 0.2 }); clack(c, o, t + 0.02, 300, 0.4); });
   add('beam-back', 0.4, { volume: 0.25, far: 18 }, (c, o, t) => { tone(c, o, t, 300, { type: 'triangle', gain: 0.25, long: 0.22, bend: 1300, attack: 0.02 }); });
   add('zone', 0.35, { volume: 0.3, far: 20 }, (c, o, t) => { tone(c, o, t, note(74), { gain: 0.25, long: 0.12 }); tone(c, o, t + 0.07, note(81), { gain: 0.25, long: 0.2 }); });
   add('arrival', 2.4, { volume: 0.55, far: 45, caption: 'A shop bell: somebody arrives' }, (c, o, t) => { brassBell(c, o, t, note(86), 0.26, 1.3); brassBell(c, o, t + 0.17, note(81), 0.24, 1.9); });

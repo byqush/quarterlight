@@ -12,7 +12,7 @@ export function createResult(race, { follow }) {
   const { app } = race, { ui } = app, { h, icon } = ui;
   let sign = null;                           // { gone, close, redraw, next }: waiting in line or on the screen
 
-  const WORDS = { gone: 'line broke', quit: 'gave up', time: 'ran out of time' };
+  const WORDS = { gone: 'offline', quit: 'gave up', time: 'ran out of time' };
   function rows(state, d) {
     const me = app.store.get('me')?.id, list = [...(state?.racers ?? [])];
     const order = r => (r.ms || (r.out ? Infinity : 1e12));
@@ -35,7 +35,7 @@ export function createResult(race, { follow }) {
       const el = h('section.race-end', { role: 'status', 'aria-label': `Result of ${title}`, class: d.medal ? `is-${d.medal}` : '' },
         h('header.race-end-head', null, h('span', null, title), d.coins ? h('strong.race-end-coins', { 'aria-label': `${d.coins} coins` }, h('span.coins', { 'aria-hidden': 'true' }), `+${d.coins}`) : null, shut),
         h('div.race-end-main', null, d.late ? null : medalIcon(h, d.medal, true),
-          h('div.race-end-time', null, h('strong', null, d.late ? 'TIME IS UP' : clock(d.ms)), h('p', null, d.late ? (state?.racers?.some(r => r.ms) ? `The first is through, and everybody else had ${RULES.after / 1000} seconds.` : `${RULES.longest / 60000} minutes are all a race gets.`) : verdict(d))),
+          h('div.race-end-time', null, h('strong', null, d.late ? 'TIME IS UP' : clock(d.ms)), h('p', null, d.late ? (state?.racers?.some(r => r.ms) ? `Once the first one has finished, the others have ${RULES.after / 1000} seconds.` : `A race ends after ${RULES.longest / 60000} minutes.`) : verdict(d))),
           h('div.race-end-side', null, place, d.rank ? h('p', null, d.best ? `${placeText(d.rank)} on the table` : `Your best is ${placeText(d.rank)} on the table`) : null)),
         list,
         h('footer.race-end-next', null, h('p.grow', null, next.text), go));

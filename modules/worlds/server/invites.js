@@ -11,7 +11,7 @@ const LENGTH = 8;
 const USES = { editor: 1, visitor: 25 };                    // people one code lets in
 const KEEP = 30 * DAY;                                      // an ended code can still say why it does not work any more
 const CALL_MS = 120000, REST_MS = 45000, MOST_CALLS = 5;
-const HIDDEN = 'That world is not here, or it is private.';   // a private world is not even admitted to exist
+const HIDDEN = 'That world is not here, or it is private.';   // the same words for both, and the name of a private world is told to nobody. That an address is taken can still be found out: a second world of that name gets another one
 const BESIDE = [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]];
 
 /** rights: { builder(world, user), welcome(world, userId, by) } from keep.js. welcome makes somebody a builder. */
@@ -35,12 +35,14 @@ export function createInvites(k, w, rights) {
   const plain = text => text.toUpperCase().replace(/[^0-9A-Z]/g, '');
   const guests = code => db.all('SELECT user_id FROM worlds_invited WHERE code = ? ORDER BY at', code).map(r => r.user_id);
 
-  /** The codes that still open the door, newest first. */
+  /** The codes that still open the door, newest first. A visitor's code whose places are all taken is one of them: whoever used it may come back with it, so the owner has to see it to withdraw it. */
   function list(worldId) {
     return db.all('SELECT * FROM worlds_invites WHERE world_id = ? AND gone = 0 AND until > ? ORDER BY at DESC, rowid DESC', worldId, now())
-      .map(r => ({ r, who: guests(r.code) })).filter(({ r, who }) => who.length < r.most)
+      .map(r => ({ r, who: guests(r.code) })).filter(({ r, who }) => r.role === 'visitor' || who.length < r.most)
       .map(({ r, who }) => ({ code: pretty(r.code), role: r.role, at: r.at, until: r.until, used: who.length, most: r.most, who: who.slice(0, 5).map(nameOf) }));
   }
+  /** Has this person come with a code that still opens the door to them? */
+  const holds = (worldId, userId) => !!db.get("SELECT 1 FROM worlds_invited g JOIN worlds_invites i ON i.code = g.code WHERE g.user_id = ? AND i.world_id = ? AND i.role = 'visitor' AND i.gone = 0 AND i.until > ?", userId, worldId, now());
   function forget(where, value) {
     db.tx(() => {
       db.run(`DELETE FROM worlds_invited WHERE code IN (SELECT code FROM worlds_invites WHERE ${where})`, value);
@@ -50,7 +52,7 @@ export function createInvites(k, w, rights) {
 
   w.on('invite', { rate: [12, 60] }, (ctx, { world: ref, role, days }) => {
     const world = w.own(ref, ctx.user);
-    if (list(world.id).length >= MOST.invites) fail(`${MOST.invites} invitations are open already. Withdraw one first.`);
+    if (list(world.id).filter(i => i.used < i.most).length >= MOST.invites) fail(`${MOST.invites} invitations are open already. Withdraw one first.`);
     forget('until < ?', now() - KEEP);
     let code;
     do code = Array.from({ length: LENGTH }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (db.get('SELECT 1 FROM worlds_invites WHERE code = ?', code));
@@ -105,7 +107,7 @@ export function createInvites(k, w, rights) {
   function bring(ref, hostId, guestId) {
     const world = k.worlds.get(ref) ?? k.worlds.bySlug(ref), host = k.users.get(hostId), guest = k.users.get(guestId);
     if (!world || !host || (!k.worlds.can(host, world, 'visit') && k.rooms.ofUser(hostId)?.world.id !== world.id)) return HIDDEN;
-    if (!mayCall(world, host)) return 'Only the builders of a private world can call people into it.';
+    if (!mayCall(world, host)) return 'Only the builders of a private world can ask people to come.';
     if (!guest) return 'That person is not here any more.';
     if (apart(guestId, hostId) || apart(guestId, world.ownerId)) return `${guest.name} cannot be reached.`;
     if (k.worlds.role(guestId, world.id) === 'banned') return `${guest.name} is not allowed in ${world.name}. ${world.ownerId === hostId ? 'Let them back in first.' : 'Only the owner can change that.'}`;
@@ -118,13 +120,13 @@ export function createInvites(k, w, rights) {
     if (no) fail(no);
     const world = k.worlds.get(ref) ?? k.worlds.bySlug(ref), to = k.users.get(userId), key = `${me} ${userId}`;
     if (userId === me) fail('You can go there yourself.');
-    if (!k.users.isOnline(userId)) fail(`${to.name} is not here right now.`);
+    if (!k.users.isOnline(userId)) fail(`${to.name} is not online right now.`);
     if (!reachable(userId, me)) fail(`${to.name} cannot be reached.`);
     if (k.rooms.ofUser(userId)?.world.id === world.id) fail(`${to.name} is in ${world.name} already.`);
     const open = [...calls.values()].filter(c => c.to === userId);
-    if (open.some(c => c.from === me)) fail(`${to.name} has your call already.`);
+    if (open.some(c => c.from === me)) fail(`You have asked ${to.name} already. Wait for the answer.`);
     if ((rests.get(key) ?? 0) > now()) fail(`You have just asked ${to.name}. Give it a moment.`);
-    if (open.length >= MOST_CALLS) fail(`${to.name} has a lot of calls to answer. Try again in a moment.`);
+    if (open.length >= MOST_CALLS) fail(`${to.name} has a lot of people to answer. Try again in a moment.`);
     if (rests.size > 500) for (const [old, until] of rests) if (until < now()) rests.delete(old);
 
     const ring = { id: k.uid('c'), from: me, to: userId, worldId: world.id, until: now() + CALL_MS, off: null };
@@ -148,7 +150,7 @@ export function createInvites(k, w, rights) {
 
   w.on('answer', { rate: [20, 10] }, async (ctx, { call: id, yes }) => {
     const call = calls.get(id), me = ctx.user.id;
-    if (!call || call.to !== me) fail('That call is over.');
+    if (!call || call.to !== me) fail('That invitation is over.');
     end(call);
     if (!yes) { note(call.from, `${ctx.user.name} cannot come right now.`); return {}; }
     const world = k.worlds.get(call.worldId);
@@ -171,5 +173,5 @@ export function createInvites(k, w, rights) {
   k.bus.on('world:role', ({ world, userId, role }) => { if (role === 'banned') drop(c => c.worldId === world.id && c.to === userId, true); });
   k.bus.on('user:remove', ({ user }) => db.run('DELETE FROM worlds_invited WHERE user_id = ?', user.id));
 
-  return { list, reachable, apart, bring, call };
+  return { list, holds, reachable, apart, bring, call };
 }

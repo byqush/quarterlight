@@ -14,6 +14,7 @@ import { createGpuTimer, createStats } from './engine-stats.js';
 
 const FOG_HEIGHT = 56;                   // metres above the bottom of the world where the air starts to clear
 const FLASH_GAP = 0.34;                  // seconds: the sky never lights up more than three times a second
+const GLOW = { rise: 0.2, fall: 0.025 };  // how much a faint glow may change in a second
 const RUNG_KEY = 'ql.rung';              // the rung this computer settled on last time
 
 function makeUniforms() {
@@ -55,11 +56,11 @@ export function createEngine(app) {
   const noise = makeNoiseTexture(), sky = createSky({ scene, noise, uniforms }), shadow = createShadow({ renderer, scene, uniforms, clock: () => time });
   const screen = createScreen(renderer, programs), post = createPost({ renderer, draw: screen, scene, camera, noise, uniforms, report, owner: ownerNow });
   const stats = createStats(), timer = createGpuTimer(renderer.getContext()), look = {};
-  let time = 0, last = 0, running = false, lost = false, resized = true;
+  let time = 0, last = 0, running = false, lost = false, resized = true, density = devicePixelRatio;
 
   // ── quality ───────────────────────────────────────────────────────────
   const fixedByAddress = params.quality ?? (params.still ? 2 : null), listeners = new Set();
-  let governor = null, level = 2, scale = 1;
+  let governor = null, kept = null, level = 2, scale = 1;                     // kept: the rung that is written down for the next visit
 
   function remembered() {
     try { const v = localStorage.getItem(RUNG_KEY); return v === null ? START_RUNG : Number(v) || 0; } catch { return START_RUNG; }
@@ -78,6 +79,7 @@ export function createEngine(app) {
   function setQuality(v) {
     if (v === 'auto') {
       governor = createGovernor(remembered());
+      kept = governor.rung;
       applyLevel(governor.level, governor.scale);
       return;
     }
@@ -107,10 +109,13 @@ export function createEngine(app) {
   function judge(interval, gpu, cpu) {
     if (!governor) return;
     const mode = app.store?.get('mode');
-    if (mode === 'title' || mode === 'travel') { governor.pause(); return; }        // loading a world says nothing about playing in it
-    if (!governor.feed(interval, gpu, cpu)) return;
-    try { localStorage.setItem(RUNG_KEY, String(governor.rung)); } catch { /* a private window forgets it, that is fine */ }
-    applyLevel(governor.level, governor.scale);
+    if (mode === 'title' || mode === 'travel' || document.hidden) { governor.pause(); return; }        // loading a world says nothing about playing in it, and a hidden page is slowed down by the browser
+    const changed = governor.feed(interval, gpu, cpu);
+    if (governor.keep !== kept) {
+      kept = governor.keep;
+      try { localStorage.setItem(RUNG_KEY, String(kept)); } catch { /* a private window forgets it, that is fine */ }
+    }
+    if (changed) applyLevel(governor.level, governor.scale);
   }
 
   // ── size ──────────────────────────────────────────────────────────────
@@ -150,7 +155,9 @@ export function createEngine(app) {
   }
 
   // ── a flash: lightning, a rocket bursting ─────────────────────────────
-  const glare = { color: new THREE.Color(), power: 0, at: -1e9, seconds: 1, now: 0 };
+  const glare = { color: new THREE.Color(), power: 0, at: -1e9, seconds: 1, now: 0, faint: false };
+  /** Light must not jump: "Flashing light" is switched off, or less motion is asked for. */
+  const steady = () => app.ui?.root?.classList.contains('calm') === true || app.settings?.get('shell.flashes') === false;
   const add = (c, k) => { const g = glare.color; c.r += g.r * k; c.g += g.g * k; c.b += g.b * k; };
   /** Lies on top of the light of the hour, so everything that is lit by the sky answers: ground, walls, people, clouds and haze. */
   function shineOn(k) {
@@ -159,17 +166,18 @@ export function createEngine(app) {
     add(uniforms.uFogColor.value, k * 0.1); add(uniforms.uFogSun.value, k * 0.1);
     add(sky.uniforms.uZenith.value, k * 0.07); add(sky.uniforms.uMid.value, k * 0.12);
   }
-  /** Lights the whole sky for a moment. power 1 is as bright as an overcast noon. Whoever asked for less motion gets a slow, faint glow. */
+  /** Lights the whole sky for a moment. power 1 is as bright as an overcast noon. Whoever asked for less motion or switched off "Flashing light" gets a slow, faint glow. */
   function flash(color, power = 1, ms = 350) {
     if (time - glare.at < FLASH_GAP) return;
-    const calm = app.ui?.root?.classList.contains('calm') === true, want = Math.min(Math.max(power, 0), 2) * (calm ? 0.15 : 1);
+    const faint = steady(), want = Math.min(Math.max(power, 0), 2) * (faint ? 0.15 : 1);
     if (want <= glare.now) return;
     glare.color.set(color);
-    glare.power = want; glare.at = time; glare.seconds = Math.max(ms, calm ? 1400 : 80) / 1000;
+    glare.power = want; glare.at = time; glare.seconds = Math.max(ms, faint ? 1400 : 80) / 1000; glare.faint = faint;
   }
-  function fadeFlash() {
-    const k = (time - glare.at) / glare.seconds, was = glare.now;
-    glare.now = k >= 1 ? 0 : glare.power * Math.min(k * 12, 1) * (1 - k) * (1 - k);
+  function fadeFlash(dt) {
+    const k = (time - glare.at) / glare.seconds, was = glare.now, goal = k >= 1 ? 0 : glare.power * (1 - k) * (1 - k);
+    // A faint glow never jumps: under a whole battery of rockets it stays about as bright as it is, instead of starting anew with every burst. And a flash ends when the light is told to be steady.
+    if (glare.faint) glare.now = was + Math.min(Math.max(goal - was, -GLOW.fall * dt), GLOW.rise * dt); else glare.now = goal === 0 || steady() ? 0 : goal * Math.min(k * 12, 1);
     return was > 0 || glare.now > 0;
   }
 
@@ -177,8 +185,9 @@ export function createEngine(app) {
   const previews = createPreviews({ renderer, draw: screen, programs, uniforms, report, owner: ownerNow, limit: () => LEVELS[level].previews });
 
   function draw(dt) {
+    if (devicePixelRatio !== density) { density = devicePixelRatio; resized = true; }      // the window was dragged to another screen: its size in the page stays the same
     if (resized) resize();
-    const flashes = fadeFlash();
+    const flashes = fadeFlash(dt);
     if (env.update(dt, look) || flashes) light();
     sky.view(camera, post.height, LEVELS[level].clouds);
     sky.uniforms.uSkyTime.value = params.still ? 40 : time;
@@ -237,6 +246,8 @@ export function createEngine(app) {
 
     /** Tileable noise texture, see makeNoiseTexture. */
     _noise: noise,
+    /** True while light must not jump or flicker. */
+    _steady: steady,
     _curtain(on) { post.curtain = on; },
     /** Orders the shaders of everything that is in the scene, at once. Resolves when they are ready to draw, those of what came meanwhile included. */
     _warm: () => programs.built(scene),

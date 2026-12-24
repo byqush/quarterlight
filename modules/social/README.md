@@ -48,7 +48,7 @@ A leader who hides their place is still followed by the party. That is what a pa
 - Six seconds after the leader has arrived somewhere the others follow, unless they stay. A private world opens for them when the leader may build there: `s.refusal(host, guest, world)` in
   `server/common.js` asks `bring` of the service `worlds`, and without that module the roles of the world. The same rule holds for a call to a friend (it goes through `worlds.call`) and for a Rally.
 - Whoever cannot come along reads why, without the name of a closed world. The leader gets `social.party.behind { who, text, call: [userId], join: userId or null }`: one card for everybody who
-  stayed at the same door, with the one button that helps, "Call them" or "Back to Bob".
+  stayed at the same door, with the one button that helps, "Ask them to come" or "Back to Bob".
 - `server/party-keep.js` writes every party down. After a restart it stands again, and each member has `TIME.partyKeep` to return; whoever stood beside the leader and wakes up elsewhere is brought back.
   A server that was away for more than ten minutes begins without parties. Whoever loses their place while they are away hears it once (`social.party.over { text, going, who }`), with "Go back in" or
   "Form it again" (`social.party.back`). Whoever was sent out of the party meanwhile reads that instead, and no way leads back in without an invitation.

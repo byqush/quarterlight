@@ -117,7 +117,7 @@ export function glideMode(app, motion) {
       age = 0; spin = 0; held = 0; free = 9; beside = 0;
       low = Math.min(b.y, ground);
       p.feel.glide(true);
-      motion.hint('glide', 'Look down and you race. Look up, and the speed becomes height again.', { once: true });
+      motion.hint('glide', 'Look down to go faster. Look up to turn the speed into height.', { once: true });
     },
     step(_, input, dt) {
       const { body: b } = p, g = Math.max(1, p.here.gravity);

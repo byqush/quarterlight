@@ -68,7 +68,7 @@ export function createWatch(s) {
   function begin(watcherId, targetId) {
     if (watcherId === targetId) k.fail('That is you.');
     const on = eyes.get(targetId)?.id;
-    if (on === watcherId) k.fail(`${s.nameOf(targetId)} is watching you.`);
+    if (on === watcherId) k.fail(`${s.nameOf(targetId)} is watching you, so you cannot watch them.`);
     const id = on ?? targetId, why = hurdle(watcherId, id);
     if (why) k.fail(why);
     const mine = of(watcherId);
@@ -89,7 +89,7 @@ export function createWatch(s) {
     if (!here || k.rooms.playerOf(w)._lostAt) return `${name} has left.`;
     if (s.blocked(w, id) || k.tryUse('accounts')?.allows?.(id, 'where', w) === false) return `${name} has left.`;
     if (!s.isOpen(here)) return `${name} left the round. You are still in it.`;
-    if (!s.mayEnter(w, room)) return `${name} went through a door that is closed to you.`;
+    if (!s.mayEnter(w, room)) return `${name} went to a world that is closed to you.`;
     // An unlisted world is for those who have its address, and following would hand it over. The unlisted worlds of the house belong to nobody and are for everybody.
     if (room.world.visibility === 'unlisted' && room.world.ownerId && here.world.id !== room.world.id && k.worlds.role(w, room.world.id) === 'visitor' && !s.close(w, id)) return `${name} went into a world that only opens with its address. Ask them for it.`;
     if (!k.rooms._travel.keep(room, [w])) return `${name} went to ${room.world.name}, and it is full there.`;

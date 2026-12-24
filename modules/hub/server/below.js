@@ -67,9 +67,9 @@ export function create({ k, service, inCity, cityRooms }) {
   function show(value) { for (const room of [...cityRooms(), ...belowRooms()]) room.state.set(STATE.rush, value); }
   /** Who stands at the lever with the one who pulls it. */
   const beside = (room, player) => [...room.players.values()].filter(p => p.id !== player.id && metres(p, player) <= TOGETHER);
-  /** "Ann", "Ann and Bob" or "Ann and 2 friends". */
+  /** "Ann", "Ann and Bob" or "Ann and 2 others". */
   function hands(player, others) {
-    return others.length > 1 ? `${short(player.name)} and ${others.length} friends` : others.length ? `${short(player.name)} and ${short(others[0].name)}` : short(player.name);
+    return others.length > 1 ? `${short(player.name)} and ${others.length} others` : others.length ? `${short(player.name)} and ${short(others[0].name)}` : short(player.name);
   }
   k.props.handle(PROP.lever, {
     use(room, prop, player) {

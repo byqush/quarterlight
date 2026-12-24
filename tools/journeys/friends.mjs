@@ -57,7 +57,7 @@ export default {
       id: 'party', title: 'They travel as a party',
       async run(j) {
         await ann.do('wait 500');
-        await ask(ann, bob, 'Ask into my party');
+        await ask(ann, bob, 'Invite into your party');
         await bob.do('until "Travel with Ann" 8000', 'wait 700', 'key y');
         await ann.do('until "joined the party" 8000');
         await throughTheAtlas(ann, 'The Model Room');

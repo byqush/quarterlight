@@ -54,6 +54,31 @@ test('what cannot be saved is kept, tried again and told, and nobody loses the w
   await until(() => ann.cell(30, 20, 30) === stone(s), 'what was built meanwhile');
 });
 
+test('the page of everybody in such a world hears of it at the first failure, and the good news wherever they are by then', async t => {
+  const s = await start(), heard = c => c.got('world.saving').map(d => [d.world, d.ok]);
+  t.after(() => s.stop());
+  const { people: [ann, ben, cleo], room, world } = await meeting(s, ['Ann', 'Ben', 'Cleo']), id = world.id;
+  await cleo.enter('overglass');
+  await unwritable(s, async () => {
+    const t0 = Date.now();
+    assert.equal((await ann.edit([30, 20, 30, stone(s)])).ok, true);
+    await until(() => heard(ann).length && heard(ben).length, 'the news', 4000);
+    assert.ok(Date.now() - t0 < 5000, 'long before a page forgets what was answered, which is after ten seconds');
+    assert.deepEqual(ann.got('notice'), [], 'and nobody has to read anything yet');
+    await cleo.enter(id);
+    await until(() => heard(cleo).length, 'whoever arrives');
+    await ann.enter('overglass');
+    ben.ws.terminate();                                        // what was said on this line may never have arrived
+    await until(() => s.kernel.rooms.playerOf(ben.me.id)._lostAt, 'the break');
+  });
+  await until(() => room.saved(), 'the write', 4000);
+  await until(() => heard(ann).length === 2 && heard(cleo).length === 2, 'the good news');
+  assert.deepEqual([heard(ann), heard(cleo)], [[[id, false], [id, true]], [[id, false], [id, true]]], 'once each');
+  const again = await s.client({ name: 'Ben', cookie: ben.cookie });
+  await until(() => heard(again).length, 'the good news on a new line', 3000);
+  assert.deepEqual(heard(again), [[id, true]]);
+});
+
 test('a world that could not be taken down is still there, and goes on being saved', async t => {
   const s = await start(), k = s.kernel;
   t.after(() => s.stop());

@@ -29,7 +29,7 @@ export function createCards(a) {
     const social = app.tryUse('social'), economy = app.tryUse('economy'), near = here(card.id), list = [], reach = !card.blocked && (card.online || near);
     if (card.world && app.store.get('world')?.id !== card.world.id) list.push({ id: 'go', label: 'Go there', icon: 'door-open', primary: true, run: () => travel(card.world) });
     if (reach && social?.whisper) list.push({ id: 'whisper', label: 'Whisper', icon: 'ear', run: () => { ui.closeAll(); return social.whisper(card.id); } });
-    if (reach && social?.invite) list.push({ id: 'invite', label: 'Invite', title: 'Ask into my party', icon: 'users-round', run: () => social.invite(card.id) });
+    if (reach && social?.invite) list.push({ id: 'invite', label: 'Invite', title: 'Invite into your party', icon: 'users-round', run: () => social.invite(card.id) });
     if (reach && near && economy?.trade) list.push({ id: 'trade', label: 'Trade', icon: 'handshake', run: () => economy.trade(card.id) });
     list.push({
       id: 'block', label: card.blocked ? 'Unblock' : 'Block', icon: 'ban', quiet: true,

@@ -71,7 +71,7 @@ export function create(hunt) {
     if (line) { app.audio.play('hunt:memory-tape'); speak(line); }
     if (!room) return;
     const left = ROOMS.length - seen.size;
-    mood.say(left ? `${['', 'One doorway is', 'Two doorways are', 'Three doorways are'][left]} still dark.` : 'All four doorways are lit. The grey shutter knows it.', { head: room.name[0].toUpperCase() + room.name.slice(1), color: room.color, ms: 6000 });
+    mood.say(left ? `${['', 'One doorway is', 'Two doorways are', 'Three doorways are'][left]} still dark.` : 'All four doorways are lit. The grey shutter opens for you now.', { head: room.name[0].toUpperCase() + room.name.slice(1), color: room.color, ms: 6000 });
   });
   app.net.on(MEMORY.told, ({ text }) => mood.say(text, { color: 'var(--teal)', ms: Math.max(9000, 2600 + text.length * 50) }));
 

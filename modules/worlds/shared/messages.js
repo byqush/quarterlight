@@ -33,12 +33,13 @@ export const ASK = {
   unsign: { world: WORLD, entry: 'id' },                     // -> {}   the writer or the owner of the world
 
   // ── W07.1, the wish ──
-  templates: {},                                             // -> { templates: [{ id, title, blurb, env, rules, size }], left }
+  templates: {},                                             // -> { templates: [{ id, title, blurb, env, rules, size }], left, wait }   wait: why this person cannot make one now, or null
   create: { name: `string:1..${LIMITS.worldName}`, template: 'id', seed: 'int:0..4294967295', blurb: `string:0..${LIMITS.blurb}?`, env: ENV, tags: { opt: { list: 'string:1..24', max: MOST.tags } } },   // -> { card }
 
   // ── W07.2, keeping a world ──
-  keep: { world: WORLD },                                    // -> { card, world, members, invites, states, days, stays }   see server/keep.js
+  keep: { world: WORLD },                                    // -> { card, world, members, here, invites, states, days, stays, wait }   see server/keep.js
   role: { world: WORLD, who: 'string:1..64', role: ['owner', 'editor', 'visitor', 'banned'] },          // who = user id or name -> { members }
+  home: { world: WORLD, who: { list: 'id', max: 100 } },     // sends people to the city who are in my world and could not come in by themselves any more -> { here }
   spawn: { world: WORLD },                                   // people arrive where I stand now -> { spawn }
   invite: { world: WORLD, role: ['editor', 'visitor'], days: 'int:1..30' },                             // -> { invites }
   uninvite: { world: WORLD, code: 'string:4..16' },          // -> { invites }

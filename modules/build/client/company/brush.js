@@ -147,8 +147,8 @@ export function createBrush(app, core, { redraw }) {
     hud() {
       if (stroke) return [{ keys: [], text: 'Let go when it is done', press: `build.${stroke.button}` }, { keys: [stroke.button === 'main' ? 'build.alt' : 'build.main'], text: 'Take it back' }];
       return [
-        { keys: ['build.main'], text: `${MODES[mode].title}, hold to paint` }, { keys: ['build.alt'], text: way() === 'carve' ? 'Add' : 'Carve' },
-        { keys: ['Shift', 'Wheel'], text: 'Size' }, { keys: ['build.extra'], text: 'Next way' }, { keys: ['build.shape'], text: 'Next form' },
+        { keys: ['build.main'], text: `${MODES[mode].title}, hold for more` }, { keys: ['build.alt'], text: way() === 'carve' ? 'Add' : 'Carve' },
+        { keys: ['Shift', 'Wheel'], text: 'Size' }, { keys: ['build.extra'], text: `Next: ${MODES[(mode + 1) % MODES.length].title}` }, { keys: ['build.shape'], text: 'Next shape' },
       ];
     },
   };

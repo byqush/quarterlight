@@ -38,7 +38,7 @@ export function createCloset(k) {
 
   function owned(userId, stackId) {
     const stack = inventory.get(stackId);
-    if (!stack || stack.userId !== userId || !defOf(stack.item)) k.fail('That is not in your wardrobe any more.');
+    if (!stack || stack.userId !== userId || !defOf(stack.item)) k.fail('That is not in your closet any more.');
     return stack;
   }
 

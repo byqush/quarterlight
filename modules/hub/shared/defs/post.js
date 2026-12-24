@@ -12,7 +12,7 @@ export const WAYS = [
   { id: 'breakers', name: 'The Breakers', line: 'Go down into the Pit and break machines, together.', side: 'left', color: '#ff7a3d', mark: 'arena-door', up: 4 },
   { id: 'chutes', name: 'The Chutes', line: 'Take a seat in a cart and race the Unwinding Mile.', side: 'right', color: '#38d6c4', mark: 'race-display', up: 3.2 },
   { id: 'float', name: 'The Float', line: 'A club where gravity lets go.', side: 'right', color: '#6aa8ff', mark: 'club-door', up: 4 },
-  { id: 'shop', name: 'The Repair Shop', line: 'It was hers. One lamp is still on.', side: 'right', color: '#ff4f7b', mark: 'repair-door', up: 3 },
+  { id: 'shop', name: 'The Repair Shop', line: 'Ida\'s workshop. One lamp is still on.', side: 'right', color: '#ff4f7b', mark: 'repair-door', up: 3 },
 ];
 
 export const PROPS = [
@@ -25,6 +25,6 @@ export const PROPS = [
 export const HELP = [
   {
     id: 'hub:fingerpost', title: 'Where to go in Overglass', group: 'Overglass',
-    body: 'Beside the place where you arrive stands a post with five boards. They point to the stairs that lead down to each part of the city. Use the post, choose a place, and a mark hangs over its door until you are there.',
+    body: 'Use the post with five boards beside the place where you arrive, and choose where to go: a mark hangs over that door until you are there. The boards point to the stairs that lead down to each part of the city.',
   },
 ];

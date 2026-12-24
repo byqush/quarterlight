@@ -22,7 +22,7 @@ export function createBook(hunt, { place }) {
       : trial === 'fourth' && people ? h('button.big', { data: { keep: 'go', autofocus: '' }, onclick: () => people('here') }, icon('users'), 'Who is here') : null;
     return h('section.hunt-journal-page.is-left', { 'aria-label': 'What comes next' },
       h('div.hunt-journal-coin', null, coinDrawing(h, page.quarters.map(q => q.id), { size: 200 })),
-      h('div.hunt-journal-next', null, tape('Next', 'h3'), h('p.hunt-journal-text', null, text || 'The book could not be read just now. Close it and open it again.'),
+      h('div.hunt-journal-next', null, tape('Next', 'h3'), h('p.hunt-journal-text', null, text || 'The journal could not be read just now. Close it and open it again.'),
         button ? h('div.hunt-journal-go', null, button, go?.label ? h('span.hunt-journal-where', null, go.label) : null) : null),
       h('p.hunt-journal-owner', { 'aria-hidden': 'true' }, 'Maintenance book. I. Arkwright'));
   }
@@ -39,7 +39,7 @@ export function createBook(hunt, { place }) {
   }
   function own(page) {
     if (page.given) {
-      return h('div.hunt-journal-own', null, quarterDrawing(h, 'fourth', { size: 60, lit: false, label: 'An empty setting' }),
+      return h('div.hunt-journal-own', null, quarterDrawing(h, 'fourth', { size: 60, lit: false, label: 'An empty coin case' }),
         h('div', null, h('strong.hunt-journal-name', null, `${page.given.to.name} holds your quarter`), page.given.line ? h('q.hunt-journal-line', null, page.given.line) : null,
           h('span.hunt-journal-when', null, `Given on ${dateOf(page.given.at)}. Your name stays on it.`)));
     }
@@ -81,7 +81,7 @@ export function createBook(hunt, { place }) {
   const FILL = { quarters, trials, traces };
   function pick(id) { if (tab === id) return; tab = id; app.audio.play(SOUND.page); draw(); }
   function right(page) {
-    return h('section.hunt-journal-page.is-right', { 'aria-label': 'What the book holds' },
+    return h('section.hunt-journal-page.is-right', { 'aria-label': 'What the journal holds' },
       h('div.tabs', { role: 'tablist', 'aria-label': 'Pages of the journal' }, TABS.map(([id, label]) => h('button', { role: 'tab', id: `hunt-journal-tab-${id}`, 'aria-selected': id === tab, 'aria-controls': 'hunt-journal-leaf', data: { keep: `tab.${id}` }, onclick: () => pick(id) }, label))),
       h('div.hunt-journal-leaf', { id: 'hunt-journal-leaf', role: 'tabpanel', 'aria-labelledby': `hunt-journal-tab-${tab}`, data: { tab } }, FILL[tab](page)));
   }
@@ -95,7 +95,7 @@ export function createBook(hunt, { place }) {
   function draw() {
     if (!view) return;
     const { page } = hunt, kept = view.contains(document.activeElement) ? document.activeElement.dataset.keep : null, leaf = view.querySelector('.hunt-journal-leaf'), at = leaf?.dataset.tab === tab ? leaf.scrollTop : 0;
-    if (!page) { view.replaceChildren(h('section.hunt-journal-page.is-empty', null, h('p.hunt-journal-text', null, 'One moment. The book is on its way.'))); return; }
+    if (!page) { view.replaceChildren(h('section.hunt-journal-page.is-empty', null, h('p.hunt-journal-text', null, 'One moment. The journal is on its way.'))); return; }
     view.classList.toggle('is-single', !page.started);
     view.replaceChildren(...(page.started ? [left(page), right(page)] : [empty(page)]));
     const now = view.querySelector('.hunt-journal-leaf');

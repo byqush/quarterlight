@@ -36,7 +36,7 @@ export function instruments(k) {
   k.net.on(MSG.play, { schema: SCHEMA.play, rate: [260, 10], room: true }, ({ room, player }, { id }) => {
     const prop = room.props.get(id);
     if (prop?.type !== PROP.note) k.fail('That note block is no longer there.');
-    if (far(player, prop, ARM)) k.fail('That is too far away.');
+    if (far(player, prop, ARM)) k.fail('You are too far away. Go closer to the note block.');
     let mine = struck.get(player);
     if (!mine) struck.set(player, mine = new Map());
     if (room.now - (mine.get(id) ?? -Infinity) < AGAIN_MS) return {};

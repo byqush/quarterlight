@@ -12,7 +12,7 @@ const LINGER = { lost: 3.4, home: 9 };     // seconds the eye stays where the co
 const LOOK_DOWN = -0.34;                   // the run lies below whoever arrives
 const OBJECTIVE = { id: 'hunt.craft', priority: 11 }, MARK = 'hunt.craft.mark';
 const MISSING = 'Building is switched off on this server, so the missing pieces cannot be built here.';
-const LINE = 'I left that bit for you. I was not sure somebody would come.';
+const LINE = 'I left that bit for you. I was not sure anybody would come.';
 const NTH = ['', 'first', 'second', 'third'];
 
 export function create(hunt) {
@@ -42,9 +42,10 @@ export function create(hunt) {
       app.tryUse('shell')?.hint('hunt.craft.build', 'Build inside the lit frame. Any solid block will do, and nothing you try can break the world.', { keys: ['build.toggle'], once: false });
     },
     async sweep(prop) {
-      if (!await app.ui.confirm(`Take away what you built at the ${NTH[prop.data.gap]} gap?`, { yes: 'Take it away', no: 'Keep it', danger: true })) return;
+      const gap = NTH[prop.data.gap], all = plan?.owner === app.store.get('me')?.id;      // in their own copy the broom takes the blocks of friends, too
+      if (!await app.ui.confirm(all ? `Take away all blocks at the ${gap} gap? The blocks of your friends go, too.` : `Take away your blocks at the ${gap} gap? The blocks of others stay.`, { yes: 'Take them away', no: 'Keep them', danger: true })) return;
       const { taken } = await props.use(prop.id);
-      app.ui.toast(taken === 1 ? 'One block is back in your bag.' : `${taken} blocks are back in your bag.`);
+      app.ui.toast(taken === 1 ? 'One block is gone. You can build again.' : `${taken} blocks are gone. You can build again.`);
     },
   };
   defineSounds(app);
@@ -73,7 +74,7 @@ export function create(hunt) {
     } }, { blend: 700, priority: 10 });
     eye = { off, from };
     app.ui.root.classList.add('hunt-craft-watching');
-    app.tryUse('shell')?.hint('hunt.craft.eye', 'Your eyes go along with the coin. Take a step and they are yours again.', { ms: 4500, still: () => !!eye });
+    app.tryUse('shell')?.hint('hunt.craft.eye', 'You are following the coin. Take a step to get your own view back.', { ms: 4500, still: () => !!eye });
   }
   function unwatch() { eye?.off(); eye = null; app.ui.root.classList.remove('hunt-craft-watching'); }
 

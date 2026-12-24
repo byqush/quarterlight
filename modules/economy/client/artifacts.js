@@ -195,8 +195,8 @@ function createPage({ app, cards }) {
     async function load() {
       list.replaceChildren(h('p.sub', null, 'Asking around ...'));
       try {
-        const { made, spent, owners } = await app.net.request('economy.history', { item, no });
-        list.replaceChildren(h('ol', null, h('li.is-made', null, h('span.economy-past-who', null, h('strong', null, 'Ida'), when(made)), h('span.economy-past-how', null, 'made it and put her label on it')), owners.map((o, i) => owner(o, i, owners, spent))),
+        const { spent, owners } = await app.net.request('economy.history', { item, no });
+        list.replaceChildren(h('ol', null, h('li.is-made', null, h('span.economy-past-who', null, h('strong', null, 'Ida')), h('span.economy-past-how', null, 'thought of it first and wrote the label')), owners.map((o, i) => owner(o, i, owners, spent))),
           ...(spent ? [h('p.economy-past-end', null, icon('sparkles', 18), 'It is gone. It was there for exactly this.')] : []));
       } catch (err) {
         list.replaceChildren(h('p.sub', null, err.message), h('button.small', { type: 'button', onclick: load }, icon('rotate-ccw', 16), 'Ask again'));

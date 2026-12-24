@@ -54,7 +54,7 @@ export function createIdle(folk, favours) {
 
   function ask(card) {
     const who = personOf(card.who), at = folk.street?.where(card.who), d = at ? Math.hypot(at.x - app.player.x, at.y - app.player.y, at.z - app.player.z) : Infinity, near = d < EARSHOT;
-    const name = favours.nameOf(card.who), title = near ? `${name} calls you` : `Word from ${name}`;
+    const name = favours.nameOf(card.who), title = near ? `${name} calls you` : `A message from ${name}`;
     if (near) { folk.figures?.get(card.who)?.say(CALLS[turn++ % CALLS.length], 6000); app.audio.play('folk:call', { at: [at.x, at.y + 1.6, at.z], rate: who?.pitch ?? 1 }); }
     const yes = async () => { over = null; hush(await favours.take(card.id) ? AFTER_YES_MS : NOBODY_MS); }, no = () => { over = null; hush(QUIET_MS); };
     const social = app.tryUse('social');

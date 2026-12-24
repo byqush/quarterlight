@@ -71,7 +71,7 @@ test('colours and finish go along when the thing changes hands', async () => {
   await bob.request('avatars.dress', { clothes: { back: mine.id } });
   await until(() => him.avatar?.worn?.back);
   assert.deepEqual(him.avatar.worn.back, { id: 'avatars:test-coat', c: ['#ff7a3d', '#38d6c4'], f: 'chrome' });
-  await assert.rejects(ann.request('avatars.dye', { stack: mine.id, colors: ['#000000'] }), /wardrobe/);
+  await assert.rejects(ann.request('avatars.dye', { stack: mine.id, colors: ['#000000'] }), /closet/);
 });
 
 test('a pot costs what it says, and only with enough coins', async () => {

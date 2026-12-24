@@ -23,13 +23,17 @@ export const tradable = def => !!def && def.tradable !== false;
 
 // ── what pays ─────────────────────────────────────────────────────────────
 /** Paid by this module itself. Everything else is paid by the squad where it happens, through economy.reward(). */
-export const PAY = { welcome: 60, daily: 25, visitor: 2, built: 30, ignite: 20, like: 3, friend: 10 };
-/** Coins one person can earn per day from one source; the source is the part of the key before the first colon. */
-export const DAY_CAP = { all: 1000, each: 300, visit: 60, like: 45, friend: 50 };
-/** Coins earned here (the welcome does not count) before somebody can hand coins or things to others. Keeps throwaway names from feeding one purse. */
-export const EARN_FIRST = 50;
+export const PAY = { welcome: 60, daily: 50, visitor: 4, built: 30, ignite: 20, like: 3, friend: 10 };
+/** Coins one person can earn per day from one source; the source is the part of the key before the first colon. Favours, finds and raids share 'folk'. */
+export const DAY_CAP = { all: 300, each: 150, folk: 240, visit: 60, like: 45, friend: 50 };
+/** Coins earned here before somebody can hand coins or things to others. Keeps throwaway names from feeding one purse. Never above `each`: one source must reach it in a day. */
+export const EARN_FIRST = 100;
+/** Keys of coins that do not count towards it: the welcome, and whatever another name can bring. Otherwise a ring of new names lifts itself over the line. */
+export const EARN_NOT = /^(welcome|friend|like|visit|hunt:given|hunt:fourth):/;
+/** The same for people to read. */
+export const EARN_NOT_TEXT = `The ${PAY.welcome} you started with and coins for friends, visitors, hearts or given quarters do not count.`;
 /** What to do about it, for everybody who reads that some are missing. */
-export const EARN_HOW = `Your first block pays ${PAY.built}, a lit marquee ${PAY.ignite}, a new friend ${PAY.friend}.`;
+export const EARN_HOW = `Your first block pays ${PAY.built}, a lit marquee ${PAY.ignite}, the first visit of another day ${PAY.daily}. Favours, races and games pay too.`;
 
 // ── between players ───────────────────────────────────────────────────────
 export const BOARD = 'board';                 // the place of offers on the swap board; the place of a counter is 'prop:<id>'

@@ -154,7 +154,7 @@ export function create(eco) {
     if (!spot || !seeks(world, player.id)) k.fail('There is nothing here.');
     if (Math.hypot(player.x - spot.x, player.y - spot.y, player.z - spot.z) > REACH) k.fail('You are not close enough.');
     db.tx(() => {
-      if (foundToday(player.id, round.day) >= PER_DAY) k.fail('Your pockets are full for today.');
+      if (foundToday(player.id, round.day) >= PER_DAY) k.fail(`You have found ${PER_DAY} parts today, and that is the most for one day. Come back tomorrow.`);
       const fresh = db.run('INSERT INTO economy_finds VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', player.id, round.day, world.id, n, spot.item, k.now()).changes;
       if (!fresh) k.fail('You have found this one already.');
       goods.give(player.id, spot.item, 1, { how: `found in ${world.name}` });

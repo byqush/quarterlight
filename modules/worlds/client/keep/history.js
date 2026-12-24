@@ -50,7 +50,7 @@ export function visitorsTab(s, el) {
   const { h, icon, d } = s, { days, stays, card } = d;
   if (!stays.people) {
     el.append(h('div.empty', null, icon('footprints'), h('p', null, 'Nobody has come by yet. You do not count.'),
-      h('p', null, card.visibility === 'private' ? 'The doors are closed. Send somebody an invitation, or open them under People.' : 'Call a friend over, that is how every good place began.')));
+      h('p', null, card.visibility === 'private' ? 'The doors are closed. Send somebody an invitation, or open them under People.' : 'Ask a friend over, that is how every good place began.')));
     return;
   }
   const stat = (value, text) => h('div.stat', null, h('b', null, value), h('span', null, text));

@@ -216,7 +216,7 @@ function rules(b) {
 
 export default {
   id: 'race', title: 'Street Sprint', icon: 'flag', players: '1 or more', minutes: 2, size: [50, 16, 52],
-  blurb: 'Once around the block and home over the roofs. Pass the gates in order and beat your own time.',
+  blurb: 'Once around the block and home over the roofs. Pass the checkpoints in order and beat your own time.',
   build(b) {
     const [w, , d] = b.size;
     ground(b, w, d);

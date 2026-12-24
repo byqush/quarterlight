@@ -70,7 +70,7 @@ export function createCopies({ app }) {
     mount(el) {
       let drawn = '', open = true;
       hush();
-      const body = h('div.net-copies', null, h('p.sub', { role: 'status' }, 'Looking around ...'));
+      const body = h('div.net-copies', null, h('p.sub', { role: 'status' }, 'Counting the copies ...'));
       el.append(body);
       const look = () => ask().then(d => {
         const text = JSON.stringify(d);

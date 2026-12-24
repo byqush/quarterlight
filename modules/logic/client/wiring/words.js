@@ -36,7 +36,7 @@ export function pairs(first, second, port = null) {
 /** Why two machines cannot be connected, and what would work. */
 export function misfit(first, second) {
   if (!first.outs.length && !second.outs.length) return `${first.title} and ${second.title} both only listen. Start at something that tells, like a button.`;
-  return `${first.title} and ${second.title} both only tell. Lead the wire to something that can react, like a door or a lamp.`;
+  return `${first.title} and ${second.title} both only tell. Connect one of them to something that can react, like a door or a lamp.`;
 }
 
 /** The port that T tries: what a trigger tells, what everything else does. */

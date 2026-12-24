@@ -11,7 +11,7 @@ function sounds(app) {
   const add = (name, d, make) => app.audio.define(`arena:fight-${name}`, { bus: 'sfx', volume: 0.7, seconds: 0.6, near: 5, far: 60, priority: 2, ...d, make });
   add('dent', { caption: 'A blow lands on metal', seconds: 0.5 }, (ctx, out, at) => { tone(ctx, out, at, { f: 170, to: 58, gain: 0.6, d: 0.13 }); clang(ctx, out, at, { f: 260 + Math.random() * 60, gain: 0.26, d: 0.28, bright: 0.7 }); noise(ctx, out, at, { f: 1500, gain: 0.35, d: 0.05 }); });
   add('block', { caption: 'A shield holds' }, (ctx, out, at) => { clang(ctx, out, at, { f: 210, gain: 0.45, d: 0.4, bright: 0.5 }); tone(ctx, out, at, { f: 120, to: 70, gain: 0.5, d: 0.16 }); });
-  add('parry', { caption: 'A shield throws the blow back', seconds: 1, priority: 3 }, (ctx, out, at) => { clang(ctx, out, at, { f: 640, gain: 0.45, d: 0.85, bright: 1.3 }); tone(ctx, out, at, { f: 420, to: 1260, gain: 0.25, d: 0.22, type: 'triangle' }); noise(ctx, out, at, { f: 5200, to: 2400, gain: 0.3, d: 0.12 }); });
+  add('parry', { caption: 'A shield turns the blow back', seconds: 1, priority: 3 }, (ctx, out, at) => { clang(ctx, out, at, { f: 640, gain: 0.45, d: 0.85, bright: 1.3 }); tone(ctx, out, at, { f: 420, to: 1260, gain: 0.25, d: 0.22, type: 'triangle' }); noise(ctx, out, at, { f: 5200, to: 2400, gain: 0.3, d: 0.12 }); });
   add('broken', { caption: 'A machine comes apart', seconds: 1.3, priority: 3, volume: 0.8 }, (ctx, out, at) => {
     tone(ctx, out, at, { f: 150, to: 34, gain: 0.8, d: 0.4 }); noise(ctx, out, at, { f: 2200, to: 300, gain: 0.6, d: 0.4, q: 0.6 });
     for (let i = 0; i < 6; i++) clang(ctx, out, at + 0.05 + i * 0.09 + Math.random() * 0.06, { f: 240 + Math.random() * 700, gain: 0.2 * (1 - i * 0.12), d: 0.25 });

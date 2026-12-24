@@ -178,7 +178,7 @@ export const TRACK_HELP = [{
   id: 'race:mile', title: 'The Chutes and the two races', group: 'Playing',
   body: 'On the north avenue of Overglass a cart stands on a plinth. Go up to it, press [[interact.use]], and you sit in one of your own, in the yard of The Chutes. The orange hall behind it leads there as well.\n\n'
     + 'In front of the yard stand two orange signs. Drive or walk up to one and press [[interact.use]].\n\n'
-    + '- **Small Change**: three laps around the yard, a little over a minute. A good place to learn what the back of a cart does.\n'
+    + '- **Small Change**: three laps around the yard, a little over a minute. A good place to learn how to drift.\n'
     + '- **The Unwinding Mile**: one mile of road from the top of the tower down to the yard. It rolls out in front of you and winds itself up behind you. There is a loop, a gap and an edge or two without a wall.\n\n'
     + 'Fallen off? [[race.back]] puts you back, and so does waiting a moment.\n\n'
     + 'Somebody waits beside the Mile with cart 13, which has stopped again. You may drive past. You may also stop.',

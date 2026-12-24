@@ -30,7 +30,7 @@ export function createParty(s) {
   const need = userId => mine.get(userId) ?? fail('You are not in a party.');
   function lead(userId) {
     const p = need(userId);
-    if (p.leader !== userId) fail(`Only ${s.nameOf(p.leader)} can do that, who leads the party.`);
+    if (p.leader !== userId) fail(`Only ${s.nameOf(p.leader)} can do that, as the leader of the party.`);
     return p;
   }
 
@@ -91,7 +91,7 @@ export function createParty(s) {
     mine.delete(userId);
     if (sent && online(userId)) s.note(userId, sent);
     else if (sent) keep.miss(userId, { party: null, with: [], text: sent });
-    else if (!online(userId)) keep.miss(userId, { party: p.id, with: ids(p), text: p.restarted ? 'The party ended with the restart.' : 'You were away for a while, and your place in the party was given up.' });
+    else if (!online(userId)) keep.miss(userId, { party: p.id, with: ids(p), text: p.restarted ? 'The server was restarted, and the party ended.' : 'You were away for a while, and your place in the party was given up.' });
     tell(userId);
     if (p.members.size < 2) { end(p, userId, text); return; }
     say(p, text);
@@ -108,7 +108,7 @@ export function createParty(s) {
       m.keep?.();
       dropTrip(m, id);
       mine.delete(id);
-      if (!online(id)) keep.miss(id, { party: p.id, with: left ? [left] : [], text: p.restarted ? 'The party ended with the restart.' : 'The party ended while you were away.' });
+      if (!online(id)) keep.miss(id, { party: p.id, with: left ? [left] : [], text: p.restarted ? 'The server was restarted, and the party ended.' : 'The party ended while you were away.' });
       s.note(id, `${text} You are the last one, so the party is over.`);
       tell(id);
     }
@@ -201,7 +201,7 @@ export function createParty(s) {
     if (room.closed || leader?.room !== room || k.rooms.ofUser(userId) === room) { stay(); return; }
     const why = hurdle(p, userId, room);
     if (why) { stay(why.why, why.lead, why.call); return; }
-    if (!hasSpace(room, user)) { stay(`There is no space left beside ${name} in ${room.world.name}. Join from the People panel when somebody leaves.`, `${room.world.name} is full.`); return; }
+    if (!hasSpace(room, user)) { stay(`${name} went to ${room.world.name}, which is full right now. You can join from the People panel when somebody leaves.`, `${room.world.name} is full.`); return; }
     const y = groundUnder(room, leader);
     // Eight people on one spot would stand inside each other, so whoever comes after the first gets a place of their own.
     const at = y === null ? undefined : placeAround(room, { x: leader.x, y, z: leader.z }) ?? s.beside(room, leader);
@@ -246,7 +246,7 @@ export function createParty(s) {
     const m = p.members.get(userId);
     if (m.trip || (m.beside && m.follow)) m.missed = OPEN;
     dropTrip(m, userId);
-    m.keep ??= k.after(TIME.partyKeep, () => { m.keep = null; remove(p, userId, `${s.nameOf(userId)} did not come back and left the party.`); });
+    m.keep ??= k.after(TIME.partyKeep, () => { m.keep = null; remove(p, userId, `${s.nameOf(userId)} did not come back and is no longer in the party.`); });
     if (p.leader === userId) waitForLeader(p);
     excuse(p, userId);
     touch(p);
@@ -307,12 +307,12 @@ export function createParty(s) {
     if (p?.members.has(to)) fail(`${name} is in your party already.`);
     if (others.some(id => s.blocked(id, to))) fail(`${name} cannot be reached.`);
     if (k.tryUse('accounts')?.allows?.(to, 'invite', from) === false) fail(`${name} cannot be reached.`);
-    if (!online(to)) fail(`${name} is not here right now.`);
+    if (!online(to)) fail(`${name} is not online right now.`);
     if (mine.has(to)) fail(`${name} travels with another party right now.`);
     if (refused.has(`${from}>${to}`)) fail(`${name} said no a moment ago. Give it a minute.`);
     const waiting = [...asked.values()].filter(i => (p ? i.party === p.id : i.from === from));
     if (others.length >= MOST.party) fail(`Your party is full: ${MOST.party} is the most.`);
-    if (others.length + waiting.length >= MOST.party) fail('Everybody you asked would not fit any more. Wait for their answers first.');
+    if (others.length + waiting.length >= MOST.party) fail('If everybody you invited says yes, your party is full. Wait for their answers first.');
     if (waiting.some(i => i.to === to)) fail(`${name} has been asked and did not answer yet.`);
     const i = { party: p?.id ?? waiting[0]?.party ?? k.uid('pt'), from, to, until: k.now() + TIME.invite, stop: null };
     i.stop = k.after(TIME.invite, () => { close(i); s.note(from, `${s.nameOf(to)} did not answer.`); waitingChanged(i); });
@@ -368,7 +368,7 @@ export function createParty(s) {
     }
     const open = [...asked.values()].find(i => i.to === me && was.with.includes(i.from));
     if (open) { close(open); comeAlong(me, open); return { asked: 0 }; }
-    let sent = 0, why = 'None of them is here right now. Ask them along when they are back.';
+    let sent = 0, why = 'None of them is online right now. Invite them when they are back.';
     for (const id of was.with) {
       if (!k.users.get(id) || !online(id)) continue;
       try { invite(me, id); sent++; } catch (err) { if (!err.expose) throw err; why = err.message; }
@@ -403,7 +403,7 @@ export function createParty(s) {
     const p = lead(ctx.user.id);
     if (id === ctx.user.id) fail('You lead the party already.');
     if (!p.members.has(id)) fail('That person is not in your party.');
-    if (!online(id)) fail(`${s.nameOf(id)} is away right now.`);
+    if (!online(id)) fail(`${s.nameOf(id)} is not online right now.`);
     hand(p, id);
     changed(p);
     return {};
@@ -451,7 +451,7 @@ export function createParty(s) {
   s.on('social.party.check', ctx => {
     const p = lead(ctx.user.id), who = ids(p).filter(online);
     if (p.check && !p.check.done) fail('You have asked already. Give them a moment to answer.');
-    if (who.length < 2) fail('Nobody else is here to answer.');
+    if (who.length < 2) fail('Nobody else in your party is online right now.');
     p.check?.stop();
     p.check = { by: ctx.user.id, until: k.now() + TIME.readyCheck, answers: { [ctx.user.id]: true }, who: new Set(who), done: false, stop: k.after(TIME.readyCheck, () => finish(p)) };
     touch(p);
@@ -470,7 +470,7 @@ export function createParty(s) {
   for (const { id, leader, at, members, age } of keep.load()) {
     const there = members.filter(m => k.users.get(m.id));
     if (age > FRESH || there.length < 2) {
-      if (age < LATE) for (const m of there) keep.miss(m.id, { party: id, with: there.map(x => x.id).filter(x => x !== m.id), text: 'The party ended with the restart.' });
+      if (age < LATE) for (const m of there) keep.miss(m.id, { party: id, with: there.map(x => x.id).filter(x => x !== m.id), text: 'The server was restarted, and the party ended.' });
       keep.drop(id);
       continue;
     }

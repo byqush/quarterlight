@@ -41,9 +41,9 @@ export function create(race) {
     const { room } = g, net = k.tryUse('net');
     if (net?.gather) {
       const { moved, left } = await net.gather([user.id], room.world.id, { instance: room.instance });
-      if (!moved.includes(user.id)) k.fail(left[0]?.reason ?? `The way to ${room.world.name} is blocked right now.`);
+      if (!moved.includes(user.id)) k.fail(left[0]?.reason ?? `The way to ${room.world.name} is blocked right now. Try again in a moment.`);
     } else await k.rooms.send(user.id, room.world.id, { instance: room.instance });
-    if (!room.players.has(user.id)) k.fail(`There was no place left beside them, so you are in another copy of ${room.world.name}. The sign works here too.`);
+    if (!room.players.has(user.id)) k.fail(`There was no place left beside them, so you are in another copy of ${room.world.name}. You can start a race here too.`);
   }
 
   // ── what a racer is told ────────────────────────────────────────────────

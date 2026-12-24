@@ -92,7 +92,7 @@ export function create(race) {
   }
   /** Puts a person into a free cart where it stands. */
   function sit(player, cart, hold = 0) {
-    if (cart.gone || cart.room !== player.room) k.fail('That cart is gone.');
+    if (cart.gone || cart.room !== player.room) k.fail('That cart is gone. Take another one.');
     if (cart.owner && cart.owner !== player.id) k.fail('Somebody was quicker and sits in that one. Take another.');
     const old = of(player);
     if (old && old !== cart) leave(player, 'other');

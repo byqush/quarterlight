@@ -24,7 +24,7 @@ function checkSession(dataDir) {
   const text = l.state === 'asking' ? 'Its window is waiting for an answer.' : l.state === 'starting' ? 'It is starting right now.' : `Running since ${moment(l.started)}, doors ${l.open ? 'open' : 'closed'}.`;
   const last = l.crashes?.at(-1);
   if (!last) return line('Running', l.state === 'asking' ? 'watch' : 'good', text, l.state === 'asking' ? 'Look at the Quarterlight window and answer it.' : '');
-  return line('Running', 'watch', `${text} It fell over ${l.crashes.length === 1 ? 'once' : `${l.crashes.length} times`}, last ${moment(last.at)}: ${reasonOf(last.tail) || last.code}`, `The whole story is in ${deskOf(dataDir).log}`);
+  return line('Running', 'watch', `${text} It crashed ${l.crashes.length === 1 ? 'once' : `${l.crashes.length} times`}, last ${moment(last.at)}: ${reasonOf(last.tail) || last.code}`, `The whole story is in ${deskOf(dataDir).log}`);
 }
 
 function checkCopies(dataDir, copies) {

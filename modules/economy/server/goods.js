@@ -1,6 +1,6 @@
 // How things come into the world and change hands. Everything goes through the inventory of the kernel; this file adds the numbers and
 // the history of artifacts, and the rules for handing something to another player.
-import { EARN_FIRST, PAY, tradable } from '../shared/rules.js';
+import { EARN_FIRST, EARN_NOT_TEXT, tradable } from '../shared/rules.js';
 
 export function createGoods(k) {
   k.db.migrate([
@@ -58,7 +58,7 @@ export function createGoods(k) {
       for (const { stack: id, qty } of lots) {
         const stack = inventory.get(id), def = defOf(stack?.item);
         if (!stack || stack.userId !== from || stack.qty < qty) k.fail('Something in this deal is not there any more.');
-        if (!tradable(def)) k.fail(`${def?.title ?? 'That'} cannot change hands.`);
+        if (!tradable(def)) k.fail(`${def?.title ?? 'That'} cannot be given away or sold.`);
         if (!inventory.move(id, to, qty)) k.fail('That could not be handed over.');
         if (isPiece(stack)) write(stack.item, stack.meta.no, to, how);
       }
@@ -91,7 +91,7 @@ export function createGoods(k) {
   // ── who may hand something to others ────────────────────────────────────
   const earned = userId => db.get('SELECT earned FROM economy_people WHERE user_id = ?', userId)?.earned ?? 0;
   /** How far somebody is, and why the purse shows more than that. */
-  const soFar = n => `You have earned ${n || 'none'} so far; the ${PAY.welcome} you started with do not count.`;
+  const soFar = n => `You have earned ${n || 'none'} so far. ${EARN_NOT_TEXT}`;
   /** A sentence that says why not, or null when it is fine. Whatever is missing is named at once: nobody sets a password only to read of the next hurdle. */
   function mayPay(userId) {
     const n = earned(userId);

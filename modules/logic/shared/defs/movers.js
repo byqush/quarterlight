@@ -31,7 +31,7 @@ export const MOVERS = [
     schema: { dx: 'num:-48..48', dy: 'num:-48..48', dz: 'num:-48..48', w: 'num:0.5..8', d: 'num:0.5..8', seconds: 'num:0.5..60', wait: 'num:0..20', shift: 'num:0..1', color: 'color' },
     fields: [
       num('dx', 'Goes sideways, metres', -48, 48), num('dy', 'Goes up, metres', -48, 48), num('dz', 'Goes back, metres (minus: forwards)', -48, 48), num('seconds', 'Seconds one way', 0.5, 60), num('wait', 'Rests, seconds', 0, 20),
-      num('shift', 'Starts at (0 to 1 of the round)', 0, 1), num('w', 'Width', 0.5, 8), num('d', 'Depth', 0.5, 8), { key: 'color', label: 'Lights', type: 'color' },
+      num('shift', 'Begins part-way (0.5 is half a round)', 0, 1), num('w', 'Width', 0.5, 8), num('d', 'Depth', 0.5, 8), { key: 'color', label: 'Lights', type: 'color' },
     ],
     gadget: { icon: 'move', blurb: 'Goes there and back. Always moving unless a wire tells it when.', ins: [port('run', 'Run', 'level')], outs: [] },
   },
@@ -49,9 +49,9 @@ export const MOVERS = [
     data: { kind: 'step', on: 2, off: 1.5, shift: 0, color: '#6aa8ff' }, schema: { kind: ['step', 'beat', 'wire'], on: 'num:0.3..60', off: 'num:0.3..60', shift: 'num:0..1', color: 'color' },
     fields: [
       { key: 'kind', label: 'Fades', type: 'choice', options: [{ value: 'step', label: 'After you step on it' }, { value: 'beat', label: 'In a steady rhythm' }, { value: 'wire', label: 'When a wire says so' }] },
-      num('on', 'Seconds solid', 0.3, 60), num('off', 'Seconds gone', 0.3, 60), num('shift', 'Starts at (0 to 1 of the round)', 0, 1), { key: 'color', label: 'Light', type: 'color' },
+      num('on', 'Seconds solid', 0.3, 60), num('off', 'Seconds gone', 0.3, 60), num('shift', 'Begins part-way (0.5 is half a round)', 0, 1), { key: 'color', label: 'Light', type: 'color' },
     ],
-    gadget: { icon: 'square-dashed', blurb: 'Here, and then not.', ins: [port('solid', 'Solid', 'level')], outs: [port('gone', 'Has faded')] },
+    gadget: { icon: 'square-dashed', blurb: 'A floor tile that goes away for a moment and comes back.', ins: [port('solid', 'Solid', 'level')], outs: [port('gone', 'Has faded')] },
   },
   {
     id: 'logic:launch', title: 'Launch pad', category: 'Movers', tags: ['jump', 'parkour', 'throw'], size: [1.8, 0.3, 1.8], colliders: [{ c: [0, 0.08, 0], h: [0.9, 0.08, 0.9] }],
@@ -63,6 +63,6 @@ export const MOVERS = [
     id: 'logic:telepad', title: 'Teleporter', category: 'Movers', tags: ['warp', 'travel'], size: [1.8, 2.6, 1.8], colliders: [{ c: [0, 0.06, 0], h: [0.9, 0.06, 0.9] }],
     data: { who: 'anyone', color: '#d58bff' }, schema: { who: whoRule, color: 'color' },
     fields: [{ key: 'color', label: 'Light', type: 'color' }, whoField],
-    gadget: { icon: 'send', blurb: 'Wire one to another: whoever steps on the first arrives at the second.', ins: [port('arrive', 'Bring them here')], outs: [port('sent', 'Send them')] },
+    gadget: { icon: 'send', blurb: 'Wire one to another: whoever steps on the first arrives at the second.', ins: [port('arrive', 'Bring them here')], outs: [port('sent', 'Stepped on')] },
   },
 ];

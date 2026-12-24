@@ -10,7 +10,7 @@ export const MEDALS = ['gold', 'silver', 'bronze'];
 export const MEDAL_NAMES = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze' };
 
 /** Coins on the house tracks: for coming in, for everybody one has beaten (up to three), and once in a lifetime for each medal. */
-export const PAYS = { finish: { change: 10, mile: 20 }, beaten: 5, most: 3, medal: { gold: 40, silver: 25, bronze: 15 } };
+export const PAYS = { finish: { change: 10, mile: 12 }, beaten: 5, most: 3, medal: { gold: 40, silver: 25, bronze: 15 } };
 export const payFor = (track, place, count) => (PAYS.finish[track] ?? 0) + Math.max(0, Math.min(PAYS.most, count - place)) * PAYS.beaten;
 
 /** What somebody reads from the other side of the yard: how a track goes, in one line. */
@@ -67,7 +67,7 @@ export function nextOf(d, medals) {
     return d.track === 'change' ? { id: 'mile', label: 'The Mile', text: 'You are quick enough for the big one: The Unwinding Mile.' } : { id: 'garage', label: 'Garage', text: 'Gold. The cart that did it has earned some paint.' };
   }
   const mine = d.before && d.before < d.ms ? d.before : d.ms, next = medals ? [...MEDALS].reverse().find(m => mine > medals[m]) : null;
-  if (!d.before) return again('A pale cart will drive with you now. That is you, just now.');
+  if (!d.before) return again('From now on your ghost drives with you: a pale cart, on your best run.');
   if (next) return again(`${mine < d.ms ? 'Your best is ' : ''}${secondsText(mine - medals[next])} ${mine < d.ms ? 'from' : 'to'} ${MEDAL_NAMES[next].toLowerCase()}. Your ghost knows the way.`);
   return again('Your ghost waits on the grid. Leave it behind.');
 }
@@ -76,8 +76,8 @@ export const CONTROL_HELP = [{
   id: 'race:race', title: 'Racing somebody', group: 'Playing',
   body: 'Go up to an orange sign in the yard of The Chutes, on foot or in a cart, and press [[interact.use]]. Everybody within 60 metres, everybody who sits in a cart there, and your party, also in other worlds, get a card and join with one key. '
     + `They have ${RULES.open / 1000} seconds. [[race.ready]] says that you need no more time: when all have said so, it starts at once. Alone it starts right away.\n\n`
-    + `Up to ${RULES.most} people race at a time. Once the first is through, the others have ${RULES.after / 1000} seconds.\n\n`
-    + 'From your second race on a pale cart drives with you: that is you, on your best run. Nobody can touch it, and only you see it.\n\n'
-    + `Coming in pays ${PAYS.finish.change} coins on Small Change and ${PAYS.finish.mile} on The Unwinding Mile, ${PAYS.beaten} more for each of up to ${PAYS.most} people behind you, and every medal pays once. The tables beside the signs show the best times.\n\n`
+    + `Up to ${RULES.most} people race at a time. Once the first one has finished, the others have ${RULES.after / 1000} seconds.\n\n`
+    + 'From your second race on, your ghost drives with you: a pale cart, on your best run. Nobody can touch it, and only you see it.\n\n'
+    + `Finishing pays ${PAYS.finish.change} coins on Small Change and ${PAYS.finish.mile} on The Unwinding Mile, ${PAYS.beaten} more for each of up to ${PAYS.most} people behind you, and every medal pays once. The tables beside the signs show the best times.\n\n`
     + 'On a road that somebody has built, the best times of that world are kept, but nothing is paid.',
 }];

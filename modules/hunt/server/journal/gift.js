@@ -58,7 +58,7 @@ export function createGift(hunt) {
     const key = `${a.id}>${b.id}`;
     if ((pauses.get(key) ?? 0) > k.now()) k.fail(`${b.name} said not yet. Give it a minute.`);
     const o = { id: k.uid('g'), from: person(a), to: person(b), line: engrave(a.id, line), room: ctx.room, stop: null };
-    o.stop = k.after(WAIT_S * 1000, () => end(o, 'late', `${o.to.name} did not answer. You still hold yours.`, `${o.from.name} took the hand down again.`));
+    o.stop = k.after(WAIT_S * 1000, () => end(o, 'late', `${o.to.name} did not answer. You still hold yours.`, `You did not answer in time. ${o.from.name} still holds theirs.`));
     offers.set(a.id, o);
     a.extra({ [EXTRA.out]: b.id });
     b.send(MSG.offer, { id: o.id, from: { ...o.from, color: a.user.color }, line: o.line, seconds: WAIT_S });
@@ -67,14 +67,14 @@ export function createGift(hunt) {
 
   k.net.on(MSG.back, { schema: SCHEMA.back, rate: [6, 10] }, ctx => {
     const o = offers.get(ctx.user.id);
-    if (o) end(o, 'back', null, `${o.from.name} took the hand back.`);
+    if (o) end(o, 'back', null, `${o.from.name} took it back. The quarter is still theirs to give.`);
     return {};
   });
 
   // ── the answer ──────────────────────────────────────────────────────────
   k.net.on(MSG.answer, { schema: SCHEMA.answer, rate: [10, 10], room: true }, (ctx, { id, yes }) => {
     const o = [...offers.values()].find(x => x.id === id && x.to.id === ctx.user.id);
-    if (!o) k.fail('That hand is not held out any more.');
+    if (!o) k.fail('That quarter is no longer held out to you.');
     if (!yes) {
       pauses.set(`${o.from.id}>${o.to.id}`, k.now() + PAUSE_MS);
       end(o, 'no', `${o.to.name} says: not yet. You still hold yours.`);
@@ -82,7 +82,7 @@ export function createGift(hunt) {
     }
     const a = o.room.players.get(o.from.id), b = ctx.player;
     if (!a || b.room !== o.room) k.fail(`${o.from.name} is not here any more.`);
-    if (a._lostAt) k.fail(`The line of ${a.name} is down. Try again in a moment.`);
+    if (a._lostAt) k.fail(`${a.name} has lost the connection. Try again in a moment.`);
     if (far(a, b) > SLACK) k.fail(`Go back to ${a.name} first. A quarter goes from hand to hand.`);       // the hand stays out
     if (blocked(a.id, b.id)) { end(o, 'off', 'That did not work out. You still hold yours.'); k.fail('That did not work out.'); }
     const no = engine.mayGive(a.id, b.id);

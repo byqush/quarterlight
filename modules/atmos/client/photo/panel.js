@@ -88,8 +88,8 @@ export function createPanel(app, a, lens, does) {
   const line = (...what) => h('span', null, what);
   const lines = {
     touch: () => [line('Left thumb flies, right thumb looks'), line('Jump rises, Down sinks'), line('Tap something to make it sharp')],
-    pad: () => [line(key(input.glyph('jump')), key(input.glyph('crouch')), ' up and down'), line(key('D-pad'), ' lens and film'), line(key('X'), ' sharpen the middle'), line(key('RT'), ' take it'), line(key('Start'), ' put it away')],
-    keys: () => [line('Drag to look around'), line(['forward', 'left', 'back', 'right'].map(id => key(input.glyph(id))), ' fly'), line(key(input.glyph('jump')), key(down), ' up, down'), line('Wheel for the lens'), line('Click makes sharp'), line(key('Enter'), ' take it'), line(key('Tab'), ' controls'), line(key('H'), ' hide them')],
+    pad: () => [line(key(input.glyph('jump')), key(input.glyph('crouch')), ' up and down'), line(key('D-pad'), ' lens and film'), line(key('X'), ' sharpen the middle'), line(key('RT'), ' take it'), line(key('Menu'), ' put it away')],
+    keys: () => [line('Drag to look around'), line(['forward', 'left', 'back', 'right'].map(id => key(input.glyph(id))), ' fly'), line(key(input.glyph('jump')), key(down), ' up, down'), line('Wheel for the lens'), line('Click something to make it sharp'), line(key('Enter'), ' take it'), line(key('Tab'), ' controls'), line(key('H'), ' hide them')],
   };
   const hint = h('div.atmos-photo-hint');
   /** A tap on a button of the menu looks like a mouse for a moment, so the hint follows what is really in the hands. */

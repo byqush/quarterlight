@@ -14,7 +14,7 @@ export function createCommon(k) {
     k.net.on(name, m, fn);
   }
 
-  const known = id => k.users.get(id) ?? k.fail('That person does not exist any more.');
+  const known = id => k.users.get(id) ?? k.fail('That person has no account here any more.');
   const nameOf = id => k.users.get(id)?.name ?? 'Somebody';
 
   /** Safe to send to anyone: { id, name, color, avatar, initials, role, online, row }, or null when there is no such person. Where somebody is, only whereIs says. */

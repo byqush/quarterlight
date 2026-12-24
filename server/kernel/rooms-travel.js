@@ -81,7 +81,7 @@ export function createTravel(kernel, r) {
   function finish(userId, token) {
     if (trips.get(userId) !== token) fail('You are already on your way somewhere else.');
     trips.delete(userId);
-    if (r.closing || !online(userId)) fail('That person is not here right now.');
+    if (r.closing || !online(userId)) fail('That person is not online right now.');
   }
 
   /** The room of a world somebody asked for, by id or by name in the address, after every check. Whoever asks twice gets only the last one. */
@@ -115,7 +115,7 @@ export function createTravel(kernel, r) {
   /** For modules: moves somebody without asking whether they may. In the same room it is a teleport. */
   async function send(userId, worldId, { instance, at, mark } = {}) {
     const world = r.needWorld(worldId), user = users.get(userId);
-    if (!user || !online(userId)) fail('That person is not here right now.');
+    if (!user || !online(userId)) fail('That person is not online right now.');
     const token = begin(userId);
     let room;
     try { room = instance && !OPEN.test(instance) ? await open(worldId, { instance }) : await pick(world, user, instance); } catch (err) { drop(userId, token); throw err; }

@@ -158,7 +158,7 @@ export function create(race) {
     app.ui.root.classList.add('race-drive-on');
     sides();
     app.bus.emit('race:seat', { on: true });
-    if (!racing) app.tryUse('shell')?.hint?.('race.first', 'Hold [[race.drift]] in a bend. Let go when the sparks turn white, and it shoves you forward.', { ms: 9000, still: () => id !== null });
+    app.tryUse('shell')?.hint?.('race.first', 'Hold [[race.drift]] in a bend. Let go when the sparks turn white, and you get a push.', { ms: 9000, still: () => id !== null });
   }
   /**
    * The body was moved by somebody else, by the server that did not believe a jump for example, and no seat has come after it. The server still has me in
@@ -212,7 +212,7 @@ export function create(race) {
 
   function getOut() {
     const t = performance.now();
-    if (racing && race.run && t - sureAt > SURE) { sureAt = t; app.ui.toast(`Once more ${input.glyph('race.leave')}, and you give up this race.`, { kind: 'warn', ms: SURE }); return; }
+    if (racing && race.run && t - sureAt > SURE) { sureAt = t; app.ui.toast(`Press ${input.glyph('race.leave')} once more to give up this race.`, { kind: 'warn', ms: SURE }); return; }
     sureAt = -1e9;
     drive.leave();
   }

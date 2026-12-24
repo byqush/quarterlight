@@ -123,7 +123,7 @@ export function createThings({ app, inCity, inBelow, state, now }, change) {
       if (fresh) { app.audio.play('hub:lever', { at }); app.fx.burst('sparks', at); app.fx.burst('coin', at, { scale: 2 }); app.camera.shake?.(0.3); }
       app.ui.banner('The coins are running', { sub: mine ? 'The whole city reads your name. The door behind the lever leads up there, the chute back down.' : `${value.by} pulled the lever.`, tone: 'ember', ms: 4800 });      // short: whoever hurries up to the city reads the next one there
       goal();
-    } else if (inCity()) app.ui.banner('The coins are running', { sub: mine ? 'You did that. Take the coinway while it lasts, it begins at the southern end of the terrace.' : `${value.by} pulled the lever below the Glass. The coinway begins at the southern end of the terrace.`, tone: 'ember', ms: 8000 });
+    } else if (inCity()) app.ui.banner('The coins are running', { sub: mine ? 'You did that. Ride along on the coinway, the brass chute at the southern end of the terrace.' : `${value.by} pulled the lever below the Glass. Ride along on the coinway, the brass chute at the southern end of the terrace.`, tone: 'ember', ms: 8000 });
   }
   app.store.on('state', () => { if (inCity() || inBelow()) pulled(state(STATE.rush), true); });
   app.bus.on('world:enter', () => {

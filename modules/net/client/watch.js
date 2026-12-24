@@ -106,7 +106,7 @@ export function createWatch(c) {
     own.blend = target && Math.hypot(target.x - at.x, target.y - at.y, target.z - at.z) < NEAR ? BLEND : 0;
     own.off = app.camera.push('net.watch', {
       update(cam, dt) {
-        try { follow(cam, dt); } catch (err) { app.log.error('The view over the shoulder failed', err); setTimeout(() => finish('The view was lost, so you are back with yourself.')); }
+        try { follow(cam, dt); } catch (err) { app.log.error('The view over the shoulder failed', err); setTimeout(() => finish('Watching stopped by itself. You can start again.')); }
       },
     }, { blend: own.blend, priority: 30 });
     const quiet = app.engine.onUpdate(hands, ORDER.INPUT + 0.5);
@@ -140,7 +140,7 @@ export function createWatch(c) {
     if (!now || !bar) return;
     const p = app.players.get(now.id), touch = app.input.device === 'touch', more = others().some(id => id !== now.id);
     const until = p?.extra?.[EXTRA.lost], left = until ? Math.max(0, Math.ceil((until - app.net.now()) / 1000)) : 0;
-    const name = p?.name ?? now.name ?? '', state = !p ? 'On the way through a door' : left ? `The line broke. The place is kept for ${left} s` : '';
+    const name = p?.name ?? now.name ?? '', state = !p ? 'On the way through a door' : left ? `Connection lost. The place is kept for ${left} s` : '';
     const keys = ['net.watch.back', 'net.watch.next'].map(id => app.input.glyph(id)), text = [now.id, name, p?.color, state, more, touch, keys, app.input.device].join('|');
     if (text === drawn) return;
     drawn = text;
@@ -200,7 +200,7 @@ export function createWatch(c) {
     const call = ++calls, first = id ?? ids?.[0], { player } = app;
     if (!first) throw new Error('There is nobody to watch.');
     if (app.travel.busy) throw new Error('You are on your way. Try again when you have arrived.');
-    if (player.mode === 'seat' && !player.seat) throw new Error('Step out first, then you can watch.');       // a vehicle nobody steers would go on
+    if (player.mode === 'seat' && !player.seat) throw new Error('You are driving. Get out first, then you can watch.');       // a vehicle nobody steers would go on
     const got = await app.net.request('net.watch', { id: first });
     if (call !== calls) return;                              // somebody else was chosen meanwhile, that answer counts
     const p = app.players.get(got.id);
@@ -272,7 +272,7 @@ export function createWatch(c) {
       if (app.players.get(id)) aim(id); else finish();
     } catch (err) { if (now !== mine) return; if (err.offline) mine.offline = true; else finish(err.message, { tell: false }); }
   });
-  app.bus.on('player:hurt', () => { if (now && !now.away) finish('You were hurt, so you are back in your own shoes.'); });
+  app.bus.on('player:hurt', () => { if (now && !now.away) finish('You were hurt, so you stopped watching.'); });
 
   // ── keys ────────────────────────────────────────────────────────────────
   const watching = () => now !== null && !now.away, group = 'People';
@@ -309,7 +309,7 @@ export function createWatch(c) {
 
   // The server keeps the switch, so that it is the same on every device. The setting here follows it, unless it was moved before the server could hear it.
   const KEY = 'net.watchable';
-  app.settings.define(KEY, { label: 'Others may watch me', group: 'Privacy', type: 'toggle', default: true, help: 'They look over your shoulder until they stop. You always see how many there are. Switched off, everybody who is watching stops at once.' });
+  app.settings.define(KEY, { label: 'Others may watch me', group: 'Privacy', type: 'toggle', default: true, help: 'They see you and what happens around you, until they stop. You always see how many there are. Switched off, everybody who is watching stops at once.' });
   let heard = false, unsaid = null;
   const mine = () => app.players.get(c.kit.me());
   function hear() {

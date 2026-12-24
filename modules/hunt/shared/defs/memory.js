@@ -5,14 +5,14 @@ import { TAPE } from './common.js';
 export const X0 = 64, FLOOR = 8;
 
 /**
- * The four memories in the order one meets them from the bench, left to right. title stands over the doorway, name is used in sentences, color is the light
+ * The four memories in the order one meets them from the bench, left to right. title stands over the doorway, name is the same words for a sentence, color is the light
  * that falls out of the doorway, box says where somebody is inside (feet: x0, z0, x1, z1), door is the middle of the opening and the yaw of its front.
  */
 export const ROOMS = [
-  { id: 'pier', title: 'THE LAST DAY OF SUMMER', name: 'the pier', color: '#ff9a52', box: [X0 + 0, 40, X0 + 44, 90], door: [X0 + 53, 64.5, Math.PI / 2], bed: 'hunt:memory-sea' },
-  { id: 'launderette', title: 'TANSY STREET', name: 'the launderette', color: '#58e0d0', box: [X0 + 53, 46, X0 + 59, 59], door: [X0 + 56.5, 62, 0], bed: 'hunt:memory-drums' },
-  { id: 'hall', title: 'AFTER CLOSING', name: 'the hall', color: '#ff5f86', box: [X0 + 69, 44, X0 + 85, 59], door: [X0 + 71.5, 62, 0], bed: 'hunt:memory-hum' },
-  { id: 'van', title: 'NO CALLS BEFORE NOON', name: 'the van', color: '#7fb0ff', box: [X0 + 77.5, 62, X0 + 89, 67], door: [X0 + 75, 64.5, -Math.PI / 2], bed: 'hunt:memory-rain' },
+  { id: 'pier', title: 'THE LAST DAY OF SUMMER', name: 'The Last Day of Summer', color: '#ff9a52', box: [X0 + 0, 40, X0 + 44, 90], door: [X0 + 53, 64.5, Math.PI / 2], bed: 'hunt:memory-sea' },
+  { id: 'launderette', title: 'TANSY STREET', name: 'Tansy Street', color: '#58e0d0', box: [X0 + 53, 46, X0 + 59, 59], door: [X0 + 56.5, 62, 0], bed: 'hunt:memory-drums' },
+  { id: 'hall', title: 'AFTER CLOSING', name: 'After Closing', color: '#ff5f86', box: [X0 + 69, 44, X0 + 85, 59], door: [X0 + 71.5, 62, 0], bed: 'hunt:memory-hum' },
+  { id: 'van', title: 'NO CALLS BEFORE NOON', name: 'No Calls Before Noon', color: '#7fb0ff', box: [X0 + 77.5, 62, X0 + 89, 67], door: [X0 + 75, 64.5, -Math.PI / 2], bed: 'hunt:memory-rain' },
 ];
 /** Her corner, behind the shutter. */
 export const CORNER = { box: [X0 + 60.5, 49, X0 + 67.5, 60.6], shutter: [X0 + 64, 62] };
@@ -39,7 +39,7 @@ const SHAPES = {
   seat: { size: [0.56, 1, 0.56], colliders: [{ c: [0, 0.24, 0], h: [0.23, 0.24, 0.23] }, { c: [0, 0.75, -0.22], h: [0.23, 0.26, 0.04] }], data: { kind: 'wood', color: '#8f2138' }, schema: { kind: ['wood', 'canvas', 'office'], color } },
   lamp: { size: [0.7, 1.8, 0.7], colliders: 'none', data: { kind: 'bench', on: false }, schema: { kind: ['bench', 'standing', 'ceiling'], on: yes } },
 };
-const BURN = { bench: 'Let the lamp on the bench burn', standing: 'Let the standing lamp burn', ceiling: 'Let the lamp above you burn' };
+const BURN = { bench: 'Light the bench lamp', standing: 'Light the standing lamp', ceiling: 'Light the ceiling lamp' };
 const touch = (shape, use, range = 2.6) => ({ ...SHAPES[shape], use, range });
 
 export const PROPS = [
@@ -82,7 +82,7 @@ export const PROPS = [
   still('evening-clock', 'Clock', SHAPES.clock.size, touch('clock', 'Turn the hands', 3)),
   still('evening-cups', 'Tray', SHAPES.cups.size, touch('cups', 'Set out the cups')),
   still('evening-seat', 'Chair', SHAPES.seat.size, touch('seat', 'Turn the chair')),
-  still('evening-lamp', 'Lamp', SHAPES.lamp.size, touch('lamp', prop => BURN[prop?.data?.kind] ?? 'Let this one burn')),
+  still('evening-lamp', 'Lamp', SHAPES.lamp.size, touch('lamp', prop => BURN[prop?.data?.kind] ?? 'Light this lamp')),
   still('evening-coin', 'Coin', [0.16, 0.16, 0.16], { colliders: 'none', use: 'Move the coin', range: 2.6, data: { hang: 0 }, schema: { hang: 'int:0..2' } }),
   still('corner-bits', 'Cash box and hook', [1.6, 1.2, 0.5], { ...wall }),
   still('tag', 'Inventory tag', [0.24, 0.3, 0.05], { colliders: 'none', data: { text: 'ITEM 0417' }, schema: { text } }),
@@ -96,7 +96,7 @@ export const ITEMS = [];
 export const HELP = [
   {
     id: 'hunt:repair-shop', title: 'The Repair Shop', group: 'The Hunt',
-    body: 'Below the terrace of Overglass stands the lowest house of the city: the workshop of Ida Arkwright, kept as she left it.\n\nFour doorways lead from the bench into evenings she remembered. Behind the grey shutter is her own corner, which Amalgam has tidied. The shutter opens for whoever has been in all four.\n\nYou can go in alone. If a friend stands beside you when you lift the shutter, they are asked to come along, and what one of you moves the other sees.',
+    body: 'Below the terrace of Overglass stands the lowest house of the city: the workshop of Ida Arkwright, kept as she left it, all but one room.\n\nFour doorways near the bench lead into her memories. Behind the grey shutter is her own room, which Amalgam has tidied. The shutter opens for you once you have been in all four memories.\n\nYou can go in alone. If a friend stands beside you when you lift the shutter, they are asked to come along, and what one of you moves the other sees.',
   },
 ];
 export const GREY = TAPE.ash;

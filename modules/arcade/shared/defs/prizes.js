@@ -38,7 +38,7 @@ export const PRIZES = [
 ];
 
 export const ITEMS = [
-  { id: TICKET, title: 'Ticket', blurb: 'Pink, perforated and worth exactly what the counter in the Tuppenny says. Every run at a machine there pays a few.', kind: 'ticket', rarity: 'common', stack: 9999, tradable: false, icon: 'ticket', color: '#ff4f7b' },
+  { id: TICKET, title: 'Ticket', blurb: 'Pink, perforated and worth exactly what the counter in The Tuppenny says. Every run at a machine there pays a few.', kind: 'ticket', rarity: 'common', stack: 9999, tradable: false, icon: 'ticket', color: '#ff4f7b' },
   ...PRIZES,
 ];
 

@@ -398,8 +398,8 @@ export function createProps(app) {
   }
 
   // ── what I changed last ───────────────────────────────────────────────
-  const mine = new Map();                                       // id -> when I placed, changed or removed it
-  const forget = () => { const t = performance.now() - MINE_MS; for (const [id, at] of mine) { if (at > t) break; mine.delete(id); } };
+  const mine = new Map();                                       // id -> when I placed, changed or removed it. Nothing is forgotten while the server cannot save this world, see net.js
+  const forget = () => { if (app.net._unsaved) return; const t = performance.now() - MINE_MS; for (const [id, at] of mine) { if (at > t) break; mine.delete(id); } };
   const note = id => { forget(); mine.delete(id); mine.set(id, performance.now()); };
   app.bus.on('net:lost', forget);
   /** True when the line is back in time. */

@@ -1,4 +1,5 @@
 // Measures frames: time between them, time in JavaScript and, where the browser allows it, time of the graphics chip.
+import { GAP } from './engine-quality.js';
 
 const KEEP = 120;                 // frames in the statistics
 
@@ -45,7 +46,7 @@ export function createStats() {
 
   return {
     push(interval, cpuMs, gpuMs) {
-      if (interval < 1000) { spans[at] = interval; at = (at + 1) % KEEP; n = Math.min(n + 1, KEEP); }
+      if (interval <= GAP) { spans[at] = interval; at = (at + 1) % KEEP; n = Math.min(n + 1, KEEP); }
       cpu = ease(cpu, cpuMs);
       if (gpuMs !== null) gpu = ease(gpu, gpuMs);
     },

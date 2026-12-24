@@ -206,6 +206,29 @@ test('an account takes its name from a guest who left, not from one who plays', 
   assert.equal(k.users.get(ann.id).name, 'Ann 2');
 });
 
+test('a guest who types their own name at the title goes on as themselves, with a password or without', async t => {
+  const k = await start(t), gil = await guest(k, 'Gil');
+  k.wallet.grant(gil.id, 25, 'test');
+  const same = await post(k, '/api/guest', { name: ' gil ' }, gil.cookie);
+  assert.deepEqual([same.json.me.id, same.json.me.name], [gil.id, 'Gil'], 'PLAY with the own name');
+  assert.equal((await post(k, '/api/guest', { name: 'Gil' }, gil.cookie)).json.me.id, gil.id, 'an answer that got lost on the way must not lock the guest out');
+  assert.match((await post(k, '/api/signup', { name: 'Gil', password: 'short' }, same.cookie)).json.error, /8 characters/);
+  k.users._online(gil.id, 1);                                    // another tab still plays: it is the same person
+  const kept = await post(k, '/api/signup', { name: 'gil', password: 'long enough' }, same.cookie);
+  k.users._online(gil.id, -1);
+  assert.deepEqual([kept.json.me.id, kept.json.me.name, kept.json.me.guest, k.wallet.balance(gil.id)], [gil.id, 'Gil', false, 25]);
+  assert.equal((await post(k, '/api/login', { name: 'Gil', password: 'long enough' })).json.me.id, gil.id);
+
+  // The name alone opens nothing, and another name is another person.
+  const mia = await guest(k, 'Mia');
+  assert.notEqual((await post(k, '/api/guest', { name: 'Mia' })).json.me.id, mia.id);
+  assert.notEqual((await post(k, '/api/guest', { name: 'Mia', another: true }, mia.cookie)).json.me.id, mia.id);
+  const noa = await post(k, '/api/signup', { name: 'Noa', password: 'long enough' }, mia.cookie);
+  assert.notEqual(noa.json.me.id, mia.id);
+  assert.equal(k.users.get(mia.id).guest, true);
+  assert.equal((await post(k, '/api/guest', { name: 'Noa' }, noa.cookie)).status, 409, 'a name with a password still asks');
+});
+
 test('one name, many sign-ups at the same moment: one account, one admin', async t => {
   const k = await start(t);
   const all = await Promise.all(Array.from({ length: 8 }, (_, i) => post(k, '/api/signup', { name: i % 2 ? 'Same' : 'sAME', password: 'long enough' })));

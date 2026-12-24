@@ -25,12 +25,12 @@ export function create(arena) {
       if (!Number.isInteger(stake) || stake < 0 || stake > 50) throw new Error(`pots.open: the stake must be 0 to 50, got ${stake}`);
       if (!people.length || new Set(people).size !== people.length) throw new Error('pots.open: everybody once, please');
       if (stake) for (const p of people) {
-        if (k.wallet.balance(p) < stake) k.fail(`${nameOf(p)} does not have ${stake} coins. Agree on less, or fight for nothing.`);
+        if (k.wallet.balance(p) < stake) k.fail(`${nameOf(p)} does not have ${stake} coins. Agree on less, or fight without coins.`);
         const left = pots.left(p);
-        if (left < stake) k.fail(left ? `${nameOf(p)} can only put ${left} more at stake today. Agree on less.` : `${nameOf(p)} has put enough at stake for today. Fight for nothing, it hurts less.`);
+        if (left < stake) k.fail(left ? `${nameOf(p)} can only put ${left} more at stake today. Agree on less.` : `${nameOf(p)} has put ${DAY_MOST} coins at stake today, and that is the most. You can still fight without coins.`);
       }
       return k.db.tx(() => {
-        for (const p of people) if (stake && !k.wallet.spend(p, stake, 'Your stake in the Breakers', `arena:stake:${id}:${p}`)) k.fail(`${nameOf(p)} does not have ${stake} coins.`);
+        for (const p of people) if (stake && !k.wallet.spend(p, stake, 'Your stake in The Breakers', `arena:stake:${id}:${p}`)) k.fail(`${nameOf(p)} does not have ${stake} coins.`);
         k.db.run('INSERT INTO arena_pots (id, stake, people, open, at) VALUES (?, ?, ?, 1, ?)', id, stake, JSON.stringify(people), k.now());
         return true;
       });
@@ -60,7 +60,7 @@ export function create(arena) {
   const given = new WeakMap();                                              // fighter -> Map watcher id -> times
   k.net.on(MSG.cheer, { schema: SCHEMA.cheer, rate: [10, 5], room: true }, ({ player, room, user }, { id }) => {
     const f = fight.target(room, id), mine = fight.of(player);
-    if (mine && mine.bout.kind !== 'court') k.fail('You are busy yourself.');
+    if (mine && mine.bout.kind !== 'court') k.fail('Finish your own fight first.');
     if (!f?.player || f === mine || f.state !== 'up' || f.bout.kind === 'court') k.fail(NOBODY);
     if (k.tryUse('accounts')?.blocked?.(user.id, f.id)) k.fail(NOBODY);                     // the same words, so nobody learns who blocked whom
     if (f.sh >= FULL) k.fail(`The shield of ${f.name} is full. Keep your coins.`);

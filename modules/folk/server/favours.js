@@ -81,7 +81,7 @@ export function create(folk) {
   }
   function take(userId, id) {
     const s = load(userId), f = kinds().get(id);
-    if (!f) k.fail('Nobody asks for that.');
+    if (!f) k.fail('Nobody needs that right now. The list of favours shows who has something to ask.');
     if (s.open.some(o => o.id === id)) return list(userId, s);
     if (s.open.length >= OPEN_AT_ONCE) k.fail(`You have promised ${OPEN_AT_ONCE} favours already. Finish one, or give one up in the list of favours.`);
     if (s.done[f.id] === s.day) k.fail('You have done that today. Tomorrow it will be needed again.');

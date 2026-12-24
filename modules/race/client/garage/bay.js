@@ -201,7 +201,7 @@ export function createBay(race, garage) {
       if (lacking.length) {
         foot.replaceChildren(h('p.race-bay-note', null, 'Only tried on. It goes back when you leave.'), ...lacking.map(part => {
           const short = part.price === null ? 0 : part.price - coins;
-          return h('div.race-bay-offer', null, h('div.grow', null, h('strong', null, part.title), part.price === null ? h('p', null, part.earn) : short > 0 ? h('p', null, `${short} more ${short === 1 ? 'coin' : 'coins'} to go. Every race you finish pays some.`) : null),
+          return h('div.race-bay-offer', null, h('div.grow', null, h('strong', null, part.title), part.price === null ? h('p', null, part.earn) : short > 0 ? h('p', null, `You need ${short} more ${short === 1 ? 'coin' : 'coins'}. Finishing a race in The Chutes pays some.`) : null),
             part.price === null ? icon('trophy', 20) : h('button.primary', { type: 'button', disabled: buying || short > 0, onclick: () => buy(part) }, 'Buy for ', h('span.coins', { 'aria-label': `${part.price} coins` }, String(part.price))));
         }), h('button.wide', { type: 'button', onclick: () => set(Object.fromEntries(lacking.map(p => [p.kind, garage.mine.look[p.kind]])), 'race:garage-fit') }, icon('undo-2', 18), 'Put it back'));
       } else {

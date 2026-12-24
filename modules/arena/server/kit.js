@@ -24,8 +24,8 @@ const BACK = 2.4;                         // metres outside the light to which o
 const NEEDS = {
   nopost: `There is no arena post near enough. Put one within ${KIT_LIMIT.reach} metres: its light is the ground one fights on.`,
   small: `It needs more room. Set the radius of the arena post to ${ROOMY} metres or more.`,
-  off: 'The arena post is switched off. Something is wired to its switch.',
-  many: `Only ${KIT_LIMIT.posts} arena posts can work in one world.`,
+  off: 'The arena post is switched off. Use the switch it is wired to, or cut the wire.',
+  many: `Only ${KIT_LIMIT.posts} arena posts can work in one world. Take one away.`,
   busy: 'It is here already. Look up.',
   full: `${KIT_LIMIT.machines} machines are at work already, and more do not fit.`,
 };
@@ -234,14 +234,14 @@ export function create(arena) {
   for (const type of [PROP.post, PROP.spawner]) k.props.handle(type, { open: (room, prop) => kitOf(room)?.add(prop), remove: (room, prop) => kitOf(room)?.drop(prop) });
   k.props.handle(PROP.bell, {
     open: (room, prop) => kitOf(room)?.add(prop), remove: (room, prop) => kitOf(room)?.drop(prop),
-    use: (room, prop, player) => arena.bosses?.ring?.(room, prop, player) ?? k.fail('This bell has lost its tongue.'),
+    use: (room, prop, player) => arena.bosses?.ring?.(room, prop, player) ?? k.fail('This bell does not work right now. Try again in a moment.'),
   });
   k.bus.on('prop:update', ({ room, prop }) => { if (room.data.arenaKit && [PROP.post, PROP.spawner, PROP.bell].includes(prop.type)) room.data.arenaKit.stale = true; });
 
   return {
     api: {
       ring(room, prop, player) {
-        const kit = kitOf(room), e = kit?.parts.get(prop.id) ?? k.fail('This bell has lost its tongue.'), why = kit.call(e, player);
+        const kit = kitOf(room), e = kit?.parts.get(prop.id) ?? k.fail('This bell does not work right now. Try again in a moment.'), why = kit.call(e, player);
         if (why) k.fail(NEEDS[why]);
         return { in: true };
       },

@@ -5,16 +5,17 @@ import { createGhost } from './control/ghost.js';
 import { createResult } from './control/result.js';
 
 const WHY = {
-  gone: ['Your line was gone for too long, and the race went on. The next one begins where this one did.', 'warn'],
-  late: ['The others were off before you got here. The next race is yours, right now.', 'info'],
-  quit: ['You are out of the race. The next one begins where this one did.', 'info'],
+  gone: ['You were offline too long, and the race went on without you.', 'warn'],
+  late: ['The others started before you arrived. A new race starts for you now.', 'info'],
+  quit: ['You are out of this race.', 'info'],
 };
+const AFRESH = { house: 'The orange signs in the yard start a new one.', built: 'The start arch starts a new one.' };       // the Mile begins high up in the tower, but its sign stands in the yard
 
 export function create(race) {
   const { app } = race, { ui, input } = app, { h, icon } = ui;
   const boards = createBoards(race), ghost = createGhost(race), result = createResult(race, { follow });
   const cards = new Map();                   // race id -> close()
-  let raceId = null, track = '', counted = null, off = false;
+  let raceId = null, track = '', counted = null, hurried = null, off = false;
 
   // ── somebody asks ───────────────────────────────────────────────────────
   function answer(id, yes) {
@@ -30,7 +31,7 @@ export function create(race) {
     if (seconds < 1 || race.run) return;
     const say = app.tryUse('social')?.ask ?? lone, far = !race.track(d.track);
     cards.set(d.race, say({
-      id: `race.${d.race}`, icon: 'flag', tone: 'ember', title: `${d.name} is on the grid`, text: far ? `${d.title}, in The Chutes. You are taken there.` : `${d.title}. Do you race along?`, yes: 'Race', no: 'Not now', seconds,
+      id: `race.${d.race}`, icon: 'flag', tone: 'ember', title: `${d.name} starts a race`, text: far ? `${d.title}, in The Chutes. You are taken there.` : `${d.title}. Race with them?`, yes: 'Race', no: 'Not now', seconds,
       onYes: () => answer(d.race, true), onNo: () => answer(d.race, false), onGone: () => cards.delete(d.race),
     }));
   });
@@ -48,7 +49,7 @@ export function create(race) {
     app.audio.play('ui:notice');
     return () => mine.end(null);
   }
-  input.action('race.yes', { label: 'Race along', group: 'Driving', keys: ['KeyY'], pad: 'Right', hidden: true, when: () => !!asked }, { down: () => asked?.end(asked.d.onYes) });
+  input.action('race.yes', { label: 'Join a race', group: 'Driving', keys: ['KeyY'], pad: 'Right', hidden: true, when: () => !!asked }, { down: () => asked?.end(asked.d.onYes) });
   input.action('race.no', { label: 'Not now', group: 'Driving', keys: ['KeyN'], pad: 'Left', hidden: true, when: () => !!asked }, { down: () => asked?.end(asked.d.onNo) });
 
   // ── on the grid ─────────────────────────────────────────────────────────
@@ -78,8 +79,8 @@ export function create(race) {
     el.title.textContent = s.title;
     el.time.textContent = `GO in ${left}`;
     el.list.replaceChildren(...s.racers.map(r => h('li', { class: r.here ? (r.ready ? 'is-ready' : '') : 'is-coming' }, h('i', { style: { background: r.color }, 'aria-hidden': 'true' }), r.id === me() ? 'You' : r.name, r.here ? (r.ready ? icon('check', 15) : null) : h('small', null, 'on the way'))));
-    const quick = s.openUntil - race.now() < RULES.alone + 200;
-    el.line.textContent = mine?.ready ? (alone ? 'Off you go.' : 'Waiting for the others to be ready.') : quick ? (alone ? 'The road is yours.' : 'Everybody is here.') : alone ? 'The people near by and your party are asked.' : 'When all are ready, it starts at once.';
+    const quick = s.openUntil - race.now() < RULES.alone + 200, pedal = input.device === 'touch' ? 'Push the stick' : `Press ${input.glyph(input.device === 'pad' ? 'race.gas' : 'forward')}`;
+    el.line.textContent = mine?.ready ? (alone ? 'Off you go.' : 'Waiting for the others to be ready.') : quick ? `${pedal} exactly on GO: that gives a push.` : alone ? 'The people near by and your party are asked.' : 'When all are ready, it starts at once.';
     el.ready.replaceChildren(...cap('race.ready', alone ? 'Start now' : 'Ready'));
     el.ready.hidden = !!mine?.ready || quick;
     el.out.replaceChildren('Not this time');
@@ -104,7 +105,7 @@ export function create(race) {
   let nudge = 0;
   app.bus.on('race:seat', ({ on }) => {
     clearTimeout(nudge);
-    if (on && !race.run) nudge = setTimeout(() => { if (!race.run && !state() && app.props.all(PROP.board).length) app.tryUse('shell')?.hint?.('race.signs', 'The lit signs start a race. Drive up to one.', { ms: 9000, still: () => app.player.mode === 'seat' && !race.run }); }, 13000);
+    if (on && !race.run) nudge = setTimeout(() => { if (!race.run && !state() && app.props.all(PROP.board).length) app.tryUse('shell')?.hint?.('race.signs', 'The orange signs start a race. Drive up to one.', { ms: 9000, still: () => app.player.mode === 'seat' && !race.run }); }, 13000);
   });
   input.action('race.ready', { label: 'Ready to race', group: 'Driving', keys: ['KeyY'], pad: 'Right', priority: -5, when: undecided, touch: { label: 'Ready', order: 0 } }, { down: ready });
 
@@ -113,6 +114,12 @@ export function create(race) {
   function look() {
     grid();
     const s = state();
+    // From the first at the finish on the others have little time: they hear it once, and not when nothing is left of it.
+    if (s?.phase === 'run' && hurried !== s.id && s.racers.some(r => r.ms) && s.racers.some(r => r.id === me() && !r.ms && !r.out)) {
+      const left = Math.round((s.endsAt - race.now()) / 1000);
+      hurried = s.id;
+      if (left > 3) ui.toast(`The first one has finished. You have ${left} seconds left.`, { kind: 'info', ms: 5000 });
+    }
     if (!s || (s.phase !== 'count' && s.phase !== 'run') || counted === s.id) return;
     counted = s.id;
     if (race.now() < s.goAt) app.tryUse('shell')?.count?.(3, { until: s.goAt });
@@ -128,7 +135,7 @@ export function create(race) {
     edge(!!run);
     if (!run) {
       if (raceId && why === 'time') result.show({ race: raceId, track, late: true });
-      else if ((raceId || why === 'late') && WHY[why] && !off) ui.toast(WHY[why][0], { kind: WHY[why][1], ms: 6000 });
+      else if ((raceId || why === 'late') && WHY[why] && !off) ui.toast(why === 'late' ? WHY.late[0] : `${WHY[why][0]} ${app.props.all(PROP.board).length ? AFRESH.house : AFRESH.built}`, { kind: WHY[why][1], ms: 6000 });
       raceId = null;
       if (why !== 'finish') ghost.stop();
       grid();
@@ -146,7 +153,7 @@ export function create(race) {
   });
   let startAt = 0;
   function begin(run) {
-    if (run.best && ghost.run(run.track, run.startAt)) app.tryUse('shell')?.hint?.('race.ghost', 'The pale cart is you, on your best run.', { ms: 7000, still: () => !!race.run });
+    if (run.best && ghost.run(run.track, run.startAt)) app.tryUse('shell')?.hint?.('race.ghost', 'The pale cart is your ghost: you, on your best run.', { ms: 7000, still: () => !!race.run });
   }
   app.net.on(MSG.ghost, d => { ghost.learn(d); if (race.run?.track === d.track) ghost.run(d.track, race.run.startAt); });
   app.bus.on('state', ({ key }) => { if (STATE.isRace(key)) look(); });

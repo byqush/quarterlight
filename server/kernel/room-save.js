@@ -40,6 +40,7 @@ export class Keeper {
     const { kernel } = this, t = kernel.now();
     this.due = t + WAIT_MS;
     this.failed ||= t;
+    this.watch.failing.add(this);
     if (t - this.logged >= LOG_MS) { this.logged = t; kernel.log.error(`${this.name} could not be saved, trying again every second:`, err); }
     if (t - this.failed >= TELL_MS) this.watch.failed(this, err);
   }
@@ -68,7 +69,7 @@ export class Keeper {
 }
 
 // ── who hears of it ─────────────────────────────────────────────────────────
-const BUILDER = 'The server cannot save right now and keeps trying. What you build stays as long as it runs, so better wait with anything big.';
+const BUILDER = 'The server cannot save right now and keeps trying. Leave this page open: it remembers your blocks until they are saved. Better wait with anything big.';
 const HOST = {
   full: 'The worlds cannot be saved: the disk is full. Make room on it.',
   locked: 'The worlds cannot be saved: another program holds their file. Close that program, a backup perhaps.',
@@ -81,11 +82,16 @@ const AGAIN = 'The server saves again. Everything that was built is kept.';
  * Tells people when worlds cannot be saved, each of them once, and once more when it works again: whoever is in such a world, and the admins wherever they are.
  * rooms.js asks it to look around once a second, so whoever arrives in between, or was gone for a moment, hears it as well.
  * Event on the bus: 'server:saving' { ok, why }, why: see whyNot in db.js.
+ *
+ * Their pages hear of it at the first write that fails, long before people do, and without a word on the screen: 'world.saving' { world, ok }.
+ * From then on client/kernel/net.js remembers every block of its player in this world until ok is true, and builds them once more should the server stop before that.
  */
 export class SaveWatch {
   constructor(kernel) {
     this.kernel = kernel;
-    this.worlds = new Set();             // keepers that cannot write
+    this.worlds = new Set();             // keepers that cannot write, and it is no hiccup any more
+    this.failing = new Set();            // keepers whose last write failed
+    this.pages = new Map();              // user and world -> { id, world, ok, line, at }: what a page was told and on which line; at: when the world was last in trouble
     this.why = '';
     this.heard = new Map();              // user id -> the reasons they were told, '' for the sentence without one
     this.steady = 0;                     // when it counts as working again
@@ -104,6 +110,7 @@ export class SaveWatch {
     this.kernel.bus.emit('server:saving', { ok: false, why });
   }
   saved(keeper) {
+    this.failing.delete(keeper);
     if (!this.worlds.delete(keeper) || this.worlds.size) return;
     this.steady = this.kernel.now() + STEADY_MS;
     this.kernel.bus.emit('server:saving', { ok: true, why: '' });
@@ -113,6 +120,7 @@ export class SaveWatch {
 
   look() {
     const { rooms, users } = this.kernel, t = this.kernel.now();
+    this.tellPages(t);
     if (this.worlds.size) {
       for (const user of users.online()) if (user.role === 'admin') this.tell(rooms.playerOf(user.id), `${HOST[this.why]} ${HOLD_ON}`, this.why);
       for (const keeper of this.worlds) for (const room of keeper.rooms) for (const p of room.list) this.tell(p, BUILDER);
@@ -126,6 +134,20 @@ export class SaveWatch {
       const p = rooms.playerOf(id);
       if (t > until || this.heard.has(id)) this.owed.delete(id);
       else if (here(p)) { this.owed.delete(id); p.send('notice', { text: AGAIN, kind: 'good' }); }
+    }
+  }
+  /** Once per line, because what was said on a broken one may never have arrived. The good news goes to wherever somebody is by now. */
+  tellPages(t) {
+    const { net } = this.kernel, { pages } = this, bad = new Set();
+    for (const { worldId: world, rooms } of this.failing) {
+      bad.add(world);
+      for (const room of rooms) for (const { id } of room.list) if (!pages.has(`${id} ${world}`)) pages.set(`${id} ${world}`, { id, world, ok: null, line: null, at: t });
+    }
+    for (const [key, page] of pages) {
+      const ok = !bad.has(page.world), [line] = net._userSockets(page.id);
+      if (!ok) page.at = t;
+      if (line && (page.ok !== ok || page.line !== line)) { net.toUser(page.id, 'world.saving', { world: page.world, ok }); Object.assign(page, { ok, line }); }
+      else if (ok && t - page.at > NEWS_MS) pages.delete(key);
     }
   }
   /** why: the reason in the sentence. Another reason needs another remedy, so each is told once. */

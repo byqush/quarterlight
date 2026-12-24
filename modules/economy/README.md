@@ -7,10 +7,10 @@ All coins go through `k.wallet`, all things through `k.inventory`. Design, files
 
 | Member | What it does |
 | --- | --- |
-| `reward(userId, { coins, items, once }, reason, key)` | the way to pay a player. `reason` is shown to them. `key` such as `'race:mile:<run>'` pays once, ever; the word before the first colon is the source, limited to 300 coins a day, all sources together to 1,000. `items`: ids or `{ item, qty }`. `once: true` for a prize of a lifetime: needs a key, ignores the limits. Answers `{ coins, items, capped, repeated }` |
+| `reward(userId, { coins, items, once }, reason, key)` | the way to pay a player. `reason` is shown to them. `key` such as `'race:mile:<run>'` pays once, ever; the word before the first colon is the source, limited to 150 coins a day (240 from the townsfolk), all sources together to 300. `items`: ids or `{ item, qty }`. `once: true` for a prize of a lifetime: needs a key, ignores the limits. Answers `{ coins, items, capped, repeated }` |
 | `give(userId, itemId, qty, { how, key })` | creates things without coins; numbers artifacts. Null when the key was used or the edition is complete |
 | `handOver(from, to, [{ stack, qty }], how)` | moves things between players, all or nothing, and writes the history of artifacts |
-| `mayGive(userId)` | null when this person may hand coins and things to others. Otherwise one sentence for them to read, with everything they still lack: a password, 50 coins earned here (the welcome does not count), or both. It changes nothing and costs one small query, so ask it at the moment something is handed over, for example before a stake |
+| `mayGive(userId)` | null when this person may hand coins and things to others. Otherwise one sentence for them to read, with everything they still lack: a password, 100 coins earned here, or both. The welcome does not count, nor do coins that other names bring: friends, likes, visitors, a given quarter (`EARN_NOT` in `shared/rules.js`). It changes nothing and costs one small query, so ask it at the moment something is handed over, for example before a stake |
 | `shop(def)`, `open(player, shopId)` | a shop of your own, see `docs/squads/L11.md` |
 | `usable(itemId, { run })` | what happens when a thing is used, see `server/use.js` |
 | `quiet(room, sentence or null)` | switches toys and powers off in a room, for races and fights |
@@ -21,7 +21,7 @@ All coins go through `k.wallet`, all things through `k.inventory`. Design, files
 
 **Sounds in the browser:** `client/synth.js`, `soundsOf(audio)` is the one place where sounds are made. `client/models/press.js` melts a stall into few draw calls.
 
-**Limits it keeps:** 300 coins a day from one source and 1,000 from all, dealing with others from 50 earned coins on, a password before handing anything over, 12 offers on the board and 8 on a counter, 12 counters in a world.
+**Limits it keeps:** 150 coins a day from one source (240 from the townsfolk, 60 for visitors, 45 for likes, 50 for friends) and 300 from all, dealing with others from 100 coins earned here on (coins from friends, likes, visitors and a given quarter do not count), a password before handing anything over, 12 offers on the board and 8 on a counter, 12 counters in a world.
 
 **Events:** emits `economy:sale { itemId, qty, price, from, to }` when something changes hands between players and `economy:buy { userId, item, qty, coins }` when a shop has sold something (coins 0: paid with something else, such as tickets). Listens to `room:join`, `build:first`, `worlds:ignite`, `worlds:like`, `social:friend` and pays for them itself: nobody else needs to. Listens to `avatars:dye { userId, stack }`: an offer of that thing comes down, and a trade with it has to be agreed on again. A module that changes the `meta` of something tradable in another way needs such an event too; without it only the last look before a swap at the table notices.
 
@@ -33,4 +33,4 @@ All coins go through `k.wallet`, all things through `k.inventory`. Design, files
 
 **Handbook:** five pages in the group "Things and coins", `shared/help.js`.
 
-**Test:** `node tools/test.mjs economy`, `node tools/check.mjs economy`. `test/page.test.js` plays the panels in a real browser, `test/fair.test.js` has the dyed things and the broken lines.
+**Test:** `node tools/test.mjs economy`, `node tools/check.mjs economy`. `test/page.test.js` plays the panels in a real browser, `test/fair.test.js` has the dyed things and the broken lines, `test/press.test.js` the ways in which new names tried to make coins for one purse.

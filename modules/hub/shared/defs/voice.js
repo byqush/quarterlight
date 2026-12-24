@@ -29,6 +29,6 @@ export const PROPS = [
 export const HELP = [
   {
     id: 'hub:news', title: 'What the city says', group: 'Playing',
-    body: 'The great sign, the screens on the houses and the paper tapes over the avenues tell what really happened: a world that was lit, a medal, a record, a wave that was held.\n\nOnly open worlds are named. Close a world, and its line goes away again.',
+    body: 'Look up and read what really happened here: a world that was lit, a medal, a record, a wave that was held. It runs over the great sign, the screens on the houses and the paper tapes over the avenues.\n\nOnly public worlds are named. Make a world private, and its line goes away again.',
   },
 ];

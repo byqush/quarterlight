@@ -66,7 +66,7 @@ test('builders choose the record of a world, for good; nobody else does', async 
     assert.deepEqual(await ann.request('club.record', { track: 'music:arena' }), { track: 'music:arena' });
     assert.equal((await bob.next('world.update', d => d.patch.env?.music === 'music:arena')).patch.env.music, 'music:arena');
     assert.match((await bob.next('notice', d => /Breaker Yard/.test(d.text))).text, /^Ann put on/);
-    await assert.rejects(bob.request('club.record', { track: 'music:race' }), /Only those who build in High Tea/);
+    await assert.rejects(bob.request('club.record', { track: 'music:race' }), /Only builders of High Tea/);
     await assert.rejects(ann.request('club.record', { track: 'music:nothing' }));
     await assert.rejects(ann.request('club.record', {}));
     assert.equal(s.kernel.worlds.get(w.id).env.music, 'music:arena');

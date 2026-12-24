@@ -42,7 +42,7 @@ export function create(race) {
     // Coins and part change hands together or not at all. The key makes a second click harmless, also after a crash between the two.
     if (part.price) k.db.tx(() => {
       if (owned(user.id).includes(id)) return;
-      if (!k.wallet.spend(user.id, part.price, `${part.title}, for your cart`, `race:part:${user.id}:${id}`)) k.fail(`${part.title} costs ${part.price} coins, and you have ${k.wallet.balance(user.id)}. Races pay some.`);
+      if (!k.wallet.spend(user.id, part.price, `${part.title}, for your cart`, `race:part:${user.id}:${id}`)) k.fail(`${part.title} costs ${part.price} coins, and you have ${k.wallet.balance(user.id)}. Finishing a race in The Chutes pays some.`);
       add(user.id, id);
     });
     return { owned: owned(user.id) };

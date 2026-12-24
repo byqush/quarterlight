@@ -29,7 +29,7 @@ export function street(k) {
   k.props.handle(PROP.busker, {
     /** at: the server time of the first note, so that everybody hears the tune from its beginning and whoever comes later joins in the right bar. */
     use(room, prop) {
-      if (room.now - (prop.data.at ?? 0) < REST_MS - WIND_MS) k.fail('It is still winding itself up.');
+      if (room.now - (prop.data.at ?? 0) < REST_MS - WIND_MS) k.fail('It is still winding itself up. Try again in a second.');
       const tune = (prop.data.tune + 1) % TUNES.length;
       room.props.update(prop.id, { data: { tune, at: room.now + WIND_MS } });
       return { tune, title: TUNES[tune].title };

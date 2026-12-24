@@ -278,9 +278,9 @@ export function create(club) {
     else if (!s.held && (app.player.grounded || performance.now() - s.stoodAt > 250)) { s.held = true; app.player.hold('club.lanes', true); }
     figure(s.phase !== 'play');
     if (s.run) { const now = app.net.now(); s.run.tick(now); countDown(now); screen.during.progress(s.run.progress(now)); }
-    if (s.lostAt && performance.now() - s.lostAt > LINE_MS) { end('lost', 'The line went quiet, so the song stopped.'); return; }
+    if (s.lostAt && performance.now() - s.lostAt > LINE_MS) { end('lost', 'The connection was lost, so the song stopped.'); return; }
     const p = app.player;
-    if (Math.abs(p.x - s.prop.x) + Math.abs(p.z - s.prop.z) > FAR * Math.max(1, s.prop.scale || 1) * 1.4) end('left', 'You are away from the table.');
+    if (Math.abs(p.x - s.prop.x) + Math.abs(p.z - s.prop.z) > FAR * Math.max(1, s.prop.scale || 1) * 1.4) end('left', 'You are too far from the table now. Come back whenever you like.');
   }, ORDER_LATE);
   app.bus.on('net:lost', () => { if (me) me.lostAt = performance.now(); });
   app.bus.on('net:back', () => { if (me) me.lostAt = 0; else setTimeout(giveBack, 600); });
@@ -306,7 +306,7 @@ export function create(club) {
     if (!me || me.id !== id) { if (seated && !asking) app.net.request(MSG.leave, { id }).catch(() => {}); return; }        // after a reload: nobody sits there any more
     if (!seated) {                                                             // the news that the table itself is gone comes a moment later
       end('over');
-      setTimeout(() => app.ui.toast(app.props.get(id) ? 'Your place at the table is free again.' : 'Somebody has taken the table away.', { kind: 'warn' }), 250);
+      setTimeout(() => app.ui.toast(app.props.get(id) ? 'Your place at the table is free again. Come back whenever you like.' : 'Somebody has taken the table away.', { kind: 'warn' }), 250);
       return;
     }
     if (state.players[1 - me.side]) me.rivalColor = state.players[1 - me.side].color;

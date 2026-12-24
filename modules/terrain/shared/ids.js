@@ -23,6 +23,7 @@ export const FIRST_LIGHT = {
   catch: 6,                                // metres from a set light to a sleeping lamp that wakes from it
   step: 320,                               // ms from one lamp of a street to the next
   streets: 9,
+  pay: 20, most: 80,                       // coins for each street in which one woke a lamp oneself, and at most, once a day
 };
 
 /** Messages of First Light, browser to server unless noted. */

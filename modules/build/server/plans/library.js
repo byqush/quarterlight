@@ -66,7 +66,7 @@ export function createLibrary(k, clean) {
   });
 
   k.net.on(MSG.SAVE, { schema: { title: `string:1..${LIMIT.title}`, clip: 'json:0..240000', shared: 'bool?' }, rate: [12, 60] }, ({ user }, d) => {
-    if (db.get('SELECT count(*) AS n FROM build_blueprints WHERE owner_id = ?', user.id).n >= LIMIT.blueprints) k.fail(`You have ${LIMIT.blueprints} blueprints, which is all the drawer holds. Delete one first.`);
+    if (db.get('SELECT count(*) AS n FROM build_blueprints WHERE owner_id = ?', user.id).n >= LIMIT.blueprints) k.fail(`You have ${LIMIT.blueprints} blueprints, and nobody can keep more. Throw one away first.`);
     const title = clean.title(d.title), clip = clean.clip(d.clip, { strict: true }), blocks = countCells(clip);
     if (!blocks && !clip.props.length) k.fail('There is nothing in there to keep.');
     const packed = packClip(clip);

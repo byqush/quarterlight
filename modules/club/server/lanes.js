@@ -88,10 +88,7 @@ export function create({ k, inFloat }) {
       const seat = t.seats[side], p = seat && t.room.players.get(seat.id);
       if (!seat || seat.gone) continue;
       if (!p || farFrom(t, p, AWAY) || (seat.lostAt && now - seat.lostAt > GONE_MS)) leave(t, side);
-      else if (t.phase === 'choose' && now - seat.since > PATIENCE_MS) {
-        p.send('notice', { text: 'Your place at the lanes is free again. Come back whenever you like.', kind: 'info' });
-        leave(t, side);
-      }
+      else if (t.phase === 'choose' && now - seat.since > PATIENCE_MS) leave(t, side);          // client/lanes.js says so
       if (!t.off) return;                                    // that was the last one
     }
     if (t.phase !== 'play') return;
@@ -139,7 +136,8 @@ export function create({ k, inFloat }) {
 
   // ── what people ask for ─────────────────────────────────────────────────
   function sitDown(t, player, song, level) {
-    if (t.phase === 'play') k.fail(`Somebody is in the middle of a song. It ends in ${Math.max(1, Math.ceil((t.endAt - k.now()) / 1000))} seconds.`);
+    const left = Math.max(1, Math.ceil((t.endAt - k.now()) / 1000));
+    if (t.phase === 'play') k.fail(`Somebody is in the middle of a song. It ends in ${left} second${left === 1 ? '' : 's'}.`);
     // The side one stands on; the other one when that is taken.
     const c = Math.cos(t.prop.yaw), s = Math.sin(t.prop.yaw), near = (player.x - t.prop.x) * s + (player.z - t.prop.z) * c >= 0 ? 0 : 1;
     const side = !t.seats[near] ? near : !t.seats[1 - near] ? 1 - near : -1;

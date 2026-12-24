@@ -66,10 +66,10 @@ export function createHud(arena, { drop }) {
     wasShield = me.shield;
     say(on, hp);
   }
-  function say(on, hp) { const text = !on ? '' : wasSafe ? 'Nobody can hurt you yet' : hp <= LOW ? 'Low. Get away and mend' : ''; if (word.textContent !== text) word.textContent = text; word.hidden = !text; }
+  function say(on, hp) { const text = !on ? '' : wasSafe ? 'Nobody can hurt you yet' : hp <= LOW ? (['ring', 'lot'].includes(arena.me().kind) ? 'Low health' : 'Low health. Keep away to heal') : ''; if (word.textContent !== text) word.textContent = text; word.hidden = !text; }
 
   // ── lying there ─────────────────────────────────────────────────────────
-  const dial = ring(h, 'is-down'), title = h('strong'), line = h('p'), key = h('kbd'), end = h('button.small.ghost.arena-down-end', { onclick: () => drop() }, key, h('span', null, 'Do not wait'));
+  const dial = ring(h, 'is-down'), title = h('strong'), line = h('p'), key = h('kbd'), end = h('button.small.ghost.arena-down-end', { onclick: () => drop() }, key, h('span', null, 'Give up'));
   const lying = h('div.arena-down', { role: 'status' }, dial.el, h('div.arena-down-words', null, title, line, end));
   const down = app.ui.hud({ id: 'arena.down', slot: 'bottom', order: 19, mount(el) { el.append(lying); } });
   down.show(false);

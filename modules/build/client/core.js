@@ -70,7 +70,7 @@ export function createCore(app) {
     /** A readable sentence that says why nobody can build here right now. */
     why() {
       const world = store.get('world');
-      if (!world) return 'There is no ground under you yet.';
+      if (!world) return 'The world is still loading. Try again in a moment.';
       if (world.system) return 'This place belongs to everybody, so nobody can change it.';
       if (world.rules?.build === 'none') return 'Building is switched off in this world.';
       return 'Only its builders can change this world. The owner can make you one of them.';

@@ -49,7 +49,7 @@ function offerWorld(app) {
         actions: [{ id: 'later', label: 'Not now' }, ...(typeof create === 'function' ? [{ id: 'create', label: 'Make a world', primary: !owner }] : []), ...(owner ? [{ id: 'ask', label: `Ask ${owner.name}`, primary: true }] : [])],
       });
       if (answer?.action === 'ask') { try { await worlds.askToBuild(); } catch (err) { app.ui.toast(err.message, { kind: 'warn' }); } } else if (answer?.action === 'create') await create();
-    } catch (err) { app.log.error('The world maker did not open', err); app.ui.toast('The world maker did not open. Try it again in a moment.', { kind: 'warn' }); } finally { open = false; }
+    } catch (err) { app.log.error('The world maker did not open', err); app.ui.toast('"Make a world" did not open. Try it again in a moment.', { kind: 'warn' }); } finally { open = false; }
   });
 }
 

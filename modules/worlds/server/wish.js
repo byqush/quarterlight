@@ -10,6 +10,7 @@ export function createWish(k, w) {
   w.on('templates', {}, ctx => ({
     templates: offered().map(({ id, title, blurb, env, rules, size }) => ({ id, title, blurb: blurb ?? '', env: env ?? {}, rules: rules ?? {}, size })),
     left: left(ctx.user),
+    wait: w.wait(ctx.user, 'A new world needs a name, so it has to wait until then. You can close this: what you choose here waits until you leave the game.'),
   }));
 
   w.on('create', { rate: [6, 60] }, async (ctx, { name, template, seed, blurb = '', env, tags = [] }) => {

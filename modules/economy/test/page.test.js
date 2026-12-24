@@ -207,7 +207,7 @@ test('double clicks, the keyboard, a broken line and the names of things', { tim
 
       await trade(false);
       for (const line of k.net._userSockets(me)) line.terminate();
-      await says('The trade is over. Nothing changed hands.');
+      await says('The trade is over. Nothing was swapped.');
       assert.equal(coins(), had + 5);
     });
 

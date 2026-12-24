@@ -85,6 +85,7 @@ uniform vec3 cameraPosition;
 uniform sampler2DArray uPaint;
 uniform sampler3D uVolRgb, uVolSd, uGlow;
 uniform vec3 uVolSize;
+uniform float uSteady;         // 1: nothing may flicker
 uniform vec2 uEdge;            // metres: where the fine world ends, and where this one does
 ${QL_UNIFORMS}
 ${QL_FUNCS}
@@ -129,6 +130,7 @@ Skin skin(vec4 color, vec4 color2, vec4 surf, vec4 more, vec2 dx, vec2 dy, vec3 
   if (glow > 0.0) {
     float power = 1.0;
     if (anim == 1) power = 0.72 + 0.28 * sin(uTime * 1.9 + dot(cell, vec3(0.31, 0.17, 0.23)));
+    else if (anim == 2 && uSteady > 0.5) power = 0.86;                  // what it is on average
     else if (anim == 2) { float h = hash13(cell + 7.0), k = hash13(vec3(floor(uTime * (7.0 + h * 6.0)), h * 91.0, 3.0)); power = k > 0.86 ? 0.35 : 0.86 + k * 0.16; }
     if (mode == 2 && more.y < -0.5) power *= 0.56;                      // running bulbs, all of them in one pixel
     vec3 light;

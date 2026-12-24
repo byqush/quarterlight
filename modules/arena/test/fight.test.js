@@ -176,7 +176,7 @@ test('stakes: from all or from nobody, so much a day, and back after a crash', a
     wallet.grant(ids[1], 1000 - poor, 'for the test');
     for (let i = 0; i < DAY_MOST / 50; i++) { pots.open(`d${i}`, ids, 50); pots.pay(`d${i}`, [ids[i % 2]]); }
     assert.equal(pots.left(ids[0]), 0);
-    assert.throws(() => pots.open('more', ids, 1), /enough at stake for today/);
+    assert.throws(() => pots.open('more', ids, 1), /at stake today, and that is the most/);
     assert.equal(pots.open('free', ids, 0), true, 'for nothing one may fight all day');
     s.kernel.db.run('UPDATE arena_pots SET at = 0');                         // tomorrow
     assert.equal(pots.open('b', ids, 40), true);

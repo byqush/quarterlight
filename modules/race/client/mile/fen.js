@@ -105,7 +105,7 @@ export function createFen(race, road) {
   const rolling = () => { const c = race.drive.cart; return Math.hypot(c.vx, c.vy, c.vz); };
 
   const offs = [
-    app.input.action('race.help', { label: 'Give Fen a push', group: 'Driving', keys: ['KeyE'], pad: 'X', priority: 40, touch: { label: 'Push', order: 1 }, when: () => onMile() && !mine() && mode === 'wait' && away() < OFFER }, {
+    app.input.action('race.help', { label: 'Give cart 13 a push', group: 'Driving', keys: ['KeyE'], pad: 'X', priority: 40, touch: { label: 'Push', order: 1 }, when: () => onMile() && !mine() && mode === 'wait' && away() < OFFER }, {
       async down() {
         if (asked) return;
         asked = true;

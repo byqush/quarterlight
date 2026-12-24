@@ -13,7 +13,7 @@ const ROOMY = 3;                                 // answers beside "Goodbye"
 const GIFT = { liked: 6, plain: 4 };             // points; memory.js lets one gift a day count
 const MOST_GIFTS = 24;
 const KEPT = new Set(['artifact', 'pet']);       // numbered things and companions are not for giving away in passing
-const OPENERS = ['How is the evening?', 'Got a minute?', 'What is on your mind?'];
+const OPENERS = ['How is the evening?', 'Tell me something.', 'What is on your mind?'];
 
 export function createScenes(folk, { memory, model, topics, added, news }) {
   const { k } = folk;
@@ -180,7 +180,7 @@ export function createScenes(folk, { memory, model, topics, added, news }) {
       if (own) return scene(s, userId, id, memory.edit(userId, id, one => closer(one, id, 1, 'talk', say(own))), [{ id: 'talk', label: 'Go on', kind: 'say' }, ...menu(s, userId, id, true).filter(o => o.id !== 'talk').slice(0, ROOMY - 1)], 'model');
       const i = memory.edit(userId, id, one => memory.pick(one, 'talk', book.talk.length));
       s.reply = i;
-      return scene(s, userId, id, say(book.talk[i][0]), [{ id: 'reply', label: book.talk[i][1], kind: 'say' }, ...(s.talked < book.talk.length ? [{ id: 'talk', label: 'Something else?', kind: 'say' }] : [])]);
+      return scene(s, userId, id, say(book.talk[i][0]), [{ id: 'reply', label: book.talk[i][1], kind: 'say' }, ...(s.talked < book.talk.length ? [{ id: 'talk', label: 'Tell me something else.', kind: 'say' }] : [])]);
     },
     reply(ctx, s, id, book) {
       const piece = book.talk[s.reply];
@@ -195,10 +195,11 @@ export function createScenes(folk, { memory, model, topics, added, news }) {
     news(ctx, s, id) { if (id !== 'fitch') k.fail('Ask Fitch about the paper.'); s.used.add('news'); return scene(s, ctx.user.id, id, say(news.read(), 'glad')); },
   };
 
+  const over = id => k.fail(`${first(id)} does not need that right now. Say goodbye and talk again to see what is new.`);
   /** Something is asked. Nothing is promised before the player says so: a goodbye here leaves no debt. */
   function favour(ctx, s, id, arg) {
     const userId = ctx.user.id, card = folk.favours?.offer(userId, id);
-    if (!card || card.id !== arg) k.fail('That has been settled.');
+    if (!card || card.id !== arg) over(id);
     return scene(s, userId, id, say(card.ask, 'glad', { note: `${card.title}. ${card.hint}${card.coins ? ` ${card.coins} coins.` : ''}` }), [{ id: `promise:${card.id}`, label: 'I will do it', kind: 'favour' }, { id: 'later', label: 'Not today', kind: 'say' }]);
   }
 
@@ -208,7 +209,7 @@ export function createScenes(folk, { memory, model, topics, added, news }) {
     if (kind === 'bye') return { end: true, say: goodbye(userId, id) };
     if (kind === 'favour') return favour(ctx, s, id, arg);
     if (kind === 'promise') {
-      if (folk.favours?.offer(userId, id)?.id !== arg) k.fail('That has been settled.');
+      if (folk.favours?.offer(userId, id)?.id !== arg) over(id);
       folk.favours.take(userId, arg);
       return { end: true, say: book?.given ?? PLAIN.bye[0] };
     }
@@ -218,11 +219,11 @@ export function createScenes(folk, { memory, model, topics, added, news }) {
     }
     if (kind === 'topic') {
       const t = openTopics(userId, id).find(x => x.id === arg);
-      if (!t) k.fail('That has been settled.');
+      if (!t) k.fail('That is settled by now. Say goodbye and talk again to see what is new.');
       const a = await t.run({ userId, player: ctx.player });
       return scene(s, userId, id, say(cut(String(a?.text ?? a ?? ''), 400), a?.mood, a?.note ? { note: String(a.note) } : {}));
     }
-    if (!book || !Object.hasOwn(PICKS, kind)) k.fail('There is nothing to say to that.');
+    if (!book || !Object.hasOwn(PICKS, kind)) k.fail('There is nothing to say to that any more. Say goodbye and start the talk again.');
     return PICKS[kind](ctx, s, id, book, arg);
   }
 

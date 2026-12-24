@@ -149,11 +149,11 @@ export function create(folk) {
   function ring(room, prop, player) {
     const c = rooms.get(room);
     if (!c) k.fail('It rings, and nobody comes. The Collectors only work in Overglass.');
-    const hang = c.meters.size, hoods = hang === 1 ? 'One hood still hangs' : `${hang} hoods still hang`;
+    const hang = c.meters.size, still = hang === 1 ? 'One meter still hangs: take it off' : `${hang} meters still hang: take one off`;
     if (c.course?.running) k.fail(c.course.phase === 'warn' ? 'They are putting on their caps. Step aside.' : 'They are out already. Follow the crosses on the compass.');
     if (c.course) k.fail('They are just coming home. Give them a moment.');
-    if (k.now() < c.rested) k.fail(`The office opens again in ${minutes(c.rested - k.now())}.${hang ? ` ${hoods}: take a meter off while you wait.` : ' Until then every door is safe.'}`);
-    if (!begin(c, player, true)) k.fail(hang ? `No lit door is left for them. ${hoods}: take the meters off first, then ring.` : 'No door of the ring is lit yet, so there is nothing to collect. Drop a coin in a world of your own.');
+    if (k.now() < c.rested) k.fail(`The office opens again in ${minutes(c.rested - k.now())}.${hang ? ` ${still} while you wait.` : ' Until then every door is safe.'}`);
+    if (!begin(c, player, true)) k.fail(hang ? `No lit door is left for them. ${still} first, then ring.` : 'No door in the city is lit yet, so there is nothing to collect. Drop a coin in a world of your own.');
     room.send(MSG.raid, { what: 'ring', by: player.name });
     return { men: c.course.now() && room.state.get('folk.raid')?.men };
   }

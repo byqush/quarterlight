@@ -85,7 +85,7 @@ export function createFriends(c) {
   function called({ from, world }) {
     const here = app.store.get('world')?.id === world.id;
     c.ask({
-      id: `call:${from.id}`, face: kit.face(from, 44), title: `${from.name} asks you to come`, text: here ? 'It is not far, they are in this world.' : `They are in ${world.name}.`,
+      id: `call:${from.id}`, face: kit.face(from, 44), title: `${from.name} asks you to come`, text: here ? 'They are in another copy of this world.' : `They are in ${world.name}.`,
       tone: 'bulb', yes: 'Go', no: 'Not now', seconds: CALL, sound: 'social:called', onYes: () => join(from.id),
     });
   }
@@ -115,7 +115,7 @@ export function createFriends(c) {
   }
   async function call(id, name = nameOf(id)) {
     await net.request('social.call', { id });
-    ui.toast(`${name} has your call.`, { icon: 'megaphone' });
+    ui.toast(`${name} has been asked to come here.`, { icon: 'megaphone' });
   }
 
   ui.playerMenu({ id: 'social.unfriend', icon: 'user-minus', order: 20, group: 'more', label: 'End friendship', when: p => friends.has(p.id), run: p => drop(p.id) });

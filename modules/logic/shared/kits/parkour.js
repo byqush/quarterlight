@@ -171,7 +171,7 @@ function clutter(b) {
   wall('core:neon', 10.1, two + 2.2, 18.02, 0, { text: 'STEP, RUN', color: TEAL, border: true }, 0.52);
   wall('core:neon', 9, 15, 2.02, 0, { text: 'DO NOT LOOK DOWN', color: ROSE, border: true });
   wall('core:neon', 18.4, 14.6, 2.02, 0, { text: 'FLY', color: TEAL, border: true });
-  wall('core:neon', 2.02, 13, 27, HALF, { text: 'MIND THE GAP', color: EMBER, border: true });
+  wall('core:neon', 2.02, 13, 27, HALF, { text: 'WIDER THAN IT LOOKS', color: EMBER, border: true });
   b.block(37, g, 38, 'lamp-warm').block(38, h, 12, 'lamp-warm').block(31, h, 12, 'lamp-warm').block(32, t, 2, 'lamp-warm').block(37, t, 2, 'lamp-warm');
   b.box(31, h, 15, 31, h, 16, 'machine-vent');
   wall('core:neon', 39.98, 21, 23.5, -HALF, { text: 'ROUND WE GO', color: ROSE, border: true });

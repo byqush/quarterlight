@@ -578,7 +578,11 @@ export function createSky(app, host, { open, about }) {
     e.preventDefault();
     e.stopPropagation();                                                    // the arrows belong to the sky now, not to the buttons around it
   });
-  canvas.addEventListener('keyup', e => { if (held.delete(e.code)) wake(); });
+  canvas.addEventListener('keyup', e => {
+    const cmd = /^Meta/.test(e.code), had = cmd ? held.size > 0 : held.delete(e.code);
+    if (cmd) held.clear();                                                  // a Mac does not say when a key is let go of while Cmd is down
+    if (had) wake();
+  });
   canvas.addEventListener('blur', () => { held.clear(); stick.on = false; wake(); });
   canvas.addEventListener('ui:pad', e => {
     const { button, repeat, stick: leaning } = e.detail, dir = PAD[button];

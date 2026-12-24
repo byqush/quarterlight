@@ -247,7 +247,7 @@ export function create(eco) {
       root.classList.remove('is-form');
       root.replaceChildren(...[give ? notice(give) : h('p.sub', null, 'Choose something you can spare. It stays in your bag until somebody pays for it.'),
         mine.length ? h('div.economy-tiles.economy-board-grid', null, mine.map(s => cards.tile({ ...s, sub: s.equipped ? 'In use' : null, disabled: !!give, onclick() { stack = s; form(); } })))
-          : h('div.economy-board-nothing', null, cards.empty('backpack', 'There is nothing in your bag that could change hands. Parts lie beside the paths of many worlds, and the stalls next door sell the rest.'))]);
+          : h('div.economy-board-nothing', null, cards.empty('backpack', 'There is nothing in your bag that you could sell. Parts lie beside the paths of many worlds, and the stalls next door sell the rest.'))]);
     }
 
     async function form() {
@@ -279,7 +279,7 @@ export function create(eco) {
         say.textContent = !(n >= 1 && n <= most) ? `You can offer 1 to ${fmt(most)}.` : price.value !== '' && !(p >= 1 && p <= PRICE_MAX) ? `A price is a whole number from 1 to ${fmt(PRICE_MAX)}.` : '';
         key.disabled = busy || !good || !!give;
         const line = (label, value, cls = '') => [h('dt', { class: cls }, label), h('dd.num', { class: cls }, value)];
-        bill.replaceChildren(...[...line(n > 1 && good ? `Somebody pays, ${share(p, n)} each` : 'Somebody pays', good ? fmt(p) : '–'), ...line('The board keeps 5 per cent', good ? `−${fmt(fee)}` : '–'), ...line('You get', good ? h('span.coins', null, fmt(p - fee)) : '–', 'is-sum')]);
+        bill.replaceChildren(...[...line(n > 1 && good ? `Somebody pays, ${share(p, n)} each` : 'Somebody pays', good ? fmt(p) : '–'), ...line('The board keeps 5 percent, at least 1', good ? `−${fmt(fee)}` : '–'), ...line('You get', good ? h('span.coins', null, fmt(p - fee)) : '–', 'is-sum')]);
       }
       async function hang() {
         if (key.disabled) return;
@@ -336,7 +336,7 @@ export function create(eco) {
       fresh = false;
       held ||= el.contains(document.activeElement);
       el.replaceChildren(h('div.economy-board-mine', null, list.length ? [
-        h('p.sub', { tabindex: '-1' }, `${list.length} of ${OFFERS.board} places used. Everything here is still in your bag: when it is used up or given away, its slip comes down by itself.`),
+        h('p.sub', { tabindex: '-1' }, `${list.length} of ${OFFERS.board} places used. Everything here is still in your bag: when it is used up or given away, the offer comes down by itself.`),
         h('div.list', null, list.map(o => {
           const key = h('button.small', { async onclick() { held = true; if (!await takeBack(o, key)) { held = false; land(key); } }, 'aria-label': `Take back ${named(o.item, o.qty)}, ${fmt(o.price)} coins` }, 'Take back');
           return h('div.item', null, pictures.picture(o.item, 56, o.meta), h('div.item-main', null, h('div.item-title', null, named(o.item, o.qty), ' ', cards.number(o.meta)), h('div.item-sub', null, `Hung up ${ago(app.net.now() - o.at)}`)),

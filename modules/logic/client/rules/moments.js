@@ -10,9 +10,9 @@ const GO_MS = 800;
 const TICKET_MS = 9000;
 const LEFT = {
   far: 'You went too far away, so the game ended for you.', fly: 'Flying is not allowed in this game.', changed: 'The game was changed. Start it again at the cabinet.',
-  away: 'You walked away while you waited, so you are not in the next round. The cabinet takes you in again.', closed: 'The cabinet was taken away.', stop: 'The round was called off.', other: null, quit: null,
+  away: 'You walked away while you waited, so you are not in the next round. Join again at the cabinet.', closed: 'The cabinet was taken away.', stop: 'The round was called off.', other: null, quit: null,
 };
-const LOST = { time: ['TIME IS UP', 'So close. Once more?'], lives: ['NO LIVES LEFT', 'Shake it off and try again.'], stop: ['STOPPED', 'Somebody pulled the plug.'] };
+const LOST = { time: ['TIME IS UP', 'The clock was faster. Once more?'], lives: ['NO LIVES LEFT', 'Try again, with new lives.'], stop: ['STOPPED', 'The game was ended early.'] };
 
 /** The big sign over the world: what it says about a result. */
 export function headline(d) {
@@ -24,8 +24,8 @@ export function headline(d) {
     return { title: 'FINISH', sub: said(d.unit, d.value ?? d.ms), tone: 'ember' };
   }
   if (d.mode === 'together') return d.won || (d.watching && d.names?.length) ? { title: d.names?.length > 1 ? 'ALL HOME' : 'HOME', sub: `${who || 'Everybody'} in ${clock(d.ms)}`, ...good } : { title: 'NOT THIS TIME', sub: (LOST[d.why] ?? LOST.stop)[1], tone: 'ash' };
-  if (d.tie) return { title: d.won ? 'A TIE' : 'A TIE UP THERE', sub: who ? `${who} share the prize` : 'Nobody was better', tone: d.won ? 'bulb' : 'ash' };
-  if (d.winner) return { title: `${d.winner.toUpperCase()} WINS`, sub: d.won ? 'Your team' : d.watching ? '' : 'The prize goes to the other team', tone: d.won ? 'bulb' : 'ash' };
+  if (d.tie) return { title: 'A TIE', sub: who ? `${who} share first place` : 'Nobody was better', tone: d.won ? 'bulb' : 'ash' };
+  if (d.winner) return { title: `${d.winner.toUpperCase()} WINS`, sub: d.won ? 'Your team' : d.watching ? '' : 'Your team came second', tone: d.won ? 'bulb' : 'ash' };
   if (d.won) return { title: d.alone ? 'WELL DONE' : 'YOU WIN', sub: d.why === 'alone' ? 'The others have left' : d.unit === 'points' ? points(d.points) : clock(d.ms), ...good };
   if (who) return { title: `${who.toUpperCase()} WINS`, sub: d.watching ? '' : `You came ${nth(d.place)}`, tone: 'ash' };
   return { title: 'TIME IS UP', sub: d.points ? points(d.points) : 'No points this time', tone: 'ash' };
@@ -69,7 +69,7 @@ export function createMoments(app, now) {
   // ── the next gate, on the compass and in the world ──────────────────────
   now.on(() => {
     const { me, game } = now.mine, id = me && (me.state === 'run' || me.state === 'ready') ? me.next[0] ?? '' : '', p = id && app.props.get(id);
-    const label = !p ? '' : p.type === 'logic:finish' ? 'Finish' : p.type === 'logic:start' ? 'Start' : `Gate ${Math.min(me.step + 1, game.of)}`, key = p ? `${id}:${label}` : '';
+    const label = !p ? '' : p.type === 'logic:finish' ? 'Finish' : p.type === 'logic:start' ? 'Start' : `Checkpoint ${Math.min(me.step + 1, game.of)}`, key = p ? `${id}:${label}` : '';
     if (key === marked) return;
     marked = key;
     offMark?.();
@@ -123,9 +123,9 @@ export function createMoments(app, now) {
     },
     missed(d) {
       app.audio.play('logic:game-miss');
-      const text = d.why === 'order' ? 'That is not the next gate. Follow the light.' : d.why === 'gates' ? `${d.left} ${d.left === 1 ? 'gate is' : 'gates are'} still missing. Follow the light.`
+      const text = d.why === 'order' ? 'That is not the next checkpoint. Follow the light.' : d.why === 'gates' ? `${d.left} ${d.left === 1 ? 'checkpoint is' : 'checkpoints are'} still missing. Follow the light.`
         : d.why === 'points' ? `You still need ${points(d.points)}.` : d.why === 'people' ? `It cannot begin yet: ${d.left} more ${d.left === 1 ? 'player is' : 'players are'} needed. Ask somebody to come.`
-        : d.why === 'start' ? 'The game has not begun yet, so this does not count. It still waits for company.' : 'Teams are fixed until the round is over.';
+        : d.why === 'start' ? 'The game has not begun yet, so this does not count. It still waits for more players.' : 'Teams are fixed until the round is over.';
       app.ui.toast(text, { kind: 'warn' });
     },
     point(d) {
@@ -137,7 +137,7 @@ export function createMoments(app, now) {
     },
     team(d) { app.audio.play('ui:tab'); app.ui.toast(`You are ${TEAMS[d.team].name}.`, { kind: 'good' }); },
     fall(d) { app.audio.play('fight:respawn'); if (Number.isFinite(d.lives)) app.fx.label(d.lives ? `${d.lives} ${d.lives === 1 ? 'life' : 'lives'} left` : 'No lives left', here(2), { color: ROSE }); },
-    out() { app.audio.play('game:fail'); sign({ title: 'OUT', sub: 'You look on from here', tone: 'rose' }, 2600); },
+    out() { app.audio.play('game:fail'); sign({ title: 'OUT', sub: 'You can watch the others', tone: 'rose' }, 2600); },
     home(d) { if (!d.left) return; app.audio.play('game:success'); app.ui.toast(`${d.name} is home. ${d.left} still to come.`, { kind: 'good' }); },         // the last one is on the big sign and on the ticket
     declined(d) { app.ui.toast(`${d.name} cannot come now.`); },
     wait() { app.audio.play('ui:tab'); app.ui.toast('A round is on. You play in the next one.'); },

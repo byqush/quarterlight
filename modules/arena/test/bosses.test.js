@@ -100,7 +100,7 @@ test('the bell of the hall: starts, is won, writes the time and pays once; is lo
   assert.equal(state().phase, 'idle');
   await assert.rejects(ring(ann), /closer to the bell/);
   p.teleport(mark.x + 1, G, mark.z + 1); q.teleport(mark.x - 1, G, mark.z + 1);
-  await assert.rejects(ring(ann, { boss: 'magnet' }), /somebody else/);
+  await assert.rejects(ring(ann, { boss: 'magnet' }), /calls another machine/);
 
   // lost: she rings, and leaves
   assert.deepEqual(await ring(ann), { in: true });

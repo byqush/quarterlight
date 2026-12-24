@@ -90,16 +90,16 @@ export const COURSE_HELP = [
     id: 'motion:course', title: 'The Proving Stairs', group: 'Moving',
     body: 'Ida wanted to know what her knees could do, so she built a stairwell and never finished it. Four flights begin on its landing, and each asks for another way of moving.\n\n'
       + '- Stairs: up along the walls. Run, jump, pull yourself over edges, slide under beams, let the trampolines throw you.\n'
-      + '- Drop: down on the awning. Hold jump in the air, look down for speed and up for height. Wind lifts, rings push.\n'
-      + '- Wires: along rails and wires, and across the gaps on the coin line.\n'
+      + '- Drop: down on the awning. Hold [[jump]] in the air, look down for speed and up for height. Wind lifts, rings push.\n'
+      + '- Wires: along rails and zip lines, and across the gaps on the coin line.\n'
       + '- Hollow: weightless, through the round shaft beside the stairs.\n\n'
       + 'The clock starts in the first gate and stops in the last. In between take them in order: the mark with the metres always hangs in the next one. Whoever falls stands in the last gate again, and the clock goes on. Flying ends a run.\n\n'
-      + 'Bronze, silver and gold are fixed times, and the first medal of each kind pays a few coins. From your second run on a pale figure runs with you. That is you, on your best day. Nobody else ever sees it.\n\n'
+      + `Bronze, silver and gold are fixed times. On each flight your first bronze pays ${PRIZES.bronze} coins, silver ${PRIZES.silver} and gold ${PRIZES.gold}. From your second run on, your ghost runs with you: a pale figure, on your best run. Nobody else ever sees it.\n\n`
       + '[[motion.again]] starts the flight again, [[motion.quit]] ends the run. The wind in the corner of the ground floor carries you back up to the landing.',
   },
   {
     id: 'motion:trampoline', title: 'Trampolines', group: 'Moving',
     body: 'A trampoline throws you up at least as fast as its setting says: 14 metres per second lift you about four metres, 34 about twenty-four. Whoever falls onto it from higher up gets nearly all of that height back.\n\n'
-      + 'Crouch as you land to stay down. Hold jump at the top and the awning opens.',
+      + 'Hold [[crouch]] as you land to stay down. Hold [[jump]] at the top and the awning opens.',
   },
 ];

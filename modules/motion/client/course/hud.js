@@ -53,7 +53,7 @@ export function createHud(app, state, { again, quit }) {
 
   // ── the end ─────────────────────────────────────────────────────────────
   function verdict({ course, ms, medal, best, before }) {
-    if (!before) return 'Your first time. From now on you have company: yourself.';
+    if (!before) return 'Your first time on this flight.';
     if (best) return `${clockText(before - ms)} faster than you ever were.`;
     return ms === before ? 'Exactly your best. Twice.' : `${clockText(ms - before)} behind your best, ${clockText(before)}.`;
   }
@@ -70,7 +70,7 @@ export function createHud(app, state, { again, quit }) {
       const el = h('div.motion-result', { role: 'status', style: { '--flight': FLIGHT[d.course].color } },
         medalIcon(d.medal, true),
         h('div.motion-result-main', null, h('span.motion-result-label', null, label), h('strong.motion-result-time', null, clockText(d.ms)), h('span.motion-result-line', null, verdict(d))),
-        h('div.motion-result-side', null, d.rank ? h('span', null, h('b', null, `${d.rank}.`), d.best ? ' on the table' : ' on the table with your best') : null, h('span', null, next || 'Nothing left to win here'),
+        h('div.motion-result-side', null, d.rank ? h('span', null, d.best ? '' : 'Your best: ', h('b', null, `Place ${d.rank}`), ' on the table') : null, h('span', null, next || 'Nothing left to win here'),
           h('span', null, h('kbd', null, app.input.glyph('motion.again')), 'again')));
       layer.append(el);
       const timer = setTimeout(() => mine.go(), RESULT_MS);

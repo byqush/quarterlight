@@ -107,7 +107,7 @@ test('while worlds cannot be saved nobody restarts them away, and the control ro
     trouble(true);                                           // it begins while the seconds run
     await sleep(1200);
     assert.equal(told.at(-1).at, null, 'the lights stay on');
-    assert.match(notes.at(-1).text, /lights stay on/);
+    assert.match(notes.at(-1).text, /So it keeps running/);
     assert.equal(takeWish(s.dataDir), null);
   } finally { trouble(false); alone(s); }
 });
@@ -162,7 +162,7 @@ test('the sentence at the top names the worst thing', () => {
   assert.match(verdict(metrics({ counters: { errors: 2 } })).text, /2 errors in the last minute/);
   assert.equal(verdict(null).tone, 'warn');
   const unsaved = verdict(metrics(), { ...now, saving: { why: 'full', worlds: 1 } });
-  assert.deepEqual([unsaved.tone, unsaved.text], ['bad', 'One world cannot be saved. The disk is full: make room on it. Leave the server running until then.']);
+  assert.deepEqual([unsaved.tone, unsaved.text], ['bad', 'One world cannot be saved. The disk is full: make room on it. Leave the server running until it saves again.']);
 });
 
 test('rates come from differences, never from a first look or across a restart', () => {

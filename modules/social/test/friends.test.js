@@ -104,7 +104,7 @@ test('taking a request back empties the other list', async () => {
   await b.next('social.friends', d => d.asks.length === 0, 1000);
   await refused(b.request('social.friend.answer', { from: a.me.id, yes: true }), /taken back/);
   await refused(a.request('social.friend.ask', { to: a.me.id }), /That is you/);
-  await refused(a.request('social.friend.ask', { to: 'u_nobody' }), /does not exist/);
+  await refused(a.request('social.friend.ask', { to: 'u_nobody' }), /no account here/);
 });
 
 test('ending a friendship ends it on both sides', async () => {
@@ -117,7 +117,7 @@ test('ending a friendship ends it on both sides', async () => {
   await a.request('social.friend.drop', { id: b.me.id });
   assert.equal(events.length, 1);
   await refused(a.request('social.join', { id: b.me.id }), /only join friends/);
-  await refused(a.request('social.call', { id: b.me.id }), /only call friends/);
+  await refused(a.request('social.call', { id: b.me.id }), /only ask friends/);
   off();
 });
 
@@ -173,7 +173,7 @@ test('deleted people are skipped and their lines are cleaned up', async () => {
   k.db.run('INSERT INTO social_asks (from_id, to_id, at) VALUES (?, ?, ?), (?, ?, ?)', 'u_gone', a.me.id, at, a.me.id, 'u_gone', at);
   const mine = await listOf(a);
   assert.deepEqual([mine.friends.length, mine.asks.length, mine.sent.length], [1, 1, 0]);
-  await refused(a.request('social.friend.answer', { from: 'u_gone', yes: true }), /does not exist/);
+  await refused(a.request('social.friend.answer', { from: 'u_gone', yes: true }), /no account here/);
 
   a.clear();
   k.bus.emit('user:remove', { user: { id: b.me.id, name: b.me.name } });
@@ -284,8 +284,8 @@ test('private rounds, strangers and people who are away cannot be joined', async
   await refused(b.request('social.call', { id: a.me.id }), /private round/);
   await b.close();
   await sleep(50);
-  await refused(a.request('social.join', { id: b.me.id }), /not here right now/);
-  await refused(a.request('social.call', { id: b.me.id }), /not here right now/);
+  await refused(a.request('social.join', { id: b.me.id }), /not online right now/);
+  await refused(a.request('social.call', { id: b.me.id }), /not online right now/);
 });
 
 test('a call brings the friend over, even when places are not shown', async () => {
@@ -297,7 +297,7 @@ test('a call brings the friend over, even when places are not shown', async () =
   await b.request('social.call', { id: a.me.id });
   const call = await a.next('social.called', null, 1000);
   assert.deepEqual([call.from.id, 'worldId' in call.from, call.world], [b.me.id, false, { id: there.id, name: 'Glass Attic' }]);
-  await refused(b.request('social.call', { id: a.me.id }), /just called/);
+  await refused(b.request('social.call', { id: a.me.id }), /a moment ago/);
   await a.request('social.join', { id: b.me.id });
   assert.equal(k.rooms.ofUser(a.me.id), k.rooms.ofUser(b.me.id));
   await k.rooms.send(b.me.id, hidden.id);

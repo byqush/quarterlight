@@ -72,7 +72,7 @@ function openStage(app, c, world) {
   let sky = null;
   const s = {
     app, c, world, THREE: engine.THREE, people: app.players.all(),
-    calm: () => app.ui.root.classList.contains('calm'),
+    calm: c.calm, steady: c.steady,
     /** Remembers how to undo something. */
     end(fn) { ends.push(fn); return fn; },
     add(object, { lit = false } = {}) {

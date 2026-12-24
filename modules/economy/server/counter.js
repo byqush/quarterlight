@@ -54,7 +54,7 @@ export function createCounters(eco, { standing }) {
   }
   k.props.handle(COUNTER, {
     place(room, prop) {
-      if (room.props.all(COUNTER).length >= COUNTERS) k.fail(`There are ${COUNTERS} counters in this world already. That is a whole market.`);
+      if (room.props.all(COUNTER).length >= COUNTERS) k.fail(`There are ${COUNTERS} counters in this world already, and that is the most. Take one away first.`);
       const said = k.tryUse('accounts')?.clean?.(prop.data.name);
       if (said && !said.ok) k.fail(said.reason);
       if (said?.text) prop.data.name = said.text;

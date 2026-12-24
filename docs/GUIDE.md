@@ -75,7 +75,7 @@ Menu, *Rewind this world*. The tape recorded by itself while you built. Slide ba
 
 ### Starting and stopping
 
-`START.bat` starts everything, and a second double-click only opens the browser again. The black window is the launcher. Leave it open. If the server falls over, it starts it again within seconds.
+`START.bat` starts everything, and a second double-click only opens the browser again. The black window is the launcher. Leave it open. If the server crashes, the launcher starts it again within seconds.
 
 Close the window to stop, or press Ctrl+C in it. Everything is saved first.
 
@@ -115,7 +115,7 @@ Close Quarterlight, copy the whole folder, start it there. The worlds are in `da
 
 ### What others can see
 
-On your own computer: nobody. With open doors: whoever is in the same network can come in with a name. They see the public worlds, never your files. Passwords are kept only as a fingerprint nobody can turn back.
-Between the computers the network carries everything unencrypted, as it is usual at home. That is one more reason to leave the doors closed in a cafe.
+On your own computer: nobody. With open doors: whoever is in the same network can come in with a name. They see the public worlds, never your files. Passwords are not kept as you typed them, only in a form that nobody can read.
+Between the computers everything travels unencrypted: somebody in the same network who knows how could read along. That is one more reason to leave the doors closed in a cafe.
 
 Quarterlight sends nothing to the internet. The one exception is the launcher, and only after you have typed Y: it can fetch Node.js and the parts Quarterlight is built from.

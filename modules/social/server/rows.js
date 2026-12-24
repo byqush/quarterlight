@@ -178,17 +178,17 @@ export function createRows(s) {
   k.bus.on('social:rally', ({ rowId }) => { const row = rows.get(rowId); if (row) { row.rallyAt = k.now() + TIME.rallyRest; touch(row); } });
 
   // ── checks ──────────────────────────────────────────────────────────────
-  const mine = userId => standing.get(userId) ?? k.fail('You do not stand in a Row.');
+  const mine = userId => standing.get(userId) ?? k.fail('You are not in a Row.');
   function mineAs(userId, ranks, sentence) {
     const row = mine(userId);
     if (!ranks.includes(row.members.get(userId).rank)) k.fail(sentence);
     return row;
   }
-  const memberOf = (row, id) => row.members.get(id) ?? k.fail(`${s.nameOf(id)} does not stand in your Row.`);
+  const memberOf = (row, id) => row.members.get(id) ?? k.fail(`${s.nameOf(id)} is not in your Row.`);
 
   /** Names and tags last, so a rude word in them is refused and not only covered with stars. */
   function label(text, what) {
-    if (s.clean(text) !== text) k.fail(`That ${what} will not do. Please choose another one.`);
+    if (s.clean(text) !== text) k.fail(`That ${what} is not allowed here. Please choose another one.`);
     return text;
   }
   function goodName(raw, self) {
@@ -199,7 +199,7 @@ export function createRows(s) {
     if (!NAME.test(name) || /\p{M}{3}/u.test(name)) k.fail('The name of a Row can use letters, digits, spaces and simple punctuation.');
     if (key.replace(/ /g, '').length < 2) k.fail('The name of a Row needs at least two letters or digits.');
     const seen = k.users._fold?.(name) ?? '';                                   // in small letters, so it is asked only where it found more than capitals
-    if (soundsOfficial(name) || (seen !== name.toLowerCase() && soundsOfficial(seen))) k.fail('That name is reserved: it sounds like the people who look after this place, or like the house itself. Please choose another one.');
+    if (soundsOfficial(name) || (seen !== name.toLowerCase() && soundsOfficial(seen))) k.fail('That name is reserved: it sounds like the people who look after this place, or like somebody from its story. Please choose another one.');
     const other = names.get(twin(key));
     if (other && other !== self) k.fail(`There already is a Row called ${other.name}${fold(other.name) === key ? '' : ', and the two look the same'}. Please choose another name.`);
     if (mixes(name)) k.fail('One word of that name mixes two alphabets whose letters look alike, so people would take it for another name. Write each word in one alphabet.');
@@ -229,7 +229,7 @@ export function createRows(s) {
 
   s.on('social.row.found', (ctx, d) => {
     const me = ctx.user.id;
-    if (standing.has(me)) k.fail('You already stand in a Row. Leave it before you found another one.');
+    if (standing.has(me)) k.fail('You are in a Row already. Leave it before you start another one.');
     s.mayTalk(me);
     const made = { id: k.uid('row'), name: goodName(d.name), tag: goodTag(d.tag), motto: s.clean(d.motto), look: cleanLook(d.look), created: k.now() };
     db.tx(() => {
@@ -292,9 +292,9 @@ export function createRows(s) {
     const me = ctx.user.id, row = mineAs(me, ['captain', 'keeper'], 'Only the captain and the keepers can invite people.');
     s.mayReach(me, to);
     const name = s.nameOf(to), key = `${row.id} ${to}`, now = k.now(), theirs = standing.get(to);
-    if (theirs) k.fail(theirs === row ? `${name} already stands in your Row.` : `${name} already stands in another Row.`);
+    if (theirs) k.fail(theirs === row ? `${name} is in your Row already.` : `${name} is in another Row already.`);
     if (row.members.size >= MOST.rowMembers) k.fail(`A Row holds ${MOST.rowMembers} people, and yours is full.`);
-    if (!k.users.isOnline(to)) k.fail(`${name} is not here right now.`);
+    if (!k.users.isOnline(to)) k.fail(`${name} is not online right now.`);
     for (const [id, i] of invites) if (i.until <= now) invites.delete(id);
     const open = invites.get(key);
     if (open) k.fail(open.no ? `${name} said no a moment ago. Try again another time.` : `${name} has not answered yet.`);
@@ -312,12 +312,12 @@ export function createRows(s) {
       return {};
     }
     invites.delete(key);
-    if (!['captain', 'keeper'].includes(row.members.get(invite.from)?.rank)) k.fail('That invitation does not count any more.');
-    if (standing.has(me)) k.fail('You already stand in a Row. Leave it first.');
+    if (!['captain', 'keeper'].includes(row.members.get(invite.from)?.rank)) k.fail(`Whoever invited you can no longer do that. Ask the captain of ${row.name}.`);
+    if (standing.has(me)) k.fail('You are in a Row already. Leave it first.');
     if (row.members.size >= MOST.rowMembers) k.fail(`${row.name} is full by now: ${MOST.rowMembers} people is the most.`);
     const since = k.now();
     db.run('INSERT INTO social_row_members VALUES (?, ?, ?, ?)', me, row.id, 'member', since);
-    for (const id of online(row)) s.note(id, `${ctx.user.name} stands in your Row now.`, 'good');
+    for (const id of online(row)) s.note(id, `${ctx.user.name} is in your Row now.`, 'good');
     put(row, me, 'member', since);
     joined(row, me);
     return state(me);
@@ -330,7 +330,7 @@ export function createRows(s) {
     if (id === me) k.fail('To go yourself, leave the Row.');
     if (memberOf(row, id).rank !== 'member' && row.members.get(me).rank !== 'captain') k.fail('Keepers can only send members away. Ask the captain.');
     remove(row, id);
-    s.note(id, `You do not stand in ${row.name} any more.`);
+    s.note(id, `You are no longer in the Row ${row.name}.`);
     return {};
   });
 
@@ -415,7 +415,7 @@ export function createRows(s) {
   k.props.handle(BANNER, {
     place(room, prop, player) {
       if (!player) return;                                   // hung up by a module, which knows whose it is
-      const row = standing.get(player.id) ?? k.fail('This banner belongs to a Row. Found one in the People panel, then hang it here.');
+      const row = standing.get(player.id) ?? k.fail('This banner belongs to a Row. Start one in the People panel, then hang it here.');
       prop.data = { row: row.id, look: { ...row.look } };
     },
     open: paint,

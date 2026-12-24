@@ -20,7 +20,7 @@ function island(w, b, { x, y, z, r, deep = r * 1.1, soil = 'grass-dusk' }) {
 
 export const islands = {
   id: 'core:islands', title: 'High Islands', version: 1, size: [8, 5, 8],
-  blurb: 'Islands hanging in the last light, tied together with rope bridges. Jump, hold on in the air, glide.',
+  blurb: 'Islands hanging in the last light, tied together with rope bridges. Keep your jump held in the air and you glide.',
   env: {
     time: 18.75, zenith: '#1a1f52', horizon: '#ff9c78', ground: '#33284e', sun: '#ffbe92', fog: '#7a5374', fogDensity: 0.0034,
     ambient: 0.75, stars: 0.6, clouds: 0.5, wind: [0.9, 0.2],
