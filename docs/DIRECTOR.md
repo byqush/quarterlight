@@ -71,3 +71,8 @@ the director looks at it and saves a version in git.
 - The open ends of the six reports went into the packages of the repairers (now fourteen: L02 and L20 joined) and into the notes for wave 3; the rest stands in docs/requests.
 - Repairs and wave 3 run side by side. The file .tmp/repairs0.running says that the repairers are still at work; the integrator of wave 3 leaves the kernel alone until it is gone.
 - Not tried by anybody yet: START-LAN.bat (opening a computer to the network is not for an agent to decide), a second real computer, a real gamepad, a real phone, sound by ear.
+
+## Wave 3 and the repairs (started 2026-12-24, from commit dffe35b)
+
+- Wave 3: script `.tmp/wave3-run.js` (carries its arguments). Repairs: script `.tmp/repairs0-run.js`, at most eight agents at once.
+- When the repairs are done: look at them, commit, then delete `.tmp/repairs0.running`.
