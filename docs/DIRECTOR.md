@@ -166,3 +166,8 @@ the director looks at it and saves a version in git.
 - Found on the way: a failed comparison in a test can take 95 GB of memory, because Node writes out both sides in full and a player hangs together with the whole server.
   `tools/lib-assert.mjs` ends that: whatever is large is told in a few lines, with the place where the two sides part.
 - 1,988 tests in 206 files.
+
+### Ten judges, started 2026-12-24
+
+- Script `.tmp/judges1.js` with `.tmp/judges1-args.json` (run script `.tmp/judges1-run.js`), on the copy `.tmp/frozen/w3` of commit `9bcb0be`.
+- Somebody who has long wished for such a place, a newcomer (two of them), a player, a seeker, three friends, a builder, an art director, somebody without a mouse, one who breaks things, and the host. Then an editor plays the doubtful findings again and cuts packages.
