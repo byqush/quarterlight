@@ -9,7 +9,8 @@ The organisation: one director, 20 leads (L01 to L20), 100 workers (W01.1 to W20
 | Design council | 20 leads, 3 judges, then 3 blind final judges | done 2026-12-22, name and concept decided |
 | Kernel | 11 leads and an integrator | done 2026-12-22: 30,000 lines, 184 tests, every Overglass view under 11 ms per frame |
 | Wave 1, people and building | L04 Avatars, L05 Build, L06 Logic, L07 Worlds, L09 Accounts, L10 Social, L11 Economy, L18 Interface | done 2026-12-23: 10 modules, about 95,000 lines, 733 tests |
-| Judges, round 0 | five agents that built nothing play a frozen copy of wave 1; their findings go to wave 2 and to repairs | |
+| Judges, round 0 | six agents that built nothing played a frozen copy of wave 1, an editor sorted their findings | done 2026-12-24: 89 findings for twelve squads, scores in `docs/BENCHMARKS.md` |
+| Repairs after round 0 | twelve repairers with disjoint files, then a second agent checks each cure | starts when wave 2 is saved, runs beside wave 3 |
 | Wave 2, depth | L01 World Engine, L02 Atmosphere, L03 Movement, L08 Realtime, L17 Sound and The Float, L20 Operations | |
 | Wave 3, places and adventures | L12 Overglass, L13 The Hunt, L14 Racing, L15 The Breakers, L16 The Tuppenny, L19 Living World | |
 | Journeys and judges, round 1 | independent agents, `docs/BENCHMARKS.md` | |
@@ -49,3 +50,14 @@ the director looks at it and saves a version in git.
   playing a frozen copy of commit `cf67849` in `.tmp/frozen/w1`. The wave-1 squads repair what they find while wave 2 is still building.
 - New tool `tools/drive.mjs`: an open session for step by step play with real input. It replaced "write a script, run everything from the start, look at ten pictures" and cut the weight of pictures to a tenth.
 - Seen by the director while playing: the camera stands exactly behind the head and hides whoever one talks to (L03); one GL warning at the title (L02).
+
+## Judges, round 0: what was decided from it (2026-12-24)
+
+- The findings and the packages lie in `.tmp/judges0/result.json`; `.tmp/make-repairs0.mjs` turns them into the arguments of `.tmp/repairs.js`, `.tmp/make-wave3.mjs` does the same for wave 3.
+- The lessons went into the contract ("What the judges taught us"), so that the next squads do not repeat them.
+- **"Come and build with me" becomes one service.** Inviting, parties, builder rights and the request to build were four systems of three squads with different words. `worlds` now decides who may bring whom
+  (`bring`, `call`, `host`, `askToBuild`), the others only ask it. One word for the right: builder. "Wright" stays a title.
+- **Who looks after the place:** the first account made on the host computer itself, told in that moment. Nobody ever sees or settles a report about themselves.
+- **Lost line:** short breaks change nothing; while the sign stands nobody builds; what was placed before is kept and sent again; what cannot be kept is counted and said.
+- **After the first ten minutes** there was a hole: the guide ended with the lit marquee. After wave 3 a card called "Tonight" follows it: nine fields, one for each part of the city and one without a label.
+- The repairs wait until wave 2 is saved: its integrator may edit every file, and two people curing the same file cure nothing.

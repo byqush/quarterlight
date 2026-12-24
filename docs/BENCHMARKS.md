@@ -60,6 +60,28 @@ Independent agents that did not build the thing play it and look at it. Same que
 
 (newest first)
 
+### 2026-12-24, judges, round 0: wave 1 played by six agents that had built nothing
+
+Newcomer, builder, two friends, art director, interface critic, and one who breaks things. Real keys and mouse on a frozen copy, about a thousand steps, two and a half hours. An editor played the complaints again,
+merged them and refused 13. Race, arena, arcade, club, Hunt and townsfolk did not exist yet, so "Things to do" and "Joy of moving" were not asked.
+
+| Question | Average | Lowest | Judges | Why |
+| --- | --- | --- | --- | --- |
+| First impression | 8.75 | 8.5 | 2 | The cabinet, the mirror room and the first view of the coin carry it. The compass, guide box and marker lying over the marquees hold it down, and so does a first telescope view that shows only a flat close-up of the coin. |
+| Clarity | 6.7 | 5.5 | 5 | People get stuck after the first blueprint (wrong tool, shelf holds the keyboard), when the guide sends them to a door that is not in their world, and when they want a friend to come and build. A returning player who presses PLAY becomes a stranger called 'name 2'. |
+| Interface | 7.9 | 7.5 | 4 | One strong style on the desktop. Held down by a stray grey list behind every panel, unnamed tool icons, a chosen game hidden behind the menu, and hints that do not follow the device in use (phone, gamepad). |
+| Joy of building | 7.7 | 7 | 3 | The box gesture, copies and wiring are excellent. The flow breaks where the hand is interrupted: the tool stays on Select after a blueprint, Ctrl+Z sinks a flying builder, Z gets caught at Blueprints, and undo is empty after a reconnect. The newcomer's 7 rests on only a few blocks placed by hand. |
+| Beauty of the city and the worlds | 8.5 | 8 | 2 | The large picture is nearly always composed. At arm's length it loses: buried or unreadable shop signs, empty shops, a flat-lit Night Bus, and two skies that turn unlit lands black. |
+| Company | 7.5 | 7.5 | 1 | Shared building and gestures are real togetherness, but a party is separated by the leader's own new world, a two-player game starts without the friend standing beside it, and the returning owner is not told who came. |
+| Trust | 6.7 | 4.5 | 3 | Money, trades and reconnecting hold. Promises are broken where it hurts: an admin reads who reported them, blocks laid while offline vanish silently, and the screen after deleting an account says everything is still here. |
+| Originality | 9 | 9 | 1 | The window-coin, the lit names and the coin ceremony are its own, and nothing borrowed was recognised. Ordinary streets and towers could still stand in any block game. |
+
+What they agreed on: single steps are good, the gaps between them are not. People were lost right after a success (the first blueprint, the lit marquee), where two squads meet (inviting a friend to build took three
+panels, two of which refused the owner), and where the game knew something and did not say it (blocks lost with the line, a new "Vera 2" for somebody who only forgot to sign in). The worst single finding was a broken
+promise: "never told who reported them", while the person reported was the one who ran the place and read the name.
+89 findings went into packages for twelve squads; twelve lessons from them are now in `docs/CONTRACT.md`.
+Not played: the impatient and the clumsy newcomer, voice, a real phone, a real gamepad, a screen reader, more than two people. The next round begins there.
+
 ### 2026-12-23, after wave 1 (10 modules), measured by the director on a quiet machine
 
 | Overglass, 1600x900 | median ms | 95th percentile | JavaScript | graphics chip | draw calls | triangles |

@@ -30,6 +30,23 @@ Read `types/kernel.d.ts` (the API) and this file before writing code. Read `docs
 9. A module ends with a short `README.md`: what it does, services it provides, events it emits, keys it binds, how to test it.
 10. No placeholder features, no "coming soon", no fake data. If a part cannot be finished, leave it out and say so in your report.
 
+## What the judges taught us
+
+Strangers played the platform and got stuck at the same few kinds of place, in modules of ten different squads. Look for each of these in your own part before you call it finished.
+
+1. **A choice that is carried out in the world clears the screen.** Choosing a blueprint, a game, a vehicle, a door: `ui.closeAll()`, never only your own panel. People come from the menu too, and the menu would lie on top.
+2. **No sentence names a key, a mouse button or a finger.** Take the sign from `app.input.glyph('<action>')` (in help pages `[[<action>]]`): it follows the keyboard, gamepad or phone in use. On a phone, whatever a key does needs something to tap.
+3. **Every refusal says why, and what to do instead.** In words, readable for at least 1.5 seconds, also after a quick click. If two conditions are missing, name both at once. A sound alone is no answer.
+4. **What the game knows to be lost, refused or changed, it says in that moment**: blocks, a party, a draft, a name, a score.
+5. **Whoever comes back finds what they had**: after F5, a broken line or a restart the same place, mode, tool, draft and company.
+6. **Nothing covers what people came to see.** Marks and labels fade within 7 metres, hints shrink while somebody aims, builds, races or fights. One celebration at a time: wait while the root has the class `has-banner`.
+7. **A promise in a sentence is a feature.** "Never told", "always works", "goes through every door together": write the test for it, or write a smaller sentence.
+8. **After every success there is a next thing**, one, and within reach. The moment after a victory is when people leave.
+9. **Friends stay together.** Whatever one person starts, a friend standing beside them can join with one key.
+10. **At arm's length it must still be true.** Look at your things from two metres: signs free and legible, goods in the shop, a handle on the door, light where the story says light.
+11. **Colours have names, pictures have labels**, never codes such as `#fbe3d2` or a bare number for a screen reader.
+12. **The one who runs the place is a friend among friends.** No secret powers: say who it is, and never let anybody judge a report about themselves.
+
 ## Tools
 
 ```
