@@ -60,6 +60,26 @@ Independent agents that did not build the thing play it and look at it. Same que
 
 (newest first)
 
+### 2026-12-24, before the ten judges, measured by the director on a quiet machine
+
+Since the last line 130 findings of the readers were cured, six hundred sentences changed, and the light of the windows follows the hour. Nothing became slower:
+
+| Overglass, 1600x900 | median ms | 95th percentile | draw calls | triangles |
+| --- | --- | --- | --- | --- |
+| quality 1, ahead | 7.4 | 9.4 | 232 | 528,000 |
+| quality 2, ahead | 8.3 | 11.3 | 347 | 941,000 (one of the pictures in which the whole shadow map is drawn anew) |
+| quality 2, left / behind / right / above | 10.0 / 7.9 / 9.3 / 5.9 | 11.0 / 8.6 / 10.3 / 6.5 | 91 to 209 | 213,000 to 585,000 |
+| quality 3, ahead | 7.4 | 8.2 | 238 | 593,000 |
+
+| Measure | Result | Target |
+| --- | --- | --- |
+| Server tick, 40 bots, 95th percentile | 0.77 ms | 8 ms |
+| Traffic to one client | 15.4 kB/s | 60 kB/s |
+| To the title / PRESS START to the city / into a new world | 1.5 / 3.7 / 2.3 s | 6 s each |
+| Block placed: to me / to a friend, median | 14.6 / 4.1 ms | 50 / 150 ms |
+| Page memory after ten world changes | 1.03 times | 1.3 times |
+| Blocks lost: server stopped / killed | 0 of 60 / 4 of 59, the oldest 0.4 s old | 0 / the last 2 s |
+
 ### 2026-12-24, after "Start", measured by the director on a quiet machine
 
 In turns with the copy of wave 3, four times each, median:
