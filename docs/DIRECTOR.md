@@ -84,3 +84,9 @@ the director looks at it and saves a version in git.
   could make it happen again in 30 finishes; three.js alone takes 2.6 of the 4.2 ms of JavaScript per frame in the city.
 - The director put in what only he may write: shirts no longer look out through open jackets (0 of 640 pairs, 289 before), types and contract, a fair line for whoever waits for a browser, `boom` on the camera for modules,
   a prop whose prompt depends on its data, a countdown that can be taken back, hints that end with their situation. The done requests are gone from `docs/requests`.
+
+### Beside the integration of wave 3 (started 2026-12-24, from commit 9ea4139)
+
+- "Tonight" (L18, `modules/shell`) and the loose ends of building (L05, `modules/build`): script `.tmp/tonight.js`, no arguments. While it runs, `.tmp/tonight.running` stands there and the integrator of wave 3
+  leaves the two modules alone (`docs/requests/L00.md`). When it is done: look, commit, delete the marker and L00.md.
+- Then: benchmark on a quiet machine, frozen copy, judges round 1 (`.tmp/judges1.js`), the second improvement round.
