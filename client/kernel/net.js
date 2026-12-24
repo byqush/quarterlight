@@ -421,7 +421,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
   function again() {
     const wait = RETRY[Math.min(tries, RETRY.length - 1)];
     tries++;
-    if (tries === 4) checkSession();
+    if (tries % 4 === 0) checkSession();
     if (first && tries > 5) {
       const { reject } = first;
       first = null;
@@ -432,7 +432,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
     retryTimer = setTimeout(dial, wait * (0.8 + Math.random() * 0.4));
   }
 
-  /** A socket that keeps failing while pages load means our session ended. The browser does not tell why it was refused, so ask. */
+  /** A socket that keeps failing while pages load means our session ended. The browser does not tell why it was refused, so ask, and ask again: the server itself may be away the first time. */
   async function checkSession() {
     try {
       const boot = await app.http.get('/api/boot');

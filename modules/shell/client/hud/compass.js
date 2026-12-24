@@ -17,6 +17,8 @@ const FADE = [50, 260, 0.45];      // full strength up to the first distance, th
 /** Brings an angle into -PI .. PI. */
 const wrap = a => { a %= TURN; return a > Math.PI ? a - TURN : a < -Math.PI ? a + TURN : a; };
 
+const HIDDEN_Y = -50000;             // metres: below this stands only who is not shown on this screen
+
 export function createCompass(shell, marks) {
   const { app } = shell, { h } = app.ui, [slot, order] = HUD.compass;
   const doorNames = new Map(), doors = new Map(), people = new Map();
@@ -59,10 +61,13 @@ export function createCompass(shell, marks) {
   function person(key) {
     const [kind, id] = key.split('|'), p = app.players.get(id), party = kind === 'party';
     return marks.add({
-      id: `~person:${id}`, at: () => app.players.get(id), label: p?.name ?? '', kind, world: party,
+      id: `~person:${id}`, at: () => seenBody(id), label: p?.name ?? '', kind, world: party,
       lift: (p?.avatar?.height ?? 1.75) + 0.28, plain: true, labelFrom: PEOPLE_LABEL,
     });
   }
+
+  /** Whoever is blocked stands far below everything; no sign may tell where. */
+  const seenBody = id => { const p = app.players.get(id); return p && p.y > HIDDEN_Y ? p : null; };
 
   /** Doors with a world behind them, and the friends and party members who are in this room. */
   function gather() {
@@ -72,7 +77,7 @@ export function createCompass(shell, marks) {
     sync(doors, lit, door);
     for (const [kind, ids] of [['party', company.party?.members.map(m => m.id) ?? []], ['friend', company.friends]]) {
       for (const id of ids) {
-        const p = app.players.get(id);
+        const p = seenBody(id);
         if (p && !p.me && !known.has(id)) { known.add(id); seen.add(`${kind}|${id}`); }
       }
     }

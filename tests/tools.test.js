@@ -95,6 +95,20 @@ describe('locks and ports', () => {
     assert.equal(now, 0);
     assert.ok(most <= 2, `${most} owners at once`);
   });
+  test('who waits longest is next', async () => {
+    const name = `q${process.pid}`, held = tryLock(name, 0), order = [];
+    const waiters = [];
+    for (const who of ['first', 'second', 'third']) {
+      waiters.push(lockOneOf(name, 1, { timeout: 20000 }).then(async free => { order.push(who); await sleep(30); free(); }));
+      await sleep(15);
+    }
+    held();
+    await sleep(5);
+    waiters.push(lockOneOf(name, 1, { timeout: 20000 }).then(free => { order.push('late'); free(); }));
+    await Promise.all(waiters);
+    assert.deepEqual(order, ['first', 'second', 'third', 'late']);
+    assert.deepEqual(fs.readdirSync(path.join(TMP, 'locks')).filter(f => f.startsWith(`${name}-`)), [], 'nothing stays behind');
+  });
   test('ports are free, private and never one of the reserved ones', async () => {
     const [a, b] = await Promise.all([claimPort(), claimPort()]);
     assert.notEqual(a.port, b.port);

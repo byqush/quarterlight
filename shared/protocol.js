@@ -69,7 +69,11 @@ export function decodeChunk(b) {
 // ── edits ─────────────────────────────────────────────────────────────────
 // cells is a flat array [x, y, z, cell, x, y, z, cell, ...]. by = netId of the author (0 = the world itself).
 
-/** [op u8, flags u8, by u16, opId u32, count u32, (x u16, y u16, z u16, cell u16)...] */
+/**
+ * [op u8, flags u8, by u16, opId u32, count u32, (x u16, y u16, z u16, cell u16)...]
+ * A browser may put two more bytes per cell behind it, what stood there before: flags 1 says sent after a break, 2 sent for the first time, then with
+ * the low 16 bits of the server time in by. The server still takes and sends the short form.
+ */
 export function encodeEdits(opId, by, cells) {
   const n = cells.length >> 2, buf = new ArrayBuffer(12 + n * 8), d = new DataView(buf);
   d.setUint8(0, OP.EDITS); d.setUint16(2, by, true); d.setUint32(4, opId >>> 0, true); d.setUint32(8, n, true);

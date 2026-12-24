@@ -7,7 +7,7 @@ export const HELP = [
     id: 'atmos:photo', title: 'Taking pictures', group: GROUP,
     body: 'Press [[atmos.photo]]. The world goes on, but your eye leaves your body and flies where you want it. Your body stays where it is. If somebody pushes or hits you, you are back in it at once.\n\n'
       + '- Choose a lens, and what should be sharp.\n- Turn the clock: the hour changes for your picture only.\n- Choose a film.\n- Take yourself out of the picture, or write the names in.\n\n'
-      + 'Click on something to make it sharp. Enter takes the picture, H puts the controls away, and [[atmos.photo]] or Escape brings you back.\n\n'
+      + 'Choose something in the picture to make it sharp. A line beside the controls says what takes the picture and what puts the controls away; [[atmos.photo]] brings you back.\n\n'
       + 'The picture is saved on your own computer, in the folder for downloads. It is sent nowhere.',
   },
   {

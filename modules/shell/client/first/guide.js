@@ -107,7 +107,7 @@ export function createGuide(shell) {
     if (step.making && atHome() && building()) return { text: step.making, short: step.making, label: '', keys: known(step.makingKeys), at: null, making: true };
     const here = AT_HOME.includes(step.id) ? atHome() : !!target;
     return {
-      text: here ? step.say.replace('{thing}', target?.title.toLowerCase() ?? '') : step.away,
+      text: here ? step.say.replace('{thing}', target?.title.toLowerCase().replace(/^(?:the|an?) /, '') ?? '') : step.away,
       short: step.short ?? step.title, label: step.label ?? target?.title ?? '', keys: keysFor(step, here), at: target && !building() ? at : null,        // nothing hangs before a wall somebody is working on
     };
   }

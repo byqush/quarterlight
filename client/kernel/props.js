@@ -188,7 +188,7 @@ export function createProps(app) {
     if (def?.light) app.voxels.emitter(id, propPoint(prop, def.light.at ?? [0, sizeOf(def)[1] * 0.7, 0]), def.light.rgb);
     rec.off?.();
     rec.off = def?.use ? app.interact.add({
-      id, at: propPoint(prop, [0, Math.min(sizeOf(def)[1] * 0.6, 1.4), 0]), range: (def.range ?? 3) + Math.max(sizeOf(def)[0], sizeOf(def)[2]) * 0.4 * prop.scale, label: def.use, enabled: free, run: () => run(rec),
+      id, at: propPoint(prop, [0, Math.min(sizeOf(def)[1] * 0.6, 1.4), 0]), range: (def.range ?? 3) + Math.max(sizeOf(def)[0], sizeOf(def)[2]) * 0.4 * prop.scale, label: typeof def.use === 'function' ? () => def.use(rec.prop) : def.use, enabled: free, run: () => run(rec),
     }) : null;
   }
   function disconnect(rec) {

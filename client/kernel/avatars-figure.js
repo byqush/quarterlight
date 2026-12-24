@@ -17,6 +17,10 @@ const DRAPED = ['none', 'cloak', 'poncho', 'scarf'];                          //
 const BULKY = { robot: 0.016, astronaut: 0.036, golem: 0.03, lantern: 0.012 };   // how far those bodies stand out behind
 const THICK = { bomber: 0.026, denim: 0.02, coat: 0.022, vest: 0.026, cloak: 0.03 }, SOFT = { hoodie: 0.03, sweater: 0.026 };      // what stands off the back: a jacket, or else the top
 
+/** How far a top, whatever is sewn onto it and the waistband are pulled in under a jacket that stands open: otherwise their corners look out between those of the jacket. */
+const TUCK = { hoodie: 0.022, sweater: 0.022, shirt: 0.019 }, OPEN = new Set(['bomber', 'denim', 'coat', 'vest']);
+const tucked = (b, r) => (OPEN.has(r.outer.style) && !r.outer.closed ? { ...b, tuck: TUCK[r.top.style] ?? 0.014 } : b);
+
 export const MAX_TRIANGLES = 2500;
 const DETAILS = [1, 0.88, 0.76, 0.66, 0.56, 0.46, 0.36, 0.3, 0.24];
 /** Sculpts a recipe. Whoever wears everything at once gets slightly coarser curves, so no figure ever costs more than the budget. */
@@ -56,8 +60,8 @@ function build(r, m) {
   onHead(() => hat(m, r.hat));
   m.tone = null;
   if (pieces.length) {
-    const kit = kitFor(b, r, bulk);
-    for (const p of pieces) { if (p.slot === 'hat') onHead(() => sew(m, p, kit)); else if (p.slot === 'face') onHead(() => sew(m, p, kit), r.kind === 'astronaut' ? -0.03 : 0); else sew(m, p, kit); }
+    const kit = kitFor(b, r, bulk), under = other ? b : tucked(b, r), inner = under === b ? kit : kitFor(under, r, bulk);
+    for (const p of pieces) { if (p.slot === 'top') sew(m, p, inner); else if (p.slot === 'hat') onHead(() => sew(m, p, kit)); else if (p.slot === 'face') onHead(() => sew(m, p, kit), r.kind === 'astronaut' ? -0.03 : 0); else sew(m, p, kit); }
   }
 
   if (r.mannequin) for (let i = 3; i < m.mat.length; i += 4) m.mat[i] = 0;                                                  // no face is painted
@@ -82,7 +86,8 @@ function person(m, r, b, by, tone) {
   hair(m, r.hair, covers);
   if (!cat) beard(m, r.face.beard, r.hair.color);
   tone('top');
-  torso(m, r, b, r.covered || r.bottom.style === 'dungarees');
+  const under = tucked(b, r);
+  torso(m, r, under, r.covered || r.bottom.style === 'dungarees');
   const c = over ? r.outer.color : sleeve?.second ? r.top.color2 : r.top.color;
   const trim = over ? typeof over.trim === 'number' ? by.outer.c[over.trim] : (r.outer.style === 'bomber' ? r.outer.color2 : darker(c, 0.2)) : sleeve?.cuff ? (sleeve.cuff > 0 ? darker(c, sleeve.cuff) : blend(c, '#fff6e6', -sleeve.cuff)) : null;
   const flat = sleeve && r.outer.style === 'poncho' ? { puff: 0.003, color: sleeve.to > 1 ? r.outer.color : c } : null;         // nothing may poke through it
@@ -90,7 +95,7 @@ function person(m, r, b, by, tone) {
   tone(over ? 'outer' : 'top');
   arms(m, b, r.skin, over || sleeve ? { ...(over ?? sleeve), color: c, trim, ...flat } : null, by.hands?.glove === undefined ? null : { color: by.hands.c[by.hands.glove], tone: finishOf(r.worn.hands.f) });
   tone('bottom');
-  legs(m, r, b);
+  legs(m, r, under);
   tone('shoes');
   shoes(m, r, b);
   m.tone = null;

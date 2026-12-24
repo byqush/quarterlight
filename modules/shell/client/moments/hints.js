@@ -143,9 +143,9 @@ export function createHints({ app, device, memory }, parts) {
     return queue.offer(d, performance.now());
   }
 
-  /** hint('race.drift', 'Hold it in a bend and you drift.', { keys: ['race.drift'] }). A key may also stand inside the sentence: 'Hold [[race.drift]] in a bend.' */
-  function hint(id, text, { keys = [], once = true, ms = 7000 } = {}) {
-    return offer({ id: String(id), text: String(text ?? '').trim(), keys: Array.isArray(keys) ? keys : [keys], once: once !== false, ms: Math.max(2000, Number(ms) || 7000) });
+  /** hint('race.drift', 'Hold it in a bend and you drift.', { keys: ['race.drift'] }). A key may also stand inside the sentence: 'Hold [[race.drift]] in a bend.' still() false means that the situation is over. */
+  function hint(id, text, { keys = [], once = true, ms = 7000, still } = {}) {
+    return offer({ id: String(id), text: String(text ?? '').trim(), keys: Array.isArray(keys) ? keys : [keys], once: once !== false, ms: Math.max(2000, Number(ms) || 7000), still: typeof still === 'function' ? still : undefined });
   }
 
   // ── watching ────────────────────────────────────────────────────────────

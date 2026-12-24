@@ -50,7 +50,7 @@ export function createCamera(app) {
   const quake = { amount: 0, ms: 1, at: -1e9 }, kick = { add: 0, ms: 1, at: -1e9 };
 
   settings.define('camera.view', { label: 'View', group: 'Camera', type: 'choice', default: 'third', options: [{ value: 'third', label: 'Over the shoulder' }, { value: 'first', label: 'Through my eyes' }] });
-  settings.define('camera.shoulder', { label: 'Shoulder', group: 'Camera', type: 'choice', default: 'right', options: [{ value: 'left', label: 'Left' }, { value: 'middle', label: 'In the middle' }, { value: 'right', label: 'Right' }], help: 'Over which shoulder you look. In the game: X, or hold V.' });
+  settings.define('camera.shoulder', { label: 'Shoulder', group: 'Camera', type: 'choice', default: 'right', options: [{ value: 'left', label: 'Left' }, { value: 'middle', label: 'In the middle' }, { value: 'right', label: 'Right' }], help: 'Over which shoulder you look. The page Keys names the key that changes it while you play.' });
   settings.define('camera.sensitivity', { label: 'Speed of looking around', group: 'Camera', type: 'range', default: 1, min: 0.1, max: 3, step: 0.05 });
   settings.define('camera.invert', { label: 'Turn up and down around', group: 'Camera', type: 'toggle', default: false, help: 'Pushing the mouse or the stick forward looks down.' });
   settings.define('camera.fov', { label: 'Field of view', group: 'Camera', type: 'range', default: 72, min: 55, max: 105, step: 1, help: 'How much you see at once, in degrees from top to bottom.' });
@@ -209,7 +209,7 @@ export function createCamera(app) {
         mouse(e) { if (e.type === 'mousedown') skip(); },
       });
       app.player.hold('camera.path', true);
-      const hint = skippable && app.ui?.hud({ id: 'camera.skip', slot: 'bottom', order: 100, mount(el) { el.append(app.ui.h('kbd', null, 'Space'), ' Skip'); } });
+      const hint = skippable && app.ui?.hud({ id: 'camera.skip', slot: 'bottom', order: 100, mount(el) { el.append(...(input.device === 'touch' ? ['Tap to skip'] : [app.ui.h('kbd', null, input.device === 'pad' ? 'Start' : 'Space'), ' Skip'])); } });
       const mine = flight = { end };
       function end() {
         if (flight !== mine) return;
@@ -244,6 +244,8 @@ export function createCamera(app) {
     get side() { return mode === 'third' && Math.abs(boom.side) > 0.3 ? Math.sign(boom.side) : 0; },
     set side(next) { if (![-1, 0, 1].includes(next)) throw new Error('camera.side is -1 for left, 0 for the middle or 1 for right.'); settings.set('camera.shoulder', next < 0 ? 'left' : next > 0 ? 'right' : 'middle'); },
     push, path,
+    /** An arm that keeps a lens out of walls, for modules with a camera of their own: const arm = app.camera.boom(); arm.step(app.physics._space, from, want, near, nod, dt, cut) and then arm.x, y, z. */
+    boom: createBoom,
     /** amount 0..1; a stronger shake is never cut short by a weaker one. */
     shake(amount, ms = 350) {
       const now = performance.now(), left = quake.amount * (1 - clamp((now - quake.at) / quake.ms, 0, 1));

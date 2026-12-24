@@ -47,21 +47,25 @@ export function createCount({ app }, { clear }) {
     clearTimeout(run.timer);
     const i = runs.indexOf(run);
     if (i >= 0) runs.splice(i, 1);
-    if (!runs.length) draw(null, null);
+    const now = runs.at(-1);
+    if (!now) draw(null, null); else step(now);
   }
 
   let serial = 0;
   /**
    * count(3, { until }) shows the numbers and resolves at GO. until is the server time (net.now()) of GO; without it the count starts now.
-   * The answer is true, or false when the player left the world before GO. A newer count takes the screen, the older one still resolves in time.
+   * The answer is true, or false when the player left the world before GO or signal, an AbortSignal, took the count back.
+   * A newer count takes the screen, the older one still resolves in time.
    */
-  function count(n = 3, { until, go = 'GO' } = {}) {
+  function count(n = 3, { until, go = 'GO', signal } = {}) {
+    if (signal?.aborted) return Promise.resolve(false);
     n = Math.min(MOST, Math.max(0, Math.round(Number(n)) || 0));
     if (!Number.isFinite(until)) until = app.net.now() + n * 1000;
     return new Promise(resolve => {
       const run = { id: ++serial, n, until, go: String(go ?? 'GO').slice(0, 12) || 'GO', done: resolve, timer: 0 };
       runs.push(run);
       if (until - app.net.now() <= n * 1000) clear();
+      signal?.addEventListener('abort', () => { if (runs.includes(run)) { drop(run); run.done(false); } }, { once: true });
       step(run);
     });
   }

@@ -69,7 +69,8 @@ node tools/report.mjs                                    one page with the resul
   with `window.app` as first argument. At most three browsers run at once on this machine; the tool queues you, so keep runs short.
 - `tools/drive.mjs` is the way to explore and to judge the result: `press "<words on a button>"`, `key`, `type`, `click`, `turn`, `face`, `walk <x z or a name>`, `around`, `read` (the screen as text,
   with places, covered and tiny controls), `shot`, `strip`, `sheet` (all pictures since the last sheet on one page: open only that), `fps`, `join Bob` and then `"Bob: key e"`, `server kill` and `server start`,
-  `line 5000` (network gone), `--touch --size 844x390` for a phone, `--pad` for a gamepad. Without commands it lists them all. Use play.mjs for tests that stay in the project. Name the session after yourself and close it at the end.
+  `line 5000` (network gone), `--touch --size 844x390` for a phone, `--pad` for a gamepad. Several fingers: `finger 1 down 90 300`, `finger 1 move 90 240`, `finger 1 up`; they stay on the glass between two calls, and `tap` works beside them.
+  Buttons that stay down: `pad hold A`, `pad hold left 0 -1`, `pad release A`, `pad release` for all. A second finger is a touch but no click, as on a real phone. Without commands it lists them all. Use play.mjs for tests that stay in the project. Name the session after yourself and close it at the end.
 - Tests that measure time are written with `timed()` and `calm()` from `tools/testkit.mjs`: they wait until the others are done and take the calmest sample. A test server gets a free port by itself.
 - `node tools/drive.mjs open me --join http://127.0.0.1:9620` plays on a server that runs already, with several sessions if you like.
 - Put temporary files in `.tmp/` (ignored by git), never in the source folders.
@@ -90,9 +91,11 @@ node tools/report.mjs                                    one page with the resul
 
 JSON frames `{ t, d, r? }`, replies `{ r, d }` or `{ r, e }`. Binary frames: `shared/protocol.js`. Module messages are named `<moduleId>.<verb>`.
 
-**HTTP** `GET /api/boot` gives `{ server: { name, version, protocol }, me, modules: [{ id, title, shared, client }] }`. `POST /api/guest { name }`,
+**HTTP** `GET /api/boot` gives `{ server: { name, version, protocol }, me, modules: [{ id, title, shared, client }] }`. `POST /api/guest { name, another? }`
+(409 `{ error, taken, free }` when somebody has that name with a password; `another: true` takes the free one, "Vera 2"),
 `/api/signup { name, password }` (at least 8 characters), `/api/login { name, password }`, `/api/claim { password }` (guest becomes account), `/api/logout`. All answer `{ me }` and set the session cookie
-(`ql_<server id>`, HttpOnly, SameSite=Strict). `GET /healthz`, and `GET /metrics` for this computer and admins. Routes of modules start with `/api/`. Errors: status 4xx with `{ error: 'readable sentence' }`. The first account that signs up on a server is its admin.
+(`ql_<server id>`, HttpOnly, SameSite=Strict). `GET /healthz`, and `GET /metrics` for this computer and admins. Routes of modules start with `/api/`. Errors: status 4xx with `{ error: 'readable sentence' }`;
+an error thrown with `expose: true` may carry `more: {}`, whose fields go into the answer. The first account made on the computer the server runs on is the admin; one made over the network runs nothing.
 Static: `/` page, `/client/`, `/shared/`, `/modules/<id>/client|shared/`, `/vendor/<package>/`. Nothing under `server/` is ever served.
 
 Account, for whoever is signed in: `GET /api/account` gives `{ guest, created, hasRecovery, recoveryAt, recovered, worlds: [name], devices: [{ id, label, created, seen, current, online }] }`;
@@ -106,18 +109,18 @@ Account, for whoever is signed in: `GET /api/account` gives `{ guest, created, h
 | `clock` | `{ c }` | `{ c, s }` server ms, for `net.now()` |
 | `travel` | `{ world, instance?, at? }` world = id or slug. `at` counts only where you could have walked: near your last place, a player, a mark or the spawn; anywhere for those who may fly | `{}` then `world.enter` |
 | binary PSTATE | own body, 20 per second | |
-| binary EDITS | block edits with an operation id | EDITS to everyone, or `edit.reject` |
+| binary EDITS | block edits with an operation id, and what stood there before when they were kept over a break (`modules/net/README.md`) | EDITS to everyone, or `edit.reject` |
 | binary ESTATE | transform of an entity this client owns | |
 | `prop.place` / `prop.update` / `prop.remove` / `prop.use` | `{ type, x, y, z, yaw, scale, data }` / `{ id, patch }` / `{ ids }` / `{ id, payload }` | `{ prop }` / `{ prop }` / `{}` / handler result |
 | `me.update` | `{ avatar?, color?, bio?, initials?, name? }` | `{ me }` |
 | `world.settings` | `{ id, patch: { name?, blurb?, env?, rules?, visibility?, tags?, spawn? } }` | `{ world }` |
 | `respawn` | `{}` | `{}` |
-| `resume` | `{ room, role, size, netId, warp, at, yaw, mode, sums }`, after a broken line, only from a page that connects with `/ws?asks=1` (without it `world.enter` comes unasked) | `{ way: 'back' or 'enter' }` |
+| `resume` | `{ room, role, size, netId, warp, at, yaw, mode, sums }`, after a broken line, only from a page that connects with `/ws?asks=1` (without it `world.enter` comes unasked) | `{ way: 'back' or 'enter', gone?: true }`, gone: that world is no longer there |
 | `client.error` | `{ module, where, message, stack? }` what broke in a browser, for the log of the server | nothing |
 
 | Server to client | Payload |
 | --- | --- |
-| `hello` | `{ now, me, coins, items }` |
+| `hello` | `{ now, me, coins, items, run }`, run: another text after every start of the server |
 | `world.enter` (again when your role changes) | `{ room, world, role, you: { netId, x, y, z, yaw, warp }, players: [P], props: [prop], ents: [E], state: {}, chunks: count }` |
 | `world.back` | the same as `world.enter`, for a page that still has the picture: then only the chunks that differ, then `world.ready` |
 | binary CHUNK | nearest to the spawn first; empty chunks are not sent |

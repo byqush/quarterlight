@@ -10,7 +10,7 @@ The organisation: one director, 20 leads (L01 to L20), 100 workers (W01.1 to W20
 | Kernel | 11 leads and an integrator | done 2026-12-22: 30,000 lines, 184 tests, every Overglass view under 11 ms per frame |
 | Wave 1, people and building | L04 Avatars, L05 Build, L06 Logic, L07 Worlds, L09 Accounts, L10 Social, L11 Economy, L18 Interface | done 2026-12-23: 10 modules, about 95,000 lines, 733 tests |
 | Judges, round 0 | six agents that built nothing played a frozen copy of wave 1, an editor sorted their findings | done 2026-12-24: 89 findings for twelve squads, scores in `docs/BENCHMARKS.md` |
-| Repairs after round 0 | fourteen repairers with disjoint files, then a second agent checks each cure | started 2026-12-24 beside wave 3 |
+| Repairs after round 0 | fourteen repairers with disjoint files, then a second agent checks each cure | done 2026-12-24: 107 of 118 points cured, 10 in part, commit da79d5a |
 | Wave 2, depth | L01 World Engine, L02 Atmosphere, L03 Movement, L08 Realtime, L17 Sound and The Float, L20 Operations | done 2026-12-24: 16 modules, about 138,000 lines, 1,237 tests, the city view in 6 ms |
 | Wave 3, places and adventures | L12 Overglass, L13 The Hunt, L14 Racing, L15 The Breakers, L16 The Tuppenny, L19 Living World | |
 | Journeys and judges, round 1 | independent agents, `docs/BENCHMARKS.md` | |
@@ -76,3 +76,11 @@ the director looks at it and saves a version in git.
 
 - Wave 3: script `.tmp/wave3-run.js` (carries its arguments). Repairs: script `.tmp/repairs0-run.js`, at most eight agents at once.
 - When the repairs are done: look at them, commit, then delete `.tmp/repairs0.running`.
+
+### Repairs, result (2026-12-24)
+
+- 28 agents, 4.1 hours, no failure. Every cure was played again by a second agent, who found and repaired about forty new mistakes of the first.
+- Left open: on a gamepad the size of brush, earth and things cannot be changed (LB with the cross to the left and right is free); at noon the windows of Once Round the Clock still burn; the course Hollow crashed a page once and nobody
+  could make it happen again in 30 finishes; three.js alone takes 2.6 of the 4.2 ms of JavaScript per frame in the city.
+- The director put in what only he may write: shirts no longer look out through open jackets (0 of 640 pairs, 289 before), types and contract, a fair line for whoever waits for a browser, `boom` on the camera for modules,
+  a prop whose prompt depends on its data, a countdown that can be taken back, hints that end with their situation. The done requests are gone from `docs/requests`.

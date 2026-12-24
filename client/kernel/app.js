@@ -127,7 +127,7 @@ async function signIn(app, boot) {
   const { auto } = app.params;
   if (!auto) return app.title._run(boot);
   if (boot.me?.name === auto) return undefined;
-  const { me } = await app.http.post('/api/guest', { name: auto });
+  const { me } = await app.http.post('/api/guest', { name: auto, another: true });
   app.store.set('me', me);
   return undefined;
 }

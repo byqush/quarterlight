@@ -22,9 +22,7 @@ export const HELP = [
   {
     id: 'club:lanes', title: 'The lanes', group: 'Playing',
     body: 'Two tables with four lanes stand in the Float, and you can put one into your own world: it is among the music things. Go up to it and press [[interact.use]]. You put the headphones on, and only you hear the song.\n\n'
-      + 'The lights run towards you. When one reaches the bright line, press the key of its lane:\n'
-      + '- [[club.lane1]] [[club.lane2]] [[club.lane3]] [[club.lane4]] from left to right\n'
-      + '- on a phone four fields under the lights do the same\n\n'
+      + 'The lights run towards you. When one reaches the bright line, play its lane. The four fields under the lights show how: each carries its key or button, and on a phone you tap the field itself. You can choose other keys on the page Keys.\n\n'
       + 'The tune is yours: every light you hit sounds its note, every one you miss leaves a hole. A light with a long tail wants to be held until the tail is gone.\n\n'
       + 'Somebody can stand on the other side and play the same song against you. Each of you chooses a level; a harder one is worth more.\n\n'
       + 'If you hit everything a little late, or wear wireless headphones, open Timing on the table or in the settings under Sound, and tap along for a moment. Then the lights come when you hear them.',

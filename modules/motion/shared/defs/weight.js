@@ -27,7 +27,7 @@ export const WEIGHT_HELP = [
     body: 'A coin on a string, the oldest trick in the arcade. Look at a balcony, a lamp post or a roof up to 32 metres away and hold [[motion.hook]]. The coin bites, and you swing.\n\n'
       + '- Let go of [[motion.hook]] at the highest point and you fly on. [[jump]] lets go too, with a little more height.\n- [[forward]] winds the line in. That is also how you get faster.\n'
       + '- [[left]] and [[right]] push the swing, [[crouch]] lets the line out again.\n- Hold [[jump]] after letting go and your wings open.\n\n'
-      + 'The coin holds on to blocks and things that stand still. It slips off lifts, platforms and people. In some games and worlds the line stays in your pocket.\n\nA trackpad cannot hold a right click? H does the same, as long as you have not given it another key.',
+      + 'The coin holds on to blocks and things that stand still. It slips off lifts, platforms and people. In some games and worlds the line stays in your pocket.\n\nA trackpad that cannot hold a button down? The page Keys shows the second key for the line, and you can choose another.',
   },
   {
     id: 'motion:weight', title: 'Gravity lamps', group: 'Building',

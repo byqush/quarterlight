@@ -157,7 +157,8 @@ const KEY_NAMES = new RegExp([
 
 /** A key that somebody has changed, a gamepad or a phone makes a sentence with a printed key wrong. */
 function keyNames(s) {
-  return texts(s).map(({ at, text }) => ({ at, m: KEY_NAMES.exec(text) })).filter(f => f.m).map(({ at, m }) => ({
+  const forReaders = at => /aria-keyshortcuts['"]?\s*[:=,]\s*['"]$/.test(s.source.slice(Math.max(0, at - 40), at));       // there the printed name is the rule
+  return texts(s).filter(({ at }) => !forReaders(at)).map(({ at, text }) => ({ at, m: KEY_NAMES.exec(text) })).filter(f => f.m).map(({ at, m }) => ({
     line: s.lineOf(at + m.index), warn: true, text: `"${m[0]}" names a key. It is wrong for a changed key, a gamepad and a phone: take app.input.glyph('<action>'), in help pages and hints [[<action>]]`,
   }));
 }

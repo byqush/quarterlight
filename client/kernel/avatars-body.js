@@ -48,10 +48,10 @@ export function head(m, { skin, features = true, haired = false }) {
 const TORSO = [[0.74, 0.08, 0.055, 0.06], [0.775, 0.135, 0.083, 0.1], [0.865, 0.163, 0.112, 0.122], [0.955, 0.156, 0.114, 0.112], [1.06, 0.171, 0.122, 0.12], [1.16, 0.189, 0.129, 0.127], [1.235, 0.187, 0.114, 0.12], [1.285, 0.132, 0.086, 0.1], [1.318, 0.074, 0.068, 0.074]];
 const belly = b => [[0.78, b.seat, b.seat], [0.88, mix(b.seat, b.waist, 0.4), mix(b.seat, b.waist, 0.4)], [0.97, b.waist, b.waist], [1.08, mix(b.waist, b.chest, 0.6), mix(b.waist, b.chest, 0.4)], [1.18, b.chest, mix(1, b.chest, 0.6)], [1.3, 1, 1]];
 
-/** Torso radii [rx, front, back] of this build at a height. */
+/** Torso radii [rx, front, back] of this build at a height. b.tuck: metres by which waist and chest are pulled in, for what is worn under an open jacket. */
 export function torsoAt(b, y) {
-  const [x, f, k] = readAt(TORSO, y), [w, d] = readAt(belly(b), y), depth = mix(1, b.depth, 0.7), front = b.waist > 1.2 && y < 1.15 ? 1.1 : 1;
-  return [x * w, f * d * depth * front, k * mix(1, d, 0.6) * depth];
+  const [x, f, k] = readAt(TORSO, y), [w, d] = readAt(belly(b), y), depth = mix(1, b.depth, 0.7), front = b.waist > 1.2 && y < 1.15 ? 1.1 : 1, tuck = b.tuck ? b.tuck * ramp(1.31, 1.2, y) * ramp(0.8, 0.85, y) : 0;
+  return [x * w - tuck, f * d * depth * front - tuck, k * mix(1, d, 0.6) * depth - tuck];
 }
 export const torsoSkin = (x, y) => y > 1.3 ? [B.chest, B.head, ramp(1.3, 1.4, y) * 0.8] : [B.hips, B.chest, ramp(0.86, 1.03, y)];
 

@@ -188,8 +188,7 @@ export function createMirror(app, parts) {
 
     // left: the stage and what works on the whole figure
     const tool = (id, name, label, run) => h('button.square', { 'data-act': id, 'aria-label': label, title: label, onclick: run }, icon(name, 20));
-    const keyed = (label, keys) => (byTouch(app) ? label : `${label} (${keys})`);
-    const undo = tool('undo', 'undo-2', keyed('Undo', 'Ctrl+Z'), () => room.undo()), redo = tool('redo', 'redo-2', keyed('Redo', 'Ctrl+Y'), () => room.redo());
+    const undo = tool('undo', 'undo-2', 'Undo', () => room.undo()), redo = tool('redo', 'redo-2', 'Redo', () => room.redo());
     const shuffle = h('button', { 'data-act': 'shuffle', 'data-autofocus': first, onclick: () => room.change(somebody(app, room.full()), { focus: 'full', react: 'full' }) }, icon('dices', 20), 'Somebody else');
     const strip = first ? null : tool('strip', 'archive-restore', 'Everything from the closet off', () => room.strip());
     const left = h('div.avatars-mirror-left', null, stage.el, h('div.avatars-mirror-tools', null, shuffle, undo, redo, strip));

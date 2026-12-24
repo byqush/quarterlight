@@ -67,8 +67,8 @@ export function createLetters(s) {
 
   /** A sentence that says why this person cannot put gifts in an envelope, or null. The economy may have rules of its own. */
   function whyNoGifts(userId) {
-    if (k.users.get(userId)?.guest) return 'Add a password to your name first. Then you can send coins and things.';
-    return k.tryUse('economy')?.mayGive?.(userId) ?? null;
+    const no = k.tryUse('economy')?.mayGive?.(userId);                         // first, because it names every reason at once
+    return no ?? (k.users.get(userId)?.guest ? 'Add a password to your name first. Then you can send coins and things.' : null);
   }
 
   /** Hands over one kind of thing and returns what the letter says about it. Runs inside the step that sends the letter. */

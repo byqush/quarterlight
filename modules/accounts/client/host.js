@@ -38,8 +38,9 @@ export function createHost(a, desk) {
       actions: [{ id: 'desk', label: 'Show me the Front desk' }, { id: 'ok', label: 'All right', primary: true }],
     });
     open = false;
+    if (!answer) return;                                       // closed without an answer, perhaps by a key meant for the menu: it comes again with the next visit
     app.net.request('accounts.host').catch(err => app.log.debug('the card will come once more:', err.message));
-    if (answer?.action === 'desk') desk.open();
+    if (answer.action === 'desk') desk.open();
   }
 
   app.net.on(TELL.host, ({ now }) => { if (!open) { calmSince = 0; wasThere = a.panel.isOpen; wait(now); } });

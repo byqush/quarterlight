@@ -45,7 +45,7 @@ export interface PropDef {
   colliders?: 'box' | 'none' | { c: XYZ; h: XYZ }[]; // boxes relative to the prop origin (centre of its base): centre and half size
   light?: { rgb: [number, number, number]; at?: XYZ };  // joins the coloured block light, 0..15 per channel
   still?: boolean;                                  // true: never animates, is drawn instanced and costs almost nothing
-  use?: string;                                     // label of the E prompt, for example 'Sit'. Omit when it cannot be used
+  use?: string | ((prop: any) => string);           // label of the E prompt, for example 'Sit'. Omit when it cannot be used
   range?: number;                                   // use distance, default 3
   data?: Record<string, any>; schema?: any;         // default data and its schema (shared/schema.js) for placing and editing
   fields?: { key: string; label: string; type: 'text' | 'number' | 'color' | 'choice' | 'toggle' | 'world'; options?: any[]; min?: number; max?: number }[]; // edit form
@@ -180,7 +180,7 @@ export interface Room {
   sendBinary(buffer: ArrayBufferView | ArrayBuffer, opts?: { except?: string }): void;
   edit(cells: number[], opts?: { by?: string | null; save?: boolean }): number;   // flat [x,y,z,cell,...]; tells everyone; save defaults to true for player worlds; system worlds are never saved
   ents: { spawn(e: { type: string; x: number; y: number; z: number; yaw?: number; state?: any; owner?: string | null; ttl?: number }): Ent; get(id: string): Ent | null; all(type?: string): Ent[]; };
-  props: { add(p: Partial<Prop> & { type: string; x: number; y: number; z: number }, opts?: { save?: boolean }): Prop; update(id: string, patch: any): Prop | null; remove(id: string): boolean; get(id: string): Prop | null; all(type?: string): Prop[]; };
+  props: { add(p: Partial<Prop> & { type: string; x: number; y: number; z: number }, opts?: { save?: boolean }): Prop; update(id: string, patch: any): Prop | null; remove(id: string): boolean; get(id: string): Prop | null; all(type?: string): Prop[]; };   // remove() by a module is silent on the server: the event prop:remove comes only when a player took the thing away
   state: { get(key: string, fallback?: any): any; set(key: string, value: any): void; del(key: string): void; all(): Record<string, any>; };   // setting null deletes. Shared with every client of the room, keys '<moduleId>.<name>', forgotten when the room closes
   setEnv(patch: Partial<Env>, opts?: { save?: boolean }): void; setRules(patch: Partial<Rules>, opts?: { save?: boolean }): void;
   saved(until?: number): boolean;                   // whether everything built here (until that server time) is written to the disk
@@ -241,7 +241,7 @@ export interface App {
   provide(name: string, api: any): void; use(name: string): any; tryUse(name: string): any | null;
   store: { get(key: string, fallback?: any): any; set(key: string, value: any): void; on(key: string, fn: (value: any, old: any) => void, now?: boolean): Off; };   // 'me', 'coins', 'items', 'world', 'role' (yours here), 'state' (of the room), 'online', 'mode' ('title'|'travel'|'play'|'build'|...)
   settings: { define(key: string, d: { label: string; group: string; type: 'toggle' | 'range' | 'choice'; default: any; min?: number; max?: number; step?: number; options?: { value: any; label: string }[]; help?: string; sample?(el: HTMLElement): Off | void /* a small live picture under the row */ }): void; get(key: string): any; set(key: string, v: any): void; on(key: string, fn: (v: any) => void, now?: boolean): Off; all(): any[]; reset(key: string): void; };
-  http: { get(path: string): Promise<any>; post(path: string, body?: any): Promise<any>; del(path: string): Promise<any>; };   // rejects with a readable Error
+  http: { get(path: string): Promise<any>; post(path: string, body?: any): Promise<any>; del(path: string): Promise<any>; };   // rejects with a readable Error that carries status and data, the whole answer
   net: { send(type: string, data?: any): void; request(type: string, data?: any, opts?: { timeout?: number }): Promise<any>; on(type: string, fn: (data: any) => void): Off; binary(op: number, fn: (bytes: DataView) => void): Off; sendBinary(buf: ArrayBuffer): void; now(): number; ping: number; online: boolean; };   // now() = server clock; ping: usual round trip in ms
 
   engine: {
@@ -249,7 +249,7 @@ export interface App {
     alpha: number;                                                                 // 0..1 between two fixed steps: blend the last two states of an onFixed simulation with it
     onUpdate(fn: (dt: number, t: number) => void, order?: number): Off;            // ORDER in shared/constants.js
     onFixed(fn: (dt: number, tick: number) => void, order?: number): Off;          // exactly 60 per second
-    uniforms: Record<string, { value: any }>;                                      // uTime, uSunDir, uSunColor, uSkyLight, uGroundLight, uFogColor, uFogDensity, uFogHeight, uWind, uWet, uNight: shared by every material
+    uniforms: Record<string, { value: any }>;                                      // uTime, uSunDir, uSunColor, uSkyLight, uGroundLight, uFogColor, uFogDensity, uFogHeight, uWind, uWet, uNight, uPale (0 up to a soft morning, 1 at noon): shared by every material
     material(opts: { color?: any; map?: any; rough?: number; metal?: number; glow?: any; glowPower?: number; opacity?: number; vertexColors?: boolean; side?: any; rim?: number; flatShading?: boolean; alphaTest?: number; transparent?: boolean; name?: string }): any;   // lit like the voxels; use it for all props and characters. glow: true glows in the own colour
     lit(object: any, opts?: { every?: number }): void;                              // keeps the object tinted by the coloured block light where it stands; every: ms between two looks, 200 by default
     pass(def: { id: string; order: number; enabled?: () => boolean; render(ctx: any): void }): Off;   // post-processing
@@ -274,7 +274,7 @@ export interface App {
   };
   physics: {
     colliders: Colliders;
-    ray(o: XYZ, d: XYZ, max: number, opts?: { props?: boolean; players?: boolean; ents?: boolean | ((ent: EntView) => boolean); liquids?: boolean }): { t: number; point: XYZ; normal: XYZ; kind: 'block' | 'prop' | 'player' | 'ent' | 'mover'; block?: XYZ; cell?: Cell; prop?: Prop; player?: any; ent?: any } | null;
+    ray(o: XYZ, d: XYZ, max: number, opts?: { props?: boolean; players?: boolean; ents?: boolean | ((ent: EntView) => boolean); liquids?: boolean; plants?: boolean /* stops at what one walks through, too */; solid?: boolean /* skips the soft boxes of rings and gates */ }): { t: number; point: XYZ; normal: XYZ; kind: 'block' | 'prop' | 'player' | 'ent' | 'mover'; block?: XYZ; cell?: Cell; prop?: Prop; player?: any; ent?: any } | null;
   };
   player: {
     x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; pitch: number; mode: string; flags: number; grounded: boolean; alive: boolean;
@@ -290,7 +290,7 @@ export interface App {
     can(what: 'fly' | 'build' | 'glide' | 'hook'): boolean; tune(id: string, mult: { speed?: number; jump?: number; gravity?: number } | null): void;
     avatar: AvatarHandle | null;
   };
-  camera: { mode: string; side: -1 | 0 | 1; /* the shoulder one looks over now, 0 without room for one; setting it changes the setting of the player */ set(mode: 'first' | 'third'): void; push(id: string, c: { update(cam: any, dt: number): void }, opts?: { blend?: number; priority?: number }): Off; shake(amount: number, ms?: number): void; path(points: { at: XYZ; look: XYZ; t: number }[], opts?: { skippable?: boolean }): Promise<void>; fov(add: number, ms?: number): void; };
+  camera: { mode: string; side: -1 | 0 | 1; /* the shoulder one looks over now, 0 without room for one; setting it changes the setting of the player */ set(mode: 'first' | 'third'): void; push(id: string, c: { update(cam: any, dt: number): void }, opts?: { blend?: number; priority?: number }): Off; shake(amount: number, ms?: number): void; path(points: { at: XYZ; look: XYZ; t: number }[], opts?: { skippable?: boolean }): Promise<void>; fov(add: number, ms?: number): void; boom(): { step(space: any, from: any, want: { up: number; side: number; back: number }, near: number, nod: number, dt: number, cut?: boolean): void; x: number; y: number; z: number; far: number }; /* an arm that keeps the lens of a module out of walls */ };
   input: {
     action(id: string, d: { label: string; group: string; keys: string[]; pad?: string; when?: () => boolean; allowInUi?: boolean; yields?: boolean; priority?: number; touch?: { label: string; order?: number } }, h: { down?(e: any): void; up?(e: any): void }): Off;
     // Two actions on one key: one whose when() holds goes first, then the higher priority (-50 to 50), then the one registered last. yields: it gets the key only while nobody else wants it.
@@ -332,14 +332,14 @@ export interface Ui {
   icon(name: string, size?: number): HTMLElement;                                    // Lucide icon names
   panel(d: { id: string; title: string; icon?: string; size?: 'sm' | 'md' | 'lg' | 'full'; side?: 'center' | 'left' | 'right'; key?: string; menu?: { label: string; order: number; group?: string }; when?: () => boolean; bare?: boolean /* no head, no padding */; before?(): boolean | void /* false: keys, cross and Escape do not close it, closeAll does */; mount(el: HTMLElement, data?: any): (() => void) | void }): { open(data?: any): void; close(): void; toggle(): void; isOpen: boolean };
   hud(d: { id: string; slot: 'top-left' | 'top' | 'top-right' | 'left' | 'right' | 'bottom-left' | 'bottom' | 'bottom-right' | 'center'; order?: number; modes?: string[]; mount(el: HTMLElement): (() => void) | void }): { show(on: boolean): void; remove(): void };
-  toast(text: string, opts?: { kind?: 'info' | 'good' | 'warn' | 'bad' | 'coin'; icon?: string; ms?: number }): void;
+  toast(text: string, opts?: { kind?: 'info' | 'good' | 'warn' | 'bad' | 'coin'; icon?: string; ms?: number; instead?: string /* the text of a message still on the screen that this one replaces */ }): void;
   banner(title: string, opts?: { sub?: string; tone?: 'bulb' | 'ember' | 'rose' | 'teal' | 'ash'; ms?: number }): void;
   banner(run: (turn: { layer: HTMLElement; end(): void }) => void): Off;             // a sign of one's own in the same line. All of them wait while somebody reads a panel
   help(page?: string): void;                                                        // F1, at a page such as 'shell:start'
   dialog(d: { title: string; body?: string | HTMLElement; fields?: { key: string; label: string; type: 'text' | 'textarea' | 'password' | 'number' | 'choice' | 'toggle' | 'color'; value?: any; options?: any[]; max?: number; placeholder?: string; autocomplete?: string; error?: string /* stands under the field and takes the focus */ }[]; actions?: { id: string; label: string; primary?: boolean; danger?: boolean }[] }): Promise<{ action: string; values: any } | null>;
   confirm(text: string, opts?: { yes?: string; no?: string; danger?: boolean }): Promise<boolean>;
   fade(to: 0 | 1, ms?: number, color?: string): Promise<void>;
-  playerMenu(e: { id: string; label: string | ((p: any) => string); icon?: string; order?: number; when?(p: any): boolean; run(p: any): void }): Off;   // actions on another player
+  playerMenu(e: { id: string; label: string | ((p: any) => string); icon?: string; order?: number; group?: 'greet' | 'do' | 'more' | ((p: any) => string); when?(p: any): boolean; run(p: any): void }): Off;   // actions on another player
   busy(on: boolean, text?: string): void; anyOpen(): boolean; closeAll(): void; screen(id: string, mount: ((el: HTMLElement) => (() => void) | void) | null): void;   // full-screen takeovers
 }
 export interface Audio {

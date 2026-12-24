@@ -138,7 +138,7 @@ export class Forge {
     const { dice } = this;
     if (this.objects.length && dice.chance(0.6)) {
       const v = structuredClone(dice.pick(this.objects));
-      for (let n = dice.int(0, 3); n > 0; n--) { const at = Object.keys(v); if (at.length) v[dice.pick(at)] = this.junk(1); }
+      for (let n = dice.int(0, 3); n > 0; n--) { const at = ArrayBuffer.isView(v) ? [] : Object.keys(v); if (at.length) v[dice.pick(at)] = this.junk(1); }       // a row of bytes takes numbers only
       if (write(v).length <= Math.min(most, 16000)) return v;
     }
     return this.junk(2);

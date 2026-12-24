@@ -7,10 +7,10 @@ export const HELP = [
     id: 'terrain:ground', title: 'Shaping the ground', group: 'Building',
     body: 'Two tools in the build bar change the land. [[build.tool]] takes you to them. Hold [[build.main]] and move: the ground follows the ring, and one stroke is one step for [[build.undo]], however long it was.\n\n'
       + '"Earth" raises, lowers, smooths and flattens. "Ground" gives the land its face:\n\n'
-      + '- Paint: the ground takes the colour of the block in your hand. The other mouse button picks up the ground you look at and paints with that.\n'
+      + '- Paint: the ground takes the colour of the block in your hand. [[build.alt]] picks up the ground you look at and paints with that.\n'
       + '- Roughen: level land rises and falls. The longer you hold, the wilder.\n'
       + '- Erode: rain cuts gullies into a slope and leaves the soil at its foot. It needs a slope to run down.\n\n'
-      + `[[build.extra]] goes to the next way. Shift and the wheel change the size, up to ${SCULPT.radius * 2 + 1} blocks across. The other button in the middle of a stroke takes the stroke back.\n\n`
+      + `[[build.extra]] goes to the next way. The sign beside the tool shows how to change its size, up to ${SCULPT.radius * 2 + 1} blocks across. [[build.alt]] in the middle of a stroke takes the stroke back.\n\n`
       + 'What was built stays: walls, floors and trees made of blocks are not ground. Bushes, stones and planted trees ride along with the land, lamps and benches keep the ground they stand on. A hole beside a pond fills with water.',
   },
   {

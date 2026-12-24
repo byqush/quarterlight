@@ -17,9 +17,9 @@ a lost password back.
 
 | Key | |
 | --- | --- |
-| W A S D, mouse | walk, look |
+| W A S D, mouse | walk, look. The page Keys lists four more keys that turn the view without a mouse |
 | Space | jump; held in the air: glide |
-| Shift, Ctrl | sprint, crouch and slide |
+| Shift, Ctrl | sprint, crouch and slide. While you build, Ctrl belongs to the tools |
 | E | use what you look at. A sign tells you what that would be |
 | V | change the view |
 | F | fly, where a world allows it |

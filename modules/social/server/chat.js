@@ -12,7 +12,7 @@ const LONGEST_NAME = 20;
 const LONGEST_SYSTEM = 600;
 
 const HELP = [
-  'Tab changes who hears you: this world, your party, your Row, or a whisper.',
+  'The word before the line says who hears you: this world, your party, your Row, or a whisper. Choose it there, or go through them with Tab.',
   '/p text: to your party',
   '/r text: to your Row',
   '/w name text: only to that person',

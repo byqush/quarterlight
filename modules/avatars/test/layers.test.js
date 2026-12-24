@@ -35,8 +35,7 @@ function reach(lines, dx, dz) {
   return best;
 }
 
-// The cure is written and measured, but it lies in the kernel: docs/requests/L04.md, 1. Whoever puts it in takes the `skip` away here.
-test('no top looks out through an open jacket', { skip: 'waits for docs/requests/L04.md, 1' }, () => {
+test('no top looks out through an open jacket', () => {
   const bad = [];
   for (const { id: top } of PARTS.top) for (const outer of OPEN) for (const { id: build } of PARTS.build) {
     const plain = { color: REST, color2: REST }, m = sculpt({ kind: 'human', build, skin: REST, hair: { style: 'none', color: REST }, bottom: { style: 'jeans', ...plain }, shoes: { style: 'sneakers', ...plain }, top: { style: top, color: TOP, color2: TOP }, outer: { style: outer, color: OUTER, color2: OUTER } }).mesh;

@@ -61,13 +61,34 @@ export function tryLock(name, key) {
   return take(file);
 }
 
-/** Waits for one of `count` slots. onWait is called once when all of them are taken. */
+/** Who waits stands in a line: a small file with the time of arrival. Only the first one tries, otherwise somebody waits for ever while others come and go. */
+function lineOf(name) {
+  let names;
+  try { names = fs.readdirSync(DIR); } catch { return []; }
+  return names.filter(f => f.startsWith(`${name}-wait-`)).sort().filter(f => {
+    const file = path.join(DIR, f), text = read(file);
+    if (text === null) return false;
+    if (held.has(file) || !isStale(file, text)) return true;
+    fs.rmSync(file, { force: true });
+    return false;
+  });
+}
+
+/** Waits for one of `count` slots. onWait is called once when all of them are taken or others came first. */
 export async function lockOneOf(name, count, { timeout = 600000, onWait } = {}) {
   const until = Date.now() + timeout;
-  for (let round = 0; ; round++) {
-    for (let i = 0; i < count; i++) { const free = tryLock(name, i); if (free) return free; }
-    if (round === 0) onWait?.();
-    if (Date.now() > until) throw new Error(`waited ${Math.round(timeout / 1000)} s for a free ${name}, but all ${count} stay in use. Owners are listed in .tmp/locks`);
-    await sleep(200 + Math.random() * 200);
-  }
+  const any = () => { for (let i = 0; i < count; i++) { const free = tryLock(name, i); if (free) return free; } return null; };
+  if (!lineOf(name).length) { const free = any(); if (free) return free; }
+  const number = `${name}-wait-${Date.now()}-${process.pid}-${counter}`, file = path.join(DIR, number);
+  let leave = take(file);
+  onWait?.();
+  try {
+    for (;;) {
+      const line = lineOf(name);
+      if (line[0] === number) { const free = any(); if (free) return free; }
+      if (!line.includes(number)) leave = take(file) ?? leave;               // the computer slept, and somebody took us for dead
+      if (Date.now() > until) throw new Error(`waited ${Math.round(timeout / 1000)} s for a free ${name}, but all ${count} stay in use. Owners are listed in .tmp/locks`);
+      await sleep(200 + Math.random() * 200);
+    }
+  } finally { leave?.(); }
 }
