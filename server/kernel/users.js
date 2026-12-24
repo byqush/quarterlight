@@ -19,7 +19,7 @@ const COLORS = ['#ff7a3d', '#ffd27a', '#ff4f7b', '#38d6c4', '#6aa8ff', '#b98cff'
 
 // Names of the story and names that sound like staff. Compared without spaces, dashes and trailing digits, so "Collector 12" is taken too.
 const RESERVED = new Set(['ida', 'arkwright', 'idaarkwright', 'sterling', 'grist', 'sterlinggrist', 'collector', 'collectors', 'amalgam', 'amalgamated',
-  'amalgamatedamusements', 'quarterlight', 'admin', 'admins', 'administrator', 'mod', 'mods', 'moderator', 'moderators', 'system', 'server', 'root', 'operator',
+  'amalgamatedamusements', 'quarterlight', 'admin', 'admins', 'administrator', 'mod', 'mods', 'moderator', 'moderators', 'system', 'server', 'root', 'operator', 'gm',
   'owner', 'staff', 'support', 'official', 'kernel', 'everyone', 'nobody', 'lda', 'ldaarkwright']);     // the last two are Ida with a small L in front
 const NAME = /^[\p{L}\p{M}\p{Nd} _-]+$/u;
 
@@ -361,7 +361,7 @@ export function createUsers(kernel) {
   const sessionOf = req => { const token = tokenOf(req); return token ? db.get('SELECT * FROM sessions WHERE hash = ?', sha(token)) : undefined; };
 
   /** When somebody was last here is nice to know, and never worth an error: with a full disk or a locked file people still come and go. */
-  function ifPossible(write) { try { write(); } catch (err) { kernel.log.error('When somebody was last here could not be saved:', err); } }
+  function ifPossible(write) { try { kernel.db._brief(write); } catch (err) { kernel.log.error('When somebody was last here could not be saved:', err); } }
 
   function fromRequest(req) {
     const row = sessionOf(req), t = now();

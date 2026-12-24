@@ -155,7 +155,7 @@ export function createLines(kernel, r) {
     if (old && Math.hypot(old[0] - p.x, old[1] - p.y, old[2] - p.z) < KEEP_FROM) return;
     const at = [p.x, p.y, p.z, p.yaw];
     kept.set(p, at);
-    try { store.set(`user:${p.id}`, 'place', { world: p.room.world.id, at }); } catch (err) { log.error('last place:', err); }
+    try { kernel.db._brief(() => store.set(`user:${p.id}`, 'place', { world: p.room.world.id, at })); } catch (err) { log.error('last place:', err); }
   }
 
   return { admit, readmit, disconnected, reconnected, sweep };

@@ -48,7 +48,7 @@ A user has one body: a second browser tab of the same user takes over and the fi
 `audio.js createAudio`, `ui.js createUi`, `input.js createInput`, `physics.js createPhysics`, `voxels.js createVoxels`, `fx.js createFx`, `camera.js createCamera`, `player.js createPlayer`,
 `interact.js createInteract`, `avatars.js createAvatars`, `players.js createPlayers`, `ents.js createEnts`, `props.js createProps`, `travel.js createTravel`, `title.js createTitle`, `modules.js createModules`.
 
-`app.boot()`: `GET /api/boot`; module shared entries; `buildBlockInfo`; `engine._start()`; module `setup`, module `start`; `await title._run(boot)` which resolves once somebody is signed in and has pressed start;
+`app.boot()`: `GET /api/boot`; `engine._start()`; the title begins (`title._run(boot)`, which resolves once somebody is signed in and has pressed start) and beside it: module shared entries, `buildBlockInfo`, module `setup`, module `start`. A module must not count on being set up before the title is seen. With `?auto=` the sign-in still comes after the modules. When both are done:
 `net._connect()`; `travel.to(<?world or 'overglass'>)`; bus `ready`.
 
 **Address parameters for tools and tests:** `?auto=Ann` signs in as guest Ann and skips the title, `&world=<slug>`, `&at=x,y,z,yaw,pitch`, `&q=0..3` fixed quality, `&hud=0` hides the interface, `&mute`, `&still=1` freezes the

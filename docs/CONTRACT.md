@@ -72,6 +72,7 @@ node tools/drive.mjs open w14-1 --as Ann                  play like a person, st
 node tools/drive.mjs w14-1 "walk core:telescope" "key e" "wait 800" shot read     real keys and mouse; tells what appeared, what sounded, what went wrong
 node --test "modules/race/test/*.test.js"             unit and protocol tests (node:test; always a quoted file pattern, a bare folder fails)
 node tools/bench.mjs                                     frame time, server tick, bandwidth with bots; without a name all of docs/BENCHMARKS.md, section A, in two minutes or more; with --name only the short part
+node tools/bench.mjs --why                               where the time of the start goes: files, last script, steps, waits for the graphics card, self time by file and function; --line 20,20 a slow line, --again a second visit, --root <copy> to compare
 node tools/test.mjs [pattern]                            all tests, up to 12 files side by side (npm test)
 node tools/journeys.mjs [names]                          plays the six journeys of docs/BENCHMARKS.md in a real browser
 node tools/report.mjs                                    one page with the results
@@ -111,10 +112,10 @@ JSON frames `{ t, d, r? }`, replies `{ r, d }` or `{ r, e }`. Binary frames: `sh
 `/api/signup { name, password }` (at least 8 characters), `/api/login { name, password }`, `/api/claim { password }` (guest becomes account), `/api/logout`. All answer `{ me }` and set the session cookie
 (`ql_<server id>`, HttpOnly, SameSite=Strict). `GET /healthz`, and `GET /metrics` for this computer and admins. Routes of modules start with `/api/`. Errors: status 4xx with `{ error: 'readable sentence' }`;
 an error thrown with `expose: true` may carry `more: {}`, whose fields go into the answer. The first account made on the computer the server runs on is the admin; one made over the network runs nothing.
-Static: `/` page, `/client/`, `/shared/`, `/modules/<id>/client|shared/`, `/vendor/<package>/`. Nothing under `server/` is ever served.
+Static: `/` page, `/client/`, `/shared/`, `/modules/<id>/client|shared/`, `/vendor/<package>/`. Nothing under `server/` is ever served. `/v/<version>/...` is the same files under an address that never changes its meaning, so a browser may keep them for good, see `server/kernel/http-files.js`.
 
 Account, for whoever is signed in: `GET /api/account` gives `{ guest, created, hasRecovery, recoveryAt, recovered, worlds: [name], devices: [{ id, label, created, seen, current, online }] }`;
-`POST /api/account/password { current?, next }` and `/api/account/signout { id | others: true }` answer the same; `/api/account/recovery { password }` gives `{ code }`; `/api/account/delete { name, password? }` gives `{ me: null }`.
+`POST /api/account/password { current?, next }` and `/api/account/signout { id | others: true }` answer the same (a new password ends all other sessions and the recovery code: `hasRecovery` is false afterwards); `/api/account/recovery { password }` gives `{ code }`; `/api/account/delete { name, password? }` gives `{ me: null }`.
 `/api/login` takes a recovery code in place of the password, once.
 
 **Socket** `/ws` (session cookie, same origin only).
@@ -133,6 +134,9 @@ Account, for whoever is signed in: `GET /api/account` gives `{ guest, created, h
 | `resume` | `{ room, role, size, netId, warp, at, yaw, mode, sums }`, after a broken line, only from a page that connects with `/ws?asks=1` (without it `world.enter` comes unasked) | `{ way: 'back' or 'enter', gone?: true }`, gone: that world is no longer there |
 | `client.error` | `{ module, where, message, stack? }` what broke in a browser, for the log of the server | nothing |
 
+A `hidden` thing is refused by `prop.place`, with one exception: whoever removed one gets it back for half a day, once, with the same type in the same place. `data`, `yaw` and `scale` then come from the server and not from the message.
+Whoever builds a tool that carries blocks from one place to another passes `careful: true` to `edit` and names the cells in the order of `carryCells` (`modules/build/shared/transform.js`): the new place first. Otherwise F5 in the middle costs blocks.
+
 | Server to client | Payload |
 | --- | --- |
 | `hello` | `{ now, me, coins, items, run }`, run: another text after every start of the server |
@@ -150,7 +154,7 @@ Account, for whoever is signed in: `GET /api/account` gives `{ guest, created, h
 | `world.update` | `{ patch }` |
 | `me` / `wallet` / `items` | `{ patch }` / `{ balance, amount, reason }` / `{ items: [Stack] }` |
 | `notice` | `{ text, kind }` shown as a toast |
-| `kicked` | `{ reason, final }`, `final`: there is no way back into the game from this page. Then the socket closes with 4000 (another tab took over) or 4001 (sent away). 1001: the server stops |
+| `kicked` | `{ reason, final }`, `final`: there is no way back into the game from this page. Then the socket closes with 4000 (another tab took over) or 4001 (sent away). 1001: the server stops, everything is saved. 1011: it stops and something could not be saved, so pages send their last blocks again |
 
 P = `{ id, netId, name, color, initials, role, avatar, equipped, extra, x, y, z, yaw, pitch, mode, flags }`. E = `{ id, netId, type, owner, state, x, y, z, qx, qy, qz, qw }`.
 Marks whose name starts with `_` stay on the server. After `world.enter` the client ignores SNAP data older than its `room`. After `you.warp` the server ignores PSTATE frames whose `warp` is older.

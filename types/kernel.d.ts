@@ -207,9 +207,9 @@ export interface Ent {
 }
 // Server bus events: 'user:online' {user}, 'user:offline' {user}, 'user:update' {user, patch}, 'user:signup' {user}, 'user:claim' {user}, 'user:remove' {user} (while everything of theirs still exists), 'room:open' {room}, 'room:close' {room},
 // 'room:join' {room, player}, 'room:back' {room, player} (after a broken line; 'room:join' does not come again), 'room:leave' {room, player, reason}, 'player:respawn' {room, player, reason}, 'edit' {room, userId, cells, count}, 'prop:place' {room, prop, player},
-// 'room:lost' {room, player, until} (the line broke, the place is kept until then), 'player:refused' {room, player, why} (a movement was not believed), 'player:pushed' {room, player, how: 'teleport' | 'impulse' | 'speed', ms}, 'net:strike' {user, why}, 'prop:update' {room, prop, player, patch},
+// 'room:lost' {room, player, until} (the line broke, the place is kept until then), 'player:refused' {room, player, why, built} (a movement was not believed; built: blocks had been put around them, and they were let out), 'player:pushed' {room, player, how: 'teleport' | 'impulse' | 'speed', ms}, 'net:strike' {user, why}, 'prop:update' {room, prop, player, patch},
 // 'prop:use' {room, prop, player, payload}, 'prop:remove' {room, prop, player}, 'world:create' {world}, 'world:update' {world, patch}, 'world:remove' {world}, 'world:role' {world, userId, role}, 'wallet:change' {userId, amount, balance, reason},
-// 'item:add' {userId, stack, qty}, 'item:remove' {userId, item, qty}, 'item:equip' {userId, equipped}, 'score' {board, userId, score, best, rank}, 'server:ready' {url}, 'server:stop' {}. Modules add their own as '<moduleId>:<event>' and list them in their README.md.
+// 'item:add' {userId, stack, qty}, 'item:remove' {userId, item, qty}, 'item:equip' {userId, equipped}, 'score' {board, userId, score, best, rank}, 'server:ready' {url}, 'server:stop' {}, 'server:saving' {ok, why: 'full' | 'locked' | 'other' | ''} (worlds cannot be saved, or can be again; the kernel tells the people itself). Modules add their own as '<moduleId>:<event>' and list them in their README.md.
 
 // ═════════ SHARED WORLD MATHS ═════════
 export interface Voxels {                            // shared/voxel.js, class VoxelWorld, same class on both sides

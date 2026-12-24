@@ -89,7 +89,7 @@ const drop = t => { const k = Math.max(0, Math.min(1, t)); return k < 0.8 ? (k /
 
 export function createHall(hunt) {
   const { app } = hunt, { audio } = app;
-  let awake = false, rings = [], mats = null, hum = null, last = '', shownN = -1, cues = 0, offs = [], dim = null, quiet = false, beam = -1;
+  let awake = false, rings = [], mats = null, hum = null, last = '', shownN = -1, cues = 0, offs = [], dim = null, quiet = false, record = '', beam = -1;
   const asleep = { phase: 'asleep', until: 0, presses: 0, by: '' };
   const state = () => app.store.get('state')?.[STATE.meter] ?? asleep, now = () => app.net.now();
   const [mx, my, mz] = SITE.meter, mid = [mx, my + 1.9, mz + 1], centre = [SITE.hall.x + 0.5, SITE.upY + 1.6, SITE.hall.z + 0.5];
@@ -127,7 +127,7 @@ export function createHall(hunt) {
   function silence(on) {
     if (on === quiet) return;
     quiet = on;
-    if (on) { audio.music.stop(0.15); dim = app.engine.env.override('hunt.quiet', { ambient: 0.05 }, { priority: 20, fade: 0.12 }); } else { dim?.(); dim = null; audio.music.play(''); }
+    if (on) { const now = audio.music.now(); record = now?.own ? now.id : ''; audio.music.stop(0.15); dim = app.engine.env.override('hunt.quiet', { ambient: 0.05 }, { priority: 20, fade: 0.12 }); } else { dim?.(); dim = null; audio.music.play(record); }      // the record somebody chose for themselves comes back
   }
 
   /** Once for every number and every change, never per frame. */

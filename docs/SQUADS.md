@@ -37,7 +37,7 @@ Server (`k.provide` / `k.tryUse`) and browser (`app.provide` / `app.tryUse`). S 
 | `combat` S | L15 | `enable(room, rules)`, `hp(player)`, `hurt(room, target, amount, { by, kind, push })`, `heal`, `down(player)` |
 | `arcade` S | L16 | `records()` latest records for the city, `tickets(userId)` |
 | `music` C | L17 | `track(id)`, `intensity(0..1)`, `duck(ms)` |
-| `shell` C | L18 | `hint(id, text, { keys, once })`, `objective(text or null, { id })`, `big(title, sub)`, `count(n)` for countdowns |
+| `shell` C | L18 | `hint(id, text, { keys, once })`, `objective(text or null, { id })`, `big(title, sub)`, `count(n)` for countdowns. Whoever takes the upper edge of the screen for a race or a fight sets `objective('Race', { id, priority: 38, sound: null, form: 'dots' })`, without `step` and with a priority of 30 or more: until the returned function is called there is neither line nor compass, and the first steps, the hints and the card are silent. `modules/race` also puts `is-racing` on `#ui`, and a player in a fight has a finite `extra.hp` |
 | `folk` S | L19 | `person(def)` adds a townsperson `{ id, name, recipe, world, mark, lines, wants }`, `friendship(userId, personId)`, `quest(def)`, `progress(userId, key, n)` |
 | `ops` C S | L20 | `tab({ id, title, mount })` in the admin console, `help(topic)` in the handbook, `stat(name, fn)` |
 
