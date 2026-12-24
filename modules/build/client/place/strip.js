@@ -1,7 +1,7 @@
 // The line that says what the keys do right now. It asks the tool in the hand, tool.hud(), and every entry is a button as well:
 // on a touch screen it is the only way to take away, to turn, or to hold "Place" with one thumb while the other one looks around.
 
-import { isAction, signsOf } from './signs.js';
+import { isAction, signsFor } from './signs.js';
 
 const MOST = 9;
 const NEXT = { keys: ['build.tool'], text: 'Next tool' };
@@ -68,8 +68,8 @@ export function createStrip(app, core) {
     let list = null;
     try { list = tool.hud?.(); } catch (err) { if (!tool.hudFailed) { tool.hudFailed = true; app.log.error(`hud() of the build tool "${tool.id}" failed`, err); } }
     if (!Array.isArray(list)) return [];
-    // A gamepad has no Shift for the wheel. And how to reach the other tools is said as long as nothing is half done.
-    if (app.input.device === 'pad') list = list.filter(e => !(e.keys?.includes('Shift') && e.keys.includes('Wheel')));
+    if (app.input.device === 'pad') list = list.filter(e => !e.keys?.length || signsFor(app, e.keys).length);          // what no button of the gamepad does is not promised
+    // How to reach the other tools is said as long as nothing is half done.
     return app.input.device !== 'touch' && list.length && !tool.hidden && !core.work ? [...list.slice(0, MOST - 1), NEXT] : list.slice(0, MOST);
   }
 
@@ -77,7 +77,7 @@ export function createStrip(app, core) {
     el,
     /** Writes only what is different, so it may be called often. */
     refresh() {
-      const list = entries(), now = `${core.tool()?.title}\n${list.map(e => `${(e.keys ?? []).flatMap(k => signsOf(app, k)).join('+')}|${e.text}|${e.press ?? e.keys?.[0]}`).join('\n')}`;
+      const list = entries(), now = `${core.tool()?.title}\n${list.map(e => `${signsFor(app, e.keys).join('+')}|${e.text}|${e.press ?? e.keys?.[0]}`).join('\n')}`;
       if (now === shown) return;
       shown = now;
       name.textContent = core.tool()?.title ?? '';
@@ -85,7 +85,7 @@ export function createStrip(app, core) {
         const e = list[i];
         cell.button.hidden = !e;
         if (!e) { cell.up(); cell.run = null; return; }
-        const glyphs = (e.keys ?? []).flatMap(k => signsOf(app, k)), press = e.press === false ? null : e.press ?? (e.keys ?? []).find(isAction) ?? null;       // press: false is only a word
+        const glyphs = signsFor(app, e.keys), press = e.press === false ? null : e.press ?? (e.keys ?? []).find(isAction) ?? null;       // press: false is only a word
         const both = bothWays(app, core, e);
         cell.run = both ?? (press === null ? null : down => pressAction(app, core, press, down));
         cell.button.classList.toggle('is-word', cell.run === null);

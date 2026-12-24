@@ -15,7 +15,11 @@ const ask = client => client.request(MSG.company, {});
 const together = (...who) => { parties = [{ id: 'p1', leader: who[0].me.id, members: who.map(c => c.me.id) }]; };
 const memberOf = (company, client) => company.party.members.find(m => m.id === client.me.id);
 /** Starts a test from a known state, with nothing left to arrive. */
-async function calm() { parties = []; friends = {}; await sleep(ROUND); for (const c of [ann, bob, cem]) if (c.open) c.clear(); }
+async function calm() {
+  parties = []; friends = {};
+  await sleep(ROUND);
+  for (const c of [ann, bob, cem]) if (c.open) { await ask(c); c.clear(); }        // the answer is what the server compares with from now on, however slow this computer is
+}
 
 before(async () => {
   s = await server({ only: ['core', 'shell'] });

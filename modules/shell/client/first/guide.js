@@ -37,8 +37,9 @@ export function createGuide(shell) {
     return (step.id === 'use' || step.id === 'walk') && simple(prop);
   }
 
-  const isOwn = prop => prop.type === OWN_DOOR.prop && shell.tour.lit.includes(prop.data?.world);
-  /** Does a door of the player's own stand in this city? */
+  /** One door for everybody, and each of us reads another name on it: its data says nothing about whose it is. */
+  const isOwn = prop => prop.type === OWN_DOOR.prop;
+  /** Does the door of the player stand in this city, and is there a lit name to read on it? */
   function ownDoor(now) {
     if (!inCity() || !shell.tour.lit.length) return false;
     if (now - ownLooked >= LOOK_MS) { ownLooked = now; ownFound = app.props.all(OWN_DOOR.prop).some(isOwn); }

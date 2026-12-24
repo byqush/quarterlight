@@ -6,12 +6,25 @@ Everything around the game that says where you are, what you can do and how it w
 | --- | --- |
 | `client/hud` | compass, marks in the world and at the edge of the picture, the line that says what to do next, the frames of the party |
 | `client/first`, `server/first.js` | the first steps: seven of them (`shared/steps.js`), in any order, 25 coins at the end, then the way to one's own door, a panel in the menu, and a way to send the guide away |
+| `client/tonight`, `server/tonight.js` | "Tonight": the punch card with nine fields (`shared/tonight.js`), the way to each of them, its back, and what a full one is worth |
+| `client/floor.js` | keeps count of who has spoken last, so that the guide, the hints and the card do not talk at once |
 | `client/moments` | hints, the big lit sign, 3-2-1-GO, the board on Tab |
 | `client/comfort` | captions, colours for colour-blind eyes, less flashing, everything reachable from the keyboard |
 | `client/small` | the dock, a faint stick until the first walk, and the layout for phones |
 | `server/company.js` | tells everybody who is in their party and which friends they have, when it changes |
 
 Every folder is one part, `create(shell) -> { api?, start? }`. A part that breaks is reported and left out; the others carry on.
+
+## Tonight
+
+- The fields lie on the card as the places lie in the city, north on top, the coin in the middle. A field whose modules do not run is not printed (`needs`), and with fewer than three fields there is no card.
+- The server punches, by the events of the other squads, from the first minute on, whether the card has been seen or not: `worlds:like`, `race:mile`, `folk:quest`, `club:drop`, `hunt:clue`, `arcade:score`, `combat:wave`, `logic:kit`. The own door is found by where somebody stands. The field in the middle has no word anywhere, and that is meant.
+- The browser reports only that the card has been shown, put away, or is having its big moment (`shell.card`). None of it is worth anything: it only decides when a full card is paid, and after 90 seconds, or when the player leaves, it is paid anyway.
+- A full card: 100 coins, the badge `shell:regular`, and `shell:punch-card` around the neck. Once in a lifetime, each with its own claim in the store.
+- The card never lies on anything: it waits until the player has stood still for 1.2 seconds and there is no panel, sign, game, fight, seat, countdown or voice (`taken` and `idle` in `client/tonight/index.js`). Another module that needs the whole screen puts `cinema` on the root, sets `logic.game`, or gives its players `extra.hp`. The very first time it also leaves six seconds after the last sentence of anybody.
+- The browser remembers which holes it has shown. Whoever presses F5 before the big moment is paid by then, and sees the moment after loading, once. Another computer stays quiet.
+- "Show me" sets one goal (`client/tonight/goal.js`): points before a thing, found by the marks of the city. A house has two of them, before its entrance and before its door. A new field needs an entry in `FIELDS`, a punch in `server/tonight.js` and, if it stands in the city, a mark. If it has a hall of its own, `inside` says what to look for there: behind the door the mark goes on without a word, and "Show me" in the hall says one sentence.
+- A heart goes to the worlds of people first; `house` on the card lists those of the house. A world without a marquee has its heart on its page only, so the key of the atlas opens that page, once, while the heart is the goal.
 
 ## Service `shell` (browser)
 
@@ -31,15 +44,18 @@ Every folder is one part, `create(shell) -> { api?, start? }`. A part that break
 ## Events, messages, keys, settings
 
 - Server bus, emitted: `shell:toured { userId }`, once, when somebody has taken all first steps.
-- Server bus, listened to: `prop:use`, `user:update`, `room:join`, `world:create`, `edit`, `worlds:ignite`, `worlds:publish`, `worlds:like`, `worlds:signed`, `world:update`.
-- Messages: `shell.company`, `shell.first`, `shell.tour`, `shell.did` (`shared/ids.js`). A browser may report only the step `walk` and that it stood before its own door (`own`, worth nothing); the server sees all the others for itself and pays.
+- Server bus, listened to: `prop:use`, `user:update`, `room:join`, `world:create`, `edit`, `worlds:ignite`, `worlds:publish`, `worlds:like`, `worlds:signed`, `world:update`, and those of the card (see Tonight).
+- Messages: `shell.company`, `shell.first`, `shell.tour`, `shell.did`, `shell.tonight`, `shell.card` (`shared/ids.js`). A browser may report only the step `walk` and that it stood before its own door (`own`, worth nothing); the server sees all the others for itself and pays.
 - Which step comes next follows where somebody stands (`nextStep` in `shared/steps.js`): in a world of their own the block and the coin, after a first door or a first world the rest of that road, and what they walked past only at the end. In somebody else's world the guide first lets them look around for 40 seconds (`VISIT`), with the mark at the marquee or the guest book.
 - One's own world does not count as a visit for the step `door`, so the mark never points at a door that leads there or to Overglass.
-- After the coin the mark stands on the player's own door in the ring (a prop `core:portal` whose `data.world` is the id of the world) until they were within 6 metres of it, once in a lifetime (`OWN_DOOR`).
+- After the coin the mark stands on the player's own door under the coin (mark `own-door`, prop `hub:own-door`) until they were within 6 metres of it, once in a lifetime (`OWN_DOOR`). As long as `modules/worlds` shows its own mark `worlds:door`, the guide is silent: one mark for one door.
+- While the telephone on the terrace rings (mark `hunt.ringing`) or a voice speaks (`caption` with `who`), the guide does not begin a sentence. Whoever lets it ring for 12 seconds and does not stand before it (3 metres; people arrive 4 metres away from it) hears from the guide after all.
+- A step with a badge of its own (`pin`) gets no second praise.
+- In Overglass a hint of any module waits until nobody has said anything for 10 seconds. In the rounds of the Hunt (`ROUNDS` in `client/moments/hints.js`) the shell says nothing about walking.
 - Services used when they are there: `social` and `economy` on the server, `avatars`, `worlds`, `build` and `social` in the browser. A step whose service is missing is not offered.
 - Key: Tab, held (`shell.people`; View on a gamepad). F1, Esc and the panels belong to the kernel's `client/kernel/ui*.js`, which this squad also looks after.
 - Settings: `shell.compass`, `shell.hints`, `shell.captions`, `shell.captionSize`, `shell.colours`, `shell.flashes`.
-- Handbook pages: `shell:start`, `shell:first`, `shell:screen`, `shell:compass`, `shell:comfort` (`shared/index.js`).
+- Handbook pages: `shell:start`, `shell:first`, `shell:screen`, `shell:compass`, `shell:comfort`, `shell:tonight` (`shared/index.js`).
 
 ## Cost
 

@@ -8,6 +8,7 @@ import { LIMITS } from '../../../../shared/constants.js';
 import { OP as WIRE, decodeEdits } from '../../../../shared/protocol.js';
 import { LIMIT, TONE } from '../../shared/ids.js';
 import { bodiesNow, bodyIn } from '../bodies.js';
+import { signOf } from '../place/signs.js';
 
 const PACE = 60;                          // ms between two slices, as in client/edit.js
 const SLICE = 4096;                       // changed cells of one slice: half of what an edit takes, because looking them up comes on top
@@ -22,6 +23,7 @@ const SHOW_MS = 420;
 const VOLUME = { owner: 5_800_000, editor: 2_900_000, visitor: 194_000 };
 const THINGS = { place: [100, 10000], update: [260, 10000], remove: [50, 10000] };
 const TOGETHER = 8;                       // things that are asked for at the same time
+const RETURN_MS = 1500, RETURN_LATEST = 15000;      // ms after the line is back: so long a step waits for a thing that is on its way back, and so long one is known again
 const BUSY = /slower|one minute/;         // refusals that only mean: later
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -65,6 +67,8 @@ export function createHistory(app, core, sounds) {
   const theirs = new Map();               // cell key -> name of the friend who built there after me ('' when nobody knows)
   const covered = new WeakMap();          // entry -> cells of friends that it wrote over: key -> { name, cell }
   const alias = new Map();                // id of a thing -> the id it has since it was put back
+  const missing = new Map();              // id -> how a thing stood that a server that was cut off has forgotten
+  let backAt = Infinity;
   const meters = Object.fromEntries(Object.entries(THINGS).map(([k, v]) => [k, meter(...v)]));
 
   const news = () => bus.emit('build:history', {});
@@ -74,6 +78,28 @@ export function createHistory(app, core, sounds) {
   /** Whose block an entry covered: when mine goes, theirs is theirs again. */
   const cover = (entry, key, name, cell) => { let map = covered.get(entry); if (!map) covered.set(entry, map = new Map()); map.set(key, { name, cell }); };
   const myNet = () => app.players.get(app.store.get('me')?.id)?.netId ?? -1;
+
+  // ── what the server forgot ────────────────────────────────────────────
+  // A server that is cut off loses about its last second. The kernel (client/kernel/props.js, _redo) then places again what I had just placed, and the
+  // server gives it a new id. Whatever a step remembers has to follow: the thing that comes back the way mine stood is mine.
+  const alike = (a, b) => a.type === b.type && ['x', 'y', 'z', 'yaw', 'scale'].every(k => Math.abs(a[k] - b[k]) < 1e-3) && JSON.stringify(a.data ?? {}) === JSON.stringify(b.data ?? {});
+  const copyOf = p => ({ type: p.type, x: p.x, y: p.y, z: p.z, yaw: p.yaw, scale: p.scale, data: structuredClone(p.data ?? {}) });
+  const idOf = what => now(what.id ?? what.prop.id);
+  const touched = () => { const ids = new Set(); for (const { entry } of [...undos, ...redos]) for (const what of entry.things) ids.add(idOf(what)); return ids; };
+  let known = null;                       // touched() while the line is broken: nothing changes it then, and a whole world of things may go one by one
+  bus.on('prop:remove', ({ prop }) => { if (core.line?.broken && (known ??= touched()).has(prop.id)) missing.set(prop.id, copyOf(prop)); });
+  bus.on('prop:add', ({ prop }) => {
+    if (!missing.size || prop.by !== app.store.get('me')?.id) return;
+    if (performance.now() - backAt > RETURN_LATEST) { missing.clear(); return; }
+    for (const [id, was] of missing) if (alike(was, prop)) { missing.delete(id); alias.set(id, prop.id); return; }
+  });
+  bus.on('net:lost', () => { backAt = Infinity; known = null; });
+  bus.on('net:back', () => { backAt = performance.now(); known = null; });
+  /** Somebody quick takes a step back before its thing is there again: a moment of patience instead of "no longer there". */
+  async function returned(step) {
+    const here = trip;
+    while (here === trip && missing.size && performance.now() - backAt < RETURN_MS && step.things.some(t => missing.has(idOf(t.what)))) await wait(20);
+  }
 
   // ── what is on its way ────────────────────────────────────────────────
   function launch(op, flight) {
@@ -284,7 +310,7 @@ export function createHistory(app, core, sounds) {
     for (const t of group) {
       const id = now(t.what.prop.id), live = app.props.get(id);
       if (live && !holds(live, spot(t.what.prop))) { told.things++; t.stays = true; continue; }
-      if (live) { ids.push(id); widen(told.box, Math.floor(live.x), Math.floor(live.y), Math.floor(live.z)); }
+      if (live) { ids.push(id); widen(told.box, Math.floor(live.x), Math.floor(live.y), Math.floor(live.z)); } else told.gone++;            // a friend was quicker: say so, for nothing else will be seen
     }
     const ok = !ids.length || await ask('remove', () => app.props.remove(ids).then(() => true), told);
     for (const t of group) { if (t.stays) t.stays = false; else if (ok) t.out = !t.out; else t.dead = true; }
@@ -292,6 +318,7 @@ export function createHistory(app, core, sounds) {
 
   /** The things in the order in which they were touched, or against it. Neighbours of one kind go together. */
   async function swingThings(step, back, told) {
+    if (missing.size) await returned(step);
     const here = trip, todo = step.things.filter(t => !t.dead && t.out !== back), kind = t => (t.what.do === 'update' ? 'change' : (t.what.do === 'place') === back ? 'away' : 'put');
     if (back) todo.reverse();
     for (let i = 0; i < todo.length && here === trip;) {
@@ -335,7 +362,7 @@ export function createHistory(app, core, sounds) {
     if (told.stay) say(`${words(told.stay, 'block stays as it is', 'blocks stay as they are')}: ${names ? `${names} worked there after you` : 'something changed there after you'}.`);
     else if (told.things) say(`${words(told.things, 'thing stays', 'things stay')}: somebody moved ${told.things === 1 ? 'it' : 'them'} after you.`);
     else if (told.room && step.stuck && (back ? undos : redos).length) say(`${told.room.me ? 'You are' : `${told.room.name} is`} still standing there. The same key goes on without the rest now.`);
-    else if (told.room) say(told.room.me ? `Left room for you. Step aside and press ${app.input?.glyph(back ? 'build.undo' : 'build.redo') ?? 'the key'} again for the rest.` : `Left room for ${told.room.name}. The same key brings the rest.`);
+    else if (told.room) say(told.room.me ? `Left room for you. Step aside and press ${(app.input && signOf(app, back ? 'build.undo' : 'build.redo')) || 'the key'} again for the rest.` : `Left room for ${told.room.name}. The same key brings the rest.`);
     else if (told.gone && !done) say(told.gone === 1 ? 'That thing is no longer there.' : 'Those things are no longer there.');
     if (told.error) say(told.error, 'warn');
     if (!done || told.stay) return;
@@ -400,12 +427,24 @@ export function createHistory(app, core, sounds) {
     core.frames.set('company:step', null);
     showUntil = 0;
     // The line broke and the world may come back: what was done there can still be taken back then. A step that was on its way is owed.
-    if (core.line?.broken) { held = app.store.get('world')?.id ?? null; for (const { step, back } of jobs) step.owes = back; if (current) current.step.owes = current.back; jobs = []; return; }
+    if (core.line?.broken) {
+      for (const id of touched()) { const live = app.props.get(id); if (live) missing.set(id, copyOf(live)); }
+      held = app.store.get('world')?.id ?? null;
+      for (const { step, back } of jobs) step.owes = back;
+      if (current) current.step.owes = current.back;
+      jobs = [];
+      return;
+    }
     held = null;
     alias.clear();
+    missing.clear();
     clear();
   });
-  bus.on('world:enter', ({ world }) => { if (held !== null && held !== world.id) { alias.clear(); clear(); } held = null; });
+  bus.on('world:enter', ({ world }) => {
+    if (held !== null && held !== world.id) { alias.clear(); missing.clear(); clear(); }
+    held = null;
+    for (const id of [...missing.keys()]) if (app.props.get(id)) missing.delete(id);             // the server still has it
+  });
 
   return {
     history: {

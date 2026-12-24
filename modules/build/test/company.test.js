@@ -187,6 +187,43 @@ test('things come back under new names, three steps back and three forward', asy
   });
 });
 
+test('a thing that the server forgot in a power cut and that was put back can still be taken back', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann'), room = s.kernel.rooms.byWorld(world.id)[0], { bus, props } = ann.app, base = room.props.all().length;
+    const LAMP = { type: 'core:lamp-street', x: 100.5, y: 30, z: 100.5, yaw: 0.5, scale: 1 }, stands = () => room.props.all().slice(base);
+    // What client/kernel does with things after a cut: they are gone, and the page asks for them once more. leaves: the world was loaded anew in between.
+    const cut = async leaves => {
+      const [old] = stands();
+      bus.emit('net:lost', {});
+      if (leaves) bus.emit('world:leave', {});
+      room.props.remove(old.id); await sleep(30);
+      if (leaves) bus.emit('world:enter', { world }); else bus.emit('prop:remove', { prop: old });
+      bus.emit('net:back', {});
+      return { old, again: async () => { const { type, x, y, z, yaw, scale, data } = old, prop = await props.place({ type, x, y, z, yaw, scale, data }); bus.emit('prop:add', { prop }); return prop; } };
+    };
+    for (const leaves of [false, true]) {
+      const p = await ann.core.things.place(LAMP);
+      await ann.core.things.update(p.id, { x: 104.5 }); await sleep(30);
+      const { old, again } = await cut(leaves);
+      assert.equal(stands().length, 0, 'the server has forgotten it');
+      const back = await again();
+      assert.notEqual(back.id, old.id);
+      ann.history.undo(); await ann.history.quiet(); await sleep(30);
+      assert.equal(stands()[0].x, 100.5, 'the move is taken back on the thing with the new name');
+      // A second cut, and this time somebody is quicker with the key than the line with the thing.
+      const next = await cut(leaves);
+      ann.history.undo(); await sleep(150); await next.again();
+      await ann.history.quiet(); await sleep(30);
+      assert.equal(stands().length, 0, 'and so is the placing');
+      ann.history.redo(); ann.history.redo(); await ann.history.quiet(); await sleep(30);
+      assert.equal(stands()[0].x, 104.5);
+      await ann.undoAll(); await sleep(30);
+      assert.equal(stands().length, 0);
+      assert.deepEqual(ann.toasts, [], 'nobody is told that it is no longer there');
+    }
+  });
+});
+
 test('a thing that somebody else has moved stays where it is', async () => {
   await studio(async (s, world) => {
     const ann = await builder(s, world, 'Ann'), bob = await builder(s, world, 'Bob'), room = s.kernel.rooms.byWorld(world.id)[0], base = room.props.all().length;
@@ -197,6 +234,10 @@ test('a thing that somebody else has moved stays where it is', async () => {
     ann.history.undo(); await ann.history.quiet();
     assert.equal(room.props.all().length, base + 1);
     assert.match(ann.toasts.at(-1), /1 thing stays/);
+    await ann.core.things.place({ type: 'core:lamp-street', x: 90.5, y: 30, z: 100.5, yaw: 0, scale: 1 }).then(q => bob.core.things.remove([q.id]));
+    await sleep(30);
+    ann.history.undo(); await ann.history.quiet();
+    assert.match(ann.toasts.at(-1), /no longer there/, 'somebody took it away: the key does nothing, so it says so');
   });
 });
 

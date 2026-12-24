@@ -1,7 +1,8 @@
 // The shell: everything around the game that tells you where you are, what you can do and how it went.
-// Five parts, each in its own folder with one entry: create(shell) -> { api?, start? }. A part that breaks is reported and left out;
+// Six parts, each in its own folder with one entry: create(shell) -> { api?, start? }. A part that breaks is reported and left out;
 // the others, and everybody who uses the service "shell", carry on.
 import { createDevice } from './device.js';
+import { createFloor } from './floor.js';
 import { createMemory, createProjector, loadStyles } from './lib.js';
 
 const PARTS = {
@@ -10,6 +11,7 @@ const PARTS = {
   comfort: () => import('./comfort/index.js'),
   small: () => import('./small/index.js'),
   first: () => import('./first/index.js'),
+  tonight: () => import('./tonight/index.js'),
 };
 
 /** What the service answers when the part behind it is missing: nothing happens, and nothing breaks. */
@@ -26,8 +28,11 @@ export default {
 
     const api = { ...API };
     // tour: what the first steps are doing, written by first/, read by moments/ so that two teachers never talk at once
+    // floor: who said something last, so that nobody talks at the same moment        marked(id): does this mark stand in the world
+    // taken(): a sign, a countdown or the board has the screen        praising(): the guide is not done with what it wants to say about the last step
+    // goal: the field of the punch card somebody is being led to, or null
     // asking: a question of the shell lies on a small screen, and hints wait until it is answered
-    const shell = { app, api, tour: null, asking: false, device: createDevice(app), memory: createMemory(app), project: createProjector(app), calm: () => app.ui.root.classList.contains('calm') };
+    const shell = { app, api, tour: null, goal: null, asking: false, floor: createFloor(app), marked: () => false, taken: () => false, praising: () => false, device: createDevice(app), memory: createMemory(app), project: createProjector(app), calm: () => app.ui.root.classList.contains('calm') };
     names.forEach((name, i) => {
       try {
         if (files[i].status === 'rejected') throw files[i].reason;

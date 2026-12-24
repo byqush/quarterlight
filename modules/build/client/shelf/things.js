@@ -4,8 +4,9 @@
 import { BODY } from '../../../../shared/constants.js';
 import { FAR, TONE } from '../../shared/ids.js';
 import { AXIS_TONE } from '../handles.js';
+import { createJoin } from './join.js';
 import { createRow } from './row.js';
-import { GRID, STEP, degrees, nextScale, snapTo, spotFor, towards, traps, wrap } from './spot.js';
+import { GRID, STEP, degrees, nextScale, snapTo, spotFor, tidy, towards, traps, wrap } from './spot.js';
 
 const REST = 380;                      // ms without another turn or size until it is sent
 const SAY = 1500;                      // ms a word stays under the crosshair
@@ -13,9 +14,9 @@ const FINE = 0.1;                      // metres of one press of an arrow key wi
 const TWICE = 350;                     // ms in which a second click on the same spot is a tremble of the hand, not a second thing
 const OVER = 1.006;                    // the ghost is a little larger than what stands in the same place, so the two never flicker
 const KEYS = ['x', 'y', 'z', 'yaw', 'scale'];
+const AS_NEW = Object.freeze({ data: Object.freeze({}), scale: 1 });        // one object, so that a ghost at rest is seen to be the same
 const AXES = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 
-const tidy = v => Number(v.toFixed(3));
 const percent = v => `${Math.round(v * 100)} %`;
 
 export function createThings(app, core, { looks, tag, form, plate }) {
@@ -25,7 +26,7 @@ export function createThings(app, core, { looks, tag, form, plate }) {
 
   const titleOf = type => reg.props.get(type)?.title ?? 'Thing';
   const inHand = () => { const s = core.selected(); return s?.kind === 'prop' ? s : null; };
-  const lookOf = type => looks.get(type) ?? { data: {}, scale: 1 };
+  const lookOf = type => looks.get(type) ?? AS_NEW;
   const onTop = () => app.input.held('sprint');
   const bounds = () => app.voxels.world.size;
   const inside = (x, y, z) => { const [sx, sy, sz] = bounds(); return x >= 0 && y >= 0 && z >= 0 && x < sx && y < sy && z < sz; };
@@ -61,15 +62,18 @@ export function createThings(app, core, { looks, tag, form, plate }) {
     return '';
   }
 
+  const join = createJoin(app, core, { floor, inside });
+
   // ── carrying ──────────────────────────────────────────────────────────
   function carry() {
     const hand = inHand(), over = aim.kind === 'prop' ? aim.prop : null;
-    if (over && !(onTop() && aim.normal[1] === 1)) { ghost(null); light(over.id, TONE.paper); tag.hold(titleOf(over.type), false); return; }
+    if (over && !(onTop() && aim.normal[1] === 1)) { join.clear(); ghost(null); light(over.id, TONE.paper); tag.hold(titleOf(over.type), false); return; }
     light(null);
-    if (!hand) { ghost(null); tag.hold('', false); return; }
-    if (aim.kind === 'none') { ghost(null); tag.hold('', false); spot.ok = false; spot.why = FAR.place; return; }
+    if (!hand) { join.clear(); ghost(null); tag.hold('', false); return; }
+    if (aim.kind === 'none') { join.clear(); ghost(null); tag.hold('', false); spot.ok = false; spot.why = FAR.place; return; }
     const { data, scale } = lookOf(hand.id);
     spotFor(aim, hand.def, { spin, scale, snap, floor, inside }, spot);
+    if (snap || onTop() || aim.kind === 'air') join.clear(); else join.apply(hand.def, spot, { spin, scale, data });       // who measures by half metres does not want to be pulled
     ghost(hand.id, spot, scale, data, spot.ok);
     tag.hold(spot.why, true);
   }
@@ -84,7 +88,7 @@ export function createThings(app, core, { looks, tag, form, plate }) {
     if (now - last.at < TWICE && last.x === spot.x && last.z === spot.z) return;
     last = { at: now, x: spot.x, z: spot.z };
     const p = { type: hand.id, x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw, scale, data: structuredClone(data) };
-    if (row.begin(hand.def, p)) return;                                       // a fence, a hedge, a lamp: the button is held for as many as one wants
+    if (row.begin(hand.def, p)) { join.clear(); return; }                                       // a fence, a hedge, a lamp: the button is held for as many as one wants
     if (!(await things.place(p, { label: `Placing: ${hand.def.title}` }))) audio.play('build:no');
   }
 
@@ -113,6 +117,7 @@ export function createThings(app, core, { looks, tag, form, plate }) {
     if (!p) return;
     if (sel !== null) letGo();
     sel = id;
+    join.clear();
     ghost(null);
     light(id, TONE.sky);
     tag.hold('', false);
@@ -266,7 +271,7 @@ export function createThings(app, core, { looks, tag, form, plate }) {
   const tool = {
     id: 'things', title: 'Things', icon: 'armchair', order: 40, takes: 'prop',
     enter() { hover = null; spot.ok = false; },
-    exit() { row.cancel(); letGo(); ghost(null); light(null); hover = null; tag.hide(); },
+    exit() { row.cancel(); join.clear(); letGo(); ghost(null); light(null); hover = null; tag.hide(); },
     arrows: () => sel !== null,
     frame() {
       if (row.on) { row.frame(); return; }
@@ -287,6 +292,8 @@ export function createThings(app, core, { looks, tag, form, plate }) {
     },
     wheel(step, e) {
       if (!e.shift) return false;
+      // What has just been put down is what the crosshair rests on. On a gamepad the size then means that one; with Shift held a mouse means the next one, on top of it.
+      if (sel === null && app.input.device === 'pad' && aim.kind === 'prop' && !onTop()) select(aim.prop.id);
       const p = selected(), hand = p ? null : inHand();
       if (p) change({ scale: nextScale(shown(p).scale, -step) });
       else if (hand) { const look = lookOf(hand.id); looks.set(hand.id, { data: look.data, scale: nextScale(look.scale, -step) }); } else return true;
@@ -305,13 +312,15 @@ export function createThings(app, core, { looks, tag, form, plate }) {
       if (row.on) return [{ keys: [], text: 'Let go to put down', press: 'build.main' }, { keys: ['build.alt'], text: 'Cancel' }];
       const grid = { keys: ['build.extra'], text: snapWord() }, size = app.input.device === 'touch' ? [] : [{ keys: ['Shift', 'Wheel'], text: 'Size' }];
       if (dragging) return [{ keys: [], text: 'Let go to leave it there', press: 'build.main' }, grid];
+      const pad = app.input.device === 'pad';
       if (sel !== null) {
-        return [handles.hover ? { keys: ['build.main'], text: 'Hold and look' } : { keys: ['build.shape'], text: 'Change it' }, { keys: ['build.turn'], text: 'Turn' }, ...size, grid,
-          { keys: ['build.remove'], text: 'Take away' }, { keys: ['build.all'], text: 'Let go' }];
+        // A gamepad has one button for both: on a thing it takes away, beside it it lets go.
+        const end = pad ? [{ keys: ['build.alt'], text: aim.kind === 'prop' ? 'Take away' : 'Let go' }] : [{ keys: ['build.remove'], text: 'Take away' }, { keys: ['build.all'], text: 'Let go' }];
+        return [handles.hover ? { keys: ['build.main'], text: 'Hold and look' } : { keys: ['build.shape'], text: 'Change it' }, { keys: ['build.turn'], text: 'Turn' }, ...size, grid, ...end];
       }
-      if (aim.kind === 'prop') return [{ keys: ['build.main'], text: 'Select' }, { keys: ['build.alt'], text: 'Take away' }, { keys: ['build.pick'], text: 'Pick up' }, ...(app.input.device === 'touch' ? [] : [{ keys: ['Shift'], text: 'Put on top' }])];
+      if (aim.kind === 'prop') return [{ keys: ['build.main'], text: 'Select' }, { keys: ['build.alt'], text: 'Take away' }, { keys: ['build.pick'], text: 'Pick up' }, ...(pad && !onTop() ? size : []), ...(app.input.device === 'touch' ? [] : [{ keys: ['sprint'], text: 'Put on top' }])];
       if (!inHand()) return [{ keys: ['panel.build.shelf'], text: 'Choose a thing' }];
-      return [{ keys: ['build.main'], text: row.step(inHand().def, 1) ? 'Put down, hold for a row' : 'Put down' }, { keys: ['build.turn'], text: 'Turn' }, ...size, grid];
+      return [{ keys: ['build.main'], text: join.on ? 'Join it on' : row.step(inHand().def, 1) ? 'Put down, hold for a row' : 'Put down' }, { keys: ['build.turn'], text: 'Turn' }, ...size, grid];
     },
   };
 

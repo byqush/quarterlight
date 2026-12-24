@@ -1,0 +1,151 @@
+/* The punch card. Owner: L18. Classes start with shell-card, shell-tonight, shell-slip, shell-full.
+
+   Stiff paper, printed in two colours by a machine that never quite hits the same place twice: every field sits a little crooked, and the second colour
+   lies beside the first. --bite is the size of a hole, the size of a coin. */
+
+/* ── the paper ───────────────────────────────────────────────────────────────────────────────────────────── */
+.shell-card {
+  --bite: 3.5rem; --print: color-mix(in srgb, var(--ink) 88%, var(--ember-deep)); --cut: 1.5rem;
+  position: relative; color: var(--print); text-shadow: none; filter: drop-shadow(0 2px 0 var(--paper-low)) drop-shadow(0 0.9rem 1.1rem rgba(3, 4, 10, 0.6)); transform: rotate(-0.5deg);
+}
+.shell-card-print {
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut)); padding: 0.75rem 1.1rem 0.6rem;
+  background: repeating-linear-gradient(91deg, transparent 0 3px, rgba(120, 90, 50, 0.045) 3px 4px), radial-gradient(120% 90% at 20% 0, transparent 60%, rgba(120, 84, 40, 0.16)), var(--paper);
+}
+.shell-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); margin: 0 0.4rem 0.45rem 1.1rem; transform: rotate(0.35deg); font: 700 0.95rem/1 var(--font-tight); letter-spacing: 0.09em; }
+.shell-card-head > b { font: 400 1.75rem/1 var(--font-sign); letter-spacing: 0; text-shadow: 2px 1px 0 color-mix(in srgb, var(--ember) 62%, transparent); }
+.shell-card-north { position: absolute; left: 50%; display: inline-flex; align-items: center; gap: 0.35rem; transform: translateX(-50%); letter-spacing: 0; }
+.shell-card-north > i { width: 0; height: 0; border: 0.3rem solid transparent; border-top-width: 0; border-bottom: 0.62rem solid var(--ember-deep); }
+
+.shell-card-row { display: flex; justify-content: center; border-top: 2px dotted color-mix(in srgb, var(--print) 42%, transparent); }
+.shell-card-field { position: relative; display: grid; flex: 0 1 33.34%; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0 0.85rem; min-width: 0; min-height: 8.15rem; padding: 0.8rem 0.7rem 0.6rem 0.75rem; }
+.shell-card-field + .shell-card-field { border-left: 2px dotted color-mix(in srgb, var(--print) 42%, transparent); }
+.shell-card-field:nth-child(3n + 1) > * { transform: rotate(-0.5deg); }
+.shell-card-field:nth-child(3n + 2) > * { transform: rotate(0.4deg) translateY(1px); }
+.shell-card-field:nth-child(3n) > * { transform: rotate(-0.2deg) translateY(-1px); }
+.shell-card-field.is-ring { grid-template-columns: 1fr; place-items: center; }
+
+.shell-card-words > h3 { font: 700 1.28rem/1.08 var(--font-tight); color: var(--print); letter-spacing: 0; text-transform: none; }
+.shell-card-words > p { margin: 0.15rem 0 0.45rem; font: 500 0.98rem/1.24 var(--font-ui); color: color-mix(in srgb, var(--print) 88%, var(--paper)); text-wrap: pretty; }
+.shell-card-words > button.small { min-height: 2rem; padding: 0.15rem 0.7rem 0.2rem; font-size: 0.95rem; }
+.shell-card-words > button.ghost { --face: transparent; color: var(--print); box-shadow: inset 0 0 0 2px var(--print); }
+.is-punched > .shell-card-words > h3 { color: color-mix(in srgb, var(--print) 78%, var(--paper)); }
+
+/* ── where the machine bites ─────────────────────────────────────────────────────────────────────────────── */
+.shell-card-spot { position: relative; display: grid; place-items: center; width: var(--bite); height: var(--bite); border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor, 2px 1px 0 -0px color-mix(in srgb, var(--ember) 45%, transparent); }
+.is-ring > .shell-card-spot { --bite: 4.6rem; }
+.shell-card-spot > .icon { width: 46%; height: 46%; }
+.shell-card-spot > .icon svg { width: 100%; height: 100%; }
+.shell-card-hole { position: absolute; inset: 0; border-radius: 50%; visibility: hidden; }
+.is-punched > .shell-card-spot { box-shadow: none; }
+.is-punched > .shell-card-spot > .shell-card-hole {
+  visibility: visible; background: radial-gradient(circle at 50% 64%, var(--bulb-hot) 0 42%, var(--bulb) 78%, var(--ember) 108%);
+  box-shadow: inset 0 calc(var(--bite) * 0.075) 0 -1px var(--ember-deep), inset 0 calc(var(--bite) * 0.14) calc(var(--bite) * 0.12) -1px rgba(90, 34, 4, 0.55), 0 0 0 1px var(--paper-low), 0 0 1.3rem 0.15rem color-mix(in srgb, var(--bulb) 78%, transparent);
+}
+/* light falls through it onto the paper below */
+.is-punched > .shell-card-spot::after { content: ''; position: absolute; z-index: -1; left: -10%; top: 50%; width: 120%; height: 190%; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--bulb) 55%, transparent), transparent 82%); clip-path: polygon(14% 0, 86% 0, 100% 100%, 0 100%); mix-blend-mode: multiply; }
+.is-new > .shell-card-spot > .shell-card-hole { animation: shell-card-bite 420ms var(--ease); }
+.is-new > .shell-card-spot::after { animation: shell-card-light 700ms ease-out; }
+.shell-card-chad { position: absolute; inset: 6%; z-index: 2; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 2px var(--paper-low); animation: shell-card-chad 720ms cubic-bezier(0.5, 0, 0.9, 0.6) forwards; }
+.shell-card.is-hit { animation: shell-card-hit 260ms ease-out; }
+@keyframes shell-card-bite { 0% { background: var(--bezel); box-shadow: none; } 30% { background: var(--bulb-hot); box-shadow: 0 0 2.6rem 1rem var(--bulb); } }
+@keyframes shell-card-light { from { opacity: 0; } }
+@keyframes shell-card-chad { 20% { transform: translate(6%, 14%) rotate(20deg); opacity: 1; } to { transform: translate(30%, 420%) rotate(230deg) scaleY(0.4); opacity: 0; } }
+@keyframes shell-card-hit { 25% { transform: rotate(-0.5deg) translateY(5px) scale(0.988); } }
+
+/* ── the back: her hand, and nothing else ────────────────────────────────────────────────────────────────── */
+.shell-card.is-back > .shell-card-print { display: grid; align-content: center; justify-items: center; gap: 1.1rem; --cut: 0px; clip-path: polygon(0 0, calc(100% - 1.5rem) 0, 100% 1.5rem, 100% 100%, 0 100%); }
+.shell-card-hand { font: italic 500 2.3rem/1.3 var(--font-ui); transform: rotate(-2.2deg); }
+.shell-card-key { font: 500 1.05rem/1.7 var(--font-ui); color: color-mix(in srgb, var(--print) 84%, var(--paper)); }
+.shell-card.is-turning { transform: perspective(60rem) rotateY(88deg); transition: transform 170ms ease-in; }
+.shell-card.is-turned { animation: shell-card-turned 190ms ease-out; }
+@keyframes shell-card-turned { from { transform: perspective(60rem) rotateY(-88deg); } }
+
+/* ── in the menu ─────────────────────────────────────────────────────────────────────────────────────────── */
+.panel.side-center.size-lg:has(> .shell-tonight) { max-width: 62rem; height: auto; }
+.shell-tonight-words { max-width: 46rem; margin: 0.2rem auto 0.9rem; text-align: center; font: 600 1.35rem/1.3 var(--font-tight); color: var(--bulb); text-wrap: balance; }
+.shell-tonight-table { padding: 0.35rem 0.5rem 1rem; }
+.shell-tonight-foot { align-items: center; }
+.shell-tonight-foot > .primary { margin-left: auto; }
+
+/* ── at the edge of the screen ───────────────────────────────────────────────────────────────────────────── */
+.shell-slip { display: block; width: 14.5rem; padding: 0; margin: 0 0 0 auto; background: none; box-shadow: none; text-align: left; animation: shell-slip-in 360ms cubic-bezier(0.2, 0.9, 0.3, 1.08); }
+.shell-card.is-small { --bite: 2.35rem; --cut: 0.9rem; transform: rotate(-2.4deg); }
+.is-small > .shell-card-print { padding: 0.45rem 0.6rem; }
+.is-small .shell-card-row:first-child { border-top: 0; }
+.is-small .shell-card-field { display: grid; grid-template-columns: 1fr; place-items: center; min-height: 0; padding: 0.42rem 0; }
+.is-small .is-ring > .shell-card-spot { --bite: 2.75rem; }
+.is-small .shell-card-spot { opacity: 0.92; }
+.shell-slip-words { display: grid; gap: 0.1rem; margin: 0.7rem 0 0; padding: 0.5rem 0.8rem 0.55rem; background: var(--ink); border-left: 3px solid var(--bulb); border-radius: var(--corner); box-shadow: var(--lift); text-shadow: none; font: 500 var(--t-md)/1.3 var(--font-ui); color: var(--paper); text-wrap: pretty; }
+.shell-slip-words > strong { font: 700 1.2rem/1.15 var(--font-tight); color: var(--bulb); }
+.shell-slip.is-leaving { transform: translateX(120%) rotate(4deg); opacity: 0; transition: transform 250ms ease-in, opacity 250ms ease-in; }
+@keyframes shell-slip-in { from { transform: translateX(120%) rotate(5deg); } }
+.hud-part:has(> .shell-slip) { max-width: none; }
+.shell-flight { position: fixed; left: 50%; top: 50%; z-index: var(--z-toast); width: 14.5rem; margin: -6rem 0 0 -7.25rem; pointer-events: none; }
+button.shell-dock-key.is-home { background: var(--bulb); color: var(--ink); }
+button.shell-dock-key.is-home > .icon { color: inherit; }
+
+/* ── the full card ───────────────────────────────────────────────────────────────────────────────────────── */
+.shell-full { position: absolute; left: 50%; top: 44%; display: grid; justify-items: center; width: min(94vw, 40rem); transform: translate(-50%, -50%); text-align: center; animation: shell-full-in 460ms var(--ease); }
+.shell-full::before { content: ''; position: absolute; inset: -8rem -18rem; z-index: -1; background: radial-gradient(closest-side, rgba(5, 6, 13, 0.86), rgba(5, 6, 13, 0.6) 55%, transparent); }
+.shell-full > .shell-card { width: 21rem; --bite: 3.6rem; }
+.shell-full .is-ring > .shell-card-spot { --bite: 4rem; }
+.shell-full::after { content: ''; position: absolute; left: 50%; top: -3rem; width: 34rem; height: 30rem; margin-left: -17rem; z-index: -1; opacity: 0; background: radial-gradient(closest-side, color-mix(in srgb, var(--bulb) 62%, transparent), transparent); transition: opacity 700ms; }
+.shell-full.is-lit::after { opacity: 1; }
+.shell-full.is-lit .shell-card-hole { box-shadow: inset 0 calc(var(--bite) * 0.075) 0 -1px var(--ember-deep), 0 0 1.9rem 0.5rem var(--bulb); transition: box-shadow 500ms; }
+.shell-full-title { margin-top: 1.7rem; font: 400 clamp(1.4rem, 5.4vw, 2.5rem)/1.08 var(--font-sign); color: var(--bulb); text-shadow: 0 0.05em 0 var(--ember-deep), 0 0 0.6em rgba(255, 178, 90, 0.5); opacity: 0; transition: opacity 400ms 120ms; }
+.shell-full-sub { margin-top: 0.55rem; font: 600 1.4rem/1.25 var(--font-tight); color: var(--paper); opacity: 0; transition: opacity 400ms 420ms; }
+.shell-full.is-lit > :is(.shell-full-title, .shell-full-sub) { opacity: 1; }
+.shell-full.is-leaving { opacity: 0; transform: translate(-50%, calc(-50% - 1rem)); transition: opacity 300ms, transform 300ms; }
+@keyframes shell-full-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 2rem)) rotate(3deg); } }
+
+/* ── small screens: the same nine fields in the same three rows ───────────────────────────────────────────── */
+@media (max-width: 760px) {
+  .shell-card { --bite: 2.3rem; --cut: 1rem; }
+  .shell-card-print { padding: 0.6rem 0.35rem 0.4rem; }
+  .shell-card-head { margin: 0 0.5rem 0.4rem 0.9rem; }
+  .shell-card-head > b { font-size: 1.3rem; }
+  .shell-card-head > span:last-child { display: none; }
+  .shell-card-field { grid-template-columns: 1fr; justify-items: center; align-content: start; gap: 0.2rem; min-height: 9.6rem; padding: 0.45rem 0.2rem 0.4rem; text-align: center; }
+  .shell-card-field.is-ring { align-content: center; }
+  .is-ring > .shell-card-spot { --bite: 3.2rem; }
+  .shell-card-words { display: flex; flex-direction: column; align-items: center; height: 100%; }
+  .shell-card-words > h3 { font-size: 1.08rem; }
+  .shell-card-words > p { margin: 0.1rem 0 0.3rem; font: 500 max(0.92rem, 12.5px)/1.15 var(--font-tight); }
+  .shell-card-words > button.small { min-height: 42px; margin-top: auto; padding: 0.2rem 0.55rem; white-space: nowrap; }
+  .shell-tonight-table { margin: 0 -0.75rem; padding: 0.2rem 0 0.7rem; }
+  .shell-tonight-words { font-size: 1.05rem; margin: 0 0 0.4rem; }
+  .shell-tonight-foot { flex-wrap: nowrap; justify-content: space-between; gap: 0; padding-block: var(--s2); }
+  .shell-tonight-foot > button { min-height: 44px; padding-inline: 0.6rem; font-size: 0.95rem; white-space: nowrap; }
+  .shell-tonight-foot > button > .icon { display: none; }
+  .shell-tonight-foot > p { padding-inline: 0.4rem; font-size: max(0.8rem, 12px); }
+  .shell-card-hand { font-size: 1.5rem; }
+  .shell-card.is-small { --bite: 1.7rem; }
+  .is-small .shell-card-field { min-height: 0; padding: 0.3rem 0; }
+  .is-small .is-ring > .shell-card-spot { --bite: 2rem; }
+  .shell-slip { width: 10.5rem; }
+  .shell-flight { width: 10.5rem; margin-left: -5.25rem; }
+  .shell-slip-words { margin-top: 0.5rem; font-size: var(--t-sm); }
+  .shell-full > .shell-card { width: 15rem; --bite: 2.6rem; }
+  .shell-full .is-ring > .shell-card-spot { --bite: 2.9rem; }
+  .shell-full-title, .shell-full-sub { max-width: 15.5rem; }                /* the dock stands on the right and stays readable */
+}
+@media (max-height: 520px) {
+  .shell-tonight-foot { padding-block: var(--s1); }
+  .shell-tonight-table { padding-top: 0; }
+  .shell-card-field { min-height: 0; }
+  .shell-card-words > button.small { min-height: 42px; }
+  .shell-tonight-words { font-size: 1.1rem; margin: 0 auto 0.5rem; }
+  .shell-card.is-small { --bite: 1.5rem; }
+  .is-small .is-ring > .shell-card-spot { --bite: 1.75rem; }
+  .is-small .shell-card-field { padding: 0.2rem 0; }
+  .shell-slip { width: 9.5rem; }
+  #ui[data-device=touch] .shell-slip { margin-right: 6.6rem; }       /* beside the dock, not under it */
+  .shell-full { top: 48%; }
+  .shell-full > .shell-card { width: 12rem; --bite: 2rem; }
+  .shell-full .is-ring > .shell-card-spot { --bite: 2.3rem; }
+  .shell-full-title { margin-top: 0.9rem; }
+}
+
+#ui.calm :is(.shell-slip, .shell-full, .shell-card, .shell-card-hole, .shell-card-spot::after) { animation: none; }
+#ui.calm :is(.shell-slip, .shell-full).is-leaving { transition: none; }

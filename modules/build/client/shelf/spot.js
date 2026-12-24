@@ -3,7 +3,8 @@ export const STEP = Math.PI / 12;                  // 15 degrees
 export const GRID = 0.5;                           // metres
 export const SCALES = [0.1, 10];                   // what the server accepts, see server/kernel/props.js
 export const ROW = 24;                             // things that one hold of the button sets up at most
-const LAMPS = 4, FENCES = ['fence', 'hedge', 'border'];       // metres between two lamps; the words of what stands shoulder to shoulder
+const LAMPS = 4, FENCES = ['fence', 'hedge', 'border', 'shelf'];       // metres between two lamps; the words of what stands shoulder to shoulder
+const JOINS = ['fence', 'border', 'shelf'];        // and of what clicks on to the next one. A hedge does not: bushes also stand alone in a garden
 const DROP = 24;                                   // metres below the crosshair in which a floor is looked for
 const AIR = 0.02;
 
@@ -11,7 +12,7 @@ export const snapTo = (v, step) => Math.round(v / step) * step;
 /** An angle between 0 and a full turn, without the crumbs of adding up. */
 export const wrap = a => { const v = a % (Math.PI * 2), w = Number((v < 0 ? v + Math.PI * 2 : v).toFixed(5)); return w > 6.28318 ? 0 : w; };
 export const degrees = a => Math.round(wrap(a) * 180 / Math.PI) % 360;
-const tidy = v => Number(v.toFixed(3));
+export const tidy = v => Number(v.toFixed(3));
 
 /** The next size: ten percent more or less, but always over whole tens, so that 100 % is met again on the way back. */
 export function nextScale(scale, step) {
@@ -59,6 +60,9 @@ export function rowStep(def, scale) {
   if (def.category === 'Lamps') return Math.max(LAMPS, def.size[0] * scale * 2);
   return def.row === true || FENCES.some(word => def.tags?.includes(word)) ? def.size[0] * scale : 0;
 }
+
+/** Does it click on to the end of another one of its kind? See join.js. */
+export const joins = def => def.mount !== 'wall' && !!def.size && (def.row === true || JOINS.some(word => !!def.tags?.includes(word)));
 
 /**
  * The places of a row that begins at p and reaches towards a point [x, y, z], at least the first. It runs along the thing or across it, never in between.

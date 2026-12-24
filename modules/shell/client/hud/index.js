@@ -24,6 +24,8 @@ export function create(shell) {
     party.set(company.party ?? null);
   }
 
+  shell.marked = id => marks.get(id) !== null;
+
   function start() {
     app.net.on(MSG.company, know);
     app.bus.on('world:enter', () => app.net.request(MSG.company, {}).then(know, err => app.log.warn('The party and the friends are not known:', err.message)));

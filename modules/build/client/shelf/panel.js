@@ -1,5 +1,5 @@
 // The shelf: everything that can be put down, to look through and to search. Its elements are made once and stay, so it opens at once.
-//   click        into the slot in the hand            double click, or Enter in the search   take it and go on building
+//   click        into the slot in the hand            once more, or Enter in the search     take it and go on building, as a click into the world does
 //   1 to 9       into that slot, while pointing       drag                                  onto any slot of the bar
 import { createIndex, find } from '../../shared/search.js';
 import { nameOf } from './keep.js';
@@ -113,8 +113,9 @@ export function createShelf(app, core, keep, looks) {
   }
   function say() {
     const r = pointed && entries.get(pointed), touch = input.device === 'touch';
-    footTitle.textContent = r ? r.def.title : `Into slot ${core.slot + 1}`;
-    footText.textContent = r ? about(r) : touch ? 'Tap a picture to put it there.' : input.device === 'pad' ? 'Choose a picture to put it there.' : 'Click a picture. Point and press a number for another slot, or drag it there.';
+    const now = r && core.selected(), held = !!now && now.kind === r.kind && now.id === r.id;
+    footTitle.textContent = r ? (held ? `${r.def.title}, in slot ${core.slot + 1}` : r.def.title) : `Into slot ${core.slot + 1}`;
+    footText.textContent = held ? 'Choose it once more and build with it.' : r ? about(r) : touch ? 'Tap a picture to put it there.' : input.device === 'pad' ? 'Choose a picture to put it there.' : 'Click a picture. Point and press a number for another slot, or drag it there.';
   }
   function point(tile) { if (tile === pointed) return; pointed = tile; say(); }
 
@@ -132,9 +133,10 @@ export function createShelf(app, core, keep, looks) {
   list.addEventListener('click', e => {
     const tile = tileAt(e);
     if (!tile || dragged) { dragged = false; return; }
-    if (e.target.closest('.build-shelf-star') || e.shiftKey) favourite(tile); else put(entries.get(tile));
+    if (e.target.closest('.build-shelf-star') || e.shiftKey) { favourite(tile); return; }
+    const r = entries.get(tile), now = core.selected();
+    if (now?.kind === r.kind && now.id === r.id) { put(r); panel.close(); } else put(r);          // what is in the hand already is taken along
   });
-  list.addEventListener('dblclick', e => { const tile = tileAt(e); if (tile && !e.target.closest('.build-shelf-star')) panel.close(); });
   list.addEventListener('pointerover', e => { if (e.pointerType !== 'touch' && !drag?.on) point(tileAt(e)); });
   list.addEventListener('pointerleave', () => { if (!drag) point(null); });
   list.addEventListener('focusin', e => point(tileAt(e)));
@@ -221,6 +223,8 @@ export function createShelf(app, core, keep, looks) {
       restyle();
       pictures.resume();
       window.addEventListener('keydown', onKey, true);
+      const world = app.engine.canvas, back = () => panel.close();         // whoever clicks into the world wants to go on there
+      world.addEventListener('click', back);
       const offs = [bus.on('build:slots', () => { mark(); restyle(); }), bus.on('build:style', () => { restyle(); if (narrow.matches) mark(); }), keep.watch(what => { if (what === 'favourites') { stale = true; mark(); } })];
       return () => {
         scroll = list.scrollTop;
@@ -228,6 +232,7 @@ export function createShelf(app, core, keep, looks) {
         point(null);
         pictures.stop();
         window.removeEventListener('keydown', onKey, true);
+        world.removeEventListener('click', back);
         offs.forEach(off => off());
       };
     },

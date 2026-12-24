@@ -1,6 +1,7 @@
 // Small helpers for all parts of the shell. Frozen while the workers build: ask the lead.
 
 const WALK = ['forward', 'left', 'back', 'right'];
+const ROUNDS = ['shut-chute', 'unfinished', 'repair-shop'];      // the worlds in which a trial of the Hunt is played
 const STYLE_LIMIT = 4000;          // ms; a slow style sheet must not hold up the whole platform
 
 /** Loads style sheets of this module from client/style/ and waits until they apply, so nothing is ever seen undressed. */
@@ -15,6 +16,9 @@ export function loadStyles(app, names) {
     document.head.append(link);
   })));
 }
+
+/** Is a trial of the Hunt being played here? Then it has the word: no hint, no first step, no card. */
+export const inTrial = app => ROUNDS.includes(app.store.get('world')?.slug);
 
 /** Small things this browser remembers for each player, such as hints already seen. Never for anything that matters. */
 export function createMemory(app) {

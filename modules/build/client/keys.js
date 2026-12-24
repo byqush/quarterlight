@@ -11,8 +11,9 @@ const BUILDING = [
   ['up', 'Move up', ['PageUp']], ['down', 'Move down', ['PageDown']],
 ];
 
-/** What the buttons of a gamepad do while LB is held: name, button. The bar shows them, see place/signs.js. */
-export const LAYER = [['shelf', 'Y'], ['tool', 'X'], ['undo', 'B'], ['redo', 'A'], ['extra', 'Up']];
+/** What the buttons of a gamepad do while LB is held: name, button. The bar shows them, see place/signs.js. The last two only while the tool has a size, core.sizes(). */
+export const LAYER = [['shelf', 'Y'], ['tool', 'X'], ['undo', 'B'], ['redo', 'A'], ['extra', 'Up'], ['smaller', 'Left'], ['larger', 'Right']];
+const GROW_WAIT = 380, GROW_MS = 90;   // held longer than the first, the size goes on changing, once every so many ms
 const TAP_MS = 400;                    // LB held longer than this was held to look at the signs, not to change the slot
 
 export function bindKeys(app, core) {
@@ -39,20 +40,36 @@ export function bindKeys(app, core) {
   input.action('build.toolBack', { label: 'Previous tool', group, keys: ['Shift+KeyZ'], when }, { down: () => core.nextTool(-1) });
   for (let i = 0; i < 9; i++) input.action(`build.tool${i + 1}`, { label: `Tool ${i + 1}`, group, keys: [`Alt+Digit${i + 1}`], when, hidden: i > 0 }, { down: () => core.toolAt(i) });
   // Q opens the shelf: that key belongs to the panel, because it also has to close it. Its action is called 'panel.build.shelf'.
-  input.action('build.undo', { label: 'Take back', group, keys: ['Ctrl+KeyZ', 'KeyU'], when }, { down: () => core.history.undo() });
-  input.action('build.redo', { label: 'Bring back', group, keys: ['Ctrl+KeyY', 'Ctrl+Shift+KeyZ', 'Shift+KeyU'], when }, { down: () => core.history.redo() });
+  // Outside of building U opens a panel, whose key has a condition too. Priority, so that while building it is always the step back.
+  const priority = 20;
+  input.action('build.undo', { label: 'Take back', group, keys: ['Ctrl+KeyZ', 'KeyU'], when, priority }, { down: () => core.history.undo() });
+  input.action('build.redo', { label: 'Bring back', group, keys: ['Ctrl+KeyY', 'Ctrl+Shift+KeyZ', 'Shift+KeyU'], when, priority }, { down: () => core.history.redo() });
 
-  const DEEDS = { tool: () => core.nextTool(1), undo: () => core.history.undo(), redo: () => core.history.redo(), extra: down => core.key('extra', down), shelf: () => app.bus.emit('build:shelf', {}) };
+  let growing = 0;
+  /** One step of the size, and more of them while the button stays down. */
+  function grow(step, wait = GROW_WAIT) {
+    clearTimeout(growing);
+    if (!core.active || !layer || !core.sizes()) return;
+    core.wheel(step, { shift: true, ctrl: false, alt: false });
+    growing = setTimeout(grow, wait, step, GROW_MS);
+  }
+  const DEEDS = { smaller: down => (down ? grow(1) : clearTimeout(growing)), larger: down => (down ? grow(-1) : clearTimeout(growing)), tool: () => core.nextTool(1), undo: () => core.history.undo(), redo: () => core.history.redo(), extra: down => core.key('extra', down), shelf: () => app.bus.emit('build:shelf', {}) };
+  const LASTS = new Set(['extra', 'smaller', 'larger']);                      // these also want to know when the button comes up
   for (const [name, pad] of LAYER) {
-    input.action(`build.pad.${name}`, { label: `Second meaning: ${name}`, group, keys: [], pad, hidden: true, priority: 50, when: () => core.active && layer }, {
-      down() { used = true; DEEDS[name](true); }, up() { if (name === 'extra') DEEDS.extra(false); },
+    const sized = name === 'smaller' || name === 'larger';
+    input.action(`build.pad.${name}`, { label: `Second meaning: ${name}`, group, keys: [], pad, hidden: true, priority: 50, when: () => core.active && layer && (!sized || core.sizes()) }, {
+      down() { used = true; DEEDS[name](true); }, up() { if (LASTS.has(name)) DEEDS[name](false); },
     });
   }
+
+  // A list of deeds beside the view, core.menu. RT does what A does: whoever builds has the finger there already.
+  const MENU = { up: ['Up', () => core.menu.step(-1)], down: ['Down', () => core.menu.step(1)], pick: ['A', () => core.menu.pick()], pull: ['RT', () => core.menu.pick()], close: ['B', () => core.menu.close()] };
+  for (const [name, [pad, run]] of Object.entries(MENU)) input.action(`build.menu.${name}`, { label: `List: ${name}`, group, keys: [], pad, hidden: true, priority: 50, when: () => core.active && !!core.menu && !layer }, { down: run });
 
   // The arrows also walk. They belong to a tool only while it says that it needs them (tool.arrows()).
   const ARROWS = new Set(['left', 'right', 'further', 'closer']);
   for (const [name, label, keys, pad] of BUILDING) {
     const mine = ARROWS.has(name) ? () => core.active && core.tool()?.arrows?.() === true : when;
-    input.action(`build.${name}`, { label, group, keys, pad, when: mine, hidden: ARROWS.has(name) }, { down: () => core.key(name, true), up: () => core.key(name, false) });
+    input.action(`build.${name}`, { label, group, keys, pad, when: mine, hidden: ARROWS.has(name) }, { down: () => { used = true; core.key(name, true); }, up: () => core.key(name, false) });
   }
 }

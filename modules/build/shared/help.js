@@ -4,15 +4,15 @@ const group = 'Building';
 export const HELP = [
   {
     id: 'build:help', title: 'Your first house', group,
-    body: '[[build.toggle]] starts building in a world where you may build, and ends it. The bar at the bottom holds nine things to put down: the number keys and the wheel choose one, [[panel.build.shelf]] opens the shelf with everything else. Every slot remembers its own shape and turn.\n\n'
+    body: '[[build.toggle]] starts building in a world where you may build, and ends it. The bar at the bottom holds nine things to put down: the number keys and the wheel choose one, [[panel.build.shelf]] opens the shelf with everything else. Choose something there once more, or click into the world, and you build on. Every slot remembers its own shape and turn.\n\n'
       + '- [[build.main]] places a block. Hold it and look somewhere else to draw a floor or a wall in the plane you started on.\n'
       + '- [[build.alt]] takes away, in the same way.\n'
-      + '- While you draw, the wheel makes it thicker, and [[build.extra]] chooses between full, hollow and only the edges. A house is one hollow box.\n'
+      + '- While you draw, the wheel makes it higher or thicker, and [[build.extra]] chooses between full, hollow and only the edges. A house is one hollow box: draw its floor, make it higher, make it hollow, let go. Then take two blocks out of the wall for a door.\n'
       + '- While you draw, the other one of these two changes your mind: nothing of the drawing stays.\n'
       + '- [[build.pick]] picks up whatever you look at.\n'
       + '- [[build.shape]] changes the shape, [[build.turn]] turns it, [[build.tip]] puts it on its head. Steps rise away from you, panels lie against the wall you point at.\n\n'
       + '[[build.undo]] takes back your last step and [[build.redo]] brings it back. The line above the bar always says what the keys do right now.\n\n'
-      + 'With a gamepad, hold the left shoulder button for a second set of buttons: [[build.pad.shelf]] opens the shelf, [[build.pad.tool]] takes the next tool, [[build.pad.undo]] takes back, [[build.pad.redo]] brings back.\n\n'
+      + 'With a gamepad, hold the left shoulder button for a second set of buttons: [[build.pad.shelf]] opens the shelf, [[build.pad.tool]] takes the next tool, [[build.pad.undo]] takes back, [[build.pad.redo]] brings back. [[build.pad.smaller]] and [[build.pad.larger]] change the size of the brush, of the earth and of a thing in your hand; hold them for more.\n\n'
       + 'With fingers, a tap places a block. To draw a wall, hold "Place" above the bar with one thumb and look around with the other. Every word above the bar is a button.\n\n'
       + 'Nobody can be walled in: a block never closes around somebody who stands there. What was left out for that reason comes when you step aside and press the same key again.',
   },
@@ -21,9 +21,9 @@ export const HELP = [
     body: '[[build.tool]] goes to the next tool, [[build.toolBack]] to the one before, and Alt with a number takes one directly. A block from the bar brings you back to Blocks. They all speak one language: left does it, right takes it away or lets go, [[build.turn]] turns, the wheel is the size.\n\n'
       + '- Blocks: one by one, or whole walls, floors and boxes.\n'
       + '- Brush: hold and paint. [[build.extra]] chooses between adding, carving, painting and replacing, [[build.shape]] between ball, cube and disc. The plate beside it makes it larger.\n'
-      + '- Select: click two corners. The wheel lifts the second one, the arrows pull the sides afterwards. [[build.extra]] opens the list of what can be done with it: move, turn, mirror, fill, replace, hollow out, stack.\n'
+      + '- Select: click two corners. The wheel lifts the second one, the arrows pull the sides afterwards. [[build.extra]] opens the list of what can be done with it: move, turn, mirror, fill, replace, hollow out, stack. With a gamepad the cross goes through that list.\n'
       + '- Symmetry: set a mirror into the world, and everything you build appears on its other side too. [[build.turn]] offers one mirror, two, or four quarters.\n'
-      + '- Things: lamps, benches, signs, doors. Click one that stands there to move, turn, size or change it. With [[build.extra]] things keep to half metres. Fences, hedges and lamps come in rows: hold the button and look along.\n'
+      + '- Things: lamps, benches, signs, doors. Click one that stands there to move, turn, size or change it. With [[build.extra]] things keep to half metres. Fences, hedges and lamps come in rows: hold the button and look along. Fences and shelves also click on to the one that stands there, straight on or around the corner; turn one a little and the row becomes a curve.\n'
       + '- Blueprints: whole buildings, ready to put down.\n'
       + '- Earth: raises, lowers, smooths and flattens the ground.\n\n'
       + '[[build.copy]] copies what is selected, [[build.cut]] cuts it out and [[build.paste]] hangs it at your crosshair until you put it down. The first corner of a selection is the block you click: click the ground and the ground comes along.',
@@ -40,6 +40,7 @@ export const HELP = [
     body: 'The owner of a world decides who builds in it. In a friend\'s world [[build.toggle]] asks them, when they are there. While friends build beside you, a frame in their colour shows what they look at, with their name and the tool in their hand.\n\n'
       + '[[build.undo]] takes back your own steps, never the work of a friend. If somebody has built over your blocks since, those stay as they are, and you are told whose they are.\n\n'
       + 'When the line to the house breaks, nobody builds until it is back. Then you go on with the same tool, and everything can still be taken back.\n\n'
+      + 'Sometimes a place lends you a block for your visit. Its slot has a teal corner, and what you had there comes back when you leave.\n\n'
       + 'A very large step by a visitor is built or taken back in portions. That can take a minute.',
   },
 ];

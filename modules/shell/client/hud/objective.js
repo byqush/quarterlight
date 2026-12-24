@@ -9,7 +9,7 @@ const MOST_LAMPS = 12;             // more steps than this are only counted, not
 const GOAL = '~goal';
 
 export function createObjective(shell, marks) {
-  const { app, device, calm } = shell, { h } = app.ui, [slot, order] = HUD.objective;
+  const { app, device, calm, floor } = shell, { h } = app.ui, [slot, order] = HUD.objective;
   const lines = new Map();
   let shown = null, last = '', serial = 0, off = null;
 
@@ -71,6 +71,7 @@ export function createObjective(shell, marks) {
     drawSteps(next.step);
     if (next.text === last) return;                                   // the same words again, after a journey for example, are no news
     last = next.text;
+    if (next.form === 'full') floor?.take();
     if (next.sound) app.audio.play(next.sound);
     box.classList.remove('is-new');
     if (calm()) return;

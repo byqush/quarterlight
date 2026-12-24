@@ -222,7 +222,7 @@ export function createKeyboard({ app, device }) {
     return el?.localName === 'input' ? ['A', 'Switch'] : ['A', 'Choose'];
   }
   function legend() {
-    const active = device.kind === 'pad' && !on && app.ui.anyOpen(), at = document.activeElement;
+    const active = device.kind === 'pad' && !on && app.ui.anyOpen() && !root.querySelector('.layer.is-screen [data-legend=off]'), at = document.activeElement;
     const word = active ? wordFor(at) : null;
     const pages = active && [...root.querySelectorAll('.tabs, [role=tablist], .set-side')].some(el => !el.closest('[inert]') && el.checkVisibility());
     const now = active ? `${word.join()}|${pages}` : '';

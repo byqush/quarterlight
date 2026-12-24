@@ -2,6 +2,7 @@
 // A part that breaks is reported and left out; the others carry on.
 import { createCore } from './core.js';
 import { bindKeys } from './keys.js';
+import { signsFor } from './place/signs.js';
 
 const PARTS = {
   company: () => import('./company/index.js'),      // first, because it brings the history
@@ -42,10 +43,14 @@ export default {
       stop: () => core.stop(),
       tool: def => core.addTool(def),
       selected: () => core.selected(),
+      /** take('core:plank-oak', { slot }): this block into the hand, with the tool Blocks, for this visit only. True when the player holds it. */
+      take: (blockId, opts) => core.take(blockId, opts ?? {}),
+      /** For the plates of other tools: what to print for the keys of an entry on the device in use, signs(['Shift', 'Wheel']) -> ['LB', 'D-pad left / right']. */
+      signs: keys => signsFor(app, [keys].flat()),
       get blueprints() { return core.blueprints; },
-      /** For tools of other modules: where the crosshair rests, frames of light, handles, and edits that can be taken back. */
       /** Where a place lies in the mirrors that stand now: a flat list of x, y, z, 1 and so on, the place itself first. */
       symmetry: ([x, y, z]) => (core.symmetry ? core.symmetry([x, y, z, 1]) : [x, y, z, 1]),
+      /** For tools of other modules: where the crosshair rests, frames of light, handles, and edits that can be taken back. */
       aim: core.aim, frames: core.frames, handles: core.handles, edit: core.edit, things: core.things, use: core.setTool,
     });
   },

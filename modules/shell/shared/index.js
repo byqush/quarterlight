@@ -2,7 +2,16 @@
 // and [[action.id]] becomes the key of that action on the device in use ([[walk]] all four, or the stick). On a touch screen the name of
 // the action stands there, so a sentence must read well with "Jump" in place of a key.
 
+import { FULL } from './tonight.js';
+
 export default function (reg) {
+  reg.kind('badges').add({ id: FULL.badge, title: 'Regular', blurb: 'Fill the punch card of the city.', icon: 'ticket-check', tone: 'bulb', shape: 1, group: 'city', order: 5, needs: 'shell' });
+  // The full card on a string: nobody can buy it, sell it or give it away. Its shape is client/tonight/worn.js.
+  reg.items.add({
+    id: FULL.item, kind: 'wearable', slot: 'neck', title: 'Full card', blurb: 'Nine holes, and the evening shines through every one of them.', rarity: 'rare', price: 0, tradable: false, stack: 1,
+    icon: 'ticket-check', color: '#f5ecdd', data: { colors: ['#f5ecdd', '#ffd27a', '#a43f5f'] },
+  });
+
   reg.kind('help').addAll([
     {
       id: 'shell:start', title: 'Getting around', group: 'Start here',
@@ -17,6 +26,14 @@ export default function (reg) {
         + '- What you do counts in any order, and only when you really do it.\n- Every step lights a bulb. When all of them are lit, there are 25 coins for you.\n'
         + '- You can send the guide away: open the menu and choose First steps. The same page shows every step and calls the guide back.\n\n'
         + 'Steps you take without the guide still count.',
+    },
+    {
+      id: 'shell:tonight', title: 'Tonight, the punch card', group: 'Start here',
+      body: 'When the first steps are over, the city hands you a card. It lies in the menu under Tonight, and north is at its top, as on a map.\n\n'
+        + '- Every field is a place or a favour. Do it once and the machine punches a hole. It also counts what you did before you had the card.\n'
+        + '- Show me hangs an orange mark where a field is done, one at a time. When you get there, the mark goes, and the field stays open until you have done it.\n'
+        + '- Put it away, and the card never comes out by itself again. It stays in the menu, and the machine keeps punching.\n\n'
+        + 'A full card is worth 100 coins, a badge, and the card itself, on a string.',
     },
     {
       id: 'shell:screen', title: 'What is on the screen', group: 'Start here',

@@ -17,8 +17,9 @@ export function createLine(app, core, signMs = SIGN_MS) {
   let broken = false, offline = false, timer = 0, saidAt = -Infinity, said = '', kept = null, before = globalThis.window ? left() : null;
 
   globalThis.window?.addEventListener('pagehide', () => {
-    if (!core.active) return;
-    try { sessionStorage.setItem(BACK, JSON.stringify({ me: store.get('me')?.id, world: store.get('world')?.id, tool: core.wanted })); } catch { /* a private window forgets it */ }
+    const lent = core.loans();
+    if (!core.active && !lent.length) return;
+    try { sessionStorage.setItem(BACK, JSON.stringify({ me: store.get('me')?.id, world: store.get('world')?.id, active: core.active, tool: core.wanted, lent })); } catch { /* a private window forgets it */ }
   });
 
   bus.on('net:lost', () => {
@@ -46,13 +47,13 @@ export function createLine(app, core, signMs = SIGN_MS) {
       return true;
     },
 
-    /** core.js asks this just before it lets go of a world. now: what has to come back. */
-    leave(now) { kept = broken && now ? { ...now, world: store.get('world')?.id } : null; },
+    /** core.js asks this just before it lets go of a world. now: what has to come back, { active, tool, slot, selection, lent }. */
+    leave(now) { kept = broken && (now.active || now.lent.length) ? { ...now, world: store.get('world')?.id } : null; },
     /** And this when a world begins: what lay in the hand, or null when it is another world or an ordinary journey. */
     enter(world) {
       const was = kept, page = before;
       kept = before = null;
-      if (page && world && page.world === world.id && page.me === store.get('me')?.id) return { tool: page.tool };
+      if (page && world && page.world === world.id && page.me === store.get('me')?.id) return { active: page.active === true, tool: page.tool, lent: Array.isArray(page.lent) ? page.lent.filter(Array.isArray) : [] };
       return broken && was && was.world === world?.id ? was : null;
     },
   };

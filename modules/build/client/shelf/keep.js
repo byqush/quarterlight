@@ -25,7 +25,7 @@ export function clean(raw, known) {
 export function createKeep(app, core) {
   const { bus, store, reg } = app, watchers = new Set();
   const known = (kind, id) => { const def = (kind === 'prop' ? reg.props : reg.blocks).get(id); return !!def && !def.hidden; };
-  const start = core.slots();          // a second person on this computer begins with these, not with the slots of the first
+  const start = core.own().slots;          // a second person on this computer begins with these, not with the slots of the first
   let who = null, favourites = [], recent = [], timer = 0, loading = false;
 
   const key = () => `ql.build.shelf.${who}`;
@@ -36,7 +36,8 @@ export function createKeep(app, core) {
     clearTimeout(timer);
     timer = 0;
     if (!who) return;
-    try { localStorage.setItem(key(), JSON.stringify({ v: 1, slots: core.slots().map(pack), styles: core.styles().map(s => [s.shape, s.turn, s.tip ? 1 : 0]), slot: core.slot, favourites: favourites.map(pack), recent: recent.map(pack) })); } catch { /* a private window forgets it, building goes on */ }
+    const { slots, styles } = core.own();                          // a block that somebody else put into the hand is gone with the visit, so it is not remembered
+    try { localStorage.setItem(key(), JSON.stringify({ v: 1, slots: slots.map(pack), styles: styles.map(s => [s.shape, s.turn, s.tip ? 1 : 0]), slot: core.slot, favourites: favourites.map(pack), recent: recent.map(pack) })); } catch { /* a private window forgets it, building goes on */ }
   }
   const soon = () => { if (!loading && who && !timer) timer = setTimeout(save, SOON); };
 

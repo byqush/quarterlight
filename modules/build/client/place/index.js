@@ -1,9 +1,11 @@
 // W05.1: placing and taking away, the bar, and how building sounds and feels.
 //   tool.js   the tool "Blocks"            box.js    its arithmetic
 //   bar.js    the bar, strip.js its keys   feel.js   sound, light and the nod of the camera, flash.js its shells of light
+//   front.js  where the first block hangs  lesson.js  from the first block to the first house
 import { ORDER } from '../../../../shared/constants.js';
 import { createBar } from './bar.js';
 import { createFeel } from './feel.js';
+import { createLesson } from './lesson.js';
 import { createBlocks } from './tool.js';
 
 const SAID_MS = 1700;
@@ -55,7 +57,7 @@ export function create(app, core) {
   const tag = createTag(app), feel = createFeel(app, core);
   let bar = null;
   core.say = text => { feel.refuse(); tag.say(text); };
-  core.addTool(createBlocks(app, core, { tag, feel, redraw: () => bar?.redraw() }));
+  core.addTool(createBlocks(app, core, { tag, feel, lesson: createLesson(app, core), redraw: () => bar?.redraw() }));
   bar = createBar(app, core);
   offerWorld(app);
   app.engine.onUpdate(() => bar.frame(), ORDER.UI);

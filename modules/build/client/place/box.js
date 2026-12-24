@@ -5,9 +5,9 @@ import { boxCells, sizeOf, volumeOf } from '../../shared/volume.js';
 
 /** What the inside of a drawn box looks like. G goes from one to the next. */
 export const MODES = [
-  { id: 'full', title: 'Full', opts: {} },
-  { id: 'hollow', title: 'Hollow', opts: { hollow: true } },
-  { id: 'frame', title: 'Only edges', opts: { frame: true } },
+  { id: 'full', title: 'Full', make: 'Make it full', opts: {} },
+  { id: 'hollow', title: 'Hollow', make: 'Make it hollow', opts: { hollow: true } },
+  { id: 'frame', title: 'Only edges', make: 'Only its edges', opts: { frame: true } },
 ];
 
 /** The axis a vector mostly runs along: 0 x, 1 y, 2 z. */

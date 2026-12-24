@@ -1,7 +1,7 @@
 // The small plate beside the brush and the earth tool: which way, which form, how large. Everything on it also has a key, because the mouse
 // belongs to the view while building; with a finger, or while the pointer is free, its buttons are pressed directly.
 import { LIMIT } from '../../shared/ids.js';
-import { signsOf } from '../place/signs.js';
+import { signsFor, signsOf } from '../place/signs.js';
 
 export function createPlate(app, core, tools) {
   const { h, icon } = app.ui, { input } = app;
@@ -25,7 +25,7 @@ export function createPlate(app, core, tools) {
     forms.hidden = formKeys.hidden = !shapes.length;
     wayKeys.replaceChildren('What it does', cap(...signsOf(app, 'build.extra')));
     formKeys.replaceChildren('Form', cap(...signsOf(app, 'build.shape')));
-    sizeKeys.replaceChildren('Size', ...(device === 'pad' ? [] : [cap('Shift', 'Wheel')]));      // a gamepad has no wheel, so no sign promises one
+    sizeKeys.replaceChildren('Size', cap(...signsFor(app, ['Shift', 'Wheel'])));
   }
 
   function draw() {

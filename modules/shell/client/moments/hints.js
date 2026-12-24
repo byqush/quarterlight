@@ -1,7 +1,8 @@
 // Hints: one quiet sentence with the right key, at the moment it is useful, and never twice. Below the queue are the hints of the shell itself.
-import { actionOn, keycaps } from '../lib.js';
+import { actionOn, inTrial, keycaps } from '../lib.js';
 import { HUD } from '../../shared/ids.js';
 import { stepOf } from '../../shared/steps.js';
+import { KEYS } from '../small/dock.js';
 
 const PLACES = 3;                    // sentences that may wait
 const STALE = 12000;                 // ms after which a waiting sentence is no longer worth saying
@@ -10,7 +11,13 @@ const PAUSE = 700;                   // ms between two sentences
 const LOOK = 0.2;                    // s between two looks at the situation
 const QUIET = 26000;                 // ms after the last sentence until the shell says something that can wait
 const SETTLE = 7;                    // s after an arrival before the calm ones may speak
+const GAP = 10000;                   // ms after anybody's last sentence until something that can wait is said
+const HUB = 'overglass';
+const HOOD = 4;                      // metres around a door: a meter of Amalgam that hangs there
 const TOKEN = /\[\[([\w.:-]+)\]\]/g;
+
+/** Can a thumb find this action: a button of its own, the menu, or the dock? */
+const onGlass = a => !!a.touch || ['jump', 'crouch', 'interact.use'].includes(a.id) || a.id.startsWith('panel.') || KEYS.some(k => a.defaults.includes(k.key));
 
 /** Ids of the actions a sentence names. */
 export const named = text => [...String(text).matchAll(TOKEN)].map(m => m[1]);
@@ -26,7 +33,7 @@ export function taughtNow(tour, actions, step = null) {
 export class HintQueue {
   constructor({ seen, remember }) { this.seen = seen; this.remember = remember; this.waiting = []; this.now = null; this.last = 0; this.freeAt = 0; }
 
-  /** hint: { id, text, keys, once, ms, soon, still }. still() false means that the situation is over. Returns whether it will be shown. */
+  /** hint: { id, text, keys, once, ms, soon, polite, still }. polite: it lets others finish first. still() false means that the situation is over. Returns whether it will be shown. */
   offer(hint, time) {
     if (hint.once && this.seen(hint.id)) return false;
     if (this.now?.id === hint.id) {
@@ -42,8 +49,8 @@ export class HintQueue {
     return true;
   }
 
-  /** Moves on and returns the sentence to show, or null. blocked: the screen belongs to something else. */
-  tick(time, blocked) {
+  /** Moves on and returns the sentence to show, or null. blocked: the screen belongs to something else. crowded: somebody has just said something. */
+  tick(time, blocked, crowded = false) {
     const passed = Math.min(1000, Math.max(0, time - this.last)), c = this.now;
     this.last = time;
     this.waiting = this.waiting.filter(w => time - w.since < STALE && w.still?.() !== false);
@@ -55,8 +62,9 @@ export class HintQueue {
       this.end(time);
       return null;
     }
-    if (blocked || time < this.freeAt || !this.waiting.length) return null;
-    return this.now = this.waiting.shift();
+    if (blocked || time < this.freeAt) return null;
+    const next = this.waiting.findIndex(w => !crowded || !w.polite);
+    return next < 0 ? null : this.now = this.waiting.splice(next, 1)[0];
   }
 
   end(time) { this.now = null; this.freeAt = time + PAUSE; }
@@ -84,7 +92,7 @@ export const OWN = [
     id: 'shell.fly', text: '[[fly]] lifts you off the ground here. Two quick jumps do the same.', touch: 'You can fly here. Tap Jump twice, quickly.',
     when: s => s.here > SETTLE + 4 && s.app.player.can('fly'), knows: s => s.mode === 'fly',
   },
-  { id: 'shell.door', step: 'door', text: 'A lit door leads into somebody\'s world. Walk up to it and press [[interact.use]].', touch: 'A lit door leads into somebody\'s world. Walk up to it and tap Use.', when: s => s.door },
+  { id: 'shell.door', step: 'door', live: true, text: 'A lit door leads into somebody\'s world. Walk up to it and press [[interact.use]].', touch: 'A lit door leads into somebody\'s world. Walk up to it and tap Use.', when: s => s.door },
   {
     id: 'shell.people', text: 'You are not alone here. Look at somebody close by and press [[interact.use]].', touch: 'You are not alone here. Walk up to somebody and tap Use.',
     when: s => s.nearFor > 1.2 && !s.met() && (!!s.app.tryUse('social') || s.app.interact.current()?.id === 'ui.player'),
@@ -97,7 +105,7 @@ export const OWN = [
 ];
 
 /** parts: tour() what the first steps teach, busy() true while a big moment, a countdown or the board has the screen. */
-export function createHints({ app, device, memory }, parts) {
+export function createHints({ app, device, memory, floor }, parts) {
   const { h } = app.ui, [slot, order] = HUD.hint, { tour } = parts;
   const queue = new HintQueue({
     seen: id => memory.get('hints', []).includes(id),
@@ -135,7 +143,10 @@ export function createHints({ app, device, memory }, parts) {
 
   // ── saying something ────────────────────────────────────────────────────
   /** Every action must exist and have something to press, otherwise the sentence would send people looking for a key that is not there. */
-  function pressable(ids) { return ids.every(id => id === 'walk' || (app.input.actions().some(a => a.id === id) && app.input.glyph(id) !== '')); }
+  function pressable(ids) {
+    const all = app.input.actions(), glass = device.kind === 'touch';        // a phone that nobody has touched yet still answers with letters
+    return ids.every(id => { const a = all.find(x => x.id === id); return id === 'walk' || (!!a && (glass ? onGlass(a) : app.input.glyph(id) !== '')); });
+  }
 
   function offer(d) {
     const ids = [...d.keys, ...named(d.text)];
@@ -143,14 +154,21 @@ export function createHints({ app, device, memory }, parts) {
     return queue.offer(d, performance.now());
   }
 
+  /** In the city everybody wants to tell something. In a race or a fight a sentence is worth something only at once. */
+  const inCity = () => app.store.get('world')?.slug === HUB;
+
   /** hint('race.drift', 'Hold it in a bend and you drift.', { keys: ['race.drift'] }). A key may also stand inside the sentence: 'Hold [[race.drift]] in a bend.' still() false means that the situation is over. */
   function hint(id, text, { keys = [], once = true, ms = 7000, still } = {}) {
-    return offer({ id: String(id), text: String(text ?? '').trim(), keys: Array.isArray(keys) ? keys : [keys], once: once !== false, ms: Math.max(2000, Number(ms) || 7000), still: typeof still === 'function' ? still : undefined });
+    return offer({ id: String(id), text: String(text ?? '').trim(), keys: Array.isArray(keys) ? keys : [keys], once: once !== false, ms: Math.max(2000, Number(ms) || 7000), still: typeof still === 'function' ? still : undefined, polite: inCity() });
   }
 
   // ── watching ────────────────────────────────────────────────────────────
   const s = { app, mode: '', modeFor: 0, vy: 0, screen: '', here: 0, played: 0, walkFor: 0, runFor: 0, idleFor: 0, nearFor: 0, others: 0, met: () => Boolean(app.tryUse('social')?.inParty?.()), door: false, board: false, turnedView: false, helped: false };
   let wait = 0, slow = 0, yaw = 0;
+
+  /** While Amalgam has come, or as long as its hood hangs over a door, that door leads nowhere. */
+  const raided = () => ['warn', 'on'].includes(app.store.get('state')?.['folk.raid']?.phase);
+  const hooded = door => app.props.all('folk:meter').some(m => Math.hypot(m.x - door.x, m.z - door.z) < HOOD);
 
   function look(dt) {
     const { player } = app, now = app.store.get('mode');
@@ -168,15 +186,18 @@ export function createHints({ app, device, memory }, parts) {
     for (const p of app.players.all()) if (!p.me) { others++; near ||= Math.hypot(p.x - player.x, p.y - player.y, p.z - player.z) < 5; }
     s.others = others;
     s.nearFor = near ? s.nearFor + 0.8 : 0;
-    s.door = player.mode === 'walk' && app.props.all('core:portal').some(p => p.data?.world && Math.hypot(p.x - player.x, p.y - player.y, p.z - player.z) < 9);
+    const near9 = p => Math.hypot(p.x - player.x, p.y - player.y, p.z - player.z) < 9;
+    s.door = player.mode === 'walk' && !raided() && app.props.all('core:portal').some(p => p.data?.world && near9(p) && !hooded(p));
   }
 
   /** The first hint of the shell that fits right now. */
   function think(time) {
+    const round = inTrial(app), crowded = !floor.free(GAP);
     const known = memory.get('hints', []), done = tour()?.done ?? [], touch = device.kind === 'touch', quiet = time - lastSaid;       // lastSaid: when something stood there last
     for (const d of OWN) {
       if (known.includes(d.id)) continue;
       if (d.knows?.(s) || (d.step && done.includes(d.step))) { queue.remember(d.id); queue.drop(d.id); continue; }
+      if (round || (crowded && !d.soon)) continue;
       if (d.soon ? queue.now?.soon : quiet < QUIET || s.here < SETTLE || queue.now || queue.waiting.length) continue;
       if (!d.when(s)) continue;
       const text = touch && 'touch' in d ? d.touch : touch ? null : typeof d.text === 'function' ? d.text(s) : d.text;
@@ -193,8 +214,9 @@ export function createHints({ app, device, memory }, parts) {
     if (mode === 'title' || mode === 'travel') return;
     const shut = blocked();
     if (!shut) { look(passed); if (app.settings.get('shell.hints') !== false) think(time); }
-    const now = queue.tick(time, shut);
-    if (now) lastSaid = time;
+    floor.look();
+    const now = queue.tick(time, shut, !floor.free(GAP));
+    if (now) { lastSaid = time; floor.take(); }
     draw(now);
   }
 

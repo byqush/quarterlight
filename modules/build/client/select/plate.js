@@ -4,7 +4,7 @@ import { cellNum } from '../../../../shared/cells.js';
 import { inBox, sizeText } from '../../shared/volume.js';
 import { propsIn } from '../../shared/clip.js';
 import { census } from '../../shared/transform.js';
-import { signsOf } from '../place/signs.js';
+import { signOf, signsOf } from '../place/signs.js';
 import { contents } from './work.js';
 
 const LOOK = 160;                       // ms between two looks at what the crosshair and the hand hold
@@ -23,9 +23,10 @@ export function createPlate(app, core, work, lift) {
     { id: 'hollow', icon: 'box', text: 'Hollow', run: () => work.hollow() },
     { id: 'stack', icon: 'copy-plus', text: 'Stack', run: () => work.stack() },
     { id: 'remove', icon: 'trash-2', text: 'Delete', key: 'build.remove', run: () => work.remove() },
+    { id: 'paste', icon: 'clipboard-paste', text: 'Paste', key: 'build.paste', when: () => input.device === 'pad' && !!core.clip, run: () => core.setTool('stamp', { clip: core.clip, title: 'Copy' }) },
     { id: 'keep', icon: 'drafting-compass', text: 'Keep as blueprint', when: () => typeof core.blueprints?.save === 'function', run: () => core.blueprints?.save?.(core.selection) },
   ];
-  let release = null, relock = false, main = 0, timer = 0, next = 0, held = '';
+  let release = null, relock = false, main = 0, timer = 0, next = 0, held = '', hands = '';
 
   // ── the parts ───────────────────────────────────────────────────────────
   const size = h('b'), what = h('span'), foot = h('p.build-sel-foot');
@@ -40,9 +41,16 @@ export function createPlate(app, core, work, lift) {
   const el = h('div.build-sel', { hidden: true, role: 'group', 'aria-label': 'What to do with the selection' }, h('header', null, size, what), h('div.build-sel-list', null, ACTIONS.map(a => a.el)), foot);
 
   function caps() {
-    for (const a of ACTIONS) { a.cap.textContent = a.key ? input.glyph(a.key) : String(a.number); a.cap.classList.toggle('is-later', !a.key && !release); a.el.hidden = a.when ? !a.when() : false; }
-    foot.replaceChildren(...(release ? ['Click, or press its key'] : [...signsOf(app, 'build.extra').map(s => h('kbd', null, s)), 'to choose with the mouse']));
-    el.classList.toggle('is-open', !!release);
+    const pad = input.device === 'pad', open = isOpen(), signs = id => signsOf(app, id).map(s => h('kbd', null, s));
+    hands = input.device;
+    for (const a of ACTIONS) {
+      const sign = a.key ? signOf(app, a.key) : pad ? '' : String(a.number);                       // on a gamepad one goes through the list, so numbers mean nothing
+      a.cap.textContent = sign; a.cap.hidden = !sign;
+      a.cap.classList.toggle('is-later', !a.key && !open);
+      a.el.hidden = a.when ? !a.when() : false;
+    }
+    foot.replaceChildren(...(!open ? [...signs('build.extra'), pad ? 'to choose' : 'to choose with the mouse'] : pad ? [...signs('build.menu.pick'), 'does it', ...signs('build.menu.close'), 'back'] : ['Click, or press its key']));
+    el.classList.toggle('is-open', open);
   }
 
   /** The block that "replace" takes away: the one that is looked at, or the one there is most of. */
@@ -102,8 +110,19 @@ export function createPlate(app, core, work, lift) {
     if (a) { app.audio.play('ui:click'); run(a.id); }
   }
 
+  // A gamepad needs no mouse for it: the cross goes through the list, see MENU in client/keys.js. Nothing is captured, for a capture takes every button of a gamepad.
+  const menu = { step, pick() { const a = ACTIONS.find(q => q.el === document.activeElement); if (a) { app.audio.play('ui:click'); run(a.id); } }, close: () => close() };
+  const isOpen = () => !!release || core.menu === menu;
+
   function open() {
-    if (release || el.hidden) return;
+    if (isOpen() || el.hidden) return;
+    if (input.device === 'pad') {
+      core.menu = menu;
+      caps();
+      step(1);
+      app.audio.play('ui:open');
+      return;
+    }
     relock = input.locked;
     release = input.capture('build', { key: onKey, mouse: e => { if (e.type === 'mousedown') close(); } });
     input.unlock();
@@ -111,11 +130,13 @@ export function createPlate(app, core, work, lift) {
     caps();
   }
   function close() {
-    if (!release) return;
-    release();
+    if (!isOpen()) return;
+    const mouse = !!release;
+    release?.();
     release = null;
+    if (core.menu === menu) core.menu = null;
     if (el.contains(document.activeElement)) document.activeElement.blur();
-    if (relock && !app.ui.anyOpen()) input.lock();
+    if (mouse && relock && !app.ui.anyOpen()) input.lock();
     caps();
   }
 
@@ -124,11 +145,11 @@ export function createPlate(app, core, work, lift) {
   for (const evt of ['edit', 'prop:add', 'prop:remove']) app.bus.on(evt, recount);
   app.bus.on('panel:open', close);
   app.bus.on('world:leave', () => { close(); el.hidden = true; });
-  app.engine.onUpdate((dt, t) => { if (!el.hidden && t >= next) { next = t + LOOK / 1000; look(); } });
+  app.engine.onUpdate((dt, t) => { if (!el.hidden && t >= next) { next = t + LOOK / 1000; look(); if (hands !== input.device) { if (core.menu === menu) close(); caps(); } } });
 
   return {
     /** The size alone, while a face is being pulled. */
     measure(box) { size.textContent = sizeText(box); },
-    get open() { return !!release; }, toggle: () => (release ? close() : open()), close, run,
+    get open() { return isOpen(); }, toggle: () => (isOpen() ? close() : open()), close, run,
   };
 }

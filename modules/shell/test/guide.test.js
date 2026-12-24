@@ -9,13 +9,15 @@ import { OWN_DOOR, STEPS, VISIT, VISIT_BOOK, nextStep, stepOf } from '../shared/
 
 const ALL = STEPS.map(s => s.id), CITY = { id: 'w_city', slug: 'overglass', system: true, marks: {} }, MINE = { id: 'w_mine', slug: 'mine' }, OTHER = { id: 'w_other', slug: 'other' };
 const door = (world, x) => ({ id: `d-${world}`, type: 'core:portal', x, y: 0, z: 0, scale: 1, data: { world } });
+const ownDoor = x => ({ id: 'own', type: OWN_DOOR.prop, x, y: 0, z: 0, scale: 1, data: { accent: '#ffd27a' } });
+const phone = x => ({ id: 'tel', type: 'hunt:machine', x, y: 0, z: 0, data: { trace: 'first' } });
 
 /** done: steps taken already. props: what stands in the world. The clock starts at zero and only wait() moves it. */
-function stage(t, { world = CITY, done = [], state = 'on', props = [], lit = [], seen = false, liked = false } = {}) {
+function stage(t, { world = CITY, done = [], state = 'on', props = [], lit = [], seen = false, liked = false, pins = false } = {}) {
   let clock = 0, tick = null;
   t.mock.method(performance, 'now', () => clock);
   const bus = {}, sent = [], bigs = [], values = { mode: 'play', world, role: world === MINE ? 'owner' : 'visitor' }, classes = new Set();
-  const out = { line: null, sent, bigs, values, classes, prompt: null };
+  const out = { line: null, sent, bigs, values, classes, prompt: null, marks: new Set(), speaking: false };
   const now = { state, done: [...done], lit, seen, liked };
   const TOUR = () => ({ ...now, done: [...now.done], steps: ALL, step: now.state === 'on' ? nextStep(STEPS, now.done, values.role === 'owner' ? 'home' : '')?.id ?? null : null, home: { id: MINE.id, name: 'Mine' }, paid: false, novisit: ['overglass', CITY.id, MINE.id] });
   const app = {
@@ -26,12 +28,13 @@ function stage(t, { world = CITY, done = [], state = 'on', props = [], lit = [],
     player: { x: 0, y: 0, z: 0, mode: 'walk', alive: true }, fx: { burst() {} }, audio: { play() {} },
     interact: { current: () => out.prompt, add: () => () => {} },
     input: { glyph: id => id, actions: () => [['panel.atlas', 'KeyM'], ['build.toggle', 'KeyB']].map(([id, key]) => ({ id, defaults: [key] })) },
-    props: { all: type => (type ? props.filter(p => p.type === type) : props) }, reg: { props: { get: type => ({ title: 'Telescope', size: [1, 1, 1], use: type === 'core:telescope', tags: [] }) } },
-    tryUse: name => (name === 'worlds' ? { page() {}, atlas() {}, create() {} } : name === 'build' ? { start() {} } : null),
+    props: { all: type => (type ? props.filter(p => p.type === type) : props) }, reg: { props: { get: type => ({ title: 'Telescope', size: [1, 1, 1], use: type === 'core:telescope', tags: [] }) }, kind: () => ({ has: () => true }) },
+    tryUse: name => (name === 'worlds' ? { page() {}, atlas() {}, create() {} } : name === 'build' ? { start() {} } : name === 'accounts' && pins ? {} : null),
   };
-  const shell = { app, tour: null, calm: () => true, api: { objective(text, more) { out.line = text ? { text, ...more } : null; }, big: (...a) => bigs.push(a) } };
+  const shell = { app, tour: null, goal: null, floor: { get speaking() { return out.speaking; } }, marked: id => out.marks.has(id), calm: () => true, api: { objective(text, more) { out.line = text ? { text, ...more } : null; }, big: (...a) => bigs.push(a) } };
   create(shell).start();
   out.app = app;
+  out.shell = shell;
   out.now = now;
   /** Lets time go by, ten looks a second. */
   out.wait = async ms => { for (const end = clock + ms; clock < end;) { clock += 100; for (let i = 0; i < 8; i++) tick(); await null; } };
@@ -62,6 +65,21 @@ test('where no other door stands, the atlas is the way, and one\'s own door is n
   const s = stage(t, { world: MINE, done: ALL.filter(id => id !== 'door'), props: [door('overglass', 9), door(MINE.id, 12)] });
   await s.enter();
   assert.deepEqual([s.line.text, s.line.keys, s.line.at], [stepOf('door').away, ['panel.atlas'], null]);
+});
+
+test('in a trial of the Hunt the guide holds its tongue, and goes on outside', async t => {
+  const s = stage(t, { world: { id: 'w_chute', slug: 'shut-chute', system: true }, done: ['walk'] });
+  await s.enter();
+  assert.equal(s.line, null);
+  s.now.done.push('use');
+  s.push();
+  await s.wait(20000);
+  assert.equal(s.line, null, 'no praise either');
+  s.values.world = CITY;
+  await s.enter();
+  assert.equal(s.line.text, stepOf('use').done, 'what was done in there is praised out here');
+  await s.wait(3500);
+  assert.equal(s.line.text, stepOf('look').away);
 });
 
 test('a line that has been read draws back, and comes again with the next step', async t => {
@@ -117,9 +135,19 @@ test('a scene ends the praise that came before it', async t => {
 });
 
 test('after the last step the way leads to one\'s own door, one sentence is said there, and never again', async t => {
-  const s = stage(t, { state: 'finished', done: ALL, lit: [MINE.id], props: [door('w_far', 5), door(MINE.id, 30)] });
+  const s = stage(t, { state: 'finished', done: ALL, lit: [MINE.id], props: [door(MINE.id, 5), ownDoor(30)] });
   await s.enter();
-  assert.deepEqual([s.line.text, s.line.label, s.line.at()[0]], [OWN_DOOR.say, OWN_DOOR.label, 30]);
+  assert.deepEqual([s.line.text, s.line.label, s.line.at()[0]], [OWN_DOOR.say, OWN_DOOR.label, 30], 'the one under the coin, not the one in the ring');
+  s.marks.add('worlds:door');
+  await s.wait(300);
+  assert.equal(s.line, null, 'modules/worlds is showing the door in the ring: one mark for one door');
+  s.marks.clear();
+  s.shell.goal = 'mile';
+  await s.wait(300);
+  assert.equal(s.line, null, 'somebody asked for the way to something else');
+  s.shell.goal = null;
+  await s.wait(300);
+  assert.equal(s.line.text, OWN_DOOR.say);
   s.app.player.x = 25;
   await s.wait(200);
   assert.equal(s.line.text, OWN_DOOR.done);
@@ -132,9 +160,49 @@ test('after the last step the way leads to one\'s own door, one sentence is said
 });
 
 test('whoever sent the guide away hears nothing of a door either', async t => {
-  const s = stage(t, { state: 'skipped', done: ALL, lit: [MINE.id], props: [door(MINE.id, 30)] });
+  const s = stage(t, { state: 'skipped', done: ALL, lit: [MINE.id], props: [ownDoor(30)] });
   await s.enter();
   assert.equal(s.line, null);
+});
+
+test('the telephone rings first, and the guide waits, but not for ever', async t => {
+  const s = stage(t, { props: [phone(4)] });
+  await s.enter();
+  assert.equal(s.line, null, 'it has not begun to ring yet, and it will');
+  s.marks.add('hunt.ringing');
+  await s.wait(3000);
+  assert.equal(s.line, null);
+  await s.wait(10000);
+  assert.equal(s.line.text, stepOf('walk').away, 'whoever lets it ring is not left alone: everybody arrives four metres from it, and may not know yet how to walk');
+
+  const p = stage(t, { props: [phone(2)] });
+  await p.enter();
+  p.marks.add('hunt.ringing');
+  await p.wait(20000);
+  assert.equal(p.line, null, 'whoever stands before it is about to pick it up');
+  p.marks.clear();
+  p.speaking = true;
+  await p.wait(9000);
+  assert.equal(p.line, null, 'nobody writes over a voice');
+  p.speaking = false;
+  await p.wait(300);
+  assert.equal(p.line.text, stepOf('walk').away);
+
+  const far = stage(t, { props: [phone(80)] });
+  await far.enter();
+  assert.equal(far.line.text, stepOf('walk').away);
+});
+
+test('a badge is praise enough', async t => {
+  for (const [pins, words] of [[true, stepOf('block').away], [false, stepOf('world').done]]) {
+    const s = stage(t, { done: ['walk', 'use', 'look', 'door'], pins });
+    await s.enter();
+    s.now.done.push('world');
+    s.push();
+    await s.wait(300);
+    if (pins) { assert.equal(s.line, null, 'first its sign'); await s.wait(5100); }
+    assert.equal(s.line.text, words);
+  }
 });
 
 test('in the world of somebody else one may look around first', async t => {

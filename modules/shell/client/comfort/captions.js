@@ -82,7 +82,7 @@ export function side(angle) {
   return a < Math.PI / 4 ? 'ahead' : a > Math.PI * 3 / 4 ? 'behind you' : angle > 0 ? 'to the right' : 'to the left';
 }
 
-export function createCaptions({ app }) {
+export function createCaptions({ app, floor }) {
   const { h, icon } = app.ui, lines = createLines(), loops = new Set();
   let level = 'speech', box = null, aloud = null, part = null, frame = 0;
 
@@ -125,7 +125,9 @@ export function createCaptions({ app }) {
   function caption(text, { who = '', ms, at = null } = {}) {
     text = String(text ?? '').trim();
     who = String(who ?? '').trim();
-    if (!text || level === 'off') return;
+    if (!text) return;
+    if (who) floor?.speak(ms > 0 ? ms : readingTime(text));                 // heard or read, somebody is speaking
+    if (level === 'off') return;
     add({ key: `speech|${who}|${text}`, kind: 'speech', who, text, at, ms: ms > 0 ? ms : readingTime(text) });
     if (aloud) aloud.textContent = who ? `${who}: ${text}` : text;
   }

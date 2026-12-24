@@ -15,7 +15,8 @@ export function createWork(app, core, mirrors) {
   const jobs = [];
   let travelling = 0;
   const say = (text, kind = 'info') => app.ui.toast(text, { kind }), world = () => app.voxels.world;
-  const key = id => app.input.glyph(id);
+  /** What puts a copy down: a key, or the word on the list and on the strip for whoever has none. */
+  const paste = () => (app.input.device === 'keys' ? app.input.glyph('build.paste') : '"Paste"');
   const inside = box => propsIn(app.props.all(), box);
 
   /** One thing after the other: a second step on the same selection waits until the server has moved the things of the first. */
@@ -98,7 +99,7 @@ export function createWork(app, core, mirrors) {
       const clip = take(core.selection), blocks = clip.cells.reduce((n, c) => n + (c ? 1 : 0), 0);
       if (!blocks && !clip.props.length) { say('There is nothing in there to copy.', 'warn'); return false; }
       core.clip = clip;
-      if (!quiet) say(`Copied ${contents(blocks, clip.props.length).toLowerCase()}. ${key('build.paste')} puts it down.`, 'good');
+      if (!quiet) say(`Copied ${contents(blocks, clip.props.length).toLowerCase()}. ${paste()} puts it down.`, 'good');
       return true;
     },
     cut() {
@@ -106,7 +107,7 @@ export function createWork(app, core, mirrors) {
         const things = inside(box), left = things.filter(p => !mayCopy(p)).length, old = core.clip;
         if (!work.copy(true)) return;
         if (!act('Cutting out', { cells: clearCells(world(), box), removes: things.filter(mayCopy).map(p => p.id) })) { core.clip = old; return; }
-        say(`Cut out. ${key('build.paste')} puts it down again.${left ? ' What cannot be copied stayed.' : ''}`, 'good');
+        say(`Cut out. ${paste()} puts it down again.${left ? ' What cannot be copied stayed.' : ''}`, 'good');
       });
     },
     remove() {

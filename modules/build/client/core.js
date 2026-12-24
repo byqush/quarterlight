@@ -9,6 +9,7 @@ import { ORDER } from '../../../shared/constants.js';
 import { SHAPE_NAMES } from '../../../shared/cells.js';
 import { FIRST_SLOTS } from '../shared/ids.js';
 import { orient } from '../shared/orient.js';
+import { isSize } from './place/signs.js';
 import { createAim } from './aim.js';
 import { createEdit } from './edit.js';
 import { createFrames } from './frames.js';
@@ -25,12 +26,27 @@ export function createCore(app) {
   const slots = Array.from({ length: 9 }, (_, i) => (known(FIRST_SLOTS[i]) ? { kind: FIRST_SLOTS[i][0], id: FIRST_SLOTS[i][1] } : null));
   // Every slot remembers its own shape, turn and tip: stairs in one slot, a full block in the next, and going from one to the other asks for nothing.
   const styles = slots.map(() => ({ shape: 0, turn: 0, tip: false }));
+  // What another module has put into the bar for this visit, take(). slot -> what the player had there, with its shape: that comes back at the end of the visit.
+  const lent = new Map();
   /** The slot whose block a click would place: the one in the hand, or the first block of the bar while a thing is in the hand. */
   const blockSlot = () => { if (slots[slot]?.kind === 'block') return slot; const i = slots.findIndex(q => q?.kind === 'block'); return i < 0 ? slot : i; };
   function restyle(s, next) {
     if (Number.isInteger(next?.shape)) s.shape = ((next.shape % 8) + 8) % 8;
     if (Number.isInteger(next?.turn)) s.turn = next.turn & 3;
     if (typeof next?.tip === 'boolean') s.tip = next.tip;
+  }
+
+  function lend(i, id) {
+    if (!lent.has(i)) lent.set(i, { entry: slots[i], style: { ...styles[i] } });
+    slots[i] = { kind: 'block', id };
+    Object.assign(styles[i], { shape: 0, turn: 0, tip: false });
+  }
+  function giveBack() {
+    if (!lent.size) return;
+    for (const [i, { entry, style }] of lent) { slots[i] = entry; Object.assign(styles[i], style); }
+    lent.clear();
+    bus.emit('build:slots', { slot });
+    bus.emit('build:style', {});
   }
 
   /** Calls one function of a tool. A tool that fails is put away and the player goes on with the others. */
@@ -159,11 +175,31 @@ export function createCore(app) {
     /** entry: { kind: 'block' | 'prop', id } or null. Unknown ids are ignored. style: { shape, turn, tip }, what is left out stays as it was in this slot. */
     putSlot(i, entry, style = null) {
       if (entry && !known([entry.kind, entry.id])) return false;
+      lent.delete(i);                                              // the player's own choice, so it stays
       slots[i] = entry ? { kind: entry.kind, id: entry.id } : null;
       if (style) { restyle(styles[i], style); bus.emit('build:style', {}); }
       if (i === slot) core.setSlot(i); else bus.emit('build:slots', { slot });
       return true;
     },
+    /**
+     * Puts a block into the hand for this visit only: into the slot named (0 to 8), else where the bar holds that block already, else into the current slot.
+     * Takes the tool Blocks and starts building. When the visit ends, what the player had there is back, with its shape. False when nothing came of it.
+     */
+    take(id, { slot: named } = {}) {
+      if (!reg.blocks.has(id)) { app.log.warn(`There is no block "${id}" to take`); return false; }
+      const own = slots.findIndex(s => s?.kind === 'block' && s.id === id), to = Number.isInteger(named) && named >= 0 && named < 9 ? named : own >= 0 ? own : slot;
+      if (!core.setTool('blocks')) return false;                      // no right to build: the player has been told
+      if (slots[to]?.kind !== 'block' || slots[to].id !== id) lend(to, id);
+      core.setSlot(to);
+      bus.emit('build:style', {});
+      return true;
+    },
+    /** What is on loan: [slot, id of the block], for the line and for F5. */
+    loans: () => [...lent.keys()].map(i => [i, slots[i].id]),
+    /** Is this slot on loan until the visit ends? */
+    lent: i => lent.has(i),
+    /** The bar as the player made it, without what is on loan: { slots, styles }. This is what is remembered. */
+    own: () => ({ slots: slots.map((s, i) => { const e = lent.has(i) ? lent.get(i).entry : s; return e ? { ...e } : null; }), styles: styles.map((s, i) => ({ ...(lent.get(i)?.style ?? s) })) }),
     /** What is in the hand: { kind, id, def } or null when the slot is empty. */
     selected() {
       const s = slots[slot], def = s && (s.kind === 'prop' ? reg.props : reg.blocks).get(s.id);
@@ -198,12 +234,17 @@ export function createCore(app) {
     clip: null,
     /** The box somebody is drawing right now. Friends see it. Set it while dragging, null afterwards. */
     work: null,
+    /** A list on the screen that a gamepad goes through while the game runs on: { step(by), pick(), close() }, or null. */
+    menu: null,
     /** Set by the selection part while mirrors stand: (cells) -> cells with their reflections. */
     symmetry: null,
     /** Set by the company part. push(entry), undo(), redo(), clear(), undos, redos. */
     history: nothing,
     /** Set by the blueprints part: what the service "build" offers as blueprints. */
     blueprints: null,
+
+    /** Is there something whose size can be changed right now? The tool says so in its hud(), as "Shift + Wheel". */
+    sizes() { const list = active ? call(tool, 'hud') : null; return Array.isArray(list) && list.some(e => isSize(e.keys)); },
 
     // ── from the keys ─────────────────────────────────────────────────────
     pointer(e) {
@@ -249,8 +290,9 @@ export function createCore(app) {
   }, ORDER.CAMERA + 10);
 
   bus.on('world:leave', () => {
-    core.line.leave(active && { tool: wanted, slot, selection });
+    core.line.leave({ active, tool: wanted, slot, selection, lent: core.loans() });
     core.stop();
+    giveBack();
     selection = null;
     core.frames.clear();
     core.frames.update();
@@ -259,6 +301,9 @@ export function createCore(app) {
   bus.on('world:enter', ({ world }) => {
     const was = core.line.enter(world);
     if (!was || !app.player.can('build')) return;
+    for (const [i, id] of was.lent ?? []) if (Number.isInteger(i) && i >= 0 && i < 9 && reg.blocks.has(id)) lend(i, id);
+    if (was.lent?.length) { bus.emit('build:slots', { slot }); bus.emit('build:style', {}); }
+    if (!was.active) return;
     if (tools.some(t => t.id === was.tool && !t.hidden)) wanted = was.tool;
     if (Number.isInteger(was.slot) && was.slot !== slot) core.setSlot(was.slot);
     if (core.start() && was.selection) core.select(was.selection);

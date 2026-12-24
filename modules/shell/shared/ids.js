@@ -1,6 +1,6 @@
 // Names and numbers that more than one part of the shell uses. Frozen while the workers build: ask the lead.
 
-/** Messages. The first three travel in both directions: a request from the browser, and the same answer pushed when something changed. */
+/** Messages. shell.company, shell.first, shell.tour and shell.tonight travel in both directions: a request from the browser, and the same answer pushed when something changed. */
 export const MSG = {
   company: 'shell.company',    // {} -> COMPANY { party: { id, leader, members: [MEMBER] } | null, friends: [userId] }
   first: 'shell.first',        // { has?: [service names the browser really has] } -> TOUR { state: 'on' | 'skipped' | 'finished', done: [stepId], step: stepId | null,
@@ -9,6 +9,8 @@ export const MSG = {
                                //   novisit: [world ids] doors to these do not count as a visit }
   tour: 'shell.tour',          // { on } -> TOUR   skip the first steps, or take them up again
   did: 'shell.did',            // { step } -> TOUR  only for steps with by: 'client' in steps.js, and 'own'
+  tonight: 'shell.tonight',    // {} -> CARD, the punch card, see server/tonight.js
+  card: 'shell.card',          // { did: 'shown' | 'away' | 'full' } -> CARD   it came out, it was put away for good, its last moment is on the screen
 };
 // MEMBER = { id, name, color, initials, avatar, online, world: { id, name } | null }   world only while it is a public one
 
@@ -17,6 +19,8 @@ export const SCHEMA = {
   first: { has: { opt: { list: 'id', max: 12 } } },
   tour: { on: 'bool' },
   did: { step: 'id' },
+  tonight: {},
+  card: { did: ['shown', 'away', 'full'] },
 };
 
 /**
@@ -31,7 +35,7 @@ export const HUD = {
   moment: ['center', 0],
   caption: ['bottom', -30], hint: ['bottom', -20], prompt: ['bottom', 0], health: ['bottom', 20], hotbar: ['bottom', 50],
   coins: ['top-right', -100], tickets: ['top-right', -90], quarters: ['top-right', -80], tally: ['top-right', 10],
-  laps: ['right', 0],
+  laps: ['right', 0], card: ['right', 60],
   voice: ['bottom-right', -10], gauge: ['bottom-right', 0], gear: ['bottom-right', 10],
 };
 

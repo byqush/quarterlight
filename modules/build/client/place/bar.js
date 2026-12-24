@@ -77,7 +77,8 @@ export function createBar(app, core) {
       img.classList.toggle('is-thing', s?.kind === 'prop');
       if (def) src(img, s.kind === 'prop' ? app.props.icon(s.id) : app.voxels.icon(def.num, styles[i].shape));
       el.setAttribute('aria-pressed', i === core.slot);
-      hint(el, def?.title ?? 'Empty', `build.slot${i + 1}`);
+      el.classList.toggle('is-lent', core.lent(i));
+      hint(el, core.lent(i) ? `${def?.title}, for this visit` : def?.title ?? 'Empty', `build.slot${i + 1}`);
     });
     held.textContent = core.selected()?.def.title ?? 'Nothing in the hand';
   }
