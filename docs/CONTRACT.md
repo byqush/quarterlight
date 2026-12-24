@@ -62,6 +62,22 @@ Twelve agents read the whole code, an opponent tried to refute each finding by t
 9. **A name is what people see.** Take out invisible characters and fold look-alikes before you compare names, tags and titles, and never let anybody choose the sign of those who look after the place.
 10. **Somebody who is inside something solid is let out, not pulled back.** Whoever writes blocks (a kit, a paste, a rewind) asks who stands there.
 
+
+## What ten more judges taught us
+
+They played the whole platform. Clarity was the lowest score again, for the same reason in many places: the game knows something and does not say it, or says it about the wrong thing.
+
+1. **A step is done when somebody has done what its words ask**, however they did it. Not when one particular message arrived.
+2. **A mark points at something one can see and reach from where one stands.** Never through a wall, never at a painted door, and what it leads to has something to do.
+3. **No press without an answer.** Either something happens, or one short sentence says why not and what to take instead. That holds for doors that are only decoration, too.
+4. **Every ending speaks.** A race, a fight, a round or a visit that ends because of a restart, a reload or a broken line says in one sentence that it ended and what counts.
+5. **Nothing runs before the first press.** Rules stand until somebody begins; whoever reads slowly loses nothing.
+6. **What one looks at wins**, not what stands nearer to one's elbow.
+7. **Whoever says yes is brought there.** An invitation, a party, a shared start ends with everybody in the same place, or with a sentence to both sides.
+8. **The best moment is left alone.** Six seconds in which nothing is awarded, asked or explained.
+9. **Alone is not empty.** People of the house fill the seats when friends are missing, always recognisable as people of the house, and make room as soon as somebody real arrives.
+10. **A held key wins nothing.** Whoever steers, aims or listens is better off than whoever does not.
+
 ## Tools
 
 ```

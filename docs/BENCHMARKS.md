@@ -60,6 +60,29 @@ Independent agents that did not build the thing play it and look at it. Same que
 
 (newest first)
 
+### 2026-12-24, judges, round 1: the whole platform played by ten
+
+Ten agents, each in a part of its own: somebody who has long wished for such a place, two newcomers in one, a player, a seeker, three friends, a builder, an art director, somebody on a phone, a gamepad and a keyboard alone, one who breaks things, and a host. None of them had built anything.
+They played a frozen copy for two hours with real keys, mouse, touch and gamepad, 2,200 steps. An editor played the doubtful complaints again, refused 15 and cut the rest into 14 packages: 100 findings, 21 must, 54 should, 25 could.
+
+| Question | Round 0 | Now | Lowest | Judges | Why |
+| --- | --- | --- | --- | --- | --- |
+| Originality | 9 | 9.4 | 9.2 | 3 | Nobody recognised anything borrowed. Missing: a last word from Ida at the end, and a grey company that comes to the player early and visibly. |
+| First impression | 8.75 | 9.1 | 9 | 3 | The strongest part. Held back by a big button cut off with huge text and by tiles that stay empty for a moment. |
+| Beauty of the city and the worlds | 8.5 | 8.9 | 8.6 | 3 | Every place has its own idea and light. The second look finds bare shop rooms, empty foyers, coarse wall paintings and a fountain that looks like a fault. |
+| Joy of building | 7.7 | 8.6 | 8 | 3 | The hand flows on a computer. Held back by a ghost block that clings to invisible boxes, a street lamp that swallows the wire, and a cramped bar on a phone held sideways. |
+| Things to do | | 8.5 | 8.4 | 5 | Five complete and different things. In the race a held key wins silver and the loop can trap a cart for good. Race and club are empty when one is alone. |
+| Joy of moving | | 8.5 | 8.5 | 2 | Gliding, the Drop and weightlessness are a delight. The carts lose weight because the wall steers for you. |
+| Trust | 6.7 | 8.5 | 8.5 | 3 | Nothing built or bought was lost in any power cut. Held back by games that end without a word after a restart, and no way back for a host who forgot the password. |
+| Interface | 7.9 | 8.3 | 8 | 5 | One handsome hand throughout. Loses points through keyboard keys named on a gamepad and hints on the crosshair of a phone. |
+| Company | 7.5 | 8.1 | 8 | 3 | The party and building together are excellent. A friend who comes late says yes and still stands alone, and two people never feel like a crowd. |
+| Clarity | 6.7 | 7.5 | 7 | 8 | Still the weakest. The first steps do not count what they ask for and point through walls, the atlas cannot answer "where is the race", several refusals and endings are silent. |
+
+What they agreed on: with friends it is excellent, alone it is empty. No rivals at the start of a race, nobody on the dance floor, a city that never feels like thousands. Four of them would show it to somebody at once; the one with
+the long wish named three things to call people over for (the name in the sky, Ida's room, the gate raised by two) and one thing to do next: make the race a real contest, with drivers of the house when friends are missing.
+The worst single finding: whoever falls off in the loop of the Unwinding Mile is put back upside down, again and again, until they give up.
+Not played by anybody: a real phone, a real gamepad, voice by ear, open doors with a second computer, a week of running.
+
 ### 2026-12-24, before the ten judges, measured by the director on a quiet machine
 
 Since the last line 130 findings of the readers were cured, six hundred sentences changed, and the light of the windows follows the hour. Nothing became slower:
