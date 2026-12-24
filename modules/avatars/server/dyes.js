@@ -23,7 +23,7 @@ export function createDyes(k, closet) {
       if (next !== had && next !== 'plain' && !inventory.remove(userId, potOf(next), 1)) k.fail(`You need a pot of ${finishOf(next).title.toLowerCase()} for that.`);
       inventory.setMeta(stackId, meta);
     });
-    bus.emit('avatars:dye', { userId, itemId: thing.item, finish: next });
+    bus.emit('avatars:dye', { userId, itemId: thing.item, stack: stackId, finish: next });      // stack: whoever offers or trades this very thing must hear that it looks different now
     return inventory.get(stackId);
   }
 

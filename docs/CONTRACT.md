@@ -47,6 +47,21 @@ Strangers played the platform and got stuck at the same few kinds of place, in m
 11. **Colours have names, pictures have labels**, never codes such as `#fbe3d2` or a bare number for a screen reader.
 12. **The one who runs the place is a friend among friends.** No secret powers: say who it is, and never let anybody judge a report about themselves.
 
+## What the readers taught us
+
+Twelve agents read the whole code, an opponent tried to refute each finding by trying it out, and 119 of 120 held. Most of them are the same ten mistakes in different places. Look for each in your own part.
+
+1. **The note "given" and the thing that is given are written in one `k.db.tx()`.** Two writes one after the other lose the prize when the power goes between them. What is said and shown to others (`bus.emit`, a line on the city sign) comes after the transaction, not inside.
+2. **Taking back touches only what one has written oneself and nobody has changed since.** Remember what was there *and* what was put there; a cell that holds something else by now belongs to somebody else. Say how much stayed.
+3. **Rights are asked at every step of long work**, not only at its beginning: a blueprint that goes on building, a round, a table where two people trade, a stream one watches. The owner may have changed their mind.
+4. **Whoever has earned something is on a list of names, not among those who stand there.** Out for a moment (line broken, light out, outside the door) is not gone. Pay the names.
+5. **When the content under a button changes by itself, the button rests for about a second.** Otherwise the second half of a double click buys the next thing.
+6. **A draft keeps its addressee.** What was written for one person or for the party never comes back addressed to more people, and never to somebody else.
+7. **The page does not say "over", "delivered" or "saved" before the server has.** After a broken line it asks. A repeated request says whether it is the same as the first one.
+8. **What cannot be saved is kept, tried again and told**: to the people it concerns, not only to the log. A room with unsaved work is not closed, and no failed write may leave an event handler as an exception, because that ends the server.
+9. **A name is what people see.** Take out invisible characters and fold look-alikes before you compare names, tags and titles, and never let anybody choose the sign of those who look after the place.
+10. **Somebody who is inside something solid is let out, not pulled back.** Whoever writes blocks (a kit, a paste, a rewind) asks who stands there.
+
 ## Tools
 
 ```
