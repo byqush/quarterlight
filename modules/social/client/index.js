@@ -13,7 +13,7 @@ export default {
     await loadStyles(app, ['kit', 'chat', 'friends', 'party', 'rows', 'letters']);
 
     // c is shared by all parts. Use each other only inside handlers, never while loading: the later parts do not exist yet.
-    const c = { app, kit: createKit(app), ask: createAsks(app), people: createPeople(app) };
+    const kit = createKit(app), c = { app, kit, ask: createAsks(app, kit), people: createPeople(app) };
     c.chat = createChat(c);
     c.friends = createFriends(c);
     c.party = createParty(c);

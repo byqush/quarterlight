@@ -4,7 +4,8 @@ export const HELP = [
   {
     id: 'social:chat', title: 'Talking', group: 'People',
     body: 'Press [[social.chat]], write, and send it. Everybody in this world can read it, and it appears above your head.\n\n'
-      + 'The sign in front of the line says who hears you. Press it to change that: here, your party, your Row, or the person who whispered to you last. '
+      + 'The sign in front of the line says who hears you. Press it to change that: here, your party, your Row, or one person, for a whisper. A line you have not sent waits for the same people. '
+      + 'The lit badge beside a name marks those who look after this place; nobody can choose it. '
       + '/p, /r and /w name do the same from the keyboard. /coin flips a coin that nobody can cheat. /help lists the rest.',
   },
   {
@@ -32,6 +33,6 @@ export const HELP = [
   {
     id: 'social:letters', title: 'Letters and voice', group: 'People',
     body: 'Letters reach friends and people of your Row even when they are away. Put coins or things from your bag in the envelope.\n\n'
-      + 'Voice is off until you switch it on. Hold [[social.talk]] to talk to the people around you. Their voices come from where they stand.',
+      + 'Voice is off until you switch it on in the settings, under Sound. Hold [[social.talk]] to talk to the people around you. Their voices come from where they stand.',
   },
 ];

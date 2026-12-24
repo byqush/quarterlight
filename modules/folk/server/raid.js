@@ -1,6 +1,7 @@
 // The Collectors: when they come, what they bolt onto the doors, how they are sent home. Owner: W19.5.
 //
 // What hangs on a door lives longer than a raid: a meter is a prop with a number of bolts, saved in `global/meters`, and anybody may take it off at any time.
+// Saved with it: `hands`, everybody who has loosened a bolt of it, and `due`, whose bolts are out and not paid yet, one name for each, in the order they came out.
 // A raid (raid/course.js) only decides who hangs them, when it is won and what it pays. The men themselves are in raid/men.js.
 import { BOLT, HOUSE, MSG, PROP } from '../shared/ids.js';
 import { BOLTS, MEN, REACH, SLACK, TIME, hits, manAt, meterAt } from '../shared/raid.js';
@@ -30,19 +31,29 @@ export function create(folk) {
   /** Only the first copy of the city is remembered: the others exist for an evening. */
   function save(c) {
     if (c.room.instance !== 'main') return;
-    k.store.set('global', 'meters', [...c.meters.values()].map(({ id, no, at, left, hung }) => ({ id, no, at, left, hung })));
+    k.store.set('global', 'meters', [...c.meters.values()].map(({ id, no, at, left, hung, hands, due }) => ({ id, no, at, left, hung, hands: [...hands], due })));
   }
-  function putUp(c, door, { id, no, left, hung }) {
-    const m = { id, no, left, hung, of: BOLTS, door: door.id, place: door, at: [door.x, door.y, door.z], changed: 0, hands: new Map() };
+  function putUp(c, door, { id, no, left, hung, hands = [], due = [] }) {
+    const m = { id, no, left, hung, of: BOLTS, door: door.id, place: door, at: [door.x, door.y, door.z], changed: 0, hands: new Set(hands), due: [...due] };
     c.meters.set(id, m);
     c.room.props.add({ id, type: PROP.meter, x: door.x, y: door.y, z: door.z, yaw: door.yaw, by: HOUSE, data: { left, no } }, { save: false });
     return m;
   }
+  /** Whoever has bolts in a meter that no raid has paid gets their coins. Only in the transaction that takes it off the list. Answers [{ id, coins }]. */
+  const payDue = m => [...new Set(m.due)].filter(id => k.users.get(id)).map(id => {
+    const coins = folk.pay(id, LATER_PAY * m.due.filter(who => who === id).length, 'A door is lit again', `meter:${m.id}:${id}`);
+    give(id, 1, `meter:${m.id}:${id}`);
+    return { id, coins };
+  });
+  /** A meter goes, and what is due for it is paid in the same step. */
   function takeDown(c, m) {
     c.meters.delete(m.id);
+    let paid;
+    try { paid = k.db.tx(() => { save(c); return payDue(m); }); } catch (err) { c.meters.set(m.id, m); throw err; }                    // it hangs on, with everything that is due
     c.room.props.remove(m.id);
-    save(c);
+    return paid;
   }
+  const tellPaid = (c, paid) => { for (const { id, coins } of paid) k.net.toUser(id, MSG.raid, { what: 'later', coins, bolts: 1, left: c.meters.size }); };
   const metersOf = c => ({
     hang(door, no) { const m = putUp(c, door, { id: k.uid('meter'), no, left: BOLTS, hung: k.now() }); save(c); return m; },
     get: id => c.meters.get(id) ?? null,
@@ -50,10 +61,23 @@ export function create(folk) {
       const m = c.meters.get(id);
       if (!m || m.left >= m.of) return;
       m.left++; m.changed = k.now();
+      m.due.pop();                                                         // that bolt is in again: whoever loosens it next has it
       c.room.props.update(id, { data: { left: m.left } });
       save(c);
       c.course?.push();
       c.room.send(MSG.raid, { what: 'again', meter: id, no, left: m.left });
+    },
+    /** pay() pays for every bolt that is out of these meters. In the same step they stop being due, or somebody would get them once more with the last bolt. */
+    settle(ids, pay) {
+      const mine = ids.map(id => c.meters.get(id)).filter(m => m?.due.length), old = mine.map(m => m.due);
+      try {
+        return k.db.tx(() => {
+          const paid = pay();
+          for (const m of mine) m.due = [];
+          if (mine.length) save(c);
+          return paid;
+        });
+      } catch (err) { mine.forEach((m, i) => { m.due = old[i]; }); throw err; }
     },
     give,
   });
@@ -62,27 +86,28 @@ export function create(folk) {
   }
   function restore(c) {
     if (c.room.instance !== 'main') return;
-    const doors = doorsOf(c.room);
+    const doors = doorsOf(c.room), gone = [];
     for (const m of k.store.get('global', 'meters', [])) {
       const door = doors.find(d => Math.hypot(d.x - m.at[0], d.z - m.at[2]) < AT_DOOR);
-      if (door && m.left > 0 && k.now() - m.hung < TIME.odile) putUp(c, door, m);
+      if (door && m.left > 0 && k.now() - m.hung < TIME.odile) putUp(c, door, m); else if (m.due?.length) gone.push(m);
     }
-    save(c);
+    try { tellPaid(c, k.db.tx(() => { save(c); return gone.flatMap(payDue); })); } catch (err) { k.log.error('Meters that came off while nobody was there could not be paid', err); }
+  }
+  /** The city closes. Another copy of it is not remembered, so what is due there is paid now. */
+  function shut(c) {
+    if (c.room.instance === 'main') { save(c); return; }
+    try { k.db.tx(() => [...c.meters.values()].forEach(payDue)); } catch (err) { k.log.error('The meters of a copy of the city could not be paid', err); }
   }
 
   /** The last bolt is out. */
   function off(c, m) {
-    const hands = [...m.hands.keys()], names = hands.map(id => k.users.get(id)?.name).filter(Boolean), world = worldOf(m.place.data?.world);
-    takeDown(c, m);
+    const hands = [...m.hands].filter(id => k.users.get(id)), names = hands.map(id => k.users.get(id).name), world = worldOf(m.place.data?.world);
+    if (c.course?.phase === 'on' && c.course.has(m.id)) m.due = [];        // the raid pays for them when it ends
+    const paid = takeDown(c, m);
     c.room.send(MSG.raid, { what: 'meter', meter: m.id, door: m.door, by: names });
-    const part = c.course?.freed(m.id) ?? false;
-    for (const id of hands) {
-      folk.favours?.progress?.(id, 'meter', 1, m.id);
-      if (part) continue;
-      const coins = folk.pay(id, LATER_PAY * m.hands.get(id), 'A door is lit again', `meter:${m.id}:${id}`);
-      give(id, 1, `meter:${m.id}:${id}`);
-      k.net.toUser(id, MSG.raid, { what: 'later', coins, bolts: 1, left: c.meters.size });
-    }
+    c.course?.freed(m.id);
+    tellPaid(c, paid);
+    for (const id of hands) folk.favours?.progress?.(id, 'meter', 1, m.id);
     if (world?.ownerId) thank(world, hands);
   }
   /** The wright of the door reads who did it, once a day at most. Nobody is told about somebody they have blocked. */
@@ -159,11 +184,11 @@ export function create(folk) {
       if (hits(m.id, Math.min(m.of, m.left + 1), at)) return { hit: true, together: true, left: m.left };
     } else if (hits(m.id, m.left, at)) {
       m.left--; m.changed = now;
-      m.hands.set(player.id, (m.hands.get(player.id) ?? 0) + 1);
+      m.hands.add(player.id); m.due.push(player.id);
       if (c.course?.running && c.course.has(m.id)) c.course.helper(player.id).bolts++;
-      folk.favours?.progress?.(player.id, 'bolt', 1, `${m.id}:${m.left}`);
       c.room.send(MSG.raid, { what: 'bolt', meter: m.id, user: player.id, left: m.left });
-      if (m.left > 0) { c.room.props.update(m.id, { data: { left: m.left } }); save(c); c.course?.push(); } else off(c, m);
+      if (m.left > 0) { c.room.props.update(m.id, { data: { left: m.left } }); save(c); c.course?.push(); } else try { off(c, m); } catch (err) { m.left = 1; m.due.pop(); throw err; }      // it could not be saved: the last bolt is in again
+      folk.favours?.progress?.(player.id, 'bolt', 1, `${m.id}:${m.left}`);
       return { hit: true, left: m.left };
     }
     hand.slip = now + TIME.slip;
@@ -215,16 +240,16 @@ export function create(folk) {
     furnish(room);
     restore(c);
   }, { order: 60 });                          // after the ring has given its doors their worlds
-  k.bus.on('room:close', ({ room }) => { const c = rooms.get(room); if (!c) return; c.course?.end(); save(c); rooms.delete(room); });
+  k.bus.on('room:close', ({ room }) => { const c = rooms.get(room); if (!c) return; c.course?.end(); shut(c); rooms.delete(room); });
   k.bus.on('room:leave', ({ room, player }) => { const h = rooms.get(room)?.hands.get(player.id); if (h && h.stamp < k.now()) rooms.get(room).hands.delete(player.id); });
 
   /** Doors that are gone, meters nobody came for, and the time people have spent here. */
   function oddJobs(c) {
     const running = c.course && !c.course.closed;
     for (const m of [...c.meters.values()]) {
-      if (!c.room.props.get(m.door)) { takeDown(c, m); c.course?.freed(m.id); continue; }
+      if (!c.room.props.get(m.door)) { tellPaid(c, takeDown(c, m)); c.course?.freed(m.id); continue; }
       if (running || k.now() - m.hung < TIME.odile) continue;
-      takeDown(c, m);
+      tellPaid(c, takeDown(c, m));
       c.room.send(MSG.raid, { what: 'meter', meter: m.id, door: m.door, by: ['Odile Wick'] });
     }
     if (running || !c.room.players.size) return;

@@ -79,14 +79,18 @@ export function createCopies(s) {
   }
 
   // ── one room for all ────────────────────────────────────────────────────
-  /** An open copy with a place for every one of them, which are kept from this moment on. First the wished one, then where most of them are, then the first. */
-  async function choose(world, ids, instance) {
+  /**
+   * An open copy with a place for every one of them, which are kept from this moment on. First the wished one, then where most of them are, then the first.
+   * still(): those who have not been called elsewhere while a copy opened. A place kept for somebody else would only stand empty.
+   */
+  async function choose(world, ids, instance, still) {
     const t = travel(), open = k.rooms.byWorld(world.id).filter(s.isOpen), of = room => ids.filter(id => room.players.has(id)).length;
     open.sort((a, b) => (b.instance === instance) - (a.instance === instance) || of(b) - of(a) || copyNumber(a.instance) - copyNumber(b.instance));
-    for (const room of open) if (t.keep(room, ids)) return room;
+    for (const room of open) if (t.keep(room, still())) return room;
     for (let n = 1; n <= t.MOST_INSTANCES; n++) {
       const name = n === 1 ? 'main' : `main-${n}`;
-      if (t.keep(await k.rooms.open(world.id, { instance: name }), ids)) return k.rooms.get(`${world.id}:${name}`);
+      const room = await k.rooms.open(world.id, { instance: name });
+      if (t.keep(room, still())) return room;
     }
     return k.fail(`${world.name} is completely full right now.`);
   }
@@ -105,13 +109,13 @@ export function createCopies(s) {
     }
     if (!tokens.size) return { room: null, moved, left };
 
-    const ids = [...tokens.keys()];
+    const ids = [...tokens.keys()], still = () => ids.filter(id => t.holds(id, tokens.get(id)));
     let room = null;
     try {
       if (alone || (instance && copyNumber(instance) === null)) {
         room = await k.rooms.open(worldId, { instance: instance ?? k.uid('round'), members: alone ? ids : undefined });
-        if (!t.keep(room, ids)) k.fail('There is no space left in there for all of them.');
-      } else room = await choose(world, ids, instance);
+        if (!t.keep(room, still())) k.fail('There is no space left in there for all of them.');
+      } else room = await choose(world, ids, instance, still);
       const points = pointsOf(room, at, mark), waiting = new Set(ids);
       for (let i = 0; i < ids.length; i++) {
         const id = ids[i], name = s.nameOf(id);

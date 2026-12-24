@@ -1,6 +1,7 @@
 // Shaping the ground and Long Country. Sculpting: slopes one can walk, nothing that floats, buildings left alone, water that fills what is dug, and the same answer for the same question.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Registries } from '../../../shared/registry.js';
 import blocks from '../../../shared/blocks.js';
@@ -8,6 +9,7 @@ import { cellNum, cellShape, makeCell } from '../../../shared/cells.js';
 import { buildBlockInfo, VoxelWorld } from '../../../shared/voxel.js';
 import { WorldBuilder } from '../../../server/kernel/builder.js';
 import shared from '../../core/shared/index.js';
+import { HELP } from '../shared/help-ground.js';
 import { country } from '../server/templates/country.js';
 import { OPS } from '../shared/ids.js';
 import { sculpt } from '../shared/sculpt.js';
@@ -358,6 +360,11 @@ for (const seed of SEEDS) {
     });
   });
 }
+
+test('the handbook counts the trails of the lookout as they are laid', () => {
+  const laid = fs.readFileSync(new URL('../server/templates/country.js', import.meta.url), 'utf8').match(/trail\(c, '\w+', \[q\(p\.spawn\)/g).length, words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
+  assert.ok(HELP.find(p => p.id === 'terrain:country').body.includes(`You arrive on a lookout. ${words[laid]} trails begin there`), `${laid} begin there`);
+});
 
 test('grass, flowers and reeds stand on ground that suits them, never on a trail or at the feet of whoever arrives', () => {
   for (const seed of SEEDS) {

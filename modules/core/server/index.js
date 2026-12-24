@@ -6,7 +6,7 @@ const DRINK_PAUSE_MS = 2500;
 export default {
   setup(k) {
     const doors = createDoors(k);
-    k.provide('core.doors', { info: doors.info, open: doors.open });
+    k.provide('core.doors', { info: ref => doors.info(ref, true), open: doors.open });
 
     k.props.handle('core:portal', { use: doors.use });
     k.bus.on('room:open', ({ room }) => doors.watch(room));

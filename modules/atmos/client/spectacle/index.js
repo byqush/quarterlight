@@ -116,14 +116,14 @@ export function setupSpectacle(app, a) {
 
   function step(t) {
     if (!begun) begin(t);
-    const calm = a.calm();
-    cues(show.kind, t, cue, calm);
+    const steady = a.steady();
+    cues(show.kind, t, cue, steady);
     if (cue.sky && !release) turnSky(t); else if (!cue.sky && release) giveBack(skyFade);
     aurora.draw(cue.aurora, cue.unroll, t);
     const course = COURSE[show.kind];
     if (!signed && course.words && t >= course.words[0]) { signed = true; sign(t); }
     if (show.kind !== 'grey') return;
-    if (relay < dips().length && t >= dips()[relay]) { relay++; if (!calm) audio.play('atmos:relay', { rate: 0.9 + Math.random() * 0.2 }); }
+    if (relay < dips().length && t >= dips()[relay]) { relay++; if (!steady) audio.play('atmos:relay', { rate: 0.9 + Math.random() * 0.2 }); }
     if (!returned && t >= 15.4) { returned = true; if (t < 16.4) audio.play('atmos:return'); }
   }
 

@@ -151,3 +151,66 @@ test('a crash before the coin was in the bag is made good at the next start', as
     assert.equal(s.kernel.inventory.count(ann.id, COIN), 1, 'and never a second one');
   } finally { await s.stop(); fs.rmSync(data, { recursive: true, force: true }); }
 });
+
+test('whoever holds the coin leaves for good: it goes to the next one, or back on the glass, and there is never a second one', async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'hunt-back-'));
+  let s = await server({ only: ONLY, data });
+  try {
+    const k = s.kernel, coins = () => k.db.get('SELECT COUNT(*) AS n FROM stacks WHERE item = ?', COIN).n, gone = p => p.c.http('POST', '/api/account/delete', { name: k.users.get(p.id).name });
+    const ann = await guest(s, 'Ann', FOUR), bob = await guest(s, 'Bob', FOUR), cleo = await guest(s, 'Cleo', FOUR);
+    await ann.look();
+    assert.equal((await ann.answer()).first, true);
+    k.db.run("INSERT INTO hunt_finale VALUES (?, 2, NULL, '', ?)", bob.id, k.now());
+    k.db.run("UPDATE kv SET value = '2' WHERE module = 'hunt' AND scope = 'global' AND key = 'place.finale'");       // as if Bob had answered, without waiting for the cabinet
+    await gone(ann);
+    assert.deepEqual([coins(), k.inventory.count(bob.id, COIN), bob.room.state.get(HOLDER).name], [1, 1, 'Bob']);
+    assert.match((await bob.c.next('notice', d => /coin/.test(d.text), 8000)).text, /yours now/);
+    await gone(bob);
+    assert.deepEqual([coins(), cleo.room.state.get(HOLDER).id], [0, null], 'on the glass again');
+    cleo.stand();
+    for (let i = 0; i < 80 && (await cleo.look()).kind !== 'cabinet'; i++) await new Promise(r => setTimeout(r, 200));
+    const done = await cleo.answer();
+    assert.deepEqual([done.place, done.first, coins(), cleo.room.state.get(HOLDER).name], [3, true, 1, 'Cleo'], 'the third one, and the coin is hers');
+
+    // An account that took the coin along before it knew the way back.
+    k.db.run('DELETE FROM stacks WHERE item = ?', COIN);
+    for (let i = 0; i < 2; i++) {
+      await s.stop();
+      s = await server({ only: ONLY, data });
+      assert.equal(s.kernel.inventory.count(cleo.id, COIN), 1);
+    }
+  } finally { await s.stop(); fs.rmSync(data, { recursive: true, force: true }); }
+});
+
+test('nobody inherits the place of somebody who has left, and "the first ever" is said once', async () => {
+  const s = await server({ only: ['core', 'hunt'] });
+  try {
+    const k = s.kernel, hunt = k.use('hunt'), firsts = [], who = {};
+    k.bus.on('hunt:quarter', e => { if (e.first) firsts.push(e.userId); });
+    for (const name of ['Ann', 'Bob', 'Cat', 'Dan']) who[name] = await s.client({ name });
+    const gift = name => hunt.gift(who[name].me.id, { id: 'baker', name: 'The baker' }), place = name => k.db.get("SELECT place FROM hunt_quarters WHERE user_id = ? AND quarter = 'fourth'", who[name].me.id).place;
+    const gone = name => who[name].http('POST', '/api/account/delete', { name });
+    gift('Ann'); gift('Bob'); await gone('Ann'); gift('Cat');
+    assert.deepEqual([place('Bob'), place('Cat')], [2, 3]);
+    k.db.run("DELETE FROM kv WHERE module = 'hunt' AND key LIKE 'place.%'");            // a server whose rows are older than the counter
+    await gone('Bob'); await gone('Cat'); gift('Dan');
+    assert.equal(place('Dan'), 4);
+    assert.deepEqual(firsts, [who.Ann.me.id]);
+  } finally { await s.stop(); }
+});
+
+test('what is found and what is paid for it are saved together, or neither', async () => {
+  const s = await server({ only: ['core', 'economy', 'hunt'] });
+  try {
+    const k = s.kernel, hunt = k.use('hunt'), { id } = (await s.client({ name: 'Ann' })).me, { grant } = k.wallet, heard = [], baker = { id: 'baker', name: 'The baker' };
+    for (const e of ['hunt:clue', 'hunt:quarter']) k.bus.on(e, () => heard.push(e));
+    const before = k.wallet.balance(id);
+    k.wallet.grant = () => { throw Object.assign(new Error('the disk is full'), { errcode: 13 }); };
+    assert.throws(() => hunt.clue(id, 'first'), /full/);
+    assert.throws(() => hunt.gift(id, baker), /full/);
+    k.wallet.grant = grant;
+    assert.deepEqual([k.db.get('SELECT COUNT(*) AS n FROM hunt_traces').n, hunt.quarters(id), heard], [0, [], []]);
+    assert.deepEqual([hunt.clue(id, 'first'), hunt.gift(id, baker)], [true, true], 'and it can be found again');
+    assert.equal(k.wallet.balance(id), before + 120);
+  } finally { await s.stop(); }
+});

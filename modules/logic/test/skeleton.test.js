@@ -34,6 +34,7 @@ test('every kit can be planned and turned', () => {
   blocks(reg); core(reg); logic(reg);
   for (const kit of KITS) {
     const plan = createPlan(kit, reg);
+    assert.doesNotMatch(JSON.stringify([kit.title, plan.props]), /rooftop run|\bchange\b/i, `${kit.id}: the first name belongs to others, the second to the coins of the city`);
     for (let rot = 0; rot < 4; rot++) {
       const { min, max, props } = placePlan(plan, [100, 8, 100], rot), size = [max[0] - min[0] + 1, max[1] - min[1] + 1, max[2] - min[2] + 1];
       assert.deepEqual(size, rot % 2 ? [kit.size[2], kit.size[1], kit.size[0]] : kit.size, kit.id);

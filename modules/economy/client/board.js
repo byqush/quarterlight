@@ -2,7 +2,7 @@
 // Three pages share one frame; each page is a function that fills an element and returns { off, refresh }.
 import { BOARD, EARN_HOW, KINDS, OFFERS, PRICE_MAX, TELL, boardFee, tradable } from '../shared/rules.js';
 import { PAGE } from '../shared/props-board.js';
-import { fmt } from './cards.js';
+import { createRest, fmt, land } from './cards.js';
 import { soundsOf } from './synth.js';
 import { createBoardModel } from './models/board.js';
 
@@ -41,6 +41,8 @@ function defineSounds(audio) {
 export function create(eco) {
   const { app, cards, pictures } = eco, { h, icon } = app.ui, { defOf } = cards;
   const view = { search: '', kind: '', sort: 'new' };                        // stays while the panel is closed
+  let draft = null;                              // { stack, qty, price, touched }: what stands in the form of a new offer. It outlives every drawing and the panel too: the way to a password leads elsewhere
+  const narrow = matchMedia('(max-width: 760px)');                           // there the chosen offer covers the list
   const ask = (verb, data) => app.net.request(`economy.${verb}`, data);
   const items = () => app.store.get('items', []);
   const named = (item, qty) => `${qty > 1 ? `${fmt(qty)} × ` : ''}${cards.title(item)}`;
@@ -66,7 +68,8 @@ export function create(eco) {
   // ── page one: what hangs there ──────────────────────────────────────────
   function browse(el) {
     const tiles = new Map(), side = h('aside.economy-board-side', { 'aria-label': 'The chosen offer' });
-    let from = 0, run = 0, timer = 0, list = [], more = false, pay = null, picked = null, table = null, busy = false, dead = false, parts = null;
+    let from = 0, run = 0, timer = 0, list = [], more = false, pay = null, picked = null, table = null, busy = false, dead = false, parts = null, shown = false;
+    const rest = createRest(() => foot());       // shown: an offer has been under the big button already, so another one that comes by itself lets it rest
 
     const search = h('input', { type: 'search', placeholder: 'Search the board', 'aria-label': 'Search the board', maxlength: 40, value: view.search, oninput() { view.search = search.value; later(SEARCH_MS, true); } });
     const kind = h('select', { 'aria-label': 'Kind', value: view.kind, onchange() { view.kind = kind.value; load(true); } }, h('option', { value: '' }, 'Everything'), Object.entries(KINDS).map(([id, label]) => h('option', { value: id }, label)));
@@ -99,7 +102,7 @@ export function create(eco) {
     }
 
     function draw(trouble = null) {
-      const focus = [...tiles].find(([, t]) => t === document.activeElement)?.[0], here = new Set(list.map(o => o.id));
+      const focus = [...tiles].find(([, t]) => t === document.activeElement)?.[0], at = [...grid.children].indexOf(document.activeElement), here = new Set(list.map(o => o.id));
       for (const [id, t] of tiles) if (!here.has(id)) { t.remove(); tiles.delete(id); }
       list.forEach((o, i) => {
         let t = tiles.get(o.id);
@@ -107,7 +110,7 @@ export function create(eco) {
         t.setAttribute('aria-pressed', String(o.id === picked?.id));
         if (grid.children[i] !== t) grid.insertBefore(t, grid.children[i] ?? null);
       });
-      if (focus) tiles.get(focus)?.focus({ preventScroll: true });
+      if (focus) land(tiles.get(focus), grid.children[Math.min(at, grid.children.length - 1)], el.closest('.panel'));
       grid.hidden = !list.length;
       nothing.hidden = !!list.length;
       const filtered = view.search.trim() || view.kind;
@@ -119,15 +122,29 @@ export function create(eco) {
       where.textContent = `${from + 1} to ${from + list.length}`;
       root.classList.toggle('is-empty', !list.length && !picked);
       if (picked && !here.has(picked.id) && !more && !from && !filtered) gone();
-      else if (!picked && list.length && !matchMedia('(max-width: 760px)').matches) pick(list[0]);
-      else foot();
+      else if (!picked && list.length && !narrow.matches) {
+        const next = shown;
+        pick(list[0]);
+        if (next) rest.start();                  // nobody chose this one: the second half of a double click must not buy it
+      } else foot();
     }
+    /** An offer is done with: the next one comes up. held: the keyboard was at the big button, so it goes on at the tile that is chosen now, not at a button that buys. */
+    function leave(offer, held) {
+      list = list.filter(o => o.id !== offer.id);
+      if (picked?.id === offer.id) { root.classList.remove('is-detail'); drop(); }
+      draw();
+      if (held) land(tiles.get(picked?.id), grid.querySelector('button'), nothing.querySelector('button'), el.closest('.panel'));
+    }
+    const holds = () => side.contains(document.activeElement);
 
     // ── the chosen one ────────────────────────────────────────────────────
     function pick(offer, byHand = false) {
-      if (picked?.id === offer.id && !parts?.lost) { if (byHand) root.classList.add('is-detail'); return; }
+      const covers = byHand && narrow.matches && !root.classList.contains('is-detail');      // the big button comes up where the tile was: the second tap must not buy
+      if (byHand) rest.clear();
+      if (picked?.id === offer.id && !parts?.lost) { if (byHand) root.classList.add('is-detail'); if (covers) rest.start(); else foot(); return; }
       drop();
       picked = offer;
+      shown = true;
       for (const [id, t] of tiles) t.setAttribute('aria-pressed', String(id === offer.id));
       table = pictures.turntable(offer.item, { size: 196, meta: offer.meta });
       parts = { worth: h('p.sub.economy-board-worth'), say: h('p.field-error', { role: 'alert' }), key: h('button.primary.wide.big'), lost: false };
@@ -140,7 +157,7 @@ export function create(eco) {
         h('div.economy-board-foot', null, h('p.economy-board-seller', null, h('i.dot', { style: { '--tone': offer.seller.color } }), h('span', null, h('b', null, offer.mine ? 'You' : offer.seller.name), ` hung this up ${ago(app.net.now() - offer.at)}`)),
           h('div.row.spread', null, h('span.economy-board-price', null, cards.price(offer.price)), each), parts.say, parts.key));
       if (byHand) root.classList.add('is-detail');
-      foot();
+      if (covers) rest.start(); else foot();
       const now = parts;
       ask('worth', { item: offer.item }).then(({ worth }) => { if (parts === now) now.worth.textContent = worthText(worth); }, () => {});
     }
@@ -148,9 +165,9 @@ export function create(eco) {
     function foot() {
       if (!picked || !parts || parts.lost) return;
       const short = picked.price - app.store.get('coins', 0), { key } = parts;
-      if (picked.mine) { key.replaceChildren('Take it back'); key.className = 'wide'; key.disabled = busy; key.onclick = () => takeBack(picked, key); return; }
+      if (picked.mine) { key.replaceChildren('Take it back'); key.className = 'wide'; key.disabled = busy || rest.on; key.onclick = unpin; return; }
       key.replaceChildren(short > 0 ? `You need ${fmt(short)} more coins` : `Buy for ${fmt(picked.price)}`);
-      key.disabled = busy || short > 0 || !!pay;
+      key.disabled = busy || rest.on || short > 0 || !!pay;
       key.onclick = buy;
       if (pay) parts.say.textContent = pay;
       else if (parts.say.textContent && !parts.refused) parts.say.textContent = '';
@@ -161,58 +178,72 @@ export function create(eco) {
       parts.say.textContent = text;
       parts.key.replaceChildren('Look at something else');
       parts.key.className = 'wide'; parts.key.disabled = false;
-      parts.key.onclick = () => { root.classList.remove('is-detail'); drop(); draw(); };
+      const offer = picked;
+      parts.key.onclick = () => leave(offer, holds());
       side.classList.add('is-gone');
     }
     function drop() { table?.stop(); table = null; picked = null; parts = null; side.classList.remove('is-gone'); side.replaceChildren(); }
 
+    async function unpin() {
+      const offer = picked, held = holds(), key = parts?.key;
+      if (busy || !offer) return;
+      busy = true; foot();
+      const done = await takeBack(offer, key);
+      busy = false;
+      if (dead) return;
+      if (done) { leave(offer, held); later(NEWS_MS); } else { foot(); if (held) land(key); }
+    }
     async function buy() {
-      const offer = picked;
+      const offer = picked, held = holds(), key = parts?.key;
       if (busy || !offer) return;
       busy = true; foot();
       try {
         await ask('take', { offer: offer.id, price: offer.price });
         app.audio.play('economy:board-till');
         app.ui.toast(`In your bag now: ${named(offer.item, offer.qty)}.`, { kind: 'good', icon: 'package-open' });
-        if (dead) return;
-        root.classList.remove('is-detail');
-        list = list.filter(o => o.id !== offer.id);
         busy = false;
-        drop(); draw();
+        if (dead) return;
+        leave(offer, held);
         later(NEWS_MS);
       } catch (err) {
         busy = false;
         app.audio.play('ui:error');
-        if (dead || picked !== offer) { app.ui.toast(err.message, { kind: 'warn' }); return; }
+        if (dead || picked?.id !== offer.id) { app.ui.toast(err.message, { kind: 'warn' }); if (!dead) foot(); return; }
         if (/faster|does not have it/.test(err.message)) gone(err.message);
         else { parts.refused = true; parts.say.textContent = err.message; foot(); }
+        if (held) land(key);
         load();
       }
     }
 
     const off = app.store.on('coins', () => { foot(); if (pay) later(NEWS_MS); });      // with the first coins earned the reason may be gone
     load();
-    return { refresh: () => later(NEWS_MS), off() { dead = true; off(); clearTimeout(timer); drop(); } };
+    return { refresh: () => later(NEWS_MS), off() { dead = true; off(); clearTimeout(timer); rest.clear(); drop(); } };
   }
 
+  /** Whether it worked. */
   async function takeBack(offer, key) {
     key.disabled = true;
     try {
       await ask('withdraw', { offer: offer.id });
       app.audio.play('economy:unslip');
       app.ui.toast(`Off the board: ${named(offer.item, offer.qty)}. It never left your bag.`, { icon: 'undo-2' });
-    } catch (err) { key.disabled = false; app.ui.toast(err.message, { kind: 'warn' }); }
+      return true;
+    } catch (err) { key.disabled = false; app.ui.toast(err.message, { kind: 'warn' }); return false; }
   }
 
   // ── page two: choosing a thing, then its price ──────────────────────────
   function sell(el, stackId = null) {
     let stack = stackId ? items().find(s => s.id === stackId) ?? null : null, table = null, give = null, dead = false, run = 0;
+    let face = '';                               // the things to choose from, as drawn last
     const root = h('div.economy-board-sell');
     el.replaceChildren(root);
 
     function choose() {
       table?.stop(); table = null;
-      const mine = items().filter(s => tradable(defOf(s.item)) && defOf(s.item)).reverse();
+      const mine = items().filter(s => tradable(defOf(s.item)) && defOf(s.item)).reverse(), now = JSON.stringify([give, mine]);
+      if (now === face) return;
+      face = now;
       root.classList.remove('is-form');
       root.replaceChildren(...[give ? notice(give) : h('p.sub', null, 'Choose something you can spare. It stays in your bag until somebody pays for it.'),
         mine.length ? h('div.economy-tiles.economy-board-grid', null, mine.map(s => cards.tile({ ...s, sub: s.equipped ? 'In use' : null, disabled: !!give, onclick() { stack = s; form(); } })))
@@ -220,18 +251,19 @@ export function create(eco) {
     }
 
     async function form() {
-      const mine = ++run, single = (defOf(stack.item)?.stack ?? 1) === 1, { item, meta } = stack;
+      const mine = ++run, single = (defOf(stack.item)?.stack ?? 1) === 1, { id, item, meta } = stack;
       let answer;
       try { answer = await ask('worth', { item }); } catch (err) { app.ui.toast(err.message, { kind: 'warn' }); return; }
       if (dead || mine !== run) return;
       table?.stop();
       table = pictures.turntable(item, { size: 224, meta });
       const { worth, free } = answer, most = single ? 1 : Math.min(999, free), usual = worth?.average ?? null;
-      let touched = false, busy = false;
+      const kept = draft?.stack === id ? draft : null, again = root.classList.contains('is-form'), at = [...root.querySelectorAll('input')].indexOf(document.activeElement);
+      let touched = kept?.touched ?? false, busy = false;
 
-      const qty = h('input', { type: 'number', min: 1, max: most, value: 1, inputmode: 'numeric', 'aria-label': 'How many', oninput: () => count() });
+      const qty = h('input', { type: 'number', min: 1, max: most, value: Number(kept?.qty) > most ? most : kept?.qty ?? 1, inputmode: 'numeric', 'aria-label': 'How many', oninput: () => count() });
       const slide = most > 2 ? h('input', { type: 'range', min: 1, max: most, value: 1, 'aria-label': 'How many', oninput() { qty.value = slide.value; count(); } }) : null;
-      const price = h('input', { type: 'number', min: 1, max: PRICE_MAX, value: usual, inputmode: 'numeric', placeholder: 'Whole coins', data: { autofocus: '' }, oninput() { touched = true; sum(); }, onkeydown(e) { if (e.key === 'Enter') hang(); } });
+      const price = h('input', { type: 'number', min: 1, max: PRICE_MAX, value: kept?.price ?? usual, inputmode: 'numeric', placeholder: 'Whole coins', data: { autofocus: '' }, oninput() { touched = true; sum(); }, onkeydown(e) { if (e.key === 'Enter') hang(); } });
       const bill = h('dl.economy-bill'), say = h('p.field-error', { role: 'alert' }), key = h('button.primary.big', { onclick: () => hang() }, icon('pin', 18), 'Hang it up');
       const whole = input => { const n = Number(input.value); return input.value !== '' && Number.isInteger(n) ? n : NaN; };
 
@@ -242,6 +274,7 @@ export function create(eco) {
         sum();
       }
       function sum() {
+        draft = { stack: id, qty: qty.value, price: price.value, touched };
         const n = whole(qty), p = whole(price), good = n >= 1 && n <= most && p >= 1 && p <= PRICE_MAX, fee = good ? boardFee(p) : 0;
         say.textContent = !(n >= 1 && n <= most) ? `You can offer 1 to ${fmt(most)}.` : price.value !== '' && !(p >= 1 && p <= PRICE_MAX) ? `A price is a whole number from 1 to ${fmt(PRICE_MAX)}.` : '';
         key.disabled = busy || !good || !!give;
@@ -250,55 +283,72 @@ export function create(eco) {
       }
       async function hang() {
         if (key.disabled) return;
+        const held = root.contains(document.activeElement) ? document.activeElement : null;
         busy = true; sum();
         try {
-          await ask('offer', { stack: stack.id, qty: single ? 1 : whole(qty), price: whole(price) });
+          await ask('offer', { stack: id, qty: single ? 1 : whole(qty), price: whole(price) });
+          draft = null;
           app.audio.play('economy:slip');
           app.ui.toast(`On the board now: ${named(item, single ? 1 : whole(qty))}.`, { kind: 'good', icon: 'pin' });
-          if (!dead) pages.turn('mine');
-        } catch (err) { busy = false; if (!dead) { sum(); say.textContent = err.message; app.audio.play('ui:error'); } }
+          if (!dead) pages.turn('mine', true);
+        } catch (err) { busy = false; if (!dead) { sum(); say.textContent = err.message; app.audio.play('ui:error'); land(held); } }
       }
 
+      face = '';
       root.classList.add('is-form');
       root.replaceChildren(
-        h('div.economy-board-what', null, h('button.ghost.small', { onclick() { stack = null; run++; choose(); } }, icon('arrow-left', 18), 'Something else'),
+        h('div.economy-board-what', null, h('button.ghost.small', { onclick() { stack = null; run++; choose(); land(root.querySelector('button.economy-tile'), el.closest('.panel')); } }, icon('arrow-left', 18), 'Something else'),
           h('div.economy-board-stage', { data: { rarity: defOf(item)?.rarity ?? 'common' } }, table.el), cards.about({ item, meta })),
         h('div.economy-board-form', null, give ? notice(give) : null, ...(most < 1 ? [cards.empty('sticky-note', single ? 'This one hangs on the board or lies on a counter already.' : 'All you have of this is on offer already.', h('button', { onclick: () => pages.turn('mine') }, 'My offers'))] : [
           single ? null : h('div.field', null, h('span.field-label', null, `How many, of ${fmt(most)}`), h('div.row', null, qty, slide)),
           h('label.field', null, h('span.field-label', null, single ? 'Price' : 'Price for all of it'), h('span.economy-ask', null, price), h('span.field-help', null, worth ? worthText(worth) : 'Nobody has sold one here lately, so there is no usual price. Yours will be the first.')),
           bill, say, h('div.economy-board-go', null, key)])));
-      if (most > 0) { count(); price.focus({ preventScroll: true }); price.select(); }
+      if (most < 1) return;
+      count();
+      if (again) land(root.querySelectorAll('input')[at], price); else { price.focus({ preventScroll: true }); price.select(); }
     }
 
-    async function start() {
+    /** Asks whether this person may sell. The page is only drawn anew when the answer is another one: every hello after a broken line comes by here. */
+    async function start(first = false) {
+      const before = give;
       try { ({ give } = await ask('offers', { mine: true })); } catch { /* the form will hear it again when it is sent */ }
-      if (dead) return;
+      if (dead || (!first && give === before)) return;
       if (stack) form(); else choose();
     }
-    start();
-    const offs = [app.store.on('items', now => { if (stack && !now.some(s => s.id === stack.id)) { stack = null; run++; } if (!stack) choose(); }), app.store.on('me', start), app.store.on('coins', () => { if (give) start(); })];
+    start(true);
+    const offs = [app.store.on('items', now => { if (stack && !now.some(s => s.id === stack.id)) { stack = null; run++; } if (!stack) choose(); }), app.store.on('me', () => start()), app.store.on('coins', () => { if (give) start(); })];
     return { refresh() {}, off() { dead = true; offs.forEach(fn => fn()); table?.stop(); } };
   }
 
   // ── page three: your own slips ──────────────────────────────────────────
-  function mine(el) {
-    let run = 0, dead = false, timer = 0;
+  /** fresh: somebody comes from the form, and the second half of their double click may still be on its way. */
+  function mine(el, fresh = false) {
+    let run = 0, dead = false, timer = 0, face = '', held = false;
+    const rest = createRest(() => { for (const key of el.querySelectorAll('.item button')) key.disabled = rest.on; });
     async function load() {
       const now = ++run;
       let list;
-      try { ({ offers: list } = await ask('offers', { mine: true })); } catch (err) { if (!dead && now === run) el.replaceChildren(cards.empty('unplug', err.message, h('button', { onclick: load }, 'Try again'))); return; }
+      try { ({ offers: list } = await ask('offers', { mine: true })); } catch (err) { if (!dead && now === run) { face = ''; el.replaceChildren(cards.empty('unplug', err.message, h('button', { onclick: load }, 'Try again'))); } return; }
       if (dead || now !== run) return;
+      const next = JSON.stringify(list), moved = fresh || face !== '';
+      if (next === face) return;
+      face = next;
+      fresh = false;
+      held ||= el.contains(document.activeElement);
       el.replaceChildren(h('div.economy-board-mine', null, list.length ? [
-        h('p.sub', null, `${list.length} of ${OFFERS.board} places used. Everything here is still in your bag: when it is used up or given away, its slip comes down by itself.`),
+        h('p.sub', { tabindex: '-1' }, `${list.length} of ${OFFERS.board} places used. Everything here is still in your bag: when it is used up or given away, its slip comes down by itself.`),
         h('div.list', null, list.map(o => {
-          const key = h('button.small', { onclick: () => takeBack(o, key), 'aria-label': `Take back ${cards.title(o.item)}` }, 'Take back');
-          return h('div.item', null, pictures.picture(o.item, 56), h('div.item-main', null, h('div.item-title', null, named(o.item, o.qty), ' ', cards.number(o.meta)), h('div.item-sub', null, `Hung up ${ago(app.net.now() - o.at)}`)),
+          const key = h('button.small', { async onclick() { held = true; if (!await takeBack(o, key)) { held = false; land(key); } }, 'aria-label': `Take back ${named(o.item, o.qty)}, ${fmt(o.price)} coins` }, 'Take back');
+          return h('div.item', null, pictures.picture(o.item, 56, o.meta), h('div.item-main', null, h('div.item-title', null, named(o.item, o.qty), ' ', cards.number(o.meta)), h('div.item-sub', null, `Hung up ${ago(app.net.now() - o.at)}`)),
             h('div.economy-board-get', null, cards.price(o.price), h('span.item-sub', null, `you get ${fmt(o.price - boardFee(o.price))}`)), key);
         })),
       ] : cards.empty('sticky-note', 'You have nothing on the board.', h('button', { onclick: () => pages.turn('sell') }, 'Hang something up'))));
+      if (moved) rest.start();                   // another slip has moved up under the pointer
+      if (held) land(el.querySelector('p[tabindex]'), el.querySelector('button'));
+      held = false;
     }
     load();
-    return { refresh() { clearTimeout(timer); timer = setTimeout(load, NEWS_MS); }, off() { dead = true; clearTimeout(timer); } };
+    return { refresh() { clearTimeout(timer); timer = setTimeout(load, NEWS_MS); }, off() { dead = true; clearTimeout(timer); rest.clear(); } };
   }
 
   // ── the frame around them ───────────────────────────────────────────────
@@ -313,10 +363,12 @@ export function create(eco) {
       el.classList.add('economy-board-body');
       el.replaceChildren(tabs, page);
       pages.turn = (id, ...more) => {
+        const again = !!pages.now;
         pages.now?.off();
         for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.page === id));
         page.replaceChildren();
         pages.now = PAGES[id][1](page, ...more);
+        if (again) land(tabs.querySelector('[aria-selected=true]'));      // the button that turned the page is gone with it
       };
       pages.turn(data?.page ?? 'browse', data?.stack);
       return () => { pages.now?.off(); pages.now = null; pages.turn = () => {}; };

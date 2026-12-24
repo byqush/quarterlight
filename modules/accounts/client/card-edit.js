@@ -79,7 +79,7 @@ export function createCardTab(a, { look }) {
 
     // ── saving ────────────────────────────────────────────────────────────
     const status = h('p.accounts-edit-status', { role: 'status' });
-    const undo = h('button.ghost', { onclick: () => { for (const key of dirty()) { delete draft[key]; wrong(key, ''); } write(); } }, 'Undo');
+    const undo = h('button.ghost', { onclick: () => { const back = parts.home(undo); for (const key of dirty()) { delete draft[key]; wrong(key, ''); } write(); back(); } }, 'Undo');
     const save = h('button.primary', { type: 'submit' }, 'Save');
     const show = h('button.ghost.accounts-edit-show', { onclick: look }, icon('id-card', 18), 'See your card');
 
@@ -104,6 +104,7 @@ export function createCardTab(a, { look }) {
 
     async function submit() {
       if (saving || !dirty().length) return;
+      const back = parts.home(save);
       saving = true;
       tell();
       let bad = null, problem = null, stars = false, done = 0;
@@ -127,6 +128,7 @@ export function createCardTab(a, { look }) {
       write();
       if (problem) tell(problem);
       else if (bad) { tell(done ? 'Have another look above. The rest is saved.' : 'Not saved. Have another look above.'); fields[bad].focus(); }
+      back();
     }
 
     el.append(h('form.accounts-edit', { onsubmit: e => { e.preventDefault(); submit(); }, novalidate: true },

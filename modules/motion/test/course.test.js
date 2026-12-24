@@ -63,6 +63,24 @@ test('medals, times and the packed way', () => {
   for (let i = 0; i < flat.length; i++) assert.ok(Math.abs(back[i] - flat[i]) < 0.03, `value ${i}`);
 });
 
+test('the note of a medal and its coins are saved together or not at all', { timeout: 60000 }, async () => {
+  const s = await server({ only: [...ONLY, 'economy'] });
+  try {
+    const { kernel: k } = s, ann = await s.client({ name: 'Ann' });
+    await ann.enter(WORLD); await sleep(200);
+    shortFlight(s);
+    const run = async () => { await ready(s, ann); await walk(ann, 81, 130); await walk(ann, 69, 130); await sleep(300); };
+    const notes = () => k.db.all("SELECT key FROM kv WHERE module = 'motion' AND scope = ? AND key LIKE 'medal:%'", `user:${ann.me.id}`).length;
+    const paid = () => k.db.all("SELECT key FROM economy_paid WHERE key LIKE 'motion:%'").length, had = k.wallet.balance(ann.me.id);
+    k.db.raw.exec("CREATE TEMP TRIGGER cut BEFORE INSERT ON economy_paid WHEN NEW.key LIKE 'motion:%' BEGIN SELECT RAISE(ABORT, 'the power is gone'); END");
+    await run();
+    assert.equal(paid(), 0); assert.equal(notes(), 0, 'nothing is noted that was not paid');
+    k.db.raw.exec('DROP TRIGGER cut');
+    await run();
+    assert.equal(paid(), 1, 'so the next run still wins it'); assert.ok(notes() > 0); assert.ok(k.wallet.balance(ann.me.id) > had);
+  } finally { await s.stop(); }
+});
+
 test('a run in order counts, shortcuts do not, and it is all still there after a restart', { timeout: 90000 }, async () => {
   const data = path.join(TMP, 'W03.5', `restart-${process.pid}`);
   fs.rmSync(data, { recursive: true, force: true });

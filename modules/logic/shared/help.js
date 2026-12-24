@@ -11,7 +11,7 @@ export const HELP = [
   {
     id: 'logic:games', title: 'Make a game', group: 'Building',
     body: 'Five games are ready to put down: a sprint, a run over the roofs, a hunt for sparks, a lamp to hold and a puzzle for two. Open Machines and games in the menu, choose one, look where it should stand and put it down there.\n\n'
-      + 'It is yours from then on. Move the gates, build walls around it, give it a name at its cabinet. Not what you wanted? The shelf takes it back for a quarter of an hour, and what stood there before returns.\n\n'
+      + 'It is yours from then on. Move the gates, build walls around it, give it a name at its cabinet. Not what you wanted? The shelf takes it back for a quarter of an hour, and what stood there before returns. What somebody has built into it since stays.\n\n'
       + 'Your own from scratch: every game needs one cabinet, and the rest is up to you.\n\n'
       + '- A run: a start line, a finish line, and checkpoints in between.\n- A hunt: sparks to collect, and a time limit at the cabinet.\n- A contest: a hold point, two teams, and the points it takes to win.\n'
       + '- A puzzle: a finish that everybody has to reach.',
@@ -21,7 +21,7 @@ export const HELP = [
     body: 'A wire says: when this happens, do that. Press [[logic.wires]], or choose Wires in build mode, and you see them all. Lead a wire out of a button and plug it into a door. Done.\n\n'
       + '- Yellow ports tell that something happened: pressed, reached, taken.\n- Teal ports say that something is so: open, lit, somebody inside.\n- Blue ports carry a number.\n\n'
       + 'Any port fits any other, but a blue one is made for a number screen.\n\n'
-      + '[[logic.try]] tries the machine you look at, [[logic.cut]] cuts a wire, [[interact.use]] opens the settings.',
+      + '[[logic.try]] tries the machine you look at, [[logic.cut]] cuts a wire, [[interact.use]] opens the settings. In build mode you can take back a wire like a block.',
   },
   {
     id: 'logic:machines', title: 'What the machines do', group: 'Building',

@@ -7,7 +7,7 @@ needs a push. Builders get the same roads for their own worlds. Why it is as it 
 ## What a player can do
 
 - **Drive**: hold the drift in a bend, let go when the sparks are white, and it shoves. Lit pads, a pedal pressed exactly on GO and the wake of somebody in front push as well. All carts drive exactly alike.
-- **Race**: use a sign; in a cart it is enough to roll past it slowly. Everybody within 60 m, everybody in this world who sits in a cart, and the whole party, in any world, get a card and join with one key. Up to eight. Alone it starts after 4.5 seconds.
+- **Race**: use a sign; in a cart it is enough to roll past it slowly. Everybody within 60 m, everybody in this world who sits in a cart, and the whole party, in any world, get a card and join with one key. A "Not now" is a no to that one race. Up to eight. Alone it starts after 4.5 seconds.
 - **Come back for more**: medals, best times beside the signs, the own ghost from the second race on, coins, and one next thing after every race.
 - **Stop for Fen**, 806 m down the Mile. Whoever gives cart 13 a push gets a way that others do not have.
 - **Dress the cart** at the turntable in the garage: six shapes, colours, number, trails and horns. Some are free, some cost coins, some are earned.
@@ -41,6 +41,7 @@ hangs in the air or comes before GO. Its speed limit lies a little above the fas
 ## Events
 
 - Server: `race:finish { userId, track, ms, place, count }` for everybody who crosses the line, `race:mile { userId, ms, place, helped, stops }` for the Mile in addition. On roads of builders only from 200 m on. `stops`: how often somebody stood still after GO.
+- While one waits on the grid or drives, `#ui` has the class `is-racing` and the objective line of `shell` is taken (`race.edge`, priority 38): the upper edge belongs to the race.
 - Browser: `race:seat { on }`, `race:run { run, why }`, `race:done RESULT`, `race:push { why, seconds }`, `race:bump { kind, hard }`, `race:layout {}`. `race:probe` fills the object it is given with what tests want to know.
 
 ## Saved

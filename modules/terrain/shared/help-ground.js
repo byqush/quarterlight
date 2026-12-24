@@ -16,7 +16,7 @@ export const HELP = [
   {
     id: 'terrain:country', title: 'Long Country', group: 'Worlds',
     body: 'The largest of the landscapes in the world maker. The sea lies in the west, the snow in the north, the desert in the south-east, a moor and a forest between them. Every seed draws another one.\n\n'
-      + '- You arrive on a lookout. Five trails begin there: to the great tree and on to the lighthouse, to the stone ring, to the snow and into the desert.\n'
+      + '- You arrive on a lookout. Four trails begin there: to the great tree and on to the lighthouse, to the stone ring, to the snow and into the desert.\n'
       + '- Rivers always lead to the sea. When you are lost, follow the water.\n'
       + '- Two lanterns on a lawn in front of a hillside mean a cave. The far end is worth the walk.\n'
       + '- The lighthouse is open. The stair winds up inside.',

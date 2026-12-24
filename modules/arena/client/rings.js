@@ -18,14 +18,16 @@ export function create(arena) {
   const { app } = arena, { ui, input, net } = app, { h } = ui;
   const stateOf = place => app.store.get('state')?.[STATE[place]] ?? null, myId = () => app.store.get('me')?.id, purse = () => app.store.get('coins', 0);
   const last = { place: null, at: -Infinity, machine: false };
-  let sureUntil = 0, no = '', card = null;
+  let sureUntil = 0, no = '', card = null, barred = '';      // barred: why I may not fight for coins, as the server says it
 
   models(arena);
   const { current } = boards(arena);
   sounds(app.audio);
   const play = (id, opts) => app.audio.play(`arena:ring-${id}`, opts);
   const send = (what, place, more = {}) => net.request(MSG.ring, { do: what, place, ...more });
-  const ask = (...args) => send(...args).catch(err => ui.toast(err.message, { kind: 'warn', ms: 4200 }));
+  const ask = (...args) => send(...args).catch(err => ui.toast(err.message, { kind: 'warn' }));
+  /** Asked before anybody chooses: a stake one may not set is not offered. */
+  const learn = () => (arena.inYard() ? send('terms', 'ring').then(({ no: why }) => { barred = why; }).catch(() => {}) : Promise.resolve());
 
   /** Where my name stands: [place, list, entry] or null. */
   function mine() {
@@ -54,21 +56,21 @@ export function create(arena) {
       function draw() {
         const s = stateOf(place), list = s?.list ?? [], me = list.find(e => e.id === myId()), others = list.filter(e => e !== me), host = list[0], has = purse(), key = focus();
         const bound = lot && others.length > 0 && host !== me;             // in the Lot the first one sets the terms
-        if (bound) { stake = host.stake; mode = host.mode; } else if (!touched) { stake = me?.stake ?? others[0]?.stake ?? stake; if (stake > has) stake = STAKES.filter(n => n <= has).at(-1) ?? 0; }
-        const running = s?.match && s.match.phase !== 'over', short = stake > has, same = others.length > 0 && others.every(e => e.stake === stake && (!lot || e.mode === mode)), unchanged = me && me.stake === stake && (!lot || me.mode === mode);
+        if (bound) { stake = host.stake; mode = host.mode; } else if (!touched) { stake = me?.stake ?? others[0]?.stake ?? stake; if (stake > has) stake = STAKES.filter(n => n <= has).at(-1) ?? 0; if (barred) stake = 0; }
+        const running = s?.match && s.match.phase !== 'over', short = stake > has || (!!stake && !!barred), same = others.length > 0 && others.every(e => e.stake === stake && (!lot || e.mode === mode)), unchanged = me && me.stake === stake && (!lot || me.mode === mode);
         const n = Math.max(2, list.length + (me ? 0 : 1)), pot = stake * (lot ? n : 2);
         const label = !me ? (!others.length ? 'Put my name down' : lot ? `Join ${forStake(stake)}` : same ? `Fight ${others[0].name} ${forStake(stake)}` : `Offer ${coins(stake)} instead`) : unchanged ? 'I am ready' : others.length && same ? `Agree to ${coins(stake)}` : 'Change my offer';
         body.replaceChildren(...[
           h('p.arena-ring-rule', null, lot ? 'Two sides, two to eight people. With an odd number the smaller side gets shields.' : 'One against one. Whoever wins two rounds first has won. A round lasts a minute at most.'),
           h('section', null, h('h3', null, running ? 'After the match that is on' : 'On the list'),
-            list.length ? h('ul.arena-ring-list', null, list.map(e => h('li', { class: e === me ? 'is-me' : '' }, h('i', { 'aria-hidden': 'true' }), h('b', null, e === me ? 'You' : e.name), h('span', null, e.stake ? `${e.stake} coins` : 'for nothing'), lot && e.ready ? h('em', null, 'ready') : null)))
+            list.length ? h('ul.arena-ring-list', null, list.map(e => h('li', { class: e === me ? 'is-me' : '' }, h('i', { 'aria-hidden': 'true' }), h('b', null, e === me ? 'You' : e.name), h('span', null, e.stake ? `${e.stake} coins` : 'for nothing'), e.away ? h('em', null, 'line broken') : lot && e.ready ? h('em', null, 'ready') : null)))
               : h('p.arena-ring-nobody', null, "YOU'VE GOT NEXT")),
           lot ? h('section', null, h('h3', null, 'What wins'), h('div.arena-ring-modes', { role: 'group', 'aria-label': 'What wins' },
             [['teams', 'Lights out', `The first side that puts out ${RULES.to.teams} lights.`], ['lamp', 'Three lamps', `Stand by a lamp to turn it. Each one you hold gives a point a second. ${RULES.to.lamp} win.`]].map(([id, title, text]) =>
               h('button.card', { type: 'button', disabled: bound, 'aria-pressed': String(mode === id), data: { key: id }, onclick: () => { mode = id; touched = true; draw(); } }, h('span.card-title', null, title), h('span.card-meta', null, text))))) : null,
           h('section', null, h('h3', null, 'At stake, each'), h('div.arena-ring-stakes', { role: 'group', 'aria-label': 'Stake of each person' },
-            STAKES.map(v => h('button', { type: 'button', disabled: bound || v > has, 'aria-pressed': String(stake === v), data: { key: `s${v}` }, onclick: () => { stake = v; touched = true; draw(); } }, v ? h('span.coins', null, String(v)) : 'Nothing'))),
-            h('p.arena-ring-note', { class: short ? 'is-short' : '' }, short ? `You have ${has} coins. Wait for the next match, or start one for less.`
+            STAKES.map(v => h('button', { type: 'button', disabled: bound || v > has || (!!v && !!barred), 'aria-pressed': String(stake === v), data: { key: `s${v}` }, onclick: () => { stake = v; touched = true; draw(); } }, v ? h('span.coins', null, String(v)) : 'Nothing'))),
+            h('p.arena-ring-note', { class: short ? 'is-short' : '' }, barred ? `${barred} ${bound && stake ? 'Wait for the next match: fighting for nothing is open to everybody.' : 'Fighting for nothing is open to everybody, and a win is a win.'}` : short ? `You have ${has} coins. Wait for the next match, or start one for less.`
               : !stake ? (has < STAKES[1] ? `You have ${has} coins, so this one is for the fun of it.` : 'For the fun of it. It still counts as a win.')
               : bound ? `${host.name} has set this. ${lot ? 'The winners share' : 'The winner takes'} ${pot} coins. A draw gives everything back.` : `${lot ? 'The winners share' : 'The winner takes'} ${pot} coins. It counts only when everybody has chosen ${stake}. A draw gives it back.`)),
           h('p.arena-ring-error', { role: 'alert', hidden: !error }, error),
@@ -79,6 +81,7 @@ export function create(arena) {
       }
       draw();
       const offs = [app.bus.on('state', ({ key }) => { if (key === STATE[place]) draw(); }), app.store.on('coins', draw)];
+      learn().then(() => { if (body.isConnected) draw(); });
       return () => offs.forEach(off => off());
     },
   });
@@ -86,6 +89,8 @@ export function create(arena) {
 
   // ── one question at a time ──────────────────────────────────────────────
   // { key, text, sub, yes: [label, run] or null, no: [label, run] or null, until }
+  /** Why this stake is not for me, in a few words, or ''. */
+  const cannot = stake => (!stake ? '' : barred ? barred.split('. ')[0].replace(/\.?$/, '.') : stake > purse() ? `You have ${purse()} coins.` : '');
   function question() {
     if (!arena.inYard()) return null;
     const me = arena.me(), now = arena.now(), at = mine();
@@ -94,10 +99,12 @@ export function create(arena) {
       const [place, s, e] = at, others = s.list.filter(x => x !== e), title = place === 'ring' ? 'THE RING' : 'THE LOT', running = s.match && s.match.phase !== 'over', off = ['Take my name off', () => ask('leave', place)];
       const other = others.find(x => x.stake !== e.stake || x.mode !== e.mode);
       if (other) {
-        const poor = other.stake > purse(), key = `${place}:terms:${other.stake}:${other.mode}`;
-        return { key, title, text: `${other.name} wants to fight ${forStake(other.stake)}. You said ${coins(e.stake)}.`, sub: poor ? `You have ${purse()} coins.` : '', yes: poor ? null : [`Agree to ${coins(other.stake)}`, () => ask('sign', place, { stake: other.stake, ...(place === 'lot' ? { mode: other.mode } : {}) })], no: off };
+        const poor = cannot(other.stake), key = `${place}:terms:${other.stake}:${other.mode}`;
+        return { key, title, text: `${other.name} wants to fight ${forStake(other.stake)}. You said ${coins(e.stake)}.`, sub: poor, yes: poor ? null : [`Agree to ${coins(other.stake)}`, () => ask('sign', place, { stake: other.stake, ...(place === 'lot' ? { mode: other.mode } : {}) })], no: off };
       }
       if (others.length && running) return { key: `${place}:next`, title, text: `You and ${others.length === 1 ? others[0].name : `${others.length} others`} are next.`, sub: `Playing ${forStake(e.stake)}`, no: off };
+      const gone = others.find(x => x.away);
+      if (gone) return { key: `${place}:gone:${e.ready}`, title, text: `The line of ${gone.name} is broken.`, sub: s.go ? 'The place is kept for' : '', until: s.go, yes: e.ready ? null : ['Ready', () => ask('ready', place)], no: off };
       if (others.length) return { key: `${place}:ready:${e.ready}`, title, text: e.ready ? 'Waiting for the others.' : `${others.length === 1 ? `${others[0].name} is` : `${others.length} others are`} there. Ready?`, sub: `${e.stake ? `${e.stake} coins each. ` : ''}${s.go ? 'Starts by itself in' : ''}`, until: s.go, yes: e.ready ? null : ['Ready', () => ask('ready', place)], no: off };
       if (s.offer && no !== `${place}:machine`) return { key: `${place}:machine`, title, text: 'Nobody yet. Will a machine do?', sub: 'Without a stake, and it does not count as a win.', yes: ['Spar with a machine', () => ask('machine', place)], no: ['Keep waiting', () => { no = `${place}:machine`; }] };
       return { key: `${place}:wait`, title, text: 'Your name is on the list. Waiting for somebody.', sub: e.stake ? `${e.stake} coins at stake` : 'For nothing', no: off };
@@ -105,13 +112,13 @@ export function create(arena) {
     for (const place of PLACES) {
       const s = stateOf(place), [a] = s?.list ?? [], m = app.store.get('world')?.marks?.[MARK[`${place}Corner`]]?.[0];
       if (!a || !m || s.list.length >= RULES.size[place] || Math.hypot(app.player.x - m.x, app.player.z - m.z) > ASK) continue;
-      const key = `${place}:join:${a.id}:${a.stake}:${a.mode}`, poor = a.stake > purse();
+      const key = `${place}:join:${a.id}:${a.stake}:${a.mode}`, poor = cannot(a.stake), free = place === 'ring' && !!barred;
       if (no === key) continue;
       const what = place === 'ring' ? '' : a.mode === 'lamp' ? ', three lamps' : ', lights out';
       return {
         key, title: place === 'ring' ? 'THE RING' : 'THE LOT', text: `${a.name} waits${s.list.length > 1 ? ` with ${s.list.length - 1} more` : ''}. ${a.stake ? `${a.stake} coins each` : 'For nothing'}${what}.`,
-        sub: poor ? `You have ${purse()} coins. ${place === 'ring' ? 'Offer less at the post.' : 'Wait for the next one.'}` : '',
-        yes: poor ? (place === 'ring' ? ['Offer less', () => open(place)] : null) : [place === 'ring' ? `Fight ${forStake(a.stake)}` : `Join ${forStake(a.stake)}`, () => ask('sign', place, { stake: a.stake, ...(place === 'lot' ? { mode: a.mode } : {}) })],
+        sub: poor ? `${poor}${place !== 'ring' ? ' Wait for the next one.' : free ? '' : ' Offer less at the post.'}` : '',
+        yes: poor ? (free ? ['Offer to fight for nothing', () => ask('sign', place, { stake: 0 })] : place === 'ring' ? ['Offer less', () => open(place)] : null) : [place === 'ring' ? `Fight ${forStake(a.stake)}` : `Join ${forStake(a.stake)}`, () => ask('sign', place, { stake: a.stake, ...(place === 'lot' ? { mode: a.mode } : {}) })],
         no: ['Not now', () => { no = key; }],
       };
     }
@@ -179,6 +186,7 @@ export function create(arena) {
       }
     }
     if (!same) return;
+    if (i >= 0 && old.phase === 'play' && m.phase !== 'play') arena.fight?.still?.();
     if (m.phase === 'play' && old.phase === 'count') play('bell', spot);
     if (m.phase === 'round' && old.phase !== 'round') {
       const { side, why } = m.last ?? {}, s = side === 'teal' ? 1 : 0;
@@ -248,7 +256,8 @@ export function create(arena) {
     look();
     point(m && arena.me().bout === m.bout ? m : null);
   }, 700);
-  app.bus.on('world:enter', () => { for (const place of PLACES) before[place] = stateOf(place)?.match ?? null; look(); });
+  app.bus.on('world:enter', () => { for (const place of PLACES) before[place] = stateOf(place)?.match ?? null; barred = ''; learn().then(look); look(); });
+  for (const key of ['me', 'coins']) app.store.on(key, () => { if (barred) learn(); });          // a password or enough coins, and the stakes are open
   app.bus.on('world:leave', () => { hold(false); card?.(); point(null); q = null; drawn = ''; no = ''; line.show(false); callHud.show(false); clearTimeout(callTimer); before.ring = before.lot = null; last.place = null; last.at = -Infinity; });
   return { api: { open } };
 }

@@ -20,6 +20,9 @@ export function loadStyles(app, names) {
 /** Is a trial of the Hunt being played here? Then it has the word: no hint, no first step, no card. */
 export const inTrial = app => ROUNDS.includes(app.store.get('world')?.slug);
 
+/** A trial, a race or a fight: for so long the shell says nothing of its own, and whatever it had to say waits. */
+export const inRound = shell => inTrial(shell.app) || shell.held();
+
 /** Small things this browser remembers for each player, such as hints already seen. Never for anything that matters. */
 export function createMemory(app) {
   const key = () => `ql.shell.${app.store.get('me')?.id ?? 'nobody'}`;

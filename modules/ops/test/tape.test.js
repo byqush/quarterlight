@@ -91,6 +91,27 @@ test('it records by itself, runs back exactly, and running to "before" undoes it
   assert.deepEqual(picture(await k.rooms.open(world.id)), empty, 'back to the very beginning');
 });
 
+test('how a world began is not forgotten when it could not be written at first', async () => {
+  const world = await make('Late Start'), { write } = process.stderr;
+  await ann.enter(world.id);
+  const room = k.rooms.byWorld(world.id)[0], empty = picture(room);
+  process.stderr.write = () => true;                         // the errors are expected
+  k.db.raw.exec('PRAGMA query_only = 1');
+  try {
+    assert.ok((await ann.edit(tower(50, 50, 20, 1))).ok);
+    await sleep(300);
+  } finally { k.db.raw.exec('PRAGMA query_only = 0'); process.stderr.write = write; }
+  assert.equal((await tape(ann, world)).moments.length, 0);
+  await until(() => room.saved(), 'the tower on the disk');
+  await close(world);
+  const { moments } = await until(async () => { const t = await tape(ann, world); return t.moments.length === 2 && t; }, 'both moments');
+  assert.deepEqual(moments.map(m => m.kind), ['built', 'start']);
+  await ann.enter(world.id);
+  await ann.request(MSG.rewind, { world: world.id, moment: moments[1].id }, 20000);
+  assert.deepEqual(picture(k.rooms.byWorld(world.id)[0]).cells, empty.cells);
+  k.net._forgive(ann.me.id);                                 // she may run a tape back only so often in a minute, and the next tests do
+});
+
 test('the frame around what is different holds every changed column', async () => {
   const { whereDifferent } = await import('../client/rewind.js'), nx = 10, nz = 5, now = new Uint16Array(nx * nz * 2).fill(3), then = now.slice();
   assert.equal(whereDifferent(then, now, nx, nz), null);

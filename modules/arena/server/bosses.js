@@ -225,7 +225,7 @@ class Hall {
     const now = this.run, n = now.bout.members.size, x = HALL.x + ((n % 4) - 1.5) * 3, z = HALL.in + (n >> 2) * 2;
     if (arena.fight.of(player)?.bout === now.bout) return { in: true };
     now.bout.join(player, { at: [x, G, z, 0] });
-    now.names.set(player.id, { name: player.name, timed: now.boss.boss.phase < LATE, dealt: 0 });
+    if (!now.names.has(player.id)) now.names.set(player.id, { name: player.name, timed: now.boss.boss.phase < LATE, dealt: 0 });       // whoever comes back keeps what they did
     this.tell('fight');
     return { in: true };
   }
@@ -248,18 +248,17 @@ class Hall {
     if (m) player.teleport(m.x + 2, G, m.z + 2.5, 0); else player.respawn('fight');
   }
   lost(run) { run.over = true; this.end(run, 'lost'); }
+  /** It counts for everybody who stands there and for everybody who hit it, also when their light went out a second before the end. */
   won(run) {
-    const { k, room } = this, ms = Math.max(1000, Math.round(room.now - run.since)), people = run.bout.members.size, economy = k.tryUse('economy'), names = [];
-    let record = !k.scores.top(BOARD.press, 1).some(s => s.score <= ms);
-    for (const f of run.bout.members.values()) {
-      const who = run.names.get(f.id);
-      names.push(f.player.name);
-      if (who?.timed) k.scores.submit(BOARD.press, f.id, ms, { people });
-      if (who?.dealt) try { economy?.reward(f.id, { coins: BOSSES.press.worth }, 'You broke the Press', `arena:${run.bout.id}:${f.id}`); } catch (err) { k.log.error('the prize of the Press:', err); }
+    const { k, room } = this, ms = Math.max(1000, Math.round(room.now - run.since)), economy = k.tryUse('economy');
+    const all = [...run.names].filter(([id, who]) => (who.dealt > 0 || run.bout.members.has(id)) && k.users.get(id)), people = all.length;
+    const record = all.some(([, who]) => who.timed) && !k.scores.top(BOARD.press, 1).some(s => s.score <= ms);
+    for (const [id, who] of all) {
+      if (who.timed) k.scores.submit(BOARD.press, id, ms, { people });
+      if (who.dealt) try { economy?.reward(id, { coins: BOSSES.press.worth }, 'You broke the Press', `arena:${run.bout.id}:${id}`); } catch (err) { k.log.error('the prize of the Press:', err); }
     }
-    if (![...run.names.values()].some(w => w.timed)) record = false;
     run.over = true;
-    this.last = { ms, names, at: room.now, record };
+    this.last = { ms, names: all.map(([, who]) => who.name), at: room.now, record };
     this.tell('won');
     for (const f of run.bout.members.values()) if (f.state === 'down') this.arena.fight.up(f);              // it is over, nobody has to lie there
     room.after(STAY, () => this.end(run, 'idle'));

@@ -43,9 +43,9 @@ function stage(t, { slug = 'overglass', system = true, role = 'visitor', props =
   };
   const memory = { get: (k, or) => (kept.has(k) ? kept.get(k) : or), set: (k, v) => kept.set(k, v) };
   const said = {}, api = { objective(text, more) { said.line = text ? { text, ...more } : null; } };
-  const shell = { app, api, memory, floor: createFloor(app), goal: null, tour: { state: 'finished', done: [], novisit: [] }, device: { kind: 'keys', on() {} }, marked: () => false, taken: () => false, praising: () => false, calm: () => true };
+  const shell = { app, api, memory, floor: createFloor(app), goal: null, tour: { state: 'finished', done: [], novisit: [] }, device: { kind: 'keys', on() {} }, marked: () => false, held: () => out.held, taken: () => false, praising: () => false, calm: () => true };
   const out = {
-    app, shell, said, lines, huds, opened, asked, went, sent, values, classes, memory, banners, heard,
+    held: false, app, shell, said, lines, huds, opened, asked, went, sent, values, classes, memory, banners, heard,
     toast(on) { toast = on; }, open(on) { open = on; },
     async wait(ms) { for (const end = clock + ms; clock < end;) { clock += 100; t.mock.timers.tick(100); for (let i = 0; i < 8; i++) for (const fn of ticks) fn(0.0125); await null; } },
     async enter() { for (const fn of bus['world:enter'] ?? []) fn({}); await new Promise(setImmediate); },
@@ -89,6 +89,19 @@ test('in the rounds of the Hunt the shell keeps its advice to itself', async t =
     let any = '';
     for (let i = 0; i < 120; i++) { await s.wait(1000); any += s.hint(); }
     assert.equal(any !== '', words, slug);
+    t.mock.reset();
+    t.mock.timers.reset();
+  }
+});
+
+test('in a race or a fight neither a hint nor the card comes out', async t => {
+  for (const held of [true, false]) {
+    const s = stage(t, { slug: 'somewhere' });
+    s.held = held;
+    hints(s);
+    let any = '';
+    for (let i = 0; i < 120; i++) { await s.wait(1000); any += s.hint(); }
+    assert.equal(any === '', held);
     t.mock.reset();
     t.mock.timers.reset();
   }

@@ -27,7 +27,9 @@ test('a card shows what somebody tells about themselves, and nothing private', a
   assert.equal(card.name, 'Ann');
   assert.equal(card.bio, 'I build stairs.');
   assert.equal(card.since, k.users.get(ann.me.id).created);
-  assert.deepEqual(card.badges, { pins: [], count: k.tryUse('accounts').badges(ann.me.id).length }, 'pins are chosen by their owner, the number is the true one');
+  // Soon after she came she also gets the badge for her Row. It does not count here: social is only played by this test, and badges of modules that do not run are hidden.
+  const shown = k.tryUse('accounts').badges(ann.me.id).filter(b => !k.reg.kind('badges').get(b.id).needs);
+  assert.deepEqual(card.badges, { pins: [], count: shown.length }, 'pins are chosen by their owner, the number is the true one');
   assert.deepEqual(card.row, { id: 'r1', name: 'Night Shift', tag: 'NITE', color: '#38d6c4' });
   assert.equal(card.quarters, null);
   assert.deepEqual(Object.keys(card).sort(), ['avatar', 'badges', 'bio', 'blocked', 'color', 'id', 'initials', 'name', 'online', 'quarters', 'role', 'row', 'since', 'world', 'worldCount', 'worldId', 'worlds']);

@@ -8,6 +8,7 @@ const HINTS = {
   Triggers: 'They notice people', Answers: 'Light, sound and words', Movers: 'Doors, lifts and moving ground', Circuits: 'Little boxes that think', Games: 'Rules, points and finish lines',
 };
 const PICTURE = [440, 260];
+const REST_MS = 1000;                      // a button that names another game now is not pressed by the second half of a double click
 
 export function createShelf(app, tools, { carried }) {
   const { ui, reg } = app, { h, icon } = ui;
@@ -74,9 +75,12 @@ export function createShelf(app, tools, { carried }) {
       const tabs = h('div.tabs', { role: 'tablist' }, names.map(name => h('button', { role: 'tab', data: { tab: name }, onclick: () => { choose(name); query = box.value = ''; fill(); } }, titles[name] ?? name)));
       const list = h('div.logic-shelf'), undo = h('button.ghost.small.logic-undo', { hidden: true, onclick: async () => {
         undo.disabled = true;
-        try { await tools.kits.undo(); undo.hidden = true; } catch (err) { ui.toast(err.message, { kind: 'warn' }); if (/nothing to take back/i.test(err.message)) undo.hidden = true; } finally { undo.disabled = false; }
-      } }, icon('undo-2', 16));
-      tools.kits.last().then(name => { if (!name) return; undo.append(`Take back ${name}`); undo.hidden = false; });
+        try { await tools.kits.undo(); } catch (err) { ui.toast(err.message, { kind: 'warn' }); }
+        await offer();                                             // the one before it can go as well
+        setTimeout(() => { undo.disabled = false; }, REST_MS);
+      } });
+      const offer = () => tools.kits.last().then(name => { undo.hidden = !name; if (name) undo.replaceChildren(icon('undo-2', 16), `Take back ${name}`); });
+      offer();
       el.classList.add('logic-shelf-body');
       el.append(h('div.logic-shelf-top', null, h('label.search', null, icon('search'), box), undo), tabs, list);
 

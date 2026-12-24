@@ -24,7 +24,7 @@ const user = 'id', none = {};
 
 export const MESSAGES = {
   // ── chat (W10.1) ──────────────────────────────────────────────────────
-  // to: only for whispers, the user id. The text may start with a command, see server/chat.js.
+  // to: for a whisper the user id; for the party and the Row its id, so that a line written for one never reaches another. The text may start with a command, see server/chat.js.
   'social.say': { schema: { channel: CHANNELS, to: 'id?', text: `string:1..${MOST.chat}` }, rate: [8, 8] },
   'social.history': { schema: none, rate: [6, 10] },
 

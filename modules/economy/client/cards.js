@@ -6,6 +6,36 @@ export const onTouch = app => (app.ui.root.dataset.device ?? app.input.device) =
 
 export const fmt = n => Math.round(Number(n) || 0).toLocaleString('en-US');
 
+/** ms a big button rests after a purchase, or when something else has come under it by itself. The second half of a double click then does nothing. */
+export const REST_MS = 1000;
+/** { on, start(), clear() }: start() lets redraw run now and once more when the rest is over. */
+export function createRest(redraw) {
+  let timer = 0;
+  const rest = {
+    on: false,
+    start() { clearTimeout(timer); rest.on = true; timer = setTimeout(() => { rest.on = false; redraw(); }, REST_MS); redraw(); },
+    clear() { clearTimeout(timer); rest.on = false; },
+  };
+  return rest;
+}
+
+/** Nothing has the focus: the control that had it is asleep or gone. Then the keyboard would start again at the top of the panel. */
+export const adrift = () => !document.activeElement || document.activeElement === document.body;
+/** Gives the focus to the first of these that is there, but never takes it from something else. */
+export function land(...places) {
+  if (!adrift()) return;
+  for (const el of places) if (el?.isConnected) { el.focus({ preventScroll: true }); if (!adrift()) return; }
+}
+/** Draws a part of a panel anew. The field somebody is typing in keeps the focus, also as a new element. */
+export function keepField(el, draw) {
+  const old = el.contains(document.activeElement) && document.activeElement.matches('input') ? document.activeElement.getAttribute('aria-label') : null;
+  draw();
+  if (old) land([...el.querySelectorAll('input')].find(i => i.getAttribute('aria-label') === old));
+}
+
+/** What the corner marks of a tile mean, for those who cannot see them. */
+const MARKS = { hand: 'in your pocket', shirt: 'in use' };
+
 export function createCards(app, pictures) {
   const { h, icon } = app.ui, defOf = id => app.reg.items.get(id);
   const title = id => defOf(id)?.title ?? 'Something unknown';
@@ -25,7 +55,10 @@ export function createCards(app, pictures) {
    */
   function tile({ item, qty = 1, meta = null, price: cost = null, currency = null, sub = null, on = false, disabled = false, mark = null, onclick }) {
     const no = Number.isInteger(meta?.no) ? `No. ${meta.no}` : null;
-    return h('button.economy-tile', { data: { rarity: defOf(item)?.rarity ?? 'common' }, 'aria-pressed': String(on), disabled, onclick, 'aria-label': `${title(item)}${qty > 1 ? `, ${qty}` : ''}` },
+    // The label takes the place of everything inside the button, so it says all of it: two offers of the same thing differ only in seller and price.
+    const coins = cost === null ? null : `${fmt(cost)} ${currency ? title(currency) : 'coin'}${cost === 1 ? '' : 's'}`;
+    const label = [title(item), qty > 1 && `${fmt(qty)} pieces`, no, sub, MARKS[mark], coins].filter(Boolean).join(', ');
+    return h('button.economy-tile', { data: { rarity: defOf(item)?.rarity ?? 'common' }, 'aria-pressed': String(on), disabled, onclick, 'aria-label': label },
       pictures.picture(item, 84, meta), qty > 1 ? h('span.economy-qty.num', null, `×${fmt(qty)}`) : null, mark ? h('span.economy-mark', null, icon(mark, 16)) : null,
       h('span.economy-name', null, title(item)), sub || no ? h('span.economy-sub', null, sub ?? no) : null, cost === null ? null : price(cost, currency));
   }

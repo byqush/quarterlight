@@ -11,6 +11,9 @@ const LOOK = 500;                        // ms between two looks at who is near
 const STEP = 0.05;                       // seconds between two looks at where they are
 const LINGER = 3;                        // metres a line is kept beyond the last one that can be heard
 const TAIL = 180;                        // ms the microphone stays on after the key was let go, for the end of the last word
+const AGAIN = 3000;                      // ms before the server is asked again when it had no time for an answer
+const NOT_YET = /did not answer|have to be in a world/;
+const BUTTON = 'Talk';                   // what stands on the round button of a phone
 const FACES = 4;                         // speakers named on the HUD at once
 const WANTED = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
 
@@ -33,6 +36,7 @@ export function createVoice(c) {
   let held = false, talking = false, tail = 0, hinted = false;
   let out = null;                        // { ctx, out, end }: where all voices meet
   let timer = 0, clock = 0;
+  let unask = null;                      // takes the question whether to switch voice on back
 
   app.settings.define(ON, { label: 'Talk with people nearby', group: 'Sound', type: 'toggle', default: false, help: `Off until you want it. You hear people within ${NEAR.voice} metres, and they hear you while you hold the talk key. Your computers connect directly with each other.` });
   app.settings.define(VOLUME, { label: 'Voices', group: 'Sound', type: 'range', default: 1, min: 0, max: 1, step: 0.05 });
@@ -76,6 +80,8 @@ export function createVoice(c) {
     mic = null;
     peers.track(null);
   }
+  /** A page over plain http from another computer never gets a microphone, whatever one presses. */
+  const reachable = () => window.isSecureContext && Boolean(navigator.mediaDevices?.getUserMedia);
   function trouble(word, say = true) {
     state = word;
     if (say) app.ui.toast(TROUBLE[word], { kind: 'warn', icon: 'mic-off', ms: 8000 });
@@ -85,7 +91,7 @@ export function createVoice(c) {
   /** Asks the browser for the microphone. Says why when there is none, unless quiet. */
   async function openMic(quiet = false) {
     if (state === 'asking' || state === 'ready') return;
-    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { trouble('insecure', !quiet); return; }
+    if (!reachable()) { trouble('insecure', !quiet); return; }
     const mine = run;
     state = 'asking';
     draw();
@@ -106,6 +112,7 @@ export function createVoice(c) {
   }
   /** Voice was already on when we came: ask only where the browser will not put up a question nobody has provoked. */
   async function resumeMic() {
+    if (!reachable()) { trouble('insecure', false); return; }
     const mine = run;
     let allowed = false;
     try { allowed = (await navigator.permissions.query({ name: 'microphone' })).state === 'granted'; } catch { /* some browsers do not tell: then the talk key asks */ }
@@ -142,14 +149,17 @@ export function createVoice(c) {
     draw();
   }
 
-  function offer() {
-    c.ask({
-      id: 'social.voice', icon: 'mic', tone: 'bulb', title: 'Talk with the people around you?', text: `Hold ${glyph()} to speak. You hear everybody nearby who does the same.`,
+  /** speaker: somebody nearby is talking, and on a phone there is no key to say so with. */
+  function offer(speaker = null) {
+    const how = reachable() ? `Hold ${glyph()} to speak. You hear everybody nearby who does the same.` : `You hear everybody nearby who speaks. ${TROUBLE.insecure}`;
+    unask = c.ask({
+      id: 'social.voice', icon: 'mic', tone: 'bulb', title: speaker ? `${speaker} is talking. Switch voice on?` : 'Talk with the people around you?', text: how,
       yes: 'Switch voice on', no: 'Not now', seconds: 20, onYes: () => app.settings.set(ON, true),
     });
   }
-  // The build mode turns blocks upside down with T, so builders have a key of their own.
-  const building = () => app.store.get('mode') === 'build', glyph = () => app.input.glyph(building() ? KEY_BUILD : KEY);
+  // The build mode turns blocks upside down with T, so builders have a key of their own. A finger has one button for both, and only while voice is on.
+  const building = () => app.store.get('mode') === 'build', fingers = () => app.input.device === 'touch';
+  const glyph = () => (kit.byTouch() ? BUTTON : app.input.glyph(building() ? KEY_BUILD : KEY));
   const hold = {
     down() {
       if (!active) { if (!app.settings.get(ON)) offer(); return; }
@@ -158,28 +168,39 @@ export function createVoice(c) {
     },
     up() { held = false; if (talking) talk(false); },
   };
-  app.input.action(KEY, { label: 'Hold to talk to people nearby', group: 'People', keys: ['T'], when: () => here && !building() }, hold);
-  app.input.action(KEY_BUILD, { label: 'Hold to talk while building', group: 'People', keys: ['Backquote'], when: () => here && building() }, hold);
+  app.input.action(KEY, { label: 'Hold to talk to people nearby', group: 'People', keys: ['T'], touch: { label: BUTTON, order: 60 }, when: () => here && (fingers() ? active && reachable() : !building()) }, hold);
+  app.input.action(KEY_BUILD, { label: 'Hold to talk while building', group: 'People', keys: ['Backquote'], when: () => here && building() && !fingers() }, hold);
 
   // ── on, off, and from world to world ────────────────────────────────────
-  async function start(asked) {
+  function start(asked) {
     if (active || !here) return;
     active = true;
+    unask?.();
+    unask = null;
     state = 'none';
-    const mine = ++run;
+    run++;
     show(true);
     timer = setInterval(look, LOOK);
     if (asked) openMic(); else resumeMic();
+    join();
+  }
+  /** Tells the server that voice is on. Every line begins without that mark: after a restart, or a break of more than half a minute, we have a new body there. */
+  async function join() {
+    const mine = run;
     try { await app.net.request('social.voice.on', { on: true }); } catch (err) {
-      if (mine !== run || err.offline || !app.net.online) return;                // the world is entered anew after a lost line, and with it this
+      if (mine !== run || err.offline || !app.net.online) return;                // net:back asks again
+      if (NOT_YET.test(err.message)) { setTimeout(() => { if (mine === run && !joined) join(); }, AGAIN); return; }       // a slow moment of the server is no reason to switch a setting off
       app.settings.set(ON, false);
       app.ui.toast(err.message, { kind: 'warn', icon: 'mic-off' });
       return;
     }
     if (mine !== run) return;
     joined = true;
+    peers.anew();
     look();
   }
+  app.bus.on('net:lost', () => { joined = false; });          // lines that stand go on; nothing new is begun until the server knows us again
+  app.bus.on('net:back', () => { if (active) join(); });
   /** Lets go of everything: lines, sound, microphone. */
   function stop() {
     if (!active) return;
@@ -212,6 +233,7 @@ export function createVoice(c) {
   const far = p => Math.hypot(p.x - app.player.x, p.y - app.player.y, p.z - app.player.z);
 
   function look() {
+    if (glyph() !== named) draw();                             // another device is in the hands now
     if (!joined) return;
     const near = app.players.all().filter(speaks).map(p => ({ id: p.id, d: far(p) })).filter(p => p.d <= NEAR.voice + (peers.has(p.id) ? LINGER : 0))
       .sort((a, b) => a.d - b.d).slice(0, MOST.voicePeers);
@@ -242,11 +264,11 @@ export function createVoice(c) {
     const p = app.players.all().find(x => speaks(x) && x.flags & FLAGS.TALKING && far(x) < NEAR.voice / 2);
     if (!p) return;
     hinted = true;
-    app.ui.toast(`${p.name} is talking. Press ${glyph()} to switch voice on.`, { icon: 'ear', ms: 7000 });
+    if (kit.byTouch()) offer(p.name); else app.ui.toast(`${p.name} is talking. Press ${glyph()} to switch voice on.`, { icon: 'ear', ms: 7000 });
   }, 2000);
 
   // ── the lamp on the HUD ─────────────────────────────────────────────────
-  let lamp = null, words = null, sub = null, sign = null, heard = null, shown = '';
+  let lamp = null, words = null, sub = null, sign = null, heard = null, shown = '', named = '';
   const part = app.ui.hud({
     id: 'social.voice', slot: 'bottom-right', order: -10,
     mount(el) {
@@ -260,10 +282,10 @@ export function createVoice(c) {
 
   function draw() {
     if (!lamp || !active) return;
-    const n = peers.count(), key = glyph(), can = state === 'ready' || state === 'none';
+    const n = peers.count(), key = named = glyph(), can = state === 'ready' || state === 'none';
     lamp.dataset.state = talking ? 'live' : can ? 'ready' : state === 'asking' ? 'asking' : 'deaf';
     sign.replaceChildren(icon(can || talking || state === 'asking' ? 'mic' : 'ear', 20));
-    words.textContent = talking ? 'ON AIR' : state === 'asking' ? 'Allow the microphone' : can ? `Hold ${key} to talk` : 'Listening';
+    words.textContent = talking ? 'ON AIR' : state === 'asking' ? 'Allow the microphone' : can ? `Hold ${key} to ${kit.byTouch() ? 'speak' : 'talk'}` : 'Listening';
     sub.textContent = n ? `${n} ${n === 1 ? 'person' : 'people'} in earshot` : 'nobody in earshot';
   }
   app.settings.on('input.bindings', draw);

@@ -3,7 +3,7 @@
 import { ORDER } from '../../../../shared/constants.js';
 import { MSG } from '../../shared/ids.js';
 import { RING, isFull, nextLine } from '../../shared/tonight.js';
-import { inTrial } from '../lib.js';
+import { inRound } from '../lib.js';
 import { createGoal } from './goal.js';
 import { celebrate } from './moment.js';
 import { createPanel } from './panel.js';
@@ -67,7 +67,7 @@ export function create(shell) {
   function taken() {
     const { player, ui, store } = app, me = store.get('me')?.id;
     return store.get('mode') !== 'play' || app.travel.busy || ui.anyOpen() || ui.root.classList.contains('has-banner') || ui.root.classList.contains('hidden-hud') || !!ui._filming?.()
-      || !!store.get('logic.game') || inTrial(app) || shell.taken() || player.mode !== 'walk' || player.alive === false || Number.isFinite(app.players.get?.(me)?.extra?.hp);
+      || !!store.get('logic.game') || inRound(shell) || shell.taken() || player.mode !== 'walk' || player.alive === false || Number.isFinite(app.players.get?.(me)?.extra?.hp);
   }
   /** Standing still, long enough, and nobody else is talking. */
   function idle(t) {

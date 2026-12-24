@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { timed } from '../../../tools/testkit.mjs';
 import { clean } from '../server/clean.js';
 
 const r13 = s => s.replace(/[a-z]/gi, c => { const base = c <= 'Z' ? 65 : 97; return String.fromCharCode((c.charCodeAt(0) - base + 13) % 26 + base); });
@@ -35,7 +36,18 @@ test('names are judged more strictly', () => {
 
 test('strange input: empty, huge, towers of accents, floods', () => {
   for (const [input, text] of [['', ''], [null, ''], [undefined, ''], ['   ', ''], [42, '42'], ['a' + '\u0301'.repeat(40), 'á\u0301\u0301'], ['!'.repeat(50), '!'.repeat(9)], ['10000000000000', '10000000000000']]) assert.equal(clean(input).text, text);
+});
+
+timed('hostile input is judged as fast as any other', () => {
   const t = performance.now();
   for (const c of ['a ', 'f', 'f.', '1', '!', '\u0301', 'я']) clean(c.repeat(50000));
   assert.ok(performance.now() - t < 400, 'fast even for hostile input');
+});
+
+test('what nobody can see hides nothing, and an emoji keeps its colours', () => {
+  for (const unseen of ['\uFE0F', '\u{E0101}', '\u{E0061}']) {
+    assert.equal(clean([...F].join(unseen)).text, 'f***', JSON.stringify(unseen));
+    assert.equal(clean([...N].join(unseen)).ok, false, JSON.stringify(unseen));
+  }
+  for (const text of ['I \u2764\uFE0F it', '1\uFE0F\u20E3 first', '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F} hello']) assert.equal(clean(text).text, text);
 });

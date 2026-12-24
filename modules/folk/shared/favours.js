@@ -2,7 +2,7 @@
 // (server/favours.js counts, `key` says what). Owner after the skeleton: W19.4.
 //
 //   who    who asks                      title  four words at most, stands in the list          ask    what they say when they ask, in their own voice
-//   hint   the line under the title: what to do, plain. Names no key ([[action]] becomes the key of the device in use)
+//   hint   the line under the title: what to do, plain. Names no key and no [[action]]: the list shows it as it is. True in every world it sends people to
 //   thanks what they say when it is done                                                        coins  paid once, through the economy
 //   key    what is counted, goal how often. `each: true`: every one must be a different one
 //   needs  modules without which it is never offered       carry  person ids: something is brought to them, done by speaking to them ('any' = whoever is not the asker)
@@ -24,7 +24,7 @@ export const FAVOURS = [
   { id: 'folk:osric-visit', who: 'osric', title: 'Eyes for a map', key: 'visit', goal: 2, each: true, coins: 20, needs: ['worlds'], where: { mark: 'portal' },
     ask: 'Two blank spots on my map, both behind doors. Go and look for me, would you? I would, but. Doors.', hint: 'Step through 2 doors into worlds you did not make yourself.', thanks: 'A hill, you say. Left of the lamp. Splendid. I have been there now, in a way.' },
   { id: 'folk:osric-sign', who: 'osric', title: 'Proof you were there', key: 'signed', goal: 1, coins: 15, needs: ['worlds'], where: { mark: 'portal' },
-    ask: 'A traveller signs the guest book. That is how the rest of us know the place is real.', hint: 'Visit a world and write a line in its guest book. Its marquee opens the page with the book.', thanks: 'In ink! I shall draw that one with a firm line.' },
+    ask: 'A traveller signs the guest book. That is how the rest of us know the place is real.', hint: 'Visit a world and write a line in its guest book. You find the book on its page in the atlas.', thanks: 'In ink! I shall draw that one with a firm line.' },
   { id: 'folk:lull-float', who: 'lull', title: 'Across to The Float', key: 'place:float', goal: 1, coins: 10, needs: ['club'], where: { mark: 'club-door', world: 'float' },
     ask: 'There is a round house where the floor lets go of you. Best swell in the city. Go aboard.', hint: 'Go into The Float.', thanks: 'Felt it, did you. The swell. Aye.' },
   { id: 'folk:lull-light', who: 'lull', title: 'Across to First Light', key: 'place:first-light', goal: 1, coins: 10, needs: ['terrain'], where: { mark: 'light-door', world: 'first-light' },
@@ -56,7 +56,7 @@ export const FAVOURS = [
   { id: 'folk:fitch-round', who: 'fitch', title: 'The paper round', key: 'carry', goal: 3, coins: 20, thing: { title: 'The evening paper', icon: 'newspaper' }, carry: ['any', 'any', 'any'],
     ask: 'EXTRA! Paper boy has only two legs! Three papers, three people, all of them pretend they do not read it!', hint: 'Bring a paper to each of the 3 people with a mark.', thanks: 'ALL PAPERS DELIVERED! Correction: one was folded. Still counts!' },
   { id: 'folk:fitch-like', who: 'fitch', title: 'A kind review', key: 'like', goal: 1, coins: 12, needs: ['worlds'], where: { mark: 'portal' },
-    ask: 'The critics page is empty and I may not make things up. Find a world you honestly like, and say so.', hint: 'Visit a world you have not liked yet, and give it a heart at its marquee.', thanks: 'WRIGHT PLEASED BY STRANGER! Finally some news.' },
+    ask: 'The critics page is empty and I may not make things up. Find a world you honestly like, and say so.', hint: 'Visit a world you have not liked yet, and give it a heart. You find the heart on its page in the atlas.', thanks: 'WRIGHT PLEASED BY STRANGER! Finally some news.' },
   { id: 'folk:teodor-band', who: 'teodor', title: 'Wind up the band', key: 'use:club:busker', goal: 1, coins: 8, needs: ['club'], props: ['club:busker'], where: { prop: 'club:busker' },
     ask: 'It is so quiet over there. The little suitcase band has stopped between two notes. It hurts. Would you?', hint: 'Start the suitcase band on the promenade.', thanks: 'There. The city breathes out in A. Thank you.' },
   { id: 'folk:teodor-drop', who: 'teodor', title: 'Hear the silence', key: 'drop', goal: 1, coins: 15, needs: ['club'], where: { mark: 'club-door', world: 'float' },
@@ -64,7 +64,7 @@ export const FAVOURS = [
   { id: 'folk:gus-sign', who: 'gus', title: 'Say it with a sign', key: 'sign', goal: 1, coins: 15, home: true, needs: ['build', 'worlds'],
     ask: 'Put up one sign in a world of yours. Few words. If you need a full stop, it was too long.', hint: 'Place a sign, a marquee or a notice board in a world you may build in.', thanks: 'Readable. From across the street. I have nothing to add, which is rare.' },
   { id: 'folk:gus-world', who: 'gus', title: 'A name worth painting', key: 'world', goal: 1, coins: 25, needs: ['worlds'], where: { mark: 'create-door' },
-    ask: 'I have paint for one more good name. Make a world and call it something short. I will practise the letters.', hint: 'Make a world of your own. The door for it is on the terrace.', thanks: 'Good name. I counted it twice, for pleasure.' },
+    ask: 'I have paint for one more good name. Make a world and call it something short. I will practise the letters.', hint: 'Make a world of your own. The cabinet for it stands on the terrace.', thanks: 'Good name. I counted it twice, for pleasure.' },
   { id: 'folk:wren-wire', who: 'wren', title: 'Make something move', key: 'machine', goal: 2, coins: 20, home: true, needs: ['build', 'logic', 'worlds'],
     ask: 'A door. A lift. A lamp with an opinion. Put two machine parts into a world. Wire them. Or do not. You will.', hint: 'Place 2 machine parts in a world you may build in.', thanks: 'It clicks? Good. Things that click are alive enough for me.' },
   { id: 'folk:wren-bolts', who: 'wren', title: 'Three brass bolts', key: 'bolt', goal: 3, coins: 20, props: ['folk:bell', 'folk:meter'], where: { mark: 'amalgam-office' },

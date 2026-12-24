@@ -276,6 +276,55 @@ test('a broken line stops the clock of a duel, and ends it when it stays broken'
   } finally { await stop(); }
 });
 
+test('coins at stake take what a gift takes, and fighting for nothing is open to everybody', async () => {
+  const { s, k, room, ann, bob, stop } = await yard({ only: ['core', 'economy', 'arena'] });
+  try {
+    const terms = /password and 50 coins earned here\. You have earned none so far/;
+    for (const place of ['ring', 'lot']) {
+      await refused(ask(ann, 'sign', { place, stake: 50 }), terms);
+      await refused(ask(ann, 'sign', { place, stake: 10 }), /nothing is open to everybody/);
+      await ask(ann, 'sign', { place }); await ask(ann, 'leave', { place });
+    }
+    assert.match((await ask(ann, 'terms')).no, terms, 'the page knows it before anybody chooses');
+    // Cy has a password and has earned enough: he may, and a guest is told not to wait for him to change his mind
+    const cy = await s.client({ name: 'Cy', password: 'lanterns at noon' }), earn = c => k.use('economy').reward(c.me.id, { coins: 50 }, 'for the test', `test:${c.me.id}`);
+    await cy.enter('breakers');
+    await refused(ask(cy, 'sign', { place: 'lot', stake: 25 }), /needs 50 coins earned here\. You have earned none/);
+    earn(cy); earn(bob);
+    assert.equal((await ask(cy, 'terms')).no, '');
+    assert.equal((await ask(bob, 'terms')).no, 'To fight for coins your name needs a password.', 'only what is missing');
+    await ask(cy, 'sign', { place: 'lot', stake: 25 });
+    await refused(ask(ann, 'sign', { place: 'lot', stake: 25 }), /Cy has set the stake for this one\. Wait for the next match/);
+    await refused(ask(bob, 'sign', { place: 'lot', stake: 25 }), /needs a password/);
+    assert.deepEqual(lot(room).list.map(e => e.name), ['Cy']);
+  } finally { await stop(); }
+});
+
+test('no match begins while the line of somebody on the list is broken', async () => {
+  const { k, room, ann, bob, stop } = await yard();
+  try {
+    const at = lot(room), play = (c, what) => ask(c, what, { place: 'lot' }), seen = () => room.state.get(STATE.lot);
+    for (const c of [ann, bob]) { k.wallet.grant(c.me.id, 60, 'for the test'); await ask(c, 'sign', { place: 'lot', stake: 25 }); }
+    const before = [ann, bob].map(c => k.wallet.balance(c.me.id));
+    await play(ann, 'ready');
+    await ann.drop();
+    await until(() => room.players.get(ann.me.id)._lostAt > 0);
+    await play(bob, 'ready');
+    assert.ok(!at.match);
+    assert.deepEqual(seen().list.map(e => [e.ready, e.away]), [[false, true], [true, false]], 'everybody sees for whom it waits');
+    await until(() => at.list.length === 1);                                  // it does not wait for ever
+    assert.equal(at.list[0].name, 'Bob', 'whoever is there keeps the place');
+    assert.ok(!at.match);
+    assert.deepEqual([ann, bob].map(c => k.wallet.balance(c.me.id)), before);
+
+    await ann.reconnect();
+    await until(() => !room.players.get(ann.me.id)._lostAt);
+    await ask(ann, 'sign', { place: 'lot', stake: 25 });
+    await play(ann, 'ready'); await play(bob, 'ready');
+    await until(() => at.match);
+  } finally { await stop(); }
+});
+
 test('the same two earn from each other three times a day', async () => {
   const { k, room, arena, ann, bob, stop } = await yard();
   try {

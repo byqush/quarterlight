@@ -1,7 +1,7 @@
 // W11.3: the Mending Bench. The workbench as a thing in the world, and the panel where parts become toys, better parts and artifacts, and
 // toys become parts again.
 import { BENCH, GROUPS, RECIPES, fewestToSave, recipeOf, saved, timesPossible } from '../shared/recipes.js';
-import { fmt } from './cards.js';
+import { createRest, fmt, keepField, land } from './cards.js';
 import { stall, workbench } from './models/bench.js';
 import { soundsOf } from './synth.js';
 
@@ -122,7 +122,7 @@ export function create(eco) {
     }
 
     function stepper(most, label) {
-      const input = h('input.num', { type: 'number', min: 1, max: most, step: 1, value: amount, 'aria-label': label, onchange: () => set(Number(input.value)) });
+      const input = h('input.num', { type: 'number', min: 1, max: most, step: 1, value: amount, 'aria-label': label, onchange: () => set(Number(input.value)), oninput: () => { const n = Math.round(Number(input.value)); if (n >= 1 && n <= most) { amount = n; drawStory(); drawButton(); } } });
       const set = n => { amount = Math.max(1, Math.min(most, Math.round(n) || 1)); input.value = amount; drawStory(); drawButton(); };
       return h('div.economy-bench-amount', null, h('span.field-label', null, label), h('div.row.gap-s', null, h('button.square', { 'aria-label': 'Less', onclick: () => set(amount - 1) }, icon('minus', 18)), input,
         h('button.square', { 'aria-label': 'More', onclick: () => set(amount + 1) }, icon('plus', 18)), most > 5 ? h('button.small.ghost', { onclick: () => set(most) }, 'All') : null));
@@ -130,15 +130,16 @@ export function create(eco) {
 
     const button = h('button.primary.big.wide', { onclick: () => go() }), note = h('p.economy-bench-note', { role: 'status' });
     let said = '';
+    const rest = createRest(() => drawButton());         // after every piece of work, and when another thing has come under the button by itself
     function drawButton() {
       if (page === 'make') {
         const r = recipe(), times = r ? can(r) : 0;
-        button.disabled = busy || !times;
+        button.disabled = busy || rest.on || !times;
         button.replaceChildren(icon('hammer'), r && r.makes.qty * amount > 1 ? `Make ${fmt(r.makes.qty * amount)}` : 'Make it');
         note.textContent = said || (!r || times ? '' : leftOf(r) < 1 ? 'Nobody can make another one.' : 'New parts lie in the worlds every day.');
       } else {
         const t = toy();
-        button.disabled = busy || !t || !saved(t.item, amount).length;
+        button.disabled = busy || rest.on || !t || !saved(t.item, amount).length;
         button.replaceChildren(icon('wrench'), amount > 1 ? `Take ${fmt(amount)} apart` : 'Take it apart');
         note.textContent = said;
       }
@@ -149,7 +150,7 @@ export function create(eco) {
       const hold = foot.contains(document.activeElement) && document.activeElement === button;
       const most = page === 'make' ? (recipe() ? can(recipe()) : 0) : Math.min(999, toy()?.qty ?? 0);
       amount = Math.max(1, Math.min(amount, most || 1));
-      foot.replaceChildren(...(picked ? [most > 1 ? stepper(most, page === 'make' ? 'How many times' : 'How many') : null, note, button].filter(Boolean) : []));
+      keepField(foot, () => foot.replaceChildren(...(picked ? [most > 1 ? stepper(most, page === 'make' ? 'How many times' : 'How many') : null, note, button].filter(Boolean) : [])));
       drawButton();
       if (hold) button.focus();
     }
@@ -157,15 +158,16 @@ export function create(eco) {
     // ── doing ──
     async function go() {
       if (busy || button.disabled) return;
+      const held = foot.contains(document.activeElement);
       busy = true;
       said = '';
       drawButton();
-      try { await (page === 'make' ? make(recipe()) : undo(toy())); } catch (err) {
+      try { await (page === 'make' ? make(recipe()) : undo(toy())); rest.start(); } catch (err) {
         app.audio.play('ui:error');
         app.ui.toast(err.message, { kind: 'warn' });
       } finally {
         busy = false;
-        if (open) redraw();
+        if (open) { redraw(); if (held) land(button.disabled ? null : button, list.querySelector('[aria-pressed=true]'), el.closest('.panel')); } else rest.clear();
       }
     }
     async function make(r) {
@@ -192,6 +194,7 @@ export function create(eco) {
     // ── keeping it true ──
     function pick(item, jump = false) {
       if (!jump) trail = [];
+      rest.clear();
       picked = item;
       amount = 1;
       said = '';
@@ -208,14 +211,16 @@ export function create(eco) {
       redraw();
     }
     function redraw() {
+      const before = picked;
       if (page === 'undo' && picked && !toy()) picked = null;
       picked ??= page === 'make' ? (recipes.find(r => can(r) > 0) ?? recipes[0])?.makes.item ?? null : toys()[0]?.item ?? null;
       for (const t of tabs.children) t.setAttribute('aria-selected', String(t.dataset.page === page));
       drawList(); drawStage(); drawFoot(); drawStory();
+      if (before && picked && picked !== before) rest.start();         // the last one was used up and another toy came up: nobody chose to take that apart
     }
     redraw();
     const off = app.store.on('items', () => { if (!busy) redraw(); });
-    return () => { open = false; off(); table?.stop(); el.classList.remove('economy-bench-body'); };
+    return () => { open = false; rest.clear(); off(); table?.stop(); el.classList.remove('economy-bench-body'); };
   }
 
   return { open: () => panel.open({}) };

@@ -252,14 +252,14 @@ export function createRowPage(c, rows) {
     id: 'row', title: 'Row', icon: 'flag', order: 40,
     mount(el) {
       let timer = 0, tick = null, had = Boolean(rows.get());
+      const redraw = kit.keepFocus(el);
       if (view === 'form' && had) view = 'page';                  // an edit that was left alone starts afresh, a new Row keeps its draft
       function open(next) { view = next; draw(); el.parentElement?.scrollTo?.(0, 0); (el.querySelector('[data-autofocus]') ?? el.querySelector('button, input'))?.focus({ preventScroll: true }); }
       function draw() {
-        const row = rows.get(), held = el.contains(document.activeElement) ? document.activeElement.dataset.keep : null;
+        const row = rows.get();
         tick = null;
         if (view === 'form' && (!row || row.rank === 'captain') && !(app.store.get('me')?.guest && !row)) el.replaceChildren(form(open));
         else if (row) { const m = mine(row, open); tick = m.tick; el.replaceChildren(m.el); } else el.replaceChildren(pitch(open));
-        if (held) [...el.querySelectorAll('[data-keep]')].find(b => b.dataset.keep === held)?.focus({ preventScroll: true });
       }
       /** News redraw the page, but never a form somebody is typing in, unless the Row itself came or went. */
       function news() {
@@ -267,7 +267,7 @@ export function createRowPage(c, rows) {
         if (view === 'form' && has === had) return;
         if (has !== had) view = 'page';
         had = has;
-        timer ||= setTimeout(() => { timer = 0; draw(); }, SETTLE);
+        timer ||= setTimeout(() => { timer = 0; redraw(draw); }, SETTLE);
       }
       const load = () => rows.load().catch(err => app.log.warn('The Row could not be asked for:', err.message));
       const offs = [rows.watch(news), app.store.on('me', (me, old) => { if (me?.guest !== old?.guest) news(); }), app.bus.on('world:enter', news)];

@@ -34,7 +34,7 @@ class Node {
     this.state = {};                     // private to the behaviour, on the server only, kept over restarts
     this.pub = {};                       // what browsers see, change it with show()
     this.last = {};                      // output -> last value
-    this.inputs = {};                    // input -> { lit: Map wire key -> bool, flip, value }
+    this.inputs = {};                    // input -> { lit: Map wire key -> bool, flip, odd: Set of wire keys, value }
     this.outs = new Map();               // output -> wires that leave there
     this.ins = new Map();                // input -> wires that arrive there
     this.timers = new Set();
@@ -71,11 +71,11 @@ class Node {
     const box = this.inputs[portId];
     return box?.lit.size || box?.flip !== undefined ? this.graph.level(box) : this.graph.wired(this, portId) ? false : free;
   }
-  /** How many wires reach a level input, and how many of them are on. */
+  /** How many wires reach a level input, and how many of them are on. A wire that only brings pulses is on after the first, off after the second, and so on. */
   wires(portId) {
-    const lit = this.inputs[portId]?.lit, list = this.ins.get(portId);
+    const { lit, odd } = this.inputs[portId] ?? {}, list = this.ins.get(portId);
     let on = 0;
-    if (lit && list) for (const w of list) if (lit.get(w.key)) on++;
+    if (lit && list) for (const w of list) if (lit.get(w.key) || odd?.has(w.key)) on++;
     return { on, of: list?.length ?? 0 };
   }
   after(ms, fn) {
@@ -94,6 +94,9 @@ const stands = (from, at, prop) => off2(prop, pointAt(from, at)) < NEAR * NEAR;
 const sameAt = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 const push = (map, key, value) => { const list = map.get(key); if (list) list.push(value); else map.set(key, [value]); };
 const pull = (map, key, value) => { const list = map.get(key), i = list?.indexOf(value) ?? -1; if (i >= 0) list.splice(i, 1); if (list && !list.length) map.delete(key); };
+
+/** The same wire twice, after two that had lost their targets found the same new one, is one wire. */
+const once = wires => { const seen = new Set(); return wires.filter(w => { const key = wireKey('', w); return !seen.has(key) && seen.add(key); }); };
 
 /** Did anything but the wires change? Data is copied on every update, so lists are compared by what is in them. */
 function settingsDiffer(a, b) {
@@ -157,7 +160,7 @@ class Graph {
     const was = this.keep?.take(node.id);
     if (!was) return;
     if (was.s) node.state = was.s;
-    for (const { id } of node.def.ins) if (was.f?.[id] || was.v?.[id] !== undefined) node.inputs[id] = { lit: new Map(), flip: was.f?.[id], value: was.v?.[id] };
+    for (const { id } of node.def.ins) if (was.f?.[id] || was.o?.[id] || was.v?.[id] !== undefined) node.inputs[id] = { lit: new Map(), flip: was.f?.[id], odd: was.o?.[id] && new Set(was.o[id]), value: was.v?.[id] };
   }
   remove(id) {
     const node = this.nodes.get(id);
@@ -178,6 +181,7 @@ class Graph {
     this.busy = true;                    // nothing is delivered before everybody is ready
     this.mendAll();
     this.settle();
+    for (const node of this.nodes.values()) for (const input of node.def.ins) if (this.wired(node, input.id)) this.unflip(node, input);      // saved before a cut wire took its flip along
     for (const node of [...this.nodes.values()]) this.call(node, 'setup');
     this.busy = false;
     this.live = this.opening = true;
@@ -224,11 +228,13 @@ class Graph {
     pull(w.dst.ins, w.input.id, w);
     w.dst.incoming--;
     const box = w.dst.inputs[w.input.id];
-    if (box) box.lit.delete(w.key);
+    if (box) { box.lit.delete(w.key); box.odd?.delete(w.key); if (w.output.kind === 'pulse') this.unflip(w.dst, w.input); }
     if (box && !box.lit.size && !this.wired(w.dst, w.input.id)) w.dst.inputs[w.input.id] = undefined;      // nobody tells it anything any more
     if (w.input.kind === 'level') this.loose.push(w);
     if (this.over.size) { for (const node of this.over) this.stale.add(node); this.over.clear(); }
   }
+  /** What pulses have flipped is over with the last wire that brought any. Otherwise a door would stand the wrong way round for good. */
+  unflip(node, input) { const box = node.inputs[input.id]; if (box && !node.ins.get(input.id)?.some(w => w.output.kind === 'pulse')) box.flip = undefined; }
   miss(id, src) {
     const set = this.missing.get(id);
     if (set) set.add(src); else this.missing.set(id, new Set([src]));
@@ -237,25 +243,44 @@ class Graph {
   level(box) { let any = false; for (const v of box.lit.values()) if (v) any = true; return any !== !!box.flip; }
 
   /** Adds a wire. Throws a sentence for the player when it cannot be. */
-  link({ from, out, to, in: input }) {
-    const { k } = this, a = this.nodes.get(from), b = this.nodes.get(to);
-    if (!a || !b) k.fail('That gadget is no longer there.');
-    if (a === b) k.fail('A gadget cannot be wired to itself.');
-    if (!a.def.outs.some(p => p.id === out) || !hasInput(b, input)) k.fail('These two do not fit together.');
-    const wires = a.data.wires ?? [], w = { o: out, to, i: input, at: offsetTo(a.prop, b.prop) };
-    if (wires.some(x => wireKey(from, x) === wireKey(from, w))) return;
-    if (wires.length >= LIMIT.wiresOut) k.fail(`At most ${LIMIT.wiresOut} wires can leave one gadget.`);
-    if (this.wires.size >= LIMIT.wires) k.fail(`This world is full: ${LIMIT.wires} wires is the limit.`);
-    if (Math.hypot(b.prop.x - a.prop.x, b.prop.y - a.prop.y, b.prop.z - a.prop.z) > LIMIT.reach) k.fail('That is too far for one wire.');
-    this.write(a, [...wires, w]);
+  link(wire) {
+    const wires = this.plan(wire);
+    if (!wires) return;
+    this.write(this.nodes.get(wire.from), wires);
     this.run();
   }
-  unlink({ from, out, to, in: input }) {
-    const a = this.nodes.get(from);
+  /** The wires of a gadget as they will be with one more, or null when nothing changes. oldOut, oldIn: the wire between the same two that it replaces. */
+  plan({ from, out, to, in: input, oldOut, oldIn }) {
+    const { k } = this, a = this.nodes.get(from), b = this.nodes.get(to);
+    if (!a || !b) k.fail('That machine is no longer there.');
+    if (a === b) k.fail('A machine cannot be wired to itself. Lead the wire to another one.');
+    if (!a.def.outs.some(p => p.id === out) || !hasInput(b, input)) k.fail('These two do not fit together.');
+    const all = a.data.wires ?? [], old = oldOut && oldIn ? wireKey(from, { o: oldOut, to, i: oldIn }) : null, key = wireKey(from, { o: out, to, i: input });
+    const rest = old && old !== key ? all.filter(w => wireKey(from, w) !== old) : all;
+    if (rest.some(w => wireKey(from, w) === key)) return rest === all ? null : rest;
+    if (Math.hypot(b.prop.x - a.prop.x, b.prop.y - a.prop.y, b.prop.z - a.prop.z) > LIMIT.reach) k.fail(`That is too far for one wire: ${LIMIT.reach} metres is the most.`);
+    const wires = this.makeRoom(rest);
+    if (wires.length >= LIMIT.wiresOut) k.fail(`At most ${LIMIT.wiresOut} wires can leave one machine. Cut one of them, or put a second machine beside it for the rest.`);
+    if (rest === all && this.wires.size >= LIMIT.wires) k.fail(`This world is full: ${LIMIT.wires} wires is the limit. Cut some you no longer need.`);
+    return [...wires, { o: out, to, i: input, at: offsetTo(a.prop, b.prop) }];
+  }
+  /** Wires to things that were taken away wait for an undo to bring those back. When their place is needed they go, the oldest first. */
+  makeRoom(wires) {
+    if (wires.length < LIMIT.wiresOut) return wires;
+    const { props } = this.room, out = once(wires), waits = ({ to }) => !this.nodes.has(to) && !props.get(to) && !(props.kept ?? []).some(p => p.id === to);
+    for (let i = 0; i < out.length && out.length >= LIMIT.wiresOut;) if (waits(out[i])) out.splice(i, 1); else i++;
+    return out;
+  }
+  unlink(wire) {
+    const a = this.nodes.get(wire.from);
     if (!a) return;
-    const gone = wireKey(from, { o: out, to, i: input });
-    this.write(a, (a.data.wires ?? []).filter(w => wireKey(from, w) !== gone));
+    this.write(a, this.without(a, wire));
     this.run();
+  }
+  /** The wires of a gadget as they will be with one less. */
+  without(node, { from, out, to, in: input }) {
+    const gone = wireKey(from, { o: out, to, i: input });
+    return (node.data.wires ?? []).filter(w => wireKey(from, w) !== gone);
   }
   /** Saves the wires of a gadget. */
   write(node, wires) {
@@ -285,7 +310,7 @@ class Graph {
       found = true;
       return { ...w, to: n.id, at: offsetTo(src.prop, n.prop) };
     });
-    if (found) this.write(src, wires);
+    if (found) this.write(src, once(wires));
   }
   lost() {
     const out = new Set();
@@ -314,7 +339,7 @@ class Graph {
     for (const src of this.nodes.values()) {
       const old = src.data.wires;
       if (!old?.length) continue;
-      const wires = [];
+      let wires = [];
       for (const w of old) {
         const dst = this.nodes.get(w.to) ?? this.partner(src, w, null);
         if (!dst) { if (asleep.has(w.to)) wires.push(w); continue; }
@@ -322,6 +347,7 @@ class Graph {
         const at = offsetTo(src.prop, dst.prop);
         wires.push(dst.id === w.to && sameAt(at, w.at) ? w : { ...w, to: dst.id, at });
       }
+      wires = once(wires);
       if (wires.length !== old.length || wires.some((w, i) => w !== old[i])) this.write(src, wires);
     }
   }
@@ -411,7 +437,8 @@ class Graph {
       this.tell(node, input, box.value, player);
       return;
     }
-    if (kind === 'pulse') box.flip = !box.flip; else box.lit.set(key, !!v);
+    if (kind !== 'pulse') box.lit.set(key, !!v);
+    else { box.flip = !box.flip; const odd = box.odd ??= new Set(); if (!odd.delete(key)) odd.add(key); }
     this.relevel(node, input, player);
   }
   /** `input` is called for every change of the wires, not only of the result: a gate wants to count them. */

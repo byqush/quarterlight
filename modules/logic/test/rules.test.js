@@ -147,6 +147,56 @@ test('a round: lobby, sparks, a tie with two winners, late arrivals, leaving in 
   assert.equal(won.length, 3);
 }));
 
+test('a team pad that comes or goes: whoever plays without teams goes on so, whoever waits gets a side, and there is always a result', () => withStage(async st => {
+  const { ann } = st, bob = await second(st, 66, 62);
+  const cab = st.put('logic:game', 64, Y, 60, { data: { title: 'PADS', kind: 'round', seconds: 0, lobby: 0, goal: 1 } }), ended = st.put('logic:counter', 70, Y, 62, { data: { target: 9999 } });
+  st.wire(cab, 'won', ended, 'add'); st.wire(cab, 'ended', ended, 'add');
+  await st.walk(ann, 62, Y, 62);
+  const game = () => st.room.data.logicHall.games.get(cab.id), teams = () => [ann, bob].map(c => st.room.players.get(c.me.id).data.logicGame?.team);
+  const begin = async () => { ann.clear(); bob.clear(); for (const c of [ann, bob]) await c.request('logic.join', { id: cab.id }); };
+  const on = async () => { game().t0 = st.kernel.now(); await st.until(() => game().phase === 'on'); };
+  const score = async () => { game().point(st.room.players.get(ann.me.id), 1); const r = await moment(ann, 'result'); await moment(bob, 'result'); game().endsAt = 0; await st.until(() => game().phase === 'idle'); return r; };
+
+  await begin(); await on();
+  const pad = st.put('logic:team-pad', 80, Y, 80);
+  await st.tick(2);
+  const plain = await score();
+  assert.deepEqual([plain.won, plain.teams, plain.winner, st.shown(ended).n], [true, undefined, null, 2], 'put down while it runs');
+
+  st.room.props.remove(pad.id);
+  await begin();
+  const late = st.put('logic:team-pad', 80, Y, 80);
+  await st.until(() => teams().join() === 'a,b', 1500, 'a side for both while they wait');
+  await on();
+  const match = await score();
+  assert.deepEqual([match.won, match.teams, match.winner, st.shown(ended).n], [true, { a: 1, b: 0 }, 'Ember', 4], 'put down in the lobby');
+
+  await begin();
+  st.room.props.remove(late.id);
+  await st.until(() => teams().every(t => t === null), 1500, 'no sides without a pad');
+  await on();
+  assert.equal((await score()).teams, undefined);
+}));
+
+test('whoever waits for the next round and walks off is not put into it; whoever waits beside the game is', () => withStage(async st => {
+  const { ann } = st, bob = await second(st, 31, 98), cid = await second(st, 33, 98, 'Cid');
+  const cab = st.put('logic:game', 30, Y, 96, { data: { title: 'NEXT', kind: 'round', seconds: 0, lobby: 0 } });
+  st.put('logic:board', 30, Y, 40);
+  await st.walk(ann, 30, Y, 98);
+  await st.tick(2);
+  const game = st.room.data.logicHall.games.get(cab.id);
+  await ann.request('logic.join', { id: cab.id });
+  game.t0 = st.kernel.now();
+  await st.until(() => game.phase === 'on');
+  for (const c of [bob, cid]) await c.request('logic.join', { id: cab.id });
+  await st.walk(bob, 80, Y, 98); await st.walk(cid, 32, Y, 42);
+  await st.tick(2);
+  game.judge('stop');
+  game.endsAt = 0;
+  assert.equal((await moment(bob, 'left')).why, 'away');
+  assert.deepEqual([...game.players.values()].map(P => P.name), ['Cid']);
+}));
+
 test('teams are balanced, pads change them, a hold point scores for the team', () => withStage(async st => {
   const { ann } = st, won = wins(st), bob = await second(st, 70, 50);
   const cab = st.put('logic:game', 60, Y, 60, { data: { title: 'HOLD', kind: 'round', goal: 2, lobby: 0, teams: true } });

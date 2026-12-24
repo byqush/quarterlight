@@ -9,6 +9,8 @@ The Hunt: what Ida left behind, three trials, a fourth quarter that can only be 
 3. The fourth quarter comes from another person, or from a townsperson who has become a close friend.
 4. Four quarters wake the last cabinet at the foot of the great coin. The answer to its question becomes a world.
 
+**The coin.** There is one. The first who answers gets it, and it can change hands. When its holder deletes the account it goes to the earliest finisher who is left, or back on the glass for the next one. **Places** only grow: nobody inherits the place of somebody who has left. **Memory** belongs to everybody who had a hand in it, also while they are out or have not seen all rooms yet (note `memory.owed`). What is written and what is paid for it is one transaction (`engine.js`). Whoever is out when a quarter becomes theirs gets the sign for it after the next arrival (note `engine.unheard`).
+
 | Part | Server | Browser |
 | --- | --- | --- |
 | engine: who found, earned, gave what | `server/engine.js`, `page.js`, `rounds.js` | `client/lib.js`, `coin.js`, `label.js`, `rounds.js` |

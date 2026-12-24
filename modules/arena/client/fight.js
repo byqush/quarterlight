@@ -2,6 +2,7 @@
 //
 // arena.fight in the browser:
 //   advice(kind, sentence)      the word of advice on the card for a kind of blow (`kind` of fight.hurt or bout.blow). A blow may also bring its own as `word`
+//   still()                     a wave, a round or a match is over: takes the arcs away that show where a blow came from
 //   next(kind, fn)              what the card offers after a kind of bout: fn({ by, name, kind, bout }) -> { text, label, run? }. run may return a promise; its error is shown
 import { CHEER, EXTRA, LIFT_REACH, MSG, STATE, TELL, TIME } from '../shared/ids.js';
 import { PLACE } from '../shared/plan.js';
@@ -156,6 +157,7 @@ export function create(arena) {
     if (me.bout !== wasBout || me.state !== wasState) {
       if (me.bout && me.state === 'up') safeUntil = now + TIME.safe;             // just arrived, or on one's feet again
       if (me.bout && !wasBout && (player.mode === 'glide' || player.mode === 'hook')) player.setMode('air');
+      if (me.bout !== wasBout || me.state !== 'up') feel.still();
       wasBout = me.bout; wasState = me.state;
     }
     hush(!!me.bout && !!me.kind && me.kind !== 'court');
@@ -164,5 +166,5 @@ export function create(arena) {
     hud.frame(me, now, safeUntil);
     feel.frame(me, now);
   }, 700);
-  return { api: { advice: out.advice, next: out.next } };
+  return { api: { advice: out.advice, next: out.next, still: feel.still } };
 }

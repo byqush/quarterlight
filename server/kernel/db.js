@@ -5,17 +5,62 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const MAX_STATEMENTS = 600;
+// Another program (a backup, a database viewer) may hold the file. How long one write waits for it, in ms:
+const START_WAIT = 4000;                 // while nobody plays yet, and once more when the server stops
+const RUN_WAIT = 1500;                   // while people play. Everybody stands still meanwhile, and a page gives up a line that is silent for 4 s
+const LEAST_WAIT = 100, BRIEF = 20;      // Windows sleeps in steps of 16 ms, so 20 become up to 80
 const NEW_TABLE = /\bcreate\s+(?:virtual\s+)?table\s+(?:if\s+not\s+exists\s+)?["'`[]?([\w-]+)/gi;
 
 const bind = v => (v === undefined ? null : typeof v === 'boolean' ? Number(v) : v);
 
+const BUSY = 5, FULL = 13;               // result codes of SQLite, in the lowest byte
+/** Why a write failed: 'locked' (another program holds the file) and 'full' pass by themselves, 'other' may not. */
+export const whyNot = err => ({ [BUSY]: 'locked', [FULL]: 'full' })[err?.errcode & 0xff] ?? 'other';
+
 export function createDb(kernel) {
   mkdirSync(kernel.config.dataDir, { recursive: true });
   const raw = new DatabaseSync(join(kernel.config.dataDir, 'quarterlight.db'));
-  raw.exec('PRAGMA busy_timeout = 4000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY;');
+  raw.exec(`PRAGMA busy_timeout = ${START_WAIT}; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY;`);
   raw.exec('CREATE TABLE IF NOT EXISTS migrations (module TEXT NOT NULL, step TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (module, step)) STRICT');
 
   let closed = false;
+
+  // ── patience ────────────────────────────────────────────────────────────
+  // A short lock costs a pause and nothing else. A long one must not freeze the game: once a wait was in vain, nothing waits again in the same
+  // turn of the event loop, so the lines get a breath, and the next waits are shorter and shorter, in the end none at all, until a write works.
+  let most = START_WAIT, wait = START_WAIT, set = START_WAIT, inVain = false, hasty = false, held = false;      // held: a hasty write has just met the lock
+  function patience(ms) { if (ms !== set && !closed) { raw.exec(`PRAGMA busy_timeout = ${ms}`); set = ms; } }
+  function refused(err) {
+    if (whyNot(err) !== 'locked') return;
+    if (hasty) held = true;
+    if (hasty || inVain) return;
+    inVain = true;
+    wait = wait / 2 < LEAST_WAIT ? 0 : Math.floor(wait / 2);
+    patience(0);
+    setImmediate(() => { inVain = false; patience(wait); });
+  }
+  function written() {
+    held = false;
+    if (!inVain && wait === most) return;
+    inVain = false;
+    wait = most;
+    if (!hasty) patience(wait);
+  }
+  /** For writes that are tried again anyway, or that nobody misses: fn hardly waits for another program, and not at all when the last such write waited in vain: twenty worlds may want to be saved at once. */
+  function brief(fn) {
+    if (hasty || depth) return fn();
+    hasty = true;
+    patience(held ? 0 : Math.min(set, BRIEF));
+    try { return fn(); } finally { hasty = false; patience(inVain ? 0 : wait); }
+  }
+  /** Runs one statement. */
+  function ask(how, sql, args) {
+    try {
+      const result = prepare(sql)[how](...args.map(bind));
+      if (how === 'run') written();
+      return result;
+    } catch (err) { refused(err); throw err; }
+  }
 
   // ── statements ──────────────────────────────────────────────────────────
   const statements = new Map();          // sql -> prepared statement, least recently used first
@@ -36,7 +81,8 @@ export function createDb(kernel) {
 
   function tx(fn) {
     const level = depth, mark = waiting.length;
-    raw.exec(level ? `SAVEPOINT t${level}` : 'BEGIN IMMEDIATE');
+    try { raw.exec(level ? `SAVEPOINT t${level}` : 'BEGIN IMMEDIATE'); } catch (err) { refused(err); throw err; }
+    if (!level) written();
     depth++;
     let result;
     try {
@@ -103,18 +149,21 @@ export function createDb(kernel) {
 
   return {
     raw,
-    get: (sql, ...args) => prepare(sql).get(...args.map(bind)),
-    all: (sql, ...args) => prepare(sql).all(...args.map(bind)),
-    run: (sql, ...args) => prepare(sql).run(...args.map(bind)),
+    get: (sql, ...args) => ask('get', sql, args),
+    all: (sql, ...args) => ask('all', sql, args),
+    run: (sql, ...args) => ask('run', sql, args),
     tx,
     migrate: steps => migrate('kernel', steps),
     _migrate: migrate,
     _after: after,
+    _brief: brief,
+    /** People are here now, or they are leaving and everything has to be written. */
+    _playing(on) { most = wait = on ? RUN_WAIT : START_WAIT; if (!inVain) patience(wait); },
     _close() {
       if (closed) return;
-      closed = true;
       statements.clear();
-      raw.exec('PRAGMA optimize');
+      try { raw.exec('PRAGMA optimize'); } catch { /* it only makes the next start quicker, and a held or full file must not keep us from closing it */ }
+      closed = true;
       raw.close();
     },
   };

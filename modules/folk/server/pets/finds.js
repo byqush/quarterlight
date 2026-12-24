@@ -144,17 +144,16 @@ export function createFinds(folk) {
     if (s.room !== ctx.room?.key) k.fail('That lies in another place.');
     if (Math.hypot(s.x - ctx.player.x, s.z - ctx.player.z) > FIND_REACH || Math.abs(s.y - ctx.player.y) > FIND_REACH) k.fail('You cannot reach it from here. Go right up to it.');
     const lost = lostOf(s.item);
-    const today = k.db.tx(() => {
+    const { today, coins } = k.db.tx(() => {
       const own = load(me);
       if (own.today >= FINDS_A_DAY) k.fail('That is enough for one day. Tomorrow something else will be lost.');
       own.today++;
       own.found[s.item] = (own.found[s.item] ?? 0) + 1;
       k.inventory.add(me, s.item, 1, { key: `folk:find:${s.id}` });
       save(me, own);
-      return own.today;
+      return { today: own.today, coins: folk.pay(me, COINS, 'Found something that was lost', `find:${me}:${s.id}`) };
     });
     gone(me, w, between(WAY));
-    const coins = folk.pay(me, COINS, 'Found something that was lost', `find:${me}:${s.id}`);
     return { item: s.item, title: lost.title, note: lost.note, owner: lost.owner, coins, left: FINDS_A_DAY - today };
   }, { room: true });
 
@@ -184,11 +183,11 @@ export function createFinds(folk) {
             const s = load(userId);
             s.back[l.id] = s.day;
             save(userId, s);
+            folk.talk?.befriend?.(userId, l.owner, POINTS_BACK, 'gift');
+            folk.pay(userId, COINS_BACK, `${l.title}, back where it belongs`, `back:${stack.id}`);
             return true;
           });
           if (!given) return 'You had it a moment ago. Look again.';
-          folk.talk?.befriend?.(userId, l.owner, POINTS_BACK, 'gift');
-          folk.pay(userId, COINS_BACK, `${l.title}, back where it belongs`, `back:${stack.id}`);
           return { text: THANKS[l.owner], mood: 'glad' };
         },
       });

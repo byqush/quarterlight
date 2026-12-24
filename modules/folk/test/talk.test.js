@@ -151,8 +151,13 @@ test('a gift is asked for twice, leaves once, and is remembered after a restart'
     assert.equal((await ann.pick('ansel', 'gift')).gifts, undefined, 'nothing to give');
     k.inventory.add(me, 'economy:brass-gear', 2);
     k.inventory.add(me, 'folk:pet-mutt', 1);
+    // Like Ida's coin: friends may have it, but there is only one, and what is given to people of the city is gone.
+    k.reg.items.add({ id: 'folk:test-only-one', title: 'The only one', kind: 'keepsake', rarity: 'unique', stack: 1, tradable: true });
+    const only = k.inventory.add(me, 'folk:test-only-one', 1);
     const offer = await ann.pick('ansel', 'gift');
-    assert.deepEqual(offer.gifts.map(g => [g.item, g.qty]), [['economy:brass-gear', 2]], 'companions are no gifts');
+    assert.deepEqual(offer.gifts.map(g => [g.item, g.qty]), [['economy:brass-gear', 2]], 'companions are no gifts, and neither is a thing of which there is only one');
+    for (const pick of [`give:${only.id}`, `gift-yes:${only.id}`]) await assert.rejects(ann.pick('ansel', pick), /cannot give/);
+    assert.equal(k.inventory.count(me, 'folk:test-only-one'), 1);
     const { stack } = offer.gifts[0];
     // A browser that skips the question gets the question.
     const asked = await ann.pick('ansel', `gift-yes:${stack}`);

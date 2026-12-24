@@ -95,13 +95,40 @@ export function turnedCorner(box) {
   return [box.min[0] + k, box.min[1], box.min[2] - k];
 }
 
-/** The cells that take a clip from its old box to a new corner: what it leaves behind becomes air. Every cell is named once. */
-export function carryCells(clip, at, old) {
-  const [w, h, d] = clip.size, out = [];
-  const covered = (x, y, z) => { const a = x - at[0], b = y - at[1], c = z - at[2]; return a >= 0 && b >= 0 && c >= 0 && a < w && b < h && c < d && clip.cells[a + w * (c + d * b)] !== 0; };
+/** Where a cell of a clip of this size lies after shapeClip(clip, turns, mirror), along x and z: (x, z) -> x + width * z. Its height stays. */
+function placeAfter([w, , d], turns, mirror) {
+  const go = (x, z) => {
+    let a = w, b = d;
+    for (let n = turns & 3; n > 0; n--) { [x, z] = [z, a - 1 - x]; [a, b] = [b, a]; }
+    return [mirror === 'x' ? a - 1 - x : x, mirror === 'z' ? b - 1 - z : z];
+  };
+  const [x0, z0] = go(0, 0), [x1, z1] = go(1, 0), [x2, z2] = go(0, 1), width = turns & 1 ? d : w;
+  const base = x0 + width * z0, dx = x1 + width * z1 - base, dz = x2 + width * z2 - base;
+  return (x, z) => base + dx * x + dz * z;
+}
+
+/**
+ * The cells that take a clip from its old box to a new corner: what it leaves behind becomes air. Every cell is named once.
+ * turns, mirror: how shapeClip made this clip out of the old box.
+ * First what arrives, then what is left behind: a page that closes in the middle leaves a double, never a hole. Where the two places overlap, a block is
+ * named before the one that takes its old place, or a house lifted by one would lose a floor in between. In a turn on the spot that goes round in a ring
+ * of four, whose cells stand side by side in the list and so travel in one message. Taking it back goes the other way round, which is as safe.
+ */
+export function carryCells(clip, at, old, turns = 0, mirror = '') {
+  const [w, h, d] = clip.size, { cells } = clip, out = [], named = new Uint8Array(cells.length), chain = [];
+  const place = old && placeAfter(sizeOf(old), turns, mirror);
+  /** The place in the clip to which goes what stands now where cell i arrives, or -1 when nothing of the old box stands there. */
+  function displaced(i) {
+    const x = at[0] + i % w, y = at[1] + Math.floor(i / (w * d)), z = at[2] + Math.floor(i / w) % d;
+    if (x < old.min[0] || x > old.max[0] || y < old.min[1] || y > old.max[1] || z < old.min[2] || z > old.max[2]) return -1;
+    return place(x - old.min[0], z - old.min[2]) + w * d * (y - old.min[1]);
+  }
+  for (let i = 0; i < cells.length; i++) {
+    for (let k = i; k >= 0 && !named[k] && cells[k]; k = old ? displaced(k) : -1) { named[k] = 1; chain.push(k); }
+    while (chain.length) { const k = chain.pop(); out.push(at[0] + k % w, at[1] + Math.floor(k / (w * d)), at[2] + Math.floor(k / w) % d, cells[k]); }
+  }
+  const covered = (x, y, z) => { const a = x - at[0], b = y - at[1], c = z - at[2]; return a >= 0 && b >= 0 && c >= 0 && a < w && b < h && c < d && cells[a + w * (c + d * b)] !== 0; };
   if (old) for (let y = old.min[1]; y <= old.max[1]; y++) for (let z = old.min[2]; z <= old.max[2]; z++) for (let x = old.min[0]; x <= old.max[0]; x++) if (!covered(x, y, z)) out.push(x, y, z, 0);
-  let i = 0;
-  for (let y = 0; y < h; y++) for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) { const c = clip.cells[i++]; if (c) out.push(at[0] + x, at[1] + y, at[2] + z, c); }
   return out;
 }
 

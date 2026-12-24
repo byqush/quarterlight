@@ -4,18 +4,22 @@ import { ASK, TELL, TRADE, tradable } from '../shared/rules.js';
 
 const ANSWER_MS = 30000, COUNT_MS = 3000, LOOK_MS = 500;
 const PAUSE_MS = 20000;                          // after a no, before the same person may ask the same person again
+const RECALL_MS = 300000;                        // how long a page that was cut off may ask how its trade ended
 const NOTHING = 'Nothing changed hands.';
 
 export function create(eco) {
   const { k, goods } = eco, trades = new Map(), refused = new Map();
+  const ended = new Map();                       // trade id -> { people, done, at }: tables of the last minutes
 
-  // { id, people: [who asked, who was asked], open, until, version, closes, stop, sides: Map(user id -> { lots: [{ stack, item, qty }], coins, ready }) }
+  // { id, people: [who asked, who was asked], open, until, version, closes, stop, sides: Map(user id -> { lots: [{ stack, item, qty, look }], coins, ready }) }
+  // look: what the thing was like when it was put down. A dyed hat that is plain again is not what the other one agreed to.
   const nameOf = id => k.users.get(id)?.name ?? 'Somebody';
   const faceOf = id => { const u = k.users.get(id); return { id, name: u?.name ?? 'Somebody', color: u?.color ?? '#8d8799' }; };
   const otherOf = (t, id) => (t.people[0] === id ? t.people[1] : t.people[0]);
   const ofUser = id => [...trades.values()].filter(t => t.people.includes(id));
   const tableOf = id => ofUser(id).find(t => t.open) ?? null;
   const titleOf = item => goods.defOf(item)?.title ?? 'Something';
+  const lookOf = stack => JSON.stringify(stack?.meta ?? null);
   const reachable = (to, from) => k.tryUse('accounts')?.allows?.(to, 'trade', from) ?? true;
 
   /** Why two people cannot sit at one table, or null. */
@@ -39,6 +43,7 @@ export function create(eco) {
   function end(t, reason, done = false) {
     if (!trades.delete(t.id)) return;
     t.stop?.();
+    if (t.open) ended.set(t.id, { people: t.people, done, at: k.now() });
     for (const id of t.people) k.net.toUser(id, TELL.over, { trade: t.id, done, reason: typeof reason === 'function' ? reason(id) : reason });
   }
   /** Somebody goes away: every table and every question of theirs ends, and the others learn why. */
@@ -106,10 +111,12 @@ export function create(eco) {
     return {};
   });
 
+  /** Answers how the table ended: done true or false, null when nobody knows any more. A page whose line broke in the middle asks this way as well. */
   k.net.on('economy.trade-leave', { schema: ASK['economy.trade-leave'], rate: [20, 10] }, ({ user }, { trade }) => {
     const t = trades.get(trade);
     if (t?.people.includes(user.id)) end(t, id => (id !== user.id && t.open ? `${user.name} stepped away from the table. ${NOTHING}` : null));
-    return {};
+    const past = ended.get(trade);
+    return { done: past?.people.includes(user.id) ? past.done : null };
   });
 
   // ── the table ───────────────────────────────────────────────────────────
@@ -122,7 +129,7 @@ export function create(eco) {
       const stack = k.inventory.get(id), def = goods.defOf(stack?.item);
       if (!stack || stack.userId !== user.id || stack.qty < qty) k.fail('You do not have that many any more.');
       if (!tradable(def)) k.fail(`${def?.title ?? 'That'} cannot change hands.`);
-      next.push({ stack: id, item: stack.item, qty });
+      next.push({ stack: id, item: stack.item, qty, look: lookOf(stack) });
     }
     if (coins > k.wallet.balance(user.id)) k.fail(`You have only ${k.wallet.balance(user.id)} coins.`);
     side.lots = next;
@@ -146,12 +153,13 @@ export function create(eco) {
     return {};
   });
 
-  /** What somebody promised and does not have any more, as a sentence, or null. */
+  /** What somebody promised and does not have any more, or not like that, as a sentence, or null. */
   function missing(t, userId) {
     const { lots, coins } = t.sides.get(userId);
-    for (const { stack: id, item, qty } of lots) {
+    for (const { stack: id, item, qty, look } of lots) {
       const stack = k.inventory.get(id);
       if (!stack || stack.userId !== userId || stack.qty < qty) return `${nameOf(userId)} does not have ${qty > 1 ? `${qty} × ` : ''}${titleOf(item)} any more.`;
+      if (lookOf(stack) !== look) return `${nameOf(userId)} has changed ${titleOf(item)}.`;
     }
     return k.wallet.balance(userId) < coins ? `${nameOf(userId)} does not have ${coins} coins any more.` : null;
   }
@@ -184,7 +192,7 @@ export function create(eco) {
   }
 
   // ── what can come in between ────────────────────────────────────────────
-  /** Something was used up, sold or spent elsewhere. While both are ready that ends the trade; before, it only leaves the table. */
+  /** Something was used up, sold, spent or dyed elsewhere. While both are ready that ends the trade; before, the table shows what is left, and how it looks now. */
   function recheck(userId) {
     const t = tableOf(userId), gone = t && missing(t, userId);
     if (!gone) return;
@@ -192,13 +200,13 @@ export function create(eco) {
     const side = t.sides.get(userId);
     side.lots = side.lots.flatMap(lot => {
       const stack = k.inventory.get(lot.stack), qty = stack?.userId === userId ? Math.min(lot.qty, stack.qty) : 0;
-      return qty ? [{ ...lot, qty }] : [];
+      return qty ? [{ ...lot, qty, look: lookOf(stack) }] : [];
     });
     side.coins = Math.min(side.coins, k.wallet.balance(userId));
     touch(t);
     push(t, gone);
   }
-  k.bus.on('item:remove', ({ userId }) => { if (trades.size) recheck(userId); });
+  for (const event of ['item:remove', 'avatars:dye']) k.bus.on(event, ({ userId }) => { if (trades.size) recheck(userId); });
   k.bus.on('wallet:change', ({ userId, amount }) => {
     if (!trades.size) return;
     if (amount < 0) { recheck(userId); return; }
@@ -207,9 +215,13 @@ export function create(eco) {
   });
 
   k.bus.on('user:offline', ({ user }) => quit(user.id, 'lost the connection.'));
+  // Also when a new line takes the place of an old one that died without a word: nobody goes offline then, but the page has cleared its table.
+  k.bus.on('room:lost', ({ player }) => quit(player.id, 'lost the connection.'));
   k.bus.on('room:leave', ({ player }) => quit(player.id, 'went away.'));
   // Whoever opens a second tab keeps the place in the room, but the new page knows nothing of the table. It always begins by travelling.
   k.net.use((ctx, type) => { if (type === 'travel' && trades.size) quit(ctx.user.id, 'went away.'); });
+  // Said while both can still hear it. Otherwise one of them would read that the other went away, and that one nothing at all.
+  k.bus.on('server:stop', () => { for (const t of [...trades.values()]) end(t, t.open ? `The house is closing for a moment. ${NOTHING}` : null); });
   k.bus.on('user:claim', ({ user }) => { const t = tableOf(user.id); if (t) push(t); });      // a guest with a password may give from now on
 
   k.every(LOOK_MS, () => {
@@ -221,6 +233,7 @@ export function create(eco) {
       else if (t.open && k.tryUse('accounts')?.blocked?.(a, b)) end(t, `The table was cleared. ${NOTHING}`);
     }
     for (const [key, until] of refused) if (until < now) refused.delete(key);
+    for (const [id, { at }] of ended) if (at < now - RECALL_MS) ended.delete(id);
   });
 
   return { busy: userId => tableOf(userId) !== null };

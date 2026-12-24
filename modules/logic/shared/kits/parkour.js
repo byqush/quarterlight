@@ -1,4 +1,4 @@
-// Rooftop Run: up with the lift, over the sweeper, across the canyon and round again, always a little higher.
+// Over the Roofs: up with the lift, over the sweeper, across the canyon and round again, always a little higher.
 //
 //   x 0  2 3         12     17        25     31        39 40     z grows towards the plaza and the entrance, feet at
 //     W |               z 2..5  C  12            T  22     | E    C: checkpoint 2, shutter, launch pad     T: finish, teleporter down
@@ -176,12 +176,12 @@ function clutter(b) {
   b.box(31, h, 15, 31, h, 16, 'machine-vent');
   wall('core:neon', 39.98, 21, 23.5, -HALF, { text: 'ROUND WE GO', color: ROSE, border: true });
   wall('core:neon', 35, 19.4, 9.02, 0, { text: 'ONE MORE', color: TEAL, border: true });
-  wall('core:marquee', 21, 10.5, 40.02, 0, { text: 'ROOFTOP RUN', back: BULB, frame: EMBER });
+  wall('core:marquee', 21, 10.5, 40.02, 0, { text: 'OVER THE ROOFS', back: BULB, frame: EMBER });
 }
 
 function plaza(b, d) {
-  b.prop(null, 'core:arch', 21, 1, d - 1.6, { data: { text: 'ROOFTOP RUN', color: EMBER } });
-  b.prop('game', 'logic:game', 16.4, 1, 43, { data: { title: 'ROOFTOP RUN', kind: 'run', color: EMBER } });
+  b.prop(null, 'core:arch', 21, 1, d - 1.6, { data: { text: 'OVER THE ROOFS', color: EMBER } });
+  b.prop('game', 'logic:game', 16.4, 1, 43, { data: { title: 'OVER THE ROOFS', kind: 'run', color: EMBER } });
   b.prop(null, 'logic:board', 14.5, 5, 40.02);
   b.prop(null, 'core:notice-board', 4, 1, 44.6, { yaw: 0.5, data: { title: 'HOW IT GOES', text: 'The lift takes you up. Your clock starts under the first line.\n\nThree checkpoints. If you fall, you are back at the last one.' } });
   b.prop(null, 'core:lamp-globe', 4, 1, 41.2).prop(null, 'core:lamp-globe', 24.6, 1, 41.4).prop(null, 'core:lamp-globe', 37.6, 1, 41.4);
@@ -190,7 +190,7 @@ function plaza(b, d) {
 }
 
 export default {
-  id: 'parkour', title: 'Rooftop Run', icon: 'move', players: '1 or more', minutes: 3, size: [42, 30, 48],
+  id: 'parkour', title: 'Over the Roofs', icon: 'move', players: '1 or more', minutes: 3, size: [42, 30, 48],
   blurb: 'Moving platforms, fading tiles, a long way down. Falling costs you only seconds.',
   build(b) {
     const [w, , d] = b.size;

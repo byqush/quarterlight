@@ -269,6 +269,70 @@ test('the starter leaves, somebody says no, two signs at once, and an empty room
   } finally { await s.stop(); }
 }, { open: 3500 }));
 
+test('a no to one card is a no to that race only: not to the others, and not to the race one has just accepted', () => quick(async () => {
+  const s = await server({ only: ['core', 'race'] });
+  try {
+    const [ann, ben, cy] = [await s.client({ name: 'Ann' }), await s.client({ name: 'Ben' }), await s.client({ name: 'Cy' })];
+    for (const c of [ann, ben, cy]) { await c.enter('chutes'); walk(c); }
+    const room = roomOf(s, ann), names = id => room.state.get(STATE.race(id)).racers.map(r => r.name);
+    const a = await ann.request(MSG.open, { track: 'change' }), b = await ben.request(MSG.open, { track: 'mile' });
+    await cy.next(MSG.ask, d => d.race === a.race); await cy.next(MSG.ask, d => d.race === b.race);
+    await cy.request(MSG.quit, { race: b.race });
+    assert.ok(!room.data.raceControl.runOf(room.players.get(cy.me.id)));
+    await cy.request(MSG.join, { race: a.race });
+    await cy.request(MSG.quit, { race: b.race });                               // the other card, answered late
+    assert.deepEqual(names(a.race), ['Ann', 'Cy']);
+    // Only Ben was told no: he does not ask again so soon, Ann may.
+    await ann.request(MSG.quit); await cy.request(MSG.quit); await ben.request(MSG.quit);
+    cy.clear();
+    const c = await ann.request(MSG.open, { track: 'change' }), d = await ben.request(MSG.open, { track: 'mile' });
+    await cy.next(MSG.ask, m => m.race === c.race);
+    assert.equal(cy.got(MSG.ask).some(m => m.race === d.race), false);
+  } finally { await s.stop(); }
+}, { open: 15000 }));
+
+test('back onto the road before the line is back onto the grid', () => quick(async () => {
+  const s = await server({ only: ['core', 'race'] });
+  try {
+    const ann = await s.client({ name: 'Ann' });
+    await ann.enter('chutes'); walk(ann);
+    await ann.request(MSG.open, { track: 'change' });
+    const seat = await seatOf(ann), me = roomOf(s, ann).players.get(ann.me.id), r = roomOf(s, ann).data.raceControl.racerOf(me), place = change.grid[r.slot];
+    await sleep(seat.hold - s.kernel.now() + 60);
+    await ann.request(MSG.back);
+    assert.ok(Math.hypot(r.cart.x - place.x, r.cart.z - place.z) < 0.5, 'where it began');
+    assert.equal(r.run.falls, 1);
+    // behind the line the last gate counts, as before
+    await follow(s, ann, seat, { from: change.ribbon.length - 4, until: m => m > change.ribbon.length + 30 });
+    await ann.request(MSG.back);
+    assert.ok(Math.hypot(r.cart.x - place.x, r.cart.z - place.z) > 4);
+  } finally { await s.stop(); }
+}));
+
+test('a medal and its coins: when the coins cannot be paid, the next time pays both', () => quick(async () => {
+  const s = await server({ only: ['core', 'economy', 'race'] });
+  try {
+    const ann = await s.client({ name: 'Ann' }), { wallet } = s.kernel, { grant } = wallet;
+    await ann.enter('chutes'); walk(ann);
+    // The way round is driven elsewhere: here the last gate counts as passed, and the line lies five metres ahead.
+    const race = async () => {
+      ann.clear();
+      await ann.request(MSG.open, { track: 'change' });
+      const seat = await seatOf(ann), room = roomOf(s, ann);
+      room.data.raceControl.runOf(room.players.get(ann.me.id)).gate = change.gates.length - 1;
+      await follow(s, ann, seat);
+      return ann.next(MSG.done);
+    };
+    wallet.grant = (id, n, reason, ...more) => { if (/Small Change/.test(reason) && !/Drove/.test(reason)) throw new Error('the disk is full'); return grant.call(wallet, id, n, reason, ...more); };
+    const first = await race();
+    assert.ok(first.medal); assert.equal(first.coins, 10, 'only for coming in');
+    wallet.grant = grant;
+    const second = await race();
+    assert.equal(second.medal, 'gold'); assert.equal(second.coins, 10 + 40 + 25 + 15);
+    assert.equal((await race()).coins, 10, 'and never again');
+  } finally { await s.stop(); }
+}));
+
 test('whoever sits in a cart is asked from the other end of the yard, whoever only walks there is not', () => quick(async () => {
   const s = await server({ only: ['core', 'race'] });
   try {
@@ -321,6 +385,25 @@ test('a road somebody built: its own book, no coins, news only when it is long e
 
     me().teleport(arch.x + 90, 40, arch.z, 0); ann.move(arch.x + 90, 40, arch.z); await sleep(100);
     await assert.rejects(ann.request(MSG.open, { track: id }), /too far away/);
+    me().teleport(arch.x, 8.6, arch.z + 3, 0); ann.move(arch.x, 8.6, arch.z + 3); await sleep(100);
+
+    // Somebody else's race is no way through a wall either, unless one was asked.
+    const bob = await s.client({ name: 'Bob' });
+    await bob.enter(world.slug); walk(bob);
+    const b = () => room.players.get(bob.me.id), to = async (x, y, z) => { b().teleport(x, y, z, 0); bob.move(x, y, z); await sleep(100); };
+    await to(arch.x + 90, 40, arch.z);
+    const { race: theirs } = await ann.request(MSG.open, { track: id });
+    await assert.rejects(bob.request(MSG.join, { race: theirs }), /too far away/);
+    assert.ok(Math.abs(b().x - arch.x) > 80);
+    await to(arch.x, 8.6, arch.z + 3);
+    await bob.request(MSG.join, { race: theirs });
+    await ann.request(MSG.quit); await bob.request(MSG.quit);
+    await to(arch.x, 8.6, arch.z + 3);
+    const { race: other } = await ann.request(MSG.open, { track: id });
+    await bob.next(MSG.ask, d => d.race === other && d.until > s.kernel.now());
+    await to(arch.x + 90, 40, arch.z);
+    await bob.request(MSG.join, { race: other });                                  // asked is asked, wherever one has walked since
+    await bob.request(MSG.quit); await ann.request(MSG.quit); await bob.close();
     me().teleport(arch.x, 8.6, arch.z + 3, 0); ann.move(arch.x, 8.6, arch.z + 3); await sleep(100);
 
     /** One race: the cart is set down before every gate and rolls through it. */

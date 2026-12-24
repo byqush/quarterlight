@@ -1,7 +1,7 @@
 // The Raising: a blueprint stands in a world as a ghost, everybody who comes by pours blocks into it, and with the last pour it rises.
 // A site belongs to a world and lives in the table build_sites until its cornerstone is set. What is still missing is never stored:
 // it is read from the world, so blocks that were already right, placed by hand or taken away again always count as what they are.
-import { roleAtLeast } from '../../../../shared/constants.js';
+import { LIMITS, roleAtLeast } from '../../../../shared/constants.js';
 import { MSG, LIMIT } from '../../shared/ids.js';
 import { clipCells, clipProps, countCells, mirrorClip, packClip, turnClip, unpackClip } from '../../shared/clip.js';
 import { LEAD_MS, POUR_MS, Progress, REACH, gapTo, packBits, pourSize, timeline } from '../../shared/raising.js';
@@ -122,13 +122,21 @@ export function createSites(k, library) {
     k.after(Math.max(50, site.finale + timeline(site.clip).length - k.now()), () => complete(site));
   }
 
-  /** The light has gone out: things take their places, the stone is set, and the Raising is history. */
+  /** The things of a blueprint that this server knows, where they are going to stand. */
+  const thingsOf = (clip, at) => clipProps(clip, at).filter(p => k.reg.props.has(p.type));
+
+  /** The light has gone out: the stone is set, things take their places, and the Raising is history. */
   function complete(site) {
     const [room] = site.rooms.keys();
     if (!room || !worlds.get(site.worldId)?.has(site.id)) return;                   // everybody left: it is done when the world opens again
-    const helpers = ranked(site), put = p => { try { room.props.add({ ...p, by: site.byId }); return true; } catch (err) { k.log.warn(`The Raising "${site.title}" could not set a thing down: ${err.message}`); return false; } };
-    for (const p of clipProps(site.clip, site.at)) if (k.reg.props.has(p.type) && !put(p)) break;
-    if (helpers.length) put({ type: 'build:cornerstone', ...restingPlace(room, site), data: { title: site.title, names: helpers.slice(0, NAMES).map(p => p.name), more: Math.max(0, helpers.length - NAMES), blocks: site.rooms.get(room).total, at: Math.round(k.now()) } });
+    const helpers = ranked(site), put = p => { try { return Boolean(room.props.add({ ...p, by: site.byId })); } catch (err) { k.log.warn(`The Raising "${site.title}" could not set a thing down: ${err.message}`); return false; } };
+    // The names first: benches can be put down by hand afterwards, the stone cannot.
+    const stone = !helpers.length || put({ type: 'build:cornerstone', ...restingPlace(room, site), data: { title: site.title, names: helpers.slice(0, NAMES).map(p => p.name), more: Math.max(0, helpers.length - NAMES), blocks: site.rooms.get(room).total, at: Math.round(k.now()) } });
+    const things = thingsOf(site.clip, site.at), missing = things.filter(p => !put(p)).length;
+    if (!stone || missing) {
+      const full = room.props.all().length >= LIMITS.propsPerWorld, lost = [!stone && 'the cornerstone', missing && `${missing} ${missing === 1 ? 'thing' : 'things'}`].filter(Boolean).join(' and ');
+      room.send('notice', { text: `"${site.title}" stands without ${lost}: ${full ? 'this world is full.' : 'there was no place for that.'}${missing ? ` ${full ? 'Take something away, then the' : 'The'} missing things can be put down by hand.` : ''}`, kind: 'warn' });
+    }
     forget(site, 'raised');
     k.bus.emit('build:raised', { room, blueprintId: site.blueprintId, userIds: helpers.map(p => p.id) });
   }
@@ -176,6 +184,9 @@ export function createSites(k, library) {
     if (!k.worlds.can(user, room.world, 'build', { room, cells })) k.fail('You cannot build in that place.');
     const progress = new Progress(clip, at, readerOf(room));
     if (!progress.left) k.fail('Exactly this stands there already.');
+    // Its things and its stone come last, after all the work. The other Raisings here want theirs as well.
+    const coming = [...sites.values()].reduce((n, s) => n + thingsOf(s.clip, s.at).length + 1, thingsOf(clip, at).length + 1);
+    if (room.props.all().length + coming > LIMITS.propsPerWorld) k.fail(`This world is too full for it: ${LIMITS.propsPerWorld.toLocaleString('en-US')} things is the limit, and the blueprint brings ${coming === 1 ? 'a cornerstone' : 'some of its own and a cornerstone'}. Take some things away first.`);
     const dx = player.x - at[0] - clip.size[0] / 2, dz = player.z - at[2] - clip.size[2] / 2, side = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 0 : 2;
     const row = { id: k.uid('rs'), world_id: room.world.id, blueprint_id: d.id, title, by_id: user.id, by_name: user.name, clip: JSON.stringify(packClip(clip)), x: at[0], y: at[1], z: at[2], side, helpers: '{}', finale: 0, created: k.now() };
     db.run(`INSERT INTO build_sites (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`, ...Object.values(row));
@@ -200,6 +211,9 @@ export function createSites(k, library) {
     const people = [...room.players.values()].filter(p => gapTo(site.at, site.clip.size, p.x, p.y, p.z) < 1);
     const inside = (p, x, y, z) => Math.abs(p.x - x - 0.5) < SHOULDER && Math.abs(p.z - z - 0.5) < SHOULDER && y + 0.98 > p.y && y < p.y + HEAD;
     const cells = progress.next(pourSize(progress.total), d.at, (x, y, z) => !people.some(p => inside(p, x, y, z))), before = progress.left;
+    // It is built with the right of whoever called for it, or of the one who pours. Both may have lost it since, and then it rests.
+    const may = who => Boolean(who) && k.worlds.can(who, room.world, 'build', { room, cells });
+    if (!may(k.users.get(site.byId)) && !may(user)) k.fail(site.byId === user.id ? 'This Raising rests: you called for it, and you may not build here now. Ask the owner of the world, or call it off.' : `This Raising rests: ${site.byName} called for it and may not build here now. ${site.byName} or the owner of the world can call it off.`);
     if (!cells.length) k.fail(people.length === 1 && people[0] === player ? 'You are standing where the next blocks belong. Step aside and pour again.' : 'Somebody stands where the next blocks belong.');
     pouring = site;
     try { room.edit(cells, { by: user.id }); } finally { pouring = null; }

@@ -139,11 +139,13 @@ export function createFeel(arena, { veil }) {
     }
     if (known.size) for (const id of known.keys()) if (!app.players.get(id)) known.delete(id);
   }
-  app.bus.on('world:leave', () => { known.clear(); stopped.length = 0; for (const a of arrows) { a.until = 0; a.svg.style.opacity = 0; } });
+  /** What was struck a moment ago is over: nobody has to look for the one who did it. */
+  function still() { for (const a of arrows) if (a.until) { a.until = 0; a.svg.style.opacity = 0; } }
+  app.bus.on('world:leave', () => { known.clear(); stopped.length = 0; still(); });
 
   let beat = 0, look = 0;
   return {
-    hurt,
+    hurt, still,
     frame(me, now) {
       const t = performance.now();
       turnArrows(t);

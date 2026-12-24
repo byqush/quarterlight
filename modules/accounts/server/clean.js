@@ -4,6 +4,8 @@
 import { REFUSED, REFUSED_PHRASES, MASKED, HARMLESS } from './words.js';
 
 const HIDDEN = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFE00-\uFE0E\uFEFF\uFFA0\uFFF9-\uFFFB]/g;
+// The rest of what nobody can see. An emoji may keep the sign that makes it colourful, and a flag the letters it is made of.
+const UNSEEN = /(?<=[\p{L}\p{M}\p{Nd}])\uFE0F(?!\u20E3)|(?<![\u{1F3F4}\u{E0020}-\u{E007F}])[\u{E0000}-\u{E007F}]|[\u{E0080}-\u{E0FFF}]/gu;
 const PILE = /(\p{M}{2})\p{M}+/gu;                      // a tower of accents over one letter
 const FLOOD = /(\P{Nd})\1{9,}/gu;                       // the same sign more than nine times
 const LONGEST = 4000;
@@ -79,7 +81,7 @@ const isIn = (pattern, word, joined) => pattern.whole.test(word) || (!joined && 
  * opts.strict: for names and other lasting labels, where swearing is refused instead of masked.
  */
 export function clean(input, { strict = false } = {}) {
-  const text = String(input ?? '').slice(0, LONGEST).normalize('NFC').replace(HIDDEN, '').replace(PILE, '$1').replace(FLOOD, (run, c) => c.repeat(9)).trim();
+  const text = String(input ?? '').slice(0, LONGEST).normalize('NFC').replace(HIDDEN, '').replace(UNSEEN, '').replace(PILE, '$1').replace(FLOOD, (run, c) => c.repeat(9)).trim();
   const chars = [...text], words = wordsOf(chars), joined = rejoined(words);
   const no = reason => ({ text, ok: false, reason });
   const found = pattern => [...words.filter(w => isIn(pattern, w.s, false)), ...joined.filter(w => isIn(pattern, w.s, true))];

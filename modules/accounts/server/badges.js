@@ -84,7 +84,9 @@ export function createBadges(a) {
     reached(userId, key, now, now - 1);
   }
   function best(userId, key, n) {
-    if (n > 0) reached(userId, key, data.progress.best(userId, key, n), Math.floor(n) - 1);
+    if (!(n > 0)) return;
+    const before = data.progress.get(userId, key);         // a record can jump: from 1 to 12 passes 5 as well
+    reached(userId, key, data.progress.best(userId, key, n), before);
   }
 
   function follow(rule, p) {

@@ -109,6 +109,21 @@ test('a broken line neither kills nor leaves anything behind', async () => {
   } finally { await y.stop(); }
 });
 
+test('a fight that takes in whoever stands there waits for a broken line', async () => {
+  const { room, arena, bob, stop } = await yard();
+  try {
+    const b = room.players.get(bob.me.id);
+    b.teleport(80, G, 112);
+    await bob.drop();
+    await until(() => b._lostAt > 0);
+    arena.fight.open(room, { kind: 'test', auto: true, area: { x: 80, y: G, z: 112, w: 10, h: 6, d: 10 } });
+    await sleep(500);
+    assert.ok(!arena.fight.of(b), 'nobody is taken into a fight who cannot see it');
+    await bob.reconnect();
+    await until(() => arena.fight.of(b));
+  } finally { await stop(); }
+});
+
 test('no gliding and no coin line in a fight, and both again afterwards', async () => {
   const y = await yard({ only: ['core', 'motion', 'arena'] });
   try {

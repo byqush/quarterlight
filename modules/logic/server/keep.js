@@ -21,7 +21,7 @@ class Shelf {
     for (const [key, value] of Object.entries(k.store.all(this.scope))) if (key.startsWith(PREFIX)) this.texts.set(key.slice(PREFIX.length), JSON.stringify(value));
   }
 
-  /** What a gadget knew when it was last here, or null: { s: state, f: { input: flipped }, v: { input: number } }. */
+  /** What a gadget knew when it was last here, or null: { s: state, f: { input: flipped }, o: { input: [keys of wires with an odd number of pulses] }, v: { input: number } }. */
   take(id) {
     const text = this.texts.get(id) ?? this.stash.get(id);
     this.stash.delete(id);
@@ -33,9 +33,10 @@ class Shelf {
     if (Object.keys(node.state).length) out.s = node.state;
     for (const [port, box] of Object.entries(node.inputs)) {
       if (box?.flip) (out.f ??= {})[port] = true;
+      if (box?.odd?.size) (out.o ??= {})[port] = [...box.odd];
       if (box?.value !== undefined) (out.v ??= {})[port] = box.value;
     }
-    return out.s || out.f || out.v ? JSON.stringify(out) : '';
+    return out.s || out.f || out.o || out.v ? JSON.stringify(out) : '';
   }
 
   /** Adds what a gadget knows to `news` when the store does not have it yet. */

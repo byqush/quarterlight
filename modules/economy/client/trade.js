@@ -8,6 +8,7 @@ const GAP_MS = 180;                              // between two changes of the o
 const TYPE_MS = 450;                             // after the last digit of an amount of coins
 const LOOK_MS = 1200;                            // after a change by the other one the big button rests: nobody agrees by a click meant for the table before
 const COUNT_MS = 3000;
+const TWICE_MS = 500;                            // after 'Agree' the same button says 'Stop': the second half of a double click must not take the word back
 
 function defineSounds(audio) {
   const def = soundsOf(audio, 'ui');
@@ -28,6 +29,7 @@ export function create(eco) {
   let draft = null, sending = false, last = 0;   // the own side as it should be; it runs ahead of the server until the answer is there
   let waiting = null;                            // the own question: { trade, user, name }
   let redraw = null;                             // draws the open panel
+  let cut = null;                                // the table at which the line broke, until the server has said how it ended
   const questions = new Map();                   // trade id -> takes back the card on the screen
   defineSounds(app.audio);
 
@@ -97,7 +99,7 @@ export function create(eco) {
   });
 
   // ── what the server says ────────────────────────────────────────────────
-  const sideKey = s => JSON.stringify([s.lots.map(l => [l.stack, l.qty]), s.coins]);
+  const sideKey = s => JSON.stringify([s.lots.map(l => [l.stack, l.qty, l.meta]), s.coins]);      // meta: dyed meanwhile is another thing
   let restUntil = 0, message = null, flash = false;
 
   app.net.on(TELL.trade, now => {
@@ -129,19 +131,19 @@ export function create(eco) {
     questions.delete(trade);
     if (waiting?.trade === trade) wait(null);
     if (table?.trade === trade) {
-      const { other, you } = table;
+      const was = table;
       forget();
-      if (done) {
-        const got = [...other.lots.map(l => many(l.item, l.qty)), ...(other.coins ? [`${fmt(other.coins)} coins`] : [])], body = app.players.get(other.id);
-        app.audio.play('economy:trade-done');
-        if (body) app.fx.burst('sparks', [(app.player.x + body.x) / 2, (app.player.y + body.y) / 2 + 1.2, (app.player.z + body.z) / 2], { color: '#ffd27a' });
-        app.ui.toast(got.length ? `From ${other.name}: ${got.length > 3 ? `${got.slice(0, 2).join(', ')} and ${got.length - 2} more` : got.join(', ')}.` : `${other.name} has your ${you.lots.length ? 'gift' : 'coins'} now.`, { kind: 'good', icon: 'handshake' });
-        return;
-      }
+      if (done) { celebrate(was); return; }
       if (reason) app.audio.play('economy:trade-dark');
     }
     if (reason) app.ui.toast(reason, { kind: 'warn', icon: 'handshake' });
   });
+  function celebrate({ other, you }) {
+    const got = [...other.lots.map(l => many(l.item, l.qty)), ...(other.coins ? [`${fmt(other.coins)} coins`] : [])], body = app.players.get(other.id);
+    app.audio.play('economy:trade-done');
+    if (body) app.fx.burst('sparks', [(app.player.x + body.x) / 2, (app.player.y + body.y) / 2 + 1.2, (app.player.z + body.z) / 2], { color: '#ffd27a' });
+    app.ui.toast(got.length ? `From ${other.name}: ${got.length > 3 ? `${got.slice(0, 2).join(', ')} and ${got.length - 2} more` : got.join(', ')}.` : `${other.name} has your ${you.lots.length ? 'gift' : 'coins'} now.`, { kind: 'good', icon: 'handshake' });
+  }
 
   /** The table is gone. The panel closes without telling the server that somebody left. */
   function forget() {
@@ -153,8 +155,20 @@ export function create(eco) {
     for (const close of questions.values()) close();
     questions.clear();
     if (!table) return;
+    cut = table;
     forget();
-    app.ui.toast('The connection broke, so the trade is over. Your bag shows what is yours.', { kind: 'warn', icon: 'handshake' });
+    app.ui.toast('The connection broke in the middle of the trade. As soon as it is back, you hear how the trade ended.', { kind: 'warn', icon: 'handshake' });
+  });
+  // The server clears the table when it notices the break. If both had agreed before that, the swap was done all the same: only the server knows.
+  app.bus.on('net:back', async () => {
+    if (!cut) return;
+    const was = cut;
+    let done;
+    try { ({ done } = await ask('trade-leave', { trade: was.trade })); } catch { if (!app.net.online) return; done = null; }      // cut off again: it is asked the next time
+    if (cut !== was) return;
+    cut = null;
+    if (done) celebrate(was);
+    else app.ui.toast(done === false ? 'The trade is over. Nothing changed hands.' : 'The trade is over. Your bag shows what is yours.', { kind: 'warn', icon: 'handshake' });
   });
 
   // ── the own side ────────────────────────────────────────────────────────
@@ -212,7 +226,7 @@ export function create(eco) {
       if (!table) return undefined;
       const { trade, other } = table, slots = new Map(), bag = new Map();
       const name = own => (own ? 'What you give' : other.name);
-      let picked = null, typing = 0, ticked = 0, count = 0;
+      let picked = null, typing = 0, ticked = 0, count = 0, agreed = -TWICE_MS, held = false;         // held: the big button had the focus when it went to rest
 
       const side = (name, color, own) => {
         const lamp = h('span.economy-lamp', null, h('i', { 'aria-hidden': 'true' }), h('span')), grid = h('div.economy-slots', { role: 'group', 'aria-label': own ? 'What you give' : `What ${name} gives` });
@@ -225,7 +239,11 @@ export function create(eco) {
       const left = side('You', app.store.get('me')?.color ?? '#8d8799', true), right = side(other.name, other.color, false);
       const clock = h('div.economy-clock', { 'aria-hidden': 'true' }), say = h('p.economy-table-say', { role: 'status' });
       const tools = h('div.economy-lot-tools', { hidden: true }), strip = h('div.economy-tiles.economy-strip', { role: 'group', 'aria-label': 'Your bag' }), below = h('div.economy-below');
-      const key = h('button.primary.big', { onclick: () => ready(!table?.you.ready) });
+      const key = h('button.primary.big', { onclick() {
+        const on = !table?.you.ready;
+        if (on) agreed = performance.now(); else if (performance.now() - agreed < TWICE_MS) return;
+        ready(on);
+      } });
       el.classList.add('economy-trade-body');
       el.replaceChildren(h('div.economy-table', null, left.root, clock, right.root), below, h('footer.economy-trade-foot', null, say, key));
 
@@ -244,17 +262,17 @@ export function create(eco) {
       function drawSide(part, data, own) {
         const seen = new Set();
         data.lots.forEach((lot, i) => {
-          const id = `${own ? 'a' : 'b'}${lot.stack}`;
+          const id = `${own ? 'a' : 'b'}${lot.stack}${JSON.stringify(lot.meta ?? null)}`;
           seen.add(id);
           let slot = slots.get(id);
           if (!slot) {
             const qty = h('span.economy-qty.num');
-            slot = { qty, el: h('button.economy-slot', { data: { rarity: defOf(lot.item)?.rarity ?? 'common' }, onclick: () => { if (own) { picked = picked === lot.stack ? null : lot.stack; draw(); } else lookCloser(slot.lot, `What ${name(false)} gives`); } }, pictures.picture(lot.item, 72), qty, h('span.economy-name', null, cards.title(lot.item)), cards.number(lot.meta)) };
+            slot = { qty, el: h('button.economy-slot', { data: { rarity: defOf(lot.item)?.rarity ?? 'common' }, onclick: () => { if (own) { picked = picked === lot.stack ? null : lot.stack; draw(); } else lookCloser(slot.lot, `What ${name(false)} gives`); } }, pictures.picture(lot.item, 72, lot.meta), qty, h('span.economy-name', null, cards.title(lot.item)), cards.number(lot.meta)) };
             slots.set(id, slot);
           }
           slot.lot = lot;
           slot.qty.textContent = lot.qty > 1 ? `×${fmt(lot.qty)}` : '';
-          slot.el.setAttribute('aria-label', `${many(lot.item, lot.qty)}. ${own ? 'Change or take off' : 'Look closer'}`);
+          slot.el.setAttribute('aria-label', `${many(lot.item, lot.qty)}${Number.isInteger(lot.meta?.no) ? `, No. ${lot.meta.no}` : ''}. ${own ? 'Change or take off' : 'Look closer'}`);
           if (own) slot.el.setAttribute('aria-pressed', String(picked === lot.stack));
           if (part.grid.children[i] !== slot.el) part.grid.insertBefore(slot.el, part.grid.children[i]);
         });
@@ -289,7 +307,7 @@ export function create(eco) {
         const list = items().filter(s => defOf(s.item) && tradable(defOf(s.item))).reverse(), here = new Set(list.map(s => s.id));
         for (const [id, t] of bag) if (!here.has(id)) { t.el.remove(); bag.delete(id); }
         list.forEach((s, i) => {
-          const rest = s.qty - onTable(s.id), face = `${rest}`;
+          const rest = s.qty - onTable(s.id), face = JSON.stringify([rest, s.meta]);
           let t = bag.get(s.id);
           if (!t || t.face !== face) {
             const el = cards.tile({ item: s.item, qty: rest, meta: s.meta, disabled: rest < 1, sub: rest < 1 ? 'On the table' : null, onclick: () => { picked = s.id; setLot(s.id, onTable(s.id) + 1); } }), focused = t?.el === document.activeElement;
@@ -320,7 +338,9 @@ export function create(eco) {
         const resting = performance.now() < restUntil, gift = !you.lots.length && !you.coins, given = !them.lots.length && !them.coins;
         key.textContent = table.closes ? 'Stop' : you.ready ? 'Wait, not yet' : resting && message ? 'Look again' : bare ? 'Agree' : gift ? 'Accept the gift' : given ? 'Give it away' : 'Agree to this swap';
         key.classList.toggle('primary', !you.ready);
+        held ||= document.activeElement === key;
         key.disabled = !you.ready && (bare || !!draft || resting);
+        if (!key.disabled) { if (held && document.activeElement === document.body) key.focus({ preventScroll: true }); held = false; }
         say.classList.toggle('is-bad', !!message?.bad);
         say.textContent = message?.text ?? (table.closes ? 'Both agreed. Changing hands now.' : you.ready ? `Waiting for ${them.name} to agree.` : them.ready ? `${them.name} agrees to what lies here now.`
           : bare && table.give ? (them.may ? `${them.name} can put something down for you.` : 'Neither of you can trade yet.')

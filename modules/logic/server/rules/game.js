@@ -6,6 +6,8 @@ import { Ring } from './ring.js';
 export const RESULT_MS = 9000;           // how long a result stays
 const TELL_MS = 100;                     // the state of a game is sent at most this often
 const MISS_MS = 2500;                    // "that was the wrong gate" at most this often
+export const JOIN_RANGE = 40;            // metres from the cabinet within which one can join
+const BESIDE = 12;                       // metres from a part of the game: whoever waits there for the next round has not walked off
 const FAR = 70;                          // metres from everything that belongs to the game
 const FAR_MS = 6000;                     // so long somebody may be that far away
 const LOOK_MS = 1000;
@@ -156,12 +158,14 @@ export class Game {
       if (this.near(player)) P.farSince = 0; else if (!P.farSince) P.farSince = now; else if (now - P.farSince > FAR_MS) this.leave(player, 'far');
     }
   }
-  near(player) {
-    const close = ({ prop: p }) => (p.x - player.x) ** 2 + (p.y - player.y) ** 2 + (p.z - player.z) ** 2 < FAR * FAR;
-    if (close(this.g)) return true;
-    for (const list of Object.values(this.hall.lists.get(this) ?? {})) if (list.some(close)) return true;
+  near(player, far = FAR, cabinet = far) {
+    const close = ({ prop: p }, d = far) => (p.x - player.x) ** 2 + (p.y - player.y) ** 2 + (p.z - player.z) ** 2 < d * d;
+    if (close(this.g, cabinet)) return true;
+    for (const list of Object.values(this.hall.lists.get(this) ?? {})) if (list.some(g => close(g))) return true;
     return false;
   }
+  /** Is somebody who waits for the next round still there? */
+  beside(player) { return this.near(player, BESIDE, JOIN_RANGE); }
   /** Those who may build here can fly anywhere. In a game that is no way to win, unless everybody may fly in this world. */
   cheats(player) { return player.mode === 'fly' && !this.room.world.rules.fly; }
 

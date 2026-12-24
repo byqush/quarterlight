@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cellBoxes, makeCell } from '../../../shared/cells.js';
 import { ballCells, boxCells, boxOf, clipBox, lineCells, tubeCells, volumeOf } from '../shared/volume.js';
+import { HELP } from '../shared/help.js';
 import { mirrorCell, orient, turnCell } from '../shared/orient.js';
 import { clipCells, cutClip, emptyClip, mirrorClip, packClip, turnClip, unpackClip } from '../shared/clip.js';
 
@@ -86,4 +87,8 @@ test('cutting and putting down again gives the same cells', () => {
   const clip = cutClip(world, boxOf([4, 1, 4], [5, 2, 6]), [{ id: 'p', type: 'core:bench', x: 4.5, y: 1, z: 4.5, yaw: 0, scale: 1, data: {} }, { id: 'q', type: 'core:bench', x: 9, y: 1, z: 4, yaw: 0, scale: 1, data: {} }]);
   assert.equal(clip.props.length, 1);
   assert.deepEqual(clipCells(clip, [4, 1, 4]), [4, 1, 4, 7, 5, 2, 6, all[9]]);
+});
+
+test('the handbook names no key, no button and no wheel by itself: it asks for the sign of the device', () => {
+  for (const { id, body } of HELP) assert.doesNotMatch(body.replace(/\[\[[^\]]+\]\]/g, ''), /number keys?|\bwheel\b|\bAlt\b|\bCtrl\b|\bShift\b|left does|right takes/i, id);
 });

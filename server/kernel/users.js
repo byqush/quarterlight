@@ -6,7 +6,7 @@ import { hash } from '../../shared/rng.js';
 import { must } from '../../shared/schema.js';
 import { isThisComputer } from './http.js';
 import { CLOSE } from './net.js';
-import { Brake, NOBODY, checkPassword, deviceOf, hashCode, hashPassword, newCode, readCode, sameHash, sha, typed } from './users-secrets.js';
+import { Brake, NOBODY, addressOf, checkPassword, deviceOf, hashCode, hashPassword, newCode, readCode, sameHash, sha, typed } from './users-secrets.js';
 
 const DAY = 86400000;
 const SESSION_DAYS = 365;
@@ -20,10 +20,48 @@ const COLORS = ['#ff7a3d', '#ffd27a', '#ff4f7b', '#38d6c4', '#6aa8ff', '#b98cff'
 // Names of the story and names that sound like staff. Compared without spaces, dashes and trailing digits, so "Collector 12" is taken too.
 const RESERVED = new Set(['ida', 'arkwright', 'idaarkwright', 'sterling', 'grist', 'sterlinggrist', 'collector', 'collectors', 'amalgam', 'amalgamated',
   'amalgamatedamusements', 'quarterlight', 'admin', 'admins', 'administrator', 'mod', 'mods', 'moderator', 'moderators', 'system', 'server', 'root', 'operator',
-  'owner', 'staff', 'support', 'official', 'kernel', 'everyone', 'nobody']);
+  'owner', 'staff', 'support', 'official', 'kernel', 'everyone', 'nobody', 'lda', 'ldaarkwright']);     // the last two are Ida with a small L in front
 const NAME = /^[\p{L}\p{M}\p{Nd} _-]+$/u;
 
+// A name is what people see. Two names that look the same on the screen are the same name, whatever they are written with.
+const UNSEEN = /\p{Default_Ignorable_Code_Point}/gu;                    // joiners, fillers, variation selectors: they take no room and leave no mark
+const ELSEWHERE = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
+// Alphabets with letters or digits that pass for Latin ones. Chinese, Japanese and Korean signs do not, so "DJ太郎" is a name like any other.
+const LOOKALIKE = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}]|(?![0-9])\p{Nd}/u;
+const TWINS = new Map([                                               // Cyrillic, Greek, Lisu and small capitals, each above the Latin letter it is drawn like
+  ['АВЕЁЅІЇЈКМНОРСТУҮХԚԜӀаеёѕіїјкмортсухԁһӏԛԝѵ', 'ABEËSIÏJKMHOPCTYYXQWIaeësiïjkmoptcyxdhlqwv'],
+  ['ΑΒΕΖΗΙΚΜΝΟΡΤΥΧαγηικνορτυχϲϳ', 'ABEZHIKMNOPTYXaynikvoptuxcj'],
+  ['ꓮꓐꓚꓓꓰꓝꓖꓧꓲꓙꓗꓡꓟꓠꓳꓑꓣꓢꓔꓴꓦꓪꓫꓬꓜ', 'ABCDEFGHIJKLMNOPRSTUVWXYZ'],
+  ['ıɑɡᴀʙᴄᴅᴇɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢꜰ', 'iagabcdeghijklmnoprstuvwyzf'],
+  ['ᎠᎡᎢᎪᎫᎬᎳᎷᎻᏀᏃᏔᏚᏙᏞᏟᏢᏦᏴ', 'DRTAJEWMHGZWSVLCPKB'],                // Cherokee
+  ['ⲀⲂⲈⲌⲎⲒⲔⲘⲚⲞⲢⲤⲦⲨⲬ', 'ABEZHIKMNOPCTYX'],                      // Coptic
+  ['\u01C0\u0196\uA7AE\uA7FE', 'lIII'],                                // a click sound and three letters of rare languages, each a bare stroke
+].flatMap(([from, to]) => { const like = [...to]; return [...from].map((c, i) => [c, like[i]]); }));
+
+/** How a name is written down for signing in: capitals, spaces and dashes do not count. */
 const foldName = name => name.normalize('NFKC').toLowerCase().replace(/[\s_-]+/g, ' ').trim();
+const bare = name => name.replace(UNSEEN, '').normalize('NFKC').replace(UNSEEN, '');
+/** The words of a name and what stands between them, without what nobody can see, and with a Latin letter for every twin, where the whole word can be read as a Latin one. */
+const drawn = name => bare(String(name)).split(/([\s_-]+)/).map(word => {
+  const plain = [...word].map(c => TWINS.get(c) ?? c).join('');
+  return ELSEWHERE.test(plain) ? word : plain;
+});
+/** How a name looks, whether it is written large or small. */
+const lookOf = name => foldName(drawn(name).join(''));
+/**
+ * The same with one stroke for the capital I and the small l, which nobody can tell apart in the letters of this place: "PauI" is Paul, "lan" is Ian.
+ * A single 0 among letters is an O.
+ * A capital L is no stroke, so Lan is somebody else ("!" stands in no name). In a word of capitals an I is an I: KAI is not Kal.
+ */
+const strokesOf = name => foldName(drawn(name).map(word => {
+  const capitals = !/\p{Ll}/u.test(word) && /\p{Lu}/u.test(word.replaceAll('I', ''));
+  return (capitals ? word : word.replaceAll('I', 'l')).replaceAll('L', '!').replace(/(?<!\p{Nd})0(?!\p{Nd})/gu, zero => (/\p{L}/u.test(word) ? 'o' : zero));
+}).join(''));
+/** One word out of Latin letters and signs of an alphabet that has the same ones. Nobody writes like that by accident. */
+const mixes = name => bare(name).replaceAll('\u03bc', '').split(/[\s_-]+/).some(word => /\p{Script=Latin}/u.test(word) && LOOKALIKE.test(word));       // the micro sign may stay
+const READ_AS = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's' };
+const isReserved = name => [lookOf(name), strokesOf(name)].map(look => look.replace(/ /g, '').replace(/\p{Nd}+$/u, ''))
+  .some(word => RESERVED.has(word) || RESERVED.has(word.replace(/[01345]/g, d => READ_AS[d])));               // Adm1n, M0derator
 const letters = text => [...text.normalize('NFC')].filter(c => /[\p{L}\p{Nd}]/u.test(c));
 
 export function createUsers(kernel) {
@@ -44,6 +82,12 @@ export function createUsers(kernel) {
     'ALTER TABLE sessions ADD COLUMN recovered INTEGER NOT NULL DEFAULT 0',
     'UPDATE sessions SET id = lower(hex(randomblob(10))) WHERE id IS NULL',
     'CREATE UNIQUE INDEX sessions_id ON sessions (id)',
+    // How a name looks, see lookOf. name_key stays what somebody types to sign in. Not unique: names from before may share a look.
+    'ALTER TABLE users ADD COLUMN look TEXT',
+    'CREATE INDEX users_look ON users (look)',
+    // The same with one stroke for I and l, see strokesOf.
+    'ALTER TABLE users ADD COLUMN strokes TEXT',
+    'CREATE INDEX users_strokes ON users (strokes)',
   ]);
   db.run('DELETE FROM sessions WHERE seen < ?', now() - SESSION_DAYS * DAY);
   // Browsers share cookies between all ports of one host, so the cookie is named after this data folder:
@@ -73,7 +117,9 @@ export function createUsers(kernel) {
     const row = typeof id === 'string' ? db.get('SELECT * FROM users WHERE id = ? AND gone IS NULL', id) : null;
     return row ? keep(row) : null;
   }
-  const rowByName = name => db.get('SELECT * FROM users WHERE name_key = ? AND gone IS NULL', foldName(name));
+  /** Whoever has this name, or one that looks the same. The very name comes first. */
+  const rowByName = name => db.get(`SELECT * FROM users WHERE (name_key = ?1 OR look = ?2 OR strokes = ?3) AND gone IS NULL
+    ORDER BY name_key = ?1 DESC, look = ?2 DESC, created LIMIT 1`, foldName(name), lookOf(name), strokesOf(name));
   function byName(name) {
     const row = rowByName(String(name));
     return row ? cache.get(row.id) ?? keep(row) : null;
@@ -95,11 +141,12 @@ export function createUsers(kernel) {
 
   // ── names ───────────────────────────────────────────────────────────────
   function cleanName(raw) {
-    const name = String(raw ?? '').normalize('NFC').replace(/\s+/g, ' ').trim(), length = [...name].length;
+    const name = String(raw ?? '').replace(UNSEEN, '').normalize('NFC').replace(/\s+/g, ' ').trim(), length = [...name].length;
     if (length < 2 || length > LIMITS.name) fail(`A name has 2 to ${LIMITS.name} characters.`);
     if (!NAME.test(name) || /\p{M}{3}/u.test(name)) fail('A name can use letters, digits, spaces, _ and -.');
     if (!letters(name).length) fail('A name needs at least one letter or digit.');
-    if (RESERVED.has(foldName(name).replace(/ /g, '').replace(/\p{Nd}+$/u, ''))) fail('That name is reserved. Please choose another one.');
+    if (isReserved(name)) fail('That name is reserved. Please choose another one.');
+    if (mixes(name)) fail('One word of that name mixes two alphabets whose letters look alike, so people would take it for another name. Write each word in one alphabet.');
     allowName(name);
     return name;
   }
@@ -121,12 +168,31 @@ export function createUsers(kernel) {
     write(holder, { name: freeName(holder.name) });
   }
 
+  /**
+   * Names from before looks were compared. Everybody keeps the name, except where nobody could tell it from somebody else's because of an invisible sign
+   * or a letter from another alphabet: that one gets a number, and its owner is told. The old way of writing it still opens the door, because name_key stays.
+   */
+  function lookAgain() {
+    const rows = db.all('SELECT id, name FROM users WHERE (look IS NULL OR strokes IS NULL) AND gone IS NULL ORDER BY created');
+    const odd = rows.filter(r => r.name !== r.name.replace(UNSEEN, '') || mixes(r.name));
+    if (rows.length) db.tx(() => {
+      for (const r of rows) if (!odd.includes(r)) db.run('UPDATE users SET look = ?, strokes = ? WHERE id = ?', lookOf(r.name), strokesOf(r.name), r.id);
+      for (const { id, name } of odd) {
+        const seen = name.replace(UNSEEN, '').replace(/\s+/g, ' ').trim(), next = freeName(!letters(seen).length || isReserved(seen) ? 'Player' : seen);
+        db.run('UPDATE users SET name = ?, look = ?, strokes = ? WHERE id = ?', next, lookOf(next), strokesOf(next), id);
+        // The notes of the accounts module: read out when the person is in the city again.
+        if (next !== seen) kernel.store._for('accounts').set(`user:${id}`, 'notes', [{ kind: 'info', text: `You are called ${next} now, because your old name looked exactly like another one here. Everything else is as it was. You can choose a new name on your card.` }]);
+      }
+    });
+  }
+  lookAgain();
+
   function initialsOf(name) {
     const words = name.split(/[\s_-]+/).filter(Boolean), all = letters(name).map(c => c.toUpperCase()).filter(c => [...c].length === 1);
     let list = words.length >= 3 ? words.slice(0, 3).map(w => letters(w)[0]?.toUpperCase()).filter(Boolean) : [];
     if (list.length < 3) list = all.slice(0, 3);
     while (list.length < 3) list.push(list.at(-1) ?? 'A');
-    if (list.join('') === 'IDA') list[2] = 'X';         // that line on the score boards belongs to somebody else
+    if (lookOf(list.join('')) === 'ida') list[2] = 'X';         // that line on the score boards belongs to somebody else
     return list.join('');
   }
 
@@ -148,9 +214,9 @@ export function createUsers(kernel) {
     }
     if ('avatar' in patch) out.avatar = must({ avatar: 'json:0..8192?' }, patch).avatar ?? null;
     if ('initials' in patch) {
-      out.initials = String(patch.initials).normalize('NFC').toUpperCase();
+      out.initials = String(patch.initials).replace(UNSEEN, '').normalize('NFC').toUpperCase();
       if ([...out.initials].length !== 3 || letters(out.initials).length !== 3) fail('Initials are exactly three letters or digits.');
-      if (out.initials === 'IDA') fail('Those initials are taken for good. Please choose others.');
+      if (lookOf(out.initials) === 'ida') fail('Those initials are taken for good. Please choose others.');
       allowName(out.initials);
     }
     if ('role' in patch && patch.role !== user.role) {
@@ -166,7 +232,7 @@ export function createUsers(kernel) {
   /** Saves checked values, updates the live object and tells everybody who cares. */
   function write(user, patch) {
     const columns = { ...patch };        // only what changes: the live object may be behind while a transaction is open
-    if ('name' in patch) columns.name_key = foldName(patch.name);
+    if ('name' in patch) { columns.name_key = foldName(patch.name); columns.look = lookOf(patch.name); columns.strokes = strokesOf(patch.name); }
     if ('avatar' in patch) columns.avatar = patch.avatar === null ? null : JSON.stringify(patch.avatar);
     db.run(`UPDATE users SET ${Object.keys(columns).map(c => `${c} = ?`).join(', ')} WHERE id = ?`, ...Object.values(columns), user.id);
     db._after(() => {
@@ -181,19 +247,32 @@ export function createUsers(kernel) {
 
   function insert(name, role, pass) {
     const id = kernel.uid('u'), t = now();
-    db.run('INSERT INTO users (id, name, name_key, role, pass, color, initials, created, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      id, name, foldName(name), role, pass, COLORS[hash(id) % COLORS.length], initialsOf(name), t, t);
+    db.run('INSERT INTO users (id, name, name_key, look, strokes, role, pass, color, initials, created, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      id, name, foldName(name), lookOf(name), strokesOf(name), role, pass, COLORS[hash(id) % COLORS.length], initialsOf(name), t, t);
     return id;
   }
 
   // ── sign-in ─────────────────────────────────────────────────────────────
-  const byNameBrake = new Brake(now, 5, 60), byAddressBrake = new Brake(now, 20, 60);
-  /** One allowance per name and address, whichever door somebody tries. Counts the try; the function it returns forgives it. */
-  function tryOnce(name, ip) {
-    const key = foldName(String(name ?? '')).slice(0, 64), wait = Math.max(byNameBrake.wait(key), byAddressBrake.wait(ip));
-    if (wait) fail(`Too many tries. Please wait ${wait} second${wait === 1 ? '' : 's'}.`, 429);
-    byNameBrake.hit(key); byAddressBrake.hit(ip);
-    return () => { byNameBrake.clear(key); byAddressBrake.undo(ip); };
+  // Strict for a name tried from one address, so that whoever guesses waits and not the owner of the name, who sits somewhere else.
+  // The name alone is only slowed down after a hundred tries from everywhere, and never by more than a moment: otherwise a stranger could keep its owner out.
+  const pairBrake = new Brake(now, 5, 60), byNameBrake = new Brake(now, 100, 5), byAddressBrake = new Brake(now, 20, 60);
+  const slowDown = wait => { if (wait) fail(`Too many tries. Please wait ${wait} second${wait === 1 ? '' : 's'}.`, 429); };
+  /** One allowance per person and address, whatever way of writing the name opens the door. Counts the try; the function it returns forgives it. */
+  function tryOnce(name, row, ip) {
+    const key = row?.id ?? lookOf(name ?? '').slice(0, 64), from = addressOf(ip), pair = `${from} ${key}`;
+    const wait = Math.max(pairBrake.wait(pair), byNameBrake.wait(key), byAddressBrake.wait(from));
+    slowDown(wait);
+    pairBrake.hit(pair); byNameBrake.hit(key); byAddressBrake.hit(from);
+    return () => { pairBrake.clear(pair); byNameBrake.clear(key); byAddressBrake.undo(from); };
+  }
+  // An open browser has a count of its own: whoever guesses at the same address must not keep its owner from changing the password.
+  // What is guessed there counts at the sign-in as well, so nobody goes on at the next door.
+  const bySessionBrake = new Brake(now, 5, 60);
+  function tryInside(user, sessionId, ip) {
+    const from = addressOf(ip), pair = `${from} ${user.id}`;
+    slowDown(bySessionBrake.wait(sessionId));
+    bySessionBrake.hit(sessionId); pairBrake.hit(pair); byNameBrake.hit(user.id); byAddressBrake.hit(from);
+    return () => { bySessionBrake.clear(sessionId); pairBrake.undo(pair); byNameBrake.undo(user.id); byAddressBrake.undo(from); };
   }
 
   // Who looks after the place: the first account made on the computer it runs on. A friend who was quicker over the network stays a player like all others.
@@ -252,7 +331,7 @@ export function createUsers(kernel) {
   }
   /** The password, or the recovery code in its place. A code opens one session and is spent. */
   async function enter(name, password, ip) {
-    const forgive = tryOnce(name, ip), row = rowByName(String(name ?? ''));
+    const row = rowByName(String(name ?? '')), forgive = tryOnce(name, row, ip);
     const right = await checkPassword(typed(password), row?.pass ?? NOBODY);
     // Read again: the password may have been changed, or the code used, during the hashing.
     const live = row && db.get('SELECT pass, recovery FROM users WHERE id = ? AND gone IS NULL', row.id), code = readCode(password);
@@ -281,10 +360,13 @@ export function createUsers(kernel) {
 
   const sessionOf = req => { const token = tokenOf(req); return token ? db.get('SELECT * FROM sessions WHERE hash = ?', sha(token)) : undefined; };
 
+  /** When somebody was last here is nice to know, and never worth an error: with a full disk or a locked file people still come and go. */
+  function ifPossible(write) { try { write(); } catch (err) { kernel.log.error('When somebody was last here could not be saved:', err); } }
+
   function fromRequest(req) {
     const row = sessionOf(req), t = now();
     if (!row || row.seen < t - SESSION_DAYS * DAY) return null;
-    if (row.seen < t - DAY / 24 || row.label === null) db.run('UPDATE sessions SET seen = ?, label = ? WHERE id = ?', t, deviceOf(req.headers['user-agent']), row.id);
+    if (row.seen < t - DAY / 24 || row.label === null) ifPossible(() => db.run('UPDATE sessions SET seen = ?, label = ? WHERE id = ?', t, deviceOf(req.headers['user-agent']), row.id));
     const user = get(row.user_id);
     if (!user) return null;
     if (req.headers.upgrade) upgrades.set(req.socket, row.id);
@@ -334,7 +416,7 @@ export function createUsers(kernel) {
   async function prove(user, sessionId, password, ip) {
     if (user.guest) fail('You are playing as a guest. Give your name a password first.');
     if (typeof password !== 'string' || !password) fail('Please enter your password.');
-    const forgive = tryOnce(user.name, ip), { pass } = db.get('SELECT pass FROM users WHERE id = ?', user.id);
+    const forgive = tryInside(user, sessionId, ip), { pass } = db.get('SELECT pass FROM users WHERE id = ?', user.id);
     if (!await checkPassword(typed(password), pass)) fail('That is not your password.', 403);
     forgive();
     stillIn(sessionId);
@@ -368,7 +450,8 @@ export function createUsers(kernel) {
     const pass = await hashPassword(secret);
     stillIn(sessionId);
     db.tx(() => {
-      if (!db.run('UPDATE users SET pass = ? WHERE id = ? AND pass = ?', pass, user.id, old).changes) fail('Your password was changed somewhere else just now. Try again.');
+      // The printed code ends too: whoever changes a password because somebody else knew it must not leave that person a second way in.
+      if (!db.run('UPDATE users SET pass = ?, recovery = NULL, recovery_at = NULL WHERE id = ? AND pass = ?', pass, user.id, old).changes) fail('Your password was changed somewhere else just now. Try again.');
       db.run('UPDATE sessions SET recovered = 0 WHERE id = ?', sessionId);
       db.run('DELETE FROM sessions WHERE user_id = ? AND id <> ?', user.id, sessionId);
     });
@@ -399,7 +482,7 @@ export function createUsers(kernel) {
 
   // ── leaving for good ────────────────────────────────────────────────────
   async function leaveForGood(user, sessionId, { name, password }, ip) {
-    if (foldName(String(name ?? '')) !== foldName(user.name)) fail(`Type the name ${user.name} to show that you mean it.`);
+    if (lookOf(name ?? '') !== lookOf(user.name)) fail(`Type the name ${user.name} to show that you mean it.`);
     if (user.guest) stillIn(sessionId); else await prove(user, sessionId, password, ip);
     if (user.role === 'admin' && db.get("SELECT count(*) AS n FROM users WHERE role = 'admin'").n < 2 && db.get("SELECT 1 FROM users WHERE role <> 'guest' AND id <> ? LIMIT 1", user.id)) {
       fail('You are the only one who runs this place, and other people have accounts here. Make somebody else an admin first.');
@@ -424,7 +507,7 @@ export function createUsers(kernel) {
       for (const table of ['stacks', 'scores', 'sessions', 'world_members']) db.run(`DELETE FROM ${table} WHERE user_id = ?`, id);
       db.run('DELETE FROM kv WHERE scope = ?', `user:${id}`);
       // No name can contain a colon, so nobody can ever ask for this one.
-      db.run(`UPDATE users SET name = '', name_key = ?, role = 'guest', pass = NULL, recovery = NULL, recovery_at = NULL, avatar = NULL, color = '#8d8799', bio = '', initials = '---',
+      db.run(`UPDATE users SET name = '', name_key = ?, look = NULL, strokes = NULL, role = 'guest', pass = NULL, recovery = NULL, recovery_at = NULL, avatar = NULL, color = '#8d8799', bio = '', initials = '---',
         created = 0, seen = 0, gone = ? WHERE id = ?`, `gone:${id}`, now(), id);
     });
     cache.delete(id);
@@ -440,8 +523,13 @@ export function createUsers(kernel) {
       if (session) playing.set(id, session);
     }
     if (!user || !before === !after) return;
-    if (!after) db.run('UPDATE sessions SET seen = ? WHERE id = ?', now(), playing.get(id));
-    write(user, { seen: now() });
+    // This runs when a line ends, where nobody would catch an error: it would stop the server for everybody.
+    const seen = now();
+    ifPossible(() => {
+      if (!after) db.run('UPDATE sessions SET seen = ? WHERE id = ?', seen, playing.get(id));
+      write(user, { seen });
+    });
+    user.seen = seen;
     bus.emit(after ? 'user:online' : 'user:offline', { user });
   }
 
@@ -480,6 +568,10 @@ export function createUsers(kernel) {
      * name(text) -> sentence when a name or initials are not allowed, text(text) -> cleaned text or fails, showsWorld(userId) -> false when the place is private.
      */
     policy(rules) { policy = { owner: kernel.owner, rules }; },
+    /** How a text looks to people, for whoever compares names, tags or titles: small letters, nothing invisible, Latin letters for their twins. */
+    _fold: lookOf,
+    /** Who counts as one guesser, and what is closed when an address is kept out: see addressOf. */
+    _lineOf: addressOf,
     _me: user => ({ ...user }),
     _guest: guest, _signup: signup, _claim: claim, _enter: enter,
     _login: async (name, password, ip) => (await enter(name, password, ip)).user,

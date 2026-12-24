@@ -10,7 +10,7 @@ export function createAccount(a) {
   let code = null;                       // a printed code that nobody has confirmed yet: it waits here when the tab is left
   let claiming = false;
 
-  const put = (el, ...nodes) => el.replaceChildren(...nodes.flat().filter(Boolean));
+  const put = (el, ...nodes) => parts.swap(el, ...nodes.flat().filter(Boolean));
   const load = () => app.http.get('/api/account');
 
   /** The name on its sign. The bulbs over it burn once it has a password. */
@@ -58,15 +58,16 @@ export function createAccount(a) {
         action: recovered ? 'Save new password' : 'Change password', cancel: recovered ? null : close,
         send: ({ current, next }) => app.http.post('/api/account/password', { ...(current && { current }), next }),
         done(fresh) {
-          const others = info.devices.length - 1;
+          const others = info.devices.length - 1, paper = info.hasRecovery && !fresh.hasRecovery;
           info = fresh;
+          if (!fresh.hasRecovery) code = null;               // it may still stand there unconfirmed, and nobody should write down a dead one
           drawPassword(false); drawRecovery(); drawDevices();
-          ui.toast(others > 0 ? 'Saved. Every other browser has been signed out.' : 'Your new password is saved.', { kind: 'good' });
+          ui.toast(`${others > 0 ? 'Saved. Every other browser has been signed out.' : 'Your new password is saved.'}${paper ? ' The recovery code you had printed has ended too: print a new one below.' : ''}`, { kind: 'good' });
         },
       });
       put(password, recovered
         ? heading('Choose a new password', 'You came in with your recovery code, and it is used up now. Set a new password while you are here. Nobody will ask for the old one.')
-        : heading('Password', open ? 'Changing it signs out every other browser.' : null),
+        : heading('Password', open ? `Changing it signs out every other browser.${info.hasRecovery || code ? ' The recovery code you have printed ends as well, and you print a new one afterwards.' : ''}` : null),
       open ? form() : h('button', { onclick: () => { drawPassword(true); password.querySelector('input:not([hidden])').focus(); } }, 'Change password'));
     }
 
@@ -95,7 +96,7 @@ export function createAccount(a) {
       });
       put(recovery, h('h3', null, 'Recovery code'), status, asking
         ? [has && h('p.sub', null, 'The code you have now stops working as soon as the new one is printed.'), form()]
-        : [has && h('p.sub', null, 'A new password does not change it. If somebody else may have seen it, print a new one: that ends the old one.'),
+        : [has && h('p.sub', null, 'If somebody else may have seen it, print a new one: that ends the old one. A new password ends it as well.'),
           h('button', { class: has ? '' : 'primary', onclick: () => { drawRecovery(true); recovery.querySelector('input:not([hidden])').focus(); } }, icon('printer', 18), has ? 'Print a new one' : 'Print a recovery code')]);
     }
 

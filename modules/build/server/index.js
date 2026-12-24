@@ -3,8 +3,9 @@
 import * as first from './first.js';
 import * as cursors from './cursors.js';
 import * as plans from './plans/index.js';
+import * as shut from './shut.js';
 
-const PARTS = { first, cursors, plans };
+const PARTS = { first, cursors, plans, shut };
 
 export default {
   setup(k) {

@@ -115,9 +115,10 @@ export function createScenes(folk, { memory, model, topics, added, news }) {
   }
 
   // ── gifts ───────────────────────────────────────────────────────────────
+  /** A gift leaves the world: people of the city have no bag. So nothing goes to them of which there is only one, like Ida's coin. */
   function giveable(stack) {
     const def = stack && k.reg.items.get(stack.item);
-    return def && def.tradable !== false && !def.data?.starter && !stack.equipped && !KEPT.has(def.kind) ? def : null;
+    return def && def.tradable !== false && def.rarity !== 'unique' && !def.data?.starter && !stack.equipped && !KEPT.has(def.kind) ? def : null;
   }
   function likes(id, def) {
     const words = [...(personOf(id)?.likes ?? []), ...(FOND[id] ?? [])], name = `${def.id} ${def.title}`.toLowerCase();

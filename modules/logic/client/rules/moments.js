@@ -10,7 +10,7 @@ const GO_MS = 800;
 const TICKET_MS = 9000;
 const LEFT = {
   far: 'You went too far away, so the game ended for you.', fly: 'Flying is not allowed in this game.', changed: 'The game was changed. Start it again at the cabinet.',
-  closed: 'The cabinet was taken away.', stop: 'The round was called off.', other: null, quit: null,
+  away: 'You walked away while you waited, so you are not in the next round. The cabinet takes you in again.', closed: 'The cabinet was taken away.', stop: 'The round was called off.', other: null, quit: null,
 };
 const LOST = { time: ['TIME IS UP', 'So close. Once more?'], lives: ['NO LIVES LEFT', 'Shake it off and try again.'], stop: ['STOPPED', 'Somebody pulled the plug.'] };
 

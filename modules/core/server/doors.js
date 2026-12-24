@@ -15,25 +15,28 @@ const skyOf = env => {
 export function createDoors(k) {
   const building = new Map();      // template id -> promise of the world being generated
 
-  const showTemplate = ref => (ref.startsWith(SHOW) ? k.reg.templates.get(ref.slice(SHOW.length)) : null);
+  const templateOf = ref => (ref.startsWith(SHOW) ? k.reg.templates.get(ref.slice(SHOW.length)) ?? null : null);
+  /** What the wizard does not offer has no house copy either: the worlds of the Hunt and of the city exist once. */
+  const single = template => !!template && (!!template.hidden || !!template.system);
+  const showTemplate = ref => { const template = templateOf(ref); return single(template) ? null : template; };
 
   function find(ref) {
     if (!ref) return null;
     if (!ref.startsWith(SHOW)) return k.worlds.get(ref) ?? k.worlds.bySlug(ref);
-    const id = k.store.get('global', ref);
+    const id = single(templateOf(ref)) ? null : k.store.get('global', ref);
     return id ? k.worlds.get(id) : null;
   }
 
-  /** What anybody may know about the world behind a door; null when there is none. */
-  function info(ref) {
+  /** What a door shows of the world behind it; null when there is none. inside: also the light of a private world, for somebody who may go in. */
+  function info(ref, inside = false) {
     const world = find(ref);
     if (world) {
-      const hidden = world.visibility === 'private';
+      const hidden = world.visibility === 'private', dark = hidden && !inside;      // its glow says how much goes on in there, its sky how it looks
       let people = 0;
       if (!hidden) for (const room of k.rooms.byWorld(world.id)) people += room.players.size;
       return {
         name: hidden ? 'Private world' : world.name, by: hidden ? '' : world.ownerName ?? '',
-        glow: Math.round((world.glow ?? 0) * 50) / 50, people, sky: skyOf(world.env),
+        glow: dark ? 0 : Math.round((world.glow ?? 0) * 50) / 50, people, sky: skyOf(dark ? null : world.env),
       };
     }
     const template = showTemplate(ref);

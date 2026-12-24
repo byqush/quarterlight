@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { server } from '../../../tools/testkit.mjs';
 import { makeCell } from '../../../shared/cells.js';
+import { LIMITS } from '../../../shared/constants.js';
 import { VoxelWorld, buildBlockInfo } from '../../../shared/voxel.js';
 import { LIMIT, MSG } from '../shared/ids.js';
 import { STARTERS } from '../shared/starters.js';
@@ -284,4 +285,41 @@ test('the world itself can put down a blueprint without any player', async t => 
   assert.deepEqual(build.stamp(room, card.id, [50, FLOOR, 50]), { blocks: countCells(hut()), things: 2 });
   assert.throws(() => build.stamp(room, 'build:nothing', [0, 0, 0]), /does not exist/);
   assert.ok(room.voxels instanceof VoxelWorld);
+});
+
+test('a Raising rests while its caller may not build, unless somebody pours who may', async t => {
+  const s = await server({ only: ONLY }); t.after(() => s.stop());
+  const ann = await s.client({ name: 'Ann' }), bob = await s.client({ name: 'Bob' }), cid = await s.client({ name: 'Cid' });
+  const { w, room } = await world(s, { build: 'editors', owner: ann.me.id });
+  s.kernel.worlds.setRole(w.id, bob.me.id, 'editor');
+  for (const c of [ann, bob, cid]) await c.enter(w.slug);
+  const p = room().players.get(bob.me.id), near = [p.x, p.y, p.z], at = [Math.floor(p.x) + 3, FLOOR, Math.floor(p.z)];
+  const { site } = await bob.request(MSG.RAISE, { id: (await save(bob, 'Row', wall(12))).id, at, turns: 0, mirror: '' }), pour = async c => { await rest(POUR_MS + 15); return c.request(MSG.POUR, { site: site.id, at: near }); };
+  room().edit([at[0] + 5, FLOOR, at[2], 103]);                                 // something of Ann's stands in its place
+  assert.equal((await pour(cid)).placed, 1, 'a helper needs no right of their own');
+  s.kernel.worlds.setRole(w.id, bob.me.id, 'visitor');
+  await refused(pour(bob), /rests: you called for it/); await refused(pour(cid), /rests: Bob called for it and may not build here now/);
+  s.kernel.worlds.setRole(w.id, bob.me.id, 'banned');
+  await refused(pour(cid), /rests/);
+  assert.equal(room().voxels.get(at[0] + 5, FLOOR, at[2]), 103);
+  assert.equal((await pour(ann)).placed, 1, 'the owner may go on with it herself');
+  s.kernel.worlds.setRole(w.id, bob.me.id, 'editor');
+  assert.equal((await pour(cid)).placed, 1, 'and with his right it goes on');
+});
+
+test('in a full world nobody calls for a Raising in vain, and what did not fit in the end is told', async t => {
+  const s = await server({ only: ONLY }); t.after(() => s.stop());
+  const { w, room } = await world(s), ann = await s.client({ name: 'Ann' }); await ann.enter(w.slug);
+  const [p] = room().players.values(), near = [p.x, p.y, p.z], at = [Math.floor(p.x) + 3, FLOOR, Math.floor(p.z)], clip = wall(2);
+  clip.props.push(...hut().props.map((q, i) => ({ ...q, x: 0.5 + i, z: 0.5 })));
+  const { id } = await save(ann, 'Kerb', clip), raise = () => ann.request(MSG.RAISE, { id, at, turns: 0, mirror: '' }), fill = n => { while (room().props.all().length < n) room().props.add({ type: 'core:lamp-low', x: 5 + Math.random() * 20, y: 40, z: 5 }); };
+  fill(LIMITS.propsPerWorld - 2);
+  await refused(raise(), /too full for it/);
+  room().props.remove(room().props.all().at(-1).id);
+  const { site } = await raise();
+  fill(LIMITS.propsPerWorld - 1);                                               // meanwhile somebody else was busy
+  await pourAll(ann, site.id, near);
+  const said = await ann.next('notice', null, 15000);
+  assert.equal(said.text, '"Kerb" stands without 2 things: this world is full. Take something away, then the missing things can be put down by hand.');
+  assert.deepEqual(room().props.all('build:cornerstone').map(q => q.data.names), [['Ann']]);
 });

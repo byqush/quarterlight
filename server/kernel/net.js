@@ -24,7 +24,7 @@ const FORGET_MS = 60000;                 // limits outlive a reconnect by this l
 const TAKEN_OVER = 'You opened Quarterlight in another tab, and there is only one of you.';
 const NEUTRAL = 'That did not work. Try again in a moment.';
 
-export const CLOSE = { REPLACED: 4000, KICKED: 4001, GOING_AWAY: 1001, POLICY: 1008 };
+export const CLOSE = { REPLACED: 4000, KICKED: 4001, GOING_AWAY: 1001, POLICY: 1008, UNSAVED: 1011 };
 
 /** Allows `count` uses at once and refills them over `seconds`. */
 export class Bucket {
@@ -238,7 +238,9 @@ export function createNet(kernel) {
     ws.on('ping', data => { if (ws.readyState === 1 && line.hears(data.length, false) && ws.bufferedAmount < DROP_ABOVE) ws.pong(data); });
     ws.on('pong', data => { line.silent = 0; if (ws.readyState === 1) line.hears(data.length, false); });
     ws.on('error', err => { log.debug(`socket of ${user.name}:`, err.message); });      // 'close' follows and cleans up
-    ws.on('close', code => gone(line, code));
+    ws.on('close', code => {
+      try { gone(line, code); } catch (err) { log.error(`the line of ${user.name} ended:`, err); }      // a listener of ws has nobody above it: what it throws would stop the server
+    });
 
     users._online(user.id, 1);
     if (before) {
@@ -367,10 +369,12 @@ export function createNet(kernel) {
     async _close() {
       closing = true;
       clearInterval(beat);
+      // 1001 tells a page that everything was saved. After any other code it sends its last blocks once more when the server is back.
+      const code = kernel.rooms?._unsaved ? CLOSE.UNSAVED : CLOSE.GOING_AWAY;
       const open = [...lines.values()].map(({ ws }) => new Promise(done => {
         if (ws.readyState === 3) { done(); return; }
         ws.once('close', done);
-        ws.close(CLOSE.GOING_AWAY, 'the server is stopping');
+        ws.close(code, 'the server is stopping');
         setTimeout(() => ws.terminate(), 1000).unref();
       }));
       await Promise.all(open);

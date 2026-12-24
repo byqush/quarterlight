@@ -151,6 +151,115 @@ test('a restart changes nothing: counter, memory, a waiting delay, a lamp that a
   } finally { await st.stop(); fs.rmSync(data, { recursive: true, force: true }); }
 });
 
+test('buttons into a gate count one by one, also after a restart, and two buttons on a lamp stay a two-way switch', async () => {
+  const data = path.resolve('.tmp', 'L06', `gate-${process.pid}`);
+  fs.rmSync(data, { recursive: true, force: true });
+  let st = await stage({ data });
+  try {
+    const [a, b] = [40, 42].map(x => st.put('logic:button', x, 8, 40)), press = p => st.engine.out(p, 'pressed'), expected = { all: [false, false, true, false, false], any: [false, true, true, true, false], one: [false, true, false, true, false], none: [true, false, false, false, true] };
+    for (const [rule, want] of Object.entries(expected)) {
+      const gate = st.put('logic:gate', 44, 8, 40, { data: { rule } }), got = [st.shown(gate).on];
+      st.wire(a, 'pressed', gate, 'in'); st.wire(b, 'pressed', gate, 'in');
+      for (const p of [a, b, a, b]) { press(p); got.push(st.shown(gate).on); }
+      assert.deepEqual(got.slice(1), want.slice(1), rule);
+      st.room.props.remove(gate.id);
+    }
+    const lamp = st.put('logic:lamp', 46, 8, 40), gate = st.put('logic:gate', 48, 8, 40);
+    for (const p of [a, b]) { st.wire(p, 'pressed', lamp, 'light'); st.wire(p, 'pressed', gate, 'in'); }
+    assert.deepEqual([a, b, a, b].map(p => { press(p); return !!st.shown(lamp).on; }), [true, false, true, false]);
+    press(a);
+    const { slug } = st.world;
+    await st.stop();
+    st = await stage({ data });
+    const world = st.kernel.worlds.bySlug(slug), room = await st.kernel.rooms.open(world.id, { keep: true });
+    assert.deepEqual([1, 2], [room.state.get(`logic.s.${gate.id}`).n, room.state.get(`logic.s.${gate.id}`).of]);
+    room.data.logic.nodes.get(b.id).out('pressed');
+    assert.equal(room.state.get(`logic.s.${gate.id}`).on, true, 'the first button still counts');
+    room.close();
+  } finally { await st.stop(); fs.rmSync(data, { recursive: true, force: true }); }
+});
+
+test('a button that goes takes along what it has flipped: the door follows its plate again', async () => {
+  const st = await stage();
+  try {
+    const door = st.put('logic:door', 50, 8, 50), plate = st.put('logic:plate', 54, 8, 50), open = () => st.engine.node(door).on('open');
+    st.wire(plate, 'on', door, 'open');
+    for (const how of ['cut', 'removed']) {
+      const button = st.put('logic:button', 46, 8, 50);
+      st.wire(button, 'pressed', door, 'open');
+      st.engine.out(button, 'pressed');
+      assert.equal(open(), true);
+      if (how === 'cut') st.graph.unlink({ from: button.id, out: 'pressed', to: door.id, in: 'open' }); else st.room.props.remove(button.id);
+      await st.tick(2);
+      const got = [open()];
+      for (const on of [true, false]) { st.engine.out(plate, 'on', on); got.push(open()); }
+      assert.deepEqual(got, [false, true, false], how);
+    }
+  } finally { await st.stop(); }
+});
+
+test('a world that was saved with a door the wrong way round is put right when it opens', async () => {
+  const data = path.resolve('.tmp', 'L06', `flip-${process.pid}`);
+  fs.rmSync(data, { recursive: true, force: true });
+  let st = await stage({ data });
+  try {
+    const door = st.put('logic:door', 50, 8, 50), plate = st.put('logic:plate', 54, 8, 50), other = st.put('logic:door', 40, 8, 50), button = st.put('logic:button', 44, 8, 50);
+    st.wire(plate, 'on', door, 'open'); st.wire(button, 'pressed', other, 'open');
+    st.engine.out(button, 'pressed');
+    const { slug, id } = st.world;
+    await st.stop();
+    st = await stage({ data });
+    const store = st.kernel.store._for('logic'), key = `state.${door.id}`;
+    store.set(`world:${id}`, key, { ...store.get(`world:${id}`, key), f: { open: true } });      // what the wire of a button left behind before it took its flip along
+    const room = await st.kernel.rooms.open(st.kernel.worlds.bySlug(slug).id, { keep: true }), open = p => room.data.logic.nodes.get(p.id).on('open');
+    assert.deepEqual([open(door), open(other)], [false, true], 'and what a button that is still there has flipped stays');
+    room.data.logic.nodes.get(plate.id).out('on', true);
+    assert.equal(open(door), true);
+    room.close();
+  } finally { await st.stop(); fs.rmSync(data, { recursive: true, force: true }); }
+});
+
+test('a counter whose target comes down below its number starts over, without a ring, and rings again', async () => {
+  const st = await stage();
+  try {
+    const { feed } = st.kernel.use('logic'), rings = st.put('logic:counter', 52, 8, 40, { data: { target: 9999 } }), again = st.put('logic:counter', 50, 8, 40, { data: { target: 10, again: true } }), once = st.put('logic:counter', 54, 8, 40, { data: { target: 3, again: false } });
+    const add = (p, times) => { for (let i = 0; i < times; i++) feed(st.room, p.id, 'add'); }, set = async (p, data) => { st.room.props.update(p.id, { data }); await st.tick(2); };
+    st.wire(again, 'full', rings, 'add');
+    add(again, 5);
+    await set(again, { target: 3 });
+    assert.deepEqual([st.shown(again).n, st.shown(rings).n], [0, 0], 'a setting rings no bell');
+    add(again, 7);
+    assert.deepEqual([st.shown(again).n, st.shown(rings).n], [1, 2]);
+    add(once, 5);
+    await set(once, { target: 2 });
+    assert.equal(st.shown(once).n, 5, 'it has rung already, and rings once only');
+    await set(once, { again: true });
+    assert.equal(st.shown(once).n, 0, 'unless it is told to start over');
+  } finally { await st.stop(); }
+});
+
+test('wires to things that are gone make room when their place is needed', async () => {
+  const st = await stage();
+  try {
+    const { ann } = st, button = st.put('logic:button', 60, 8, 60), saved = () => st.room.props.get(button.id).data.wires, lay = (to, more) => ann.request('logic.wire', { from: button.id, out: 'pressed', to: to.id, in: 'light', ...more });
+    const lamps = Array.from({ length: 24 }, (_, i) => st.put('logic:lamp', 40 + i, 8, 50));
+    st.room.props.update(button.id, { data: { wires: lamps.map(l => wire('pressed', button, l, 'light')) } });
+    await st.until(() => st.graph.wires.size === 24);
+    const more = st.put('logic:door', 60, 8, 55);
+    await assert.rejects(lay(more, { in: 'open' }), /24 wires can leave one machine\. Cut one/);
+    await lay(lamps[3], { in: 'light' });
+    st.room.props.remove(lamps[5].id); st.room.props.remove(lamps[6].id);
+    assert.equal(saved().length, 24, 'an undo may still bring them back');
+    await lay(more, { in: 'open' });
+    assert.deepEqual([saved().length, st.graph.wires.size, saved().some(w => w.to === lamps[5].id), saved().some(w => w.to === lamps[6].id)], [24, 23, false, true], 'the oldest goes, the other one still waits');
+    // another port for the same two machines takes the place of the old wire, also when the machine is full
+    await lay(more, { in: 'toggle', oldOut: 'pressed', oldIn: 'open' });
+    assert.deepEqual(saved().filter(w => w.to === more.id).map(w => w.i), ['toggle']);
+    const { wires } = await lay(more, { in: 'open', oldOut: 'pressed', oldIn: 'toggle', ask: true });
+    assert.deepEqual([wires.at(-1).i, saved().at(-1).i], ['open', 'toggle'], 'who only asks changes nothing');
+  } finally { await st.stop(); }
+});
+
 test('a gadget that breaks does not take the others with it', async () => {
   const st = await stage();
   try {

@@ -11,7 +11,7 @@ import { deskOf, launcherOf, readJson, writeJson } from '../modules/ops/server/f
 import { ROOT, TMP, sleep } from '../tools/lib-args.mjs';
 import { isFree } from '../tools/lib-port.mjs';
 import { examine } from '../tools/doctor.mjs';
-import { checkDisk, checkNode, checkParts, checkPort, hasOwner, newestGoodCopy, openLog, plain, reasonOf, terminalQr, whoAnswers } from '../tools/lib-launch.mjs';
+import { checkDisk, checkNode, checkParts, checkPort, checkWorlds, hasOwner, newestGoodCopy, openLog, plain, reasonOf, terminalQr, whoAnswers } from '../tools/lib-launch.mjs';
 import { launch } from '../tools/lib-start.mjs';
 
 // Others test on this computer too, so only ports that are free right now are used, from a different place in every run.
@@ -35,7 +35,7 @@ after(() => fs.rmSync(HOME, { recursive: true, force: true, maxRetries: 10, retr
 
 // ── a launcher without a server ─────────────────────────────────────────────
 /** Runs launch() with everything faked that would touch the outside. refuse(opts) -> text makes a start fail. */
-function stage(name, { lan = false, copies = {}, refuse = () => null, answers = [], ...more } = {}) {
+function stage(name, { lan = false, copies = {}, refuse = () => null, answers = [], lastWords = '', tail = '21:04:11  kernel    error  a loose cable', ...more } = {}) {
   const dir = folder(name), port = free.shift(), hosts = [], said = [], asked = [], opened = [];
   let current = null, handle = null;
   const s = {
@@ -48,7 +48,7 @@ function stage(name, { lan = false, copies = {}, refuse = () => null, answers = 
       if (no) throw new Error(no);
       let end;
       const exited = new Promise(done => { end = done; });
-      current = { child: { pid: 4000000 + hosts.length }, exited, tail: () => '21:04:11  kernel    error  a loose cable', stop: () => { end({ code: 0 }); return exited; }, crash: () => end({ code: 7 }) };
+      current = { child: { pid: 4000000 + hosts.length }, exited, tail: () => tail, stop: () => { if (lastWords) opts.onLine(lastWords, true); end({ code: 0 }); return exited; }, crash: () => end({ code: 7 }) };
       return current;
     },
     wish: w => writeJson(deskOf(dir).wish, { id: `w${Math.random()}`, by: 'Ann', at: Date.now(), ...w }),
@@ -59,7 +59,7 @@ function stage(name, { lan = false, copies = {}, refuse = () => null, answers = 
     say: (...lines) => said.push(...lines), openBrowser: url => opened.push(url), startServer: s.startServer,
     ask: question => { asked.push(question); const a = answers.shift(); return a === undefined ? new Promise(() => {}) : Promise.resolve(a); },
     copies: async () => ({ listCopies: () => [], checkDatabase: () => ({ ok: true, text: '' }), swapIn: () => ({ ok: false, text: 'no', kept: null }), ...copies }),
-    addresses: async () => ['192.168.1.20', '10.0.0.4'], networkKind: async () => 'private', timing: { wish: 20, beat: 100, owner: 200 },
+    addresses: async () => ['192.168.1.20', '10.0.0.4'], networkKind: async () => 'private', timing: { wish: 20, beat: 100, owner: 200, held: 20 },
     onReady: h => { handle = h; }, ...more,
   }).then(() => null, err => err);
   return s;
@@ -268,6 +268,55 @@ describe('falling over', () => {
     assert.deepEqual(swaps, ['daily-1.db']);
     s.leave();
     assert.equal(await s.done, null);
+  });
+  const no = why => `The server stopped while starting (exit 1).\nQuarterlight could not start: ${why}`;
+  test('a held file or a full disk is no fall: it waits, says once what to do, and offers no copy', async () => {
+    const copies = { listCopies: () => [copy] }, reasons = { 1: 'database is locked', 2: 'database is locked', 4: 'database or disk is full', 5: 'database or disk is full', 6: 'database or disk is full', 7: 'database or disk is full' };
+    const s = stage('held', { copies, refuse: (o, n) => (reasons[n] ? no(reasons[n]) : null) });
+    await until(() => s.opened.length, 5000, 'the start after the lock');
+    assert.equal(s.hosts.length, 3);
+    assert.equal(s.text().match(/another program is using the file/g).length, 1);
+    s.server.crash();
+    await until(() => s.hosts.length === 8 && launcherOf(s.dir)?.state === 'running', 5000, 'the server after the disk had room again');
+    assert.equal(s.text().match(/disk is full/g).length, 1);
+    assert.equal(launcherOf(s.dir).crashes.length, 1, 'only the real fall counts');
+    assert.deepEqual(s.asked, []);
+    s.leave();
+    assert.equal(await s.done, null);
+  });
+  test('a server that lived on with a held file and then fell for another reason has fallen', async () => {
+    const s = stage('stale', { tail: "21:04:11  kernel    error  Yard could not be saved, trying again every second: database is locked (server/kernel/db.js:81:15)", answers: [''] });
+    await fall(s, 3);
+    assert.match((await s.done).message, /has stopped/);
+    assert.doesNotMatch(s.text(), /another program is using the file/);
+    const own = stage('own', { tail: '21:04:11  kernel    error  outside of any handler: database is locked (server/kernel/db.js:81:15)' });
+    await until(() => own.opened.length, 5000, 'the start');
+    own.server.crash();
+    await until(() => own.hosts.length === 2 && launcherOf(own.dir)?.state === 'running', 3000, 'the next start');
+    assert.equal(launcherOf(own.dir).crashes.length, 0);
+    assert.match(own.text(), /another program is using the file/);
+    own.leave();
+    await own.done;
+  });
+  test('another reason still ends the first start at once', async () => {
+    const s = stage('no-start', { refuse: () => no('no such table: users') });
+    assert.match((await s.done).message, /could not start: no such table: users/);
+    assert.equal(s.hosts.length, 1);
+  });
+  test('worlds that another program reads are not called damaged', () => {
+    const dir = folder('read');
+    people(dir, 'admin');
+    assert.equal(checkWorlds(dir, { checkDatabase: () => ({ ok: false, text: 'This copy cannot be opened: database is locked.' }) }).state, 'watch');
+    assert.equal(checkWorlds(dir, { checkDatabase: () => ({ ok: false, text: 'This copy is damaged.' }) }).state, 'bad');
+  });
+  test('the window does not call saved what was not', async () => {
+    for (const [name, lastWords, said] of [['lost', '21:04:11  kernel    error  Yard could not be saved before the end: database or disk is full (server/kernel/db.js:56:39)', true], ['kept', '21:04:11  kernel    warn  a loose cable', false]]) {
+      const s = stage(name, { lastWords });
+      await until(() => s.opened.length, 5000, 'the start');
+      s.leave();
+      await s.done;
+      assert.equal(/Not everything could be saved: the disk is full/.test(s.text()), said);
+    }
   });
   test('damaged worlds are not started: a copy is offered first', async () => {
     const dir = folder('damaged');

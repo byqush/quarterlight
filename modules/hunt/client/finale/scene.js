@@ -115,7 +115,7 @@ export function createScene(hunt) {
     text = done.name;
     app.ui.screen(SCREEN, null);
     app.audio.play('game:success');
-    now.name = h('div.hunt-finale-name', { role: 'status', style: { '--tone': 'var(--phosphor)' } }, h('strong', null, done.name), h('span', null, done.first ? 'You were the first. The coin on the glass is yours.' : `You are the ${nth(done.place)}.`));
+    now.name = h('div.hunt-finale-name', { role: 'status', style: { '--tone': 'var(--phosphor)' } }, h('strong', null, done.name), h('span', null, `${done.place === 1 ? 'You were the first.' : `You are the ${nth(done.place)}.`}${done.first ? ' The coin on the glass is yours.' : ''}`));
     now.box.append(now.name);
     now.offs.push((t => () => clearTimeout(t))(setTimeout(stop, SHOW.leave + 6000)));       // a way that does not open must not keep anybody
   }

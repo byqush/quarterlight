@@ -43,7 +43,7 @@ All names stand in `shared/ids.js`, all shapes in `docs/squads/L16.md`.
 
 | Message | |
 | --- | --- |
-| `arcade.play`, `arcade.keys`, `arcade.leave`, `arcade.watch` | playing and watching at a cabinet |
+| `arcade.play`, `arcade.keys`, `arcade.leave`, `arcade.watch` | playing and watching at a cabinet. After a broken line a page asks `arcade.watch { id, run }` for its own run; when the server has none like it, the answer is `{ run: 0, was }` with `was: { score }` if the house has written it down and null if it is lost |
 | `arcade.mine` | what somebody has done at the broken cabinet |
 | `arcade.tables { game }` | `{ game, ever, today, mine, mineToday, next, tickets }`. `ever` and `today` are at most ten lines `{ rank, userId, name, initials, score, at, ida }`; `mine` and `mineToday` are the own line wherever it stands, or null; `next` is the line above the own best, or null. Ida has `ida: true` and no `userId` |
 | from the server | `arcade.begin`, `arcade.live`, `arcade.result`, `arcade.next`, `arcade.record` |
@@ -72,7 +72,7 @@ Models in `client/scores/keepsakes.js`, clothes in `client/scores/clothes.js`. A
 
 | Type | |
 | --- | --- |
-| `arcade:cabinet`, `arcade:double` | data `{ game }`; the wide one is for `lamps` and `watch` |
+| `arcade:cabinet`, `arcade:double` | data `{ game }`; the wide one is for `lamps` and `watch`. Enlarged ones can be played, too: every distance to a machine grows with it (`growth` in `shared/defs/cabinets.js`) |
 | `arcade:table` | a lit board for a wall. Data `{ game }` shows the first five and the best of today, `''` the top line of all eight. Anybody may put one up in a world of their own |
 | `arcade:counter` | the prize counter |
 | `arcade:broken`, `arcade:part` | the cabinet that is out of order, and what it lacks |
@@ -90,7 +90,7 @@ Only while a game listens, all of them can be changed in the settings: `arcade.l
 | `node --test modules/arcade/test/scores.test.js` | tables, midnight, records, tickets, the daily limit, the counter, a restart, a deleted account, life without the economy |
 | `node --test modules/arcade/test/skeleton.test.js` | the eight games are complete and pure, the referee, a hall that starts |
 | `node --test modules/arcade/test/hand.test.js`, `head.test.js` | rules and lengths of the games of the hand and of the head |
-| `node --test modules/arcade/test/hall.test.js` | the hall, its way out and the broken cabinet |
+| `node --test modules/arcade/test/hall.test.js` | the hall, the same machines after a restart, its way out and the broken cabinet |
 | `node --test modules/arcade/test/cabinets.test.js`, `duo.test.js` | coin on the glass, watching, leaving; two at one machine (takes about four minutes) |
 | `node modules/arcade/test/lab.mjs play wires` | a game plays itself: scores, lengths, time for a step, rules |
 | `node modules/arcade/test/lab.mjs draw wires --at 5,30,60 --out .tmp/x.jpg` | a sheet of pictures, large and as seen from the pavement |

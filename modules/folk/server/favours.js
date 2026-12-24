@@ -23,7 +23,7 @@ export function create(folk) {
     s.open = s.open.filter(o => kinds().has(o.id));                      // a favour of a module that is gone now
     return s;
   }
-  const save = (userId, s) => { folk.remember(userId, 'favours', s); push(userId); };
+  const save = (userId, s) => { folk.remember(userId, 'favours', s); push(userId); };       // inside a transaction, too: the list is read again when it is sent
 
   const cardOf = f => ({ id: f.id, who: f.who, title: f.title, ask: f.ask, hint: f.hint, goal: f.goal, coins: f.coins ?? 0, thing: f.thing ?? null });
   /** WHERE: { person }, { mark }, { prop } the nearest of a type, or { home: { id, name } } the newest world of the player. */
@@ -110,18 +110,26 @@ export function create(folk) {
     return { kind: 'talk', who: PEOPLE.filter(p => p.id !== after).sort((p, q) => known.get(p.id) - known.get(q.id))[0].id };
   }
 
-  function finish(userId, s, o) {
-    const f = kinds().get(o.id);
-    s.open.splice(s.open.indexOf(o), 1);
-    s.done[f.id] = s.day;
-    const paid = s.today < PAID_A_DAY;
-    s.today++;
-    save(userId, s);
-    const coins = paid ? folk.pay(userId, f.coins ?? 0, `A favour for ${folk.street?.named(f.who)?.name ?? 'the city'}`, `favour:${userId}:${f.id}:${s.day}`) : 0;
-    folk.talk?.befriend(userId, f.who, POINTS, 'favour');
-    k.net.toUser(userId, MSG.done, { id: f.id, who: f.who, title: f.title, thanks: f.thanks, coins, next: next(userId, f.who) });
-    k.bus.emit('folk:quest', { userId, id: f.id });
-    f.run?.(userId);
+  /** Saves how far somebody is. What is complete now is noted as done, paid and thanked for in the same step: a power cut takes all of it or nothing. */
+  function advance(userId, s, moved) {
+    const done = k.db.tx(() => {
+      const list = moved.filter(o => o.n >= kinds().get(o.id).goal).map(o => {
+        const f = kinds().get(o.id), paid = s.today < PAID_A_DAY;
+        s.open.splice(s.open.indexOf(o), 1);
+        s.done[f.id] = s.day;
+        s.today++;
+        const coins = paid ? folk.pay(userId, f.coins ?? 0, `A favour for ${folk.street?.named(f.who)?.name ?? 'the city'}`, `favour:${userId}:${f.id}:${s.day}`) : 0;
+        folk.talk?.befriend(userId, f.who, POINTS, 'favour');
+        return { f, coins };
+      });
+      save(userId, s);
+      return list;
+    });
+    for (const { f, coins } of done) {                                   // told when it is safe
+      k.net.toUser(userId, MSG.done, { id: f.id, who: f.who, title: f.title, thanks: f.thanks, coins, next: next(userId, f.who) });
+      k.bus.emit('folk:quest', { userId, id: f.id });
+      f.run?.(userId);
+    }
   }
 
   /** key: what was done. mark: with what, for favours that want different ones each time. */
@@ -135,9 +143,7 @@ export function create(folk) {
       o.n = Math.min(f.goal, o.n + (f.each ? 1 : n));
       changed = true;
     }
-    if (!changed) return;
-    save(userId, s);
-    for (const o of open) if (o.n >= kinds().get(o.id).goal) finish(userId, s, o);
+    if (changed) advance(userId, s, open);
   }
 
   /** The player speaks to somebody. If something was to be brought to them it is handed over now; answers what they say to that, or null. */
@@ -145,8 +151,7 @@ export function create(folk) {
     const s = load(userId), brought = s.open.filter(x => x.to.includes(personId));
     if (!brought.length) return null;
     for (const o of brought) { o.to.splice(o.to.indexOf(personId), 1); o.n++; }
-    save(userId, s);
-    for (const o of brought) if (o.n >= kinds().get(o.id).goal) finish(userId, s, o);
+    advance(userId, s, brought);
     const f = kinds().get(brought[0].id);
     return folk.talk?.receive?.(personId, f.id) ?? 'For me? Put it there. No, there. Thank you.';
   }

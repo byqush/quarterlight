@@ -76,7 +76,7 @@ export function measureForm(d, { person, whyNot = null, reach = null, first = nu
     if (options && !options.some(([m]) => m === minutes)) minutes = options[1][0];
     times.replaceChildren(...(options ? [radios(h, 'How long', options, minutes, m => { minutes = m; paint(); })] : []));
     address.replaceChildren(...(kind !== 'ban' ? [] : [reach?.known && !reach.own
-      ? h('div.field.is-toggle.accounts-desk-address', null, h('label', { for: keepOut.id }, h('b', null, 'Keep the address out too'), h('span', null, 'Without it a guest comes back under another name. It also holds for others in the same house.')), keepOut)
+      ? h('div.field.is-toggle.accounts-desk-address', null, h('label', { for: keepOut.id }, h('b', null, 'Keep the address out too'), h('span', null, 'Without it a guest comes back under another name. It also holds for others in the same house: whoever is here from there is sent out too.')), keepOut)
       : h('p.dim', null, reach?.own ? 'They play from this computer, whose address is never kept out.' : 'Their address is not known: they have not been here since the server started.')]));
     paint();
   }
@@ -94,7 +94,7 @@ export function measureForm(d, { person, whyNot = null, reach = null, first = nu
     if (kind === 'ban' && !await ui.confirm(`Ban ${person.name}${length()}?\nThe line is cut now, and every browser signed in under this name is signed out.\nThey read: ${text}`, { yes: 'Ban', no: 'Back', danger: true })) return;
     const order = { id: person.id, kind, reason: text, ...(TIMES[kind] && { minutes }), ...(report && { report }), ...(kind === 'ban' && keepOut.checked && { address: true }) };
     const answer = await parts.attempt(act, () => d.ask('accounts.punish', order), message => { problem.textContent = message; });
-    if (answer) d.done(`${person.name} was ${MEASURES[kind].past}${length()}.${answer.address ? ' The address is kept out too.' : ''}`);
+    if (answer) d.done(`${person.name} was ${MEASURES[kind].past}${length()}.${answer.address ? ` The address is kept out too${answer.others ? `, and ${answer.others === 1 ? 'one more person' : `${answer.others} more people`} from there had to go` : ''}.` : ''}`);
   }
 
   const form = h('section.accounts-desk-form', null, h(report ? 'h4.sr-only' : 'h4', null, report ? 'What to do' : 'Take a measure'),
@@ -246,7 +246,8 @@ export function peoplePage(d, el, startId) {
 export function runningPage(d, el) {
   const { a } = d, { app, parts } = a, { h, icon } = app.ui, box = h('div.accounts-desk-wide');
   el.append(box);
-  const table = () => parts.fill(box, () => d.ask('accounts.desk', {}), ({ running }) => {
+  // The button that was pressed is gone with its row. fill() leaves the keyboard on the table, never on the next Lift.
+  const refresh = () => parts.fill(box, () => d.ask('accounts.desk', {}), ({ running }) => {
     if (!running.length) return h('div.empty', null, icon('hourglass'), h('p', null, 'Nobody is muted or banned.'));
     const now = app.net.now(), me = app.store.get('me');
     return h('table.table.accounts-desk-table', null, h('thead', null, h('tr', null, ['Who', 'What', 'Reason', 'By', ''].map(t => h('th', null, t)))),
@@ -256,12 +257,7 @@ export function runningPage(d, el) {
         h('td', null, s.reason), h('td', { title: stamp(s.at) }, s.byName, h('span.sub', null, parts.ago(s.at))),
         h('td.end', null, s.userId !== me.id && (me.role === 'admin' || !BADGE[s.person?.role] || s.person.role === 'guest') ? liftButton(d, s, s.person?.name ?? 'somebody') : null)))));
   });
-  /** The button that was pressed is gone with its row, so the keyboard goes on at the next one. */
-  async function refresh(own) {
-    await table();
-    if (own && document.activeElement === document.body) (box.querySelector('td.end button') ?? box.querySelector('button'))?.focus();
-  }
-  table();
+  refresh();
   return { refresh };
 }
 

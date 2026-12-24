@@ -1,5 +1,5 @@
 // Hints: one quiet sentence with the right key, at the moment it is useful, and never twice. Below the queue are the hints of the shell itself.
-import { actionOn, inTrial, keycaps } from '../lib.js';
+import { actionOn, inRound, keycaps } from '../lib.js';
 import { HUD } from '../../shared/ids.js';
 import { stepOf } from '../../shared/steps.js';
 import { KEYS } from '../small/dock.js';
@@ -105,8 +105,8 @@ export const OWN = [
 ];
 
 /** parts: tour() what the first steps teach, busy() true while a big moment, a countdown or the board has the screen. */
-export function createHints({ app, device, memory, floor }, parts) {
-  const { h } = app.ui, [slot, order] = HUD.hint, { tour } = parts;
+export function createHints(shell, parts) {
+  const { app, device, memory, floor } = shell, { h } = app.ui, [slot, order] = HUD.hint, { tour } = parts;
   const queue = new HintQueue({
     seen: id => memory.get('hints', []).includes(id),
     remember(id) { const all = memory.get('hints', []); if (!all.includes(id)) memory.set('hints', [...all, id].slice(-400)); },
@@ -192,7 +192,7 @@ export function createHints({ app, device, memory, floor }, parts) {
 
   /** The first hint of the shell that fits right now. */
   function think(time) {
-    const round = inTrial(app), crowded = !floor.free(GAP);
+    const round = inRound(shell), crowded = !floor.free(GAP);
     const known = memory.get('hints', []), done = tour()?.done ?? [], touch = device.kind === 'touch', quiet = time - lastSaid;       // lastSaid: when something stood there last
     for (const d of OWN) {
       if (known.includes(d.id)) continue;

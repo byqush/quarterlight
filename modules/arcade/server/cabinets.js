@@ -7,11 +7,13 @@
 // Every run that ends is told on the bus as 'arcade:run' { userId, game, run, score, frames, counts, mode, won, partner, state, room, prop }.
 import { MSG, PROP, SCHEMA, STATE } from '../shared/ids.js';
 import { gameOf } from '../shared/games/index.js';
+import { growth } from '../shared/defs/cabinets.js';
 import { HZ } from '../shared/sim.js';
 import { Referee } from './referee.js';
 import { Match } from './cabinets/match.js';
 
-const REACH = 4;                       // metres from which one can begin
+// Metres, at a machine of ordinary size; they grow with it (growth in shared/defs/cabinets.js).
+const REACH = 4;                       // from which one can begin
 const AWAY = 5;                        // farther than this one has left
 const ROAM = 14;                       // farther than this one has forgotten the coin
 const SEE = 22;                        // metres within which others are told every key
@@ -33,7 +35,7 @@ export function create(arcade) {
   const deskOf = (room, id) => desks.get(room)?.get(id) ?? null;
   const desksIn = room => [...(desks.get(room)?.values() ?? [])];
   const faceOf = player => ({ id: player.id, name: player.name, initials: player.user.initials, color: player.user.color });
-  const far = (p, prop) => Math.max(Math.hypot(p.x - prop.x, p.z - prop.z), Math.abs(p.y - prop.y));
+  const far = (p, prop) => Math.max(Math.hypot(p.x - prop.x, p.z - prop.z), Math.abs(p.y - prop.y)) / growth(prop);
   const sideOf = (d, id) => (d?.run ? d.run.players.findIndex(p => p.id === id) : -1);
   const tellNotice = (player, text) => player?.send('notice', { text, kind: 'info' });
 
@@ -238,8 +240,9 @@ export function create(arcade) {
     return {};
   });
 
-  k.net.on(MSG.watch, { schema: SCHEMA.watch, room: true, rate: [20, 5] }, ({ room }, { id }) => {
+  k.net.on(MSG.watch, { schema: SCHEMA.watch, room: true, rate: [20, 5] }, ({ room, user }, { id, run: mine }) => {
     const run = deskOf(room, id)?.run;
+    if (mine && run?.no !== mine) return { run: 0, was: arcade.scores?.written(mine, user.id) ?? null };
     if (!run) return { run: 0 };
     const { tape } = run.clock;
     return { run: run.no, seed: run.seed, game: run.game.id, opts: run.opts, upto: tape.frame, keys: tape.keys, players: run.players, startAt: run.startAt };

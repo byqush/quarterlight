@@ -77,12 +77,12 @@ export function createDesk(a) {
     menu: { get label() { return waiting ? `Front desk, ${waiting} waiting` : 'Front desk'; }, order: 40, group: 'system' },
   });
 
-  app.net.on(TELL.news, ({ open }) => {
+  app.net.on(TELL.news, ({ open, added }) => {
     const more = open > waiting;
     waiting = open;
     if (more && isStaff() && !mounted.size) {
       ui.toast(!told && open > 1 ? `${open} reports are waiting at the Front desk.` : 'A report is waiting at the Front desk.', { kind: 'warn', icon: 'concierge-bell' });
-    }
+    } else if (added && isStaff() && !mounted.size) ui.toast('Somebody has added something to a report at the Front desk.', { kind: 'warn', icon: 'concierge-bell' });
     told = true;
     for (const news of [...mounted]) news();
   });
@@ -95,7 +95,7 @@ export function createDesk(a) {
 // ── reports ───────────────────────────────────────────────────────────────
 function reportsPage(d, el) {
   const { a } = d, { app, parts } = a, { ui } = app, { h, icon } = ui;
-  let state = 'open', list = [], chosen = null, drawn = null, run = 0, retry = 0;
+  let state = 'open', list = [], chosen = null, drawn = null, told = null, run = 0, retry = 0;      // told: what the open report says, { of, el }
   const rows = h('div.accounts-desk-list', { role: 'listbox', 'aria-label': 'Reports' }), detail = h('div.accounts-desk-detail', { tabindex: '-1' });
   const seg = radios(h, 'Which reports', [['open', 'Waiting'], ['done', 'Settled']], state, id => { state = id; list = []; chosen = drawn = null; refresh(); });
   el.append(h('div.accounts-desk-split', null, h('div.accounts-desk-side', null, seg, rows, h('p.accounts-desk-keys', { 'aria-hidden': 'true' }, h('kbd', null, '↑'), h('kbd', null, '↓'), ' choose ', h('kbd', null, 'Enter'), ' decide')), detail));
@@ -112,7 +112,12 @@ function reportsPage(d, el) {
     chosen = id;
     walk.mark(id);
     const r = list.find(x => x.id === id);
-    if (!r || drawn === id) return;                       // half a sentence of a reason survives when the list changes around it
+    if (r && drawn === id) {                              // half a sentence of a reason survives when the list changes around it, but what was added to the report has to be read
+      const next = tale(r);
+      if (next.of !== told.of) { told.el.replaceWith(next.el); told = next; }
+      return;
+    }
+    if (!r) return;
     drawn = id;
     detail.replaceChildren(...reportView(r));
     detail.scrollTop = 0;
@@ -160,6 +165,13 @@ function reportsPage(d, el) {
     return h('ol.accounts-desk-said', null, lines.map(l => h('li', null,
       h('time', { title: `${CHANNEL[l.channel] ?? ''}${l.world ? ` in ${l.world}` : ''}` }, clock(l.at)), h('span.accounts-desk-words', null, l.text), h('span.accounts-desk-how', null, CHANNEL[l.channel] ?? ''))));
   }
+  /** What the reporter says and what the server heard. Both can grow while the report is open. */
+  function tale(r) {
+    const nodes = [h('p.accounts-desk-reason', null, icon('flag', 17), reasonLabel(r.reason))];
+    if (r.text) nodes.push(h('h4', null, `${r.by.name} writes`), h('blockquote.accounts-desk-quote', null, r.text));
+    if (r.kind === 'user') nodes.push(h('h4', null, 'What the server heard'), said(r));
+    return { of: JSON.stringify([r.text, r.evidence.said]), el: h('div.accounts-desk-tale', { 'aria-live': 'polite' }, nodes) };
+  }
   function reportView(r) {
     const { where } = r.evidence, person = r.person;
     // To the spot where the reporter stood; a world is worth a look also when it was reported from outside.
@@ -172,10 +184,9 @@ function reportsPage(d, el) {
       r.kind === 'user' ? parts.face(person ?? { name: r.targetName }, 52) : h('span.accounts-desk-globe.is-big', null, icon('globe', 28)),
       h('div.grow', null, title, h('p.sub', null, `Reported by ${r.by.name}, ${parts.ago(r.at)}${where ? `, in ${where.name}` : ''}${r.others ? `. ${r.others} more about the same` : ''}`)), go);
 
-    const blocks = [h('p.accounts-desk-reason', null, icon('flag', 17), reasonLabel(r.reason))];
-    if (r.text) blocks.push(h('h4', null, `${r.by.name} writes`), h('blockquote.accounts-desk-quote', null, r.text));
-    if (r.kind === 'user') blocks.push(h('h4', null, 'What the server heard'), said(r));
-    else {
+    told = tale(r);
+    const blocks = [told.el];
+    if (r.kind !== 'user') {
       const w = r.world ?? r.evidence.world;
       blocks.push(h('h4', null, 'The world'), h('p', null, w.blurb || 'It has no description.'),
         h('p.sub', null, `${w.by ? `Made by ${w.by}. ` : ''}${r.world ? { public: 'Everybody can find it.', unlisted: 'Only people with a link find it.', private: 'It is private.' }[w.visibility] : 'It has been deleted since.'}`));

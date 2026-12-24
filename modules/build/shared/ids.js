@@ -16,6 +16,8 @@ export const MSG = {
   CALL_OFF: 'build.calloff',      // { site } -> {}
   SITE_NEWS: 'build.site.news',   // server: { site }  one site as everybody may see it, new or changed
   SITE_GONE: 'build.site.gone',   // server: { id }
+  SHUT: 'build.shut',             // server: { by }  somebody has built all around this player
+  OUT: 'build.out',               // {} -> { out }  climb out on top. Only for whoever has been told SHUT, and while it is still closed
   FINALE: 'build.finale',         // server: { site, startAt }  startAt in server ms, so all browsers rise together
 };
 

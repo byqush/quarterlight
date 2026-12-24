@@ -41,6 +41,16 @@ function hang(b, x, y, z, keys = {}) {
   assert.equal(b.p.mode, 'hook', `no hold, the line is "${b.line.phase}", its end "${b.line.end}"`);
 }
 
+test('one wind blows past somebody who swings, not two', () => {
+  const b = hall(beams), live = new Set();
+  let most = 0;
+  b.app.audio.loop = id => { const h = { id, set() {}, stop() { live.delete(h); } }; live.add(h); return h; };
+  b.at(64.5, 4, 70.5);
+  hang(b, 64.5, 30.1, 55);
+  b.run(4, { forward: 1 }, () => { most = Math.max(most, [...live].filter(h => h.id === 'move:glide').length); });
+  assert.equal(most, 1);
+});
+
 test('a coin flies, bites, tells the server first, and lets go again', () => {
   const b = hall(beams);
   b.at(64.5, 4, 70.5);

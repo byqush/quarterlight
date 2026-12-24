@@ -35,7 +35,9 @@ export function circuits(k, { engine }) {
   });
 
   engine.gadget('logic:counter', {
-    setup(g) { g.state.n ??= 0; count(g, null); },
+    setup(g) { g.state.n ??= 0; if (g.data.again && g.state.n >= g.data.target) g.state.n = 0; count(g, null); },
+    // A number beyond a target that has just come down would never reach it. It starts over quietly: a new setting is no signal.
+    changed(g, before) { const { n } = g.state, { target, again } = g.data; if (n >= target && (again || before.target > n)) { g.state.n = 0; count(g, null); } },
     input(g, port, value, player) {
       const { target, again } = g.data, before = g.state.n;
       g.state.n = port === 'reset' ? 0 : Math.min(MOST, Math.max(0, before + (port === 'add' ? 1 : -1)));

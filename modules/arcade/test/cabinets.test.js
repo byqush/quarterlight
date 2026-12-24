@@ -96,8 +96,22 @@ test('whatever goes wrong, the machine is free again', { timeout: 60000 }, async
   await assert.rejects(bob.request('arcade.play', { id }), /no longer/);
 });
 
+test('a cabinet six times as large is played from where a person can stand before it, and no farther', { timeout: 60000 }, async t => {
+  const { people: [ann], of, room, runs } = await hall(t, ['Ann']);
+  const big = room().props.add({ type: PROP.cabinet, x: 48, y: 8, z: 57, yaw: 0, scale: 6, data: { game: 'tram' } }), to = z => of('Ann').teleport(big.x, big.y, big.z + z), { id } = big;
+  to(4.8);
+  assert.equal((await ann.request('arcade.play', { id })).way, 'play');
+  to(0.95 * 6);                                                                             // where the page puts her feet
+  await sleep(700);
+  assert.equal(room().state.get(STATE.cabinet(id))?.phase, 'play');
+  assert.equal(runs.length, 0);
+  to(5 * 6 + 1);
+  await until(() => runs.length === 1, 3000, 'whoever walks away has left this one, too');
+  await assert.rejects(ann.request('arcade.play', { id }), /closer/);
+});
+
 test('in the browser: three seconds from the key to the game, a friend watches and lays a coin, and every way out frees everything', { timeout: 420000 }, async t => {
-  const { s, room, prop, stand, runs, state, id, people: [zoe] } = await hall(t, ['Zoe']);
+  const { s, room, prop, of, stand, runs, state, id, people: [zoe] } = await hall(t, ['Zoe']);
   stand('Zoe', 12);
   await play({ server: s, world: WORLD, name: 'Ann', size: [960, 540], quality: 1, tolerate: /ERR_|Failed to load|WebSocket/ }, async first => {
     const { page, key } = first, bob = await first.second('Bob');
@@ -160,6 +174,29 @@ test('in the browser: three seconds from the key to the game, a friend watches a
     const { upto: clock } = await zoe.request('arcade.watch', { id });
     assert.ok(clock > back.mine.frame - 90, `the server has heard the rest: ${clock} of ${back.mine.frame}`);
     await page.keyboard.press('Escape'); await free('a broken line');
+    // The server fell over: it has no such run. First somebody who had finished it before, then somebody who had not. Here the question gets another number on its way.
+    let asks = 0;
+    const off = s.kernel.net.use((ctx, type, data) => { if (type === 'arcade.watch' && data.run && asks) data.run = asks; }), KNOWN = 999999998;
+    s.kernel.db.run('INSERT INTO arcade_runs (run, user_id, game, day, score, at, board) VALUES (?, ?, ?, ?, ?, ?, ?)', KNOWN, of('Ann').id, 'tram', '2026-01-01', 1234, 1, 1);
+    for (const [no, words] of [[KNOWN, /1,234 points\. The house counted/], [KNOWN + 1, /lost this run .* does not count/]]) {
+      await begin();
+      asks = no;
+      await page.context().setOffline(true); await page.waitForFunction(() => !window.app.net.online, null, { timeout: 15000 });
+      await page.context().setOffline(false); await page.waitForFunction(() => window.app.net.online, null, { timeout: 20000 });
+      await page.waitForFunction(source => [...document.querySelectorAll('body *')].some(e => !e.children.length && new RegExp(source).test(e.textContent)), words.source, { timeout: 9000 });
+      await free('a lost run', { still: false });
+      of('Ann').teleport(prop.x + Math.sin(prop.yaw) * 9, prop.y, prop.z + Math.cos(prop.yaw) * 9);        // the server of this test did not fall over: its run ends here
+      await until(() => state()?.phase !== 'play', 4000, 'the machine is free');
+    }
+    off();
+    // A giant one asks at eye height.
+    const big = room().props.add({ type: prop.type, x: 48, y: 8, z: 57, yaw: 0, scale: 6, data: { game: 'tram' } });
+    of('Ann').teleport(48, 8, 57 + 4.6, 0);
+    await wait(first, n => /^Play/.test(n.label), 8000, 'the prompt of a giant machine');
+    await key('e');
+    await wait(first, n => n.mine?.id === big.id && n.mine.frame > 60, 8000, 'a run there');
+    await page.keyboard.press('Escape'); await free('a giant machine', { still: false });
+    room().props.remove(big.id);
     await begin(); room().props.remove(id); await free('the machine was taken away');
     room().props.add({ type: prop.type, x: prop.x, y: prop.y, z: prop.z, yaw: prop.yaw, data: { game: 'tram' } });
     await sleep(800);

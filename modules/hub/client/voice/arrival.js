@@ -43,13 +43,14 @@ const smooth = k => k * k * (3 - 2 * k), clamp = (v, lo, hi) => Math.min(hi, Mat
 export function createArrival({ app, calm, flashes }, boards) {
   const { engine, audio, ui } = app, { THREE } = engine;
   const u = { tInput: { value: null }, tDepth: { value: null }, uBack: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector3() }, uFront: { value: FAR }, uSky: { value: 0 }, uSoft: { value: -1 } };
-  let run = null, material = null, took = 0, landed = false;      // landed: this page has been in the city before
+  let run = null, took = 0, landed = false;      // landed: this page has been in the city before
   sounds(audio);
 
+  // Its shader is ordered with the title. Built on the way into the city it would be one more wait for the graphics card, and it is needed at every arrival, so it is kept.
+  const material = engine._screen(u, FRAG);
   engine.pass({
     id: 'hub.arrival', order: BEFORE_BLOOM, enabled: () => run !== null,
     render(ctx) {
-      material ??= ctx.material(u, FRAG);
       const { camera } = engine;
       u.uBack.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
       u.uEye.value.setFromMatrixPosition(camera.matrixWorld);
@@ -78,8 +79,6 @@ export function createArrival({ app, calm, flashes }, boards) {
     run = null;
     window.removeEventListener('keydown', pressed, true);
     window.removeEventListener('pointerdown', pressed, true);
-    material?.dispose();
-    material = null;
   }
 
   /** The visitor can see the city: the title is gone, no panel lies over it. */

@@ -4,7 +4,7 @@
 // A racer r: { id, name, color, race: g, slot, here, ready, cart, run, rec, best, lostAt, ms (0 until the finish), place, out: '' | 'quit' | 'gone' | 'time', ... }
 // GO is always openUntil + RULES.count, so everybody stands on the grid with the right time from the beginning, and only a race that starts early tells them another one.
 //
-// hooks: { ask(room, player, track) -> [user id], invite(g, player, ids), withdraw(g, ids), travel(g, user) -> Promise, seated(g, r, player), tell(player, r), record(rec, cart, startAt, move),
+// hooks: { ask(room, player, track) -> [user id], near(room, player, track) -> may they start here, invite(g, player, ids), withdraw(g, ids), travel(g, user) -> Promise, seated(g, r, player), tell(player, r), record(rec, cart, startAt, move),
 //          finished(g, r), forget(player) }: who is asked, what is said, what is kept. See ../control.js.
 import { MSG, RULES, STATE } from '../../shared/ids.js';
 import { backAt, crosses, forks, isFinish, metres, nextGate } from '../../shared/track.js';
@@ -104,10 +104,10 @@ export function createRaces(race, hooks) {
     settle(r.race);
     publish(r.race);
   }
-  /** Somebody who was asked says no. They are not asked again by the same person for a while, see control.js. */
-  function decline(userId) {
+  /** Somebody who was asked says no, to one race or to all that wait for an answer. They are not asked again by the same person for a while, see control.js. */
+  function decline(userId, raceId = null) {
     const said = [];
-    for (const g of races.values()) if (g.phase === 'open' && g.asked.delete(userId)) { said.push(g.by); settle(g); publish(g); }
+    for (const g of races.values()) if ((!raceId || g.id === raceId) && g.phase === 'open' && g.asked.delete(userId)) { said.push(g.by); settle(g); publish(g); }
     return said;
   }
 
@@ -116,7 +116,10 @@ export function createRaces(race, hooks) {
     const g = races.get(raceId);
     if (!g || g.phase !== 'open') k.fail('They are off already. The next race is yours: use the sign.');
     const here = g.room.players.get(user.id);
-    if (here) return open(g.room, here, g.track.id);
+    if (here) {                                                                         // without a card it is the same as using the sign, and that one has to stand at
+      if (!g.racers.has(user.id) && !g.asked.has(user.id) && !hooks.near(g.room, here, g.track)) k.fail('That start is too far away. Go there first.');
+      return open(g.room, here, g.track.id);
+    }
     if (!g.asked.has(user.id)) k.fail('Nobody asked you to join that race.');
     if (g.racers.size >= RULES.most) k.fail(`All ${RULES.most} places are taken. Use the sign for the next race.`);
     const old = mine.get(user.id);
@@ -218,7 +221,8 @@ export function createRaces(race, hooks) {
     if (!running(r) || r.cart !== cart) return false;
     if (k.now() < r.race.goAt) return true;
     r.run.falls++;
-    race.carts.place(cart, backAt(r.race.track, r.run));
+    const { track } = r.race;
+    race.carts.place(cart, metres(track, r.run, cart) < 0 ? track.grid[r.slot] : backAt(track, r.run));      // nobody is put over a line they have not reached yet
     return true;
   }
 

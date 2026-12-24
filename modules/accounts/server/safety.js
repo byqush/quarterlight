@@ -9,12 +9,14 @@
 //   tellStaff(about?), waiting(user), sees(user, report), later(userId, text, kind)
 import { networkInterfaces } from 'node:os';
 import { roleAtLeast } from '../../../shared/constants.js';
-import { MEASURES, TELL } from '../shared/messages.js';
+import { MEASURES, REPORT_REASONS, TELL } from '../shared/messages.js';
 import { left, span } from '../shared/time.js';
 import { createHeard } from './heard.js';
 import { createDesk } from './desk.js';
+import { createQuiet } from './quiet.js';
 
 const MOST_OPEN = 10;                     // reports one person may have waiting
+const MOST_TEXT = 4000, MOST_SAID = 200;   // how much one report can hold when the same person adds to it
 const WARNED_DAYS = 14;                   // how long a warning is shown to somebody who has not been here since
 const MOST_NOTES = 5;
 const ADDRESSES = 5000;
@@ -41,15 +43,24 @@ export function createSafety(a) {
     const s = data.sanctions.active(userId, 'mute');
     return s ? { until: s.until, reason: s.reason, say: `You are muted ${left(s.until, k.now())}. The reason: ${sentence(s.reason)}` } : false;
   }
+  createQuiet(a, heard, muted);
   const banned = s => `You are banned ${left(s.until, k.now())}. The reason: ${sentence(s.reason)}`;
 
+  /**
+   * What is closed when an address is kept out. A line with IPv6 has more addresses than anybody can use up, and browsers change them every day, so there it is the whole line.
+   * In the network of this computer every device has an address of its own, and only that one is meant.
+   */
+  function doorOf(ip) {
+    const lineOf = k.users._lineOf, address = plainAddress(ip), line = lineOf(address);
+    return line !== address && Object.values(networkInterfaces()).flat().some(i => lineOf(plainAddress(i?.address)) === line) ? address : line;
+  }
   /** Called by the kernel at every sign-in. user is null for guests and new accounts. Returns a sentence, or null to let them in. */
   function refuse(user, ip) {
     const own = user && data.sanctions.active(user.id, 'ban');
     if (own) return banned(own);
     if (isStaff(user) || isOwnAddress(ip)) return null;
-    const s = data.sanctions.onAddress(plainAddress(ip));
-    return s ? banned(s) : null;
+    const s = data.sanctions.onAddress(doorOf(ip)) ?? data.sanctions.onAddress(plainAddress(ip));          // the second: bans from before lines were looked at
+    return s ? `Nobody can come in from your address ${left(s.until, k.now())}, because somebody who played from there was banned. The reason: ${sentence(s.reason)}` : null;
   }
 
   // ── addresses, in memory only ───────────────────────────────────────────
@@ -58,6 +69,29 @@ export function createSafety(a) {
     addresses.delete(ctx.user.id);
     addresses.set(ctx.user.id, plainAddress(ctx.ip));
     if (addresses.size > ADDRESSES) addresses.delete(addresses.keys().next().value);
+  }
+  /**
+   * Whoever comes back with a cookie was never asked at the door. So the first word on every new line is: before it is heard, the address is looked at.
+   * The page reads the reason and does not dial again.
+   */
+  const met = new WeakSet();
+  k.net.use(ctx => {
+    if (met.has(ctx)) return;
+    met.add(ctx);
+    seenAt(ctx);
+    const no = refuse(ctx.user, ctx.ip);
+    if (!no) return;
+    k.users.kick(ctx.user.id, no);
+    k.fail(no);
+  });
+  /** An address was closed: everybody who is connected from there goes, except staff (and the banned one, who is going already). Only the line ends, because a guest has nothing but the session. Returns how many. */
+  function clear(door, banned) {
+    let n = 0;
+    for (const { id } of k.users.online()) {
+      const address = id !== banned && addresses.get(id), no = address && doorOf(address) === door && refuse(k.users.get(id), address);
+      if (no) { k.users.kick(id, no); n++; }
+    }
+    return n;
   }
   function reach(userId) {
     const address = addresses.get(userId);
@@ -88,8 +122,8 @@ export function createSafety(a) {
   }
   const waiting = user => data.reports.openTargets().filter(r => sees(user, r)).length;
   /** about: a report that has just come in. Whoever it is about gets no message at all, not even one with an unchanged number. */
-  function tellStaff(about = null) {
-    for (const user of k.users.online()) if (isStaff(user) && (!about || sees(user, about))) k.net.toUser(user.id, TELL.news, { open: waiting(user) });
+  function tellStaff(about = null, added = false) {
+    for (const user of k.users.online()) if (isStaff(user) && (!about || sees(user, about))) k.net.toUser(user.id, TELL.news, { open: waiting(user), ...(added && { added }) });
   }
   /**
    * Could anybody but the reporter read this report? { alone: null } when somebody could. 'them': only the person it is about looks after this place,
@@ -108,7 +142,6 @@ export function createSafety(a) {
   function greet(ctx) {
     if (greeted.has(ctx)) return;
     greeted.add(ctx);
-    seenAt(ctx);
     const { user } = ctx, mute = data.sanctions.active(user.id, 'mute');
     if (mute) tellMuted(user.id, mute);
     const warning = data.sanctions.of(user.id).find(s => s.kind === 'warn');
@@ -182,12 +215,12 @@ export function createSafety(a) {
     const why = reasonOf(reason), ms = measure.timed ? minutes * 60000 : 0, until = ms ? k.now() + ms : 0;
     const about = report === undefined ? null : openReport(by, report);
     if (about && (about.kind === 'user' ? about.targetId : k.worlds.get(about.targetId)?.ownerId) !== target.id) k.fail('That report is about somebody else.');
-    const { known, own } = reach(target.id), keepOut = kind === 'ban' && address && known && !own;
+    const { known, own } = reach(target.id), keepOut = kind === 'ban' && address && known && !own, door = keepOut ? doorOf(addresses.get(target.id)) : null;
 
     const saved = k.db.tx(() => {
       // A new mute or ban takes the place of the old one: what staff said last is what counts, also when it is shorter.
       for (let old = measure.timed ? data.sanctions.active(target.id, kind) : null; old && data.sanctions.lift(old.id, by); old = data.sanctions.active(target.id, kind)) ends.delete(old.id);
-      const s = data.sanctions.add({ userId: target.id, kind, reason: why, by, until, address: keepOut ? addresses.get(target.id) : null });
+      const s = data.sanctions.add({ userId: target.id, kind, reason: why, by, until, address: door });
       const length = measure.timed ? `${ms ? `for ${span(ms)}` : 'until it is lifted'}${keepOut ? ', the address too' : ''}: ` : '';
       data.log.note(by, kind, target, `${length}${why}${about ? ` (report ${about.id})` : ''}`);
       if (about) settle(by, about, 'acted', `${measure.label}: ${why}`.slice(0, 200));
@@ -201,8 +234,9 @@ export function createSafety(a) {
     else if (kind === 'warn') k.net.toUser(target.id, TELL.warned, { id: saved.id, reason: why, at: saved.at });
     else if (kind === 'kick') k.users.kick(target.id, `You were sent out. The reason: ${sentence(why)} You may come back when you are ready to play nicely.`);
     else k.users.signOut(target.id, `You are banned ${ms ? `for ${span(ms)}` : 'until somebody lifts it'}. The reason: ${sentence(why)}`);
+    const others = keepOut ? clear(door, target.id) : 0;
     tellStaff();
-    return { sanction: saved, address: keepOut };
+    return { sanction: saved, address: keepOut, others };
   }
 
   function lift(by, id) {
@@ -238,6 +272,19 @@ export function createSafety(a) {
     return { id: room.world.id, name: room.world.name, at: [player.x, player.y, player.z].map(v => Math.round(v * 10) / 10) };
   }
 
+  /** One person has one open report about somebody. What they tell later is added to it, so that nobody has to choose which words staff will see. False when there is nothing new. */
+  function addTo(open, { reason, text, evidence }) {
+    const key = l => JSON.stringify([l.at, l.text]), said = open.evidence.said ?? [], known = new Set(said.map(key)), heardSince = (evidence.said ?? []).filter(l => !known.has(key(l)));
+    const line = text || reason !== open.reason ? `Later: ${REPORT_REASONS.find(r => r.id === reason).label}.${text ? ` ${text}` : ''}` : '';
+    const twice = reason === open.reason && (open.text === text || open.text.startsWith(`${text}\n\nLater: `));                   // the first report once more: a second click, or an answer that got lost
+    const isNews = !!line && !twice && !`${open.text}\n\n`.includes(`${line}\n\n`);
+    if (!isNews && !heardSince.length) return false;
+    const all = isNews ? [open.text, line].filter(Boolean).join('\n\n') : open.text;
+    if (all.length > MOST_TEXT) k.fail('Your report holds as much as it can now. Somebody has to look at it first.');
+    data.reports.addTo(open.id, all, { ...open.evidence, ...(heardSince.length && { said: [...said, ...heardSince].slice(-MOST_SAID) }) });
+    return true;
+  }
+
   /** What the form has to say before anything is sent. The same people are refused here as below, so nobody fills in a form for nothing. */
   a.ask('accounts.readers', (ctx, { kind, id }) => {
     const { evidence } = kind === 'user' ? aboutPerson(ctx, id) : aboutWorld(ctx, id);
@@ -248,7 +295,12 @@ export function createSafety(a) {
     const { user } = ctx, { name, evidence } = kind === 'user' ? aboutPerson(ctx, id) : aboutWorld(ctx, id), about = { kind, targetId: id, evidence };
     const watched = k.users.online().some(u => isStaff(u) && u.id !== user.id && sees(u, about));          // so the answer can say truthfully how soon somebody looks
     const { alone } = readers(user, about);
-    if (data.reports.same(user.id, id)) return { again: true, watched, alone };
+    const open = data.reports.same(user.id, id);
+    if (open) {
+      const added = addTo(open, { reason, text, evidence });
+      if (added) tellStaff(about, true);
+      return { again: true, added, watched, alone };
+    }
     if (data.reports.openBy(user.id) >= MOST_OPEN) k.fail(`${MOST_OPEN} of your reports are still waiting. Let somebody look at those first.`);
     // The text of the reporter stays as it is: whoever reports an insult has to be able to repeat it. Only staff ever read it.
     data.reports.add({ by: user, kind, targetId: id, targetName: name, reason, text, evidence: { ...evidence, where: placeOf(ctx) } });

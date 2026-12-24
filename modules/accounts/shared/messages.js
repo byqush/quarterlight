@@ -68,7 +68,7 @@ export const TELL = {
   progress: 'accounts.progress',   // { progress: { key: n } }          counters of badges, only what changed
   muted: 'accounts.muted',         // { id, until, reason } or { until: null, reason: null } when it is over; until 0 = until it is lifted
   warned: 'accounts.warned',       // { id, reason, at }                the browser shows each id once
-  news: 'accounts.news',           // { open }                          to staff: how many reports are waiting, never counting those about themselves
+  news: 'accounts.news',           // { open, added }                   to staff: how many reports are waiting, never counting those about themselves; added = the same, but one says more now
   host: 'accounts.host',           // { now }                           you look after this place; now = it began this very moment. Comes until it was read
   blocked: 'accounts.blocked',     // { ids }                           your own list, after signing in and after every change
 };

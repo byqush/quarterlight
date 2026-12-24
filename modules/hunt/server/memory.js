@@ -28,6 +28,7 @@ export function create(hunt) {
     const line = fresh || now - (spoke[r.id] ?? 0) > AGAIN_MS ? TAPES[r.id] : '';
     if (line) spoke[r.id] = now;
     show(player.id, { fresh: fresh ? r.id : null, line });
+    if (fresh) evening.settle(player.id);                              // the last room was all that a quarter was waiting for
   }
   function look(room) {
     const round = evening.isEvening(room);

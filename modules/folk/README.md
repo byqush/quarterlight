@@ -21,7 +21,7 @@ A part that breaks is reported and left out, the others carry on. Names that tra
 
 **State of the room:** `folk.p.<id>` and `folk.c.<no>` (the walk of a person and of a Collector), `folk.raid`, `folk.ways` (the paths of the passers-by).
 
-**Saved** in the store of the module: scope `user:<id>` holds `talk`, `favours`, `pets`, `pet-gift`, `liked`; scope `global` holds `meters` (hoods that still hang), `raids` (how many started, were won, were lost), `news`, `model`.
+**Saved** in the store of the module: scope `user:<id>` holds `talk`, `favours`, `pets`, `pet-gift`, `liked`; scope `global` holds `meters` (hoods that still hang, who has loosened a bolt of them, and whose bolts are not paid yet), `raids` (how many started, were won, were lost), `news`, `model`.
 
 **Props:** `folk:meter`, `folk:bell`, `folk:bench`, `folk:grain`, `folk:pigeons`, `folk:cat`, `folk:moths`, `folk:passers`; the last four can be placed in a world of one's own. **Items:** `folk:bolt`, `folk:pet-<kind>`, `folk:lost-<thing>`.
 
@@ -31,7 +31,7 @@ A part that breaks is reported and left out, the others carry on. Names that tra
 
 **Help pages:** `folk:people`, `folk:friends`, `folk:pets`, `folk:raid`, `folk:life`.
 
-**What the player decides:** a favour is promised with "I will do it" and not before. Coins, bolts, distances, the needle and every hand-over are judged on the server; payments have a key, so none is made twice.
+**What the player decides:** a favour is promised with "I will do it" and not before. Coins, bolts, distances, the needle and every hand-over are judged on the server; payments have a key, so none is made twice, and what they are paid for is noted in the same transaction (`test/power-cut.js` looks at that).
 
 **Cost, measured in the full game on the shared machine:** 0.13 ms per frame and 4 draw calls on the arrival view, 0.27 ms beside people, 0.20 ms in a raid; 0.6 ms of a server tick while ways are being looked for.
 

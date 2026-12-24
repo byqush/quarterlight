@@ -54,6 +54,7 @@ export function create(race) {
   function seated(g, r, player) {
     r.best = ghosts.best(r.id, g);
     ghosts.show(player, g, r.best);
+    player.data.raceTrack = g.track.id;                                                  // see near(): "again" works from the finish, for guests of a race as well
     player.send(MSG.run, view(r));
   }
   const tellRacer = (player, r) => player.send(MSG.run, view(r));
@@ -80,12 +81,14 @@ export function create(race) {
   function pay(g, r, medal) {
     const economy = k.tryUse('economy'), { id } = g.track;
     if (!economy?.reward) return 0;
-    let coins = 0;
-    const give = (what, reason, key) => { try { coins += economy.reward(r.id, what, reason, key)?.coins ?? 0; } catch (err) { k.log.error('A race could not be paid:', err); } };
-    give({ coins: payFor(id, r.place, g.count) }, g.count > 1 && r.place === 1 ? `Won ${g.track.title}` : `Drove ${g.track.title}`, `race:${id}:${g.id}:${r.id}`);
-    const won = medal ? MEDALS.slice(MEDALS.indexOf(medal)).filter(m => k.store.claim(`user:${r.id}`, `medal:${id}:${m}`, k.now())) : [];
-    if (won.length) give({ coins: won.reduce((n, m) => n + PAYS.medal[m], 0), once: true }, `${MEDAL_NAMES[medal]} on ${g.track.title}`, `race:medal:${id}:${medal}:${r.id}`);
-    return coins;
+    const give = fn => { try { return fn()?.coins ?? 0; } catch (err) { k.log.error('A race could not be paid:', err); return 0; } };
+    const drove = give(() => economy.reward(r.id, { coins: payFor(id, r.place, g.count) }, g.count > 1 && r.place === 1 ? `Won ${g.track.title}` : `Drove ${g.track.title}`, `race:${id}:${g.id}:${r.id}`));
+    if (!medal) return drove;
+    // The note that a medal is paid and its coins go into the book together: when one of them fails, the next medal time pays both.
+    return drove + give(() => k.db.tx(() => {
+      const won = MEDALS.slice(MEDALS.indexOf(medal)).filter(m => k.store.claim(`user:${r.id}`, `medal:${id}:${m}`, k.now()));
+      return won.length ? economy.reward(r.id, { coins: won.reduce((n, m) => n + PAYS.medal[m], 0), once: true }, `${MEDAL_NAMES[medal]} on ${g.track.title}`, `race:medal:${id}:${medal}:${r.id}`) : null;
+    }));
   }
 
   // ── records ─────────────────────────────────────────────────────────────
@@ -124,7 +127,7 @@ export function create(race) {
     k.after(500, () => again(null));
   });
 
-  const races = createRaces(race, { ask, invite, withdraw, travel, seated, tell: tellRacer, record: ghosts.record, finished, forget: ghosts.forget });
+  const races = createRaces(race, { ask, near, invite, withdraw, travel, seated, tell: tellRacer, record: ghosts.record, finished, forget: ghosts.forget });
 
   // ── what people ask ─────────────────────────────────────────────────────
   /** On a road somebody built one starts where it begins, so that a race is no way through a wall. Whoever has just come in there may go again from the finish. */
@@ -138,14 +141,13 @@ export function create(race) {
     if (track && !near(room, player, track)) k.fail('That start is too far away. Go there first.');
     const g = races.open(room, player, trackId);
     if (!track.house) publishTop(room.world, track, room);                               // the road may be another one since the last race
-    player.data.raceTrack = trackId;
     return { race: g.id };
   }
   k.net.on(MSG.open, { schema: SCHEMA.open, rate: [6, 10], room: true }, ({ room, player }, { track }) => open(room, player, track));
   k.net.on(MSG.join, { schema: SCHEMA.join, rate: [6, 10] }, async ({ user }, { race: id }) => ({ race: (await races.join(user, id)).id }));
   k.net.on(MSG.ready, { schema: SCHEMA.none, rate: [6, 5] }, ({ user }) => { races.ready(user.id); return {}; });
-  k.net.on(MSG.quit, { schema: SCHEMA.none, rate: [6, 5] }, ({ user }) => {                 // out of a race, or a no to those who asked
-    if (!races.quit(user.id)) for (const by of races.decline(user.id)) said.set(`${by}>${user.id}`, k.now());
+  k.net.on(MSG.quit, { schema: SCHEMA.quit, rate: [6, 5] }, ({ user }, { race: id }) => {   // a no to one card says nothing about the others, and nothing about the race one sits in
+    if (id || !races.quit(user.id)) for (const by of races.decline(user.id, id)) said.set(`${by}>${user.id}`, k.now());
     return {};
   });
   k.net.on(MSG.board, { schema: SCHEMA.board, rate: [20, 10] }, ({ user, room }, { track: id }) => {

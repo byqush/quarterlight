@@ -173,3 +173,76 @@ test('every fact can be seen in at least three of her rooms, and nothing there s
     for (const [key, n] of Object.entries(count)) assert.ok(n >= 3 && n <= 4, `${key} is seen in ${n} rooms`);
   } finally { await s.stop(); }
 });
+
+test('whoever had a part in it gets the quarter, also when they were out or had not seen her rooms, and what is solved stays solved', async () => {
+  const data = path.join(HERE, '..', '..', '..', '.tmp', 'W13.3', `part-${process.pid}`), PASS = 'correct horse', names = ['Ann', 'Bob', 'Cleo', 'Dan'];
+  let s = await server({ ...ONLY, data });
+  const has = name => s.kernel.use('hunt').quarters(id(s, name)).includes('memory');
+  try {
+    const c = {};
+    for (const name of names) { c[name] = await s.client({ name, password: PASS }); await c[name].enter(SLUG.shop); await visit(s, name, c[name], name === 'Cleo' ? ROOMS.slice(0, 1) : ROOMS); }
+    names.forEach((name, i) => player(s, name).teleport(CORNER.shutter[0] + i - 1, 8, CORNER.shutter[1] + 2, 0));
+    for (const name of names.slice(1)) c[name].clear();
+    await lift(s, 'Ann', c.Ann);
+    for (const name of names.slice(1)) await c[name].request(MSG.along, { id: (await c[name].next(MSG.come)).id });
+    await until(() => player(s, 'Ann').room.players.size === names.length);
+
+    // Ann, whose evening it is, and Dan set one thing each and go out. Bob does the rest, Cleo looks on.
+    await set(s, 'Ann', c.Ann, 'clock', SOLUTION.clock); await set(s, 'Dan', c.Dan, 'cups', SOLUTION.cups);
+    for (const name of ['Ann', 'Dan']) { await c[name].enter(SLUG.shop, { instance: 'main' }); c[name].clear(); }
+    for (const key of ['chair', 'lamp', 'coin']) await set(s, 'Bob', c.Bob, key, SOLUTION[key]);
+    c.Cleo.clear();
+    await pull(s, 'Bob', c.Bob);
+    await until(() => has('Bob') && has('Ann') && has('Dan'), 12000);
+    assert.match((await c.Dan.next(MEMORY.told, null, 6000)).text, /Bob pulled the switch.*yours too/);
+    assert.match((await c.Cleo.next(MEMORY.told, null, 6000)).text, /Your own quarter waits/);
+    assert.equal(has('Cleo'), false);
+
+    // The room closes. Ann is somebody from before the names were kept: her friend had solved it, and she had got nothing.
+    s.kernel.db.run('DELETE FROM hunt_quarters WHERE user_id = ?', id(s, 'Ann'));
+    await s.stop();
+    s = await server({ ...ONLY, data });
+    const cleo = await s.client({ name: 'Cleo', password: PASS });
+    await cleo.enter(SLUG.shop);
+    assert.equal(has('Cleo'), false, 'she still has rooms to see');
+    await visit(s, 'Cleo', cleo, ROOMS.slice(1));
+    await until(() => has('Cleo'), 2000);
+    const ann = await s.client({ name: 'Ann', password: PASS });
+    await ann.enter(SLUG.shop); ann.clear();
+    await lift(s, 'Ann', ann);
+    assert.equal((await ann.next(MEMORY.evening)).warm, true, 'so the browser sets no task');
+    await assert.rejects(use(s, 'Ann', ann, THINGS.cups.type), /how she had it/);
+    await until(() => has('Ann'));
+  } finally { await s.stop(); fs.rmSync(data, { recursive: true, force: true }); }
+});
+
+test('a quarter the file refuses is tried again, and whoever has closed the page hears of theirs when they are back', async () => {
+  const s = await server(ONLY), { db } = s.kernel, { run } = db;
+  const has = name => s.kernel.use('hunt').quarters(id(s, name)).includes('memory');
+  try {
+    const ann = await s.client({ name: 'Ann' }), bob = await s.client({ name: 'Bob' });
+    for (const [name, c] of [['Ann', ann], ['Bob', bob]]) { await c.enter(SLUG.shop); await visit(s, name, c); }
+    player(s, 'Bob').teleport(CORNER.shutter[0] + 1, 8, CORNER.shutter[1] + 2, 0);
+    bob.clear();
+    await lift(s, 'Ann', ann);
+    await bob.request(MSG.along, { id: (await bob.next(MSG.come)).id });
+    await until(() => player(s, 'Ann').room.players.size === 2);
+    await set(s, 'Bob', bob, 'cups', SOLUTION.cups);
+    await bob.close();
+    for (const key of ['clock', 'chair', 'lamp', 'coin']) await set(s, 'Ann', ann, key, SOLUTION[key]);
+    let refused = 0;
+    db.run = (sql, ...args) => { if (sql.startsWith('INSERT INTO hunt_quarters') && !refused++) throw Object.assign(new Error('database is locked'), { errcode: 5 }); return run(sql, ...args); };
+    await pull(s, 'Ann', ann);
+    await until(() => has('Ann') && has('Bob'), 20000);
+    assert.ok(refused > 1);
+    await sleep(3000);                                               // the sentence was sent, and nobody was there
+    const back = await s.client({ name: 'Bob', cookie: bob.cookie });
+    await back.enter(SLUG.shop, { instance: 'main' });
+    const [news, told] = await Promise.all([back.next(MSG.news, d => d.kind === 'quarter', 8000), back.next(MEMORY.told, null, 8000)]);
+    assert.equal(news.quarter, 'memory');
+    assert.match(told.text, /While you were out, Ann pulled the switch.*yours too/);
+    back.clear();
+    await back.enter(SLUG.shop, { instance: 'main' });
+    await assert.rejects(back.next(MEMORY.told, null, 6000), undefined, 'and only once');
+  } finally { db.run = run; await s.stop(); }
+});

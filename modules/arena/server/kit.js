@@ -10,6 +10,7 @@
 //   post   off | many (too many posts) | bare (nothing here to fight) | ready | fight, n: people standing
 //   crate  nopost | full (too many machines) | ready (opens by itself) | wired | out, n: machines that still work
 //   bell   nopost | small (the light is too narrow for it) | ready | out
+import { FLAGS } from '../../../shared/constants.js';
 import { ENT, PROP, SIDE } from '../shared/ids.js';
 import { BOSSES, KIT_LIMIT, KIT_STATE } from '../shared/bosses.js';
 import { towards } from '../shared/shapes.js';
@@ -68,6 +69,8 @@ export function create(arena) {
       let turnOf = 0;
       const bout = post.bout = fight.open(this.room, {
         kind: 'post', area: { x, y, z, w: r * 2, h: HIGH, d: r * 2, round: true }, auto: true, most: 24,
+        // Whoever sets blocks here is at work, and machines wait until the tools are away. Only for those who may build: for others the word of their browser would be a way out of any blow.
+        idle: p => (p.flags & FLAGS.BUILDING) !== 0 && k.worlds.can(p.user, this.room.world, 'build', { room: this.room }),
         side: sides === 'each' ? p => p.id : sides === 'teams' ? () => {
           const n = [0, 0];
           for (const f of bout.members.values()) n[f.side === SIDE.ember ? 0 : 1]++;

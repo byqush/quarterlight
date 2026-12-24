@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { server, sleep } from '../../../tools/testkit.mjs';
 import { COLOURS, DEFAULT_LOOK, FIELDS, SIGNS, brightest, cleanLook } from '../shared/banner.js';
 import { MOST, TIME } from '../shared/messages.js';
+import { mixes, soundsOfficial, tagSoundsOfficial } from '../server/names.js';
 
 const LOOK = { field: 'waves', a: '#0d1020', b: '#38d6c4', sign: 'cat', c: '#f5ecdd' };
 const OTHER = { field: 'checks', a: '#a8322f', b: '#241a38', sign: 'moon', c: '#ff7a3d' };
@@ -73,10 +74,52 @@ test('founding a Row needs a password, a free name and a free tag', async () => 
 test('names of the house and names without letters are refused', async () => {
   const cat = await person('Namer Cat');
   await assert.rejects(found(cat, { name: 'Moderators' }), /reserved/);
+  await assert.rejects(found(cat, { tag: 'mod' }), /tag MOD is reserved/);
   await assert.rejects(found(cat, { name: '...' }), /two letters/);
   await assert.rejects(found(cat, { name: '<b>Row</b>' }), /simple punctuation/);
   await assert.rejects(found(cat, { name: 'ab' }), /at least 3/);
   assert.equal(await see(cat), null);
+});
+
+test('nobody can choose a name or a tag that looks like the sign of those who look after the place', () => {
+  const no = ['Mods', 'Mods 4', 'The Mods', 'M o d s', 'M0ds', 'Mods\u034f', 'M\u043eds', 'Adm!n', 'ModTeam', 'Mod Squad', 'Quarterlight Team', 'QuarterIight', 'Official Row', 'Team', 'GM', 'Ida', 'Sterling',
+    'SuperMods', 'Community Mods', 'Rnods', 'Moderation', 'M\u041e\u0500s', '\ua4df\ua4f3\ua4d3\ua4e2'];
+  for (const name of no) assert.ok(soundsOfficial(name), `${name} must be refused`);
+  for (const name of ['Modern Art', 'Idaho', 'Team 7', 'Model Makers', 'Commodore', 'Nomads', 'Admiralty', 'Badminton', 'Unofficial', 'Modern Romance', 'LDA', 'Sterling Silver', 'Stafford Lads', 'Night Shift', '\u041d\u043e\u0447\u043d\u0430\u044f \u0441\u043c\u0435\u043d\u0430']) assert.ok(!soundsOfficial(name), `${name} is nobody's sign`);
+  for (const tag of ['MOD', 'M0D', 'MODS', 'ADM', 'TEAM', 'GM', 'IDA', '\u041cOD', 'MOD2', '1MOD', 'GM1', 'ADM7', 'M\u041e\u0500', '\ua4df\ua4f3\ua4d3', '\u13aa\u13a0\u13b7']) assert.ok(tagSoundsOfficial(tag), `${tag} must be refused`);
+  for (const tag of ['MODE', 'NITE', 'T1', '1984', 'R2D2', 'TEA', 'LDA']) assert.ok(!tagSoundsOfficial(tag));
+});
+
+test('one word is written in one alphabet, so that no letter can stand in for another one', async () => {
+  for (const text of ['M\u0555D', 'MO\u15de', 'M\u0665D', 'M\u0398D', 'Ir\u043en']) assert.ok(mixes(text), `${text} mixes two alphabets`);
+  for (const text of ['Night \u0421\u043c\u0435\u043d\u0430', 'DJ\u592a\u90ce', 'T\u30b7\u30e3\u30c4', 'Caf\u00e9 9', '\u03bcChip', '\u0391\u03b8\u03ae\u03bd\u03b1']) assert.ok(!mixes(text), `${text} is an honest name`);
+  const zoe = await person('Alphabet Zoe');
+  await assert.rejects(found(zoe, { tag: 'M\u0555D' }), /mixes two alphabets/);
+  await assert.rejects(found(zoe, { name: 'H\u0430rbour Lights' }), /mixes two alphabets/);
+  await assert.rejects(found(zoe, { tag: 'MOD2' }), /reserved/);
+  assert.equal(await see(zoe), null);
+});
+
+test('two Rows cannot look the same, and a Row from before a rule keeps its name when only the banner changes', async () => {
+  const ada = await person('Twin Ada'), ben = await person('Twin Ben');
+  await found(ada, { name: 'Iron Herons', tag: 'HERO' });
+  await assert.rejects(found(ben, { name: 'Ir\u043en Her\u043ens' }), /called Iron Herons, and the two look the same/);
+  await assert.rejects(found(ben, { tag: 'HER0' }), /tag HERO belongs to Iron Herons, and HER0 looks the same/);
+  const made = await found(ben, { name: 'Lamp\u034f Post' });
+  assert.equal(made.name, 'Lamp Post', 'what cannot be seen is not part of a name');
+  const old = k.db.get('SELECT * FROM social_rows WHERE id = ?', made.id);
+  await assert.rejects(ben.request('social.row.change', { name: 'Harbour Staff' }), /reserved/);
+  assert.deepEqual(k.db.get('SELECT * FROM social_rows WHERE id = ?', made.id), old);
+  const fold = k.users._fold;
+  k.users._fold = () => 'mods';                              // now every name is one that may not be chosen
+  try {
+    await assert.rejects(ben.request('social.row.change', { name: 'Lamp Posts' }), /reserved/);
+    assert.equal((await ben.request('social.row.change', { name: 'Lamp Post', tag: made.tag, motto: 'Still here', look: OTHER })).row.motto, 'Still here');
+  } finally { k.users._fold = fold; }
+  await ben.request('social.row.leave');
+  assert.equal((await found(ben, { name: 'LDA', tag: 'LDA' })).name, 'LDA', 'a capital L is not the I of Ida');
+  await ben.request('social.row.leave');
+  assert.equal((await found(ben, { name: 'Lamp Post', tag: made.tag })).tag, made.tag, 'a name that was given up is free again');
 });
 
 test('invite, accept, decline, and who may invite', async () => {
@@ -339,7 +382,7 @@ test('the banner in the world belongs to the Row of whoever hangs it and follows
   out.clear();
   const t0 = Date.now();
   await cap.request('social.row.change', { look: OTHER });
-  const news = await out.next('prop.update', d => d.id === prop.id);
+  const news = await out.next('prop.update', d => d.id === prop.id && d.patch.yaw === undefined);        // the turn before may reach Out only now
   assert.ok(Date.now() - t0 < 1000, 'within a second');
   assert.deepEqual(news.patch.data.look, OTHER);
 
@@ -361,5 +404,5 @@ test('a Rally is remembered for the rest of the Row', async () => {
   cap.clear();
   const t = k.now();
   k.bus.emit('social:rally', { rowId: id, userId: cap.me.id, worldId: 'w' });
-  assert.ok((await cap.next('social.row')).row.rallyAt >= t + TIME.rallyRest);
+  assert.ok((await cap.next('social.row', d => d.row?.rallyAt)).row.rallyAt >= t + TIME.rallyRest);
 });

@@ -64,8 +64,9 @@ export function createDesk(a, safety) {
 
   a.ask('accounts.find', (ctx, { text }) => {
     if (!text) return { people: k.users.online().map(line).sort((x, y) => x.name.localeCompare(y.name)), here: true };
-    const key = text.normalize('NFKC').toLowerCase().replace(/[\s_-]+/g, ' ').trim().replace(/[\\%_]/g, '\\$&');
-    const rows = k.db.all("SELECT id FROM users WHERE name_key LIKE ? ESCAPE '\\' ORDER BY (name_key LIKE ? ESCAPE '\\') DESC, seen DESC LIMIT ?", `%${key}%`, `${key}%`, FOUND + 1);
+    const quoted = s => s.replace(/[\\%_]/g, '\\$&'), key = quoted(text.normalize('NFKC').toLowerCase().replace(/[\s_-]+/g, ' ').trim()), look = quoted(k.users._fold(text));
+    const rows = k.db.all(`SELECT id FROM users WHERE name_key LIKE ?1 ESCAPE '\\' OR look LIKE ?2 ESCAPE '\\'
+      ORDER BY (name_key LIKE ?3 ESCAPE '\\' OR look LIKE ?4 ESCAPE '\\') DESC, seen DESC LIMIT ?5`, `%${key}%`, `%${look}%`, `${key}%`, `${look}%`, FOUND + 1);
     return { people: rows.slice(0, FOUND).map(r => k.users.get(r.id)).filter(Boolean).map(line), here: false, more: rows.length > FOUND };
   });
 
@@ -101,8 +102,8 @@ export function createDesk(a, safety) {
 
   // ── deciding ────────────────────────────────────────────────────────────
   a.ask('accounts.punish', (ctx, order) => {
-    const { sanction, address } = safety.punish(ctx.user, a.person(order.id), order);
-    return { sanction, address };
+    const { sanction, address, others } = safety.punish(ctx.user, a.person(order.id), order);
+    return { sanction, address, others };
   });
   a.ask('accounts.lift', (ctx, { id }) => ({ sanction: safety.lift(ctx.user, id) }));
 

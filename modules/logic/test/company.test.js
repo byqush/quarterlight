@@ -210,7 +210,7 @@ for (const touch of [false, true]) test(touch ? 'on a phone every key of the thi
     if (touch) await app(a => { const c = a.engine.canvas; for (const type of ['pointerdown', 'pointerup']) c.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'touch', clientX: 200, clientY: 300, bubbles: true, isPrimary: false })); });      // a finger again after the key, and before anything is in the hands: a tap would put it down
     await press('Machines and games');
     await wait(400);
-    await press('Loose Change');
+    await press('Stray Sparks');
     await wait(500);
     assert.equal(await app(a => a.ui.anyOpen()), false, 'the menu is gone as well');
     const bar = await app(() => { const el = document.querySelector('.logic-carry'), r = el.getBoundingClientRect(); return { hidden: el.hidden, left: r.left, right: innerWidth - r.right, caps: el.querySelectorAll('kbd').length, words: [...el.querySelectorAll('button span')].map(s => s.textContent) }; });

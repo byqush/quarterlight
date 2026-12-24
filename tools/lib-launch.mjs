@@ -17,6 +17,7 @@ const OTHER_PORTS = [2626, 2727, 2828, 2929, 3030, 3131];
 const LOG_LIMIT = 200 * 1000;
 const WISH_MS = 1000, STALE_WISH_MS = 60000;
 const CRASH_WINDOW_MS = 5 * 60000, CRASH_LIMIT = 3, CRASHES_KEPT = 20;
+const HELD_MS = 10000;                   // between two starts while the file with the worlds is held or the disk is full
 const OWNER_MS = 60000;                  // so long the server may take to warn people before the doors open for their first owner
 const SAVING_MS = 16000;                 // the server gives itself 15 s to save everything
 
@@ -112,6 +113,8 @@ export function checkWorlds(dataDir, copies) {
   if (!fs.existsSync(file)) return good('Worlds', 'None yet. The first start builds the city.');
   const r = copies.checkDatabase(file);
   if (r.ok) return good('Worlds', `The file with all worlds is whole (${bytes(sizeOf(file) + sizeOf(`${file}-wal`))}).`);
+  // Somebody else is reading or writing it: that says nothing against the worlds, and the start waits for its end by itself.
+  if (heldBy(r.text)) return watch('Worlds', `Another program is using the file with all worlds (${file}).`, 'Close that program, a backup or a viewer perhaps.');
   const why = plain(r.text).replace(/^This copy/, 'That file');          // the words were made for a copy
   return bad('Worlds', `The file with all worlds (${file}) cannot be used. ${why}`.trim(), 'Start Quarterlight: it offers you the newest good copy.');
 }
@@ -178,6 +181,11 @@ export function reasonOf(tail) {
   return line.replace(/^\d\d:\d\d:\d\d\s+\S+\s+(warn|error)?\s*/, '').replace(/^Quarterlight could not start: /, '').slice(0, 300);
 }
 
+/** What a running server says when it ends by an error. Every other line about a held file is one it lived on with, and says nothing about its end. */
+const LAST_WORDS = /outside of any handler/;
+/** Reasons that pass by themselves and say nothing against the worlds: 'locked', 'full', or '' for every other one. */
+export const heldBy = reason => (/database (table )?is locked/i.test(reason) ? 'locked' : /disk is full|ENOSPC|no space left/i.test(reason) ? 'full' : '');
+
 /** "today at 21:40", "3 January at 18:00" */
 export function moment(at, now = Date.now()) {
   const d = new Date(at), time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -213,14 +221,14 @@ export async function lastOneSaved(dataDir, say, limit = SAVING_MS) {
 /**
  * Keeps one server alive and does what it asks for through <data>/ops/.
  * o: dataDir, port, startServer (lib-server.mjs), copies (modules/ops/server/copies.js), say(...lines), ask(question) -> line that was typed,
- *    onUp({ open, first, why }) whenever people can play, timing { wish, beat, owner }.
+ *    onUp({ open, first, why }) whenever people can play, timing { wish, beat, owner, held }.
  * claim() -> false when another launcher was faster. run({ open, want }) -> { ok, text }: want opens the doors as soon as somebody has an account.
  * The server reads `want` in launcher.json, counts down in the game and sends the wish (modules/ops/server/doors.js). Only if it does not, we open by ourselves.
  */
 export function createSupervisor(o) {
   const { dataDir, port, startServer, copies, say, ask, onUp = () => {}, timing = {} } = o;
   const desk = deskOf(dataDir), log = openLog(desk.log), started = Date.now(), crashes = [];
-  let server = null, gone = null, open = false, want = false, leaving = false, wake = () => {}, state = 'starting', beat = null, left;
+  let server = null, gone = null, open = false, want = false, leaving = false, wake = () => {}, state = 'starting', beat = null, left, held = '', lost = '';
   const leave$ = new Promise(done => { left = done; });
 
   function write() {
@@ -229,12 +237,17 @@ export function createSupervisor(o) {
   const nap = ms => new Promise(done => { const t = setTimeout(done, ms); wake = () => { clearTimeout(t); done(); }; });
   const answer = question => (leaving ? Promise.resolve('') : Promise.race([ask(question), leave$.then(() => '')]));
 
+  /** A line the server wrote about something that went wrong. */
+  function heard(line) {
+    log(line);
+    if (!server && /could not be saved before the end:/.test(line)) lost = line;                       // server is empty: it is just being stopped, and this was its last try
+  }
   /** Starts the server. When that fails, `gone` says why and the answer is false. */
   async function bring(wide) {
     open = wide; state = 'starting'; gone = null;
     write();
     try {
-      const s = await startServer({ port, host: wide ? '0.0.0.0' : '127.0.0.1', data: dataDir, quiet: true, timeout: 300000, onLine: (line, isError) => { if (isError) log(line); } });
+      const s = await startServer({ port, host: wide ? '0.0.0.0' : '127.0.0.1', data: dataDir, quiet: true, timeout: 300000, onLine: (line, isError) => { if (isError) heard(line); } });
       server = s;
       s.exited.then(({ code }) => { if (server !== s) return; server = null; gone = { code, tail: s.tail(12) }; wake(); });
       state = 'running';
@@ -249,8 +262,21 @@ export function createSupervisor(o) {
   async function halt() {
     const s = server;
     server = null;                       // from here on its end is wanted
+    lost = '';
     if (s) await s.stop();
     gone = null;
+    if (!lost) return;
+    const why = { full: 'the disk is full', locked: 'another program holds the file with the worlds' }[heldBy(lost)] ?? `the last messages are in ${desk.log}`;
+    say('', `Not everything could be saved: ${why}.`, 'What was built since the last save is lost, unless a page that is still open can send it again.');
+  }
+  /** The worlds are fine, only nobody can write to them right now. Says once what to do and waits a moment before the next start. */
+  async function holdOn(why) {
+    if (held !== why) {
+      say('', why === 'full' ? 'Quarterlight cannot run: the disk is full.' : 'Quarterlight cannot run: another program is using the file with the worlds.',
+        why === 'full' ? 'Empty the recycle bin or delete something large.' : 'Close that program, a backup or a viewer perhaps.', 'Nothing is wrong with your worlds. I try again every ten seconds.');
+    }
+    held = why;
+    await nap(timing.held ?? HELD_MS);
   }
 
   /** Puts a copy in place and starts it. When it does not start, the state from before comes back. The server stands still when this is called. */
@@ -299,7 +325,14 @@ export function createSupervisor(o) {
 
   /** The server fell over: once more, or, after the third time in five minutes, an honest stop. */
   async function recover() {
-    const { code, tail } = gone, reason = reasonOf(tail);
+    const { code, tail } = gone, reason = reasonOf(tail), passing = code === 'start' || LAST_WORDS.test(reason) ? heldBy(reason) : '';
+    if (passing) {                       // no fall: it would count against worlds that are whole, and three of them would end the evening
+      log(`Quarterlight waits (${code}): ${reason}`);
+      await holdOn(passing);
+      if (!leaving && await bring(open)) { held = ''; say('It is back. Everybody stands where they stood.'); }
+      return true;
+    }
+    held = '';
     crashes.push({ at: Date.now(), code, tail: tail.slice(-2000) });
     if (crashes.length > CRASHES_KEPT) crashes.shift();
     write();
@@ -334,7 +367,12 @@ export function createSupervisor(o) {
       let first = true, failed = null, ownerAt = 0;
       want = later && !wide;
       try {
-        if (!server && !await bring(wide)) failed = reasonOf(gone.tail) || 'it gives no reason.';
+        while (!server && !leaving && !await bring(wide)) {
+          const reason = reasonOf(gone.tail), passing = heldBy(reason);
+          if (!passing) { failed = reason || 'it gives no reason.'; break; }
+          await holdOn(passing);
+        }
+        held = '';
         while (!failed && !leaving) {
           if (gone) { if (!await recover()) { failed = leaving ? null : 'stopped'; break; } continue; }
           if (first) { first = false; onUp({ open, first: true, why: 'start' }); }

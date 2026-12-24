@@ -31,8 +31,9 @@ export default {
     // floor: who said something last, so that nobody talks at the same moment        marked(id): does this mark stand in the world
     // taken(): a sign, a countdown or the board has the screen        praising(): the guide is not done with what it wants to say about the last step
     // goal: the field of the punch card somebody is being led to, or null
+    // held(): a race or a fight has the upper edge of the screen, and with it the word
     // asking: a question of the shell lies on a small screen, and hints wait until it is answered
-    const shell = { app, api, tour: null, goal: null, asking: false, floor: createFloor(app), marked: () => false, taken: () => false, praising: () => false, device: createDevice(app), memory: createMemory(app), project: createProjector(app), calm: () => app.ui.root.classList.contains('calm') };
+    const shell = { app, api, tour: null, goal: null, asking: false, floor: createFloor(app), marked: () => false, held: () => false, taken: () => false, praising: () => false, device: createDevice(app), memory: createMemory(app), project: createProjector(app), calm: () => app.ui.root.classList.contains('calm') };
     names.forEach((name, i) => {
       try {
         if (files[i].status === 'rejected') throw files[i].reason;

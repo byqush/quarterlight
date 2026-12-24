@@ -33,14 +33,15 @@ export function createPartyPage(c, party) {
   function head(p, me) {
     const leader = p.members.find(m => m.id === p.leader), here = p.members.filter(m => m.place.state === 'here').length, left = MOST.party - p.members.length, mine = p.leader === me;
     const together = here === p.members.length ? 'Everybody is here.' : here > 1 ? `${here} of ${p.members.length} are here with you.` : 'Everybody is somewhere else.';
+    const keep = (el, key) => { el.dataset.keep = key; return el; };
     return h('header.social-party-head', null,
       h('div.grow', null,
         h('h3', null, mine ? 'Your party' : `${leader?.name ?? 'Somebody'}'s party`),
         h('p.sub', null, `${together} ${left ? `Room for ${left} more.` : 'No room left.'}`),
         h('div.social-party-seats', { role: 'img', 'aria-label': `${p.members.length} of ${MOST.party} places taken` }, Array.from({ length: MOST.party }, (_, i) => h('i', { class: i < p.members.length ? 'is-lit' : null })))),
       h('div.row.gap-s', null,
-        mine ? kit.button('Everybody ready?', () => party.request('check'), { icon: 'list-checks', small: false }) : null,
-        kit.button('Leave', () => party.request('leave'), { icon: 'log-out', kind: 'ghost', small: false })));
+        mine ? keep(kit.button('Everybody ready?', () => party.request('check'), { icon: 'list-checks', small: false }), 'check') : null,
+        keep(kit.button('Leave', () => party.request('leave'), { icon: 'log-out', kind: 'ghost', small: false }), 'leave')));
   }
 
   function travel(p, me) {
@@ -87,17 +88,15 @@ export function createPartyPage(c, party) {
           ? kit.empty('footprints', 'The streets are yours right now. Ask a friend to come over.', kit.button('Friends', () => c.people.open('friends'), { icon: 'heart-handshake' }))
           : kit.empty('door-open', 'Nobody is around, and none of your friends are online. Somebody in the city may like company.', kit.button('Go to Overglass', () => app.travel.home(), { icon: 'house' })));
     }
-    // A redraw must not take the keyboard away from somebody who walks through the list with it.
-    const held = el.contains(document.activeElement) ? document.activeElement.dataset.keep : null;
     el.replaceChildren(...out.filter(Boolean));
-    if (held) [...el.querySelectorAll('[data-keep]')].find(b => b.dataset.keep === held)?.focus({ preventScroll: true });
   }
 
   c.people.tab({
     id: 'party', title: 'Party', icon: 'users-round', order: 30,
     mount(el) {
       let timer = 0;
-      const soon = () => { timer ||= setTimeout(() => { timer = 0; draw(el); }, SETTLE); };
+      const redraw = kit.keepFocus(el);                       // a redraw must not take the keyboard away from somebody who walks through the list with it
+      const soon = () => { timer ||= setTimeout(() => { timer = 0; redraw(() => draw(el)); }, SETTLE); };
       const offs = [party.watch(soon), ...['player:join', 'player:leave', 'player:update'].map(e => app.bus.on(e, soon)), ...['social.friends', 'social.presence'].map(t => app.net.on(t, soon))];
       el.classList.add('social-party-page');
       draw(el);

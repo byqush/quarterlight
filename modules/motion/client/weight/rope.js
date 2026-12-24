@@ -39,8 +39,8 @@ export function createLine(app, motion) {
     reel: 0,
   };
   const quiet = { volume: 1, rate: 1 }, spot = { volume: 1, at: line.at };
-  const breeze = { volume: 0, rate: 1 }, tooth = { volume: 1, rate: 1 };
-  let count = 0, wind = null, windAt = 0, wound = 0, ground = -Infinity;
+  const tooth = { volume: 1, rate: 1 };
+  let count = 0, wound = 0, ground = -Infinity;
 
   // ── aiming ────────────────────────────────────────────────────────────
   /**
@@ -142,16 +142,8 @@ export function createLine(app, motion) {
   line.reset = () => { line.drop(); line.phase = 'idle'; line.flown = 0; };
 
   // ── the swing ─────────────────────────────────────────────────────────
+  // Its wind is the one of every fast way to move, client/kernel/player-feel.js.
   const opts = { step: 0.5, snap: 0, edge: false, bounce: true };
-
-  function hush() { wind?.stop(250); wind = null; windAt = 0; }
-  function blow(speed, dt) {
-    const loud = clamp((speed - 5) / 26, 0, 0.8);
-    windAt += (loud - windAt) * Math.min(1, dt * 6);
-    wind ??= audio.loop('move:glide', { volume: 0 }) ?? null;
-    breeze.volume = windAt; breeze.rate = 0.7 + speed / 60;
-    wind?.set(breeze);
-  }
 
   line.mode = {
     enter(_, data) {
@@ -210,7 +202,6 @@ export function createLine(app, motion) {
       if (d > line.first + LOST) { p.setMode('air'); return; }
       if (d > line.length) line.length = Math.min(d, line.first + GIVE);                       // held back by a corner: it cannot be wound in there
       p.lean = line.taut ? clamp(Math.atan2(x * c - z * s, Math.max(0.5, -y)) * 0.45, -0.4, 0.4) : 0;
-      blow(speed, dt);
     },
 
     exit() {
@@ -219,7 +210,6 @@ export function createLine(app, motion) {
       line.flown = reachOf(line.at);
       line.taut = false;
       comeBack();
-      hush();
       p.rising = false;                                          // kernel: a jump that is let go early falls faster, this was none
     },
   };

@@ -167,6 +167,8 @@ export function createPeers({ me, signal, sound, changed, log }) {
       }
       if (gone) changed();
     },
+    /** The server knows us again: whoever it did not connect us with meanwhile is tried at once. */
+    anew() { for (const p of peers.values()) if (!p.live) { hang(p); p.tries = p.next = 0; } },
     has: id => peers.has(id),
     live: id => peers.get(id)?.live === true,
     count() { let n = 0; for (const p of peers.values()) if (p.live) n++; return n; },

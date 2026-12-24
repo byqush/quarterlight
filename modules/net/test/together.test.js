@@ -114,6 +114,18 @@ test('two calls at once: the later one counts, and nobody is in two places', asy
   await leaveAll(people);
 });
 
+test('nobody keeps a place in a world that opens while they go elsewhere', async () => {
+  const [small, big] = [await world({ maxPlayers: 1 }), await world()], people = await crowd(2, 'Away'), [ann, ben] = people;
+  await k.rooms.open(big.id);
+  const [first, second] = await Promise.all([net.gather([ann.me.id], small.id), net.gather([ann.me.id], big.id)]);
+  assert.deepEqual([first.moved, second.moved], [[], [ann.me.id]]);
+  const [room] = k.rooms.byWorld(small.id);
+  assert.equal(k.rooms._travel.awaited(room), false);
+  await ben.enter(small.id);
+  assert.equal(roomOf(ben), room, 'the one place is free, no second copy is opened');
+  await leaveAll(people);
+});
+
 test('a private round of its own, places around a spot, and who is there already', async () => {
   const w = await world(), people = await crowd(9, 'Round'), [stranger] = await crowd(1, 'Curious'), [x, y, z] = w.spawn;
   const { room, left } = await net.gather(ids(people), w.id, { private: true, at: [x + 6, y, z, 1] });
@@ -274,6 +286,35 @@ test('through a door: along when it is open, with a sentence when it is not', as
   assert.match((await ann.next('net.watching')).reason, /has left/, 'who hides the place is not followed');
   assert.equal(roomOf(ann).world.id, open.id);
   await leaveAll([ann, ben]);
+});
+
+test('nobody follows into an unlisted world and learns its address, except those whom Join would take', async () => {
+  const [ann, ben, cat] = await together(3, 'Quiet'), start = roomOf(ann).world.id;
+  const quiet = await k.worlds.create({ name: 'Quiet Corner', template: 'core:meadow', ownerId: ann.me.id, visibility: 'unlisted' }), house = await world({}, { visibility: 'unlisted' });
+  await befriend(ann, cat);
+  await ben.request('net.watch', { id: ann.me.id }); await cat.request('net.watch', { id: ann.me.id });
+  await ann.enter(quiet.id);
+  const { id, reason } = await ben.next('net.watching', d => d.id === null);
+  assert.equal(id, null);
+  assert.match(reason, /only opens with its address/);
+  assert.ok(!reason.includes('Quiet Corner'), 'and its name is not told');
+  await until(() => roomOf(cat)?.world.id === quiet.id, 'a friend to come along');
+  assert.equal(roomOf(ben).world.id, start);
+  assert.ok(!JSON.stringify(ben.got('world.enter')).includes(quiet.slug));
+  // whoever has the address and is in there already goes along from copy to copy
+  await ben.enter(quiet.id);
+  await ben.request('net.watch', { id: ann.me.id });
+  const second = await k.rooms.open(quiet.id, { instance: 'main-2' });
+  await k.rooms.send(ann.me.id, quiet.id, { instance: 'main-2' });
+  await until(() => roomOf(ben) === second, 'the stranger to follow into the second copy');
+  await ben.request('net.unwatch', {});
+  await ben.enter(start);
+  // the unlisted worlds of the house belong to nobody and are for everybody
+  await ann.enter(start);
+  await ben.request('net.watch', { id: ann.me.id });
+  await ann.enter(house.id);
+  await until(() => roomOf(ben)?.world.id === house.id, 'the stranger to come along');
+  await leaveAll([ann, ben, cat]);
 });
 
 test('two doors in a row, and a watcher who goes away alone', async () => {

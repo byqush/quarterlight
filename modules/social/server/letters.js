@@ -4,6 +4,7 @@
 // createLetters(s) returns
 //   post(userId, { from, name, text, coins, items: [{ item, qty, meta }], key })   a letter from the house or a townsperson. from: user id or null,
 //                                                                                  name: who signs it, key: the same key never posts twice. Returns the letter id or null
+import { createHash } from 'node:crypto';
 import { MOST } from '../shared/messages.js';
 
 const HOUSE = 'The house';
@@ -12,7 +13,13 @@ const KEEP_KEYS = 30 * 86400000;         // ms a thrown away letter of a player 
 
 export function createLetters(s) {
   const { k } = s, { db } = k;
-  k.db.migrate(['CREATE TABLE social_letter_keys (once TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT, WITHOUT ROWID']);
+  k.db.migrate([
+    'CREATE TABLE social_letter_keys (once TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT, WITHOUT ROWID',
+    // What was asked for under this key, as a hash, and who got it: a repeat hears whether it is the same letter, also when that one was thrown away.
+    'ALTER TABLE social_letters ADD COLUMN what TEXT',
+    'ALTER TABLE social_letter_keys ADD COLUMN what TEXT',
+    'ALTER TABLE social_letter_keys ADD COLUMN to_id TEXT',
+  ]);
   db.run("DELETE FROM social_letter_keys WHERE at < ? AND once NOT LIKE 'post:%'", k.now() - KEEP_KEYS);
 
   const row = id => db.get('SELECT * FROM social_letters WHERE id = ?', id);
@@ -25,11 +32,13 @@ export function createLetters(s) {
   });
 
   // ── the box ─────────────────────────────────────────────────────────────
-  const sent = once => Boolean(db.get('SELECT 1 AS yes FROM social_letters WHERE once = ?', once) ?? db.get('SELECT 1 AS yes FROM social_letter_keys WHERE once = ?', once));
+  /** The letter that was sent under this key, as { to_id, what }, or undefined. */
+  const sent = once => db.get('SELECT to_id, what FROM social_letters WHERE once = ?', once) ?? db.get('SELECT to_id, what FROM social_letter_keys WHERE once = ?', once);
+  const hashOf = (to, text, coins, gifts) => createHash('sha256').update(JSON.stringify([to, text, coins, gifts.map(g => `${g.stack} ${g.qty}`).sort()])).digest('base64url');
 
   /** Throws a letter away. Its key is remembered: the same letter must not come, and pay, a second time. */
   function forget(r) {
-    if (r.once) db.run('INSERT INTO social_letter_keys VALUES (?, ?) ON CONFLICT DO NOTHING', r.once, k.now());
+    if (r.once) db.run('INSERT INTO social_letter_keys (once, at, what, to_id) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', r.once, k.now(), r.what, r.to_id);
     db.run('DELETE FROM social_letters WHERE id = ?', r.id);
   }
 
@@ -37,15 +46,15 @@ export function createLetters(s) {
   function makeRoom(userId) {
     const over = db.get('SELECT count(*) AS n FROM social_letters WHERE to_id = ?', userId).n - MOST.letters + 1;
     if (over <= 0) return true;
-    const old = db.all('SELECT id, once FROM social_letters WHERE to_id = ? AND opened = 1 ORDER BY at, rowid LIMIT ?', userId, over);
+    const old = db.all('SELECT id, once, what, to_id FROM social_letters WHERE to_id = ? AND opened = 1 ORDER BY at, rowid LIMIT ?', userId, over);
     if (old.length < over) return false;
     old.forEach(forget);
     return true;
   }
 
-  function put(id, to, { from, name, text, coins, gifts, world, once }) {
-    db.run('INSERT INTO social_letters (id, to_id, from_id, from_name, text, coins, gifts, world, at, opened, once) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)',
-      id, to, from, name, text, coins, JSON.stringify(gifts), world, k.now(), once);
+  function put(id, to, { from, name, text, coins, gifts, world, once, what = null }) {
+    db.run('INSERT INTO social_letters (id, to_id, from_id, from_name, text, coins, gifts, world, at, opened, once, what) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)',
+      id, to, from, name, text, coins, JSON.stringify(gifts), world, k.now(), once, what);
     // Another squad may post inside a step of its own that fails later. This runs after that step, and looks whether the letter is really there.
     queueMicrotask(() => {
       try {
@@ -84,8 +93,9 @@ export function createLetters(s) {
   }
 
   s.on('social.letter.send', (ctx, { to, text, coins, gifts, key }) => {
-    const from = ctx.user.id, once = `${from}:${key}`;
-    if (sent(once)) return { again: true };
+    const from = ctx.user.id, once = `${from}:${key}`, what = hashOf(to, text, coins, gifts), first = sent(once);
+    // The answer to the first one was lost. Only the very same letter counts as delivered; the browser asks the writer about any other.
+    if (first) return { again: true, same: first.what === what, to: s.nameOf(first.to_id) };
     s.mayReach(from, to);
     s.mayTalk(from);
     const { name } = s.known(to);
@@ -97,7 +107,7 @@ export function createLetters(s) {
     db.tx(() => {
       if (!makeRoom(to)) k.fail(`The letter box of ${name} is full. Try again when some have been read.`);
       if (coins && !k.wallet.transfer(from, to, coins, 'A gift in a letter', `social:letter:${id}`)) k.fail('You do not have that many coins.');
-      put(id, to, { from, name: ctx.user.name, text: words, coins, gifts: gifts.map(g => hand(from, to, g)), world, once });
+      put(id, to, { from, name: ctx.user.name, text: words, coins, gifts: gifts.map(g => hand(from, to, g)), world, once, what });
     });
     if (coins || gifts.length) k.bus.emit('social:gift', { from, to });
     return { id };

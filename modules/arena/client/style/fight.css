@@ -29,12 +29,12 @@
 @keyframes arena-beat { 50% { opacity: 0.4; } }
 .calm .arena-veil.is-low::before { animation: none; }
 
-/* ── where a blow came from ── */
-.arena-blows { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: var(--z-hud); pointer-events: none; }
+/* ── where a blow came from: below every card ── */
+.arena-blows { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: calc(var(--z-hud) - 1); pointer-events: none; }
 .arena-blows svg { --size: min(80vh, 88vw); position: absolute; width: var(--size); height: var(--size); left: calc(var(--size) / -2); top: calc(var(--size) / -2); overflow: visible; color: var(--rose); }
 .arena-blows path { fill: currentColor; stroke: var(--ink); stroke-width: 1.6; paint-order: stroke; }
 .arena-blows .is-weak path:first-child { transform: scale(0.94); fill-opacity: 0.75; }
-.hidden-hud .arena-blows, .hidden-hud .arena-veil, .hidden-hud .arena-lifting, .is-open .arena-blows, .cinema .arena-blows, .cinema .arena-lifting { visibility: hidden; }
+.hidden-hud .arena-blows, .hidden-hud .arena-veil, .hidden-hud .arena-lifting, .is-open .arena-blows, .has-banner .arena-blows, .cinema .arena-blows, .cinema .arena-lifting { visibility: hidden; }
 
 /* ── a dial: time that runs out, or a hand that holds ── */
 .arena-ring-dial { position: relative; flex: none; width: 5rem; height: 5rem; display: grid; place-items: center; color: var(--bulb); }

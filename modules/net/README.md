@@ -23,7 +23,7 @@ The design, the messages and the owners of all files, those of the kernel includ
 
 ## Events
 
-Server bus, from the kernel: `room:lost { room, player, until }`, `room:back { room, player }`, `player:refused { room, player, why }`, `net:strike { user, why }`.
+Server bus, from the kernel: `room:lost { room, player, until }`, `room:back { room, player }`, `player:refused { room, player, why, built }` (`built`: blocks had been put around them, and they were let out), `net:strike { user, why }`.
 Browser bus, from the kernel: `net:lost { restart }` (`restart`: the server said goodbye itself), `net:back`.
 
 **Public fields of a player:** `extra.lost` (server time until which the place is kept), `extra.watched` (how many are watching), `extra.unwatched` (does not want to be watched).

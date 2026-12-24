@@ -37,9 +37,10 @@ export function create(club) {
   const timing = app.ui.panel({
     id: 'club.timing', title: 'Timing', icon: 'timer', size: 'sm',
     mount(el) {
+      borrow();
       if (me) preview(null);
       const off = mountTiming(club, el, { done: () => timing.close() });
-      return () => { off(); if (me?.phase === 'choose') preview(me.song); else if (!me) app.audio.music.play(''); };
+      return () => { off(); if (me?.phase === 'choose') preview(me.song); else if (!me) giveMusicBack(); };
     },
   });
 
@@ -89,6 +90,22 @@ export function create(club) {
     };
   }
 
+  // ── the record somebody has chosen only for themselves ──────────────────
+  // Songs and ticks need the loudspeaker for a while. What was on before comes back afterwards, but never goes along into another world.
+  let borrowed = false, own = '';
+  function borrow() {
+    if (borrowed) return;
+    const now = app.audio.music.now();
+    borrowed = true;
+    own = now.own ? now.id : '';
+  }
+  function giveMusicBack() {
+    if (!borrowed) return;
+    const record = own;
+    borrowed = false; own = '';
+    app.audio.music.play(record);
+  }
+
   // ── hearing a song before playing it ────────────────────────────────────
   let trial = null;                    // { song, notes, startAt, next, stops: [] }
   function preview(id) {
@@ -130,6 +147,7 @@ export function create(club) {
   }
 
   function begin(prop, a) {
+    borrow();
     const s = me = { id: prop.id, prop: { x: prop.x, y: prop.y, z: prop.z, yaw: prop.yaw, scale: prop.scale }, side: a.side, phase: 'choose', song: a.song, level: a.players[a.side].level, mine: a.mine, top: a.top, ready: false, rival: null, run: null, runKey: null, lostAt: 0, result: null, stoodAt: performance.now(), held: false, off: [] };
     const turn = turnOf(s.side), [x, y, z] = pointOf(s.prop, [TABLE.stand[0] * turn, 0, TABLE.stand[2] * turn]);
     app.player.teleport(x, y, z, s.prop.yaw + (s.side ? Math.PI : 0));
@@ -152,7 +170,7 @@ export function create(club) {
     screen.close();
     if (timing.isOpen) timing.close();
     for (const off of s.off) off();
-    app.audio.music.play('');
+    giveMusicBack();
     if (why === 'left') app.net.request(MSG.leave, { id: s.id }).catch(() => {});
     if (words) app.ui.toast(words, { kind: 'warn' });
   }
@@ -274,7 +292,7 @@ export function create(club) {
       if (key.startsWith(PREFIX) && !me && !asking && seatedIn(state)) app.net.request(MSG.leave, { id: key.slice(PREFIX.length) }).catch(() => {});
     }
   }
-  app.bus.on('world:leave', () => { end('world'); for (const u of [...wearing.keys()]) takeOff(u); });
+  app.bus.on('world:leave', () => { own = ''; end('world'); for (const u of [...wearing.keys()]) takeOff(u); });
   app.bus.on('respawn', () => end('left'));
   app.bus.on('prop:remove', ({ prop }) => { if (prop.id === me?.id) end('gone', 'Somebody has taken the table away.'); });
 

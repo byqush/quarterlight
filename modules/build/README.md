@@ -6,7 +6,7 @@ Everything a person needs to change a world: the bar with nine slots, seven tool
 
 | Part | Files | What is in it |
 |---|---|---|
-| core | `client/core.js`, `keys.js`, `aim.js`, `edit.js`, `line.js`, `frames.js`, `handles.js`, `bodies.js` | the mode, the slots with their shapes, the broken line, what the crosshair rests on, edits in slices, frames of light, arrows to pull, who stands where |
+| core | `client/core.js`, `keys.js`, `aim.js`, `edit.js`, `line.js`, `frames.js`, `handles.js`, `bodies.js`, `pace.js` | the mode, the slots with their shapes, the broken line, what the crosshair rests on, edits in slices, frames of light, arrows to pull, who stands where, how much the server takes at a time |
 | place | `client/place` | the bar, the line of keys above it, the Blocks tool, drawing of walls and boxes, the signs of a gamepad, the first block of a visit (`front.js`), the four sentences up to the first house (`lesson.js`), the dialog in worlds where one may not build |
 | shelf | `client/shelf`, `shared/search.js` | all blocks and things with search, the Things tool, rows of fences and lamps, things that click on to the next one (`join.js`), the form of a thing |
 | select | `client/select`, `shared/transform.js`, `volume.js` | the Select tool, copy, cut, move, turn, mirror, fill, replace, hollow, stack, the stamp, Symmetry |
@@ -77,7 +77,11 @@ Any module, in its shared part: `reg.kind('blueprints').add({ id: 'mine:tower', 
 - A thing with `row: true`, or with one of the tags fence, hedge, border, or of the category Lamps, is set up in rows while the button is held.
 - The history lives in the browser and ends with the visit to a world. All steps together hold 4 million cells; the oldest go first.
 - Undo leaves alone what somebody else has changed since, and says so.
-- The kernel limits blocks per minute by role. Large steps of visitors therefore go in portions.
+- The kernel limits blocks per minute by role, and things per ten seconds. `client/pace.js` counts both once for the whole page, so everything that asks through `edit` and `things` waits its turn instead of being refused. Large steps of visitors therefore go in portions, and taking back stops one that is not finished.
+- Something carried (move, turn, mirror) names its new place first and clears the old one last (`carryCells`), and `edit(cells, { careful: true })` clears nothing before the server has answered for what came before. Where the two places overlap, a block is named before the one that takes its old place. Whoever leaves in the middle finds blocks twice, never not at all. The history takes the same care on the way back (`entry.careful`): when the place it goes back to is refused, all of it stays where it is.
+- No block closes around anybody (`client/bodies.js`). What is new leaves room, what is carried waits. Inside something solid that room has no way out (`shared/hollow.js`): the builder is told, and so is whoever stands in it. They hold the key for jumping and the server sets them on top (`server/shut.js`, messages `build.shut` and `build.out`). It does so only when somebody else has closed that room around them, so nobody climbs out of the maze of a game.
+- A prop that is `hidden`, such as the cornerstone, cannot be placed by hand. Whoever removed one can place the same type in the same spot again for half a day, once, and the server puts back what was written on it. It keeps this in memory only, so a restart ends it.
+- A Raising pours with the right of whoever called for it, or of the one who pours. Without either it rests until it is called off or the right is back.
 - A clip never changes after it was saved. The server keeps the last 24 it was asked for; nobody may write into a clip that `library.open()` returns.
 - Tests that need to wait for the history call `core.history.quiet()`.
 

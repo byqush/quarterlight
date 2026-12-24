@@ -2,7 +2,7 @@
 // On the left what is there, on the right one thing from all sides with its price and one orange button. Every answer of the server brings the
 // shelf as it is now, so nobody looks at yesterday's prices.
 import { EARN_HOW, PRICE_MAX, TELL, POCKET, priceOf, tradable } from '../shared/rules.js';
-import { fmt, onTouch } from './cards.js';
+import { createRest, fmt, keepField, land, onTouch } from './cards.js';
 import { soundsOf } from './synth.js';
 
 const TICK = 15000;                              // ms between two looks at the time that is left
@@ -50,11 +50,12 @@ export function create(eco) {
     // ── the upper edge: an awning, the name, what you have, how long it stays ──
     function drawHead() {
       const when = data.until ? h('span.economy-shop-until', null, icon('moon', 16), `New stock in ${span(data.until - app.net.now())}`) : null;
-      const by = counter() && data.owner ? h('span.economy-shop-until', null, icon('user', 16), data.mine ? 'Your counter' : `In the world of ${data.owner.name}`) : null;
+      const held = head.contains(document.activeElement), by = counter() && data.owner ? h('span.economy-shop-until', null, icon('user', 16), data.mine ? 'Your counter' : `In the world of ${data.owner.name}`) : null;
       head.replaceChildren(h('div.economy-shop-awning', { 'aria-hidden': 'true' }),
         h('div.economy-shop-name', null, h('div.grow', null, h('h2', null, data.title ?? 'Shop'), data.blurb ? h('p.sub', null, data.blurb) : null),
           h('div.economy-shop-facts', null, h('span.economy-shop-purse', null, h('span.dim', null, 'You have'), money(purse())), when, by),
           h('button.ghost.square', { 'aria-label': 'Close', title: 'Close', onclick: () => panel.close() }, icon('x'))));
+      if (held) land(head.querySelector('button'));
     }
 
     // ── the shelf ──
@@ -113,14 +114,19 @@ export function create(eco) {
 
     let sum = null;                              // the part of the foot that follows the amount
     function drawSum() { sum?.(); }
+    const rest = createRest(drawSum);            // after every deal, and when another thing or price has come under the big button by itself
 
-    function drawFoot() {
+    const drawFoot = () => keepField(foot, buildFoot);
+    function buildFoot() {
       const it = chosen();
       sum = null;
       if (stocking) { drawStock(it); return; }
       if (!it) { foot.replaceChildren(); return; }
       if (it.mine) {
-        foot.replaceChildren(h('p.economy-shop-note', null, 'For sale at', cards.price(it.price)), h('button.wide', { disabled: busy, onclick: () => takeBack(it) }, icon('undo-2'), 'Take it back'));
+        const back = h('button.wide', { onclick: () => takeBack(it) }, icon('undo-2'), 'Take it back');
+        foot.replaceChildren(h('p.economy-shop-note', null, 'For sale at', cards.price(it.price)), back);
+        sum = () => { back.disabled = busy || rest.on; };
+        sum();
         return;
       }
       const most = counter() || single(it.item) ? 1 : Math.max(1, Math.min(MOST, it.left ?? MOST)), gone = it.left === 0;
@@ -132,7 +138,7 @@ export function create(eco) {
           : [short > 0 && (data.pay ? `You need ${fmt(short)} more × ${title(data.pay)}.` : `You need ${fmt(short)} more coins.`), counter() && data.no && `${data.no} ${EARN_HOW}`].filter(Boolean).join(' ');
         note.replaceChildren(why);
         note.hidden = !why;
-        button.disabled = busy || !!why;
+        button.disabled = busy || rest.on || !!why;
         button.replaceChildren(gone ? 'Sold out' : 'Buy for ', gone ? '' : money(cost));
       };
       sum();
@@ -152,7 +158,7 @@ export function create(eco) {
     function stopStocking() { stocking = false; picked = null; root.classList.remove('is-stocking'); redraw(); }
 
     function drawStock(stack) {
-      const back = h('button.ghost.wide', { onclick: stopStocking }, icon('arrow-left'), 'Back to the counter');
+      const back = h('button.ghost.wide', { onclick() { stopStocking(); land(list.querySelector('button'), el.closest('.panel')); } }, icon('arrow-left'), 'Back to the counter');
       if (!stack) { foot.replaceChildren(back); return; }
       const known = worth?.item === stack.item, free = known ? worth.free : owned(stack.item);       // what is offered elsewhere already does not count
       const most = single(stack.item) ? 1 : Math.max(1, Math.min(999, free)), button = h('button.primary.big.wide', { onclick: () => stock(stack) }, 'Put it on the counter'), note = h('p.economy-shop-note');
@@ -163,7 +169,7 @@ export function create(eco) {
         const each = known && worth.average ? worth.average : null, usual = each ?? priceOf(defOf(stack.item));
         note.textContent = `${each ? 'Lately paid for one' : 'A stall would ask, for one'}: ${fmt(usual)}${amount > 1 ? `, for ${amount}: ${fmt(usual * amount)}` : ''}`;
         if (!free) note.textContent = 'You are already offering all you have of it.';
-        button.disabled = busy || !free || !(price >= 1 && price <= PRICE_MAX);
+        button.disabled = busy || rest.on || !free ||!(price >= 1 && price <= PRICE_MAX);
       };
       sum();
     }
@@ -172,9 +178,14 @@ export function create(eco) {
     const wrong = err => { app.audio.play('ui:error'); app.ui.toast(err.message, { kind: 'warn' }); };
     async function act(fn) {
       if (busy) return;
+      const held = foot.contains(document.activeElement);
       busy = true;
       drawSum();
-      try { await fn(); } catch (err) { wrong(err); await refresh(true); } finally { busy = false; if (show) drawFoot(); }
+      try { await fn(); rest.start(); } catch (err) { wrong(err); await refresh(true); } finally {
+        busy = false;
+        // Whoever plays with the keyboard goes on at the thing that is chosen now. Not at the big button: a long press on Enter would buy again and again.
+        if (show) { drawFoot(); if (held) land(list.querySelector('[aria-pressed=true]'), list.querySelector('button'), el.closest('.panel')); }
+      }
     }
     const buy = it => act(async () => {
       const cost = it.price * amount, pieces = counter() ? it.qty : it.qty * amount;       // now, the answer sets the amount back
@@ -205,6 +216,7 @@ export function create(eco) {
 
     // ── keeping it true ──
     function pick(key) {
+      rest.clear();
       picked = key;
       amount = 1;
       price = 0;
@@ -221,10 +233,12 @@ export function create(eco) {
     }
     /** A new shelf. After midnight the same thing has another id, so the choice follows the thing. */
     function take(next) {
-      const item = stocking ? null : chosen()?.item;
+      const old = stocking ? null : chosen();
       data = next;
-      if (item && !chosen()) { const same = data.offers.find(o => o.item === item); picked = same ? keyOf(same) : null; }
+      if (old && !chosen()) { const same = data.offers.find(o => o.item === old.item); picked = same ? keyOf(same) : null; if (!same) amount = 1; }
       redraw();
+      const now = stocking ? null : chosen(), face = o => JSON.stringify([o.item, o.price, o.qty, o.meta ?? null]);      // meta: a plain hat for the same price is another hat
+      if (old && now && face(old) !== face(now)) rest.start();
     }
 
     show = take;
@@ -233,7 +247,7 @@ export function create(eco) {
       app.store.on('me', () => { if (counter() && !busy) refresh(true); }),          // a guest who has just got a password may sell now
       app.net.on(TELL.offers, ({ place }) => { if (!busy && (place === data.shop || place === `shop:${data.shop}`)) refresh(true); }));
     const timer = setInterval(drawHead, TICK);
-    return () => { show = null; clearInterval(timer); table?.stop(); for (const off of offs) off(); el.classList.remove('economy-shop-body'); };
+    return () => { show = null; rest.clear(); clearInterval(timer); table?.stop(); for (const off of offs) off(); el.classList.remove('economy-shop-body'); };
   }
 
   app.net.on(TELL.shop, data => { panel.open(data); });

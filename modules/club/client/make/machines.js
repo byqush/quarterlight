@@ -2,7 +2,7 @@
 // numbers, and which column runs is asked for in the very moment the picture is drawn, from the same clock as the sound.
 import { PROP } from '../../shared/ids.js';
 import { INSTRUMENTS, ROWS, STEPS, stepAt } from '../../shared/defs/make.js';
-import { lightOf, pointOf } from '../lib.js';
+import { lightOf, moves, pointOf } from '../lib.js';
 import { toneOf } from './notes.js';
 
 const INK = '#1b1f36', DEEP = '#10131f', BRASS = '#bd8d46', IVORY = '#efe5d3', CHROME = '#aab0bd';
@@ -177,6 +177,9 @@ export function createMachines(club, player) {
     use(prop) { return player.open?.(prop); },
     dispose(view, prop) { player.removeSequencer(prop.id); app.voxels.emitter(`club:seq:${prop.id}`, null); },
   });
+
+  // The model only hears of data, so the light of a machine that is moved has to follow by itself. One that has no body yet gets its light with it.
+  app.bus.on('prop:update', ({ prop, patch }) => { if (prop.type === PROP.sequencer && moves(patch) && player.sequencers.has(prop.id)) shine(prop); });
 
   // ── the speaker ─────────────────────────────────────────────────────────
   // The front lies deep behind a frame, and the drivers stand in it like pots, so that one can see into the cones.

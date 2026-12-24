@@ -1,5 +1,6 @@
 // The hall, its front in the city, and the cabinet that is out of order. Owner: W16.5.
 // Everything that can be used is set on the marks when a room opens and never saved, so a new version of a machine is there after a restart.
+// Its id comes from its mark and is the same after every start: whoever stands at a machine while the server restarts still stands at that machine.
 import { CITY, MARK, PROP, SLUG } from '../shared/ids.js';
 import { createBroken } from './hall/broken.js';
 
@@ -13,25 +14,26 @@ export function create(arcade) {
   const { k } = arcade;
   const broken = createBroken(arcade);
 
-  function place(room, type, { x, y, z, data: m = {} }, data) {
+  /** mark: the name of the mark it stands on, i: which one of that name. */
+  function place(room, type, mark, i, { x, y, z, data: m = {} }, data) {
     if (!k.reg.props.has(type)) return;
-    room.props.add({ type, x, y, z, yaw: m.yaw ?? 0, scale: m.scale ?? 1, by: HOUSE, data }, { save: false });
+    room.props.add({ id: `arcade:${room.world.slug}:${mark}:${i}`, type, x, y, z, yaw: m.yaw ?? 0, scale: m.scale ?? 1, by: HOUSE, data }, { save: false });
   }
 
   function front(room, marks) {
-    (marks['arcade-front'] ?? []).forEach((m, i) => { if (FRONT[i]) place(room, PROP.cabinet, m, { game: FRONT[i] }); });
+    (marks['arcade-front'] ?? []).forEach((m, i) => { if (FRONT[i]) place(room, PROP.cabinet, 'arcade-front', i, m, { game: FRONT[i] }); });
     const door = marks['arcade-door']?.[0];
-    if (door && k.worlds.bySlug(SLUG)) place(room, 'core:portal', door, { world: SLUG, accent: ROSE });
+    if (door && k.worlds.bySlug(SLUG)) place(room, 'core:portal', 'arcade-door', 0, door, { world: SLUG, accent: ROSE });
   }
 
   function hall(room, marks) {
-    const each = (mark, fn) => { for (const m of marks[mark] ?? []) fn(m); };
-    each(MARK.cabinet, m => place(room, m.data.wide ? PROP.double : PROP.cabinet, m, { game: m.data.game }));
-    each(MARK.counter, m => place(room, PROP.counter, m));
-    each(MARK.wall, m => place(room, PROP.table, m, { game: m.data.game ?? '' }));
-    each(MARK.broken, m => place(room, PROP.broken, m));
-    each(`_${MARK.part}`, m => place(room, PROP.part, m, { part: m.data.part }));
-    each(MARK.exit, m => place(room, PROP.exit, m));
+    const each = (mark, type, data) => (marks[mark] ?? []).forEach((m, i) => place(room, typeof type === 'function' ? type(m) : type, mark, i, m, data?.(m)));
+    each(MARK.cabinet, m => (m.data.wide ? PROP.double : PROP.cabinet), m => ({ game: m.data.game }));
+    each(MARK.counter, PROP.counter);
+    each(MARK.wall, PROP.table, m => ({ game: m.data.game ?? '' }));
+    each(MARK.broken, PROP.broken);
+    each(`_${MARK.part}`, PROP.part, m => ({ part: m.data.part }));
+    each(MARK.exit, PROP.exit);
     room.every(REST_MS, () => broken.rest(room));
   }
 

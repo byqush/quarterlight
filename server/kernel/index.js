@@ -35,7 +35,7 @@ export async function createKernel(opts = {}) {
   const { port = PORT, host = '127.0.0.1', dataDir = join(ROOT, 'data'), only = null, quiet = false, dev = false, modulesDir = join(ROOT, 'modules') } = opts;
   const log = createLog({ quiet, dev });
   const timers = new Set(), services = new Map();
-  let closing = null;
+  let closing = null, ready = false;
 
   const kernel = {
     id: 'kernel', owner: null, log,
@@ -84,6 +84,7 @@ export async function createKernel(opts = {}) {
   /** Works at any moment, also after a start that failed halfway. One part that fails does not keep the others from saving. */
   async function close() {
     const steps = [
+      () => { if (ready) kernel.db._playing(false); },      // a start that failed has waited long enough already
       () => kernel.bus.emit('server:stop', {}),
       () => kernel.rooms?._close(), () => kernel.worlds?._close?.(), () => kernel.net?._close(), () => kernel.http?._close(), () => kernel.modules?._stop(),
       () => kernel._release(), () => kernel.db?._close(),
@@ -118,6 +119,8 @@ export async function createKernel(opts = {}) {
     await kernel.modules._start();
     await kernel.worlds._ready();
     await kernel.http._listen();
+    ready = true;
+    kernel.db._playing(true);
     kernel.bus.emit('server:ready', { url: `http://127.0.0.1:${kernel.config.port}/` });
     return kernel;
   } catch (err) {

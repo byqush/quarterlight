@@ -59,25 +59,27 @@ export function createCourse(folk, room, { meters, doors, office, centre, bell, 
   }
   const ids = () => [...helpers].filter(([, h]) => share(h) > 0).sort((a, b) => share(b[1]) - share(a[1])).map(([user]) => user);
 
-  /** Everybody by what they did. The key pays once per raid and player, whatever happens in between. */
+  /** Everybody by what they did. The key pays once per raid and player, whatever happens in between. Answers what each of them hears. */
   function pay(won) {
     const list = ids(), all = list.reduce((n, user) => n + share(helpers.get(user)), 0);
-    for (const user of list) {
+    return list.map(user => {
       const h = helpers.get(user), mine = share(h), key = `raid:${id}:${user}`;
       const coins = won ? Math.min(PAY.most, PAY.base + Math.round(PAY.door * plan.length * mine / all)) : Math.min(TRY.most, TRY.each * mine);
       const got = folk.pay(user, coins, won ? 'The doors are lit again' : 'You stood up to the Collectors', key), bolts = Math.min(KEEP, Math.max(won ? 1 : 0, h.bolts));
       if (bolts) meters.give(user, bolts, key);
       if (won) folk.talk?.befriend?.(user, 'odile', 4, 'raid');
-      k.net.toUser(user, MSG.raid, { what: 'paid', won, coins: got, bolts });
-    }
-    return list;
+      return { user, won, coins: got, bolts };
+    });
   }
 
   function finish(won) {
     if (phase === 'won' || phase === 'gone') return;
     enter(won ? 'won' : 'gone', won ? TIME.won : TIME.gone);
     men.home();
-    const list = pay(won);
+    const list = ids();
+    try {
+      for (const { user, ...rest } of meters.settle(plan.map(s => s.meter), () => pay(won))) k.net.toUser(user, MSG.raid, { what: 'paid', ...rest });
+    } catch (err) { k.log.error('A raid could not be paid, its bolts are paid with the last one of their meter', err); }
     push();
     k.bus.emit('folk:raid', { state: phase, world: room.world, helpers: list });
     over(phase, { names: list.map(user => helpers.get(user).name), doors: plan });

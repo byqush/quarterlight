@@ -18,7 +18,7 @@ export const HELP = [
   {
     id: 'atmos:weather', title: 'Weather', group: GROUP,
     body: 'Rain, storm, snow, fog, sand and embers. Rain and snow stop under a roof, so build one. Streets get wet in seconds and take a while to dry.\n\n'
-      + 'Lightning can be turned down: choose less motion in the settings under Comfort.',
+      + 'Lightning and fireworks can be turned down: switch off Flashing light in the settings under Comfort. A bolt becomes a slow, faint glow, and the thunder stays.',
   },
   {
     id: 'atmos:water', title: 'Water', group: GROUP,

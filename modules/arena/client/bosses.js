@@ -190,6 +190,7 @@ export function create(arena) {
     const { last } = value, me = app.store.get('me');
     wasEnd = last.at;
     if (!last.names.includes(me?.name)) return;
+    arena.fight?.still?.();
     const many = last.names.length, others = last.names.filter(n => n !== me.name);
     app.ui.banner('THE PRESS IS BROKEN', { sub: `${clock(last.ms)}${last.record ? ', the fastest so far' : ''}`, tone: 'ember', ms: 4600 });
     setTimeout(() => { if (arena.inYard()) show(h('b', null, clock(last.ms)), h('span', null, many > 1 ? `With ${others.slice(0, 2).join(' and ')}${others.length > 2 ? ` and ${others.length - 2} more` : ''}. In the Pit it waits again, at the end of wave 10.` : 'Alone. Up to eight can ring that bell: bring a friend, and it brings more iron.')); }, 5200);

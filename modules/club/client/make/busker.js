@@ -3,7 +3,7 @@
 import { PROP } from '../../shared/ids.js';
 import { TUNES } from '../../shared/defs/make.js';
 import { EPOCH } from '../../shared/beat.js';
-import { lightOf, pointOf } from '../lib.js';
+import { lightOf, moves, pointOf } from '../lib.js';
 import { Runner } from './player.js';
 import { score } from './tunes.js';
 
@@ -178,17 +178,25 @@ export function createBusker(club, player) {
     u.needle.rotation.z = 2.3 - 4.6 * done + 0.05 * after(now, band.oom, 200);
   }
 
+  /** Where its sound and its light come from. Told again when somebody moves the band: the model only hears of data. */
+  function stand(band) {
+    const { prop } = band;
+    band.mouth = pointOf(prop, [-0.1, 1.2, 0.1]); band.horn = pointOf(prop, [0.66, 1.65, 0.2]);
+    app.voxels.emitter(`club:busker:${prop.id}`, pointOf(prop, [0, 1.3, 0.7]), lightOf('#ffb652', 9));
+  }
+  app.bus.on('prop:update', ({ prop, patch }) => { const band = prop.type === PROP.busker && moves(patch) ? bands.get(prop.id) : null; if (band) stand(band); });
+
   app.props.model(PROP.busker, {
     build(kit, data, prop) {
       const { title } = TUNES[data.tune % TUNES.length], { joined, board } = still(kit, title), { parts, u } = moving(kit), view = kit.group(joined, board, parts);
       u.lid.position.set(0.33, 1.17, -0.08); u.bellows.scale.y = 0.85; u.beater.rotation.x = 0.4;
       if (!prop) return view;
-      const band = { prop, u, score: null, key: '', step: -1, gain: 0, runner: new Runner(), pipe: new Float64Array(PIPES), bar: new Float64Array(BELLS), kick: 0, tick: 0, oom: 0, turn: 0, mouth: pointOf(prop, [-0.1, 1.2, 0.1]), horn: pointOf(prop, [0.66, 1.65, 0.2]), play: null };
+      const band = { prop, u, score: null, key: '', step: -1, gain: 0, runner: new Runner(), pipe: new Float64Array(PIPES), bar: new Float64Array(BELLS), kick: 0, tick: 0, oom: 0, turn: 0, mouth: null, horn: null, play: null };
       band.play = (n, when) => strike(band, n, when);
+      stand(band);
       dress(band);
       bands.set(prop.id, band);
       stop ??= player.also(pump);
-      app.voxels.emitter(`club:busker:${prop.id}`, pointOf(prop, [0, 1.3, 0.7]), lightOf('#ffb652', 9));
       view.userData.board = board;
       board.traverse(o => { o.castShadow = false; });
       return view;

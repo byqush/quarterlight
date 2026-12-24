@@ -24,7 +24,7 @@ export const MSG = {
   play: 'arcade.play',                                // { id } E at a cabinet: start, join the friend who stands there, or put a coin on the glass
   keys: 'arcade.keys',                                // { id, run, upto, keys: [[frame, keys]] } what I pressed since the last message, at least four times a second
   leave: 'arcade.leave',                              // { id } get up, or take the coin off the glass
-  watch: 'arcade.watch',                              // { id } the tape of the run that is on, for somebody who comes later
+  watch: 'arcade.watch',                              // { id, run? } the tape of the run that is on, for somebody who comes later. run: my own; when it is over, was says what the house wrote down
   tables: 'arcade.tables',                            // { game } the tables of one game
   // from the server
   begin: 'arcade.begin',                              // to both players: a run for two starts, the same shape as the answer of play
@@ -38,7 +38,7 @@ export const SCHEMA = {
   play: { id: 'id' },
   keys: { id: 'id', run: 'int:1..999999999', upto: 'int:0..200000', keys: { list: { list: 'int:0..200000', min: 2, max: 2 }, max: 120 } },
   leave: { id: 'id' },
-  watch: { id: 'id' },
+  watch: { id: 'id', run: 'int:1..999999999?' },
   tables: { game: 'string:1..16' },
 };
 

@@ -62,7 +62,7 @@ test('only builders wire, cut, try and watch', async () => {
 
     // what a broken or hostile browser may send
     for (const d of [{}, { from: button.id }, { ...wire, from: 7 }, { ...wire, to: null }, { ...wire, in: 'x'.repeat(5000) }]) await assert.rejects(ann.request('logic.wire', d));
-    await assert.rejects(ann.request('logic.wire', { ...wire, to: button.id }), /itself/);
+    await assert.rejects(ann.request('logic.wire', { ...wire, to: button.id }), /A machine cannot be wired to itself/);
     await assert.rejects(ann.request('logic.wire', { ...wire, to: 'nobody' }), /no longer there/);
     await assert.rejects(ann.request('logic.try', { id: 'nobody', port: 'pressed' }), /no longer there/);
     await assert.rejects(ann.request('logic.try', { id: button.id, port: 'explode' }), /nothing by this name/);
@@ -109,7 +109,32 @@ test('only builders wire, cut, try and watch', async () => {
   } finally { await st.stop(); }
 });
 
-test('Loose Change: every spark can be reached by walking, one metre jumps at most', () => {
+test('two people wire one machine in the same blink: nobody loses a wire without a word', async () => {
+  const st = await stage({ rules: { build: 'everyone' } });
+  try {
+    const { ann } = st, bob = await st.s.client({ name: 'Bob' });
+    await bob.enter(st.world.slug);
+    const button = st.put('logic:button', 60, 8, 60), lamps = [56, 58, 62].map(x => st.put('logic:lamp', x, 8, 56)), wire = lamp => ({ from: button.id, out: 'pressed', to: lamp.id, in: 'light' });
+    const ask = (c, lamp, type = 'logic.wire') => c.request(type, { ...wire(lamp), ask: true }), write = (c, { wires }) => c.request('prop.update', { id: button.id, patch: { data: { wires } } }), ends = () => button.data.wires.map(w => lamps.findIndex(l => l.id === w.to)).join();
+    const [a, b] = [await ask(ann, lamps[0]), await ask(bob, lamps[1])];          // this is what a page in build mode does
+    await write(ann, a);
+    await assert.rejects(write(bob, b), /same moment\. Do it once more/);
+    assert.equal(ends(), '0', 'the wire of Ann is still there');
+    await write(bob, await ask(bob, lamps[1]));
+    assert.equal(ends(), '0,1');
+    const cut = await ask(ann, lamps[0], 'logic.unwire');
+    await write(bob, await ask(bob, lamps[2]));
+    await assert.rejects(write(ann, cut), /same moment/);
+    await write(ann, await ask(ann, lamps[0], 'logic.unwire'));
+    assert.equal(ends(), '1,2');
+    await st.tick(2);
+    assert.equal(st.graph.wires.size, 2);
+    await assert.rejects(write(ann, { wires: [null] }));
+    await assert.rejects(ann.request('logic.unwire', { ...wire(lamps[0]), from: 'nobody', ask: true }), /no longer there/);
+  } finally { await st.stop(); }
+});
+
+test('Stray Sparks: every spark can be reached by walking, one metre jumps at most', () => {
   const plan = createPlan(hunt, reg), [w, h, d] = plan.size, grid = new Map(), key = (x, y, z) => x + w * (z + d * y);
   for (let i = 0; i < plan.cells.length; i += 4) if (plan.cells[i + 3]) grid.set(key(plan.cells[i], plan.cells[i + 1], plan.cells[i + 2]), plan.cells[i + 3]);
   const solidOf = new Map(reg.blocks.all().map(b => [b.num, b.solid !== false]));
@@ -200,5 +225,49 @@ test('played: two clicks connect a button and a door, and nothing of the view st
     await app(a => a.travel.to('overglass'));
     await wait(a => a.store.get('world')?.slug === 'overglass' && window.QL_READY, 30000);
     assert.deepEqual([await bar(), await traces()], ['', 0]);
+  });
+});
+
+test('played in build mode: taking back takes back the wire, the name and the machine, and not the wall from before', { timeout: 180000 }, async () => {
+  const size = [1000, 640];
+  await stagePlay({ size, quality: 0, only: ['core', 'build', 'logic'] }, async ({ st, app, key, wait, at, page }) => {
+    st.put('logic:button', 62, 8, 57); st.put('logic:door', 67, 8, 54);
+    const click = () => page.mouse.click(size[0] / 2, size[1] / 2), button = () => st.room.props.all('logic:button')[0], wires = () => (button()?.data.wires ?? []).map(w => w.i).join();
+    const aim = async p => { await app((a, t) => { const eye = a.engine.camera.position, dx = t[0] - eye.x, dy = t[1] - eye.y, dz = t[2] - eye.z; a.player.yaw = Math.atan2(-dx, -dz); a.player.pitch = Math.atan2(dy, Math.hypot(dx, dz)); }, p); await wait(400); };
+    const undo = () => page.keyboard.press('Control+z'), wall = () => [50, 51].every(x => st.room.voxels.get(x, 20, 50));
+    await page.evaluate(() => window.addEventListener('mousemove', e => { if (document.pointerLockElement) e.stopImmediatePropagation(); }, true));
+    await at(64, 8, 62.5);
+    await app(a => {
+      const build = a.use('build'), brick = a.voxels.info.defs.findIndex(d => /brick/i.test(d?.title ?? ''));
+      a.camera.set('first'); build.start(); build.edit([50, 20, 50, brick, 51, 20, 50, brick]); build.use('logic.wires');
+    });
+    await wait(500);
+    await click(); await wait(300);                                  // the first click only takes the pointer
+    await aim([62, 8.7, 57]); await click(); await wait(200); await aim([67, 9.4, 54]); await click();
+    await st.until(() => wires() === 'toggle', 4000, 'the wire');
+    await undo();
+    await st.until(() => wires() === '' && st.graph.wires.size === 0, 4000, 'the wire to go');
+    await page.keyboard.press('Control+y');
+    await st.until(() => st.graph.wires.size === 1, 4000, 'the wire to come back');
+
+    await aim([62, 8.7, 57]); await key('e'); await wait(600);
+    const press = text => app((a, t) => [...document.querySelectorAll('button')].filter(x => x.offsetParent && x.textContent.includes(t)).at(-1).click(), text);
+    await app(() => document.querySelector('button[aria-label^="Cut the wire"]').click());
+    await st.until(() => wires() === '' && st.graph.wires.size === 0, 4000, 'the wire to be cut');
+    await press('Done'); await wait(300);
+    await undo();
+    await st.until(() => wires() === 'toggle' && st.graph.wires.size === 1, 4000, 'the wire that was cut to come back');
+    await aim([62, 8.7, 57]); await key('e'); await wait(600);
+    await app(() => { const i = document.querySelector('#logic-field-label'); i.focus(); i.value = 'GO'; i.dispatchEvent(new Event('input', { bubbles: true })); i.blur(); });
+    await st.until(() => button().data.label === 'GO', 4000, 'the name');
+    await press('Take it away');
+    await st.until(() => !button(), 4000, 'the machine to go');
+    await wait(300);
+    await undo();
+    await st.until(() => button()?.data.label === 'GO' && st.graph.wires.size === 1, 5000, 'the machine with its name and its wire');
+    await undo();
+    await st.until(() => button().data.label === '', 4000, 'the name to go');
+    assert.equal(wires(), 'toggle');
+    assert.ok(wall(), 'the wall was never touched');
   });
 });

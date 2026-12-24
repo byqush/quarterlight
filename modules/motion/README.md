@@ -59,7 +59,7 @@ The first medal of each kind on each flight pays coins through `economy.reward`,
 
 `node tools/test.mjs motion`, `node tools/check.mjs motion`.
 
-`test/bench.js` runs the real body, the real check and the real claims without a browser, a minute in a fraction of a second. `refused` has to stay empty for honest movement and must not for a cheat.
+`test/bench.js` runs the real body, the real check and the real claims without a browser, a minute in a fraction of a second. `refused` has to stay empty for honest movement and must not for a cheat. Only somebody who is built in is refused once, and that one time the server lets them out (`test/walled.test.js`).
 `test/flights.test.js` flies all four flights with it by pressing keys: run it after every change to physics, modes or the world. `PILOT=1 node --test modules/motion/test/flights.test.js` prints the way and the time at every gate.
 
 Measured on 2026-12-24 at 1600 x 900, quality 2, all modules loaded: 0.03 ms of script per frame in Overglass and on the landing; about 0.05 ms per tick with 30 people in the stairwell.

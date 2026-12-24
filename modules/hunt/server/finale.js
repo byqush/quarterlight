@@ -55,12 +55,11 @@ export function create(hunt) {
     return world ? { world, line: wants.line } : null;
   }
   function close(userId, world, line) {
-    k.db.tx(() => {
-      if (!engine.finish(userId, world.id, line)) return;
+    engine.finish(userId, world.id, line, () => {
       engine.setNote(userId, TELL, true);
       engine.setNote(userId, WANTS, null);
+      coin.first(userId);                                              // theirs when it still lies on the glass, whatever their place is
     });
-    if (engine.state(userId).finale?.place === 1) coin.first(userId);
   }
   /** Goes on where something was interrupted. True when that made an end of it. */
   function resume(userId) {
@@ -82,6 +81,7 @@ export function create(hunt) {
       const world = await k.worlds.create({
         name, template: TEMPLATE, ownerId: id, visibility: 'public', tags: ['answer'], blurb: `Ida Arkwright and ${player.name}. ${line}`.trim(),
       });
+      if (!k.users.get(id)) { k.worlds.remove(world.id); k.fail('This account was deleted.'); }       // while the world was being made
       close(id, world, line);
     }
     const done = outcome(id);

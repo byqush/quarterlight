@@ -21,7 +21,7 @@ export const GREY_TO_WARM = [['plaster-grey', 'wallpaper-rose'], ['plate-ash', '
 export const CORNER_CELLS = { x0: X + 60, y0: F - 1, z0: 49, x1: X + 67, y1: F + 4, z1: 61 };
 
 export const repairShop = {
-  id: 'hunt:repair-shop', title: 'The Repair Shop', version: 6, size: [6, 1, 4], hidden: true,
+  id: 'hunt:repair-shop', title: 'The Repair Shop', version: 7, size: [6, 1, 4], hidden: true,
   blurb: 'The workshop of Ida Arkwright. Everything is labelled except the reason.',
   system: { slug: 'repair-shop', name: 'The Repair Shop', visibility: 'public' },
   env: { time: 18.9, zenith: '#070b20', horizon: '#c4553a', ground: '#0b0d18', fog: '#1a1626', fogDensity: 0.011, ambient: 0.4, clouds: 0.25, stars: 0.8, wind: [0.3, 0.1], bloom: 1, ambience: '' },
@@ -195,14 +195,14 @@ function hall(w, b, label) {
   shell(w, [X + 69, 44, X + 84, 59], 5, { floor: b('carpet-arcade'), wall: b('plaster-dusk'), low: [b('velvet-plum'), b('velvet-plum')], ceiling: b('paint-ink') });
   w.box(X + 70, F, 60, X + 72, F + 2, 61, 0);
   w.box(X + 68, F + 2, 43, X + 85, F + 2, 43, b('brass'));
-  const colors = ['#2f5b7f', '#8b3b34', '#3b7672', '#6a3b5e', '#7a5532', '#2c5348', '#8f3f36', '#2f5b7f'], names = ['SALT', 'TRAM 9', 'HERON', 'LAST ORDERS', 'PICKET', 'UNDERTOW', 'LAMPLIGHT', 'SALT'];
+  const colors = ['#2f5b7f', '#8b3b34', '#3b7672', '#6a3b5e', '#7a5532', '#2c5348', '#8f3f36', '#2f5b7f'], names = ['SALT', 'TRAM 9', 'HERON', 'LATE BELL', 'PICKET', 'UNDERTOW', 'LAMPLIGHT', 'SALT'];
   for (let i = 0; i < 9; i++) if (i !== 3) w.prop('hunt:cabinet', X + 70.8 + i * 1.55, F, 44.6, { data: { color: colors[i % 8], name: names[i % 8], meter: true } });
   for (let i = 0; i < 4; i++) w.prop('hunt:cabinet', X + 84.4, F, 47.6 + i * 1.7, { yaw: EAST, data: { color: colors[(i + 3) % 8], name: names[(i + 4) % 8], meter: true } });
   for (const [x, z, yaw] of [[78, 49.5, 0.2], [80.6, 53, -0.3], [76.6, 54.4, 0.1], [81.4, 57, 0.4]]) w.prop('hunt:folding-table', X + x, F, z, { yaw, data: { color: '#6d4736', stacked: true } });
   her(w, {
     door: [X + 71.5, 60.5], clock: [X + 73.1, F + 2.15, 44.04, NORTH], cups: [X + 70, F + 0.78, 51.6, WEST, '#c9b48c'], seat: [X + 69.7, 49.5, 'office', '#8b3b34'],
     lamps: [['ceiling', X + 77, F + 3.35, 51.6, 0], ['standing', X + 83.6, F, 58.4, -0.7], ['bench', X + 69.95, F + 0.78, 52.15, WEST]],
-    cabinet: [X + 70.8 + 3 * 1.55, 44.6, 0, { color: '#c08d4c', name: 'PAPER MOON', words: 'YOU\'VE GOT NEXT', on: true }],
+    cabinet: [X + 70.8 + 3 * 1.55, 44.6, 0, { color: '#c08d4c', name: 'TIN MOON', words: 'YOU\'VE GOT NEXT', on: true }],
   });
   w.prop('hunt:folding-table', X + 70, F, 51.9, { yaw: WEST, data: { color: '#7a5532' } });
   w.prop('hunt:tape', X + 73.6, F, 47.2, { yaw: 0.4 });

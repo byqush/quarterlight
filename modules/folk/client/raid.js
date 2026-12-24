@@ -209,7 +209,7 @@ export function create(folk) {
       app.ui.toast(alone ? 'He has seen you. Wait until he turns to the meter, then pull the cord from behind.' : 'He has seen you, and he stays with you for a moment. Now a friend can pull the cord from behind.', { ms: 5200 });
     },
     paid(d) { paid = d; finish(); },
-    later({ coins, left }) { app.ui.toast(`This door burns again.${coins ? ` ${coins} coins and a brass bolt for you.` : ' A brass bolt for you.'} ${left ? `${left === 1 ? 'One more hood hangs' : `${left} more hoods hang`} in the ring.` : 'That was the last hood in the city.'}`, { kind: 'good', ms: 6500 }); },
+    later({ coins, left }) { app.ui.toast(`The door you worked on burns again.${coins ? ` ${coins} coins and a brass bolt for you.` : ' A brass bolt for you.'} ${left ? `${left === 1 ? 'One more hood hangs' : `${left} more hoods hang`} in the ring.` : 'That was the last hood in the city.'}`, { kind: 'good', ms: 6500 }); },
   };
   app.net.on(MSG.raid, d => { if (here && Object.hasOwn(HEAR, d.what)) HEAR[d.what](d); });
 

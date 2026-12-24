@@ -61,7 +61,7 @@ export function createBroken(arcade) {
       };
     }
     const hands = [{ p: player, v }, ...beside.filter(o => o.v.parts.length && !o.v.mended)], names = hands.map(h => h.p.name);
-    for (const h of hands) keep(h.p.id, { ...h.v, mended: k.now() });
+    k.db.tx(() => { for (const h of hands) keep(h.p.id, { ...h.v, mended: k.now() }); });      // for all of them or for nobody
     wake(room, names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]);
     for (const h of hands.slice(1)) h.p.send('notice', { text: `${player.name} and you have put it together. It runs.`, kind: 'good' });
     k.bus.emit('arcade:mended', { userIds: hands.map(h => h.p.id) });

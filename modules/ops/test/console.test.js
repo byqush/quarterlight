@@ -92,6 +92,26 @@ test('without the chat a sentence arrives as a notice', async () => {
   } finally { await small.stop(); }
 });
 
+test('while worlds cannot be saved nobody restarts them away, and the control room says why', async () => {
+  launcher(s);
+  const { rooms } = s.kernel, real = Object.getOwnPropertyDescriptor(rooms, '_trouble');
+  const trouble = on => Object.defineProperty(rooms, '_trouble', on ? { get: () => ({ why: 'full', worlds: 1 }), configurable: true } : real);
+  assert.equal((await olga.request(MSG.now)).saving, null);
+  try {
+    trouble(true);
+    assert.deepEqual((await olga.request(MSG.now)).saving, { why: 'full', worlds: 1 });
+    await assert.rejects(olga.request(MSG.restart, { seconds: 0 }), /cannot save right now[\s\S]*Make room/);
+    trouble(false);
+    const told = heard(gus, MSG.closing), notes = heard(olga, 'notice');
+    await olga.request(MSG.restart, { seconds: 1 });
+    trouble(true);                                           // it begins while the seconds run
+    await sleep(1200);
+    assert.equal(told.at(-1).at, null, 'the lights stay on');
+    assert.match(notes.at(-1).text, /lights stay on/);
+    assert.equal(takeWish(s.dataDir), null);
+  } finally { trouble(false); alone(s); }
+});
+
 test('Restart is announced, counts down, can be taken back, and needs the launcher', async () => {
   alone(s);
   await assert.rejects(olga.request(MSG.restart, { seconds: 5 }), /START\.bat/);
@@ -141,6 +161,8 @@ test('the sentence at the top names the worst thing', () => {
   assert.match(verdict(metrics(), { ...now, crashes: [{ at: clock - 1000 }, { at: clock - 2000 }, { at: clock - 9e6 }] }).text, /2 times/);
   assert.match(verdict(metrics({ counters: { errors: 2 } })).text, /2 errors in the last minute/);
   assert.equal(verdict(null).tone, 'warn');
+  const unsaved = verdict(metrics(), { ...now, saving: { why: 'full', worlds: 1 } });
+  assert.deepEqual([unsaved.tone, unsaved.text], ['bad', 'One world cannot be saved. The disk is full: make room on it. Leave the server running until then.']);
 });
 
 test('rates come from differences, never from a first look or across a restart', () => {

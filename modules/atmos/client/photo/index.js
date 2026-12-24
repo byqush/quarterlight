@@ -156,8 +156,8 @@ export function setupPhoto(app, a) {
     try {
       const copy = await expose(mine);
       app.audio.play('atmos:shutter');
-      if (!a.calm()) mine.sheet.blink();
-      const blob = await new Promise(resolve => copy.toBlob(resolve, 'image/png'));
+      if (!a.steady()) mine.sheet.blink();
+      const blob = await app.use('core.pictures').blob(copy);                 // copy.toBlob would stop the page until the graphics card has done everything else
       if (!blob) throw new Error('This browser could not make a file of the picture.');
       const name = fileName(store.get('world')?.name, new Date());
       save(blob, name);

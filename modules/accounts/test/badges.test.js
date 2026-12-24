@@ -100,6 +100,17 @@ test('every badge is handed out by the events of the platform', async () => {
   } finally { await s.stop(); }
 });
 
+test('a record that jumps gives every badge on the way', async () => {
+  const s = await server({ only: ['accounts'] });
+  try {
+    const { id } = await fresh(s, 'Ann'), world = { id: 'w_1', slug: 'mine', name: 'Mine', ownerId: id, system: false, marks: {} };
+    await sleep(1000);                                                                 // the look back after coming in is over
+    s.kernel.bus.emit('room:join', { room: { world, players: { size: 12 } }, player: { id: 'u_1' } });
+    const have = s.kernel.tryUse('accounts').badges(id).map(b => b.id).filter(b => b.startsWith('accounts:crowd'));
+    assert.deepEqual(have.sort(), ['accounts:crowd-12', 'accounts:crowd-5']);
+  } finally { await s.stop(); }
+});
+
 test('true once, false afterwards, also after a restart; pins and progress stay', async () => {
   let s = await server({ only: ['accounts'], data: DATA }), cookie, id;
   try {

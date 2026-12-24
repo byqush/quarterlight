@@ -24,15 +24,27 @@ A **gadget** is a prop with ports. A **wire** leads from an output of one to an 
 
 A gadget of another module: `reg.kind('gadgets').add({ id, title, group, icon, blurb, ins: [{ id, label, kind }], outs: [...] })` with the id of the prop type, `kind` = `pulse`, `level` or `number`.
 
+## Taking a game back
+
+Whoever put a kit down can take it back for 15 minutes, the last one first, then the one before it. Only what the kit itself wrote and nobody has changed since goes back; the answer says how many blocks stay (`kept`), how many games that were put over it (`over`) and how many of its machines (`things`). When a game goes that lies under another one, the upper one takes over the memory of the ground, so that they can go in any order. The machines of a kit go with it, except those that somebody other than its owner has set or moved since. A wire alone does not keep one. All copies of a saved world share one memory of 24 games; the oldest is forgotten first, and all of it when the world closes. Whoever stood free and would be inside something, when a kit comes or goes, is lifted out and told.
+
+## Taking back a wire
+
+In build mode wires, settings and "Take it away" go through `things` of the service `build`, so Ctrl + Z takes them back like every other step. A new wire is checked by `logic.wire` with `ask: true` first and written down by the history after that. Without build mode the messages `logic.wire` and `logic.unwire` change the wires at once, and nothing takes them back.
+
+A pulse into a level flips it. A gate wants to know more: each wire that brings pulses counts as on after an odd number of them. When the last wire that brought pulses goes, what they had flipped goes with it. Wires to things that were taken away stay in the data of the sender, up to the 24 that may leave one machine, because an undo finds its partner by them; when their place is needed the oldest goes.
+
 ## Company
 
 Whoever begins a game at its cabinet rings for company (`server/rules/ring.js`): people within 15 m and the party, wherever it is in this world, are asked for eight seconds and join with one key (`client/rules/ring.js`, on the card of `social`). Nobody is asked who is away, plays already, has blocked the caller or takes no invitations, and nobody is asked twice within a minute by the same person. Whoever was asked may join from afar and is brought to the cabinet.
 
 A game waits until enough people are there. The setting `people` says how many; 0 means two for `together` and `teams` with a lobby, otherwise one. While it waits, a press on "ready" starts it with those who are there, unless `alone` is off. Reaching the goal while it waits counts too.
 
+Whether a round has teams is settled at GO: a team pad that comes or goes while it runs changes nothing, one that comes or goes in the lobby gives everybody a side or takes it away. Whoever asks for the next round and is more than 40 m from the cabinet and 12 m from every part of the game when it begins is not put into it, and is told.
+
 The input `win` of a cabinet ends a game `together` for everybody at once. The input `home` is a finish line for one person: the game ends when the last one has arrived, and from the first arrival on nobody joins any more.
 
-- Browser to server: `logic.join { id }`, `logic.decline { id }`, `logic.quit {}`, `logic.lastkit {} -> { name }`.
+- Browser to server: `logic.join { id }`, `logic.decline { id }`, `logic.quit {}`, `logic.lastkit {} -> { name }`, `logic.kit { kit, at, rot }`, `logic.unkit {} -> { name, kept, over, things }`, and those of the wires in `server/wiring.js`.
 - Server to browser: `logic.ring { game, title, by, kind, waits, seconds }` or `{ game, off: true }`.
 
 People who finish `together` are one line in the best list, with `ids` of everybody on it. People who are brought to the same point stand side by side (`server/spots.js`).

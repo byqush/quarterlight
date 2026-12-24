@@ -39,7 +39,7 @@ export function createSafety(a) {
     const now = app.net.now(), end = until ? `It ends by itself ${clockTime(until, now)}.` : 'It stays until a moderator lifts it.';
     inTurn(() => ui.dialog({
       title: 'You are muted for now',
-      body: words(reason, end, 'Until then nobody hears or reads you. You can still play, build and read along.'),
+      body: words(reason, end, 'Until then nobody hears or reads you: no chat, no letters, no new words on your card, on signs or on worlds.', 'You can still play, build and read along.'),
       actions: [{ id: 'ok', label: 'I understand', primary: true }],
     }));
   });

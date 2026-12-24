@@ -32,6 +32,15 @@ export class Brake {
   clear(key) { this.map.delete(key); }
 }
 
+/** Who counts as one guesser. A line with IPv6 has more addresses than anybody can try, and all of them begin with the same four groups. */
+export function addressOf(ip) {
+  const text = String(ip ?? '');
+  if (!/^[23][0-9a-f]{3}:/i.test(text)) return text;                  // IPv4, this computer, and the home network, where every device has one of its own
+  const [head, tail] = text.split('::'), groups = head.split(':'), end = tail ? tail.split(':') : [];
+  if (tail !== undefined) while (groups.length + end.length < 8) groups.push('0');
+  return [...groups, ...end].slice(0, 4).join(':');
+}
+
 // ── passwords ─────────────────────────────────────────────────────────────
 export async function hashPassword(password) {
   const salt = randomBytes(16), key = await scrypt(password, salt, KEY_BYTES, COST);

@@ -9,12 +9,15 @@ export function createPeople(app) {
 
   function draw() {
     if (!open) return;
+    const held = open.rail.contains(document.activeElement) ? document.activeElement.dataset.tab : null;
     open.rail.replaceChildren(...tabs.map(t => {
       const n = badges.get(t.id) ?? 0;
       return h('button', { 'aria-current': String(t.id === open.id), data: { tab: t.id }, onclick: () => show(t.id) },
         icon(t.icon, 20), h('span.grow', null, t.title), n ? h('span.badge.social-count', { 'aria-label': `${n} new` }, n) : null);
     }));
+    if (held) button(held)?.focus({ preventScroll: true });
   }
+  const button = id => [...open.rail.children].find(b => b.dataset.tab === id);
 
   /** Where the panel opens when nobody says so: at what waits for an answer, or where it was left. */
   function start() {
@@ -32,6 +35,7 @@ export function createPeople(app) {
     if (!open) { panel.open({ tab: id, data }); return; }
     const t = tabs.find(x => x.id === id) ?? tabs[0];
     if (!t) return;
+    const turning = open.id !== null;
     leave();
     open.id = last = t.id;
     try { sessionStorage.setItem(LAST, t.id); } catch { /* not worth a word */ }
@@ -43,6 +47,8 @@ export function createPeople(app) {
       app.log.error(`The page "${t.id}" could not be drawn`, err);
       page.replaceChildren(h('div.empty', null, icon('unplug'), h('p', null, 'This page is out of order. Close it and try again.')));
     }
+    // The button that brought us here went away with its page. A panel that has just been opened looks after the focus itself.
+    if (turning && open && document.activeElement === document.body) button(open.id)?.focus({ preventScroll: true });
   }
 
   const panel = app.ui.panel({

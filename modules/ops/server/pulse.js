@@ -100,7 +100,7 @@ export function create(o) {
     const list = await numbers(), launcher = closing.launcher();
     return {
       at: k.now(), uptime: Math.round((performance.now() - started) / 1000), online: k.users.online().length, rooms: rooms(), numbers: list,
-      launcher: launcher !== null, crashes: (Array.isArray(launcher?.crashes) ? launcher.crashes : []).slice(-CRASHES), closing: closing.at,
+      launcher: launcher !== null, crashes: (Array.isArray(launcher?.crashes) ? launcher.crashes : []).slice(-CRASHES), closing: closing.at, saving: k.rooms._trouble,
       ...(wanted && { past: past.map(p => ({ ago: Math.round(performance.now() - p.t), ...p.look })) }),
     };
   });

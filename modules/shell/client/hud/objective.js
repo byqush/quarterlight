@@ -7,11 +7,13 @@ import { keycaps } from '../lib.js';
 
 const MOST_LAMPS = 12;             // more steps than this are only counted, not shown
 const GOAL = '~goal';
+const HOLD = 30;                   // from this priority on, a line without words and steps means: the upper edge of the screen is mine
 
-export function createObjective(shell, marks) {
+/** changed(held): a race or a fight has taken the upper edge, or given it back. */
+export function createObjective(shell, marks, changed = () => {}) {
   const { app, device, calm, floor } = shell, { h } = app.ui, [slot, order] = HUD.objective;
   const lines = new Map();
-  let shown = null, last = '', serial = 0, off = null;
+  let shown = null, last = '', serial = 0, off = null, held = false;
 
   const words = h('span.shell-objective-text'), keys = h('span.shell-objective-keys'), lamps = h('span.shell-lamps'), count = h('span.shell-steps', { hidden: true });
   const FORMS = ['full', 'short', 'dots'];
@@ -64,6 +66,8 @@ export function createObjective(shell, marks) {
     }
     shown = next;
     part.show(!!next && (next.form !== 'dots' || !!next.step));
+    const holds = !!next && next.form === 'dots' && !next.step && next.priority >= HOLD;
+    if (holds !== held) changed(held = holds);
     if (!next) return;
     for (const form of FORMS) box.classList.toggle(`is-${form}`, form === next.form);
     words.textContent = next.form === 'short' ? next.short : next.text;
@@ -82,6 +86,7 @@ export function createObjective(shell, marks) {
   /**
    * step: [n, of], n is the step that is being done now, counted from 1. sound: null when something else is heard at the same moment.
    * form: 'full', 'short' (one low line with the words of `short`) or 'dots' (only the lamps of `step`). The same text in another form is no news.
+   * A race or a fight takes the line with 'dots', without steps and with a priority of 30 or more: until it lets go there is neither line nor compass, and the shell is silent.
    */
   function objective(text, { id = 'main', at = null, label = '', keys: ids = [], step = null, priority = 0, sound = 'shell:next', form = 'full', short = '' } = {}) {
     lines.delete(id);
@@ -96,5 +101,5 @@ export function createObjective(shell, marks) {
   device.on(drawKeys);
   app.bus.on('panel:close', ({ id }) => { if (id === 'settings') drawKeys(); });      // perhaps a key has changed
 
-  return { objective, clear() { lines.clear(); draw(); } };
+  return { objective, get held() { return held; }, clear() { lines.clear(); draw(); } };
 }

@@ -7,10 +7,14 @@ import { MOST } from '../shared/messages.js';
 import { createLettersPage } from './letters-page.js';
 import { tone } from './tones.js';
 
-const emptyDraft = () => ({ to: null, text: '', coins: 0, gifts: [], key: null });      // gifts: [{ stack, qty }], to: a person
+// gifts: [{ stack, qty }], to: a person. key: names this letter to the server. asked: what was sent under the key, while no answer has come. touched: the writer
+// has changed the gifts since; without it the bag has, because the first one arrived and took them along.
+const emptyDraft = () => ({ to: null, text: '', coins: 0, gifts: [], key: null, asked: null, touched: false });
+const begun = d => Boolean(d.to && (d.text.trim() || d.coins || d.gifts.length));
 
 export function createLetters(c) {
   const { app } = c, watchers = new Set(), known = new Set();
+  const aside = [];                      // drafts that were begun, while another one lies on the desk
   let first = true, heap = [], heapTimer = 0;
   defineSounds(app);
 
@@ -45,15 +49,41 @@ export function createLetters(c) {
       changed();
     },
 
-    /** Sends the draft. The key stays with it until it has arrived, so pressing twice, or again after a lost line, sends one letter. */
-    async send() {
+    /** The draft one could go on with: the one on the desk, else the one laid aside last. Null when nothing is begun. */
+    started: () => (begun(box.draft) ? box.draft : aside.at(-1) ?? null),
+    /** Puts the sheet for this person on the desk. What was begun for somebody else keeps its name, its coins and its things, and waits. */
+    writeTo(person) {
       const d = box.draft;
+      if (d.to?.id !== person.id) {
+        const i = aside.findLastIndex(x => x.to.id === person.id);
+        box.draft = i < 0 ? emptyDraft() : aside.splice(i, 1)[0];
+        if (begun(d)) aside.push(d);
+      }
+      box.draft.to = person;
+    },
+
+    /**
+     * Sends the draft. The key stays with it until it has arrived, so pressing twice, or again after a lost line, sends one letter. When the first one had
+     * arrived and this one is different, it is not sent: the error carries first, and the next press sends it as a letter of its own.
+     */
+    async send() {
+      const d = box.draft, text = d.text.trim(), was = d.asked;
       d.key ??= `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
-      await app.net.request('social.letter.send', { to: d.to.id, text: d.text.trim(), coins: d.coins, gifts: d.gifts.map(({ stack, qty }) => ({ stack, qty })), key: d.key });
-      box.draft = emptyDraft();
+      if (!was || was.to !== d.to.id || was.text !== text || d.touched) d.asked = { to: d.to.id, text, coins: d.coins, gifts: d.gifts.map(({ stack, qty }) => ({ stack, qty })) };
+      d.touched = false;
+      let answer;
+      try { answer = await app.net.request('social.letter.send', { ...d.asked, key: d.key }); } catch (err) {
+        // The server said no, so nothing has gone. Without an answer it may have: then the same letter is asked for again.
+        if (app.net.online && !err.offline && !/did not answer/.test(err.message)) d.asked = null;
+        throw err;
+      }
+      if (answer.again && !answer.same) {
+        d.key = d.asked = null;
+        throw Object.assign(new Error(`Your first letter to ${answer.to} had arrived after all. This one has not been sent yet. Press Send to send it too.`), { first: true });
+      }
+      if (box.draft === d) box.draft = emptyDraft(); else if (aside.includes(d)) aside.splice(aside.indexOf(d), 1);      // another one may lie on the desk by now
       return d;
     },
-    clear() { box.draft = emptyDraft(); },
 
     /** Everybody this player may write to: [{ person, how }], friends first. */
     people() {
@@ -78,7 +108,7 @@ export function createLetters(c) {
     changed();
   }
   function say(text) {
-    app.ui.toast(`${text} Press ${app.input.glyph('panel.social.people')} to read.`, { kind: 'info', icon: 'mail', ms: 6500 });
+    app.ui.toast(`${text} ${c.kit.toPeople('read')}`, { kind: 'info', icon: 'mail', ms: 6500 });
     app.audio.play('social:letter');
   }
 

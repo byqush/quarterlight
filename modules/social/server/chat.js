@@ -9,10 +9,11 @@ import { randomInt } from 'node:crypto';
 
 const KEEP = 30;                         // lines remembered per room, party and Row
 const LONGEST_NAME = 20;
+const LOOKS_AFTER = new Set(['mod', 'admin']);       // roles that others see beside the name
 const LONGEST_SYSTEM = 600;
 
 const HELP = [
-  'The word before the line says who hears you: this world, your party, your Row, or a whisper. Choose it there, or go through them with Tab.',
+  'The word before the line says who hears you: this world, your party, your Row, or a whisper. Choose it there.',
   '/p text: to your party',
   '/r text: to your Row',
   '/w name text: only to that person',
@@ -35,28 +36,34 @@ export function createChat(s) {
   function lineOf(channel, kind, from, text) {
     return { id: k.uid('l'), channel, kind, from, text, at: k.now() };
   }
+  /** role is there only for whoever looks after the place: the browser draws a mark for it that no name and no tag can imitate. */
   function speaker(user) {
-    return { id: user.id, name: user.name, color: user.color, row: s.rows.of(user.id) ?? null };
+    return { id: user.id, name: user.name, color: user.color, row: s.rows.of(user.id) ?? null, ...(LOOKS_AFTER.has(user.role) && { role: user.role }) };
   }
 
   // ── who hears it ────────────────────────────────────────────────────────
-  /** Where a line of this channel goes: { place, ears }. Throws a sentence when the speaker has no such company. */
-  function company(channel, ctx) {
+  /**
+   * Where a line of this channel goes: { place, ears }. Throws a sentence when the speaker has no such company.
+   * group: the party or the Row the line was written for. When it is another one by now, the line goes nowhere.
+   */
+  function company(channel, ctx, group) {
     const me = ctx.user.id;
     if (channel === 'party') {
       const party = s.party.of(me) ?? k.fail('You are not in a party. Walk up to somebody and invite them.');
+      if (group && group !== party.id) k.fail('You wrote that for another party. Choose again who hears it.');
       return { place: `party:${party.id}`, ears: party.members };
     }
     if (channel === 'row') {
       const row = s.rows.of(me) ?? k.fail('You do not stand in a Row yet. The People panel shows how to found one.');
+      if (group && group !== row.id) k.fail('You wrote that for another Row. Choose again who hears it.');
       return { place: `row:${row.id}`, ears: s.rows.members(row.id).map(m => m.id) };
     }
     if (!ctx.room) k.fail('You are between two worlds right now. Say it again in a moment.');
     return { place: ctx.room, ears: ctx.room.players.keys() };
   }
 
-  function speak(ctx, channel, kind, text) {
-    const { place, ears } = company(channel, ctx), me = ctx.user.id;
+  function speak(ctx, channel, kind, text, group) {
+    const { place, ears } = company(channel, ctx, group), me = ctx.user.id;
     const heard = [...ears].filter(id => id === me || !s.blocked(me, id)), line = lineOf(channel, kind, speaker(ctx.user), text);
     remember(place, line, channel === 'here' ? null : heard);
     s.tellMany(heard, 'social.line', line);
@@ -109,7 +116,7 @@ export function createChat(s) {
     const text = said.kind === 'coin' ? said.text : s.clean(said.text).trim();
     if (!text) k.fail(said.kind === 'me' ? 'What are you doing? Write it after /me.' : d.text[0] === '/' ? 'Your text is missing. Write it after the command, for example /p hello.' : 'There is nothing to read in that.');
     if (said.channel === 'whisper') whisper(ctx, said.to ?? k.fail('Whisper to whom? Write /w, the name, then your text.'), said.kind, text);
-    else speak(ctx, said.channel, said.kind, text);
+    else speak(ctx, said.channel, said.kind, text, said.channel === d.channel ? d.to : null);
     return {};
   });
 

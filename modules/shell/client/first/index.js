@@ -1,9 +1,9 @@
 // The first ten minutes, told step by step: one line, one mark in the world, one dry word when it is done. Owner: W18.2.
 // The server knows which steps are taken. This file listens, waits for a quiet moment, and speaks through the objective line and big().
 import { ORDER } from '../../../../shared/constants.js';
-import { MSG } from '../../shared/ids.js';
+import { MSG, TOLD } from '../../shared/ids.js';
 import { OWN_DOOR, PRIZE, VISIT, stepOf } from '../../shared/steps.js';
-import { inTrial } from '../lib.js';
+import { inRound } from '../lib.js';
 import { createGuide, services } from './guide.js';
 import { createPanel } from './panel.js';
 
@@ -17,6 +17,7 @@ const CHEER_MS = 2600;
 const STALE_MS = 9000;            // praise that comes later than this belongs to nothing any more
 const AFTER_SIGN_MS = 500;        // a breath between a sign over the world and the next sentence
 const AFTER_FINALE_MS = 3500;     // after the last sign: modules/worlds asks where to go next, and that comes first
+const REST_MS = 8000;             // of quiet after the last sign, before the badge for the whole tour may come
 const RETRY_MS = 5000;
 const READ_MS = 10000;            // after this long the line has been read and draws back
 const VISIT_MS = 40000;           // of looking around in a world of somebody else, before the guide goes on
@@ -31,7 +32,7 @@ const RING_DOOR = 'worlds:door';  // the mark modules/worlds sets on the door in
 export function create(shell) {
   const { app, api } = shell, guide = createGuide(shell);
   const cheers = [];              // steps done that have not been praised yet: { id, at }
-  let finale = false, closing = false, quietAt = 0, cheerEnds = 0, shown = '', frame = 0;
+  let finale = false, closing = false, resting = false, noise = 0, quietAt = 0, cheerEnds = 0, shown = '', frame = 0;
   let px = NaN, pz = NaN, sampled = 0, walked = 0, walkSent = -Infinity;
   let waiting = false;            // for the first word of the server after an arrival: what it said before was about another place
   let news = '', readFor = 0, spoke = 0;                     // what the line is about, how long it has stood there in full, when it was last looked at
@@ -121,10 +122,22 @@ export function create(shell) {
   function finish(tour) {
     const wright = tour.done.includes('world') || tour.done.includes('block'), coins = tour.paid ? `${PRIZE} coins for the road.` : '';
     silence();
-    closing = true;
+    closing = resting = true;
+    noise = performance.now();
     quietAt = performance.now() + AFTER_FINALE_MS;
     if (wright) api.big('YOU ARE A WRIGHT NOW', 'A wright is somebody who builds worlds. What will you build next?', { tone: 'bulb', sound: 'game:levelup', ms: 5200 });
     else api.big('YOU KNOW YOUR WAY NOW', `${coins} The city is yours.`.trim(), { tone: 'bulb', sound: 'game:levelup', ms: 5200 });
+    did(TOLD.sign);
+  }
+
+  /** One celebration at a time: the badge for the tour comes when signs, questions and messages have been away for a while. */
+  function rest(now) {
+    const { floor } = shell, { ui, store } = app;
+    floor.look();
+    if (ui.anyOpen() || ui._filming?.() || ui.root.classList.contains('has-banner') || store.get('logic.game') || inRound(shell) || now < cheerEnds) noise = now;
+    if (now - noise < REST_MS || !floor.free(REST_MS)) return;
+    resting = false;
+    did(TOLD.rest);
   }
 
   /** Somebody else has the better sentence right now: the telephone, or a voice. What already stands there may stay. */
@@ -193,7 +206,8 @@ export function create(shell) {
     if (++frame % EVERY || !shell.tour || !playing()) return;
     const { tour } = shell, now = performance.now();
     if (!tour.done.includes('walk') && tour.state !== 'finished') watchWalk(now);
-    if (app.store.get('logic.game') || inTrial(app)) { fresh(now); quietAt = Math.max(quietAt, now + AFTER_SIGN_MS); if (shown) silence(); return; }       // a game has its own goal, and so has a trial
+    if (resting) rest(now);
+    if (app.store.get('logic.game') || inRound(shell)) { fresh(now); quietAt = Math.max(quietAt, now + AFTER_SIGN_MS); if (shown) silence(); return; }       // a game has its own goal, and so has a trial, a race or a fight
     if (tour.state !== 'on' && !finale && !cheers.length && now >= cheerEnds && (tour.state === 'skipped' || tour.seen || shell.goal || !guide.ownDoor(now))) { if (shown) silence(); return; }
     if (app.ui._filming?.() || app.ui.anyOpen() || app.ui.root.classList.contains('has-banner')) arrived = Math.max(arrived, now);       // the telephone holds back for the same things
     if (app.ui._filming?.()) { fresh(now); quietAt = Math.max(quietAt, now + AFTER_SIGN_MS); cheerEnds = 0; if (shown) silence(); return; }       // a scene, or a look through the telescope: what was said before is over

@@ -3,7 +3,7 @@
 import { OP, decodeEState, decodePState } from '../../shared/protocol.js';
 import { Room, TICK_MS } from './room.js';
 import { RoomPlayer } from './room-player.js';
-import { Keeper } from './room-save.js';
+import { Keeper, SaveWatch } from './room-save.js';
 import { editByPlayer } from './room-edits.js';
 import { createLines } from './rooms-line.js';
 import { createTravel } from './rooms-travel.js';
@@ -20,8 +20,8 @@ export function createRooms(kernel) {
   const rooms = new Map(), opening = new Map(), keepers = new Map();
   const where = new Map();               // user id -> Room
   const places = new Map();              // user id -> Map(world id -> [x, y, z, yaw])
-  const warps = new Map();
-  let closing = false;
+  const warps = new Map(), watch = new SaveWatch(kernel);
+  let closing = false, unsaved = false;                      // unsaved: the last write of a world failed while the server stopped
 
   const byWorld = worldId => [...rooms.values()].filter(r => r.world.id === worldId);
   const playerOf = userId => where.get(userId)?.players.get(userId) ?? null;
@@ -53,7 +53,7 @@ export function createRooms(kernel) {
     const world = needWorld(worldId);                        // it may have been deleted meanwhile
     let keeper = keepers.get(worldId);
     if (keeper) content = contentOf(world, [...keeper.rooms][0]);       // an open room knows more than the disk
-    else keepers.set(worldId, keeper = new Keeper(kernel, worldId));
+    else keepers.set(worldId, keeper = new Keeper(kernel, worldId, watch));
     const room = new Room(kernel, { ...content, world }, { ...opts, keeper, warps });
     keeper.rooms.add(room);
     rooms.set(room.key, room);
@@ -74,17 +74,32 @@ export function createRooms(kernel) {
   }
 
   // ── closing ─────────────────────────────────────────────────────────────
+  /** Writes what is left of a world whose last room this is. Returns the error when that fails: then the room is all there is of it. */
+  function finish(room) {
+    const { keeper } = room;
+    if (keeper.rooms.size > 1) return null;
+    try { keeper.write(); return null; } catch (err) { return err; }
+  }
   function closeRoom(room, { home = true } = {}) {
     if (room.closed) return;
+    const failed = closing ? null : finish(room);
+    if (failed) {                                            // people go, the room stays until it is saved, see sweep
+      room.keeper.fail(failed);
+      const people = room.list.slice();
+      for (const p of people) leave(p, 'closed');
+      room.keep = false;
+      room.emptySince = 0;
+      if (home) for (const p of people) goHome(p.id);
+      return;
+    }
     room.closed = true;
     if (rooms.get(room.key) === room) rooms.delete(room.key);
     const people = room.list.slice();
     for (const p of people) leave(p, 'closed');
     bus.emit('room:close', { room });
     const { keeper } = room;
-    if (keeper.rooms.size === 1) {                           // the last one out saves
-      try { keeper.write(); } catch (err) { log.error(`${room.world.name} could not be saved:`, err); }
-    }
+    const lost = finish(room);                               // the last one out saves: modules may have changed something just now
+    if (lost) { unsaved = true; log.error(`${room.world.name} could not be saved before the end:`, lost); }
     keeper.rooms.delete(room);
     if (!keeper.rooms.size && keepers.get(keeper.worldId) === keeper) keepers.delete(keeper.worldId);
     room.end();
@@ -181,7 +196,10 @@ export function createRooms(kernel) {
       }
       for (const keeper of keepers.values()) keeper.step();
     });
-    if (now() - swept >= SWEEP_MS) { swept = now(); sweep(swept); }
+    if (now() - swept >= SWEEP_MS) {
+      swept = now();
+      try { sweep(swept); } catch (err) { log.error('looking after the rooms:', err); }      // the clock must go on whatever happens
+    }
     due += TICK_MS;
     timer = setTimeout(beat, Math.max(0, due - performance.now()));
   }
@@ -190,8 +208,10 @@ export function createRooms(kernel) {
   function sweep(t) {
     line.sweep(t);
     travel.sweep(t);
+    watch.look();
     for (const room of [...rooms.values()]) {
-      if (!room.keep && !room.list.length && t - room.emptySince > EMPTY_MS && !travel.awaited(room)) closeRoom(room);
+      if (room.keep || room.list.length || t - room.emptySince <= EMPTY_MS || travel.awaited(room)) continue;
+      if (room.keeper.rooms.size > 1 || room.saved()) closeRoom(room);      // what is not saved yet exists only here
     }
     if (places.size > 2000) for (const id of places.keys()) if (!where.has(id)) places.delete(id);
   }
@@ -203,6 +223,10 @@ export function createRooms(kernel) {
     ofUser: userId => where.get(userId) ?? null,
     playerOf, open, send,
 
+    /** Worlds that cannot be saved right now, { why: 'full' | 'locked' | 'other', worlds: how many }, or null. */
+    get _trouble() { return watch.trouble; },
+    /** After _close(): something could not be written any more. */
+    get _unsaved() { return unsaved; },
     _closeRoom: closeRoom,
     _disconnected: line.disconnected,
     _reconnected: line.reconnected,
@@ -232,12 +256,13 @@ export function createRooms(kernel) {
       closing = true;
       clearTimeout(timer);
       await Promise.allSettled(opening.values());
+      const last = [];
       for (const room of [...rooms.values()]) {
-        for (const p of room.list) {
-          try { kernel.store.set(`user:${p.id}`, 'place', { world: room.world.id, at: [p.x, p.y, p.z, p.yaw] }); } catch (err) { log.error('last place:', err); }
-        }
-        try { closeRoom(room, { home: false }); } catch (err) { log.error(`closing ${room.world.name}:`, err); }
+        for (const p of room.list) last.push([p.id, { world: room.world.id, at: [p.x, p.y, p.z, p.yaw] }]);
+        try { closeRoom(room, { home: false }); } catch (err) { unsaved = true; log.error(`closing ${room.world.name}:`, err); }
       }
+      // The worlds first, and the places all at once: when another program holds the file, only one write waits for it.
+      try { kernel.db.tx(() => { for (const [id, place] of last) kernel.store.set(`user:${id}`, 'place', place); }); } catch (err) { log.error('last places:', err); }
     },
   };
 }

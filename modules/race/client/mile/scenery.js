@@ -52,8 +52,14 @@ export function createScenery(race, road) {
   }
 
   // ── gantries and milestones ───────────────────────────────────────────
-  const gantry = (ribbon, s, text, { back = '#c4501f', high = 7.4, size = 1.7 } = {}) => {
-    const half = ribbon.at(s, {}).half + 1, sign = kit.sign(text, { color: '#f5ecdd', back, size, glow: 0.45 }), [wide] = sign.userData.size, other = kit.sign(text, { color: '#f5ecdd', back, size, glow: 0.45 });
+  // Painted boards with a lamp behind them, no tubes: the haze of a tube on a light board swallows its own letters. `high` is where a board hangs, metres over the road.
+  const board = (text, back, size) => {
+    const sign = kit.sign(text, { color: '#fff6e6', back, size }), [face] = sign.children;
+    face.material = kit.mat({ ...face.material.userData.kit, glow: '#ffffff', glowPower: 0.3 });
+    return sign;
+  };
+  const gantry = (ribbon, s, text, { back = '#8c2f12', high = 7.4, size = 1.7 } = {}) => {
+    const half = ribbon.at(s, {}).half + 1, sign = board(text, back, size), other = board(text, back, size), [wide] = sign.userData.size;
     sign.position.set(0, high + 0.2, 0.42); other.position.set(0, high + 0.2, -0.42); other.rotation.y = Math.PI;
     const frame = kit.group(kit.box(0.7, high + 2.6, 0.7, dark, [-half, high / 2 - 0.3, 0]), kit.box(0.7, high + 2.6, 0.7, dark, [half, high / 2 - 0.3, 0]), kit.box(half * 2 + 1.6, 0.5, 0.8, dark, [0, high - 1, 0]), kit.box(half * 2 + 1.6, 0.5, 0.8, dark, [0, high + 1.5, 0]));
     for (let x = -half; x <= half + 0.01; x += half / 7) frame.add(kit.box(0.24, 0.24, 0.94, bulb, [x, high + 1.86, 0]));
@@ -61,9 +67,10 @@ export function createScenery(race, road) {
     return stand(kit.group(kit.join(frame), sign, other), ribbon, s);
   };
   const { tracks } = race.layout(), change = tracks.get('change').ribbon, line = 40;
-  gantry(main, line + 1, 'THE UNWINDING MILE');
+  // The names hang low enough to stand under the upper edge of the picture for whoever waits in the first row of the grid.
+  gantry(main, line + 1, 'THE UNWINDING MILE', { high: 5.9 });
   gantry(main, line + MILE, 'FINISH', { size: 2 });
-  gantry(change, 0.5, 'SMALL CHANGE', { back: '#a2762b', size: 1.8 });
+  gantry(change, 0.5, 'SMALL CHANGE', { back: '#6b4310', high: 5.9, size: 1.6 });
   // What is left of the mile, on a small sign at the edge.
   for (const left of [1200, 800, 400]) {
     const s = line + MILE - left, half = main.at(s, {}).half, sign = kit.sign(`${left} M`, { color: '#0d1020', back: '#ffd27a', size: 0.9 });

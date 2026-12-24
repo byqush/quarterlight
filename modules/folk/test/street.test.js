@@ -8,6 +8,7 @@ import { VoxelWorld, buildBlockInfo } from '../../../shared/voxel.js';
 import { createCommon } from '../server/common.js';
 import { create } from '../server/street.js';
 import { GREETINGS, ROUND, SCENES, pairOf, plan } from '../server/street/day.js';
+import { LINES } from '../server/lines/index.js';
 import { BUDGET, Ground } from '../server/street/ways.js';
 import { MSG, STATE } from '../shared/ids.js';
 import { PEOPLE, personOf } from '../shared/people.js';
@@ -132,6 +133,12 @@ test('something that is put into a known way is walked round', async () => {
 });
 
 // ── words and plans ───────────────────────────────────────────────────────
+test('Old Pell knows his birds: number six is a he, in the street and in a talk', () => {
+  const said = JSON.stringify([LINES.pell, GREETINGS.pell]).match(/number six[^"]*/gi);
+  assert.ok(said.length >= 3, 'he speaks about him in both places');
+  for (const text of said) assert.doesNotMatch(text, /\b(she|her)\b/i, text);
+});
+
 test('every pair of friends has its scenes, everybody a greeting, and all of it fits into a bubble', () => {
   for (const p of PEOPLE) {
     assert.equal(GREETINGS[p.id]?.length, 3, p.id);

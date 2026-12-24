@@ -9,6 +9,7 @@ const PATCH = { x: `${NUM}?`, y: `${NUM}?`, z: `${NUM}?`, yaw: 'num:-100..100?',
 const BORDER = 8;                        // metres a prop may stand outside the world
 const REACH = 3;                         // use distance of a prop that names none, as in the browser
 const LAG_REACH = 2.5;                   // the body may be a little farther than the server thinks
+const KEEP_MS = 43200000, KEEP = 500;    // half a day, and so many of them for one person, removed things that nobody can place by hand are kept
 
 const copy = value => structuredClone(value);
 const plain = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -188,15 +189,39 @@ export function createProps(kernel) {
     for (const p of places) if (tooFar(ctx.room, ctx.player, p.x, p.z)) fail('That is too far away. Go closer and try again.');
   }
 
+  // Things nobody can place by hand, such as the stone with the names of those who raised a house, would be gone for good with one slip of the hand.
+  // So whoever removed one can have it back for a while: the same thing in the same place, once, with everything that was written on it.
+  // Asked for is only its type and its place. What it says comes from here, never from the browser.
+  const kept = new Map();                  // user id -> [{ world, room, prop, at }], room: null when it was gone from the saved world, else the only room that missed it
+  function keepRemoved(userId, list) {
+    const since = kernel.now() - KEEP_MS;
+    for (const [id, old] of kept) { const fresh = old.filter(k => k.at > since); if (fresh.length) kept.set(id, fresh); else kept.delete(id); }
+    if (list.length) kept.set(userId, [...(kept.get(userId) ?? []), ...list].slice(-KEEP));
+  }
+  const near = (a, b) => ['x', 'y', 'z'].every(key => Math.abs(a[key] - b[key]) < 1e-3);
+  function removedBy(userId, room, d) {
+    const since = kernel.now() - KEEP_MS;
+    const entry = kept.get(userId)?.findLast(k => k.at > since && k.world === room.world.id && (k.room === null || k.room.deref() === room) && k.prop.type === d.type && near(k.prop, d));
+    if (!entry) return null;
+    const text = JSON.stringify(entry.prop.data);                               // an older state of the world may have brought it back already
+    return room.props.all(d.type).some(p => near(p, d) && JSON.stringify(p.data) === text) ? null : entry;
+  }
+  function givenBack(userId, entry) {
+    const rest = kept.get(userId).filter(k => k !== entry);
+    if (rest.length) kept.set(userId, rest); else kept.delete(userId);
+  }
+
   net.on('prop.place', { schema: PLACE, rate: [120, 10], room: true }, (ctx, d) => {
     const { room, player } = ctx, def = kernel.reg.props.get(d.type);
-    if (!def || (def.hidden && ctx.user.role !== 'admin')) fail('That thing does not exist here.');
+    const mine = def?.hidden ? removedBy(player.id, room, d) : null;
+    if (!def || (def.hidden && !mine && ctx.user.role !== 'admin')) fail('That thing does not exist here.');
     inWorld(room, d);
-    const prop = { id: kernel.uid('p'), type: def.id, x: d.x, y: d.y, z: d.z, yaw: d.yaw ?? 0, scale: d.scale ?? 1, data: null, by: player.id };
+    const prop = mine ? { ...copy(mine.prop), id: kernel.uid('p') } : { id: kernel.uid('p'), type: def.id, x: d.x, y: d.y, z: d.z, yaw: d.yaw ?? 0, scale: d.scale ?? 1, data: null, by: player.id };
     builder(ctx, { prop });
     inReach(ctx, prop);
-    prop.data = room.props.dataOf(def, d.data, false);
-    if (!room.props.insert(prop, room.savesFor(ctx.user), player)) fail('That cannot stand here.');
+    if (!mine) prop.data = room.props.dataOf(def, d.data, false);
+    if (!room.props.insert(prop, room.savesFor(ctx.user) && !mine?.room, player)) fail('That cannot stand here.');
+    if (mine) givenBack(player.id, mine);
     kernel.bus.emit('prop:place', { room, prop, player });
     return { prop };
   });
@@ -222,7 +247,10 @@ export function createProps(kernel) {
     const props = ids.map(id => room.props.get(id)).filter(Boolean);
     builder(ctx, { props });
     inReach(ctx, ...props);
-    for (const prop of room.props.take(ids, room.savesFor(ctx.user))) kernel.bus.emit('prop:remove', { room, prop, player });
+    const save = room.savesFor(ctx.user), at = kernel.now(), rare = [];
+    for (const id of new Set(ids)) { const e = room.props.map.get(id); if (e?.def.hidden) rare.push({ world: room.world.id, room: save && e.base ? null : new WeakRef(room), prop: copy(e.prop), at }); }
+    for (const prop of room.props.take(ids, save)) kernel.bus.emit('prop:remove', { room, prop, player });
+    keepRemoved(player.id, rare);
     return {};
   });
 

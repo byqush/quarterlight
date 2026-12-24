@@ -19,12 +19,15 @@ export function create(folk) {
   group.name = 'folk';
   scene.add(group);
 
-  /** Made with the first figure, so that worlds without townsfolk pay nothing. */
+  /** Made while somebody reads the title, or with the first figure if that comes sooner. Without anybody in it, it is not drawn. */
   function crowd() {
+    if (far) return far.mesh;
     far = createFar(app, MOST);
     app.engine.lit(far.mesh, { every: 700 });
     group.add(far.mesh);
+    return far.mesh;
   }
+  app.engine._later([crowd]);                 // its shader is ready then, and the way into the city does not wait for it
 
   function body(f, on, now) {
     f.close = on;
@@ -98,7 +101,7 @@ export function create(folk) {
       poseAt(f.leg, now, f.pose);
       if (f.saidUntil && now > f.saidUntil) { f.said = ''; f.saidUntil = 0; f.loud = false; }
       if (f.close && f.avatar) { near(f, now, dt); continue; }
-      if (!far) crowd();
+      crowd();
       const turns = turnTo(f, f.pose.yaw, dt), moves = f.pose.speed > 0;
       if (dress) far.dress(n, f.look);
       if (dress || turns || moves || f.moved) far.place(n, f.pose, f.yaw, f.look, moves ? (now - f.leg.t0) / 1000 * f.leg.v : 0, f.pose.speed);
@@ -129,7 +132,7 @@ export function create(folk) {
         play(emote, opts) { if (f.close) f.avatar?.play(emote, opts); },
         remove() { off?.(); f.avatar?.dispose(); f.avatar = null; plates.remove(sign); if (all.get(f.id) === f) { all.delete(f.id); order = order.filter(o => o !== f); plates.choose(order, app.players.all()); dressed = false; } },
       };
-      if (!far) crowd();
+      crowd();
       f.look = far.colours(def.recipe);
       f.yaw = f.pose.yaw;
       const off = def.use ? app.interact.add({ id: `folk:${def.id}`, range: def.use.range ?? 3, at: () => [f.pose.x, f.pose.y + 1.1, f.pose.z], label: def.use.label, enabled: def.use.enabled, run: def.use.run }) : null;

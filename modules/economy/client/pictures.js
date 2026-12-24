@@ -90,7 +90,7 @@ function createPhotographer(app) {
       out.data[o + 3] = Math.min(1, a) * 255;
     }
     pen.putImageData(out, 0, 0);
-    const blob = await new Promise(done => { canvas.toBlob(done, 'image/png'); });
+    const blob = await app.use('core.pictures').blob(canvas);           // canvas.toBlob would stop the page until the graphics card has done everything else
     if (!blob) throw new Error('No picture could be made.');
     return await new Promise((done, failed) => {
       const reader = new FileReader();
@@ -233,7 +233,12 @@ export function createPictures(app, looks) {
   const kept = [];
   async function warm(things, lamps) {
     const { THREE, renderer } = app.engine, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), target = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: 4, stencilBuffer: false });
-    if (lamps) scene.add(new THREE.DirectionalLight(), new THREE.HemisphereLight());         // as many as in a preview of the engine: they are part of the shader
+    if (lamps) {                                 // the same as in a preview of the engine, with a sun that could throw shadows: the lights are part of the shader
+      const key = new THREE.DirectionalLight();
+      key.castShadow = true;
+      key.shadow.autoUpdate = false;
+      scene.add(key, new THREE.HemisphereLight());
+    }
     scene.add(...things);
     kept.push(scene);
     const inside = fn => { const before = renderer.getRenderTarget(); renderer.setRenderTarget(target); try { return fn(); } finally { renderer.setRenderTarget(before); } };

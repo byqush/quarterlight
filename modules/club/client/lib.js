@@ -38,6 +38,9 @@ export function pointOf(prop, [x, y, z]) {
   return [prop.x + (x * c + z * s) * k, prop.y + y * k, prop.z + (z * c - x * s) * k];
 }
 
+/** Does this change of a prop (`patch` of prop:update) put it somewhere else? One that also carries data counts: after a broken line, or when a world is wound back, both come at once. */
+export const moves = patch => 'x' in patch || 'y' in patch || 'z' in patch || 'yaw' in patch || 'scale' in patch;
+
 /** '#rrggbb' as block light, its strongest channel at `power` (0..15). For app.voxels.emitter. */
 export function lightOf(hex, power) {
   const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), top = Math.max(...c, 0.01);

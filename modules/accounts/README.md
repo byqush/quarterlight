@@ -44,6 +44,16 @@ Every message with its schema, role and limit stands in `shared/messages.js`.
 
 ## Good to know
 
+- A mute holds for every new word others can read. Things in the world are looked at by their schema, so a new kind of sign needs no line. A new message that carries a name or a title
+  belongs into `MESSAGES` of `server/quiet.js`; `test/security.test.js` looks through every module and finds it when it was forgotten. Moving things, and undoing, go on.
+- A ban of the address also ends the lines of everybody else who is there from it, except staff, and is asked again at the first message of every new line. With IPv6 the whole line is closed, not one of its many addresses.
+  Addresses are kept in memory only, apart from those that are banned.
+- One person has one open report about somebody. What they tell later is added to it, and staff hear of it.
+- Two names that look the same are the same name: `users._fold(text)` in the kernel says how a text looks, without invisible characters and with Latin letters for their twins in other alphabets.
+  A capital I counts as a small l besides, and a single 0 as an o, so nobody becomes "PauI" beside Paul or "B0ss" beside Boss.
+- Wrong passwords are counted per person and address. An open browser has a count of its own, so nobody else can use it up; what is guessed there counts at the sign-in too.
+- A new password ends the printed recovery code and all other browsers.
+- In the browser a button that asks the server goes through `parts.attempt`: it brings the focus back to the button, or to the place where it stood, and never to the next button.
 - A message that reaches one person belongs into the table of `server/gate.js`: then blocks and privacy settings hold for it without another line of code.
 - Reports quote only what the server heard: twelve lines for each audience, ten minutes, in memory. Nobody can invent a quote.
 - Nobody sees, counts, settles or hears of a report about themselves or a world they made, whatever their role: `sees()` in `server/safety.js` decides it for the desk, the count, the news and the log.

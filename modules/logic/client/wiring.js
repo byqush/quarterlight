@@ -31,22 +31,48 @@ export function wiring(app, tools) {
   const guard = fn => async (...args) => { try { return await fn(...args); } catch (err) { say(err.message); return undefined; } };
 
   // ── what one can do with wires ──────────────────────────────────────────
-  async function link(w) {
-    await net.request('logic.wire', plain(w));
+  /** In build mode every change is a step of its history, so that taking back takes back this and not the wall from before. Elsewhere null. */
+  const steps = () => { const build = app.tryUse('build'); return build?.active ? build.things : null; };
+  /** The build module says itself why something was refused, so what follows returns false then. Without it a refusal is thrown. */
+  const update = async (id, data, label) => { const things = steps(); return things ? !!(await things.update(id, { data }, { label })) : !!(await app.props.update(id, { data })); };
+
+  /** Lays a wire. old: the one between the same two machines that it replaces, in the same moment. */
+  async function link(w, old = null) {
+    const d = { ...plain(w), ...(old && { oldOut: old.out, oldIn: old.in }) };
+    if (steps()) {
+      const { wires } = await net.request('logic.wire', { ...d, ask: true });            // the server checks, the history writes it down
+      if (wires && !(await update(w.from, { wires }, old ? 'Changing a wire' : 'Laying a wire'))) return false;
+    } else await net.request('logic.wire', d);
     view.now();
     view.cables.flash(keyOf(w));
     app.audio.play('logic:clunk', { at: placeOf(w.to) });
     bus.emit('logic:wired', {});
+    return true;
   }
-  async function unlink(w) { await net.request('logic.unwire', plain(w)); view.now(); }
+  async function unlink(w) {
+    if (steps()) {
+      const { wires } = await net.request('logic.unwire', { ...plain(w), ask: true });
+      if (!(await update(w.from, { wires }, 'Cutting a wire'))) return false;
+    } else await net.request('logic.unwire', plain(w));
+    view.now();
+    return true;
+  }
 
   const act = {
     grab(id, port) { const m = view.machineOf(id); if (!m) return; choose(null); view.grab(m, port); app.audio.play('logic:pull', { at: placeOf(id) }); },
-    /** Another port for the same two machines. The new wire comes first: if it is refused the old one is still there. */
-    async rewire(old, next) { if (keyOf(old) === keyOf(next)) return; await link(next); await unlink(old); },
-    cut: guard(async w => { await unlink(w); app.audio.play('logic:snip', { at: placeOf(w.from) }); }),
+    /** Another port for the same two machines. If it is refused the old wire is still there. */
+    rewire: async (old, next) => keyOf(old) === keyOf(next) || link(next, old),
+    cut: guard(async w => { if (await unlink(w)) app.audio.play('logic:snip', { at: placeOf(w.from) }); }),
     tryPort: guard(async (id, port) => { app.audio.play('relay:click', { at: placeOf(id) }); await net.request('logic.try', { id, port }); }),
-    async remove(id) { const at = placeOf(id); await app.props.remove([id]); app.audio.play('break:metal', { at }); },
+    /** A setting. False when it was refused and the player knows why already. */
+    set: (id, key, value) => update(id, { [key]: value }, 'Setting a machine'),
+    async remove(id) {
+      const at = placeOf(id), things = steps();
+      if (things) return things.remove([id], { label: 'Taking a machine away' });
+      await app.props.remove([id]);
+      app.audio.play('break:metal', { at });
+      return true;
+    },
   };
 
   /** The second click: the best pair of ports at once, and a small choice when there are others. */
@@ -61,7 +87,7 @@ export function wiring(app, tools) {
     if (!next) { say('These two are connected in every way there is.', 'info'); view.release(); return; }
     if (sending) return;
     sending = true;
-    try { await link(next); } finally { sending = false; }
+    try { if (!(await link(next))) return; } finally { sending = false; }
     view.release();
     if (options.length > 1) choose({ title: `${nameOf(first.prop, first.def)} and ${nameOf(second.prop, second.def)}`, options, made: next, at: second.id });
   });
@@ -79,7 +105,7 @@ export function wiring(app, tools) {
     if (next !== mine.made) {
       if (view.wires.has(keyOf(next))) { say('That wire is there already.', 'info'); return; }
       sending = true;
-      try { await act.rewire(mine.made, next); } finally { sending = false; }
+      try { if (!(await act.rewire(mine.made, next))) return; } finally { sending = false; }
       mine.made = next;
     }
     if (choice === mine) choose(mine);                              // time to read it, and to change one's mind again

@@ -15,7 +15,7 @@ const until = async (what, fn, ms = 20000) => { const end = Date.now() + ms; whi
 async function city(opts = {}) {
   const s = await server({ only: ['core', 'hub', 'economy', 'folk'], verbose: !!process.env.LOUD, ...opts }), { kernel: k } = s;
   // The ways through the city are tested by the street; here everybody is quick.
-  const part = (await import('../server/index.js')).default.folk, ann = await s.client({ name: 'Ann' });
+  const part = (await import('../server/index.js')).default.folk, ann = await s.client({ name: 'Ann', password: 'lanterns at noon' });
   await ann.enter('overglass');
   const room = k.rooms.byWorld(k.worlds.bySlug('overglass').id)[0];
   if (part.street) part.street.route = async (r, from, to) => [[to[0] + 0.6, to[1], to[2] + 0.6], to];
@@ -26,10 +26,10 @@ const toOffice = (room, p) => { const m = room.world.marks['amalgam-office'][0];
 function stand(x, p, man, far) { const at = x.c.course.men.where(man); p.teleport(at.x - Math.sin(at.yaw) * far, at.y, at.z - Math.cos(at.yaw) * far, 0); }
 function goodMoment(m) { let t = Date.now() + 40; const [a, b] = field(m.id, m.left); while (Math.abs(needle(m.id, m.left, t) - (a + b) / 2) > 0.02) t += 4; return t; }
 async function press(who, m) { const t = goodMoment(m); await sleep(t - Date.now()); return who.request(MSG.bolt, { meter: m.id, at: t }); }
-async function loosen(who, p, m) {
+async function loosen(who, p, m, left = 0) {
   const [x, , z] = meterAt(m.place), { yaw } = m.place;
   p.teleport(x + Math.sin(yaw) * 0.2 - Math.cos(yaw) * 1.4, m.at[1], z + Math.cos(yaw) * 0.2 + Math.sin(yaw) * 1.4, 0);
-  while (m.left > 0) { await press(who, m).catch(err => { if (!/One press|slipped|off already/.test(err.message)) throw err; }); await sleep(TIME.press + 30); }
+  while (m.left > left) { await press(who, m).catch(err => { if (!/One press|slipped|off already/.test(err.message)) throw err; }); await sleep(TIME.press + 30); }
 }
 
 test('the needle is the same for everybody, crosses the light, and every bolt sits tighter', () => {
@@ -187,6 +187,9 @@ test('hoods of a lost raid survive a restart, the doors open, and somebody takes
     const door = x.room.props.get([...x.c.meters.values()][0].door), me = x.me('Ann');
     me.teleport(door.x + Math.sin(door.yaw), door.y, door.z + Math.cos(door.yaw));
     assert.ok((await x.ann.request('prop.use', { id: door.id })).world, 'a hooded door opens');
+    const [one, two] = x.c.meters.values();
+    await loosen(x.ann, me, one, 2);                                       // what somebody has begun is theirs, whatever happens to the server
+    await loosen(x.ann, me, two, 3);
     await x.s.stop();
 
     x = await city({ data });
@@ -198,7 +201,89 @@ test('hoods of a lost raid survive a restart, the doors open, and somebody takes
     assert.equal(later.coins, 24);
     assert.equal(x.k.wallet.balance(again.id), fresh + 24);
     assert.equal(x.k.inventory.count(again.id, BOLT) >= 1, true);
+
+    // The city closes when nobody has been there for a minute. Then Bob does the rest, and Ann, who is not even there, gets what is hers.
+    const [last] = x.c.meters.values(), bolts = x.k.inventory.count(again.id, BOLT);
+    await x.ann.close();
+    await until('nobody is there', () => !x.room.list.length);
+    x.room.emptySince -= 61000;
+    await until('the city is closed', () => x.room.closed);
+    const bob = await x.s.client({ name: 'Bob' });
+    await bob.enter('overglass');
+    const [him] = x.k.rooms.byWorld(x.room.world.id)[0].players.values(), rest = x.part.raid.of(him.room).meters.get(last.id), purse = x.k.wallet.balance(him.id);
+    assert.equal(rest.left, 3);
+    const news = bob.next(MSG.raid, d => d.what === 'meter');
+    await loosen(bob, him, rest);
+    assert.deepEqual((await news).by, ['Ann', 'Bob']);
+    assert.deepEqual([x.k.wallet.balance(again.id) - fresh, x.k.inventory.count(again.id, BOLT) - bolts, x.k.wallet.balance(him.id) - purse], [24 + 6, 1, 18]);
   } finally { TIME.on = on; await x?.s.stop(); rmSync(data, { recursive: true, force: true }); }
+});
+
+test('bolts are paid, too, when their meter goes while nobody is there: after a long night, and with a copy of the city that closes', async () => {
+  mkdirSync('.tmp/W19.5', { recursive: true });
+  const data = mkdtempSync(path.resolve('.tmp/W19.5/data-')), on = TIME.on;
+  let x = null;
+  /** A raid is lost in this room, and then the player gets n bolts out of one meter. */
+  async function begun(who, room, n) {
+    const c = x.part.raid.of(room), [p] = room.players.values();
+    toOffice(room, p);
+    await who.request('prop.use', { id: room.props.all(PROP.bell)[0].id });
+    const m = await until('a hood', () => [...c.meters.values()][0]);
+    c.course.end();
+    await until('they are home', () => !c.course);
+    await loosen(who, p, m, BOLTS - n);
+    return { m, id: p.id };
+  }
+  const purse = id => [x.k.wallet.balance(id), x.k.inventory.count(id, BOLT)];
+  try {
+    TIME.on = 60000;
+    x = await city({ data });
+    const { m, id } = await begun(x.ann, x.room, 3), had = purse(id);
+
+    const bob = await x.s.client({ name: 'Bob' }), copy = await x.k.rooms.open(x.room.world.id, { instance: 'two' });
+    await bob.request('travel', { world: 'overglass', instance: 'two' });
+    await until('Bob is in the copy', () => copy.players.size === 1);
+    const his = await begun(bob, copy, 2), before = purse(his.id);
+    await bob.close();
+    await until('nobody is there', () => !copy.list.length);
+    copy.emptySince -= 61000;
+    await until('the copy is closed', () => copy.closed);
+    assert.deepEqual(purse(his.id), [before[0] + 12, before[1] + 1]);
+
+    m.hung -= TIME.odile;                                                  // the server is off all night
+    await x.s.stop();
+    x = await city({ data });
+    assert.equal(x.c.meters.has(m.id), false);
+    assert.deepEqual(purse(id), [had[0] + 18, had[1] + 1]);
+  } finally { TIME.on = on; await x?.s.stop(); rmSync(data, { recursive: true, force: true }); }
+});
+
+test('a bolt is paid once: by the lost raid it came out in, or with the last one of its meter', async () => {
+  const x = await city(), on = TIME.on;
+  try {
+    const { ann, room, c, k } = x, me = x.me('Ann'), paid = why => k.wallet.history(me.id).filter(h => h.reason === why).map(h => h.amount);
+    TIME.on = 60000;
+    toOffice(room, me);
+    await x.ring(ann);
+    const m = await until('a hood', () => [...c.meters.values()][0]), [mx, , mz] = meterAt(m.place), { yaw } = m.place;
+    // The Collector stands there and screws them in again; between two looks she gets some out.
+    let hits = 0, again = 0;
+    for (const end = Date.now() + 25000; (hits < 3 || !again || m.left === BOLTS) && Date.now() < end;) {
+      me.teleport(mx + Math.sin(yaw) * 0.2 - Math.cos(yaw) * 1.4, m.at[1], mz + Math.cos(yaw) * 0.2 + Math.sin(yaw) * 1.4, 0);
+      if (m.left > 1 && (await press(ann, m).catch(() => ({}))).hit) hits++;
+      again = ann.got(MSG.raid).filter(d => d.what === 'again' && d.meter === m.id).length;
+      assert.equal(m.due.length, BOLTS - m.left, 'a bolt that is in again is due to nobody');
+      await sleep(TIME.press + 30);
+    }
+    assert.ok(hits >= 3 && again, `${hits} out, ${again} in again`);
+    c.course.end();                                                        // as when time runs out
+    assert.equal(paid('You stood up to the Collectors').length, 1);
+    await until('they are home', () => !c.course);
+    const { left } = m, news = ann.next(MSG.raid, d => d.what === 'meter' && d.meter === m.id);
+    await loosen(ann, me, m);
+    assert.deepEqual((await news).by, ['Ann']);
+    assert.deepEqual(paid('A door is lit again'), [left * 6]);
+  } finally { TIME.on = on; await x.s.stop(); }
 });
 
 test('an empty city sends them home', async () => {

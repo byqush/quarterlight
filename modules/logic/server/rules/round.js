@@ -24,6 +24,7 @@ export class Round extends Game {
     this.since = 0;                      // when the lobby opened
     this.due = 0;                        // when a lobby with enough people would start by itself
     this.solo = false;                   // those who are here have decided not to wait
+    this.sides = null;                   // with teams or without: settled at GO, whatever is built or taken away while it runs
   }
   /** How many it takes. Without a number of its own: two where people need each other. Seconds to wait 0 means that nobody is waited for. */
   get needs() { const { people, lobby } = this.data; return people || (lobby > 0 && (this.kind === 'together' || this.teams) ? 2 : 1); }
@@ -31,7 +32,7 @@ export class Round extends Game {
   get waits() { return this.phase === 'lobby' && !this.solo ? Math.max(0, this.needs - this.players.size) : 0; }
   /** The points of both teams, for screens. They stay on the wall until the next round begins. */
   tally() { this.g.out('ember', this.total.a); this.g.out('teal', this.total.b); }
-  get teams() { return this.kind === 'round' && (this.data.teams || this.hall.partsOf(this, 'logic:team-pad').length > 0); }
+  get teams() { return this.sides ?? (this.kind === 'round' && (this.data.teams || this.hall.partsOf(this, 'logic:team-pad').length > 0)); }
 
   // ── the lobby ───────────────────────────────────────────────────────────
   join(player, team = null) {
@@ -113,6 +114,18 @@ export class Round extends Game {
     this.say(player, 'team', { team });
     this.dirty = true;
   }
+  /** Everybody has a side where there are teams, and nobody where there are none: a pad may have come or gone since they joined. */
+  sort() {
+    const { teams } = this;
+    for (const P of this.players.values()) {
+      const player = this.live(P);
+      if (!player || !!P.team === teams) continue;
+      if (teams) { this.side(player, P, this.lighter()); continue; }
+      P.team = null;
+      this.belong(player, P);
+      this.dirty = true;
+    }
+  }
   /** Somebody steps on a team pad. True when they are in that team now. */
   pad(player, team) {
     if (!this.teams) return false;
@@ -138,7 +151,9 @@ export class Round extends Game {
   go() {
     for (const P of [...this.players.values()]) if (!this.live(P)) this.players.delete(P.id);
     if (!this.players.size) { this.rest(); return; }
-    if (this.teams) this.balance();
+    this.sort();
+    this.sides = this.teams;
+    if (this.sides) this.balance();
     this.ring.end();
     this.phase = 'on';
     this.endsAt = this.data.seconds > 0 ? this.t0 + this.data.seconds * 1000 : 0;
@@ -167,6 +182,7 @@ export class Round extends Game {
   /** The lobby, once per tick. While somebody is missing, whoever comes near is asked too. */
   gather(now) {
     if (!this.players.size) { this.rest(); return; }
+    this.sort();
     if (this.ring.step(now) || !!this.waits === !!this.t0) this.plan();      // the second half: the wright has just changed how many it takes
     if (this.waits && now >= this.ring.lookAt) this.call(this.players.values().next().value);
     if (this.t0 && now >= this.t0) this.go();
@@ -268,17 +284,19 @@ export class Round extends Game {
   /** Back to sleep, or straight into the lobby with those who are waiting. */
   rest() {
     for (const P of [...this.players.values()]) { const p = this.live(P); this.players.delete(P.id); if (p?.data.logicGame?.cabinet === this.id) p.data.logicGame = null; }
-    const waiting = [...this.next].map(id => this.room.players.get(id)).filter(p => p && !this.hall.gameOf(p));
+    const waiting = [...this.next].map(id => this.room.players.get(id)).filter(p => p && !this.hall.gameOf(p)), here = waiting.filter(p => this.beside(p));
+    for (const p of waiting) if (!here.includes(p)) this.say(p, 'left', { why: 'away' });
     this.next.clear();
     this.watch.clear();
     this.ring.end();
     this.phase = 'idle';
     this.solo = false;
+    this.sides = null;
     this.t0 = this.endsAt = this.due = 0;
     this.wins = null;
     this.dirty = true;
     this.g.out('running', false);
-    for (const p of waiting) this.join(p);
+    for (const p of here) this.join(p);
   }
 
   // ── wires ───────────────────────────────────────────────────────────────

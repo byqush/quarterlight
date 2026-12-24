@@ -172,9 +172,9 @@ export class Room {
   }
 
   // ── places ──────────────────────────────────────────────────────────────
-  /** A free place to stand at or right above a point, or null when it is buried. */
-  roomAt(x, y, z) {
-    for (let up = 0; up <= 24; up++) if (this.space.fits(x, y + up + 0.01, z)) return [x, y + up + (up ? 0.01 : 0), z];
+  /** A free place to stand at or right above a point, or null when it is buried deeper than most metres. */
+  roomAt(x, y, z, most = 24) {
+    for (let up = 0; up <= most; up++) if (this.space.fits(x, y + up + 0.01, z)) return [x, y + up + (up ? 0.01 : 0), z];
     return null;
   }
   /** Where the next person arrives: at the spawn, or beside those who stand there. */
@@ -187,7 +187,7 @@ export class Room {
       if ((dx || dz) && (this.space.drop(at, 1.5) >= 1.5 || !this.sees(x, y, z, at))) continue;      // not over an edge and not behind a wall
       return [at.x, y, at.z, yaw];
     }
-    return [...(this.roomAt(x, y, z) ?? [x, y, z]), yaw];
+    return [...(this.roomAt(x, y, z, Math.max(24, this.voxels.size[1] - y + 1)) ?? [x, y, z]), yaw];      // under whatever was built over the spawn, up to the sky
   }
   sees(x, y, z, at) { return this.space.cast(x, y + 1, z, 0.1, at.x - x, 0, at.z - z) === 1; }
 

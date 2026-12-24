@@ -8,7 +8,7 @@
 // Message arena.pit { do, from } -> {}
 //   down     go in, at any time. from: 1 or 6, counts only when nobody is down there yet; 6 needs wave 5 cleared once before
 //   out      leave at once with everything. Only on the plate while it is lit; standing on it for two seconds does the same
-//   skip     the pause is long enough for me. When all who stand have said so, it ends
+//   skip     the pause is long enough for me. When all who stand have said so, it ends; so it does when the only one who had not said it leaves
 // The lever (prop.use, payload { from }) does the same as down. For somebody who may choose it answers { choose: [1, 6] } first and moves nobody.
 // To one person, TELL.pit:
 //   { what: 'take', n, got }            coins in the take now, got: what came with the last machine
@@ -52,7 +52,7 @@ class Run {
   constructor(arena, room) {
     this.arena = arena; this.room = room; this.id = arena.k.uid('r');
     this.phase = 'open'; this.wave = 0; this.until = 0; this.total = 0; this.queue = []; this.boss = null; this.cap = MOST;
-    this.visits = new Map(); this.count = 0; this.told = ''; this.door = 0;
+    this.visits = new Map(); this.count = 0; this.told = ''; this.door = 0; this.held = new Set();      // who has held up this pause already, by user id: a new visit is no new right
     this.bout = arena.fight.open(room, {
       kind: 'pit', area: airOf([PIT.x0, PIT.z0, PIT.x1, PIT.z1], PIT_FLOOR, 7), most: 8, auto: true,      // auto: jumping over the rail is a way in as well
       on: {
@@ -118,7 +118,8 @@ class Run {
     const v = this.visits.get(f.id), { k } = this.arena;
     if (!v) return;
     this.visits.delete(f.id);
-    const how = v.how ?? (why === 'over' ? 'over' : 'left'), whole = how === 'walked' || how === 'won' || how === 'over', take = Math.floor(v.take), due = whole ? take : Math.floor(v.take / 2);
+    // All ten are cleared: whoever does not wait for the lift, or loses the line before it comes, has won all the same.
+    const how = this.phase === 'won' ? 'won' : v.how ?? (why === 'over' ? 'over' : 'left'), whole = how === 'walked' || how === 'won' || how === 'over', take = Math.floor(v.take), due = whole ? take : Math.floor(v.take / 2);
     let paid = null, capped = false;
     if (due > 0) {
       try {
@@ -128,6 +129,7 @@ class Run {
     } else paid = 0;
     const best = this.best(f.id);
     this.tell(f.id, { what: 'result', how, wave: v.cleared, best, record: v.record, broke: v.broke, take, paid, capped, late: best >= WAVES.late - 1, others: this.bout.closed ? 0 : this.bout.members.size });
+    if (!this.bout.closed) this.hurry();                      // perhaps it was the only one the others waited for
     this.show();
   }
 
@@ -153,6 +155,7 @@ class Run {
   rest(ms, phase = 'rest') {
     this.phase = phase; this.until = this.room.now + ms; this.total = 0; this.boss = null;
     for (const v of this.visits.values()) { v.ready = false; v.on = 0; }
+    this.held.clear();
   }
   start() {
     const people = this.crew = Math.max(1, this.bout.members.size), boss = WAVES.boss[++this.wave] ?? null, c = this.marks(MARK.pit)[0];
@@ -190,14 +193,19 @@ class Run {
     k.bus.emit('combat:wave', { room: this.room, wave: this.wave, players });
     if (this.wave >= WAVES.most) this.rest(SWEEP, 'won'); else if (WAVES.plate.includes(this.wave)) this.rest(PLATE_REST, 'plate'); else this.rest(REST);
   }
-  /** Two seconds on the lit plate and one is up. The next wave waits for whoever stands on it. */
+  /** Two seconds on the lit plate and one is up. The next wave waits for whoever steps onto it, once in each pause: neither hopping on and off nor going up and down again holds up anybody for ever. */
   plate(now) {
     const c = this.marks(MARK.plate)[0] ?? this.marks(MARK.pit)[0];
     for (const f of [...this.bout.members.values()]) {
       const v = this.visits.get(f.id), there = f.state === 'up' && Math.abs(f.x - c.x) < PLATE_R && Math.abs(f.z - c.z) < PLATE_R && f.y < c.y + 1.5;
       if (!v) continue;
       if (!there) { if (v.on) { v.on = 0; this.tell(f.id, { what: 'plate', until: 0 }); } continue; }
-      if (!v.on) { v.on = now; this.tell(f.id, { what: 'plate', until: now + STAND }); this.until = Math.max(this.until, now + STAND + 400); }
+      if (!v.on) {
+        const late = now + STAND + 400;
+        if (late > this.until && !this.held.has(f.id)) { this.held.add(f.id); this.until = late; }
+        v.on = now;
+        this.tell(f.id, { what: 'plate', until: now + STAND });
+      }
       if (now - v.on >= STAND) this.up(f.player, 'walked');
     }
   }
@@ -206,9 +214,15 @@ class Run {
     if (!v || fight.of(player)?.bout !== this.bout) k.fail('You are not down there.');
     if (this.phase !== 'rest' && this.phase !== 'plate') k.fail('There is no pause to end.');
     v.ready = true;
-    const all = this.bout.people().every(f => this.visits.get(f.id)?.ready);
-    if (all) this.until = Math.min(this.until, this.room.now + 900);
+    this.hurry();
     this.show();
+  }
+  /** When all who stand have had enough of the pause, it ends; but nobody is taken off the plate who stands on it already. */
+  hurry() {
+    if (this.phase !== 'rest' && this.phase !== 'plate') return;
+    const all = this.bout.people().map(f => this.visits.get(f.id));
+    if (!all.length || !all.every(v => v?.ready)) return;
+    this.until = Math.min(this.until, Math.max(this.room.now + 900, ...all.map(v => (v.on ? v.on + STAND + 400 : 0))));
   }
   out(player) {
     const { k, fight } = this.arena, f = fight.of(player), v = this.visits.get(player.id);

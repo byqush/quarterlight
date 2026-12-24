@@ -54,6 +54,21 @@ A leader who hides their place is still followed by the party. That is what a pa
   "Form it again" (`social.party.back`). Whoever was sent out of the party meanwhile reads that instead, and no way leads back in without an invitation.
 - A block ends the shared party: the leader stays and the other one is out, anybody else who blocks leaves. The word is never said.
 
+## Words keep their addressee
+
+- A line or a letter that waits keeps the people it was written for: a person, the party, the Row. It comes back with them or not at all; only the writer turns it to somebody else, with Tab, the sign in front of
+  the line, or "Change" on a letter. The party and the Row travel along as `to` in `social.say`, so a line for one party is refused in the next one.
+  An empty line after a whisper goes on with the same person, also when somebody else has whispered meanwhile; Tab turns it to that one first.
+- A letter that was begun waits under its own name. "Go on writing to Bob" opens it, "Another letter" begins one beside it.
+- A letter has a key until the server has answered. A repeat hears `{ again: true, same, to }`: only the very same letter counts as delivered. For another one the page says that the first had arrived, and Send sends this one too.
+- After a broken line voice asks for its mark again (`net:back`), because the server may have a new body for us.
+
+## Names of Rows
+
+`server/names.js` compares names and tags by what they look like: without invisible characters, with look-alike letters folded. Words that sound like the people who look after the place are refused, in tags too, with or without a number (MOD2).
+No list of look-alikes is complete, so one word may not mix two alphabets; signs of Chinese, Japanese and Korean may stand beside any other.
+A Row that has such a name already keeps it. In the chat and in lists `kit.office(role)` draws a lit badge beside moderators and admins; no name and no tag can contain it. `from.role` in a line is there only for them.
+
 Lists of people in this world take `kit.around()`, never `players.all()`: blocked people are hidden far below the world and must not appear in them.
 
 ## Keys
@@ -63,7 +78,7 @@ Lists of people in this world take `kit.around()`, never `players.all()`: blocke
 | `social.chat` | Enter |
 | `panel.social.people` | O |
 | `social.yes`, `social.no` | Y, N, only while a question is open |
-| `social.talk` | T, held |
+| `social.talk` | T, held. On a phone the round button Talk, while voice is on and the browser can open a microphone |
 | `social.talk.build` | the key left of 1, held, because T tries a machine while building |
 | `social.rally.call` | none until the player chooses one |
 
@@ -78,7 +93,7 @@ Server: nothing runs per tick apart from timers. One line said to 30 people take
 
 ## Tests
 
-`node tools/test.mjs social` and `node tools/check.mjs social`. One file per part, `party-keep.test.js` for the restart, `voice-sound.test.js` for two real browsers that hear each other (a made-up microphone, no sound from the loudspeaker), and `house.test.js` for the rules that hold between the parts: places, the switch, muted people.
+`node tools/test.mjs social` and `node tools/check.mjs social`. One file per part, `party-keep.test.js` for the restart, `words.test.js` for one real browser that writes, loses its line and comes back (addressees, letters, voice, focus), `voice-sound.test.js` for two real browsers that hear each other (a made-up microphone, no sound from the loudspeaker), and `house.test.js` for the rules that hold between the parts: places, the switch, muted people.
 
 ## Limits
 

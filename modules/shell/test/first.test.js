@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { server, sleep } from '../../../tools/testkit.mjs';
-import { MSG } from '../shared/ids.js';
+import { MSG, TOLD } from '../shared/ids.js';
 import { OWN_DOOR, PRIZE, STEPS, VISIT, VISIT_BOOK, nextStep, offered } from '../shared/steps.js';
 
 const ALL = STEPS.map(s => s.id), PLAIN = ['walk', 'use', 'door'];
@@ -22,6 +22,9 @@ const createWorld = (s, c, more = {}) => s.kernel.worlds.create({ name: `World o
 /** Goes into a world of somebody else. */
 const visit = async (s, c) => c.enter((await s.kernel.worlds.create({ name: 'Elsewhere', template: 'core:void', ownerId: null, visibility: 'public' })).id);
 const coins = (s, c) => s.kernel.wallet.balance(c.me.id);
+const say = (c, step) => c.request(MSG.did, { step });
+/** The long waits of this module last `most.ms` at most. */
+function hurry(kernel, most) { const { _schedule } = kernel; kernel._schedule = (owner, ms, fn, repeat) => _schedule(owner, owner === 'shell' && !repeat ? Math.min(ms, most.ms) : ms, fn, repeat); }
 
 async function onServer(fn, opts = {}) {
   const s = await server({ only: ['core', 'shell'], ...opts });
@@ -116,8 +119,13 @@ test('without the other squads three steps remain, each by its real event, and t
   await ann.enter(world.id);
   const end = await news(ann, 'door');
   assert.deepEqual([end.state, end.step, end.paid], ['finished', null, true]);
-  assert.equal(coins(s, ann), PRIZE);
-  assert.deepEqual(toured, [ann.me.id]);
+  assert.deepEqual([coins(s, ann), toured], [0, []], 'both wait until the badge and the coins of the last step have been seen');
+  await say(ann, TOLD.sign);
+  assert.deepEqual([coins(s, ann), toured], [PRIZE, []], 'the prize comes with the last sign');
+  await say(ann, TOLD.sign);
+  await say(ann, TOLD.rest);
+  await say(ann, TOLD.rest);
+  assert.deepEqual([coins(s, ann), toured], [PRIZE, [ann.me.id]], 'the badge when it is quiet');
 
   await ann.request(MSG.tour, { on: false });
   assert.equal((await ann.request(MSG.tour, { on: true })).state, 'finished');
@@ -171,6 +179,8 @@ test('all seven steps by their real events', () => onServer(async s => {
   s.kernel.bus.emit('worlds:ignite', { world: mine, userId: ann.me.id });
   const end = await news(ann, 'coin');
   assert.deepEqual([end.state, end.step, end.paid, end.done], ['finished', null, true, ALL]);
+  assert.equal(coins(s, ann), 1);
+  await say(ann, TOLD.rest);
   assert.equal(coins(s, ann), 1 + PRIZE);
 }));
 
@@ -211,6 +221,40 @@ test('a browser cannot claim what it did not do', () => onServer(async s => {
   assert.deepEqual((await tour(ann)).done, []);
 }));
 
+test('whoever never says that it is quiet gets prize and badge a little later, and whoever leaves loses nothing', () => onServer(async s => {
+  const most = { ms: 300 };
+  hurry(s.kernel, most);
+  const toured = [], done = async c => { await c.enter('overglass'); await tour(c, []); await say(c, 'walk'); await telescope(s, c); await visit(s, c); await news(c, 'door'); };
+  s.kernel.bus.on('shell:toured', e => toured.push(e.userId));
+  const [ann, bob] = [await s.client({ name: 'Ann' }), await s.client({ name: 'Bob' })];
+  await done(ann);
+  for (let i = 0; i < 50 && !coins(s, ann); i++) await sleep(20);
+  assert.deepEqual([coins(s, ann), toured], [PRIZE, []], 'one after the other here too');
+  for (let i = 0; i < 50 && !toured.length; i++) await sleep(20);
+  assert.deepEqual([coins(s, ann), toured], [PRIZE, [ann.me.id]]);
+
+  most.ms = Infinity;
+  await done(bob);
+  assert.equal(coins(s, bob), 0);
+  await bob.drop();
+  for (let i = 0; i < 100 && !coins(s, bob); i++) await sleep(100);
+  assert.equal(coins(s, bob), PRIZE, 'the coins at once');
+  assert.equal(toured.length, 1);
+  most.ms = 300;
+  await bob.reconnect();
+  for (let i = 0; i < 50 && toured.length < 2; i++) await sleep(100);
+  assert.deepEqual(toured, [ann.me.id, bob.me.id], 'the badge when there is somebody to see it');
+  assert.equal(coins(s, bob), PRIZE);
+}));
+
+test('a browser cannot hurry what nobody owes', () => onServer(async s => {
+  const ann = await s.client({ name: 'Ann' }), toured = [];
+  s.kernel.bus.on('shell:toured', e => toured.push(e));
+  await ann.enter('overglass');
+  for (const step of [TOLD.sign, TOLD.rest]) assert.equal((await say(ann, step)).state, 'on');
+  assert.deepEqual([coins(s, ann), toured], [0, []]);
+}));
+
 test('a browser that hides its services ends early, but the prize waits for the rest', () => onServer(async s => {
   pretend(s.kernel);
   const ann = await s.client({ name: 'Ann' });
@@ -229,6 +273,7 @@ test('a browser that hides its services ends early, but the prize waits for the 
   s.kernel.bus.emit('edit', { room: { world: mine }, userId: ann.me.id, cells: Uint16Array.of(1, 1, 1, 1), count: 1 });
   s.kernel.bus.emit('worlds:ignite', { world: mine, userId: ann.me.id });
   assert.equal((await news(ann, 'coin')).paid, true);
+  await say(ann, TOLD.rest);
   assert.equal(coins(s, ann), 1 + PRIZE);
 }));
 
@@ -261,6 +306,7 @@ test('the economy pays when it is there, and nothing is paid twice after a resta
       s.kernel.bus.emit('worlds:ignite', { world: mine, userId: ann.me.id });
       await visit(s, ann);
       assert.equal((await ann.request(MSG.did, { step: 'walk' })).state, 'finished');
+      await say(ann, TOLD.rest);
       assert.deepEqual(paid, [[1, `shell:marquee:${ann.me.id}`], [PRIZE, `shell:tour:${ann.me.id}`]]);
       return { cookie: ann.cookie, id: ann.me.id };
     }, { data });
@@ -280,6 +326,7 @@ test('the economy pays when it is there, and nothing is paid twice after a resta
       await sleep(200);
       await ann.reconnect();
       assert.equal((await tour(ann, [])).state, 'finished');
+      await say(ann, TOLD.rest);
       assert.equal(s.kernel.wallet.balance(id), 1 + PRIZE);
       assert.equal(toured.length, 1);
     }, { data });

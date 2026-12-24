@@ -23,16 +23,15 @@
  *   home    { name, left }                            together: somebody has reached the finish
  *   declined { name }                                 somebody who was asked cannot come now
  *   wait    {}                                        a round is on, you play in the next one
- *   left    { why }                                   you are out of the game: quit, far, fly, other, closed, changed, stop
+ *   left    { why }                                   you are out of the game: quit, far, fly, other, closed, changed, stop. away: you had asked for the next round and walked off
  *   result  { title, mode, won, why, ms, unit, points, rows, value?, best?, before?, rank?, of?, names?, winner?, table?, teams?, tie?, alone?, place?, watching? }
  *           rows: the first places of the best list [{ id, name, i: initials, s: score, ids? }], ids: all who stand on this line together
  */
 import { FLAGS } from '../../../shared/constants.js';
 import { createBest } from './rules/best.js';
+import { JOIN_RANGE } from './rules/game.js';
 import { Hall } from './rules/hall.js';
 import { things } from './rules/things.js';
-
-const JOIN_RANGE = 40;                   // metres from the cabinet
 
 export function rules(k, { engine, who }) {
   const shop = { k, who, best: createBest(k) };

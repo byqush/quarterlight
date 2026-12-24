@@ -45,7 +45,7 @@ export default function (reg) {
       body: 'The compass shows what lies in front of you. The same shapes hang in the world, and at the edge of the screen when the way leads out of the picture.\n\n'
         + '- A diamond is where you are headed.\n- A door is a lit door into somebody\'s world.\n- A full disc is a friend, a ring is somebody of your party.\n- A cross is danger.\n- A square is any other place worth finding.\n\n'
         + 'A number on a shape means that several stand in the same direction. Turn until a shape is in the middle, and its name and distance appear below.\n\n'
-        + 'You would rather find your own way? The compass can be switched off in the settings, under Interface.',
+        + 'You would rather find your own way? The compass can be switched off in the settings, under Interface. In a race or a fight it steps aside by itself.',
     },
     {
       id: 'shell:comfort', title: 'Make it comfortable', group: 'Start here',

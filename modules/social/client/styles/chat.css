@@ -21,6 +21,7 @@
 .social-mark { color: var(--tone); font-weight: 700; }
 button.social-who { display: inline; min-height: 0; margin: 0; padding: 0; background: none; box-shadow: none; font: inherit; font-weight: 700; text-align: left; color: color-mix(in srgb, var(--tone) 60%, var(--paper)); }
 button.social-who:active:not(:disabled) { transform: none; box-shadow: none; }
+.social-line .social-office { margin-left: 0.35rem; }
 .social-line .social-tag { margin-left: 0.4rem; vertical-align: 0.05em; }
 .social-line .icon { margin: 0 0.1rem; color: var(--bulb); }
 .social-line.is-system { color: var(--bulb); border-left-color: var(--bulb); }

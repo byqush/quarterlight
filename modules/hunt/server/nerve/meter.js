@@ -12,7 +12,8 @@ import { NERVE, REACH, RINGS, SITE, STATE, STEP } from '../../shared/defs/nerve.
 import { inHall } from './walk.js';
 import { FLAGS } from '../../../../shared/constants.js';
 
-export const TIMES = { wait: 20000, thanks: 1700, quiet: 2500, words: 3600, prize: 8200, told: 9800, empty: 20000 };
+export const TIMES = { wait: 20000, thanks: 1700, quiet: 2500, words: 3600, prize: 8200, told: 9800, empty: 20000, again: 5000 };
+const TRIES = 60;                        // so often a quarter that could not be saved is tried again
 const PATIENCE = 5;                      // presses after which one more label lights up
 const WORDS = 'It only ever knew how to count down. Nobody waited to see what comes after.';
 const CASE = 'The meter is not the machine.', WALL = 'It has to stop somewhere.';
@@ -56,9 +57,13 @@ export function createMeter(room, k, { prize, pressed, late = () => {} }) {
     room.after(TIMES.words, () => room.send(NERVE.words, { text: WORDS }));
     room.after(TIMES.prize + 400, () => { if (phase !== 'over') return; shutter(false); add('core:portal', door.x, y, door.z, door.yaw, { world: 'overglass', accent: '#ff7a3d' }); });
   }
-  function pay(ids) {
+  function pay(ids, tries = 0) {
     for (const id of ids) {
-      const text = k.users.get(id) ? prize(id) : null;
+      let text = null;
+      try { text = k.users.get(id) ? prize(id) : null; } catch (err) {            // it could not be saved: it is tried again, also when they have gone and the hall is closed
+        k.log.error('The quarter of Nerve could not be given:', err);
+        if (tries < TRIES) k.after(TIMES.again, () => pay([id], tries + 1));
+      }
       if (text) k.after(Math.max(0, TIMES.told - TIMES.prize), () => k.net.toUser(id, NERVE.told, { text }));
     }
   }

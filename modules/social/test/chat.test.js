@@ -26,7 +26,7 @@ before(async () => {
     muted: id => muted.has(id),
     clean: text => (/hatred/.test(text) ? { ok: false, reason: 'Those words hurt people.' } : { ok: true, text: text.replace(/darn/g, 'd***') }),
   });
-  [ann, bob, cleo, dan] = [await s.client({ name: 'Ann' }), await s.client({ name: 'Ann Lee' }), await s.client({ name: 'Cléo' }), await s.client({ name: 'Dan' })];
+  [ann, bob, cleo, dan] = [await s.client({ name: 'Ann' }), await s.client({ name: 'Ann Lee', password: 'lanterns at noon' }), await s.client({ name: 'Cléo' }), await s.client({ name: 'Dan', password: 'lanterns at noon' })];
   for (const c of [ann, bob, cleo]) await c.enter('overglass');
   const world = await s.kernel.worlds.create({ name: 'Elsewhere', template: 'core:void', ownerId: dan.me.id, visibility: 'public' });
   await dan.enter(world.id);
@@ -46,6 +46,17 @@ test('a line reaches everybody in the room, the speaker too, and nobody elsewher
   }
   await settle();
   assert.deepEqual(texts(dan), []);
+});
+
+test('only who looks after the place carries a role in the line, and loses it at once', async () => {
+  await fresh();
+  const mark = async role => { s.kernel.users.update(bob.me.id, { role }); await say(bob, `as ${role}`); return (await cleo.next('social.line', l => l.text === `as ${role}`)).from.role; };
+  s.kernel.users.update(dan.me.id, { role: 'admin' });                       // a place is never without one
+  assert.equal(await mark('mod'), 'mod');
+  assert.equal(await mark('admin'), 'admin');
+  assert.equal(await mark('user'), undefined);
+  await say(ann, 'and a guest');
+  assert.ok(!('role' in (await cleo.next('social.line', l => l.text === 'and a guest')).from));
 });
 
 test('markup, accents and very long words travel unchanged', async () => {
@@ -170,7 +181,7 @@ function stage() {
   const room = { players: new Map(Object.entries(people)), send() {} }, ctx = id => ({ user: people[id], room });
   return {
     chat, heard, parties, rows, blocked, room, emit: (e, d) => listeners[e](d),
-    say: (id, channel, text) => handlers['social.say'](ctx(id), { channel, text }),
+    say: (id, channel, text, to) => handlers['social.say'](ctx(id), { channel, text, to }),
     history: id => handlers['social.history'](ctx(id)).lines.map(l => l.text),
   };
 }
@@ -199,6 +210,18 @@ test('whoever joins later does not read what was said before in a party, whoever
   t.say('a', 'party', 'hello c');
   assert.deepEqual(t.history('c'), ['hello c']);
   assert.deepEqual(t.history('b'), []);
+});
+
+test('a line written for one party never reaches the next one, and the same holds for Rows', () => {
+  const t = stage();
+  t.parties.p2 = { id: 'p2', members: ['a', 'c'] };
+  t.rows.r2 = { id: 'r2', name: 'Day Shift', tag: 'DS', color: '#38d6c4', ids: ['a', 'd'] };
+  assert.throws(() => t.say('a', 'party', 'about c', 'p1'), /for another party/);
+  assert.throws(() => t.say('a', 'row', 'about d', 'r1'), /for another Row/);
+  assert.deepEqual(t.heard, {});
+  t.say('a', 'party', 'hello', 'p2');
+  t.say('a', 'party', '/r hello', 'p1');
+  assert.deepEqual(t.heard, { a: ['hello', 'hello'], c: ['hello'], d: ['hello'] });
 });
 
 test('thirty lines are kept, and freed when the place is gone', () => {

@@ -19,7 +19,8 @@ export const HELP = [
     id: 'ops:host', title: 'Starting and stopping', group: GROUP,
     body: 'Quarterlight runs on one computer, in the window that opens with START.bat. Leave that window open while you play. Close it to stop: everything is saved first.\n\n'
       + '- Double-click START.bat again, and only the browser opens. Nothing starts twice.\n- If the server falls over, the window starts it again within seconds, and everybody stands where they stood.\n'
-      + '- If it falls three times in five minutes, the window stops trying, says why, and offers the newest good copy.\n\n'
+      + '- If it falls three times in five minutes, the window stops trying, says why, and offers the newest good copy.\n'
+      + '- If nothing can be saved, because the disk is full or another program holds the file with the worlds, you read here or in the window what to do. Leave the server running until it saves again: what was built since is only in its memory.\n\n'
       + 'Whoever makes the first account on that computer runs the place, and finds the Control room in the menu. An account made from another device plays like everybody else.\n\n'
       + 'Something does not start? Open a terminal in the folder of Quarterlight and type: node tools/doctor.mjs. The doctor looks at everything, changes nothing, and names one thing to do.',
   },

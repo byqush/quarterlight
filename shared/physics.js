@@ -4,7 +4,7 @@
 // A body is an upright box that never turns; the things it meets are boxes that may be turned about the vertical axis. So one
 // swept separating-axis test over at most five axes is exact, and nothing can be tunnelled through at any speed.
 import { BODY } from './constants.js';
-import { cellBoxes, cellNum, cellRot } from './cells.js';
+import { cellBoxes, cellNum, cellRot, cellShape } from './cells.js';
 import { Colliders, GRID, gridKey } from './physics-colliders.js';
 
 export { Colliders };
@@ -174,6 +174,10 @@ const less = v => (Math.abs(v) <= 0.01 ? 0 : v - Math.sign(v) * 0.01);
 const ESCAPES = [];
 for (let y = -2; y <= 4; y++) for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) ESCAPES.push([x, y, z, Math.hypot(x, y * (y < 0 ? 1.5 : 0.9), z)]);
 ESCAPES.sort((a, b) => a[3] - b[3]);
+const TALL = 24;             // metres of rock above a body through which it is still let out, see roomAt in server/kernel/room.js
+
+/** True for a block that fills its whole cell; slabs, stairs and slopes do not count. */
+export const isWall = (cell, solid) => cell !== 0 && solid[cell & 1023] === 1 && cellShape(cell) === 0;
 
 const flow = { x: 0, y: 0, z: 0 }, DEFAULTS = {};
 const HANDS = 0.42;          // metres in front of the body in which hands find an edge
@@ -211,6 +215,20 @@ export class Space {
     const hw = width / 2;
     this.gather(x - hw, y, z - hw, x + hw, y + height, z + hw);
     return !overlaps(x, y + height / 2, z, hw, height / 2);
+  }
+
+  /** The middle of somebody who stands at x, y, z is inside a full block: rock, not a thing or a platform they are squeezed by. */
+  buried(x, y, z) { return !!this.voxels && isWall(this.voxels.get(x, y + 0.9, z), this.voxels.info.solid); }
+
+  /**
+   * The nearest room for a body that is inside something solid, [x, y, z], or null: the cells around it, and for somebody in the middle of rock also straight up.
+   * The browser and the server both ask here, so that one does not put a body where the other takes it away again. ok(x, y, z) may turn a place down.
+   */
+  wayOut(x, y, z, width = BODY.width, height = BODY.height, ok = null) {
+    const cx = Math.floor(x), cy = Math.floor(y), cz = Math.floor(z), free = (px, py, pz) => this.fits(px, py, pz, width, height) && (!ok || ok(px, py, pz));
+    for (const [ex, ey, ez] of ESCAPES) if (free(cx + ex + 0.5, cy + ey + SKIN, cz + ez + 0.5)) return [cx + ex + 0.5, cy + ey + SKIN, cz + ez + 0.5];
+    if (this.buried(x, y, z)) for (let up = 5; up <= TALL; up++) if (free(cx + 0.5, cy + up + SKIN, cz + 0.5)) return [cx + 0.5, cy + up + SKIN, cz + 0.5];
+    return null;
   }
 
   /** How much of a displacement (0..1) a cube with the given half size can travel before it touches something. */
@@ -397,10 +415,8 @@ export class Space {
       const reach = hw + 0.05;
       this.gather(b.x - reach, b.y - 0.05, b.z - reach, b.x + reach, b.y + b.height + 0.05, b.z + reach);
     }
-    for (const [ex, ey, ez] of ESCAPES) {
-      const x = Math.floor(x0) + ex + 0.5, y = Math.floor(y0) + ey + SKIN, z = Math.floor(z0) + ez + 0.5;
-      if (this.fits(x, y, z, b.width, b.height)) { b.x = x; b.y = y; b.z = z; b.vx = b.vy = b.vz = 0; return true; }
-    }
+    const out = this.wayOut(x0, y0, z0, b.width, b.height);
+    if (out) { [b.x, b.y, b.z] = out; b.vx = b.vy = b.vz = 0; return true; }
     b.x = x0; b.y = y0; b.z = z0; b.stuck = true;
     return true;
   }

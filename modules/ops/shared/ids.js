@@ -22,7 +22,7 @@ export const MSG = {
   rewinding: 'ops.rewinding',  // told to everybody in the room: { on, by, at, ms } while the tape runs back
 };
 // DOOR   = { open, port, addresses: ['192.168.1.20'], launcher: boolean, may: boolean, last?: { id, do, ok, text, at } }   may: this person can change it; only they get last, what became of the last wish
-// NOW    = { at, uptime, online, rooms: [{ key, name, slug, players, instance }], numbers: [{ name, value }], launcher, crashes: [{ at, code, tail }], closing: at | null, past?: [LOOK] oldest first }
+// NOW    = { at, uptime, online, rooms: [{ key, name, slug, players, instance }], numbers: [{ name, value }], launcher, crashes: [{ at, code, tail }], closing: at | null, saving: null | { why: 'full' | 'locked' | 'other', worlds } that cannot be saved, past?: [LOOK] oldest first }
 // LOOK   = { ago: ms, uptime, online, memory: { rss }, counters, timings }   the same shape as /metrics, only the few numbers of the curve
 // COPY   = { file, at, bytes, kind: 'hourly' | 'daily' | 'hand' | 'before', label, worlds, people }
 // VAULT  = { copies: [COPY] newest first, next: ms | null, busy, folder, free: bytes | null, launcher: boolean, last: { ok, text, at } | null }

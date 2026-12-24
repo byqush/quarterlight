@@ -43,3 +43,5 @@ export function signsOf(app, key) {
 }
 /** The same in one line, for a hint or a sentence. */
 export const signOf = (app, key) => signsOf(app, key).join(' + ');
+/** How to take a step back, or bring it back, on the device in use. On glass that is a button of the bar. */
+export const stepSign = (app, back = true) => (app.input?.device === 'touch' ? `the arrow ${back ? 'back' : 'forward'} in the bar` : app.input && signOf(app, back ? 'build.undo' : 'build.redo')) || 'the same key';

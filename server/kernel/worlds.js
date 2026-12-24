@@ -197,11 +197,11 @@ export function createWorlds(kernel) {
   function remove(id) {
     const world = need(id);
     if (world.system) fail('This world belongs to the house and cannot be deleted.');
+    store.remove(id);                                        // first: when this fails the world stays as it is, and what is built in it goes on being saved
     byId.delete(id);
     bySlug.delete(world.slug);
     roles.delete(id);
     visits.delete(id);
-    store.remove(id);
     bus.emit('world:remove', { world });
   }
 
@@ -220,11 +220,13 @@ export function createWorlds(kernel) {
   async function restore(worldId, snapshotId) {
     const world = need(worldId), wanted = store.snapshots(worldId).find(s => s.id === snapshotId) ?? fail('That saved state no longer exists.');
     kernel.rooms?._flush(worldId);
-    db.tx(() => {
+    const fields = db.tx(() => {
       store.snapshot(world, kernel.uid('s'), cleanLabel(`Before "${wanted.label.slice(0, 48)}"`), now());
-      Object.assign(world, store.restore(worldId, snapshotId));
+      const back = store.restore(worldId, snapshotId);
       store.pruneSnapshots(worldId);
+      return back;
     });
+    Object.assign(world, fields);                            // only now: when the write failed, nothing has changed
     await kernel.rooms?._reload(worldId);
   }
 
@@ -238,16 +240,24 @@ export function createWorlds(kernel) {
   }
   function visit(worldId, userId) {
     const world = byId.get(worldId), day = dayOf(now());
-    if (!world || !store.visit(worldId, day, userId)) return;
+    if (!world) return;
+    try {                                                    // nobody is kept out because a visit could not be counted. The next arrival on this day counts it
+      const first = db._brief(() => db.tx(() => {
+        if (!store.visit(worldId, day, userId)) return false;
+        store.update(worldId, { visits: world.visits + 1 });
+        return true;
+      }));
+      if (!first) return;
+    } catch (err) { log.warn(`a visit to ${world.name} was not counted:`, err); return; }
     if (!visits.has(worldId)) visits.set(worldId, new Map());
     const days = visits.get(worldId);
     days.set(day, (days.get(day) ?? 0) + 1);
     world.visits++;
-    store.update(worldId, { visits: world.visits });
     light(world);
   }
   const fading = setInterval(() => {
-    visits = store.visitDays(dayOf(now()));
+    // Nobody stands above a timer: what it throws would stop the server. Without the news from the disk the old numbers fade.
+    try { visits = db._brief(() => store.visitDays(dayOf(now()))); } catch (err) { log.warn('old visits could not be cleared away, trying again in an hour:', err); }
     for (const world of byId.values()) light(world);
   }, HOUR);
   fading.unref();

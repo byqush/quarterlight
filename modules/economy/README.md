@@ -10,7 +10,7 @@ All coins go through `k.wallet`, all things through `k.inventory`. Design, files
 | `reward(userId, { coins, items, once }, reason, key)` | the way to pay a player. `reason` is shown to them. `key` such as `'race:mile:<run>'` pays once, ever; the word before the first colon is the source, limited to 300 coins a day, all sources together to 1,000. `items`: ids or `{ item, qty }`. `once: true` for a prize of a lifetime: needs a key, ignores the limits. Answers `{ coins, items, capped, repeated }` |
 | `give(userId, itemId, qty, { how, key })` | creates things without coins; numbers artifacts. Null when the key was used or the edition is complete |
 | `handOver(from, to, [{ stack, qty }], how)` | moves things between players, all or nothing, and writes the history of artifacts |
-| `mayGive(userId)` | null, or one sentence with everything this person still lacks before handing things to others: password, earned coins, or both |
+| `mayGive(userId)` | null when this person may hand coins and things to others. Otherwise one sentence for them to read, with everything they still lack: a password, 50 coins earned here (the welcome does not count), or both. It changes nothing and costs one small query, so ask it at the moment something is handed over, for example before a stake |
 | `shop(def)`, `open(player, shopId)` | a shop of your own, see `docs/squads/L11.md` |
 | `usable(itemId, { run })` | what happens when a thing is used, see `server/use.js` |
 | `quiet(room, sentence or null)` | switches toys and powers off in a room, for races and fights |
@@ -23,10 +23,14 @@ All coins go through `k.wallet`, all things through `k.inventory`. Design, files
 
 **Limits it keeps:** 300 coins a day from one source and 1,000 from all, dealing with others from 50 earned coins on, a password before handing anything over, 12 offers on the board and 8 on a counter, 12 counters in a world.
 
-**Events:** emits `economy:sale { itemId, qty, price, from, to }` when something changes hands between players and `economy:buy { userId, item, qty, coins }` when a shop has sold something (coins 0: paid with something else, such as tickets). Listens to `room:join`, `build:first`, `worlds:ignite`, `worlds:like`, `social:friend` and pays for them itself: nobody else needs to.
+**Events:** emits `economy:sale { itemId, qty, price, from, to }` when something changes hands between players and `economy:buy { userId, item, qty, coins }` when a shop has sold something (coins 0: paid with something else, such as tickets). Listens to `room:join`, `build:first`, `worlds:ignite`, `worlds:like`, `social:friend` and pays for them itself: nobody else needs to. Listens to `avatars:dye { userId, stack }`: an offer of that thing comes down, and a trade with it has to be agreed on again. A module that changes the `meta` of something tradable in another way needs such an event too; without it only the last look before a swap at the table notices.
+
+**A line that breaks** ends a trade on `room:lost`, also when a new line takes the place of one that died in silence. The page does not guess how it ended: after `net:back` it asks with `economy.trade-leave`, which answers `{ done }`: true, false, or null when nobody knows any more. When the server stops on purpose, `server:stop` ends every table with a sentence for both.
+
+**Big buttons rest for a second** (`createRest` in `client/cards.js`) after every deal and whenever another thing has come under them by itself, so a double click never buys twice. The same goes for a narrow window, where the chosen offer covers the list, and for a thing that costs the same but looks different. At the trading table a second click within half a second does not take "Agree" back. After a deal the focus goes to the chosen tile (`land`), never to a button that buys: a long press on Enter clicks again and again.
 
 **Keys:** I bag, Q uses what is in the pocket (item slot `pocket`; it goes before the thing in the hand), J follows a bell, Y and N answer a question to trade when the social module is off.
 
 **Handbook:** five pages in the group "Things and coins", `shared/help.js`.
 
-**Test:** `node tools/test.mjs economy`, `node tools/check.mjs economy`.
+**Test:** `node tools/test.mjs economy`, `node tools/check.mjs economy`. `test/page.test.js` plays the panels in a real browser, `test/fair.test.js` has the dyed things and the broken lines.

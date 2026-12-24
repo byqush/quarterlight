@@ -51,21 +51,30 @@ export function setupBattery(app, a, rockets) {
   fx.define('atmos:muzzle', [
     { shape: 'streak', count: 12, color: ['#ffd27a', '#ff9a4a'], glow: 2.8, life: [0.15, 0.4], size: [0.012, 0.022], grow: 0.4, speed: [4, 9], cone: 0.12, gravity: 9, drag: 2, extra: 0.4 },
     { shape: 'puff', count: 5, color: '#8f8798', life: [1.1, 2.4], size: [0.12, 0.22], grow: 5, speed: [0.5, 2], cone: 0.25, lift: 0.4, gravity: -0.3, drag: 1.6, extra: 0.5 },
-    { shape: 'soft', count: 1, color: '#ffb35c', glow: 2.2, life: [0.12, 0.12], size: [0.42, 0.42], grow: 1.6, speed: [0, 0] },
   ]);
+  fx.define('atmos:muzzle-light', [{ shape: 'soft', count: 1, color: '#ffb35c', glow: 2.2, life: [0.12, 0.12], size: [0.42, 0.42], grow: 1.6, speed: [0, 0] }]);
   audio.define('atmos:fuse', { bus: 'sfx', volume: 0.42, seconds: FUSE_MS / 1000, near: 3, far: 32, caption: 'a fuse burns', make(ctx, out, at) {
     noise(ctx, out, at, { type: 'highpass', from: 3200, to: 5200, gain: 0.5, up: 0.08, long: FUSE_MS / 1000 + 1.4 });
     for (let i = 0; i < 40; i++) noise(ctx, out, at + Math.random() * FUSE_MS / 1000, { type: 'bandpass', from: 3000 + Math.random() * 4000, q: 3, gain: 0.7, up: 0.001, long: 0.02 });
   } });
 
   function start(told, prop) {
-    const { x, y, z, yaw, scale } = prop, c = Math.cos(yaw), s = Math.sin(yaw), mouth = [x, y + MOUTH * scale, z], shots = batteryShots(told.seed, told.shape, told.color, told.count, yaw);
-    const place = p => [x + (p[0] * c + p[2] * s) * scale, y + p[1] * scale, z + (p[2] * c - p[0] * s) * scale];
-    const id = `atmos.battery:${told.prop}`, fuse = FUSE.map(place);
-    rockets.fire(id, shots, told.at, mouth, (shot, late) => { if (late < 0.3) fx.burst('atmos:muzzle', mouth, { scale }); });
-    voxels.emitter(id, [x, y + 1.1 * scale, z], [14, 9, 4]);
-    if (app.net.now() < told.at + 500) audio.play('atmos:fuse', { at: fuse[4], when: told.at });
-    lit.push({ id, at: told.at, ends: told.at + lasts(shots) - 1500, fuse, spark: 0 });
+    const id = `atmos.battery:${told.prop}`, shots = batteryShots(told.seed, told.shape, told.color, told.count, prop.yaw), b = { id, at: told.at, ends: told.at + lasts(shots) - 1500, mouth: null, fuse: null, spark: 0 };
+    stand(b, prop);
+    rockets.fire(id, shots, told.at, b.mouth, (shot, late) => {
+      if (late >= 0.3) return;
+      fx.burst('atmos:muzzle', b.mouth, { scale: prop.scale });
+      if (!a.steady()) fx.burst('atmos:muzzle-light', b.mouth, { scale: prop.scale });
+    });
+    if (app.net.now() < told.at + 500) audio.play('atmos:fuse', { at: b.fuse[4], when: told.at });
+    lit.push(b);
+  }
+  /** Where its rockets leave, where its fuse runs, and its light. */
+  function stand(b, { x, y, z, yaw, scale }) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    b.mouth = [x, y + MOUTH * scale, z];
+    b.fuse = FUSE.map(p => [x + (p[0] * c + p[2] * s) * scale, y + p[1] * scale, z + (p[2] * c - p[0] * s) * scale]);
+    voxels.emitter(b.id, [x, y + 1.1 * scale, z], [14, 9, 4]);
   }
   app.net.on(TELL.rockets, told => { if (!waiting.some(w => w.prop === told.prop && w.at === told.at) && !lit.some(b => b.id === `atmos.battery:${told.prop}` && b.at === told.at)) waiting.push(told); });
 
@@ -73,6 +82,12 @@ export function setupBattery(app, a, rockets) {
   app.bus.on('world:leave', () => { waiting.length = 0; for (let i = lit.length - 1; i >= 0; i--) { rockets.stop(lit[i].id); out(i); } });
   // Taken away while it burns: what has left the box flies on, the rest is gone with it.
   app.bus.on('prop:remove', ({ prop }) => { const i = lit.findIndex(b => b.id === `atmos.battery:${prop.id}`); if (i >= 0) { rockets.stop(lit[i].id); out(i); } });
+
+  // Moved while it burns: light, fuse and the next rockets go along.
+  app.bus.on('prop:update', ({ prop, patch }) => {
+    const b = prop.type === BATTERY && ['x', 'y', 'z', 'yaw', 'scale'].some(key => key in patch) ? lit.find(l => l.id === `atmos.battery:${prop.id}`) : null;
+    if (b) { stand(b, prop); rockets.move(b.id, b.mouth); }
+  });
 
   const tip = [0, 0, 0];
   /** In every frame: batteries that were announced, and the sparks on a burning fuse. */

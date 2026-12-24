@@ -1,6 +1,9 @@
 // Rails and wires: catching, riding, leaving, joining, walls, things that change under a rider, and what the server refuses. Owner: W03.2.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { createKit } from '../../../client/kernel/prop-kit.js';
+import { lines as drawLines } from '../client/lines.js';
 import { createRide } from '../client/lines/ride.js';
 import { lines } from '../server/lines.js';
 import { RIDE } from '../shared/ids.js';
@@ -27,6 +30,26 @@ function mount(b, v, s = 1) {
   b.p.setMode(wire ? 'hook' : 'grind', { line, s, dir: Math.sign(v) });
 }
 const honest = b => assert.deepEqual(b.refused, []);
+
+test('a level wire can be taken from its far end, also in a world one enters later', () => {
+  const offers = new Map(), models = new Map(), b = yard(() => {}), { app } = b;
+  const material = o => Object.assign(new THREE.MeshBasicMaterial(), { uniforms: {}, name: JSON.stringify(o) });
+  Object.assign(app.engine, { THREE, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), material, lit() {}, dispose(o) { o?.removeFromParent(); } });
+  app.interact = { add(o) { offers.set(o.id, o); return () => offers.delete(o.id); } };
+  app.props.kit = createKit(app);
+  app.props.model = (type, m) => models.set(type, m);
+  drawLines(app, b.motion);
+  const wire = (id, dy) => ({ id, type: 'motion:wire', x: 40, y: 6, z: 60, yaw: 0, scale: 1, data: { ...app.reg.props.get('motion:wire').data, dx: 0, dy, dz: -12, sag: 0 } });
+  // The kernel builds the things first and enters the world then, and that is when tools.js lays the lines.
+  const level = wire('w1', 0), steep = wire('w2', -6);
+  for (const prop of [level, steep]) models.get('motion:wire').build(app.props.kit, prop.data, prop);
+  for (const prop of [level, steep]) layFields(app.physics.colliders, prop);
+  app.bus.emit('world:enter', {});
+  assert.deepEqual([...offers.keys()], ['motion:end:w1'], 'the level one, and only that');
+  near(offers.get('motion:end:w1').at[2], 48, 0.1, 'at its far end');
+  app.bus.emit('world:leave', {});
+  assert.equal(offers.size, 0);
+});
 
 test('falling onto a rail catches, feet on it, and it carries to its end', () => {
   const b = yard(w => w.prop('motion:rail', 40, 6, 100, { data: { dz: -60 } }));

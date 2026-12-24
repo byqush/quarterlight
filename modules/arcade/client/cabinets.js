@@ -2,7 +2,7 @@
 // The parts: cabinets/model.js the body, glass.js what idle and busy machines show, runs.js one's own run, screen.js what lies over the picture, layout.js where.
 import { CITY, MSG, PROP, STATE } from '../shared/ids.js';
 import { gameOf } from '../shared/games/index.js';
-import { CABINET, sizeOf } from '../shared/defs/cabinets.js';
+import { CABINET, growth, sizeOf } from '../shared/defs/cabinets.js';
 import { sound } from './games.js';
 import { pointOf, points } from './lib.js';
 import { createStick } from './stick.js';
@@ -16,7 +16,9 @@ const GLIDE_MS = 480, RULE_MS = 1250;  // the way to the glass, and how long the
 const DEAF_MS = 500;                   // after a run, so that the last press of it does not begin the next one
 const OVER_MS = 650;                   // the last picture of a run stands alone for so long
 const COUNT_MS = 4000;                 // the house has this long to count before we say that we wait
-const PROMPT = 3.0, FAR = 5.5;         // metres
+const LATE_MS = 5000;                  // a run the server does not know any more: so long its result may still be on the way
+const PROMPT = 3.0, FAR = 5.5;         // metres, at a machine of ordinary size
+const EYES = 1.5;                      // metres above the ground: the prompt of a giant machine hangs no higher
 const FIRST = 0.04;                    // whoever looks at a machine wants to play, also when somebody stands beside it who likes to talk
 const HARD = new Set(['miss', 'end', 'lost', 'crash', 'fall']);     // events one feels in the hands
 
@@ -144,19 +146,30 @@ export function create(arcade) {
       sound(app, me.run.game.id, ev);
       for (const [name] of ev) if (HARD.has(name)) app.input.rumble(0.5, 0.3, 140, { inUi: true });
     },
-    /** The run cannot go on here. Without words its result is still on the way. */
+    /** The run cannot go on here. */
     lost(words) {
       if (!me || me.phase === 'result') return;
-      if (words) { leave(); toast(words, 'warn'); return; }
-      me.phase = 'counting'; me.at = performance.now();
+      leave();
+      toast(words, 'warn');
+    },
+    /** The line is back and the server has no such run. If it ended meanwhile its result is on the way; if the server fell over nothing comes. */
+    unknown(was) {
+      if (!me || me.phase === 'result') return;
+      me.phase = 'counting'; me.at = performance.now(); me.unknown = { was };
     },
   };
+  /** No result has come. What the house has written down counts, everything else is lost, and either is said. */
+  function noResult({ unknown: { was }, run }) {
+    leave(true);
+    if (was) toast(`${run.game.title}: ${points(was.score)} points. The house counted this run while your line was gone.`, 'info', 6500);
+    else toast('The house lost this run while the line was gone, so it does not count. The next one is free, as always.', 'warn', 6500);
+  }
 
   function begin(prop, a) {
     const game = gameOf(a.game), s = game && take(prop, game, a.side);
     if (!s) { ask(MSG.leave, prop.id).catch(() => {}); return; }
     const mine = app.store.get('me'), players = a.players ?? [{ id: mine.id, name: mine.name, initials: mine.initials, color: mine.color }], now = performance.now();
-    s.result = null;
+    s.result = s.unknown = null;
     s.run = (players.length === 2 ? createDuo : createSolo)(host, prop.id, a, game);
     s.players = players;
     s.view = { t: 0, big: true, side: a.side, players, calm: arcade.calm(), flashes: arcade.flashes(), fx: {} };
@@ -205,7 +218,7 @@ export function create(arcade) {
     glasses.frame();
     const s = me;
     if (!s) return;
-    if (Math.hypot(app.player.x - s.prop.x, app.player.z - s.prop.z) > FAR) { leave(); return; }            // somebody has moved us elsewhere
+    if (Math.hypot(app.player.x - s.prop.x, app.player.z - s.prop.z) > FAR * growth(s.prop)) { leave(); return; }            // somebody has moved us elsewhere
     clearView();
     screen.place();
     const now = performance.now(), { run } = s, there = now - s.cameAt > (arcade.calm() ? 0 : GLIDE_MS);
@@ -216,6 +229,7 @@ export function create(arcade) {
     if (s.phase === 'count') { const left = run.startAt - app.net.now(); if (left > 0) screen.count(Math.min(3, Math.ceil(left / 1000)), s.players, s.side); else s.phase = 'play'; }
     if (s.phase === 'rule' && !run.waiting) s.phase = 'play';
     if (s.phase === 'play') { screen.play(); if (run.over) { s.phase = 'counting'; s.at = now; } }
+    if (s.phase === 'counting' && s.unknown && !s.result && app.net.online && now - s.at > LATE_MS) { noResult(s); return; }
     if (s.phase === 'counting') { if (s.result && now >= s.shownAt) showResult(s); else if (!s.result && now - s.at > COUNT_MS && screen.view !== 'wait') screen.wait(app.net.online ? 'The house is counting.' : 'The line is gone. The house counts as soon as it is back.'); }
     if (s.phase !== 'result' || now - s.at < 400) { s.view.t = t; paint(s); }
   }, 700);
@@ -236,7 +250,7 @@ export function create(arcade) {
       const mine = st?.phase === 'offer' && st.next[0]?.id === myId();
       turn.seen ||= mine;                                             // the message comes a moment before the state of the machine
       if (!prop || left <= 0 || (turn.seen && !mine)) { turn = null; return null; }
-      if (mine) return { key: `turn${left}`, head: 'You\'ve got next', words: Math.hypot(prop.x - app.player.x, prop.z - app.player.z) > PROMPT + 0.6 ? `Come back to ${titleOf(turn.game)}` : titleOf(turn.game), left };
+      if (mine) return { key: `turn${left}`, head: 'You\'ve got next', words: Math.hypot(prop.x - app.player.x, prop.z - app.player.z) > (PROMPT + 0.6) * growth(prop) ? `Come back to ${titleOf(turn.game)}` : titleOf(turn.game), left };
     }
     for (const [id, st] of busy) {
       const i = st.next.findIndex(p => p.id === myId());
@@ -327,7 +341,8 @@ export function create(arcade) {
     prompts.get(prop.id)?.();
     prompts.delete(prop.id);
     if (prop.type !== PROP.cabinet && prop.type !== PROP.double) return;
-    prompts.set(prop.id, app.interact.add({ id: `arcade:${prop.id}`, at: pointOf(prop, [0, 1.23, 0.3]), range: PROMPT, priority: FIRST, label: () => label(prop), enabled: () => !me && !asking && app.player.mode !== 'seat', run: () => use(prop) }));
+    const big = growth(prop), at = pointOf(prop, [0, Math.min(1.23, EYES / big), 0.3]), range = PROMPT + (big - 1) * sizeOf(prop.type).w * 0.4;        // as wide as it is, it is used from its corners, too
+    prompts.set(prop.id, app.interact.add({ id: `arcade:${prop.id}`, at, range, priority: FIRST, label: () => label(prop), enabled: () => !me && !asking && app.player.mode !== 'seat', run: () => use(prop) }));
   }
 
   // ── what goes on around ─────────────────────────────────────────────────
@@ -353,7 +368,7 @@ export function create(arcade) {
     if (me?.id === prop.id) { const { phase } = me; leave(true); if (phase === 'result') toast('The machine was taken away.', 'warn'); }
   });
   app.bus.on('state', onState);
-  app.bus.on('net:lost', () => { if (me) screen.note('The line is gone. Your keys are kept.'); });
+  app.bus.on('net:lost', () => { if (!me) return; me.unknown = null; screen.note('The line is gone. Your keys are kept.'); });      // the next return asks again
   app.bus.on('net:back', () => { glasses.again(); if (me) { meanwhile(stateOf(me.id)); if (me?.phase !== 'result') me?.run?.resync(); } });
   document.addEventListener('visibilitychange', () => {
     const { hidden } = document;

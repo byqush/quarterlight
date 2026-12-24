@@ -10,7 +10,7 @@ const OWN = '~';                   // ids of our own marks begin with this, so t
 
 export function create(shell) {
   const { app } = shell;
-  const marks = createMarks(shell), compass = createCompass(shell, marks), line = createObjective(shell, marks), party = createParty(shell);
+  const marks = createMarks(shell), compass = createCompass(shell, marks), line = createObjective(shell, marks, held => compass.aside(held)), party = createParty(shell);
 
   /** Another module's mark: only the fields that are promised to everybody. */
   function marker({ id, at, label, kind, range, compass: strip, world } = {}) {
@@ -25,6 +25,7 @@ export function create(shell) {
   }
 
   shell.marked = id => marks.get(id) !== null;
+  shell.held = () => line.held;
 
   function start() {
     app.net.on(MSG.company, know);

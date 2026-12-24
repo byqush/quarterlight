@@ -196,13 +196,13 @@ test('the centre of a symmetry snaps to half blocks, and four quarters always me
 
 /** What the actions need of the browser: blocks, things that answer a little later like a server does, and a history that only collects. */
 function workshop() {
-  const world = make(house()), things = new Map(), said = [], entries = [], handlers = {}, soon = value => new Promise(done => setTimeout(done, 2, value));
+  const world = make(house()), things = new Map(), said = [], entries = [], friends = [], handlers = {}, soon = value => new Promise(done => setTimeout(done, 2, value));
   let next = 1;
   const add = p => { const prop = { yaw: 0, scale: 1, data: {}, ...p, id: `p${next++}` }; things.set(prop.id, prop); return prop; };
   const app = {
-    log: { error: (...a) => { throw new Error(a.join(' ')); } }, player: { can: () => true }, input: { glyph: id => id }, ui: { toast: text => said.push(text) },
+    log: { error: (...a) => { throw new Error(a.join(' ')); } }, player: { can: () => true, x: 100, y: 50, z: 100 }, players: { all: () => [{ me: true, name: 'Ann' }, ...friends] }, input: { glyph: id => id }, ui: { toast: text => said.push(text) },
     bus: { on: (evt, fn) => { handlers[evt] = fn; }, emit() {} }, reg: { props: { get: id => (id === 'x:hidden' ? { hidden: true } : {}) }, blocks: { get: () => null } },
-    voxels: { world, info: { defs: { 3: { title: 'Brick', num: 3 } } }, edit: cells => { world.put(cells); return 1; } },
+    voxels: { world, info: { defs: { 3: { title: 'Brick', num: 3 }, 9: { title: 'Poppy', num: 9, form: 'plant' } }, solid: Uint8Array.from({ length: 1024 }, (_, i) => (i && i !== 9 ? 1 : 0)) }, edit: cells => { world.put(cells); return 1; } },
     props: { all: () => [...things.values()], get: id => things.get(id) ?? null, place: p => soon(add(p)), update: (id, patch) => soon(Object.assign(things.get(id), patch)), remove: ids => { for (const id of ids) things.delete(id); return soon(); } },
   };
   const core = { aim: { dir: [0, -0.2, -1] }, selection: HOUSE, select(box) { core.selection = box; }, clip: null, symmetry: null, history: { push: e => entries.push(e) }, block: () => ({ num: 6, title: 'Slate' }), cell: () => 6, why: () => 'No.', refuse: () => false };
@@ -219,7 +219,7 @@ function workshop() {
     for (let i = e.cells.length - 5; i >= 0; i -= 5) world.put([e.cells[i], e.cells[i + 1], e.cells[i + 2], e.cells[i + 3]]);
     for (const s of [...e.things].reverse()) { if (s.do === 'place') things.delete(s.prop.id); else if (s.do === 'remove') add(s.prop); else Object.assign(things.get(s.id), s.before); }
   }
-  return { app, core, world, things, said, entries, mirrors, picture, undo, work: createWork(app, core, mirrors) };
+  return { app, core, world, things, friends, said, entries, mirrors, picture, undo, work: createWork(app, core, mirrors) };
 }
 
 test('cut, move, turn, mirror, stack and paste are one entry each, and taking it back restores blocks and things', async () => {
@@ -272,4 +272,86 @@ test('a stamp appears with its things on the other side of a mirror as well', as
   await w.entries[0].done;
   assert.equal(w.entries[0].cells.length / 5, blocks * 2);
   assert.deepEqual([...w.things.values()].slice(3).map(p => p.x).sort(), [41.5, 43.9, 120 - 43.9, 120 - 41.5].sort());
+});
+
+test('what is carried arrives before its old place is cleared, and taking it back fills the old place first', async () => {
+  const w = workshop(), cells = carryCells(cutClip(w.world, HOUSE), [40, 10, 30], HOUSE), kinds = [];
+  for (let i = 3; i < cells.length; i += 4) kinds.push(cells[i] === 0);
+  assert.ok(kinds.includes(true) && kinds.indexOf(true) > kinds.lastIndexOf(false), 'first everything that arrives, then the air');
+  // A page that closes in the middle of either way leaves every block at least once.
+  w.work.carry(HOUSE, [40, 10, 30], 0, '', 'Moving');
+  const { cells: rows } = w.entries[0], half = (rows.length / 5) >> 1, blocks = census(make(house()), HOUSE).blocks, both = boxOf([20, 10, 30], [43, 12, 34]);
+  await w.entries[0].done;
+  for (let i = rows.length - 5; i >= half * 5; i -= 5) w.world.put([rows[i], rows[i + 1], rows[i + 2], rows[i + 3]]);
+  assert.ok(census(w.world, both).blocks >= blocks);
+});
+
+test('a step that overlaps its old place loses nothing when the page closes after any message: lifted, lowered, moved by a hand, turned, mirrored', () => {
+  const W = 6, H = 5, D = 7, old = boxOf([40, 20, 40], [39 + W, 19 + H, 39 + D]), cells = [];
+  for (let y = 0, n = 1; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) cells.push(40 + x, 20 + y, 40 + z, n++);          // no two blocks are alike
+  const most = W * H * D, kinds = world => { const here = new Set(); for (let y = 10; y < 40; y++) for (let z = 25; z < 65; z++) for (let x = 25; x < 65; x++) here.add(world.get(x, y, z) & 1023); here.delete(0); return here.size; };
+  const ways = [[0, '', 0, 1, 0], [0, '', 0, 3, 0], [0, '', 0, -1, 0], [0, '', 0, 0, 2], [0, '', -1, 0, 1], [1, '', 0, 0, 0], [3, 'x', 1, 0, 0], [2, '', 0, 0, 0], [0, 'x', 0, 0, 0], [0, 'z', 0, 1, 0]];
+  for (const [turns, mirror, dx, dy, dz] of ways) {
+    const world = make(cells), clip = shapeClip(cutClip(world, old), turns, mirror), list = carryCells(clip, [40 + dx, 20 + dy, 40 + dz], old, turns, mirror), back = [];
+    // The cells of one ring of a turn are neighbours in the list. Cut there, a single block may be on its way.
+    const spare = turns || mirror ? 1 : 0, name = JSON.stringify([turns, mirror, dx, dy, dz]);
+    for (let i = 0; i < list.length; i += 4) {
+      back.unshift([list[i], list[i + 1], list[i + 2], world.get(list[i], list[i + 1], list[i + 2])]);
+      world.put(list.slice(i, i + 4));
+      if (i % 28 === 0) assert.ok(kinds(world) >= most - spare, `${name}, on the way there, after ${i / 4 + 1}`);
+    }
+    assert.deepEqual(read(world, boxAt([40 + dx, 20 + dy, 40 + dz], clip.size)), [...clip.cells], name);
+    back.forEach((cell, i) => { world.put(cell); if (i % 7 === 0) assert.ok(kinds(world) >= most - spare, `${name}, on the way back, after ${i + 1}`); });
+    assert.deepEqual(read(world, old), cells.filter((_, i) => i % 4 === 3), name);
+  }
+});
+
+test('nobody is walled in: what is new leaves room, what is carried waits, and the words say for whom', async () => {
+  const w = workshop(), bob = { name: 'Bob', x: 50.5, y: 10, z: 50.5, flags: 0 }, box = boxOf([48, 10, 48], [52, 13, 52]), feet = [[50, 10, 50], [50, 11, 50]];
+  w.friends.push(bob);
+  w.world.put([50, 9, 50, 3]);                                                  // ground under his feet, so the hollow is closed
+  w.core.select(box); w.work.fill();
+  assert.deepEqual(feet.map(p => w.world.get(...p)), [0, 0]);
+  assert.equal(census(w.world, box).blocks, 5 * 4 * 5 - 2);
+  assert.equal(w.said.at(-1), 'Left room for Bob, but there is no way out of it. Take the step back, or open a way.');
+  w.work.fill();
+  assert.equal(w.said.at(-1), 'Bob is standing there.', 'not "it is full already"');
+  Object.assign(bob, { x: 90.5 }); w.work.fill();
+  assert.equal(census(w.world, box).blocks, 100, 'once more, and the rest comes too');
+
+  Object.assign(bob, { x: 41.5, z: 31.5 });
+  const before = w.picture(), n = w.entries.length;
+  assert.equal(w.work.carry(HOUSE, [40, 10, 30], 0, '', 'Moving'), null);
+  assert.match(w.said.at(-1), /^Bob is standing where it would go\./);
+  assert.deepEqual([w.picture(), w.entries.length], [before, n], 'and not a single block was taken away');
+  w.core.select(HOUSE); w.work.copy(); w.work.place(w.core.clip, [40, 10, 30], 'Pasting');
+  await w.entries.at(-1).done;
+  assert.equal(w.said.at(-1), 'Left room for Bob.');
+  const things = w.things.size;
+  bob.x = 90.5; w.work.place(w.core.clip, [40, 10, 30], 'Pasting');
+  await w.entries.at(-1).done;
+  assert.equal(w.things.size, things, 'the rest comes without a second bench');
+  Object.assign(w.app.player, { x: 22, y: 10, z: 36.5 });
+  w.core.select(HOUSE); w.work.shift(0, 0, 3);
+  assert.match(w.said.at(-1), /^You are standing where it would go\. Step aside/);
+});
+
+test('a thing that was only refused for its speed follows its blocks all the same', async () => {
+  const w = workshop(), { update } = w.app.props;
+  let no = 2;
+  w.app.props.update = (id, patch) => (no-- > 0 ? Promise.reject(new Error('A little slower, please.')) : update(id, patch));
+  w.work.shift(1, 0, 0);
+  await w.entries[0].done;
+  assert.deepEqual([...w.things.values()].map(p => p.x), [22.5, 24.9, 40]);
+  assert.deepEqual(w.said, []);
+});
+
+test('a flower comes back with the ground it stood on', async () => {
+  const w = workshop();
+  w.world.put([60, 10, 60, 3, 60, 11, 60, 9, 61, 10, 60, 3, 61, 11, 60, 9]);
+  const entry = w.core.edit([60, 10, 60, 0]);
+  assert.deepEqual([w.world.get(60, 11, 60), w.world.get(61, 11, 60)], [0, 9]);
+  await w.undo(entry);
+  assert.deepEqual([w.world.get(60, 10, 60), w.world.get(60, 11, 60)], [3, 9]);
+  assert.equal(w.core.edit([60, 10, 60, 6]).cells.length, 5, 'other ground, and the flower stays');
 });

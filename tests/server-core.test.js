@@ -5,6 +5,7 @@ import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
+import { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createKernel } from '../server/kernel/index.js';
@@ -93,6 +94,29 @@ test('nested transactions: an inner failure takes back only its own part', async
   assert.throws(() => db.tx(async () => { db.run('INSERT INTO things VALUES (6)'); }), /synchronous/);
   assert.deepEqual(all(), [1, 4]);
   assert.equal(db.tx(() => 'result'), 'result');
+});
+
+test('while another program holds the file: a short lock is waited for, a long one does not freeze the game', async t => {
+  const kernel = await start(t), { db } = kernel, other = new DatabaseSync(join(kernel.config.dataDir, 'quarterlight.db'));
+  t.after(() => { try { other.close(); } catch { /* closed already */ } });
+  const patience = () => db.get('PRAGMA busy_timeout').timeout, write = () => kernel.store.set('global', 'n', 1), turn = () => new Promise(done => setImmediate(done));
+  const took = fn => { const t0 = performance.now(); fn(); return performance.now() - t0; }, locked = fn => took(() => assert.throws(fn, /locked/));
+  assert.equal(patience(), 1500, 'below the four seconds after which a page gives up a silent line, and long enough for a lock of a second');
+  other.exec('BEGIN IMMEDIATE');
+  const hasty = locked(() => db._brief(write)), many = took(() => { for (let i = 0; i < 40; i++) assert.throws(() => db._brief(write), /locked/); });
+  assert.equal(patience(), 1500);
+  const first = locked(write);
+  assert.ok(first > 1200, `the first one waits: ${first} ms`);      // a busy computer makes it longer, so the others are compared with it
+  assert.ok(hasty < first / 2, 'what is tried again anyway does not wait');
+  assert.ok(locked(write) + locked(() => db.tx(write)) < first / 2, 'nothing waits twice in one turn');
+  await turn();
+  assert.equal(patience(), 750, 'then less and less');
+  for (let i = 0; i < 4; i++) { locked(write); await turn(); }
+  assert.equal(patience(), 0, 'and in the end not at all, or every write of a long evening would stop everybody for a moment');
+  assert.ok(many < first / 2, `forty worlds that want to be saved do not wait one after the other: ${many} ms`);
+  other.exec('ROLLBACK');
+  write();
+  assert.equal(patience(), 1500, 'and as before once a write works');
 });
 
 test('the last message with the same key wins, unless it was rolled back', async t => {

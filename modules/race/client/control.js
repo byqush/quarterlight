@@ -19,7 +19,7 @@ export function create(race) {
   // ── somebody asks ───────────────────────────────────────────────────────
   function answer(id, yes) {
     cards.delete(id);
-    if (!yes) { app.net.request(MSG.quit).catch(() => {}); return; }
+    if (!yes) { app.net.request(MSG.quit, { race: id }).catch(() => {}); return; }
     ui.closeAll();
     race.ask(MSG.join, { race: id });
   }
@@ -117,7 +117,15 @@ export function create(race) {
     counted = s.id;
     if (race.now() < s.goAt) app.tryUse('shell')?.count?.(3, { until: s.goAt });
   }
+  /** From the grid to the finish the upper edge belongs to the race: the line of the first steps waits (without words and steps it is not drawn), and what else hangs there can look for the class. */
+  let quiet = null;
+  function edge(on) {
+    ui.root.classList.toggle('is-racing', on);
+    if (on === !!quiet) return;
+    if (on) quiet = app.tryUse('shell')?.objective?.('Race', { id: 'race.edge', priority: 38, sound: null, form: 'dots' }) ?? null; else { quiet(); quiet = null; }
+  }
   app.bus.on('race:run', ({ run, why }) => {
+    edge(!!run);
     if (!run) {
       if (raceId && why === 'time') result.show({ race: raceId, track, late: true });
       else if ((raceId || why === 'late') && WHY[why] && !off) ui.toast(WHY[why][0], { kind: WHY[why][1], ms: 6000 });
@@ -161,6 +169,7 @@ export function create(race) {
     clearTimeout(nudge);
     result.clear(); ghost.clear();
     raceId = null; counted = null; startAt = 0;
+    edge(false);
     if (part) { part.remove(); part = null; clearInterval(timer); drawn = ''; }
   }, { order: -50 });
   app.bus.on('world:enter', () => { off = false; look(); });

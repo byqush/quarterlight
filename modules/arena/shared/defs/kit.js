@@ -37,12 +37,12 @@ export const HELP = [
     body: 'Two big machines. The Magnet comes in the fifth wave of the Pit, the Press in the tenth, and the Press also comes when somebody rings the bell of the dark hall behind the Pit.\n\n'
       + '- Before every blow a shape lights up on the floor. The light runs to its edge, and then it lands.\n- While it is closed, two thirds of what you do bounce off. After a big blow it lies open for a few seconds: hit it then.\n'
       + '- Twice it changes its ways, and lamps with teal light roll out of it. Stand in one until it is full, and it mends you.\n- A blow that you turn back with a fresh shield opens it as well.\n\n'
-      + 'The hall takes up to eight people, and the Press gets heavier with every one of them. The time counts for everybody who was there from the beginning, and coins go to everybody who hit it.',
+      + 'The hall takes up to eight people, and the Press gets heavier with every one of them. The time counts for everybody who was there from the beginning, and coins go to everybody who hit it, also when they did not stand to the end.',
   },
   {
     id: 'arena:kit', title: 'A fight in your own world', group: 'Building',
     body: '1. Put down an **Arena post**. Its circle of light is the ground one fights on, and nobody can be hurt outside of it. In its settings you choose how wide it is and who fights whom.\n'
-      + '2. Put a **Machine crate** or a **Boss bell** in the light or close to it.\n3. Step into the light. That is all: a crate without wires opens by itself, and the bell can be rung by hand.\n\n'
+      + '2. Put a **Machine crate** or a **Boss bell** in the light or close to it.\n3. Step into the light. That is all: a crate without wires opens by itself, and the bell can be rung by hand.\n\nWhile you are building the light leaves you alone. Put your tools away and you are in the fight.\n\n'
       + 'With wires you decide more. The post says when somebody enters, how many stand and when somebody goes down. The crate opens when its wire says so, and tells you when one machine or all of them are broken: wire that to the next crate, and you have waves. '
       + 'The bell tells you when its boss is broken: wire that to a door.\n\nThe line over each part says what is missing. When nobody has been in the light for 15 seconds, the machines pack up. A fight in your own world pays no coins.',
   },

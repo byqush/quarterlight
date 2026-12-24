@@ -124,11 +124,15 @@ test('every field by its own event, in any order, before the card was ever seen'
   assert.ok(!(await card(bob)).done.includes('mile'), 'nobody is punched for somebody else');
   assert.ok((await card(bob)).done.includes('float'), 'the drop is for everybody on the floor');
   assert.deepEqual([seen.paid, seen.badges], [[], []], 'the reward waits for its moment');
+  const { _schedule } = s.kernel;
+  s.kernel._schedule = (owner, ms, fn, repeat) => _schedule(owner, owner === 'shell' ? Math.min(ms, 400) : ms, fn, repeat);
 
   assert.equal((await did(ann, 'full')).paid, true);
   await did(ann, 'full');
   await did(ann, 'away');
   assert.deepEqual(seen.paid, [[FULL.coins, null, true, `shell:card:${ann.me.id}`], [0, [FULL.item], true, `shell:card-thing:${ann.me.id}`]]);
+  assert.deepEqual(seen.badges, [], 'the badge waits until the moment is over');
+  await sleep(700);
   assert.deepEqual(new Set(seen.badges), new Set([FULL.badge]));
   assert.equal(s.kernel.wallet.balance(ann.me.id), FULL.coins);
 }));

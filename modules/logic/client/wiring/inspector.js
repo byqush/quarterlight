@@ -35,7 +35,7 @@ export function createInspector(app, tools, { view, act }) {
 
   // ── wires ───────────────────────────────────────────────────────────────
   const change = (old, next) => async () => {
-    try { await act.rewire(old, next); } catch (err) { ui.toast(err.message, { kind: 'warn' }); draw?.(); }
+    try { if (!(await act.rewire(old, next))) draw?.(); } catch (err) { ui.toast(err.message, { kind: 'warn' }); draw?.(); }
   };
 
   /** "then [Door]: [Open or close v]" with a pair of scissors behind it. mine: the side of the wire that belongs to this machine. */
@@ -69,7 +69,8 @@ export function createInspector(app, tools, { view, act }) {
       shown = id;
       const def = reg.props.get(prop.type), title = h('h3'), controls = new Map(), wires = h('div.logic-ports');
       const save = key => async value => {
-        try { await props.update(id, { data: { [key]: value } }); } catch (err) { ui.toast(err.message, { kind: 'warn' }); controls.get(key)?.set(props.get(id)?.data[key]); }
+        const back = () => controls.get(key)?.set(props.get(id)?.data[key]);
+        try { if (!(await act.set(id, key, value))) back(); } catch (err) { ui.toast(err.message, { kind: 'warn' }); back(); }
       };
       for (const f of def.fields ?? []) if (f.type !== 'world') controls.set(f.key, control(f, prop.data[f.key], save(f.key)));
 
@@ -94,7 +95,7 @@ export function createInspector(app, tools, { view, act }) {
       ];
       const remove = h('button.danger', { onclick: async () => {
         remove.disabled = true;
-        try { await act.remove(id); } catch (err) { remove.disabled = false; ui.toast(err.message, { kind: 'warn' }); }
+        try { if (!(await act.remove(id))) remove.disabled = false; } catch (err) { remove.disabled = false; ui.toast(err.message, { kind: 'warn' }); }
       } }, icon('trash-2', 17), 'Take it away');
 
       el.append(

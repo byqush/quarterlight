@@ -110,6 +110,8 @@ export function create(arcade) {
     /** The latest records of the house, newest first: [{ game, title, name, initials, score, at }]. */
     records: (limit = SHOWN) => runs.records(Math.max(1, Math.min(100, Math.floor(limit) || SHOWN))).map(r => ({ game: r.game, title: gameOf(r.game)?.title ?? r.game, name: r.name, initials: r.initials, score: r.score, at: r.at })),
     tickets: tickets.has,
+    /** What was written down of a run of this player, also before a restart: { score }, or null when it was worth nothing or got lost. */
+    written(run, userId) { const row = runs.get(run, userId); return row ? { score: row.score } : null; },
   };
   Object.assign(live, { scores: api, runs });
   return {

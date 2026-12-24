@@ -8,11 +8,14 @@ export const MSG = {
                                //   liked: gave a heart or signed a guest book once, lit: [world ids] own worlds open to everybody, seen: stood in front of their own door,
                                //   novisit: [world ids] doors to these do not count as a visit }
   tour: 'shell.tour',          // { on } -> TOUR   skip the first steps, or take them up again
-  did: 'shell.did',            // { step } -> TOUR  only for steps with by: 'client' in steps.js, and 'own'
+  did: 'shell.did',            // { step } -> TOUR  only for steps with by: 'client' in steps.js, 'own', and the two of TOLD
   tonight: 'shell.tonight',    // {} -> CARD, the punch card, see server/tonight.js
   card: 'shell.card',          // { did: 'shown' | 'away' | 'full' } -> CARD   it came out, it was put away for good, its last moment is on the screen
 };
 // MEMBER = { id, name, color, initials, avatar, online, world: { id, name } | null }   world only while it is a public one
+
+/** What a browser says of the end of the first steps: its last sign is on the screen, and it has been quiet for a while since. */
+export const TOLD = { sign: 'sign', rest: 'rest' };
 
 export const SCHEMA = {
   company: {},

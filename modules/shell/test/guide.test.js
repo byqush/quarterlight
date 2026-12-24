@@ -17,7 +17,7 @@ function stage(t, { world = CITY, done = [], state = 'on', props = [], lit = [],
   let clock = 0, tick = null;
   t.mock.method(performance, 'now', () => clock);
   const bus = {}, sent = [], bigs = [], values = { mode: 'play', world, role: world === MINE ? 'owner' : 'visitor' }, classes = new Set();
-  const out = { line: null, sent, bigs, values, classes, prompt: null, marks: new Set(), speaking: false };
+  const out = { line: null, sent, bigs, values, classes, prompt: null, marks: new Set(), speaking: false, held: false, still: true };
   const now = { state, done: [...done], lit, seen, liked };
   const TOUR = () => ({ ...now, done: [...now.done], steps: ALL, step: now.state === 'on' ? nextStep(STEPS, now.done, values.role === 'owner' ? 'home' : '')?.id ?? null : null, home: { id: MINE.id, name: 'Mine' }, paid: false, novisit: ['overglass', CITY.id, MINE.id] });
   const app = {
@@ -31,7 +31,7 @@ function stage(t, { world = CITY, done = [], state = 'on', props = [], lit = [],
     props: { all: type => (type ? props.filter(p => p.type === type) : props) }, reg: { props: { get: type => ({ title: 'Telescope', size: [1, 1, 1], use: type === 'core:telescope', tags: [] }) }, kind: () => ({ has: () => true }) },
     tryUse: name => (name === 'worlds' ? { page() {}, atlas() {}, create() {} } : name === 'build' ? { start() {} } : name === 'accounts' && pins ? {} : null),
   };
-  const shell = { app, tour: null, goal: null, floor: { get speaking() { return out.speaking; } }, marked: id => out.marks.has(id), calm: () => true, api: { objective(text, more) { out.line = text ? { text, ...more } : null; }, big: (...a) => bigs.push(a) } };
+  const shell = { app, tour: null, goal: null, floor: { get speaking() { return out.speaking; }, look() {}, free: () => out.still }, marked: id => out.marks.has(id), held: () => out.held, calm: () => true, api: { objective(text, more) { out.line = text ? { text, ...more } : null; }, big: (...a) => bigs.push(a) } };
   create(shell).start();
   out.app = app;
   out.shell = shell;
@@ -80,6 +80,24 @@ test('in a trial of the Hunt the guide holds its tongue, and goes on outside', a
   assert.equal(s.line.text, stepOf('use').done, 'what was done in there is praised out here');
   await s.wait(3500);
   assert.equal(s.line.text, stepOf('look').away);
+});
+
+test('in a race or a fight the guide holds its tongue, and goes on afterwards', async t => {
+  const s = stage(t, { done: ['walk', 'use'] });
+  await s.enter();
+  assert.equal(s.line.text, stepOf('look').away);
+  s.held = true;
+  await s.wait(300);
+  assert.equal(s.line, null, 'no step 4 of 7 over the road');
+  s.now.done.push('look');
+  s.push();
+  await s.wait(60000);
+  assert.equal(s.line, null, 'nor praise');
+  s.held = false;
+  await s.wait(1000);
+  assert.equal(s.line.text, stepOf('look').done, 'it is said when the race is over');
+  await s.wait(3500);
+  assert.equal(s.line.text, stepOf('door').away);
 });
 
 test('a line that has been read draws back, and comes again with the next step', async t => {
@@ -231,4 +249,31 @@ test('the last sign says once what a wright is', async t => {
   await s.wait(6000);
   assert.equal(s.bigs.length, 1);
   assert.match(s.bigs[0][1], /somebody who builds worlds/);
+});
+
+test('one celebration at a time: the prize comes with the last sign, the badge for the tour when it has been quiet after it', async t => {
+  const s = stage(t, { world: OTHER, done: ALL.slice(1), seen: true }), told = () => s.sent.filter(([id, d]) => id === MSG.did && ['sign', 'rest'].includes(d.step)).map(([, d]) => d.step);
+  await s.enter();
+  assert.deepEqual(told(), []);
+  s.now.done = ALL;
+  s.now.state = 'finished';
+  s.classes.add('has-banner');                                       // the badge of the last step
+  s.push();
+  await s.wait(6000);
+  assert.deepEqual([s.bigs.length, told()], [0, []], 'the badge of the last step comes first');
+  s.classes.delete('has-banner');
+  await s.wait(5000);
+  assert.deepEqual([s.bigs.length, told()], [1, ['sign']]);
+  s.classes.add('has-banner');
+  await s.wait(20000);
+  s.classes.delete('has-banner');
+  await s.wait(3000);
+  s.still = false;                                                    // a message in the corner
+  await s.wait(20000);
+  assert.deepEqual(told(), ['sign'], 'neither behind the sign nor over a message');
+  s.still = true;
+  await s.wait(9000);
+  assert.deepEqual(told(), ['sign', 'rest']);
+  await s.wait(30000);
+  assert.deepEqual(told(), ['sign', 'rest'], 'once');
 });

@@ -103,8 +103,8 @@ async function builder(s, world, name, { lag = 0 } = {}) {
   };
 }
 
-async function studio(fn, opts = {}) {
-  const s = await server({ only: ['core', 'build'] });
+async function studio(fn, opts = {}, only = ['core', 'build']) {
+  const s = await server({ only });
   try { return await fn(s, await s.kernel.worlds.create({ name: 'Company', template: 'core:void', ownerId: null, visibility: 'public', rules: { build: 'everyone', fly: true }, ...opts })); } finally { await s.stop(); }
 }
 const WALL = { min: [100, 30, 100], max: [109, 37, 100] };
@@ -234,8 +234,11 @@ test('a thing that somebody else has moved stays where it is', async () => {
     ann.history.undo(); await ann.history.quiet();
     assert.equal(room.props.all().length, base + 1);
     assert.match(ann.toasts.at(-1), /1 thing stays/);
-    await ann.core.things.place({ type: 'core:lamp-street', x: 90.5, y: 30, z: 100.5, yaw: 0, scale: 1 }).then(q => bob.core.things.remove([q.id]));
-    await sleep(30);
+    await ann.core.things.place({ type: 'core:lamp-street', x: 90.5, y: 30, z: 100.5, yaw: 0, scale: 1 }).then(async q => {
+      for (let i = 0; i < 200 && !bob.props.has(q.id); i++) await sleep(10);                             // he has to see it before he can take it
+      await bob.core.things.remove([q.id]);
+      for (let i = 0; i < 200 && ann.props.has(q.id); i++) await sleep(10);
+    });
     ann.history.undo(); await ann.history.quiet();
     assert.match(ann.toasts.at(-1), /no longer there/, 'somebody took it away: the key does nothing, so it says so');
   });
@@ -368,6 +371,162 @@ test('several writes on one cell become one row; a friend in between counts as w
   assert.equal(sum.n, 2);
   assert.deepEqual([...sum.at], [...[1, 2, 3, 40, 5, 6], ...new Array(9).fill(0)]);
   assert.deepEqual([sum.from[0], sum.to[0], sum.from[1], sum.to[1]], [0, BLUE, GREEN, BLUE]);
+});
+
+// ── large steps, and what a thing brings back ───────────────────────────────
+
+test('a step above what a visitor may change in a minute waits its turn, whatever the page believes, and loses nothing', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann'), room = s.kernel.rooms.byWorld(world.id)[0], me = room.players.get(ann.c.me.id), box = { min: [40, 20, 40], max: [69, 29, 69] };
+    const count = () => { let n = 0; for (let y = 20; y < 30; y++) for (let z = 40; z < 70; z++) for (let x = 40; x < 70; x++) if (room.voxels.get(x, y, z) === RED) n++; return n; };
+    ann.core.edit([100, 45, 100, RED]); await ann.settled();
+    me._volume.left = 5000; ann.core.editor.pace.blocks().use(189000);          // nearly everything of this minute is used up
+    await ann.core.edit(boxCells(box, RED)).done; await ann.settled();
+    assert.deepEqual([count(), ann.rejects.length], [9000, 0]);
+    assert.match(ann.toasts.join(), /The rest follows within \d+ seconds?\. .* stops it\./);
+    ann.history.undo(); await ann.settled();
+    assert.equal(count(), 0);
+
+    ann.core.editor.pace.blocks().use(-194000); me._volume.left = 4000;         // the page believes that there is room, the server knows better
+    const entry = ann.core.edit(boxCells(box, RED));
+    await entry.done; await ann.settled(); await entry.done; await ann.settled();
+    assert.ok(ann.rejects.length > 0);
+    assert.equal(count(), 9000);
+  });
+});
+
+test('a step that waits for its turn can be stopped with the key that takes back', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann'), room = s.kernel.rooms.byWorld(world.id)[0];
+    ann.core.editor.pace.blocks().use(180000);
+    const entry = ann.core.edit(boxCells({ min: [40, 20, 40], max: [79, 39, 79] }, RED));
+    await sleep(150);
+    assert.equal(room.voxels.get(40, 20, 40), RED);
+    const t0 = performance.now();
+    ann.core.editor.pace.blocks().use(-194000);                                 // room enough to take it back at once
+    ann.history.undo(); await entry.done; await ann.settled();
+    assert.ok(performance.now() - t0 < 2000);
+    assert.equal(room.voxels.get(40, 20, 40), 0);
+    assert.equal(ann.core.editor.busy, false);
+  });
+});
+
+test('when something carried is refused half way, its old place is not cleared', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann', { lag: 80 }), room = s.kernel.rooms.byWorld(world.id)[0], from = { min: [40, 20, 40], max: [69, 29, 69] }, to = { min: [80, 20, 40], max: [109, 29, 69] };
+    room.edit(boxCells(from, RED)); await sleep(250);
+    let asked = 0;
+    s.kernel.worlds.guard(({ action, detail }) => !(action === 'build' && detail?.cells && ++asked === 2));
+    await ann.core.edit([...boxCells(to, RED), ...boxCells(from, 0)], { careful: true, mirror: false }).done; await ann.settled();
+    assert.equal(ann.rejects.length, 1);
+    for (const c of boxCells(from, 1).filter((_, i) => i % 4 === 0)) assert.equal(room.voxels.get(c, 20, 40), RED);
+    assert.equal(room.voxels.get(69, 29, 69), RED);
+  });
+});
+
+test('when the old place of something carried cannot be filled again, taking it back leaves it where it is, and the same key tries once more', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann'), room = s.kernel.rooms.byWorld(world.id)[0], from = { min: [40, 20, 40], max: [69, 29, 69] }, to = { min: [80, 20, 40], max: [109, 29, 69] };
+    const there = ({ min, max }) => boxCells({ min, max }, 1).filter((_, i, all) => i % 4 === 0 && room.voxels.get(all[i], all[i + 1], all[i + 2]) === RED).length;
+    room.edit(boxCells(from, RED)); await sleep(150);
+    await ann.core.edit([...boxCells(to, RED), ...boxCells(from, 0)], { label: 'Moving', careful: true, mirror: false }).done; await ann.settled();
+    assert.deepEqual([there(from), there(to)], [0, 9000]);
+    let open = false;
+    s.kernel.worlds.guard(({ action, detail }) => { if (open || action !== 'build' || !detail?.cells) return true; for (let i = 0; i < detail.cells.length; i += 4) if (detail.cells[i] < 70) return 'Not here.'; return true; });
+    ann.history.undo(); await ann.settled();
+    assert.equal(there(to), 9000);
+    assert.match(ann.toasts.at(-1), /^"Moving" stays as it is: its old place cannot be filled now\. Nothing is lost, and the same key tries again\.$/);
+    open = true; ann.history.undo(); await ann.settled();
+    assert.deepEqual([there(from), there(to)], [9000, 0]);
+    ann.history.redo(); await ann.settled();
+    assert.deepEqual([there(from), there(to)], [0, 9000]);
+  });
+});
+
+test('three hundred things and more in one go: all of them arrive', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann'), room = s.kernel.rooms.byWorld(world.id)[0], lamp = await ann.core.things.place({ type: 'core:lamp-street', x: 100.5, y: 30, z: 100.5, yaw: 0, scale: 1 });
+    const done = await Promise.all(Array.from({ length: 330 }, (_, i) => ann.core.things.update(lamp.id, { x: 60 + i / 10 })));
+    assert.equal(done.filter(Boolean).length, 330);
+    assert.ok(Math.abs(room.props.get(lamp.id).x - 92.9) < 1e-6);
+    assert.deepEqual(ann.toasts, []);
+  });
+});
+
+test('a thing comes back with what was set on it since, and what a friend set beside mine stays', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann'), room = s.kernel.rooms.byWorld(world.id)[0], board = () => room.props.all('core:notice-board').at(-1).data;
+    const p = await ann.core.things.place({ type: 'core:notice-board', x: 100.5, y: 30, z: 100.5, yaw: 0, scale: 1 });
+    await ann.app.props.update(p.id, { data: { title: 'Bob was here', text: 'A long letter' } }); await sleep(30);
+    ann.history.undo(); ann.history.redo(); await ann.settled();
+    assert.deepEqual([board().title, board().text], ['Bob was here', 'A long letter']);
+    const id = room.props.all('core:notice-board').at(-1).id;
+    await ann.core.things.update(id, { data: { title: 'Mine' } }); await sleep(30);
+    room.props.update(id, { data: { text: 'A second letter' } }); await sleep(30);
+    ann.history.undo(); await ann.settled();
+    assert.deepEqual([board().title, board().text], ['Bob was here', 'A second letter']);
+    // The server tidies what is typed. That is still mine.
+    for (const typed of ['HELLO ', 'HELLO  WORLD']) {
+      await ann.core.things.update(id, { data: { title: typed } }); await sleep(30);
+      ann.history.undo(); await ann.settled();
+      assert.equal(board().title, 'Bob was here');
+      ann.history.redo(); await ann.settled();
+      assert.equal(board().title, typed.trim().replace('  ', ' '));
+      ann.history.undo(); await ann.settled();
+    }
+    assert.deepEqual(ann.toasts, []);
+  });
+});
+
+test('whoever takes a cornerstone away reads that it is a rare thing, and brings it back with all its names', async () => {
+  await studio(async (s, world) => {
+    const bob = await builder(s, world, 'Bob'), room = s.kernel.rooms.byWorld(world.id)[0], stones = () => room.props.all('build:cornerstone');
+    bob.app.reg = s.kernel.reg;
+    const { id } = room.props.add({ type: 'build:cornerstone', x: 100, y: 30, z: 100, yaw: 0.5, data: { title: 'Our house', names: ['Ann', 'Cid'], more: 0, blocks: 500, at: 7 } }), was = structuredClone(room.props.get(id).data);
+    await sleep(50);
+    assert.ok(await bob.core.things.remove([id]));
+    assert.equal(stones().length, 0);
+    assert.match(bob.toasts.at(-1), /^The cornerstone is gone, and nobody can set one by hand\. .* brings it back\.$/);
+    for (let i = 0; i < 2; i++) {
+      bob.history.undo(); await bob.settled();
+      assert.deepEqual(stones().map(p => p.data), [was]);
+      bob.history.redo(); await bob.settled();
+      assert.equal(stones().length, 0);
+    }
+  });
+});
+
+test('a thing that was refused for a moment can be brought back later', async () => {
+  await studio(async (s, world) => {
+    const bob = await builder(s, world, 'Bob'), room = s.kernel.rooms.byWorld(world.id)[0], stones = () => room.props.all('build:cornerstone').length;
+    bob.app.reg = s.kernel.reg;
+    const { id } = room.props.add({ type: 'build:cornerstone', x: 100, y: 30, z: 100, data: { title: 'Our house', names: ['Ann'], more: 0, blocks: 500, at: 7 } });
+    await sleep(50);
+    await bob.core.things.remove([id]);
+    s.kernel.worlds.update(world.id, { rules: { build: 'none' } });
+    bob.history.undo(); await bob.settled();
+    assert.equal(stones(), 0);
+    s.kernel.worlds.update(world.id, { rules: { build: 'everyone' } });
+    bob.history.redo(); bob.history.undo(); await bob.settled();
+    assert.equal(stones(), 1);
+  });
+});
+
+test('a wire can be taken back after its end has moved, or was away in between', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann'), { things } = ann.core, room = s.kernel.rooms.byWorld(world.id)[0], put = (type, x) => things.place({ type, x, y: 30, z: 100.5, yaw: 0, scale: 1 });
+    const lamp = await put('logic:lamp', 104.5), button = await put('logic:button', 100.5), wires = () => room.props.get(button.id).data.wires;
+    const wire = [{ o: 'pressed', to: lamp.id, i: 'light', at: [4, 0, 0] }], lay = to => things.update(button.id, { data: { wires: [{ ...wire[0], to }] } }, { label: 'Laying a wire' });
+    await lay(lamp.id); await things.update(lamp.id, { x: 106.5 }); await sleep(1500);                      // by now the server has noted anew where the end stands
+    assert.deepEqual(wires()[0].at, [6, 0, 0]);
+    ann.history.undo(); ann.history.undo(); await ann.settled();
+    assert.deepEqual([wires(), ann.toasts], [[], []]);
+    await lay(lamp.id); await things.remove([lamp.id]);
+    ann.history.undo(); ann.history.undo(); await ann.settled();
+    assert.deepEqual([wires(), ann.toasts], [[], []]);
+    ann.history.redo(); await ann.settled();
+    assert.equal(room.props.get(wires()[0].to)?.type, 'logic:lamp');
+  }, {}, ['core', 'build', 'logic']);
 });
 
 // ── cursors ─────────────────────────────────────────────────────────────────

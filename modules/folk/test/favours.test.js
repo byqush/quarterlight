@@ -7,6 +7,7 @@ import { FAVOURS, OPEN_AT_ONCE, PAID_A_DAY } from '../shared/favours.js';
 import { PROP } from '../shared/ids.js';
 import { PEOPLE } from '../shared/people.js';
 import { server, sleep } from '../../../tools/testkit.mjs';
+import { atEveryPayment } from './power-cut.js';
 
 const DATA = path.resolve('.tmp/w19.4/data-favours');
 const ONLY = ['core', 'hub', 'folk', 'economy', 'avatars', 'worlds', 'motion', 'club', 'terrain', 'logic', 'build', 'arcade', 'race', 'arena'];
@@ -150,6 +151,29 @@ for (const f of FAVOURS) {
     assert.equal(book.length, 1);
   });
 }
+
+test('a hint can be followed as it stands: it is shown without signs for keys, and what it names is there', async () => {
+  for (const f of FAVOURS) assert.doesNotMatch(f.hint, /\[\[/, f.id);
+  // The worlds of the house have no marquee. The page of a world has the heart and the guest book, whoever built it.
+  const house = k.worlds.list({ visibility: 'public', limit: 60 }).find(w => w.template.startsWith('worlds:'));
+  await go(house.id);
+  assert.equal(['worlds:slot', 'core:marquee'].flatMap(type => player().room.props.all(type)).length, 0);
+  for (const f of FAVOURS.filter(x => ['like', 'signed'].includes(x.key))) assert.match(f.hint, /on its page in the atlas/, f.id);
+  await inCity();
+  const at = favours.mark(city().world, 'create-door'), near = city().props.all().filter(p => Math.hypot(p.x - at.x, p.z - at.z) < 6).map(p => p.type);
+  assert.deepEqual(near, ['worlds:wish'], 'what stands on the terrace is a cabinet');
+  assert.match(FAVOURS.find(f => f.id === 'folk:gus-world').hint, /cabinet .* terrace/);
+});
+
+test('a power cut between the note and the coins leaves the promise open', async () => {
+  await somebody('Dora'); blank();                                       // whoever was paid for this one today is not paid again
+  favours.favours.take(me, 'folk:tam-soup');
+  const { to: [who] } = (await list()).open[0];
+  const seen = await atEveryPayment(k, `user:${me}`, 'favours', () => favours.favours.met(me, who));
+  assert.equal(seen.length, 1, 'paid once');
+  assert.deepEqual([seen[0].open.map(o => [o.id, o.n, o.to]), seen[0].done], [[['folk:tam-soup', 0, [who]]], {}]);
+  assert.equal((await list()).open.length, 0);
+});
 
 test('taking a hat off is no dressing up, a cat is no plant, and running past a stall is no shopping', async () => {
   await inCity(); await DO.dress(); blank();

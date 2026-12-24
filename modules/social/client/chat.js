@@ -16,16 +16,22 @@ export function createChat(c) {
   const bubbles = createBubbles(c), log = createLog(c, { onName: id => c.kit.openPerson(id) });
 
   let part = null, field = null, chip = null, left = null, hint = null, go = null;
-  let isOpen = false, draft = '', channel = 'here', target = null, partner = null, worldId = null;
+  // to: whom the open line is for. A person for a whisper, the party or the Row for these two, null for everybody here. whom: the person of a whisper while the line
+  // is turned to others for a moment. partner: who whispered last.
+  let isOpen = false, channel = 'here', to = null, whom = null, partner = null, worldId = null;
   // The mouse: had says whether the game held it when the line opened, want that it should get it back as soon as the browser lets go,
   // later that something else (a panel, a journey) stands in between.
   let had = false, want = false, later = false;
-  const sent = [];
-  let recall = 0;
+  const sent = [];                       // { channel, to, text }
+  let recall = 0, base = null;           // base: the line as it was before arrow up
+  // What was written and not sent, each with its addressee: a line never comes back addressed to anybody else. The newest one is last.
+  const drafts = new Map();
 
   // ── who hears it ────────────────────────────────────────────────────────
   const party = () => c.party?.get?.() ?? null, row = () => c.rows?.mine?.() ?? null;
-  const possible = { here: () => true, party: () => Boolean(party()), row: () => Boolean(row()), whisper: () => Boolean(target ?? partner) };
+  const companyOf = { here: () => null, party, row, whisper: () => (channel === 'whisper' && to) || whom || partner };
+  const possible = id => id === 'here' || Boolean(companyOf[id]());
+  const keyOf = line => `${line.channel} ${line.to?.id ?? ''}`;
 
   function nameOf(id) {
     const met = app.players.get(id) ?? (partner?.id === id ? partner : null)
@@ -33,26 +39,51 @@ export function createChat(c) {
     return met?.name ?? 'this person';
   }
 
+  /** The writer turns the line to somebody else, or a new line begins. Only here may it become wider than it was. */
   function choose(next) {
-    channel = possible[next]?.() ? next : 'here';
-    if (channel === 'whisper') target ??= partner;
+    const who = possible(next) ? companyOf[next]() : null;
+    address(who ? next : 'here', who && { id: who.id, name: who.name });
+  }
+  /** Shows whom the line is for. Whether these people can be reached is for the server to say: a line for a party that is over stays one, and is refused. */
+  function address(next, who) {
+    if (channel === 'whisper') whom = to;
+    channel = next;
+    to = who;
     if (!part) return;
     const world = app.store.get('world')?.name ?? 'this world';
-    const label = { here: 'Here', party: 'Party', row: 'Row', whisper: `To ${target?.name}` }[channel];
-    const invite = { here: `Say something in ${world}`, party: 'Say something to your party', row: `Say something to ${row()?.name ?? 'your Row'}`, whisper: `Whisper to ${target?.name}` }[channel];
+    const label = { here: 'Here', party: 'Party', row: 'Row', whisper: `To ${to?.name}` }[channel];
+    const invite = { here: `Say something in ${world}`, party: 'Say something to your party', row: `Say something to ${to?.name ?? 'your Row'}`, whisper: `Whisper to ${to?.name}` }[channel];
     part.dataset.channel = channel;
     chip.replaceChildren(icon(ICONS[channel], 17), h('span.truncate', null, label));
     field.placeholder = invite;
     field.setAttribute('aria-label', invite);
-    const others = CHANNELS.some(id => id !== channel && possible[id]());
+    const others = CHANNELS.some(id => id !== channel && possible(id));
     hint.replaceChildren(...[['Enter', 'send'], others ? ['Tab', 'who hears you'] : null, ['Esc', 'close']].filter(Boolean).map(([key, what]) => h('span', null, h('kbd', null, key), ` ${what}`)), h('span', null, h('kbd', null, '/help'), ' more'));
   }
 
   function turn(step) {
+    if (channel === 'whisper' && step > 0 && partner && to && partner.id !== to.id && whom?.id !== partner.id) {        // somebody else has whispered meanwhile: they come first
+      app.audio.play('ui:tab');
+      address('whisper', partner);
+      return;
+    }
     let i = CHANNELS.indexOf(channel);
-    do i = (i + step + CHANNELS.length) % CHANNELS.length; while (!possible[CHANNELS[i]]());
+    do i = (i + step + CHANNELS.length) % CHANNELS.length; while (!possible(CHANNELS[i]));
     if (CHANNELS[i] !== channel) app.audio.play('ui:tab');
     choose(CHANNELS[i]);
+  }
+
+  // ── lines that wait ─────────────────────────────────────────────────────
+  function keep(line) {
+    if (!line.text.trim()) return;
+    drafts.delete(keyOf(line));
+    drafts.set(keyOf(line), line);
+  }
+  /** Puts a line that waited back into the field, with the people it was written for. */
+  function resume(line) {
+    drafts.delete(keyOf(line));
+    address(line.channel, line.to);
+    write(line.text);
   }
 
   // ── opening and closing ─────────────────────────────────────────────────
@@ -66,20 +97,24 @@ export function createChat(c) {
       input.unlock();
       isOpen = true;
       part.classList.add('is-open');
-      field.value = draft;
-      recall = sent.length;
-      target = null;
-    }
-    if (who) { target = who; choose('whisper'); } else choose(channel);
-    count();
+      if (channel !== 'whisper') to = null;                                          // a party can be another one by now; a whisper goes on with the same person
+      whom = null;
+    } else if (who && !(channel === 'whisper' && to?.id === who.id)) keep({ channel, to, text: field.value });
+    else { field.focus({ preventScroll: true }); return; }
+    recall = sent.length;
+    base = null;
+    write('');
+    const waiting = who ? drafts.get(keyOf({ channel: 'whisper', to: who })) : [...drafts.values()].at(-1);
+    if (waiting) resume(waiting); else if (who) address('whisper', who); else if (to) address('whisper', to); else choose(channel);
     log.open(true);
     field.focus({ preventScroll: true });
   }
 
-  /** back: the player goes on playing, so the mouse returns to the game at once. */
-  function close(back) {
+  /** back: the player goes on playing, so the mouse returns to the game at once. done: the line was sent or thrown away, otherwise it waits. */
+  function close(back, done = false) {
     if (!isOpen) return;
     isOpen = false;
+    if (!done) keep({ channel, to, text: field.value });
     part.classList.remove('is-open');
     log.open(false);
     field.blur();
@@ -116,32 +151,35 @@ export function createChat(c) {
 
   function send() {
     const text = field.value.trim(), turnTo = { '/p': 'party', '/r': 'row' }[text.toLowerCase()];
-    if (turnTo && possible[turnTo]()) { write(''); choose(turnTo); return; }          // the command without a text only changes who hears you
-    draft = '';
-    close(true);
+    if (turnTo && possible(turnTo)) { write(''); choose(turnTo); return; }          // the command without a text only changes who hears you
+    const line = { channel, to, text }, message = { channel, text };
+    close(true, true);
     if (!text) return;
-    if (sent.at(-1) !== text) sent.push(text);
+    if (!sent.length || sent.at(-1).text !== text || keyOf(sent.at(-1)) !== keyOf(line)) sent.push(line);
     if (sent.length > RECALL) sent.shift();
-    const message = { channel, text };
-    if (channel === 'whisper') message.to = target.id;
+    if (to) message.to = to.id;
     app.net.request('social.say', message).catch(err => {
       log.note(err.message, 'bad');
       app.audio.play('ui:error');
-      if (isOpen) { if (!field.value) write(text); } else draft ||= text;             // nothing that was written is lost
+      if (drafts.has(keyOf(line))) return;                                            // something newer waits for the same people
+      if (isOpen && !field.value && keyOf(line) === keyOf({ channel, to })) write(text); else keep(line);       // nothing that was written is lost
     });
   }
 
   function browse(step) {
     const next = Math.min(sent.length, Math.max(0, recall + step));
     if (next === recall) return;
-    if (recall === sent.length) draft = field.value;
+    if (recall === sent.length) base = { channel, to, text: field.value };
     recall = next;
-    write(next === sent.length ? draft : sent[next]);
+    // A line that went to a few comes back for those few. One that everybody heard is for whoever the line is for now.
+    const line = next === sent.length ? base : sent[next], people = line.channel === 'here' ? base : line;
+    address(people.channel, people.to);
+    write(line.text);
   }
 
   const keys = {
     Enter: send,
-    Escape() { draft = ''; close(true); },
+    Escape() { close(true, true); },
     Tab: e => turn(e.shiftKey ? -1 : 1),
     ArrowUp: () => browse(-1),
     ArrowDown: () => browse(1),
@@ -161,7 +199,6 @@ export function createChat(c) {
 
   function onBlur() {
     if (!isOpen || !document.hasFocus()) return;                     // another window is in front: the line waits
-    draft = field.value;
     close(false);
   }
 
@@ -195,7 +232,7 @@ export function createChat(c) {
   });
   app.net.on('accounts.blocked', ({ ids }) => { if (ids?.length) { log.without(ids); bubbles.without(ids); } });
 
-  app.bus.on('world:leave', () => { if (isOpen) draft = field.value; close(false); });
+  app.bus.on('world:leave', () => close(false));
   app.bus.on('world:enter', ({ world }) => {
     if (world.id !== worldId) log.place(world.name);
     worldId = world.id;

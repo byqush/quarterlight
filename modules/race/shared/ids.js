@@ -30,7 +30,7 @@ export const MSG = {
   open: 'race.open',                         // C > S { track } start a race here, or join the one that is waiting > { race }
   join: 'race.join',                         // C > S { race } the answer to an invitation, also from another world > { race }
   ready: 'race.ready',                       // C > S {} I need no more time
-  quit: 'race.quit',                         // C > S {} out of the waiting race or the running one
+  quit: 'race.quit',                         // C > S { race? } with race: no to this one invitation, and nothing else. Without: out of the waiting race or the running one, or no to everybody who has asked
   board: 'race.times',                       // C > S { track } > { title, medals, mine, top }
   ask: 'race.ask',                           // S > C { race, track, title, by, name, until } somebody near or in the party starts a race
   run: 'race.run',                           // S > C my own run, see RUN below, or { race: null, why }
@@ -43,7 +43,7 @@ export const MSG = {
 };
 
 export const SCHEMA = {
-  sit: { id: 'id' }, none: {}, open: { track: 'id' }, join: { race: 'id' }, board: { track: 'id' }, buy: { part: 'id' },
+  sit: { id: 'id' }, none: {}, open: { track: 'id' }, join: { race: 'id' }, quit: { race: 'id?' }, board: { track: 'id' }, buy: { part: 'id' },
   look: { look: { body: 'id', paint: 'color', trim: 'color', glow: 'color', trail: 'id', horn: 'id', number: 'int:0..99' } },
 };
 

@@ -36,7 +36,7 @@ export function createGuard({ k }) {
     seen.delete(seen.keys().next().value);
   }
 
-  k.bus.on('player:refused', ({ player, why }) => note(player.id, why));
+  k.bus.on('player:refused', ({ player, why, built }) => { if (!built) note(player.id, why); });      // built: blocks were put around them, and they were let out
   k.bus.on('net:strike', ({ user, why }) => note(user.id, /flood/.test(why) ? 'flood' : 'frames'));
   k.bus.on('room:back', ({ player }) => {
     const t = k.now();

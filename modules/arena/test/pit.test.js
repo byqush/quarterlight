@@ -158,6 +158,59 @@ test('walking out pays all, being carried out pays half, each once', { timeout: 
   } finally { await stop(); }
 });
 
+test('all ten cleared is all ten cleared, also for whoever does not wait for the lift', { timeout: 60000 }, async () => {
+  const { s, room, arena, ann, bob, stop } = await yard({ only: ['core', 'arena', 'economy'] });
+  try {
+    const run = room.data.arenaPit, { wallet } = s.kernel, ids = [ann.me.id, bob.me.id], before = ids.map(id => wallet.balance(id));
+    for (const c of [ann, bob]) await c.request(MSG.pit, { do: 'down' });
+    run.wave = WAVES.most; run.phase = 'wave'; run.queue.length = 0;
+    for (const v of run.visits.values()) { v.take = 41; v.inWave = 1; }
+    run.clear();
+    assert.equal(run.phase, 'won');
+    await ann.request('respawn', {});
+    const told = await ann.next(TELL.pit, d => d.what === 'result');
+    assert.deepEqual([told.how, told.wave, told.paid], ['won', WAVES.most, 41]);
+    run.until = room.now;
+    await until(() => !arena.fight.of(room.players.get(bob.me.id)));
+    assert.deepEqual(ids.map((id, i) => wallet.balance(id) - before[i]), [41, 41]);
+  } finally { await stop(); }
+});
+
+test('nobody holds up the next wave for ever: hopping on the plate, or leaving without a word', { timeout: 60000 }, async () => {
+  const { room, ann, bob, stop } = await yard();
+  try {
+    const run = room.data.arenaPit, a = room.players.get(ann.me.id), c = room.world.marks[MARK.plate][0], lit = () => { run.wave = 3; run.phase = 'wave'; run.queue.length = 0; run.clear(); };
+    for (const who of [ann, bob]) await who.request(MSG.pit, { do: 'down' });
+    lit();
+    assert.equal(run.phase, 'plate');
+    const hop = on => { a.teleport(c.x + (on ? 0 : 5), c.y, c.z); run.plate(room.now); }, visit = run.visits.get(a.id);
+    run.until = room.now + 500;
+    hop(true);
+    assert.ok(run.until > room.now + 2000, 'the wave waits for whoever steps onto the plate');
+    hop(false);
+    const until1 = run.until = room.now + 900;
+    hop(true);
+    assert.equal(run.until, until1, 'once'); assert.ok(visit.on, 'and yet one stands on it');
+    hop(false);
+    // Going up and coming down again is no new right to hold it up.
+    run.up(a, 'left');
+    await ann.request(MSG.pit, { do: 'down' });
+    const until2 = run.until = room.now + 900;
+    hop(true);
+    assert.equal(run.until, until2, 'not in a second visit either');
+    hop(false);
+    lit(); run.until = room.now + 500; hop(true);
+    assert.ok(run.until > room.now + 2000, 'and once more in the next pause');
+    hop(false);
+
+    lit();
+    await bob.request(MSG.pit, { do: 'skip' });
+    assert.ok(run.until - room.now > 20000);
+    run.bout.leave(a, 'left');                                                 // the only one they waited for
+    assert.ok(run.until - room.now < 1000, 'all who are left have said that they are ready');
+  } finally { await stop(); }
+});
+
 test('leaving, starting at six, all agree, and a room that closes', { timeout: 60000 }, async () => {
   const { s, room, arena, ann, bob, stop } = await yard();
   try {

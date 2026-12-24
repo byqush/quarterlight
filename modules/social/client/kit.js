@@ -4,6 +4,7 @@
 const HEX = /^#[0-9a-f]{6}$/i;
 const DEEP = -50000;                      // whoever stands below this is hidden on this screen: the kernel parks blocked people far under the world
 const STYLE_LIMIT = 4000;                // ms; a slow style sheet must not hold up the platform
+const OFFICE = { mod: 'Moderator', admin: 'Runs this place' };       // the words of the profile card
 
 /** Loads style sheets from client/styles and waits until they apply. */
 export function loadStyles(app, names) {
@@ -42,6 +43,12 @@ export function createKit(app) {
   /** Somebody in this world (a PlayerView), in the shape everything here draws. */
   const personOf = p => ({ id: p.id, name: p.name, color: p.color, initials: p.initials, avatar: p.recipe ?? null, role: p.role, row: p.extra?.row ?? null });
 
+  /** The sign of somebody who looks after this place, or null. It is a picture, so that no name and no tag can be made to look like it. */
+  function office(role) {
+    if (!Object.hasOwn(OFFICE, role ?? '')) return null;
+    return h('span.social-office', { title: OFFICE[role] }, icon('shield-check', 15), h('span.sr-only', null, ` (${OFFICE[role]}) `));
+  }
+
   /** The tag of a Row as a small sewn label, or null for people without one. */
   function tag(row) {
     return row ? h('span.social-tag', { style: { '--tone': HEX.test(row.color) ? row.color : 'var(--bulb)' }, title: row.name }, row.tag) : null;
@@ -55,7 +62,7 @@ export function createKit(app) {
     return h('div.item.social-person', { data: { user: person.id, mark: mark ?? '' } },
       face(person, size),
       h('div.item-main', null,
-        h('div.social-name', null, h('button.social-link', { onclick: () => openPerson(person.id) }, person.name), tag(person.row)),
+        h('div.social-name', null, h('button.social-link', { onclick: () => openPerson(person.id) }, person.name), office(person.role), tag(person.row)),
         sub ? h('div.item-sub', null, sub) : null),
       h('div.social-actions', null, actions));
   }
@@ -65,17 +72,55 @@ export function createKit(app) {
     app.tryUse('accounts')?.profile?.(id);
   }
 
+  // ── the focus ───────────────────────────────────────────────────────────
+  // A button that waits is disabled, and the browser takes the focus away from it. Whoever plays with the keyboard or a gamepad would start again at
+  // the top of the panel. So the focus comes back: to the same button, or, when something else stands there now, to the name in the same row. Never to
+  // another button that does something by itself, because the second half of a double press would press it.
+  const nowhere = () => !document.activeElement || document.activeElement === document.body;
+  const rowOf = el => el.closest('.social-person, .item');
+  const nameIn = row => row?.querySelector('.social-link') ?? null;
+
+  /**
+   * For a page that draws itself anew: keepFocus(el) -> redraw(fn). fn draws; afterwards the focus is on the button with the same data-keep, on the name in the
+   * row of the same person, on the name in the row that has moved up, or on what other() says: the panel itself, if nothing else.
+   */
+  function keepFocus(el, other = () => el.closest('.panel')) {
+    let last = null;                     // { el, keep, user, at } of what had the focus last
+    const rows = () => [...el.querySelectorAll('.social-person')];
+    el.addEventListener('focusin', e => {
+      const row = e.target.closest('.social-person');
+      last = { el: e.target, keep: e.target.dataset.keep ?? null, user: row?.dataset.user ?? null, at: row ? rows().indexOf(row) : -1 };
+    });
+    return fn => {
+      const active = document.activeElement, had = last && (last.el === active || (nowhere() && (last.el.disabled || !last.el.isConnected))) ? last : null;
+      fn();
+      if (!had || had.el.isConnected || !nowhere()) return;
+      const all = rows(), same = had.keep && [...el.querySelectorAll('[data-keep]')].find(b => b.dataset.keep === had.keep && !b.disabled);
+      const next = same || nameIn(all.find(r => r.dataset.user === had.user)) || (had.at >= 0 && nameIn(all[Math.min(had.at, all.length - 1)])) || other();
+      next?.focus({ preventScroll: true });
+    };
+  }
+
   /** A button that does something on the server: it waits, and says so when it did not work. fn may return a promise. */
   function button(label, fn, { icon: name = null, kind = '', title = null, small = true } = {}) {
     const el = h('button', { class: [small && 'small', kind, !label && 'square'].filter(Boolean), title, 'aria-label': label ? null : title }, name ? icon(name, 18) : null, label || null);
+    el.addEventListener('keydown', e => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); });       // a key held down is one press
     el.addEventListener('click', async () => {
       if (el.disabled) return;
+      const had = document.activeElement === el, row = rowOf(el);
       el.disabled = true;
       try { await fn(); } catch (err) { app.ui.toast(err.message, { kind: 'bad' }); }
       el.disabled = false;
+      if (had && nowhere()) (el.isConnected ? el : nameIn(row))?.focus({ preventScroll: true });
     });
     return el;
   }
+
+  // ── fingers ─────────────────────────────────────────────────────────────
+  /** Nobody has touched anything yet when the first sentences come, so the screen is asked as well. */
+  const byTouch = () => app.input.device === 'touch' || (app.input.device !== 'pad' && matchMedia('(pointer: coarse)').matches);
+  /** The way to the People panel, as the beginning of a sentence that ends with what one does there. */
+  const toPeople = what => (byTouch() ? `Open the menu, then People, to ${what}.` : `Press ${app.input.glyph('panel.social.people')} to ${what}.`);
 
   /** 'just now', '5 minutes ago', 'yesterday', '3 weeks ago'. */
   function ago(at) {
@@ -99,5 +144,5 @@ export function createKit(app) {
     app.bus.on('net:back', run);
   }
 
-  return { hidden, around, face, tag, personOf, personRow, openPerson, button, ago, empty, whenOnline, me: () => app.store.get('me')?.id ?? null };
+  return { hidden, around, face, tag, office, personOf, personRow, openPerson, button, keepFocus, byTouch, toPeople, ago, empty, whenOnline, me: () => app.store.get('me')?.id ?? null };
 }

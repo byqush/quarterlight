@@ -3,8 +3,10 @@ import { clipCells, clipProps, cutClip, propsIn } from '../../shared/clip.js';
 import { sizeOf } from '../../shared/volume.js';
 import { boxAt, boxFits, carryCells, clearCells, fillCells, hollowCells, onlyChanges, reflectProps, replaceCells, shapeClip, turnedCorner } from '../../shared/transform.js';
 import { LIMIT } from '../../shared/ids.js';
+import { areThere, bodiesNow, namesOf, shutIn, spare } from '../bodies.js';
 
-const EASE = { place: { free: 90, wait: 100 }, update: { free: 240, wait: 40 } };     // so many at once, then one each `wait` ms: the server takes 120 and 300 in ten seconds
+const TOGETHER = 8;                                                                   // things that are asked for at the same time; client/pace.js knows how many the server takes
+const SLOW_MS = 2000;                                                                 // things that need longer than this to follow are announced
 const WAITING = 12;                                                                   // steps that may wait for the one before
 const GIVE_UP = 3;                                                                    // refusals after which the rest is not even tried
 
@@ -21,7 +23,7 @@ export function createWork(app, core, mirrors) {
 
   /** One thing after the other: a second step on the same selection waits until the server has moved the things of the first. */
   function queue(fn) {
-    if (jobs.length < WAITING) jobs.push({ fn, here: world() });
+    if (jobs.length < WAITING) jobs.push({ fn, here: world() }); else say('The things of the last steps are still on their way. Give them a moment.', 'warn');
     pump();
   }
   function pump() {
@@ -35,43 +37,54 @@ export function createWork(app, core, mirrors) {
     promise.catch(err => app.log.error('Things could not follow their blocks', err)).then(() => { travelling--; pump(); });
   }
 
-  /** Runs fn for every item, first quickly, then at the pace the server allows. */
-  async function paced(items, { free, wait }, fn) {
-    const here = world(), jobs = [];
-    let bad = 0;
-    for (let i = 0; i < items.length && bad < GIVE_UP && world() === here; i++) {
-      if (i >= free) await new Promise(done => setTimeout(done, wait));
-      jobs.push(fn(items[i]).then(ok => { if (!ok) bad++; }));
-      if (i % 12 === 11) await jobs[i];
-    }
-    await Promise.all(jobs);
+  /** Runs fn for every item, a few at a time. How fast they may follow each other is one count for the whole page, see client/pace.js. */
+  async function follows(kind, items, fn) {
+    if (!items.length) return;
+    const here = world(), ms = core.editor.pace.later(kind, items.length);
+    let bad = 0, next = 0;
+    if (ms > SLOW_MS) say(`That is a lot of things at once. They follow within ${Math.ceil(ms / 1000)} seconds.`);
+    const hand = async () => { while (next < items.length && bad < GIVE_UP && world() === here) if (!(await fn(items[next++]))) bad++; };
+    await Promise.all(Array.from({ length: Math.min(TOGETHER, items.length) }, hand));
   }
 
   /**
    * The one way in which this part changes the world.
-   * cells: flat list. places: things to put down. moves: [{ id, to }]. removes: ids.
+   * cells: flat list. places: things to put down. moves: [{ id, to }]. removes: ids. carried: the cells come from somewhere else, so none may be left out.
    * Returns true when something will happen, false when nothing would change, null when it is not possible now (the player has been told).
    */
-  function act(label, { cells = [], places = [], moves = [], removes = [] }) {
+  function act(label, { cells = [], places = [], moves = [], removes = [], carried = false }) {
     if (core.refuse()) return null;
     if (core.editor.busy) { say('The last step is still being built. Give it a moment.', 'warn'); return null; }
-    const list = onlyChanges(world(), cells), entry = core.editor.entry(label), waits = [];
-    if (!list.length && !places.length && !moves.length && !removes.length) return false;
+    const wish = onlyChanges(world(), cells), { cells: list, met } = spare(wish, bodiesNow(app), app.voxels.info.solid), entry = core.editor.entry(label), waits = [];
+    // No block closes around anybody. Something new leaves room for whoever stands there; something carried has left its old place, so it waits until there is room for all of it.
+    if (met.length && carried) { say(`${areThere(met)} standing where it would go. ${met.some(b => b.me) ? 'Step aside and try again.' : 'Wait a moment, or find another place.'}`, 'warn'); return null; }
+    places = places.filter(p => !stands(p));
+    if (!list.length && !places.length && !moves.length && !removes.length) {
+      if (met.length) { say(`${areThere(met)} standing there.`, 'warn'); return null; }
+      return false;
+    }
+    const shut = met.filter(b => shutIn(b, list, world(), app.voxels.info.solid));           // inside something solid the room that is left has no door
     // What is carried far away counts twice, once where it was and once where it goes, so it may need two portions.
-    for (let i = 0; i < list.length; i += LIMIT.volume * 4) { core.edit(list.slice(i, i + LIMIT.volume * 4), { label, into: entry, mirror: false }); waits.push(entry.done); }
+    for (let i = 0; i < list.length; i += LIMIT.volume * 4) { core.edit(list.slice(i, i + LIMIT.volume * 4), { label, into: entry, mirror: false, careful: carried }); waits.push(entry.done); }
     if (places.length || moves.length || removes.length) {
       const things = (async () => {
         if (removes.length) await core.things.remove(removes, { label, into: entry });
-        await paced(moves, EASE.update, m => core.things.update(m.id, m.to, { label, into: entry }));
-        await paced(places, EASE.place, p => core.things.place(p, { label, into: entry }));
+        await follows('update', moves, m => core.things.update(m.id, m.to, { label, into: entry }));
+        await follows('place', places, p => core.things.place(p, { label, into: entry }));
       })();
       waits.push(things);
       follow(things);
     }
     entry.done = Promise.all(waits);
     core.history.push(entry);
+    if (shut.length) say(`Left room for ${namesOf(met)}, but there is no way out of it. Take the step back, or open a way.`, 'warn');
+    else if (met.length) say(`Left room for ${namesOf(met)}.`);
     return true;
   }
+
+  /** The same thing in exactly this place: whoever does something once more, because room was left for somebody, must not get every bench twice. */
+  const same = (a, b) => Math.abs(a - b) < 1e-3;
+  const stands = p => app.props.all().some(q => q.type === p.type && same(q.x, p.x) && same(q.y, p.y) && same(q.z, p.z) && same(q.yaw ?? 0, p.yaw ?? 0) && same(q.scale ?? 1, p.scale ?? 1));
 
   /** Things that the player could not place by hand cannot be copied either. */
   const mayCopy = p => { const def = app.reg.props.get(p.type); return !!def && !def.hidden; };
@@ -82,7 +95,7 @@ export function createWork(app, core, mirrors) {
     const props = inside(box), clip = shapeClip(cutClip(world(), box, props), turns, mirror), next = boxAt(at, clip.size);
     if (!boxFits(next, world().size)) { say('There is no room for that: the world ends here.', 'warn'); return null; }
     const moves = clipProps(clip, at).map((p, i) => ({ id: props[i].id, to: { x: p.x, y: p.y, z: p.z, yaw: p.yaw } }));
-    return act(label, { cells: carryCells(clip, at, box), moves }) === null ? null : next;
+    return act(label, { cells: carryCells(clip, at, box, turns, mirror), moves, carried: true }) === null ? null : next;
   }
 
   /** Where the player looks: along x or z, as { axis, sign }. */

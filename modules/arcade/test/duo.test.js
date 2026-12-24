@@ -119,6 +119,7 @@ test('two browsers finish a match of each game over a long line, and all three a
       assert.deepEqual(a.state, one.state, `${game}: Ann and the server`); assert.deepEqual(b.state, one.state, `${game}: Bob and the server`);
       assert.equal(one.mode, gameOf(game).mode); assert.ok(one.counts);
       t.diagnostic(`${game}: ${one.frames} frames, ${one.score} : ${two.score}`);
+      console.log(`${game} is over`);                                       // a sign of life: tools/test.mjs gives up on a file that says nothing for three and a half minutes
       for (const p of [ann, bob]) { await p.page.evaluate(() => clearInterval(window.robot)); await p.page.keyboard.press('Escape'); await until(async () => !(await look(p)).mine, 4000, 'up again'); }
       await sleep(1000);
     }

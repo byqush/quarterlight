@@ -89,6 +89,8 @@ export function lines(app, motion) {
     draw(rec, app.props.kit);
     if (prop.type === 'motion:wire') otherEnd(rec);
   });
+  // Things are built before the world is entered, and only then their lines are laid (tools.js): the far ends of the wires are known from here on.
+  app.bus.on('world:enter', () => { for (const rec of drawn.values()) if (rec.prop.type === 'motion:wire') otherEnd(rec); });
   app.bus.on('world:leave', () => { for (const id of [...drawn.keys()]) forget(id); });
 
   // ── taking hold by hand ───────────────────────────────────────────────

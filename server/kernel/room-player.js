@@ -138,19 +138,36 @@ export class RoomPlayer {
 
   /** Back to the last place that was fine. The budgets of the check are kept, so trying again and again gains nothing. */
   _refuse(why, yaw) {
+    const shut = this._move.shut(), built = shut?.built === true;
     this._kernel.metrics.count(`move.refused.${why}`);
-    this._kernel.bus.emit('player:refused', { room: this.room, player: this, why });
-    this._kernel.log.debug(`${this.name}: step refused (${why})`);
+    this._kernel.bus.emit('player:refused', { room: this.room, player: this, why, built });
+    this._kernel.log.debug(`${this.name}: step refused (${why})${shut ? ', let out' : ''}`);
+    if (shut) { this._letOut(shut, yaw); return; }
     if (why === 'hover') {                                   // back into the air would never end: down to the ground
       const down = this.room.space.drop({ x: this.x, y: this.y, z: this.z, width: BODY.width, height: BODY.height }, DROP);
       if (down >= DROP) { this.respawn('void'); return; }
       this.teleport(this.x, this.y - down, this.z, yaw, 'refused');
       return;
     }
+    this._sendBack(yaw);
+  }
+  _sendBack(yaw) {
     this.vx = this.vy = this.vz = 0;
     this._warp = this.room.nextWarp(this.id);
     this._touch();
     this.send('you.warp', { x: this.x, y: this.y, z: this.z, yaw, reason: 'refused', warp: this._warp });
+  }
+
+  /** Blocks or a thing were put where it stands: to the nearest room, because back into the rock would never end. The way there is paid for, so nobody climbs or races like this. */
+  _letOut({ at, built }, yaw) {
+    if (at) {
+      this._move.letOut(at);
+      [this.x, this.y, this.z] = at;
+      this._remember();
+      if (built) this._pushed('teleport', 300);              // height that came from the server, not from a wing
+      this._sendBack(yaw);
+    } else this.respawn();
+    if (built || !at) this.send('notice', { text: at ? 'Something was built where you stood. This is the nearest free spot.' : 'You were walled in with no way out, so you are back at the start.', kind: 'info' });
   }
 
   /** The line broke. The body stays where it is, so friends see that somebody will be back. */

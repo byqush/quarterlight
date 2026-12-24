@@ -59,8 +59,8 @@ export const AIR_HELP = [
     id: 'motion:air', title: 'The awning', group: 'Moving',
     body: 'Step off something high and hold [[jump]]. A striped shop awning snaps open over your back, and you fly. Let go and it folds. Nobody has to earn it.\n\n'
       + '- Look down and you race. Look up, and the speed becomes height again. You never get back quite as much as you spent.\n'
-      + '- Look to the side to turn. The keys for left and right lean you further into the curve.\n'
-      + '- The key for walking backwards is the brake.\n'
+      + '- Look to the side to turn. Steer left or right as well, and you lean further into the curve.\n'
+      + '- Steer backwards to brake.\n'
       + '- Before you land, look up a little: the wing slows down and sets you on your feet.\n\n'
       + 'A column of wind carries you up and holds you while you do nothing. Walk forwards to leave it, or ride it to the top. A ring of bulbs throws you on, whichever side you come from.\n\n'
       + 'In a world where you may build, both stand on the shelf under Movement. The updraft has a height and a strength, the ring can point up or down.',

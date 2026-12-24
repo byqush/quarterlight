@@ -78,7 +78,7 @@ export function createTape(o, hand, { every = TAPE.everyMs, most = TAPE.most } =
   // ── noting ──────────────────────────────────────────────────────────────
   function sessionOf(world) {
     let s = sessions.get(world);
-    if (!s) sessions.set(world, s = { world, since: 0, by: new Set(), cells: 0, chunks: null, things: null, work: Promise.resolve() });
+    if (!s) sessions.set(world, s = { world, since: 0, by: new Set(), cells: 0, chunks: null, things: null, begin: null, work: Promise.resolve() });
     return s;
   }
   /** Everything about one world happens one after the other. */
@@ -94,11 +94,11 @@ export function createTape(o, hand, { every = TAPE.everyMs, most = TAPE.most } =
     if (userId) s.by.add(userId);
     if (s.since) return;
     s.since = k.now();
-    if (!db.get('SELECT 1 FROM ops_moments WHERE world = ? LIMIT 1', world) && !s.starting) {
+    if (!db.get('SELECT 1 FROM ops_moments WHERE world = ? LIMIT 1', world) && !s.starting && !s.begin) {
       // The very first stroke in this world. It is on the screens but not on the disk yet, so what is saved there is how it all began.
       const at = s.since, props = worlds.props(world);
       s.starting = true;
-      queue(s, async () => { await write(s, { kind: 'start', at, chunks: await chunksOf(world), props, by: [], cells: 0 }); }).catch(err => log.error('the tape could not begin:', err)).finally(() => { s.starting = false; });
+      queue(s, async () => { s.begin = { kind: 'start', at, chunks: await chunksOf(world), props, by: [], cells: 0 }; await begin(s); }).catch(err => log.error('the tape could not begin:', err)).finally(() => { s.starting = false; });
     }
   }
 
@@ -114,6 +114,13 @@ export function createTape(o, hand, { every = TAPE.everyMs, most = TAPE.most } =
   });
   // Blocks come another way. Flying is asked for with nothing but the room, and must go on.
   worlds.guard(({ world, action, detail }) => (action === 'build' && running.has(world.id) && !(detail?.room && Object.keys(detail).length === 1) ? RUNNING : undefined));
+
+  /** Writes the first moment. When that fails it is kept: nobody could ever find out again how it all began. */
+  async function begin(s) {
+    if (!s.begin) return;
+    await write(s, s.begin);
+    s.begin = null;
+  }
 
   // ── writing a moment ────────────────────────────────────────────────────
   /** What the tape says at its end: chunk -> data, thing -> its text. Read in small pieces and kept while the world is open. */
@@ -179,6 +186,7 @@ export function createTape(o, hand, { every = TAPE.everyMs, most = TAPE.most } =
       const by = [...s.by], { cells, since } = s;
       s.by.clear(); s.cells = 0; s.since = 0;
       try {
+        await begin(s);
         const at = k.now(), chunks = await chunksOf(world);
         await breathe();                                     // the things are read whole, so they have a turn of their own
         const moment = await write(s, { kind, at, chunks, props: worlds.props(world), by, cells, anyway });
@@ -352,7 +360,7 @@ export function createTape(o, hand, { every = TAPE.everyMs, most = TAPE.most } =
       for (const r of everyone()) r.send(MSG.rewinding, job.told(true));
       const done = await play(room, job, plan, () => hand.ask('more', { world: id }));
       for (const r of everyone()) free(r);
-      worlds.update(id, { spawn: world.spawn });              // pictures of this world are old now, and only this says so
+      try { worlds.update(id, { spawn: world.spawn }); } catch (err) { log.warn('the picture of a world stays old:', err); }      // pictures of this world are old now, and only this says so
       log.info(`${user.name} ran the tape of ${world.name} back: ${done.cells} blocks, ${done.things} things`);
       bus.emit('ops:rewound', { world, userId: user.id, moment: wanted.id });
       return done;

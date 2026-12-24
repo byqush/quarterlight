@@ -97,9 +97,9 @@ export function createLightning(app, a) {
   let next = null, age = Infinity;
 
   function strike(s) {
-    engine.flash(LIGHT, 0.22 + 0.75 * s.power, 420);                    // whoever asked for less motion gets a slow, faint glow from it, and no bolt
+    a.flash(LIGHT, 0.22 + 0.75 * s.power, 420);                         // where light has to stay steady it is a slow, faint glow, and no bolt
     rolling.push({ at: s.at + s.distance / SOUND * 1000, strike: s });
-    if (a.calm()) return;
+    if (a.steady()) return;
     geometry.instanceCount = forge(data, s, camera.position.x, camera.position.y, camera.position.z);
     buffer.needsUpdate = true;
     age = 0;

@@ -13,6 +13,7 @@ import { BUILD, KINDS, createBodies, stillPose } from '../client/pets/bodies.js'
 import { createFollow } from '../client/pets/follow.js';
 import folkModule from '../server/index.js';
 import { server, sleep } from '../../../tools/testkit.mjs';
+import { atEveryPayment } from './power-cut.js';
 
 const only = ['core', 'hub', 'accounts', 'economy', 'folk'], data = mkdtempSync(path.join(os.tmpdir(), 'folk-pets-'));
 let s;
@@ -187,7 +188,9 @@ test('a lost thing: smelled only by its owner, taken only near by, once, five a 
   p.teleport(scent.x + FIND_REACH + 0.5, scent.y, scent.z, 0);
   await assert.rejects(ivy.request(MSG.find, { id: scent.id }), /cannot reach/);
   p.teleport(scent.x + 1, scent.y, scent.z, 0);
-  const both = await Promise.allSettled([1, 2].map(() => ivy.request(MSG.find, { id: scent.id })));
+  let both = null;
+  const cut = await atEveryPayment(s.kernel, `user:${ivy.me.id}`, 'pets', async () => { both = await Promise.allSettled([1, 2].map(() => ivy.request(MSG.find, { id: scent.id }))); });
+  assert.deepEqual(cut.map(v => v?.today ?? 0), [0], 'the thing and the coins are written down together');
   assert.equal(both.filter(r => r.status === 'fulfilled').length, 1, 'once');
   const found = both.find(r => r.status === 'fulfilled').value;
   assert.equal(s.kernel.inventory.count(ivy.me.id, found.item), 1);
@@ -213,7 +216,10 @@ test('whoever has lost it takes it back, once, and is glad', async () => {
   const near = async () => { const at = part().street.where(p.room, who); p.teleport(at.x + 1, at.y, at.z, 0); return lea.request(MSG.talk, { who }); };
   const scene = await near(), option = scene.options.find(o => o.label.includes(lost.title));
   assert.ok(option, JSON.stringify(scene.options));
-  const friend = part().talk.friendship(lea.me.id, who), answer = await lea.request(MSG.choose, { who, pick: option.id });
+  const friend = part().talk.friendship(lea.me.id, who);
+  let answer = null;
+  const cut = await atEveryPayment(s.kernel, `user:${lea.me.id}`, 'pets', async () => { answer = await lea.request(MSG.choose, { who, pick: option.id }); });
+  assert.deepEqual(cut.map(v => v?.back?.[lost.id] ?? null), [null], 'given back and thanked for in one step');
   assert.ok(answer.text.length > 20, 'a sentence of thanks');
   assert.equal(s.kernel.inventory.count(lea.me.id, lost.id), 0);
   assert.ok(part().talk.friendship(lea.me.id, who) > friend);

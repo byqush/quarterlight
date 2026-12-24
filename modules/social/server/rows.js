@@ -10,6 +10,7 @@
 //   social.row.places  { places: { userId: place } }   somebody of the Row moved, came or left: far smaller than the whole Row
 import { cleanLook, brightest } from '../shared/banner.js';
 import { MOST, RANKS, TIME } from '../shared/messages.js';
+import { mixes, soundsOfficial, tagSoundsOfficial, twin, twinTag, visible } from './names.js';
 
 const BANNER = 'social:banner';
 const TOGETHER = 60;                     // ms: changes that happen this close together are sent once
@@ -18,16 +19,17 @@ const SLICE = 3;                         // ms of sending at a time, so that a l
 const NOT_AGAIN = 120000;                // ms before somebody who said no can be asked again by the same Row
 const NAME = /^[\p{L}\p{M}\p{Nd} '’&!?.,:+-]+$/u;
 const TAG = /^[\p{L}\p{Nd}]{2,4}$/u;
-const TAKEN_BY_THE_HOUSE = new Set(['admin', 'admins', 'moderator', 'moderators', 'system', 'server', 'staff', 'support', 'official', 'quarterlight', 'amalgam', 'collectors']);
 
 const fold = name => name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{Nd}]+/gu, ' ').trim();
+/** What a name and a tag look like. Rows are kept apart by this, not by their letters. */
+const lookOf = row => ({ name: twin(fold(row.name)), tag: twinTag(row.tag) });
 const same = (a, b) => JSON.stringify(cleanLook(a)) === JSON.stringify(cleanLook(b));
 
 export function createRows(s) {
   const { k } = s, { db } = k;
   const rows = new Map();                // id -> row
   const standing = new Map();            // user id -> row
-  const names = new Map(), tags = new Map();         // folded name, tag -> row
+  const names = new Map(), tags = new Map();         // what the name and the tag look like -> row
   const links = new Map();               // world id -> row. A world hangs under one Row only: the one its owner stands in
   const invites = new Map();             // 'row user' -> { row, from, until, no }
 
@@ -36,16 +38,24 @@ export function createRows(s) {
     const row = { id, name, tag, motto, look: cleanLook(look), created, rallyAt: 0, members: new Map(), worlds: new Map(), card: null, order: null };
     describe(row);
     rows.set(id, row);
-    names.set(fold(name), row);
-    tags.set(tag, row);
+    claim(row);
     return row;
+  }
+  function claim(row) {
+    const look = lookOf(row);
+    names.set(look.name, row);
+    tags.set(look.tag, row);
+  }
+  function release(row) {
+    const look = lookOf(row);
+    if (names.get(look.name) === row) names.delete(look.name);           // two old Rows may look the same: each gives up only its own
+    if (tags.get(look.tag) === row) tags.delete(look.tag);
   }
   /** What of() hands out. One frozen object for everybody, replaced when the Row changes. */
   function describe(row) { row.card = Object.freeze({ id: row.id, name: row.name, tag: row.tag, color: brightest(row.look) }); }
   function forget(row) {
     rows.delete(row.id);
-    names.delete(fold(row.name));
-    tags.delete(row.tag);
+    release(row);
     for (const id of row.worlds.keys()) links.delete(id);
     for (const [key, i] of invites) if (i.row === row) invites.delete(key);
   }
@@ -182,19 +192,28 @@ export function createRows(s) {
     return text;
   }
   function goodName(raw, self) {
-    const name = label(raw.normalize('NFC'), 'name'), key = fold(name);
+    const plain = visible(raw).normalize('NFC').replace(/\s+/g, ' ').trim();
+    if (self && plain === self.name) return plain;                             // whoever only changes the banner keeps the name, also one from before a new rule
+    const name = label(plain, 'name'), key = fold(name);
+    if ([...name].length < 3) k.fail('The name of a Row has at least 3 characters.');
     if (!NAME.test(name) || /\p{M}{3}/u.test(name)) k.fail('The name of a Row can use letters, digits, spaces and simple punctuation.');
     if (key.replace(/ /g, '').length < 2) k.fail('The name of a Row needs at least two letters or digits.');
-    if (TAKEN_BY_THE_HOUSE.has(key)) k.fail('That name is reserved. Please choose another one.');
-    const other = names.get(key);
-    if (other && other !== self) k.fail(`There already is a Row called ${other.name}. Please choose another name.`);
+    const seen = k.users._fold?.(name) ?? '';                                   // in small letters, so it is asked only where it found more than capitals
+    if (soundsOfficial(name) || (seen !== name.toLowerCase() && soundsOfficial(seen))) k.fail('That name is reserved: it sounds like the people who look after this place, or like the house itself. Please choose another one.');
+    const other = names.get(twin(key));
+    if (other && other !== self) k.fail(`There already is a Row called ${other.name}${fold(other.name) === key ? '' : ', and the two look the same'}. Please choose another name.`);
+    if (mixes(name)) k.fail('One word of that name mixes two alphabets whose letters look alike, so people would take it for another name. Write each word in one alphabet.');
     return name;
   }
   function goodTag(raw, self) {
-    const tag = label(raw.normalize('NFKC').toUpperCase(), 'tag');
+    const plain = visible(raw).normalize('NFKC').toUpperCase().trim();
+    if (self && plain === self.tag) return plain;
+    const tag = label(plain, 'tag');
     if (!TAG.test(tag)) k.fail('A tag has 2 to 4 letters or digits.');
-    const other = tags.get(tag);
-    if (other && other !== self) k.fail(`The tag ${tag} belongs to ${other.name}. Please choose another one.`);
+    if (tagSoundsOfficial(tag)) k.fail(`The tag ${tag} is reserved: beside a name it looks like the sign of somebody who looks after this place. Please choose another one.`);
+    const other = tags.get(twinTag(tag));
+    if (other && other !== self) k.fail(`The tag ${other.tag} belongs to ${other.name}${other.tag === tag ? '' : `, and ${tag} looks the same`}. Please choose another one.`);
+    if (mixes(tag)) k.fail('That tag mixes two alphabets whose letters look alike. Write it in one alphabet.');
     return tag;
   }
 
@@ -232,11 +251,9 @@ export function createRows(s) {
     };
     db.run('UPDATE social_rows SET name = ?, name_key = ?, tag = ?, motto = ?, look = ? WHERE id = ?', next.name, fold(next.name), next.tag, next.motto, JSON.stringify(next.look), row.id);
     const repaint = !same(row.look, next.look);
-    names.delete(fold(row.name));
-    tags.delete(row.tag);
+    release(row);
     Object.assign(row, next);
-    names.set(fold(row.name), row);
-    tags.set(row.tag, row);
+    claim(row);
     describe(row);
     for (const id of row.members.keys()) wear(id);
     if (repaint) for (const room of k.rooms.all()) for (const prop of room.props.all(BANNER)) paint(room, prop);

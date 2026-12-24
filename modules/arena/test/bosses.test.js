@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { until, yard } from './stage.js';
 import { sleep } from '../../../tools/testkit.mjs';
+import { FLAGS } from '../../../shared/constants.js';
 import { BOARD, ENT, MARK, MSG, PROP, STATE } from '../shared/ids.js';
 import { ARMOUR, BOSSES, KIT_LIMIT, KIT_STATE, clock, isOpen } from '../shared/bosses.js';
 import { G } from '../shared/plan.js';
@@ -136,6 +137,27 @@ test('the bell of the hall: starts, is won, writes the time and pays once; is lo
   assert.equal(bout.closed, true);
 });
 
+test('whoever did the damage is paid and timed, out of light at the end or back at the bell', async t => {
+  const { s, k, room, arena, ann, bob, stop } = await yard({ only: ['core', 'arena', 'economy'] });
+  t.after(stop);
+  const cy = await s.client({ name: 'Cy' });
+  await cy.enter('breakers');
+  const bell = room.props.all(PROP.bell)[0], mark = room.world.marks[MARK.bell][0], hall = room.data.arenaHall, all = [ann, bob, cy], bodies = all.map(c => room.players.get(c.me.id)), coins = () => all.map(c => k.wallet.balance(c.me.id));
+  const ring = async i => { bodies[i].teleport(mark.x + 1, G, mark.z + 1); await all[i].request(MSG.boss, { do: 'ring', boss: 'press', prop: bell.id }); const f = arena.fight.of(bodies[i]); f.safeUntil = Infinity; return f; };
+  const fighters = [await ring(0), await ring(1), await ring(2)], { run } = hall, { boss } = run, before = coins();
+  await until(() => room.now > run.since + 300, 5000);
+  const hit = (by, n) => { boss.safeUntil = 0; boss.boss.play('open', 60000); arena.fight.hurt(boss, n, { by }); };
+  hit(fighters[0], 300); hit(fighters[2], 300);
+  run.bout.leave(bodies[0], 'out'); run.bout.leave(bodies[2], 'out');
+  boss.boss.phase = 2;                                                         // so far that nobody new would be timed
+  await ring(0);
+  assert.ok(run.names.get(ann.me.id).dealt >= 300 && run.names.get(ann.me.id).timed, 'ringing again takes nothing away');
+  hit(fighters[1], 1e5);
+  assert.deepEqual(coins().map((n, i) => n - before[i]), all.map(() => BOSSES.press.worth));
+  assert.deepEqual(k.scores.top(BOARD.press, 5).map(r => [r.name, r.meta.people]).sort(), [['Ann', 3], ['Bob', 3], ['Cy', 3]]);
+  assert.deepEqual([...room.state.get(STATE.boss).last.names].sort(), ['Ann', 'Bob', 'Cy']);
+});
+
 /** A world of Ann's own with a kit in it. */
 async function own(t, only) {
   const { s, k, ann, bob, stop } = await yard({ only });
@@ -192,6 +214,31 @@ test('the kit without a wire: says what is missing, fights, and leaves nothing b
   assert.equal(arena.fight.of(p), null, 'and no ground to fight on');
   await until(() => shown(bell) === 'nopost');
   assert.equal(k.scores.top(BOARD.press, 5).length, 0);
+});
+
+test('the light leaves its builder alone, and nobody else who only says that he builds', async t => {
+  const { k, world, ann, bob, room, arena, put, shown, p } = await own(t, ['core', 'arena']);
+  const post = put(PROP.post, 64, 40, { r: 8, sides: 'each' }), body = (c, flags) => c.move(64, 8, c === ann ? 41 : 38, { flags });
+  await until(() => shown(post) === 'ready');
+  p.flags |= FLAGS.BUILDING; p.teleport(64, 8, 41);
+  await sleep(100);
+  for (let i = 0; i < 8; i++) { body(ann, FLAGS.GROUND | FLAGS.BUILDING); await sleep(100); }
+  assert.ok(!arena.fight.of(p), 'nobody is pulled into a fight who is building');
+  body(ann, FLAGS.GROUND);
+  await until(() => arena.fight.of(p));                                        // the tools are away
+  body(ann, FLAGS.GROUND | FLAGS.BUILDING);
+  await until(() => !arena.fight.of(p));
+
+  await bob.enter(world.slug);
+  assert.equal(k.worlds.can(k.users.get(bob.me.id), world, 'build', { room }), false);
+  const q = room.players.get(bob.me.id);
+  q.teleport(64, 8, 38);
+  await sleep(100);
+  body(bob, FLAGS.GROUND | FLAGS.BUILDING);
+  await until(() => arena.fight.of(q));
+  body(bob, FLAGS.GROUND | FLAGS.BUILDING);
+  await sleep(500);
+  assert.ok(arena.fight.of(q) && q.flags & FLAGS.BUILDING, 'a flag is no way out of a blow');
 });
 
 test('the kit: machines have a limit, pack up when nobody comes back, and a bell that goes takes its boss', async t => {

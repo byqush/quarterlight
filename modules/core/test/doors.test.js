@@ -42,6 +42,32 @@ test('a door leads to its world, and a private one only its wright through', asy
   assert.equal(info.people, 0);
 });
 
+test('a door to a private world shows neither its light nor its sky, only the service for other modules does', async () => {
+  const env = { zenith: '#123456', horizon: '#654321' };
+  const secret = await s.kernel.worlds.create({ name: 'Glowing', template: 'core:void', ownerId: ann.me.id, visibility: 'private', env });
+  secret.glow = 0.8;
+  const { door } = await bob.request('core.door', { world: secret.id }), { door: plain } = await bob.request('core.door', { world: (await s.kernel.worlds.create({ name: 'Plain', template: 'core:void', ownerId: ann.me.id, visibility: 'private' })).id });
+  assert.equal(door.glow, 0);
+  assert.notEqual(door.sky.zenith, '#123456');
+  assert.deepEqual(door, plain, 'one private world looks like the other');
+  const inside = s.kernel.use('core.doors').info(secret.id);
+  assert.equal(inside.glow, 0.8); assert.equal(inside.sky.zenith, '#123456');
+});
+
+test('worlds the wizard does not offer have no house copy behind a door', async () => {
+  const { templates } = s.kernel.reg, count = () => s.kernel.db.all('SELECT id FROM worlds').length, had = count();
+  let x = 20;
+  for (const how of ['hidden', 'system']) {
+    const id = `core:test-${how}`;
+    templates.add({ ...templates.get('core:void'), id, title: 'The answer', [how]: true });
+    const door = add('core:portal', x += 4, { world: `show:${id}` });
+    beside(ann.me.id, door);
+    await assert.rejects(use(ann, door), /gone/);
+    assert.equal((await ann.request('core.door', { world: `show:${id}` })).door, null, 'and nothing is told about it');
+  }
+  assert.equal(count(), had);
+});
+
 test('two people at a show door get the same house copy, built once', async () => {
   const door = add('core:portal', 52, { world: 'show:core:void' });
   const before = await ann.request('core.door', { world: 'show:core:void' });

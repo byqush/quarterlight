@@ -3,8 +3,9 @@
 // Distance is paid from a budget that refills with time. After a silence it holds what the person could have walked meanwhile, so a
 // burst of delayed reports passes, while the sum of all steps can never be faster than the speed that is allowed.
 import { BODY } from '../../shared/constants.js';
-import { cellShape } from '../../shared/cells.js';
-import { MOVE } from '../../shared/physics.js';
+import { MOVE, isWall } from '../../shared/physics.js';
+
+export { isWall };
 
 const SLACK = 1.15;                      // clocks and rounding never agree completely
 const FREE = 1.5;                        // metres that are always there
@@ -20,6 +21,7 @@ const BURIED_MS = 3000;                  // time to work oneself out of blocks t
 const HOVER_MS = 2500;                   // nobody hangs in the air longer than this without falling
 const FAST_MS = 1500;                    // speed from a jump, a hook or a vehicle fades over this time
 const EDIT_GRACE_MS = 1000;              // blocks that appear around somebody do not count against them for this long
+const SHUT_MS = 5000;                    // whoever is stuck this soon after blocks have changed was built in, and did not creep there
 const RIDE = 6;                          // metres between a seated person and the vehicle at most, and
 const RIDE_LAG = 0.35;                   // seconds of its speed on top: passengers see it a little in the past
 const UPDRAFT = 60;                      // metres a rising wind may carry somebody at least; to its top in any case
@@ -43,6 +45,8 @@ export class Reach {
     this.left -= metres;
     return true;
   }
+  /** A way the server chose costs as much as one's own. It never leaves a debt that would hold up honest steps. */
+  pay(metres) { this.left = Math.max(0, this.left - metres); }
 }
 
 export class MoveCheck {
@@ -62,6 +66,8 @@ export class MoveCheck {
     this.lift = 0;
     this.pull = 0;                       // the gravity these heights were worked out with
     this.graceUntil = 0;
+    this.builtAt = -1e9;                 // when blocks changed around it
+    this.shutAt = this.shutFrom = -1e9;  // when it was last refused inside a thing without a way out, and since when that goes on
     this.free = false; this.freeAt = -1e9;
   }
 
@@ -74,6 +80,16 @@ export class MoveCheck {
     this.topY = this.airY = this.player.y;
     this.rise = this.jump(); this.pull = this.gravity();
     this.fast = 0; this.touchAt = 0;
+  }
+
+  /** The server puts the body into the nearest room, see shut(). Budgets and heights stay as they are: whoever gets refused on purpose gains nothing. */
+  letOut([x, y, z]) {
+    const p = this.player;
+    this.reach.pay(Math.hypot(x - p.x, z - p.z));
+    this.climb.pay(Math.max(0, y - p.y));
+    this.held = this.airAt = this.room.now;
+    this.airY = y;
+    this.buriedAt = 0;
   }
 
   /** Something on the server throws this player around. */
@@ -154,8 +170,10 @@ export class MoveCheck {
   }
   /** Ground under the feet, water, or something made for climbing. A bare wall at one's side is none of them. */
   carried(s) {
-    const { room } = this, { voxels } = room;
-    if (!room.space.fits(s.x, s.y - WANT, s.z, UNDER, WANT - 0.02) || room.inLiquid(s.x, s.y, s.z)) return true;
+    const { room } = this, { voxels, space } = room;
+    // Whoever says they are partly inside a wall does not stand on it: then only what is below the middle counts.
+    const width = space.fits(s.x, s.y + 0.3, s.z, UNDER, 0.8) ? UNDER : 0.1;
+    if (!space.fits(s.x, s.y - WANT, s.z, width, WANT - 0.02) || room.inLiquid(s.x, s.y, s.z)) return true;
     const { climb } = voxels.info;
     for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) if (climb[voxels.get(s.x + (i & 1 ? 0.7 : -0.7), s.y + j * 0.9, s.z + (i & 2 ? 0.7 : -0.7)) & 1023]) return true;
     for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) if (climb[voxels.get(s.x + (i === 0 ? 0.7 : i === 1 ? -0.7 : 0), s.y + j * 0.9, s.z + (i === 2 ? 0.7 : i === 3 ? -0.7 : 0)) & 1023]) return true;
@@ -258,8 +276,21 @@ export class MoveCheck {
   }
 
   /** Blocks have just changed around this player. */
-  excuse() { this.graceUntil = this.room.now + EDIT_GRACE_MS; }
-}
+  excuse() { this.builtAt = this.room.now; this.graceUntil = this.builtAt + EDIT_GRACE_MS; }
 
-/** True for a block that fills its whole cell; slabs, stairs and slopes do not count. */
-export const isWall = (cell, solid) => cell !== 0 && solid[cell & 1023] === 1 && cellShape(cell) === 0;
+  /**
+   * Somebody inside something solid cannot be put back there: their browser looks for the way out again and again. null for everybody else, otherwise
+   * { at, built }. at: the nearest room, null when there is none far and wide. built: blocks were put around them, so it is not their doing.
+   * Through a wall only those are let out who were built in; whoever stands in a thing finds a way around walls.
+   */
+  shut() {
+    const { room, player: p } = this, { space } = room, rock = space.buried(p.x, p.y, p.z);
+    if (!rock && (p.mode === 'seat' || space.fits(p.x, p.y + 0.02, p.z, BODY.width - 0.04, BODY.crouch - 0.04))) return null;
+    const built = rock || room.now - this.builtAt < SHUT_MS;
+    const at = space.wayOut(p.x, p.y, p.z, BODY.width, BODY.height, built ? null : (x, y, z) => !this.throughWall(p, { x, y, z }));
+    if (at || rock) return { at, built };
+    if (room.now - this.shutAt > 1000) this.shutFrom = room.now;      // a thing between walls: it may be a door or a platform on its way, so it gets a moment
+    this.shutAt = room.now;
+    return room.now - this.shutFrom > BURIED_MS ? { at, built } : null;
+  }
+}

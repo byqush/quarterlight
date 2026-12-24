@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MARK, PROP, STATE, DOUBLES } from '../shared/ids.js';
@@ -126,6 +127,37 @@ test('in the city three machines stand on the pavement, and a door of our own', 
   const room = roomOf(s, 'overglass'), front = room.props.all(PROP.cabinet), door = room.props.all('core:portal').find(p => p.data.world === 'tuppenny');
   assert.equal(front.length, 3); assert.equal(new Set(front.map(p => p.data.game)).size, 3);
   assert.equal(door.by, 'arcade');
+});
+
+test('after a restart the same machines stand there, and the house still knows what was played', { timeout: 60000 }, async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ql-hall-')), things = s => ['tuppenny', 'overglass'].map(slug => roomOf(s, slug).props.all().filter(p => p.by === 'arcade').map(p => [p.id, p.type, p.x, p.z]));
+  const start = async () => { const s = await server({ only: ['core', 'arcade'], data }), ann = await s.client({ name: 'Ann', password: 'lanterns at noon' }); await ann.enter('overglass'); await ann.enter('tuppenny'); return { s, ann }; };
+  let { s, ann } = await start();
+  try {
+    const before = things(s), room = roomOf(s, 'tuppenny'), machine = room.props.all(PROP.cabinet).find(p => p.data.game === 'tram'), { id } = machine;
+    assert.ok(before[0].length > 20 && before[1].length === 4);
+    beside(playerOf(s, room, 'Ann'), machine);
+    const run = await ann.request('arcade.play', { id }), tape = new Tape(gameOf(run.game), run.seed, run.opts), keys = [], realNow = s.kernel.now;
+    assert.equal((await ann.request('arcade.watch', { id, run: run.run })).run, run.run, 'it is going on');
+    for (let held = 0; !(tape.state.score > 0) && tape.frame < 3000;) {
+      const want = gameOf('tram').demo(tape.state, 0) ? KEY.A : 0;
+      if (want !== held) { held = want; keys.push([tape.frame, held]); tape.push(0, tape.frame, held); }
+      tape.step();
+    }
+    const { score } = tape.state, over = ann.next('arcade.result');
+    s.kernel.now = () => realNow() + tape.frame * 1000 / 60;               // instead of playing for so long
+    try { await ann.request('arcade.keys', { id, run: run.run, upto: tape.frame, keys }); } finally { s.kernel.now = realNow; }
+    await ann.request('arcade.leave', { id });
+    assert.equal((await over).score, score);
+    await s.stop();
+    ({ s, ann } = await start());
+    assert.deepEqual(things(s), before, 'whoever stood at a machine still stands at it');
+    assert.deepEqual(await ann.request('arcade.watch', { id, run: run.run }), { run: 0, was: { score } });
+    assert.deepEqual(await ann.request('arcade.watch', { id, run: run.run + 1 }), { run: 0, was: null }, 'nobody has heard of that one');
+    const bob = await s.client({ name: 'Bob' });
+    await bob.enter('tuppenny');
+    assert.equal((await bob.request('arcade.watch', { id, run: run.run })).was, null, 'only whoever has played it is told');
+  } finally { await s.stop(); fs.rmSync(data, { recursive: true, force: true, maxRetries: 5 }); }
 });
 
 test('parts are found one by one, near by only, and kept', async t => {

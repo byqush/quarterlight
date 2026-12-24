@@ -205,9 +205,63 @@ test('rock is no way to travel for somebody who was built in', async () => {
   const { room, mal, end } = await arena({}, () => {});
   await put(mal, 64, GROUND, 64);
   box(room, [50, GROUND, 58], [110, GROUND + 6, 70]);
-  await insist(mal, 7500, [0.4, 0, 0]);                      // 60 metres of rock, at walking speed
+  let far = 0;
+  const off = room.onTick(() => { const p = body(mal); if (p && room.walled(p.x, p.y + 0.9, p.z)) far = Math.max(far, p.x); });
+  await insist(mal, 4500, [0.4, 0, 0]);                      // 60 metres of rock, at walking speed
+  off();
   assert.ok(reasons(mal).includes('wall'));
-  assert.ok(body(mal).x < 64 + 3.6 * BODY.sprint * 1.15 + 4, `he came ${(body(mal).x - 64).toFixed(1)} m far`);
+  assert.ok(far < 64 + 3.6 * BODY.sprint * 1.15 + 4, `he came ${(far - 64).toFixed(1)} m far`);
+  assert.ok(body(mal).y >= GROUND + 7, 'and then he stands on top of it');
+  await end();
+});
+
+test('a visitor who is walled in is let out once, is told, and is no suspect', async () => {
+  const { room, mal: vera, end } = await arena();
+  await put(vera, 40.5, GROUND, 40.5);
+  vera.clear();
+  box(room, [36, GROUND, 36], [45, GROUND + 4, 45]);
+  // As her page does it: it jumps to the next free place, five metres up, and goes on from wherever the server puts her.
+  await once(vera, 40.5, GROUND + 5, 40.5);
+  await until(() => vera.warp === body(vera)._warp, 'the answer');
+  assert.deepEqual([vera.you.x, vera.you.z], [40.5, 40.5]);
+  assert.ok(Math.abs(vera.you.y - GROUND - 5) < 0.02, `at ${vera.you.y}`);
+  assert.equal(vera.got('notice').length, 1);
+  await insist(vera, 500, [0.2, 0, 0]);
+  assert.equal(refused(vera), 1, 'she walks on');
+  assert.ok(body(vera).x > 41.5);
+  await end();
+});
+
+test('being let out is no ladder and no engine for somebody who leans into a wall and gets refused on purpose', async () => {
+  const { room, mal, end } = await arena(), at = 33.05;       // the wall ends at 33, his middle is five centimetres in front of it
+  box(room, [20, GROUND, 30], [100, GROUND + 14, 32]);
+  /** One step along the wall and one that is nonsense, so that the server puts him somewhere. */
+  const lean = async (ms, dx, dy) => {
+    for (const until = performance.now() + ms; performance.now() < until;) {
+      const p = body(mal);
+      mal.move(p.x + dx, p.y + dy, at); await sleep(25);
+      mal.move(p.x, p.y + 60, p.z); await sleep(25);
+    }
+  };
+  await put(mal, 40.5, GROUND, 34.5); await once(mal, 40.5, GROUND, at);
+  let high = 0;
+  const off = room.onTick(() => { high = Math.max(high, body(mal)?.y ?? 0); });
+  await lean(2500, 0, 1.3);
+  off();
+  assert.ok(high < GROUND + 13, `he came ${(high - GROUND).toFixed(1)} m up a wall of 15`);
+  await put(mal, 24.5, GROUND, 34.5); await once(mal, 24.5, GROUND, at);
+  await lean(3000, 1.4, 0);
+  const far = body(mal).x - 24.5;
+  assert.ok(far < BODY.sprint * 1.15 * 3.1 + 8, `${far.toFixed(1)} m in three seconds`);
+  await end();
+});
+
+test('nobody arrives inside what was built over the spawn, however high', async () => {
+  const { room, mal, end } = await arena();
+  box(room, [50, GROUND, 50], [78, GROUND + 40, 78]);
+  await mal.request('respawn');
+  await until(() => mal.warp === body(mal)._warp && body(mal).y > GROUND + 40, 'the respawn on top');
+  assert.ok(room.space.fits(body(mal).x, body(mal).y + 0.01, body(mal).z));
   await end();
 });
 
@@ -518,6 +572,7 @@ test('the guard names those who go on and on, and nobody else', () => {
   refuse('lag', 'wall', 4, 100);                             // one bad moment
   say('room:back', { player: { id: 'back' } });
   refuse('back', 'jump', 12, 50);                            // the line has just come back
+  for (let i = 0; i < 12; i++) say('player:refused', { player: { id: 'lag' }, why: 'rise', built: true });      // somebody keeps building on top of them
   assert.deepEqual(guard.recent(), []);
 
   refuse('cheat', 'speed', 40, 100);

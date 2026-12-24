@@ -10,17 +10,21 @@ import { LAST, THINGS, wrongOnes } from './answers.js';
 import { HOME, WRONG, stillMissing } from './lines.js';
 import { CORNER_CELLS, GREY_TO_WARM } from './world.js';
 
-const PREFIX = 'evening', NOTE = 'memory.evening', OWED = 'memory.owed';
+const PREFIX = 'evening', NOTE = 'memory.evening', OWED = 'memory.owed', UNTOLD = 'memory.untold';
 const SETTLE_MS = 4000;                  // between two pulls of the switch
 const HAND_MS = 600;                     // so long a thing belongs to whoever touched it last
 const STEP_MS = 430, STEPS = 6;          // the room gets warm lamp by lamp
 const VOICE_MS = 3400, QUARTER_MS = 7600, AWARD_MS = 9000;
+const NEWS_MS = 2500;                    // first the sign for the quarter, then the sentence about it
+const ARRIVE_MS = 5000;                  // after an arrival: first the place, then the sign, then the sentence
+const AGAIN_MS = 5000;                   // when the quarter could not be saved
 const FROM_TRY = 3;                      // from this one on it says what bothers
 const FURNITURE = 'evening';             // `by` of everything that comes with the round
 
 export function createEvening(hunt, { seenAll, missingNames }) {
   const { k, engine, rounds } = hunt;
   const keys = Object.keys(THINGS), rooms = new Map();                    // room -> its evening
+  const again = new Set();               // people whose quarter is tried once more in a moment
 
   const isEvening = room => room.world.system && room.world.slug === SLUG.shop && rounds.isRound(room, PREFIX);
   const start = () => Object.fromEntries(keys.map(key => [key, THINGS[key].start]));
@@ -33,7 +37,7 @@ export function createEvening(hunt, { seenAll, missingNames }) {
     const owner = [...room.members][0], saved = engine.note(owner, NOTE, null);
     const at = start();
     for (const key of keys) if (Number.isInteger(saved?.at?.[key]) && THINGS[key].choices[saved.at[key]]) at[key] = saved.at[key];
-    const e = { room, owner, at, tries: saved?.tries ?? 0, touched: new Set(saved?.touched ?? []), warm: false, over: false, pulled: 0, hand: new Map(), props: new Map(), keyOf: new Map(), tags: new Map(), there: new Set(), tube: null };
+    const e = { room, owner, at, tries: saved?.tries ?? 0, touched: new Set(saved?.touched ?? []), by: new Set(saved?.by ?? []), warm: false, over: false, pulled: 0, hand: new Map(), props: new Map(), keyOf: new Map(), tags: new Map(), tube: null };
     rooms.set(room, e);
 
     for (const p of room.props.all('hunt:shutter')) room.props.remove(p.id);
@@ -55,11 +59,12 @@ export function createEvening(hunt, { seenAll, missingNames }) {
       for (const p of e.props.get(key)) e.keyOf.set(p.id, key);
       if (!e.touched.has(key)) e.tags.set(key, put(room, 'hunt:tag', t.tag.slice(1), { text: t.tag[0] }).id);
     }
-    if (saved?.warm) makeWarm(e, true); else e.tube = put(room, 'hunt:tube', [X + 64, F + 3.86, 55.2]).id;
+    if (saved?.warm) { makeWarm(e, true); e.warm = e.over = true; }          // it stays solved: nobody is asked to do it again, and nobody can spoil it
+    else e.tube = put(room, 'hunt:tube', [X + 64, F + 3.86, 55.2]).id;
     return e;
   }
 
-  const keep = e => engine.setNote(e.owner, NOTE, { at: e.at, tries: e.tries, touched: [...e.touched], warm: e.warm });
+  function keep(e) { if (k.users.get(e.owner)) engine.setNote(e.owner, NOTE, { at: e.at, tries: e.tries, touched: [...e.touched], by: [...e.by], warm: e.warm }); }
 
   // ── five things ─────────────────────────────────────────────────────────
   function touch(room, prop, player) {
@@ -71,6 +76,7 @@ export function createEvening(hunt, { seenAll, missingNames }) {
     const t = THINGS[key], next = t.each ? e.props.get(key).findIndex(p => p.id === prop.id) : (e.at[key] + 1) % t.choices.length;
     e.hand.set(key, { id: player.id, name: player.name, until: now + HAND_MS });
     e.at[key] = next;
+    e.by.add(player.id);
     if (t.each) e.props.get(key).forEach((p, i) => { if (p.data.on !== (i === next)) room.props.update(p.id, { data: { on: i === next } }); });
     else room.props.update(prop.id, t.choices[next]);
     if (e.tags.has(key)) { room.props.remove(e.tags.get(key)); e.tags.delete(key); e.touched.add(key); }
@@ -97,25 +103,46 @@ export function createEvening(hunt, { seenAll, missingNames }) {
   }
 
   // ── when it is right ────────────────────────────────────────────────────
+  /** It belongs to whoever stands there, to the one whose evening it is, and to everybody who has had a hand on something, also while they are out. */
   function right(e, player) {
-    const { room } = e;
+    const { room } = e, here = new Set(room.players.keys()), names = [...new Set([e.owner, ...e.by, ...here])].filter(id => k.users.get(id) && !engine.has(id, 'memory'));
     e.warm = true;
-    for (const p of room.players.values()) {
-      e.there.add(p.id);
-      if (seenAll(p.id)) { if (!engine.has(p.id, 'memory')) engine.setNote(p.id, OWED, true); } else tell(p, `This is how she had it. Your own quarter waits until you have been in her rooms. ${stillMissing(missingNames(p.id))}`, VOICE_MS + 4000);
-    }
-    keep(e);
+    try {
+      k.db.tx(() => {
+        for (const id of names) engine.setNote(id, OWED, here.has(id) ? true : { by: player.name });
+        keep(e);
+      });
+    } catch (err) { e.warm = false; throw err; }
+    for (const id of names) if (!seenAll(id)) tell(id, `${here.has(id) ? 'This is how she had it.' : `While you were out, ${player.name} pulled the switch in Ida's last evening.`} Your own quarter waits until you have been in her rooms. ${stillMissing(missingNames(id))}`, VOICE_MS + 4000);
     room.send(MEMORY.right, { line: HOME, by: player.name });
     makeWarm(e, false);
-    k.after(AWARD_MS, () => { e.over = true; for (const id of e.there) settle(id); });
+    k.after(AWARD_MS, () => { e.over = true; for (const id of names) settle(id); });
   }
-  /** Somebody is owed the quarter: seen by the server, but the light was still coming on. Whoever leaves early gets it all the same. */
+  /**
+   * Somebody is owed the quarter: the light was still coming on, they were out, or they do not know all her rooms yet. The note waits as long as it has to.
+   * It goes only after the quarter is theirs, so a server that stops in between costs nobody anything.
+   */
   function settle(userId) {
-    if (!engine.note(userId, OWED, false)) return false;
-    engine.setNote(userId, OWED, false);
-    return engine.award(userId, 'memory');
+    const owed = engine.note(userId, OWED, false);
+    if (!owed || !seenAll(userId)) return false;
+    let fresh = false;
+    try {
+      fresh = engine.award(userId, 'memory');
+      engine.setNote(userId, OWED, false);
+    } catch (err) {                                                    // one that cannot be saved must not cost the others theirs
+      k.log.error('The quarter of Memory could not be given:', err);
+      if (err?.errcode !== undefined && !again.has(userId)) { again.add(userId); k.after(AGAIN_MS, () => { again.delete(userId); settle(userId); }); }
+    }
+    if (fresh && owed.by) tell(userId, `While you were out, ${owed.by} pulled the switch in Ida's last evening. You had a part in it, so the quarter is yours too.`, NEWS_MS);
+    return fresh;
   }
-  function tell(player, text, ms = 0) { k.after(ms, () => k.net.toUser(player.id, MEMORY.told, { text })); }
+  /** Whoever is out reads it after the next arrival. */
+  function tell(userId, text, ms = 0) { k.after(ms, () => { if (!k.net.toUser(userId, MEMORY.told, { text }) && k.users.get(userId)) engine.setNote(userId, UNTOLD, text); }); }
+  function catchUp({ player: { id } }) {
+    if (!engine.note(id, UNTOLD, '')) return;
+    k.after(ARRIVE_MS, () => { const text = engine.note(id, UNTOLD, ''); if (text && k.net.toUser(id, MEMORY.told, { text })) engine.setNote(id, UNTOLD, ''); });
+  }
+  for (const event of ['room:join', 'room:back']) k.bus.on(event, catchUp);
 
   /** Cell by cell from her bench outwards, in six steps. at once: the room was like this already. */
   function makeWarm(e, atOnce) {
@@ -162,17 +189,16 @@ export function createEvening(hunt, { seenAll, missingNames }) {
   k.bus.on('room:leave', ({ player }) => settle(player.id));
 
   return {
-    isEvening,
+    isEvening, settle,
     /** How often this person has pulled the switch without luck. */
     tries: userId => engine.note(userId, NOTE, null)?.tries ?? 0,
     inside: player => inBox(CORNER.box, player.x, player.z),
     /** Lifts the shutter for somebody who knows her. Whoever has done it already goes alone: it stands there solved. */
-    enter: (player, at) => rounds.start(player, SLUG.shop, { prefix: PREFIX, mark: '_evening', title: 'Ida\'s last evening', at, alone: engine.has(player.id, 'memory') }),
-    /** Somebody who was there when it came right and has now seen the rooms as well: it is theirs too. */
+    enter: (player, at) => rounds.start(player, SLUG.shop, { prefix: PREFIX, mark: '_evening', title: 'Ida\'s last evening', at, alone: engine.has(player.id, 'memory') || !!engine.note(player.id, NOTE, null)?.warm }),
+    /** An evening that a friend had solved without its host, before names were kept: whoever stands in their own solved room has earned it. */
     late(room, player) {
       const e = rooms.get(room);
-      if (!e?.over || !e.there.has(player.id) || engine.has(player.id, 'memory') || !seenAll(player.id)) return;
-      engine.award(player.id, 'memory');
+      if (e?.over && player.id === e.owner && !engine.has(player.id, 'memory') && seenAll(player.id)) engine.award(player.id, 'memory');
     },
   };
 }

@@ -87,7 +87,7 @@ export const GREETINGS = {
   lull: ['Evening. Mind the kerb.', 'Fair winds. Or whatever that was.', '{name}. Good to see you. On dry land.'],
   ansel: ['One second early. I noticed.', 'Two steps a second. Keep it.', '{name}. Nine seconds sooner than I guessed.'],
   imani: ['You look thirsty. Drink something.', 'Slow down. The sun is not going anywhere.', '{name}. You have been on your feet too long. Sit.'],
-  pell: ['Mind number six. She is on duty.', 'Walk, please. The staff are resting.', '{name}. The pigeons have approved you.'],
+  pell: ['Mind number six. He is on duty.', 'Walk, please. The staff are resting.', '{name}. The pigeons have approved you.'],
   coco: ['Those shoes with that face. Bold. Carry on.', 'Turn round. Yes. Keep the back.', '{name}! Nearly a disaster. I love it.'],
   tam: ['Hungry? You look hungry! Everybody looks hungry!', 'Hot broth! Careful, hot!', '{name}! Sit! The big bowl is yours!'],
   dot: ['Nice walk, dear. My thumbs are faster.', 'Look at those hands. Untrained. Adorable.', '{name}, dear. Come to lose again?'],

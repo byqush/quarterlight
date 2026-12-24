@@ -6,7 +6,8 @@
 // createDuo:  the clock of the server counts. One tape is the truth, fed only by the server; what is shown is a fork of it, wound on to now with one's own keys
 //             that are still on the way and the last keys of the friend. When something came out differently, a new fork takes over.
 //
-// host: { app, keys() the keys held now, heard(ev) what happened in a step that was never shown before, lost(words) the run cannot go on }
+// host: { app, keys() the keys held now, heard(ev) what happened in a step that was never shown before, lost(words) the run cannot go on,
+//         unknown(was) the server does not have this run any more; was: { score } when it has written it down, else null }
 import { MSG } from '../../shared/ids.js';
 import { HZ } from '../../shared/sim.js';
 import { Tape } from '../../shared/tape.js';
@@ -37,10 +38,10 @@ export function createSolo(host, id, a, game) {
     if (stopped) return;
     asking = true;
     let now = null;
-    try { now = await app.net.request(MSG.watch, { id }); } catch { /* the next return of the line asks again */ }
+    try { now = await app.net.request(MSG.watch, { id, run: a.run }); } catch { /* the next return of the line asks again */ }
     asking = false;
     if (stopped || !now) return;
-    if (now.run !== a.run) { host.lost(''); return; }
+    if (now.run !== a.run) { host.unknown(now.was ?? null); return; }
     told = now.upto;
     sent = tape.keys.findIndex(([, frame]) => frame >= told);
     if (sent < 0) sent = tape.keys.length;
@@ -127,10 +128,10 @@ export function createDuo(host, id, a, game) {
       if (stopped) return;
       asking = true;
       let now = null;
-      try { now = await app.net.request(MSG.watch, { id }); } catch { /* the next return of the line asks again */ }
+      try { now = await app.net.request(MSG.watch, { id, run: a.run }); } catch { /* the next return of the line asks again */ }
       asking = false;
       if (stopped || !now) return;
-      if (now.run !== a.run) { host.lost(''); return; }
+      if (now.run !== a.run) { host.unknown(now.was ?? null); return; }
       truth = new Tape(game, a.seed, a.opts);
       mine = []; held = 0; last = -1;
       for (const [side, frame, mask] of now.keys) { truth.push(side, frame, mask); if (side === a.side) { held = mask; last = frame; } }

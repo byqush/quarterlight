@@ -5,6 +5,7 @@ import { MOVE } from '../../../shared/physics.js';
 import { bench } from './bench.js';
 import { glideMode, ringWatch } from '../client/air/mode.js';
 import { air } from '../server/air.js';
+import { AIR_HELP } from '../shared/defs/air.js';
 import { server } from '../../../tools/testkit.mjs';
 
 const floor = w => w.box(0, 0, 0, 127, 3, 127, 'core:stone');
@@ -220,6 +221,10 @@ test('who has folded a wing comes down, and who may not glide does not', () => {
   denied.rules.glide = false;
   denied.cheat(Array.from({ length: 30 }, (_, i) => ({ x: 64, y: 60 - i * 0.2, z: 64 - i * 0.2, vy: -4, vz: -4, mode: 'glide' })));
   assert.ok(denied.refused.length > 0);
+});
+
+test('the page about the awning is true for thumbs and gamepads too', () => {
+  for (const { body } of AIR_HELP) assert.doesNotMatch(body, /\bkeys?\b/i, 'the control is named with [[action]] or by what it does');
 });
 
 test('on a real server everybody hears of a ring, once, and only when somebody is there', async () => {

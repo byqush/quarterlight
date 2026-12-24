@@ -72,12 +72,25 @@ test('the same letter sent twice arrives once, also after it was thrown away', a
   const bolts = k.inventory.list(ann.me.id).find(x => x.item === BOLT), key = 'same-key', more = { key, coins: 10, gifts: [{ stack: bolts.id, qty: 1 }] };
   const [a, b] = [coins(ann), coins(bob)], had = (await box(bob)).length;
   const first = await write(ann, bob, more);
-  assert.deepEqual(await write(ann, bob, more), { again: true });
+  assert.deepEqual(await write(ann, bob, more), { again: true, same: true, to: 'Bob' });
   assert.equal((await box(bob)).length, had + 1);
   await bob.request('social.letter.drop', { id: first.id });
-  assert.deepEqual(await write(ann, bob, more), { again: true });
+  assert.deepEqual(await write(ann, bob, more), { again: true, same: true, to: 'Bob' });
   assert.equal((await box(bob)).length, had);
   assert.deepEqual([coins(ann), coins(bob), count(ann, BOLT)], [a - 10, b + 10, 5]);
+});
+
+test('a changed letter under the same key is not taken for the first one, and nothing is paid twice', async () => {
+  const uma = await writer('Uma', bob, cat), key = 'lost-answer';
+  k.wallet.grant(uma.me.id, 100, 'For the test');
+  const hat = give(uma, HAT), first = await write(uma, bob, { key, text: 'First', coins: 10, gifts: [{ stack: hat.id, qty: 1 }] });
+  const was = state();
+  for (const [to, more] of [[cat, {}], [bob, { text: 'Second' }], [bob, { coins: 11 }], [bob, { gifts: [] }]]) {
+    assert.deepEqual(await write(uma, to, { key, text: 'First', coins: 10, gifts: [{ stack: hat.id, qty: 1 }], ...more }), { again: true, same: false, to: 'Bob' });
+  }
+  assert.equal(state(), was);
+  await bob.request('social.letter.drop', { id: first.id });
+  assert.deepEqual(await write(uma, cat, { key, text: 'First' }), { again: true, same: false, to: 'Bob' }, 'also after the first one was thrown away');
 });
 
 test('somebody who is away finds letter and gifts later', async () => {

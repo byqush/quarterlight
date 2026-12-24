@@ -74,13 +74,14 @@ test('the way counts only in its order and on foot', () => {
   assert.equal(walk.came('ann'), true);
 });
 
-function hall() {
+/** refuse: so often the file does not take the quarter. */
+function hall({ refuse = 0 } = {}) {
   const room = fakeRoom(), paid = [], told = [], pressed = [], late = [];
   const k = {
     reg: { props: { has: () => true }, blocks: { get: () => ({ num: 196 }) } }, now: () => room.now, users: { get: id => ({ id }) }, after: (ms, fn) => fn(),
-    net: { toUser: (id, type, d) => told.push([id, d.text]) }, fail: m => { throw new Error(m); },
+    net: { toUser: (id, type, d) => told.push([id, d.text]) }, fail: m => { throw new Error(m); }, log: { error() {} },
   };
-  const meter = createMeter(room, k, { prize: id => { paid.push(id); return id === 'bob' ? 'not yet' : null; }, pressed: p => pressed.push(p.id), late: p => late.push(p.id) });
+  const meter = createMeter(room, k, { prize: id => { if (refuse-- > 0) throw new Error('locked'); paid.push(id); return id === 'bob' ? 'not yet' : null; }, pressed: p => pressed.push(p.id), late: p => late.push(p.id) });
   const go = ms => { for (let left = ms; left > 0; left -= 50) { room.now += 50; meter.step(room.now); room.run(); } };
   return { room, meter, go, paid, told, pressed, late, s: () => room.state_[STATE.meter] };
 }
@@ -149,6 +150,14 @@ test('leaving the hall puts it to sleep, a friend who is on the way is waited fo
   ann.x = 24; room.players.set('ann', ann); bob.x = 24; go(TIMES.empty + 100);
   Object.assign(bob, { x: mx, y: my, z: mz + 3 }); go(TIMES.wait - 1000); assert.equal(s().phase, 'wait');
   go(1200); assert.equal(s().phase, 'count', 'but not for ever');
+});
+
+test('a quarter that could not be saved is tried again, also when nobody is in the hall any more', () => {
+  const { room, meter, go, paid } = hall({ refuse: 3 });
+  body(room, 'ann', mx, my, mz + 3);
+  go(RINGS * STEP + TIMES.quiet + 300);
+  room.players.delete('ann'); meter.left('ann');                   // from here on the room does not tick
+  assert.deepEqual(paid, ['ann']);
 });
 
 // ── the real thing ────────────────────────────────────────────────────────

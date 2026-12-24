@@ -5,7 +5,7 @@
 const MOST = 4;
 const SETTLE = 450;                      // ms after another card has come to the top in which keys count for nothing: they were meant for the one before
 
-export function createAsks(app) {
+export function createAsks(app, kit) {
   const { h, icon } = app.ui, asks = [];     // in the order they came
   let lane = null, top = null, since = 0;
 
@@ -29,13 +29,13 @@ export function createAsks(app) {
   /** Somebody stands in front of you with a hand held out: that question is shorter, so Y and N belong to it meanwhile. */
   const elsewhere = () => Boolean(app.store.get('avatars.asked'));
 
-  /** Only the card on top shows keys, because only it listens to them. */
+  /** Only the card on top shows keys, because only it listens to them. A phone has none to show. */
   function front() {
     const first = asks.reduce((a, b) => (a && a.due <= b.due ? a : b), null);
     if (first !== top && top) since = performance.now();
     top = first;
     for (const a of asks) {
-      const key = id => (a === top && !elsewhere() ? [h('kbd', { 'aria-hidden': 'true' }, app.input.glyph(id))] : []);
+      const key = id => (a === top && !elsewhere() && !kit.byTouch() ? [h('kbd', { 'aria-hidden': 'true' }, app.input.glyph(id))] : []);
       a.el.classList.toggle('is-top', a === top);
       a.yes.replaceChildren(...key('social.yes'), a.d.yes ?? 'Yes');
       a.no?.replaceChildren(...key('social.no'), a.d.no ?? 'No');

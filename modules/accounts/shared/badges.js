@@ -108,7 +108,7 @@ const city = [
   { id: 'accounts:stalls', title: 'Window Shopping', blurb: 'Stop at all 6 stalls of the market. Looking is free.', icon: 'store', tone: 'ember', shape: 0, key: 'stalls', goal: 6, needs: 'hub' },
   { id: 'accounts:halls', title: 'Anybody Home?', blurb: 'Go into all 5 great halls of Overglass, right to the back.', icon: 'warehouse', tone: 'rose', shape: 2, key: 'halls', goal: 5, needs: 'hub' },
   { id: 'accounts:doors', title: 'Door to Door', blurb: 'Step through doorways into 5 different worlds.', icon: 'signpost', tone: 'sky', shape: 2, key: 'doors', goal: 5, needs: 'core' },
-  { id: 'accounts:house-worlds', title: 'Guest of the House', blurb: 'Visit all 6 worlds built by the house.', icon: 'concierge-bell', tone: 'bulb', shape: 1, key: 'house-worlds', goal: 6, needs: 'worlds' },
+  { id: 'accounts:house-worlds', title: 'Guest of the House', blurb: 'Visit the 6 small worlds of the house. The handbook names them.', icon: 'concierge-bell', tone: 'bulb', shape: 1, key: 'house-worlds', goal: 6, needs: 'worlds' },
   { id: 'accounts:sold-1', title: 'Sold!', blurb: 'Sell something of yours to somebody.', icon: 'hand-coins', tone: 'teal', shape: 0, key: 'sold', goal: 1, needs: 'economy' },
   { id: 'accounts:sold-10', title: 'Known on the Market', blurb: 'Sell something to 10 different people.', icon: 'shopping-bag', tone: 'teal', shape: 0, key: 'sold', goal: 10, needs: 'economy' },
   { id: 'accounts:favour-1', title: 'Do Me a Favour', blurb: 'Help somebody who lives in the city.', icon: 'message-circle-heart', tone: 'rose', shape: 1, key: 'favours', goal: 1, needs: 'folk' },

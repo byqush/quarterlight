@@ -75,6 +75,7 @@ export function create(arena) {
     if (state.phase !== 'plate' && out) rise(0);
     if (quiet || (old.phase === state.phase && old.wave === state.wave)) { draw(); return; }
     const near = inPit() || watching();
+    if (inPit() && old.phase === 'wave' && state.phase !== 'wave') arena.fight?.still?.();
     if (near && state.phase === 'wave') { app.audio.play('arena:pit-horn', { at: middle }); for (const s of app.props.all(SHUTTER)) app.audio.play('arena:pit-shutter', { at: [s.x, s.y + 1.5, s.z] }); }
     if (near && old.phase === 'wave' && state.phase !== 'open') {
       app.audio.play(state.phase === 'won' ? 'arena:pit-won' : 'arena:pit-clear');

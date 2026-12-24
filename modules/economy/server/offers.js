@@ -136,6 +136,15 @@ export function createOffers(k, goods) {
     if (down.length) k.net.toUser(userId, 'notice', { kind: 'info', text: `${goods.defOf(item)?.title ?? 'Something'} is no longer for sale: you do not have as many as you offered. ${down.length > 1 ? `${down.length} offers were` : 'The offer was'} taken down.` });
   });
 
+  // Nor does it promise something else than what hangs there: a hat that was dyed, or is plain again, needs a new slip. Its new id refuses every click meant for the old one.
+  k.bus.on('avatars:dye', ({ userId, stack }) => {
+    const row = stack && db.get('SELECT * FROM economy_offers WHERE stack = ? AND user_id = ?', stack, userId);
+    if (!row) return;
+    db.run('DELETE FROM economy_offers WHERE id = ?', row.id);
+    changed(row.place);
+    k.net.toUser(userId, 'notice', { kind: 'info', text: `${goods.defOf(row.item)?.title ?? 'Something'} is no longer for sale: it looks different now, and buyers get what they saw. You can offer it again as it is.` });
+  });
+
   k.bus.on('user:remove', ({ user }) => {
     for (const { place } of db.all('SELECT DISTINCT place FROM economy_offers WHERE user_id = ?', user.id)) { db.run('DELETE FROM economy_offers WHERE user_id = ? AND place = ?', user.id, place); changed(place); }
   });

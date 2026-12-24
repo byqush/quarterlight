@@ -108,15 +108,15 @@ export function createRockets(app, a) {
   }
 
   function open(run, s, birth) {
-    const [x, y, z] = s.to, { ox, oy, oz } = run, share = Math.max(0.4, engine.quality.get('particles')), calm = a.calm();
+    const [x, y, z] = s.to, { ox, oy, oz } = run, share = Math.max(0.4, engine.quality.get('particles')), steady = a.steady();
     tint[0].set(s.colors[0]);
     tint[1].set(s.colors[1]);
     const bright = run.sky ? 3 : 2.6;
     stars(s, share, (vx, vy, vz, drag, fall, life, size, trail, glitter, first, last, shine) => put(birth, ox + x, oy + y, oz + z, vx, vy, vz, life, tint[first], tint[last], bright * shine, drag, fall, trail, size, trail > 0 ? 0 : 3, glitter, run.sky));
     if (s.flash) {
-      put(birth, ox + x, oy + y, oz + z, 0, 0, 0, calm ? 1.6 : 0.75, tint[0], tint[0], calm ? 0.14 : 0.42, 1, 0, 0, s.r * 1.5, 1, 0, run.sky);
+      put(birth, ox + x, oy + y, oz + z, 0, 0, 0, steady ? 1.6 : 0.75, tint[0], tint[0], steady ? 0.14 : 0.42, 1, 0, 0, s.r * 1.5, 1, 0, run.sky);
       const near = run.sky ? 0.2 : 0.8 * 45 / (45 + Math.hypot(ear.x - ox - x, ear.y - oy - y, ear.z - oz - z));
-      engine.flash(s.colors[0], near, run.sky ? 700 : 520);
+      a.flash(s.colors[0], near, run.sky ? 700 : 520);
     }
   }
 
@@ -177,6 +177,8 @@ export function createRockets(app, a) {
     fire(id, shots, at, origin = null, onLaunch = null) {
       runs.push({ id, shots, opens: [...shots].sort((p, q) => p.at + p.rise - q.at - q.rise), at, sky: origin ? 0 : 1, ox: origin?.[0] ?? 0, oy: origin?.[1] ?? 0, oz: origin?.[2] ?? 0, i: 0, j: 0, onLaunch });
     },
+    /** The battery `id` stands somewhere else now: what has not left it yet leaves from there. */
+    move(id, [x, y, z]) { for (const run of runs) if (run.id === id) { run.ox = x; run.oy = y; run.oz = z; } },
     /** Nothing more is fired by this one, or by nobody; without an id everything vanishes at once. */
     stop(id) {
       for (let i = runs.length - 1; i >= 0; i--) if (id === undefined || runs[i].id === id) runs.splice(i, 1);
@@ -194,7 +196,7 @@ export function createRockets(app, a) {
         return;
       }
       uPixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.min(engine.canvas.height || 900, 1100);
-      uCalm.value = a.calm() ? 1 : 0;
+      uCalm.value = a.steady() ? 1 : 0;
       send();
       mesh.visible = a.inWorld();
     },

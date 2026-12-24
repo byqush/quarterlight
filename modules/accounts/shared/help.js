@@ -5,7 +5,7 @@ export const HELP = [
     id: 'accounts:name', title: 'Keeping your name', group: 'You',
     body: 'You came in with nothing but a name, and that is enough to play. But only this browser knows you. Open the menu, choose You, then Sign-in, and give the name a password: now it is yours, on every browser that can reach this place.\n\n'
       + 'Nobody can send you a forgotten password, because nobody here has your address. Print a recovery code instead and keep the paper. If the password is ever gone, type the code in its place. It opens the door once, then you choose a new password and print a new code.\n\n'
-      + 'The same page shows every browser in which you are signed in. End one with a press, or change the password: that signs out all the others.\n\n'
+      + 'The same page shows every browser in which you are signed in. End one with a press, or change the password: that signs out all the others, and ends the recovery code you had printed. Print a new one then.\n\n'
       + 'You can also leave for good. Before anything happens you read exactly what goes and what stays.',
   },
   {
@@ -16,16 +16,16 @@ export const HELP = [
   },
   {
     id: 'accounts:block', title: 'Blocking, and who may reach you', group: 'Peace and quiet',
-    body: 'Somebody spoils your evening? Press [[interact.use]] beside them and choose Block. They disappear from your screen, and neither of you hears the other any more. They are not told.\n\n'
+    body: 'Somebody spoils your evening? Press [[interact.use]] beside them and choose Block. They disappear from your screen, and neither of you hears the other any more. They are not told, and in public places they can still see you.\n\n'
       + 'To undo it, open You, then Privacy. The same page decides who may whisper to you, invite you, offer you a trade, and see which world you are in: everyone, friends, or nobody.\n\n'
       + 'Moderators and admins stay visible when you block them, so that they can do their work. Only whispers and letters between you stop.',
   },
   {
     id: 'accounts:report', title: 'Reporting somebody', group: 'Peace and quiet',
-    body: 'If blocking is not enough, choose Report. Pick what happened and send it. There is no need to copy what was said: the server adds what you heard from that person in the last ten minutes, and nobody can invent a quote.\n\n'
+    body: 'If blocking is not enough, choose Report. Pick what happened and send it. There is no need to copy what was said: the server adds what you heard from that person in the last ten minutes, and nobody can invent a quote. Something else happened later? Report them again: it is added to what you have sent.\n\n'
       + 'The report lands on the Front desk, where the people who look after this place decide. You hear when it was looked at, but not what was done.\n\n'
       + 'Nobody is ever shown a report about themselves, or told that there was one, not even whoever runs this place. If nobody else could read yours, the form says so before you send it.\n\n'
-      + 'Whoever is warned, muted, sent out or banned always reads the reason, and until when.',
+      + 'Whoever is warned, muted, sent out or banned always reads the reason, and until when. Somebody who is muted can go on playing and building, but not write: no chat, no letters, no new words on a card, a sign or a world.',
   },
   {
     id: 'accounts:desk', title: 'Looking after this place', group: 'Peace and quiet',

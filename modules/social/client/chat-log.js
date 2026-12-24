@@ -70,7 +70,7 @@ export function createLog(c, { onName }) {
       const said = kind === 'say' ? [': ', h('span.social-said', null, line.text)]
         : kind === 'coin' ? [channel === 'whisper' && mine ? ': you flip a coin, ' : ' flips a coin: ', icon('circle-dollar-sign', 15), h('b', null, ` ${line.text}`)]
           : [channel === 'whisper' ? ': ' : ' ', h('i.social-said', null, line.text)];
-      out = row(kind, mark, mark ? ' ' : null, who, kit.tag(from.row && !(mine && channel === 'whisper') ? from.row : null), said);
+      out = row(kind, mark, mark ? ' ' : null, who, channel === 'whisper' && mine ? null : kit.office(from.role), kit.tag(from.row && !(mine && channel === 'whisper') ? from.row : null), said);
       out.dataset.by = from.id;
     }
     out.dataset.channel = channel;

@@ -132,6 +132,8 @@ export function createData(k) {
     /** An open report by the same person about the same target, so nobody files it ten times. */
     same: (byId, targetId) => reportOf(db.get('SELECT * FROM accounts_reports WHERE by_id = ? AND target_id = ? AND done_at IS NULL', byId, targetId)),
     about: targetId => db.all('SELECT * FROM accounts_reports WHERE target_id = ? ORDER BY id DESC LIMIT 50', targetId).map(reportOf),
+    /** The same person has more to say. Only for a report that is still open. */
+    addTo: (id, text, evidence) => db.run('UPDATE accounts_reports SET text = ?, evidence = ? WHERE id = ? AND done_at IS NULL', text, JSON.stringify(evidence), id),
     /** False when somebody else was quicker. */
     settle: (id, by, outcome, note = '') => db.run('UPDATE accounts_reports SET done_at = ?, done_by = ?, outcome = ?, note = ? WHERE id = ? AND done_at IS NULL', now(), by.name, outcome, note, id).changes === 1,
   };

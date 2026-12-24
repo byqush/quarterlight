@@ -384,7 +384,7 @@ test('sweeper, tile, launch pad and teleporter', { timeout: 40000 }, () => withB
   assert.deepEqual(w.refused, []);
 }));
 
-test('Rooftop Run: from start to finish on foot, and back to the last checkpoint after a fall', { timeout: 180000 }, () => withBob(async (st, w) => {
+test('Over the Roofs: from start to finish on foot, and back to the last checkpoint after a fall', { timeout: 180000 }, () => withBob(async (st, w) => {
   const used = new Set(createPlan(parkour, st.kernel.reg).props.map(p => p.type));
   for (const m of MOVERS) assert.ok(used.has(m.id), `${m.id} is part of the course`);
   await st.ann.request('logic.kit', { kit: 'parkour', at: [64, 7, 60], rot: 0 });
@@ -503,7 +503,7 @@ test('Rooftop Run: from start to finish on foot, and back to the last checkpoint
   await is(() => news.some(n => n.kind === 'result'), 1500, 'the finish');
   const result = news.find(n => n.kind === 'result');
   assert.ok(result.won);
-  console.log(`Rooftop Run on foot with one fall: ${(result.ms / 1000).toFixed(1)} s`);
+  console.log(`Over the Roofs on foot with one fall: ${(result.ms / 1000).toFixed(1)} s`);
   await go(35, 3.6, { how: 'walk' });
   rest();
   await is(() => feet(1.12) || feet(1), 3000, 'the plaza');

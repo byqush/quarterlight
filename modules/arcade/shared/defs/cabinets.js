@@ -7,6 +7,8 @@ import { GAMES } from '../games/index.js';
 export const CABINET = { w: 0.95, h: 2.05, d: 1.0, stand: [[0, 0.95]] };
 export const DOUBLE = { w: 1.6, h: 2.05, d: 1.0, stand: [[-0.38, 0.95], [0.38, 0.95]] };
 export const sizeOf = type => (type === PROP.double ? DOUBLE : CABINET);
+/** Things can be built up to ten times as large. Every distance to a machine is meant for one of ordinary size and grows with it; beside a small one a person stays as large as they are. */
+export const growth = prop => Math.max(1, prop.scale || 1);
 
 const forOne = GAMES.filter(g => !DOUBLES.includes(g.id)), forTwo = GAMES.filter(g => DOUBLES.includes(g.id));
 const machine = (id, title, size, games, more) => ({

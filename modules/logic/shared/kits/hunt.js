@@ -1,4 +1,4 @@
-// Loose Change: the yard behind an old change office. Two containers, a water tank on stilts, a back corridor, a fire escape, a garden
+// Stray Sparks: the yard behind an old change office. Two containers, a water tank on stilts, a back corridor, a fire escape, a garden
 // that has been let go, and in the middle the one coin nobody could carry away. Every way up is stairs or crates of one metre, so
 // everybody reaches every spark; the high ones are farther and count for more. test/wiring.test.js walks to each of them.
 
@@ -19,7 +19,7 @@ function walls(b) {
   for (const x of [0, 31]) b.box(x, 1, 0, x, 3, 31, 'brick-soot').box(x, 4, 0, x, 4, 31, 'concrete-dark', 'slab');
   for (const [x0, x1] of [[1, 10], [21, 30]]) b.box(x0, 1, 31, x1, 2, 31, 'brick-soot').box(x0, 3, 31, x1, 3, 31, 'concrete-dark', 'slab');
   for (const x of [11, 20]) b.box(x, 1, 31, x, 4, 31, 'brick-red').block(x, 5, 31, 'lamp-warm');
-  b.prop(null, 'core:arch', 16, 1, 31.5, { data: { text: 'LOOSE CHANGE', color: '#ffd27a' } });
+  b.prop(null, 'core:arch', 16, 1, 31.5, { data: { text: 'STRAY SPARKS', color: '#ffd27a' } });
 }
 
 /** The change office at the back, with a corridor from door to door and a fire escape in front of it. */
@@ -32,7 +32,7 @@ function office(b) {
   for (const [x, id] of [[5, 'window-warm'], [9, 'window-dark'], [21, 'window-rose'], [25, 'window-warm']]) b.box(x, 6, 3, x + 1, 7, 3, id);
   for (const x of [11, 23]) b.box(x, 2, 3, x + 1, 2, 3, 'window-warm');
   for (const x of [6, 13, 20, 25]) b.block(x, 4, 1, 'lamp-candle');
-  b.prop(null, 'core:neon', 16, 6.35, 4.02, { data: { text: 'CHANGE', color: '#ff7a3d' } });
+  b.prop(null, 'core:neon', 16, 6.35, 4.02, { data: { text: 'SPARKS', color: '#ff7a3d' } });
   b.prop(null, 'core:lamp-wall', 16, 2.4, 4.02);
 
   b.box(9, 4, 4, 21, 4, 5, 'tread');
@@ -109,7 +109,7 @@ function sparks(b) {
 }
 
 export default {
-  id: 'hunt', title: 'Loose Change', icon: 'sparkles', players: '1 to 12', minutes: 2, size: [32, 12, 32],
+  id: 'hunt', title: 'Stray Sparks', icon: 'sparkles', players: '1 to 12', minutes: 2, size: [32, 12, 32],
   blurb: 'Sparks have rolled into every corner of the yard. Ninety seconds, and the high ones count for more.',
   build(b) {
     const [w, , d] = b.size;
@@ -123,7 +123,7 @@ export default {
     lights(b);
     sparks(b);
     // The rules, and three wires that show what wires are for.
-    b.prop('game', 'logic:game', 20.5, 1, 28.5, { data: { title: 'LOOSE CHANGE', kind: 'round', seconds: 90, color: '#38d6c4' } });
+    b.prop('game', 'logic:game', 20.5, 1, 28.5, { data: { title: 'STRAY SPARKS', kind: 'round', seconds: 90, color: '#38d6c4' } });
     b.prop('horn', 'logic:chime', 21.8, 1, 28.4, { data: { sound: 'horn' } });
     b.prop('left', 'logic:confetti', 11.5, 1.5, 16.5).prop('right', 'logic:confetti', 20.5, 1.5, 16.5);
     b.prop('lamp', 'logic:lamp', 12.5, 2, 17.5).prop('light', 'logic:lamp', 19.5, 2, 17.5);

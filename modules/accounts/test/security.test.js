@@ -17,6 +17,7 @@ import { Bucket } from '../../../server/kernel/net.js';
 import { ROOT } from '../../../tools/lib-args.mjs';
 import { startServer } from '../../../tools/lib-server.mjs';
 import { Client, call, server } from '../../../tools/testkit.mjs';
+import { MESSAGES } from '../server/quiet.js';
 
 const PORT = 9952, PASS = 'a long password', AT_ONCE = 60;
 const MODULES = path.join(ROOT, 'modules'), only = process.env.QL_SECURITY?.split(',') ?? null;
@@ -297,6 +298,16 @@ test('what is written in shared message tables is answered by somebody, and staf
   }
   current = null;
   assert.deepEqual(faults.filter(f => /for staff|while "/.test(f.text) && handlers.get(/"([\w.-]+)"/.exec(f.text)?.[1])?.role?.match(/mod|admin/)), []);
+});
+
+test('every message that carries a name or a line is known to the mute, or known to be harmless', () => {
+  // Read by staff only, by nobody else, typed to find or confirm something, or asked by its own handler with accounts.muted().
+  const OTHERS = new Set(['client.error', 'me.update', 'avatars.outfit.save', 'folk.model', 'hunt.give', 'social.friend.find', 'social.say', 'social.row.found', 'social.row.change', 'social.letter.send',
+    'worlds.sign', 'worlds.list', 'worlds.remove', 'worlds.save']);
+  const words = /^(?:name|title|text|line|label|motto|blurb|note|caption|message|words|tag)$/, writes = rule => /^(?:string|text):/.test(typeof rule === 'string' ? rule : rule?.opt ?? '');
+  const open = [...handlers].filter(([type, h]) => !roleAtLeast(h.role, 'mod') && Object.entries(h.schema ?? {}).some(([key, rule]) => words.test(key) && writes(rule)))
+    .map(([type]) => type).filter(type => !OTHERS.has(type) && !(type in MESSAGES) && !type.startsWith('accounts.'));
+  assert.deepEqual(open, [], 'a muted person could write to others here: add the message to MESSAGES in server/quiet.js, or to the harmless ones above');
 });
 
 // ── the web side ──────────────────────────────────────────────────────────

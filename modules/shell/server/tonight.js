@@ -11,6 +11,7 @@ const HUB = 'overglass';
 const EVERY = 1000;                // ms between two looks at who stands before their own door
 const BEFORE = 6, LEVEL = 4;       // metres around the mark of the door, and above or below it
 const PATIENCE = 90000;            // ms a full card waits for its moment on the screen, before it is paid without one
+const PIN_AFTER = 16000;           // ms from the coins to the badge: the moment on the screen is over by then, and has been read
 const REASON = 'A full card', WORN = 'It goes around your neck';       // what the messages say
 
 export function create(k) {
@@ -59,7 +60,7 @@ export function create(k) {
         if (economy?.reward) economy.reward(userId, { coins: FULL.coins, once: true }, REASON, key); else k.wallet.grant(userId, FULL.coins, REASON, key);
       });
       card.paid = true;
-      k.tryUse('accounts')?.award?.(userId, FULL.badge);
+      k.after(PIN_AFTER, () => k.tryUse('accounts')?.award?.(userId, FULL.badge));      // a server that stops before that gives it when they come back
     } catch (err) { k.log.error('A full card could not be paid, it will be tried again:', err); }
   }
   /** The card itself, to be worn. It needs somebody who hands things out and somebody who draws clothes; until both run it is owed. */

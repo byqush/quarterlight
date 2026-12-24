@@ -6,9 +6,10 @@
 //   leave    take the name off, or give the match up
 //   again    the same once more, with the same stake (after a machine: the machine again)
 //   machine  spar with a machine: offered after 20 s alone, never with a stake
+//   terms    -> { no }: why this person may not fight for coins, '' when they may. Changes nothing
 //
 // Room state 'arena.ring' and 'arena.lot', the same shape, for people who fight and for people who watch:
-//   { list: [{ id, name, stake, mode, ready }],     the first one on the list has made the offer
+//   { list: [{ id, name, stake, mode, ready, away }],     the first one on the list has made the offer. away: the line is broken
 //     agreed, go, offer,                            all chose the same; server time at which it starts without waiting any longer, 0; a machine is offered
 //     top: [{ name, initials, score }],             the Ring only: most wins
 //     match: null or { id, bout, phase, kind, machine, stake, round, to, extra, until, left, waits, sides, last, winner, why, lamps } }
@@ -38,7 +39,7 @@ class Place {
   get running() { return !!this.match && !this.match.done; }
   show() {
     const e0 = this.list[0], value = {
-      list: this.list.map(({ id, name, stake, mode, ready }) => ({ id, name, stake, mode, ready })), agreed: this.agreed, go: this.go,
+      list: this.list.map(e => ({ id: e.id, name: e.name, stake: e.stake, mode: e.mode, ready: this.set(e), away: this.lost(e) })), agreed: this.agreed, go: this.go,
       offer: !this.running && this.list.length === 1 && this.room.now - e0.since >= RULES.alone, top: this.top, match: this.match?.show() ?? null,
     };
     const text = JSON.stringify(value);
@@ -57,6 +58,7 @@ class Place {
       const has = k.wallet.balance(player.id), may = pots.left(player.id);
       if (has < stake) k.fail(`You have ${has} coins. Choose a smaller stake, or fight for nothing: ${this.title} is the same.`);
       if (may < stake) k.fail(may ? `You can put ${may} more coins at stake today. Choose less, or fight for nothing.` : 'You have put enough at stake for today. Fight for nothing, it hurts less.');
+      this.earned(player, list[0]);
     }
     if (!old) {
       if (list.length >= this.size) k.fail(this.place === 'ring' ? `${list[0].name} and ${list[1].name} have the next one. Watch it, then it is your turn.` : 'Eight people are on the list. Watch this one, then it is your turn.');
@@ -77,6 +79,19 @@ class Place {
     else for (const o of list) if (o !== e && !old) this.say(o.id, this.place === 'lot' ? `${player.name} is in. ${list.length} on the list.` : this.agreed ? `${player.name} takes the other corner.` : `${player.name} wants to fight you ${stake ? `for ${stake} coins` : 'for nothing'}.`, 'good');
     this.tick(this.room.now);
   }
+  /** A lost stake is a gift. So it takes what every gift takes, or ten new names would each lose their welcome coins to the same person. */
+  earned(player, first) {
+    const no = this.barred(player);
+    if (no) this.k.fail(`${no} ${this.place === 'lot' && first && first.id !== player.id ? `${first.name} has set the stake for this one. Wait for the next match: fighting for nothing is open to everybody.` : 'Fighting for nothing is open to everybody.'}`);
+  }
+  /** What somebody still needs before they may fight for coins, only what is really missing, or ''. */
+  barred(player) {
+    const no = this.k.tryUse('economy')?.mayGive?.(player.id);
+    if (!no) return '';
+    const coins = /\d+ coins earned here/.exec(no)?.[0], needs = [this.k.users.get(player.id)?.guest && 'a password', coins].filter(Boolean).join(' and ');
+    return [`To fight for coins your name needs ${needs}.`, /You have earned .*$/.exec(no)?.[0]].filter(Boolean).join(' ');
+  }
+  terms(player) { return { no: this.barred(player) }; }
   say(id, text, kind = 'info') { this.room.players.get(id)?.send('notice', { text, kind }); }
   /** A coin on the glass: everybody in the yard who is free hears about it. */
   call(player, stake) {
@@ -127,6 +142,9 @@ class Place {
     const p = this.room.players.get(e.id), m = this.room.world.marks[this.place === 'ring' ? MARK.ringCorner : MARK.lotCorner]?.[0];
     return !!p && !p._lostAt && !!m && Math.hypot(p.x - m.x, p.z - m.z) <= NEAR;
   }
+  /** Ready, and there to fight: whoever said yes before the line broke has not said that one may begin without them. */
+  set(e) { return e.ready && !this.lost(e); }
+  lost(e) { return !!this.room.players.get(e.id)?._lostAt; }
   tick(now) {
     const { match, list, room } = this;
     if (match) {
@@ -147,10 +165,11 @@ class Place {
   gather(now) {
     if (this.place === 'ring') for (const e of this.list) e.ready ||= this.here(e);
     this.go ||= now + RULES.gather;
-    if (this.list.every(e => e.ready)) { this.start(); return; }
+    if (this.list.every(e => this.set(e))) { this.start(); return; }
     if (now < this.go) return;
-    for (const e of [...this.list]) if (!e.ready && !this.here(e)) this.off(e.id, `It began in ${this.title} without you. Put your name down again when you are back.`);
-    if (this.list.length >= 2) this.start();
+    const gone = this.list.filter(e => !this.set(e) && !this.here(e));
+    for (const e of gone) this.off(e.id, `It went on in ${this.title} without you. Put your name down again when you are back.`);
+    if (this.list.length >= 2) this.start(); else for (const e of this.list) this.say(e.id, `${gone.map(o => o.name).join(' and ')} did not come. You keep your place.`);
   }
   start() {
     const { stake, mode } = this.list[0], people = this.list.map(e => this.room.players.get(e.id)).filter(Boolean);
@@ -198,8 +217,7 @@ export function create(arena) {
 
   k.net.on(MSG.ring, { schema: SCHEMA.ring, rate: [10, 5], room: true }, ({ player, room }, { do: what, place, ...offer }) => {
     const at = ringsOf(room)?.[place] ?? k.fail('There is no Ring here. It stands in the Breakers.');
-    at[what](player, offer);
-    return {};
+    return at[what](player, offer) ?? {};
   });
   // The browser opens the list itself. Whoever asks directly, for example with a wire, is told what to do.
   k.props.handle(PROP.corner, { use(room, prop) { if (!ringsOf(room)) k.fail('This post belongs into the Breakers. Here nobody answers.'); return { place: prop.data.place ?? 'ring' }; } });

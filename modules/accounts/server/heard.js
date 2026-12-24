@@ -3,6 +3,7 @@
 //
 // createHeard(a) returns
 //   of(userId, listenerId)   the lines of a person which this listener could hear: [{ text, channel, world, at }], oldest first
+//   isId(room, text)         true when a text is the id of a world, a thing or a person, and not writing
 //   watch(type, fn)          runs fn(ctx, data) before the handler of one kind of message; throw to refuse it. Other kinds cost one look into a Map
 import { clean } from './clean.js';
 
@@ -137,5 +138,5 @@ export function createHeard(a) {
     if (typeof patch.blurb === 'string') patch.blurb = writing(null, patch.blurb, false);
   });
 
-  return { of, watch };
+  return { of, watch, isId };
 }

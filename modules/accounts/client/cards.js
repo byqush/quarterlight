@@ -56,7 +56,7 @@ export function createCards(a) {
       }));
       if (row) row.replaceWith(next); else el.append(next);
       row = next;
-      if (had) (next.querySelector(`[data-deed="${had}"]`) ?? next.querySelector('button'))?.focus();
+      if (had) { const same = next.querySelector(`[data-deed="${had}"]`); if (same) same.focus(); else parts.land(next); }
     }
     function draw(card) {
       if (view) view.show(card);

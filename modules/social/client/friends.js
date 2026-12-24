@@ -37,8 +37,8 @@ export function createFriends(c) {
       for (const p of friends.values()) if (!before.friends.has(p.id) && (before.sent.has(p.id) || before.asks.has(p.id))) welcome(p);
       for (const a of asks.values()) if (before.asks.get(a.id)?.at !== a.at) card(a);
     } else if (asks.size) {
-      const [first] = asks.values(), key = app.input.glyph('panel.social.people');
-      ui.toast(`${asks.size === 1 ? `${first.name} wants to be friends.` : `${asks.size} people want to be friends.`} Press ${key} to answer.`, { icon: 'heart-handshake', ms: 7000 });
+      const [first] = asks.values();
+      ui.toast(`${asks.size === 1 ? `${first.name} wants to be friends.` : `${asks.size} people want to be friends.`} ${kit.toPeople('answer')}`, { icon: 'heart-handshake', ms: 7000 });
     }
     loaded = true;
     for (const [id, close] of cards) if (!asks.has(id)) { cards.delete(id); close(); }      // answered somewhere else, or taken back

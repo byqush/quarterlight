@@ -16,6 +16,7 @@ const LOG = '/api/ops/log';
 const MAX_SAY = Number(/\.\.(\d+)$/.exec(SCHEMA.say.text)[1]);
 const STEP_KEYS = { ArrowRight: 1, ArrowLeft: -1 };
 const DASH = '–';
+const UNSAVED = { full: 'The disk is full: make room on it.', locked: 'Another program holds their file: close it, a backup perhaps.', other: 'The end of the log says why.' };
 const TONES = { good: 'circle-check', warn: 'triangle-alert', bad: 'octagon-alert', wait: 'hourglass' };
 
 // ── arithmetic ────────────────────────────────────────────────────────────
@@ -60,6 +61,7 @@ export function judge({ now, metrics, trace, clock }) {
   const s = trace.at(-1), off = (metrics?.modules ?? []).filter(m => !m.on), falls = (now?.crashes ?? []).filter(c => clock - c.at < JUST_NOW);
   const say = (tone, text, trouble = false) => ({ tone, text, trouble });
   if (!s) return say('wait', 'Taking the pulse.');
+  if (now?.saving) return say('bad', `${now.saving.worlds === 1 ? 'One world' : `${now.saving.worlds} worlds`} cannot be saved. ${UNSAVED[now.saving.why] ?? UNSAVED.other} Leave the server running until then.`, now.saving.why === 'other');
   if (off.length) return say('bad', off.length === 1 ? `${off[0].title} is switched off. Everything else runs.` : `${off.length} parts are switched off: ${off.map(m => m.title).join(', ')}.`, true);
   if (s.step > STEP_BAD) return say('bad', `The server is far too slow: a step takes ${digits(s.step)} ms, and people feel it.`);
   if (now?.closing) return say('warn', 'The lights go off in a moment, and everybody has been told.');

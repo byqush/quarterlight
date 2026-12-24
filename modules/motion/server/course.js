@@ -30,8 +30,12 @@ export function course(k, motion) {
   function ended(p, run, why) { p.send(MSG.run, { course: null, why }); }
 
   function finished(p, run, ms) {
-    const { course: id } = run, before = run.mine?.ms ?? 0, medal = medalOf(id, ms), { best, rank } = k.scores.submit(boardOf(id), p.id, ms, { medal });
-    if (best || !before) ghosts.keep(p.id, id, { ms, splits: run.splits, places: run.places });
+    const { course: id } = run, before = run.mine?.ms ?? 0, medal = medalOf(id, ms);
+    const { best, rank } = k.db.tx(() => {                   // the time and its way belong together
+      const got = k.scores.submit(boardOf(id), p.id, ms, { medal });
+      if (got.best || !before) ghosts.keep(p.id, id, { ms, splits: run.splits, places: run.places });
+      return got;
+    });
     p.send(MSG.done, { course: id, ms, medal, best, rank, before, falls: run.falls });
     k.metrics.count(`motion.course.${id}`);
     if (best && rank <= SHOWN) publish(id);
@@ -43,9 +47,11 @@ export function course(k, motion) {
   function prize(userId, id, medal) {
     const economy = k.tryUse('economy');
     if (!economy) return;
-    const fresh = MEDALS.slice(MEDALS.indexOf(medal)).filter(m => k.store.claim(`user:${userId}`, `medal:${id}:${m}`, k.now()));
-    const coins = fresh.reduce((sum, m) => sum + PRIZES[m], 0);
-    if (coins) economy.reward(userId, { coins, once: true }, `${medal[0].toUpperCase()}${medal.slice(1)} on the flight ${FLIGHT[id].name}`, `motion:${id}:${medal}:${userId}`);
+    k.db.tx(() => {                                          // the note and the coins together: a power cut in between would lose the prize for ever
+      const fresh = MEDALS.slice(MEDALS.indexOf(medal)).filter(m => k.store.claim(`user:${userId}`, `medal:${id}:${m}`, k.now()));
+      const coins = fresh.reduce((sum, m) => sum + PRIZES[m], 0);
+      if (coins) economy.reward(userId, { coins, once: true }, `${medal[0].toUpperCase()}${medal.slice(1)} on the flight ${FLIGHT[id].name}`, `motion:${id}:${medal}:${userId}`);
+    });
   }
 
   // ── records ─────────────────────────────────────────────────────────────

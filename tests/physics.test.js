@@ -268,8 +268,14 @@ test('somebody walled in is set free nearby', () => {
   const deep = room(box => { box(10, 10, 10, 30, 30, 30); box(22, 12, 20, 22, 13, 20, 0); }), c = deep.body(20.5, 11, 20.5);
   deep.space.move(c, DT, { t: 0 });
   assert.ok(free(deep, c)); assert.deepEqual([Math.floor(c.x), Math.floor(c.y), Math.floor(c.z)], [22, 12, 20]);
-  const tomb = room(box => box(10, 10, 10, 40, 40, 40)), d = tomb.body(25.5, 25, 25.5);
-  tomb.space.move(d, DT, { t: 0 }); assert.ok(d.stuck);
+  const tall = room(box => box(10, 10, 10, 40, 40, 40)), d = tall.body(25.5, 25, 25.5);
+  tall.space.move(d, DT, { t: 0 }); assert.ok(!d.stuck); assert.ok(free(tall, d)); near(d.y, 41, 0.01, 'on top of the rock');
+  const tomb = room(box => box(10, 10, 10, 40, 60, 40)), e = tomb.body(25.5, 25, 25.5);
+  tomb.space.move(e, DT, { t: 0 }); assert.ok(e.stuck, 'but not through any amount of it');
+  // Squeezed by a platform under a thick roof is not walled in: nobody is thrown through the roof.
+  const press = room(box => box(10, 12, 10, 40, 24, 40)), f = press.body(25.5, 10, 25.5);
+  press.c.mover('lift', { h: [9, 0.5, 9] }, () => ({ x: 25.5, y: 10.6, z: 25.5 }));
+  press.space.move(f, DT, { t: 0 }); assert.ok(f.y < 12, `thrown to ${f.y}`);
 });
 
 test('bouncy blocks, launch pads, conveyors and drafts', () => {

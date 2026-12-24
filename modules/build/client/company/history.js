@@ -8,7 +8,8 @@ import { LIMITS } from '../../../../shared/constants.js';
 import { OP as WIRE, decodeEdits } from '../../../../shared/protocol.js';
 import { LIMIT, TONE } from '../../shared/ids.js';
 import { bodiesNow, bodyIn } from '../bodies.js';
-import { signOf } from '../place/signs.js';
+import { BUSY, wait } from '../pace.js';
+import { stepSign } from '../place/signs.js';
 
 const PACE = 60;                          // ms between two slices, as in client/edit.js
 const SLICE = 4096;                       // changed cells of one slice: half of what an edit takes, because looking them up comes on top
@@ -19,23 +20,12 @@ const REMEMBER = 600_000;                 // cells of friends that are remembere
 const FAR = 48;                           // metres from which a step happened out of sight and is told in words
 const HINT_MS = 2500;
 const SHOW_MS = 420;
-// What the server lets one person change per minute (server/kernel/room-edits.js), a little less to be safe.
-const VOLUME = { owner: 5_800_000, editor: 2_900_000, visitor: 194_000 };
-const THINGS = { place: [100, 10000], update: [260, 10000], remove: [50, 10000] };
 const TOGETHER = 8;                       // things that are asked for at the same time
 const RETURN_MS = 1500, RETURN_LATEST = 15000;      // ms after the line is back: so long a step waits for a thing that is on its way back, and so long one is known again
-const BUSY = /slower|one minute/;         // refusals that only mean: later
+const GONE = 'That thing does not exist here.';      // what the server says to somebody who asks for a thing nobody can put down by hand, or no longer
 
-const wait = ms => new Promise(done => setTimeout(done, ms));
 const words = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 const list = names => (names.length < 3 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and others`);
-
-/** So many per time, and how long to wait until n more are allowed. */
-function meter(max, ms) {
-  let left = max, at = performance.now();
-  const fill = () => { const now = performance.now(); left = Math.min(max, left + (now - at) * max / ms); at = now; };
-  return { use(n) { fill(); left -= n; }, wait(n) { fill(); return Math.max(0, Math.ceil((Math.min(n, max) - left) * ms / max)); } };
-}
 
 /**
  * One row per cell out of everything an entry wrote: what stood there before my first write and what my last one left. Where a friend came
@@ -61,15 +51,14 @@ export function condense(cells) {
 }
 
 export function createHistory(app, core, sounds) {
-  const { bus } = app;
-  let undos = [], redos = [], jobs = [], lost = [], running = false, held = null, current = null, seq = 0, trip = 0, hintAt = 0, showUntil = 0, budget = null, budgetRole = '';
+  const { bus } = app, { pace } = core.editor;
+  let undos = [], redos = [], jobs = [], lost = [], running = false, held = null, current = null, seq = 0, trip = 0, hintAt = 0, showUntil = 0;
   const flights = new Map();              // operation id -> what of mine is on its way to the server
   const theirs = new Map();               // cell key -> name of the friend who built there after me ('' when nobody knows)
   const covered = new WeakMap();          // entry -> cells of friends that it wrote over: key -> { name, cell }
   const alias = new Map();                // id of a thing -> the id it has since it was put back
   const missing = new Map();              // id -> how a thing stood that a server that was cut off has forgotten
   let backAt = Infinity;
-  const meters = Object.fromEntries(Object.entries(THINGS).map(([k, v]) => [k, meter(...v)]));
 
   const news = () => bus.emit('build:history', {});
   const say = (text, kind = 'info') => app.ui.toast(text, { kind });
@@ -133,7 +122,6 @@ export function createHistory(app, core, sounds) {
   });
   bus.on('edit', ({ cells, mine }) => {
     if (!mine) return;
-    meterFor().use(cells.length / 4);
     lost = [];                                             // client/edit.js says right after this which entry it was
     if (theirs.size) for (let i = 0; i < cells.length; i += 4) {
       const key = keyOf(cells[i], cells[i + 1], cells[i + 2]), name = theirs.get(key);
@@ -162,7 +150,12 @@ export function createHistory(app, core, sounds) {
     const f = flights.get(op);
     if (!f) return;
     if (f.step) f.refused = BUSY.test(reason ?? '') ? 'later' : 'never';
-    else strike(f);
+    else {
+      const cells = [];
+      for (let i = f.start, end = f.start + f.count * 5; i < end; i += 5) cells.push(f.entry.cells[i], f.entry.cells[i + 1], f.entry.cells[i + 2], f.entry.cells[i + 4]);
+      strike(f);
+      core.editor.refused?.(f.entry, cells, BUSY.test(reason ?? ''));
+    }
     land(op);
     if (!f.step && !alive(f.entry)) { const { entry } = f; undos = undos.filter(s => s.entry !== entry); redos = redos.filter(s => s.entry !== entry); news(); }
   });
@@ -185,12 +178,6 @@ export function createHistory(app, core, sounds) {
     return false;
   }
 
-  function meterFor() {
-    const mine = app.store.get('me')?.role, role = mine === 'admin' || mine === 'mod' ? 'owner' : app.store.get('role') ?? 'visitor';
-    if (!budget || role !== budgetRole) { budgetRole = role; budget = meter(VOLUME[role] ?? VOLUME.visitor, 60000); }
-    return budget;
-  }
-
   // ── the blocks of one step ────────────────────────────────────────────
   /** Waits until everything an action does has been done and answered. */
   async function settle(step) {
@@ -209,11 +196,20 @@ export function createHistory(app, core, sounds) {
     box.max[0] = Math.max(box.max[0], x); box.max[1] = Math.max(box.max[1], y); box.max[2] = Math.max(box.max[2], z);
   };
 
+  /** Waits for the answers to everything that is on its way for a step. Returns false when the world is gone. */
+  async function answered(step) {
+    const here = trip, t0 = performance.now();
+    while (here === trip && performance.now() - t0 < ANSWER_MS && [...flights.values()].some(f => f.step === step)) await wait(8);
+    return here === trip;
+  }
+
   /** Turns the cells of a step over, last written first when taking back. Returns false when the world is gone. */
   async function swing(step, back, told) {
     const { sum } = step, { at, from, to, out } = sum, here = trip, solid = app.voxels.info.solid;
     let i = 0, late = false;
     while (i < sum.n) {
+      // Something carried stands in one place only. Before the next slice may take it away there, the last one must have arrived in the other.
+      if (step.entry.careful && i) { if (!(await answered(step))) return false; if (told.again || told.shut) break; }
       const cells = [], rows = [], bodies = bodiesNow(app), { world } = app.voxels, until = Math.min(sum.n, i + LOOK);
       for (; i < until && rows.length < SLICE; i++) {
         const r = back ? sum.n - 1 - i : i;
@@ -228,23 +224,26 @@ export function createHistory(app, core, sounds) {
         widen(told.box, x, y, z);
       }
       if (!rows.length) continue;
-      const pause = meterFor().wait(rows.length);
-      if (pause > 400 && !late) { late = true; say(`That is a lot at once. The rest follows within ${words(Math.ceil((pause + (sum.n - i) / VOLUME[budgetRole] * 60000) / 1000), 'second', 'seconds')}.`); }
+      const pause = pace.blocks().wait(rows.length);
+      if (pause > 400 && !late) { late = true; say(`That is a lot at once. The rest follows within ${words(Math.ceil(pace.blocks().until(rows.length + sum.n - i) / 1000), 'second', 'seconds')}.`); }
       if (pause) { await wait(pause); if (here !== trip) return false; }
       for (const r of rows) out[r] = back ? 1 : 0;
       show(told.box);
       send(step, cells, rows, back, told);
       if (i < sum.n) { await wait(PACE); if (here !== trip) return false; }
     }
-    const t0 = performance.now();
-    while (here === trip && performance.now() - t0 < ANSWER_MS && [...flights.values()].some(f => f.step === step)) await wait(8);
-    return here === trip;
+    return answered(step);
   }
 
   function send(step, cells, rows, back, told) {
     const { sum } = step, flight = { step, rows, map: null, heal: null, refused: null };
     flight.landed = () => {
-      if (flight.refused) { for (const r of rows) sum.out[r] = flight.refused === 'never' ? 2 : back ? 0 : 1; if (flight.refused === 'later') told.again = true; return; }
+      if (flight.refused) {
+        const { careful } = step.entry, later = flight.refused === 'later';
+        for (const r of rows) sum.out[r] = !later && !careful ? 2 : back ? 0 : 1;
+        if (later) told.again = true; else if (careful) told.shut = true;
+        return;
+      }
       if (!flight.heal) return;
       // A friend was quicker by a blink, and my undo has painted over it. Theirs comes back.
       const cure = [];
@@ -272,48 +271,49 @@ export function createHistory(app, core, sounds) {
   // ── the things of one step ────────────────────────────────────────────
   async function ask(kind, fn, told) {
     const here = trip;
-    for (let tries = 0; here === trip; tries++) {
-      const pause = meters[kind].wait(1);
-      if (pause) await wait(pause);
-      if (here !== trip) return null;
-      meters[kind].use(1);
-      try { return await fn(); } catch (err) {
-        if (BUSY.test(err.message) && tries < 8) { await wait(1200); continue; }
-        told.error ??= err.message;
-        return null;
-      }
-    }
-    return null;
+    try { return await pace.ask(kind, fn, () => here === trip); } catch (err) { told.error ??= err.message; return null; }
   }
 
   const near = (a, b) => Math.abs(a - b) < 1e-4;
   const equal = (a, b) => (typeof a === 'number' && typeof b === 'number' ? near(a, b) : JSON.stringify(a) === JSON.stringify(b));
+  /** A second after a thing has moved, the server notes anew where the ends of its wires stand (`at`). They are the same wires. */
+  const ends = (key, v) => (key === 'at' ? undefined : v);
+  const same = (q, a, b) => equal(a, b) || (q === 'wires' && JSON.stringify(a, ends) === JSON.stringify(b, ends));
   /** Does a thing still look the way this patch left it? */
-  const holds = (live, patch) => Object.entries(patch).every(([k, v]) => (k === 'data' ? Object.entries(v ?? {}).every(([q, w]) => equal(live.data?.[q], w)) : equal(live[k], v)));
+  const holds = (live, patch) => Object.entries(patch).every(([k, v]) => (k === 'data' ? Object.entries(v ?? {}).every(([q, w]) => same(q, live.data?.[q], w)) : equal(live[k], v)));
+  /** The same patch with the names that things have now: the lamp at the end of a wire may have been away in between. */
+  const fresh = patch => JSON.parse(JSON.stringify(patch, (_, v) => (typeof v === 'string' ? now(v) : v)));
   const spot = ({ x, y, z, yaw, scale }) => ({ x, y, z, yaw, scale });
 
+  // A thing that is refused stays what it was: too far away, a full world or a right that is gone for a while are no reason to give it up for good.
   async function putBack(t, told) {
-    const { id, ...p } = t.what.prop, prop = await ask('place', () => app.props.place(p), told);
-    if (!prop) { t.dead = true; return; }
-    alias.set(now(id), prop.id);
+    const { id, ...p } = t.what.prop, mine = { error: null }, prop = await ask('place', () => app.props.place(p), mine);
+    if (!prop) {
+      const def = app.reg?.props.get(p.type);
+      if (mine.error === GONE) { t.dead = true; if (def?.hidden) mine.error = `The ${def.title.toLowerCase()} cannot be brought back any more.`; }
+      told.error ??= mine.error;
+      return;
+    }
+    if (now(id) !== prop.id) alias.set(now(id), prop.id);
     t.out = !t.out;
     widen(told.box, Math.floor(p.x), Math.floor(p.y), Math.floor(p.z));
   }
   async function change(t, back, told) {
-    const { before, after } = t.what, id = now(t.what.id), live = app.props.get(id);
+    const before = fresh(t.what.before), after = fresh(t.what.after), id = now(t.what.id), live = app.props.get(id);
     if (!live) { told.gone++; t.dead = true; return; }
-    if (!holds(live, back ? after : before)) { told.things++; return; }
-    if (await ask('update', () => app.props.update(id, back ? before : after), told)) { t.out = back; widen(told.box, Math.floor(live.x), Math.floor(live.y), Math.floor(live.z)); } else t.dead = true;
+    if (!holds({ ...live, data: fresh(live.data ?? {}) }, back ? after : before)) { told.things++; return; }      // the server takes a second to find the lamp under its new name
+    if (await ask('update', () => app.props.update(id, back ? before : after), told)) { t.out = back; widen(told.box, Math.floor(live.x), Math.floor(live.y), Math.floor(live.z)); }
   }
   async function takeAway(group, told) {
     const ids = [];
     for (const t of group) {
       const id = now(t.what.prop.id), live = app.props.get(id);
       if (live && !holds(live, spot(t.what.prop))) { told.things++; t.stays = true; continue; }
+      if (live) t.what.prop = { ...t.what.prop, data: structuredClone(live.data ?? {}) };      // its name, its wires, what a friend has written on it: all of it comes back with it
       if (live) { ids.push(id); widen(told.box, Math.floor(live.x), Math.floor(live.y), Math.floor(live.z)); } else told.gone++;            // a friend was quicker: say so, for nothing else will be seen
     }
     const ok = !ids.length || await ask('remove', () => app.props.remove(ids).then(() => true), told);
-    for (const t of group) { if (t.stays) t.stays = false; else if (ok) t.out = !t.out; else t.dead = true; }
+    for (const t of group) { if (t.stays) t.stays = false; else if (ok) t.out = !t.out; }
   }
 
   /** The things in the order in which they were touched, or against it. Neighbours of one kind go together. */
@@ -334,7 +334,7 @@ export function createHistory(app, core, sounds) {
 
   // ── one press of the key ──────────────────────────────────────────────
   async function run({ step, back, rest = false }) {
-    const here = trip, told = { stay: 0, names: new Set(), room: null, things: 0, gone: 0, error: null, again: false, box: { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] } };
+    const here = trip, told = { stay: 0, names: new Set(), room: null, things: 0, gone: 0, error: null, again: false, shut: false, box: { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] } };
     const slow = setTimeout(() => { if (here === trip) say('One moment, the last step is still being finished.'); }, 900), ready = await settle(step);
     clearTimeout(slow);
     if (!ready) return;
@@ -342,9 +342,16 @@ export function createHistory(app, core, sounds) {
       told.again = false;
       told.stay = 0;
       if (!(await swing(step, back, told))) return;
-      if (!told.again) break;
+      if (!told.again || told.shut) break;
       await wait(2000 * (tries + 1));
       if (here !== trip) return;
+    }
+    if (told.shut) {                                                       // its things stay with its blocks, and the same key tries once more
+      step.owes = back;
+      step.stuck = rest;
+      news();
+      say(`"${step.entry.label}" stays as it is: its ${back ? 'old' : 'new'} place cannot be filled now. Nothing is lost, and the same key ${step.stuck && (back ? undos : redos).length ? 'goes on without it' : 'tries again'}.`, 'warn');
+      return;
     }
     if (back) giveBack(step);
     await swingThings(step, back, told);
@@ -362,7 +369,7 @@ export function createHistory(app, core, sounds) {
     if (told.stay) say(`${words(told.stay, 'block stays as it is', 'blocks stay as they are')}: ${names ? `${names} worked there after you` : 'something changed there after you'}.`);
     else if (told.things) say(`${words(told.things, 'thing stays', 'things stay')}: somebody moved ${told.things === 1 ? 'it' : 'them'} after you.`);
     else if (told.room && step.stuck && (back ? undos : redos).length) say(`${told.room.me ? 'You are' : `${told.room.name} is`} still standing there. The same key goes on without the rest now.`);
-    else if (told.room) say(told.room.me ? `Left room for you. Step aside and press ${(app.input && signOf(app, back ? 'build.undo' : 'build.redo')) || 'the key'} again for the rest.` : `Left room for ${told.room.name}. The same key brings the rest.`);
+    else if (told.room) say(told.room.me ? `Left room for you. Step aside and press ${stepSign(app, back)} again for the rest.` : `Left room for ${told.room.name}. The same key brings the rest.`);
     else if (told.gone && !done) say(told.gone === 1 ? 'That thing is no longer there.' : 'Those things are no longer there.');
     if (told.error) say(told.error, 'warn');
     if (!done || told.stay) return;
@@ -397,6 +404,7 @@ export function createHistory(app, core, sounds) {
     }
     if (core.refuse()) return;
     const step = stack.pop();
+    if (back && core.editor.stop?.(step.entry)) say(`"${step.entry.label}" ends here, and what is there of it is taken back.`);
     (back ? redos : undos).push(step);
     if (back) sounds.undo(); else sounds.redo();
     jobs.push({ step, back });
@@ -435,6 +443,8 @@ export function createHistory(app, core, sounds) {
       jobs = [];
       return;
     }
+    const open = [current, ...jobs].filter(Boolean)[0];
+    if (open) say(`You left before "${open.step.entry.label}" was ${open.back ? 'taken back' : 'brought back'}. The rest of it stays as it is.`, 'warn');
     held = null;
     alias.clear();
     missing.clear();
@@ -448,6 +458,8 @@ export function createHistory(app, core, sounds) {
 
   return {
     history: {
+      /** Is something of this entry still on its way to the server? */
+      flying: entry => [...flights.values()].some(f => f.entry === entry),
       push(entry) {
         undos.push({ entry, n: ++seq, sum: null, things: null });
         redos = [];

@@ -231,7 +231,7 @@ function layTrails(c) {
   trail(c, 'moor', [q(p.spawn), half(p.spawn, p.ring, 10), off(p.ring, -11, 0)]);
   trail(c, 'desert', [q(p.spawn), half(p.spawn, p.coin, 12), off(p.coin, -10, -6)]);
   trail(c, 'snow', [q(p.spawn), half(p.spawn, p.dome, 10), off(p.dome, 7.5, 1.5)]);
-  c.level_(p.spawn.x, p.spawn.z, 4, 5, p.spawn.y + 0.2);                                  // five trails begin here, and none may take a corner with it
+  c.level_(p.spawn.x, p.spawn.z, 4, 5, p.spawn.y + 0.2);                                  // four trails begin here, and none may take a corner with it
 }
 function trail(c, name, points) {
   const line = curve(c, points, 9, name.length * 3.7), n = line.length, up = new Float32Array(n), down = new Float32Array(n);

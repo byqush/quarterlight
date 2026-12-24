@@ -8,7 +8,8 @@ const byName = (a, b) => a.name.localeCompare(b.name);
 
 /**
  * Sections of rows that stay the same elements for as long as they look the same.
- * draw([{ id, title, rows: [{ key, sig, make() }] }]): make is called again only when sig has changed. The focus follows its row.
+ * draw([{ id, title, rows: [{ key, sig, make() }] }]): make is called again only when sig has changed. The focus follows its row,
+ * and never lands on another button that does something: the second half of a double press on "Add friend" would press "Take back".
  */
 function createSections(h, page, ids) {
   const rows = new Map(), sections = new Map();
@@ -24,10 +25,11 @@ function createSections(h, page, ids) {
     focus = row ? { el: e.target, key: row.dataset.key, act: e.target.dataset.act } : null;
   });
 
-  function keepFocus(had) {
-    if (!had || document.activeElement === had.el) return;
-    const row = rows.get(had.key)?.el;
-    const next = (had.act && row?.querySelector(`[data-act="${had.act}"]`)) || row?.querySelector('.social-actions button, button') || page.closest('.panel');
+  const lines = () => [...page.querySelectorAll('[data-key]')];
+  function keepFocus(had, at) {
+    if (!had || document.activeElement === had.el || (had.el.isConnected && had.el.disabled)) return;          // a button that waits takes the focus back itself
+    const row = rows.get(had.key)?.el, all = lines(), name = el => el?.querySelector('.social-link');
+    const next = (had.act && row?.querySelector(`[data-act="${had.act}"]`)) || name(row) || name(all[Math.min(at, all.length - 1)]) || page.closest('.panel');
     next?.focus({ preventScroll: true });
   }
 
@@ -35,6 +37,7 @@ function createSections(h, page, ids) {
     draw(wanted) {
       const active = document.activeElement, seen = new Set();
       const had = focus && (focus.el === active || focus.el.disabled || !focus.el.isConnected) && (active === document.body || page.contains(active)) ? focus : null;
+      const at = had ? Math.max(0, lines().findIndex(el => el.dataset.key === had.key)) : 0;
       for (const { id, title, rows: list } of wanted) {
         const s = sections.get(id);
         if (s.title.textContent !== title) s.title.textContent = title;
@@ -55,7 +58,7 @@ function createSections(h, page, ids) {
         }
       }
       for (const [key, r] of rows) if (!seen.has(key)) { r.el.remove(); rows.delete(key); }
-      keepFocus(had);
+      keepFocus(had, at);
     },
     get: key => rows.get(key)?.el ?? null,
   };
@@ -133,10 +136,12 @@ export function createFriendPages(c, f) {
       e.preventDefault();
       const name = input.value.trim(), mine = ++asked;
       if (name.length < 2) { problem.textContent = 'A name has at least two letters.'; input.focus(); return; }
+      const had = document.activeElement === seek;
       seek.disabled = true;
       problem.textContent = '';
       try { const person = await f.find(name); if (mine === asked && input.value.trim() === name) found = person; } catch (err) { if (mine === asked) problem.textContent = err.message; }
       seek.disabled = false;
+      if (had && document.activeElement === document.body) seek.focus({ preventScroll: true });
       draw();
     }
 

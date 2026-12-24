@@ -27,6 +27,7 @@ import { createModes } from '../client/modes.js';
 import { createGuard } from '../server/guard.js';
 import { Room } from '../../../server/kernel/room.js';
 import { MoveCheck } from '../../../server/kernel/room-move.js';
+import { RoomPlayer } from '../../../server/kernel/room-player.js';
 
 const reg = new Registries();
 blocks(reg); register(reg);
@@ -49,16 +50,20 @@ export function bench({ rules: own = {}, build = noop, modes = noop, claims = no
   Object.assign(room, { kernel, world, voxels, colliders: solid, space: new Space(voxels, solid), list: [], players: new Map(), data: {}, tick: 0, ents: { list: [] }, _zone: {}, _ticks: ticks });
   room.onTick = fn => { ticks.add(fn); return () => ticks.delete(fn); };
   room.send = (type, data) => sent.push({ to: 'all', type, data });
+  room.nextWarp = () => 0;
+  let judging = false;                   // the check has just said no, so what follows is no claim that failed
   const them = {
     id: 'u1', name: 'Ann', user: { id: 'u1', role: 'user' }, room, x: 64, y: 10, z: 64, yaw: 0, pitch: 0, vx: 0, vy: 0, vz: 0, mode: 'walk', flags: 0, data: {}, shown: {},
-    send: (type, data) => sent.push({ to: 'me', type, data }),
+    send(type, data) { sent.push({ to: 'me', type, data }); if (type === 'you.warp') player._warp(data); },
+    _kernel: kernel, _touch: noop, _refuse: RoomPlayer.prototype._refuse, _letOut: RoomPlayer.prototype._letOut, _sendBack: RoomPlayer.prototype._sendBack, _remember: noop,
+    respawn(reason = 'respawn') { this.teleport(...room.arrival(), reason); },
     extra(patch) { Object.assign(this.shown, patch); },
     warp: 0,
     allowSpeed(v, ms) { this._move.allowSpeed(v, ms); this._pushed('speed', ms + 600); },
     holds() { this._move.holds(); },
     _pushed(how, ms) { listeners.emit('player:pushed', { room, player: this, how, ms }); },
     impulse(x, y, z) { this._move.impulse(x, y, z); this._pushed('impulse', 1500); player.impulse(x, y, z); },
-    teleport(x, y, z, yaw, reason) { put(x, y, z); if (reason === 'refused') refused.push({ t: clock, why: 'claim', mode: them.mode }); them._move.reset(); them._pushed('teleport', 300); player._warp({ x, y, z, yaw, reason, warp: 0 }); },
+    teleport(x, y, z, yaw, reason) { put(x, y, z); if (reason === 'refused' && !judging) refused.push({ t: clock, why: 'claim', mode: them.mode }); them._move.reset(); them._pushed('teleport', 300); player._warp({ x, y, z, yaw, reason, warp: 0 }); },
   };
   const put = (x, y, z) => { them.x = x; them.y = y; them.z = z; them.vx = them.vy = them.vz = 0; };
   them._move = new MoveCheck(room, them);
@@ -67,7 +72,7 @@ export function bench({ rules: own = {}, build = noop, modes = noop, claims = no
   function report(s) {
     if (s.y < rules.voidY) return;
     const why = them._move.check(s, 1);
-    if (why) { refused.push({ t: clock, why, mode: s.mode }); put(them.x, them.y, them.z); player._warp({ x: them.x, y: them.y, z: them.z, reason: 'refused', warp: 0 }); return; }
+    if (why) { refused.push({ t: clock, why, mode: s.mode }); judging = true; them._refuse(why, s.yaw); judging = false; return; }
     Object.assign(them, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, yaw: s.yaw, pitch: s.pitch, mode: s.mode, flags: s.flags });
   }
   function serverTick() { room.tick++; solid.seek(clock); for (const fn of ticks) fn(0.05, clock); }
@@ -134,8 +139,9 @@ export function bench({ rules: own = {}, build = noop, modes = noop, claims = no
       return p;
     },
   };
+  handlers.set('respawn', () => them.respawn());
   build(tools);
-  const k = { ...kernel, props: { handle: noop }, net: { on: (type, opts, fn) => handlers.set(type, fn), toUser: noop, toAll: noop }, scores: { define: noop, submit: () => ({ best: false, rank: 0 }), top: () => [], rank: () => 0 }, store: { get: (s, key, f) => f, set: noop }, after: () => noop, every: () => noop, fail: text => { throw new Error(text); } };
+  const k = { ...kernel, db: { tx: fn => fn() }, props: { handle: noop }, net: { on: (type, opts, fn) => handlers.set(type, fn), toUser: noop, toAll: noop }, scores: { define: noop, submit: () => ({ best: false, rank: 0 }), top: () => [], rank: () => 0 }, store: { get: (s, key, f) => f, set: noop }, after: () => noop, every: () => noop, fail: text => { throw new Error(text); } };
   const guard = createGuard(k);
   claims(k, { claim: guard.claim, may: guard.may, deny: guard.deny, handle: noop, props: (r, type) => props.filter(p => p.type === type) });
   modes(app, motion);

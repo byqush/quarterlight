@@ -73,7 +73,7 @@ export const HELP = [
   },
   {
     id: 'hunt:plaque', title: 'The plaque and the last cabinet', group: 'The Hunt',
-    body: 'At the foot of the great coin stands a plaque with four slots. It shows the quarters you hold, and whom the coin belongs to.\n\n'
+    body: 'At the foot of the great coin stands a plaque with four slots. It shows the quarters you hold, and whom the coin belongs to. When its holder leaves for good, it passes to whoever answered first of those who are left.\n\n'
       + 'Four quarters wake the last cabinet. It asks one question. Take your time: you can step back and return whenever you like, and what you wrote is still there.\n\n'
       + 'Your answer becomes a world, open to everybody, with two names on it. It belongs to you, and you can build in it at once.',
   },

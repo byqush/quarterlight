@@ -23,7 +23,7 @@ export function createCompass(shell, marks) {
   const { app } = shell, { h } = app.ui, [slot, order] = HUD.compass;
   const doorNames = new Map(), doors = new Map(), people = new Map();
   const leaders = [], sorted = [];
-  let company = { party: null, friends: [] }, frame = 0, feed = true, width = 0, half = 0, perRad = 0, tapeX = NaN, aimed = null, said = '', on = true;
+  let company = { party: null, friends: [] }, frame = 0, feed = true, width = 0, half = 0, perRad = 0, tapeX = NaN, aimed = null, said = '', on = true, aside = false;
 
   app.settings.define('shell.compass', { label: 'Compass', group: 'Interface', type: 'toggle', default: true, help: 'The strip at the top with doors, friends and your next goal.' });
 
@@ -45,7 +45,7 @@ export function createCompass(shell, marks) {
     tapeX = NaN;
     for (const m of marks.list) if (m.tick) m.tick.x = NaN;
   }).observe(strip);
-  app.settings.on('shell.compass', v => { on = v; part.show(v); }, true);
+  app.settings.on('shell.compass', v => { on = v; part.show(on && !aside); }, true);
 
   // ── where the marks come from ─────────────────────────────────────────
   function sync(known, wanted, make) {
@@ -190,6 +190,8 @@ export function createCompass(shell, marks) {
 
   return {
     update,
+    /** A race or a fight needs the upper edge for itself. */
+    aside(v) { aside = v; part.show(on && !aside); },
     company(next) { company = next; again(); },
     clear() { doors.clear(); people.clear(); doorNames.clear(); leaders.length = sorted.length = 0; aimed = null; name(); again(); },
   };

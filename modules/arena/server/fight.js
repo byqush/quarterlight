@@ -3,6 +3,7 @@
 // A Bout is one fight in a room: the people in it, the machines in it, and what shall happen to them. Nobody outside a bout can hurt or be hurt.
 //   fight.open(room, { id, kind, area, auto, side, most, mend, on }) -> Bout
 //     area  { x, y, z, w, h, d, round } middle of the floor and full size; round: a circle w wide. auto: whoever steps into the area is in, whoever leaves it is out
+//     idle  fn(player) -> true for whoever stands in the area for another reason and is left alone: not taken in, and let go again while they stand
 //     side  a string, or fn(player) -> string: friends have the same side. most: people. mend: false = nobody heals by waiting
 //     on    { join(f), leave(f, why), hurt(target, blow, result), down(f, blow), out(f, blow), broken(foe, blow), outside(f) }, all optional.
 //           out: the light went out. Whoever handles it decides where the person goes; without it they leave the bout and stand at the spawn
@@ -168,8 +169,10 @@ class Bout {
     for (const f of this.members.values()) this.fight.look(f, dt, now, slow);
     if (!slow || !this.def.area) return;
     for (const f of [...this.members.values()]) if (!this.has(f.x, f.y, f.z, 1.5)) { if (this.on.outside) this.call('outside', f); else this.leave(f.player, 'outside'); }
+    const { idle } = this.def;
+    if (idle) for (const f of [...this.members.values()]) if (f.state === 'up' && idle(f.player)) this.leave(f.player, 'busy');
     if (this.def.auto) for (const p of this.room.players.values()) {
-      if (this.fight.of(p) || !this.has(p.x, p.y, p.z) || p.mode === 'fly' || this.members.size >= (this.def.most ?? 40)) continue;
+      if (this.fight.of(p) || !this.has(p.x, p.y, p.z) || p.mode === 'fly' || p._lostAt || idle?.(p) || this.members.size >= (this.def.most ?? 40)) continue;
       this.join(p);
     }
   }

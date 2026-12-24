@@ -21,7 +21,7 @@ Design, owners and data flow: `docs/squads/L02.md`.
 | `weather()` | `{ kind, amount, roof }` where the player stands |
 | `ripple(x, z, strength)` | a ring on the water |
 
-**Kernel**: `app.engine.flash(color, power, ms)` lights the whole sky for a moment, at most three times a second.
+**Kernel**: `app.engine.flash(color, power, ms)` lights the whole sky for a moment, at most three times a second. Inside this module take `a.flash` and ask `a.steady()` (`client/core.js`): with Flashing light off in the settings (`shell.flashes`) lightning and rockets only glow, slowly and faintly, and no bolt is drawn.
 
 **Light, for whoever paints a sky** (`client/kernel/engine-env.js`): a bright day is held back so that snow keeps its shape (`holdSky`, `holdGround`, `holdFog`, and `uPale` for pale ground in `qlLight`), a dark night is lifted so that
 ground, walls and people can be seen without a lamp (`liftNight`). Between the two, at dusk, nothing is changed. Presets need no tricks of their own.
