@@ -4,12 +4,14 @@ import { PROP } from '../ids.js';
 import { FOES } from '../foes.js';
 
 const port = (id, label, kind = 'pulse') => ({ id, label, kind });
+/** Wires of the no-code logic live in the thing they leave (docs/squads/L06.md), and the rule for them is the same everywhere. */
+const WIRES = { opt: { list: { o: 'id', to: 'id', i: 'id', at: 'vec3' }, max: 24 } };
 
 /** post: a lamp whose circle of light is the fighting ground. sides: crew = together against machines, each = everybody for himself, teams = ember and teal in turn. */
 export const PROPS = [
   {
     id: PROP.post, title: 'Arena post', category: 'Arena', tags: ['arena', 'fight', 'machine', 'logic'], size: [0.8, 3.4, 0.8], colliders: [{ c: [0, 1.6, 0], h: [0.2, 1.6, 0.2] }], light: { rgb: [14, 11, 6], at: [0, 2.8, 0] },
-    data: { r: 12, sides: 'crew', wires: [] }, schema: { r: 'num:4..40', sides: ['crew', 'each', 'teams'], wires: 'json?' },
+    data: { r: 12, sides: 'crew', wires: [] }, schema: { r: 'num:4..40', sides: ['crew', 'each', 'teams'], wires: WIRES },
     fields: [
       { key: 'r', label: 'Radius of the ground, metres', type: 'number', min: 4, max: 40 },
       { key: 'sides', label: 'Who fights', type: 'choice', options: [{ value: 'crew', label: 'Together against machines' }, { value: 'each', label: 'Everybody for themselves' }, { value: 'teams', label: 'Two teams' }] },
@@ -17,12 +19,12 @@ export const PROPS = [
   },
   {
     id: PROP.spawner, title: 'Machine crate', category: 'Arena', tags: ['arena', 'fight', 'enemy', 'machine', 'logic', 'wave'], size: [1.6, 1.6, 1.6],
-    data: { foe: 'meter', count: 3, wires: [] }, schema: { foe: Object.keys(FOES), count: 'int:1..12', wires: 'json?' },
+    data: { foe: 'meter', count: 3, wires: [] }, schema: { foe: Object.keys(FOES), count: 'int:1..12', wires: WIRES },
     fields: [{ key: 'foe', label: 'What is in it', type: 'choice', options: Object.values(FOES).map(f => ({ value: f.id, label: f.title })) }, { key: 'count', label: 'How many', type: 'number', min: 1, max: 12 }],
   },
   {
     id: PROP.bell, title: 'Boss bell', category: 'Arena', tags: ['arena', 'boss', 'fight', 'machine', 'logic'], size: [1.2, 2.6, 1.2], colliders: [{ c: [0, 1.2, 0], h: [0.5, 1.2, 0.5] }], use: 'Ring for it',
-    data: { boss: 'magnet', wires: [] }, schema: { boss: ['magnet', 'press'], wires: 'json?' },
+    data: { boss: 'magnet', wires: [] }, schema: { boss: ['magnet', 'press'], wires: WIRES },
     fields: [{ key: 'boss', label: 'Who comes', type: 'choice', options: [{ value: 'magnet', label: 'The Magnet' }, { value: 'press', label: 'The Press' }] }],
   },
 ];

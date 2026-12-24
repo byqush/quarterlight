@@ -9,7 +9,7 @@
 //   A world that opens, and a machine that was just copied, come up quietly: levels and numbers are there at once, but nothing "happens".
 //   A wire knows where its target stands (`at`), so it finds the right one again after a copy, a stamp or an undo.
 //   g.state is kept over restarts (server/keep.js). What throws is logged and never stops the others.
-import { LIMIT, offsetTo, pointAt, stateKey, wireKey } from '../shared/ports.js';
+import { LIMIT, offsetTo, pointAt, stateKey, wireKey, wiresOf } from '../shared/ports.js';
 import { createKeep } from './keep.js';
 
 const BUDGET = 800;                      // deliveries per tick; what is left waits for the next one
@@ -199,7 +199,7 @@ class Graph {
   }
   read(src) {
     const next = new Set();
-    for (const w of src.data.wires ?? []) {
+    for (const w of wiresOf(src.data)) {
       if (w.to === src.id) continue;
       const dst = this.nodes.get(w.to);
       if (!dst) { this.miss(w.to, src); continue; }
@@ -255,7 +255,7 @@ class Graph {
     if (!a || !b) k.fail('That machine is no longer there.');
     if (a === b) k.fail('A machine cannot be wired to itself. Lead the wire to another one.');
     if (!a.def.outs.some(p => p.id === out) || !hasInput(b, input)) k.fail('These two do not fit together.');
-    const all = a.data.wires ?? [], old = oldOut && oldIn ? wireKey(from, { o: oldOut, to, i: oldIn }) : null, key = wireKey(from, { o: out, to, i: input });
+    const all = wiresOf(a.data), old = oldOut && oldIn ? wireKey(from, { o: oldOut, to, i: oldIn }) : null, key = wireKey(from, { o: out, to, i: input });
     const rest = old && old !== key ? all.filter(w => wireKey(from, w) !== old) : all;
     if (rest.some(w => wireKey(from, w) === key)) return rest === all ? null : rest;
     if (Math.hypot(b.prop.x - a.prop.x, b.prop.y - a.prop.y, b.prop.z - a.prop.z) > LIMIT.reach) k.fail(`That is too far for one wire: ${LIMIT.reach} metres is the most.`);
@@ -280,7 +280,7 @@ class Graph {
   /** The wires of a gadget as they will be with one less. */
   without(node, { from, out, to, in: input }) {
     const gone = wireKey(from, { o: out, to, i: input });
-    return (node.data.wires ?? []).filter(w => wireKey(from, w) !== gone);
+    return wiresOf(node.data).filter(w => wireKey(from, w) !== gone);
   }
   /** Saves the wires of a gadget. */
   write(node, wires) {
@@ -302,7 +302,7 @@ class Graph {
   /** Turns the wires of one gadget to the partners it was copied, stamped or brought back with. */
   aim(src) {
     let found = false;
-    const wires = (src.data.wires ?? []).map(w => {
+    const wires = wiresOf(src.data).map(w => {
       const target = this.nodes.get(w.to);
       if (target && (!this.arrivals.has(src) || stands(src.prop, w.at, target.prop))) return w;
       const n = this.partner(src, w, target);
@@ -315,7 +315,7 @@ class Graph {
   lost() {
     const out = new Set();
     for (const [id, sources] of this.missing) {
-      for (const src of sources) if (this.nodes.get(src.id) !== src || !src.data.wires?.some(w => w.to === id)) sources.delete(src); else out.add(src);
+      for (const src of sources) if (this.nodes.get(src.id) !== src || !wiresOf(src.data).some(w => w.to === id)) sources.delete(src); else out.add(src);
       if (!sources.size || this.nodes.has(id)) this.missing.delete(id);
     }
     return out;
@@ -337,8 +337,8 @@ class Graph {
   mendAll() {
     const asleep = new Set((this.room.props.kept ?? []).map(p => p.id));      // their module is switched off, they may come back
     for (const src of this.nodes.values()) {
-      const old = src.data.wires;
-      if (!old?.length) continue;
+      const old = wiresOf(src.data);
+      if (!old.length) continue;
       let wires = [];
       for (const w of old) {
         const dst = this.nodes.get(w.to) ?? this.partner(src, w, null);
@@ -354,7 +354,7 @@ class Graph {
   /** Writes down again where the targets of a gadget stand. only: just this target. */
   measure(src, only = null) {
     let changed = false;
-    const wires = (src.data.wires ?? []).map(w => {
+    const wires = wiresOf(src.data).map(w => {
       const dst = this.nodes.get(w.to);
       if (!dst || (only && dst !== only)) return w;
       const at = offsetTo(src.prop, dst.prop);

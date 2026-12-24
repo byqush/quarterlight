@@ -255,6 +255,38 @@ test('a lift does not turn back because the rider is reported a little late, bel
   } finally { await st.stop(); }
 });
 
+test('sent back the moment it arrives, a lift takes its late rider along; somebody who is really under it stops it all the same', { timeout: 30000 }, async () => {
+  const st = await stage();
+  let late = 0;
+  try {
+    const { ann } = st, lift = st.put('logic:lift', 60, 8, 60, { data: { rise: 5, speed: 6 } }), node = st.engine.node(lift), out = node.out, ends = [];
+    const back = () => { st.graph.feed(node, node.def.ins[0], 'pulse', 1, null, 'x'); st.graph.run(); };
+    let below = 0;
+    node.out = function (port, ...rest) { ends.push(port); return out.call(this, port, ...rest); };
+    await st.walk(ann, 60, 8 + DECK.h, 60);
+    late = setInterval(() => {                    // the owner may fly, so nobody checks her steps
+      const slot = parts(lift, st.shown(lift))[0], top = slot.pose(st.kernel.now()).y + slot.h[1];
+      ann.move(60, top - below, 60, { yaw: 0, vx: 0, vy: 0, vz: 0, mode: 'walk', flags: FLAGS.GROUND });
+    }, 25);
+    await st.until(() => st.shown(lift).up, 5000, 'the lift to leave');
+    below = 0.9;
+    await st.until(() => ends.length === 1, 5000, 'the upper floor');
+    back();
+    setTimeout(() => { below = 0; }, 250);
+    await st.until(() => ends.length === 2, 5000, 'the other end');
+    assert.deepEqual(ends, ['top', 'bottom']);
+
+    clearInterval(late);
+    await st.walk(ann, 70, 8, 60);
+    back();
+    await st.until(() => ends.length === 3, 5000, 'the upper floor again');
+    await st.walk(ann, 60, 8, 60);                // on the ground of the shaft
+    back();
+    await st.until(() => ends.length === 4, 5000, 'an end');
+    assert.equal(ends[3], 'top', 'it goes up again and lets her out');
+  } finally { clearInterval(late); await st.stop(); }
+});
+
 test('data that changes, and a platform that is taken away, while somebody rides', { timeout: 30000 }, () => withBob(async (st, w) => {
   const platform = st.put('logic:platform', 50, 14, 50, { data: { dx: 6, seconds: 1.5, wait: 0.1, w: 4, d: 4 } });
   await sleep(200);

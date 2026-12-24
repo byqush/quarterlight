@@ -7,7 +7,7 @@
 //
 // Trying a pulse sends it. Trying something that stays (a level, a number) changes it for a moment and puts it back,
 // so that nobody leaves a world behind in which a plate is pressed for ever.
-import { wireKey } from '../shared/ports.js';
+import { wireKey, wiresOf } from '../shared/ports.js';
 
 const WIRE = { from: 'id', out: 'id', to: 'id', in: 'id' };
 const BLIP_MS = 1500;
@@ -75,7 +75,7 @@ export function wiring(k, { engine }) {
   function planned({ player }, node, wires) {
     let mine = plans.get(node);
     if (!mine) plans.set(node, mine = new Map());
-    mine.set(player.id, { from: listed(node.data.wires), to: listed(wires) });
+    mine.set(player.id, { from: listed(wiresOf(node.data)), to: listed(wires) });
     return { wires };
   }
   // Two people wire one machine in the same blink: each writes a whole list, and the second one would wipe out the wire of the first.
@@ -84,7 +84,7 @@ export function wiring(k, { engine }) {
     const node = ctx.room?.data.logic?.nodes.get(d.id), plan = node && plans.get(node)?.get(ctx.player?.id);
     if (!plan || plan.to !== listed(d.patch.data.wires)) return;
     plans.get(node).delete(ctx.player.id);
-    if (plan.from !== listed(node.data.wires)) k.fail('Somebody wired this machine in the same moment. Do it once more.');
+    if (plan.from !== listed(wiresOf(node.data))) k.fail('Somebody wired this machine in the same moment. Do it once more.');
   });
 
   on('logic.try', { id: 'id', port: 'id' }, [40, 10], (ctx, { id, port }) => {

@@ -16,6 +16,7 @@ const CLEAR_MS = 600;                    // a door that somebody stopped waits t
 const SOON = 0.25;                       // seconds a person's way is thought ahead: they are already further than they last told us
 const BOARD_MS = 450;                    // a lift leaves when somebody has stood on it for this long
 const CALL_MS = 600;                     // and comes when somebody has waited beside its other end for this long
+const LATE_MS = 500, LATE = 1.3;         // so long after a lift arrived, and so far below its deck, somebody may be reported who stands on it. Under it nobody has room that high
 const HIT_MS = 900;                      // a sweeper catches the same person only once in this time
 const THROW_MS = 700;
 const SEND_MS = 280;                     // standing on a teleporter, long enough to have meant it
@@ -136,10 +137,12 @@ export function movers(k, { engine, who }) {
   /** Somebody under a deck that comes down, or between a deck that goes up and a ceiling. */
   function squeezed(g, now, up) {
     const top = topOf(g, now), soon = topOf(g, now + 450), r = DECK.w / 2 + SIDE;
+    // Sent back the moment it arrived: whoever came up with it is still reported a little below it, and is not under it.
+    const last = g.state.track?.at(-2), riders = !up && last?.[3] === 1 && now - last[0] - last[1] < LATE_MS ? top - LATE : Infinity;
     for (const p of g.room.players.values()) {
       const q = from(g.prop, p);
       if (Math.abs(q.x) > r || Math.abs(q.z) > r) continue;
-      if (!up && q.y < top - DECK.h - 0.2 && q.y + HEAD / q.k > Math.min(soon, top) - DECK.h - 0.15) return true;
+      if (!up && q.y < Math.min(riders, top - DECK.h - 0.2) && q.y + HEAD / q.k > Math.min(soon, top) - DECK.h - 0.15) return true;
       // Their word is a little old: they stand on the deck, however far below it they last said they were.
       if (up && onDeck(g, p, top) && !g.room.space.fits(p.x, p.y + Math.max(0, top - q.y) * q.k + 0.15 + Math.max(0, soon - top) * q.k, p.z, BODY.width - 0.1, HEAD - 0.1)) return true;
     }

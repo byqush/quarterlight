@@ -134,6 +134,7 @@ export interface Kernel {
     kick(id: string, reason: string): void;             // both take the person out of the room at once
     signOut(id: string, reason: string): void;          // ends every session as well: they have to sign in again
     policy(rules: any): void;                           // who may come in and under which name, see server/kernel/users.js
+    _fold(text: string): string;                        // how a text looks: small letters, nothing invisible, a Latin letter for every twin. Equal means: people cannot tell them apart
   };
   rooms: {
     all(): Room[]; get(key: string): Room | null; byWorld(worldId: string): Room[]; ofUser(userId: string): Room | null; playerOf(userId: string): RoomPlayer | null;
@@ -353,7 +354,7 @@ export interface Audio {
     intensity(v: number): void; /* 0 calm, 0.5 as usual, 1 everything, heard from the next bar on, until play('') or the world is left */ duck(ms?: number): void; /* steps back for a moment */
     now(): { id: string; world: string; own: boolean; heat: number } /* what this listener hears, the music of the place, whether only they hear it. The object is reused */ }; volume(bus: string, v?: number): number;
 }
-// Client bus events: 'world:leave' {}, 'world:enter' {world, role, first} (after the ground under you exists), 'world:update' {patch}, 'state' {key, value}, 'player:join' {player}, 'player:leave' {player}, 'player:update' {player, patch}, 'player:mode' {mode, old}, 'player:hurt' {amount, total},
+// Client bus events: 'world:leave' {}, 'world:enter' {world, role, first} (after the ground under you exists), 'world:shown' {} (the curtain opens: the shaders of the world are built. Up to a second lies between the two: what is built begins with world:enter, what is told to the eye with world:shown. It also comes without a new world, when a journey was refused), 'world:update' {patch}, 'state' {key, value}, 'player:join' {player}, 'player:leave' {player}, 'player:update' {player, patch}, 'player:mode' {mode, old}, 'player:hurt' {amount, total},
 // 'edit' (see voxels.onEdit), 'prop:add' {prop}, 'prop:update' {prop, patch}, 'prop:remove' {prop}, 'respawn' {reason}, 'ent:correct' {ent}, 'net:lost' {restart} (restart: the server said goodbye itself), 'net:back' {}, 'panel:open' {id}, 'panel:close' {id}, 'dialog:open' {title}, 'dialog:close' {action} (null: waved away), 'quality' {level}, 'ready' {}, 'ui:hidden' {hidden}. Emit 'ui:player' {id} to open the menu of a player.
 // The element with the focus gets the DOM event 'ui:pad' { button, repeat, stick } for every press on a gamepad while something is open; preventDefault() keeps it.
 // The class 'cinema' on ui.root marks a scene nobody may talk over.

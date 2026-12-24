@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { sleep } from '../tools/testkit.mjs';
+import { sleep, timed } from '../tools/testkit.mjs';
 import { GROUND, SPAWN, TMP, files, meeting, refusals, start, stone, until, walk } from './rooms-kit.js';
 import { BODY, LIMITS, TICK_HZ } from '../shared/constants.js';
 import { decodeEdits, encodeEdits, encodePState } from '../shared/protocol.js';
@@ -489,7 +489,7 @@ test('hostile frames do not hurt', async t => {
   assert.equal(s.kernel.modules.list()[0].errors, 0);
 });
 
-test('the clock: 20 ticks a second, and a module that takes too long is named', async t => {
+timed('the clock: 20 ticks a second, and a module that takes too long is named', async t => {
   const s = await start();
   t.after(() => s.stop());
   const { people: [ann], room } = await meeting(s);

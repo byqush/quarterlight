@@ -1,7 +1,7 @@
 // The wires as one sees them: which machines stand here, what the crosshair rests on, the cable in the hand. Everything it adds to the
 // picture lives between open() and close(). Keys, words and messages are the business of client/wiring.js.
 import { ORDER } from '../../../../shared/constants.js';
-import { KIND_COLOR, wireKey } from '../../shared/ports.js';
+import { KIND_COLOR, wireKey, wiresOf } from '../../shared/ports.js';
 import { createCables } from './cables.js';
 import { isArea, pairs, sizeOf } from './words.js';
 
@@ -46,7 +46,7 @@ export function createView(app, tools, { changed }) {
     wires.clear();
     for (const prop of tools.gadgets.all()) { const m = measure(prop); machines.push(m); byId.set(prop.id, m); }
     const list = [];
-    for (const a of machines) for (const w of a.prop.data.wires ?? []) {
+    for (const a of machines) for (const w of wiresOf(a.prop.data)) {
       const b = byId.get(w.to), out = a.def.outs.find(p => p.id === w.o);
       if (!b || !out || !b.def.ins.some(p => p.id === w.i)) continue;                // its other end was taken away
       const key = wireKey(a.id, w);

@@ -8,7 +8,9 @@ import logic from '../shared/index.js';
 import { createPlan, facing, placePlan } from '../shared/kit.js';
 import { KITS } from '../shared/kits/index.js';
 import { arrival, headFor, phase, progress, shuttle, switched } from '../shared/motion.js';
-import { offsetTo, pointAt } from '../shared/ports.js';
+import { check } from '../../../shared/schema.js';
+import { server } from '../../../tools/testkit.mjs';
+import { offsetTo, pointAt, wiresOf } from '../shared/ports.js';
 import { stage } from './stage.js';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} is not ${b}`);
@@ -45,6 +47,32 @@ test('every kit can be planned and turned', () => {
     }
   }
   assert.equal(facing(0), 0); assert.equal(facing(Math.PI / 2), 1); assert.equal(facing(-Math.PI / 2), 3);
+});
+
+test('what is no wire is not there, and no machine of any module takes it', async () => {
+  const good = { o: 'out', to: 'abc', i: 'in', at: [1, 2, 3] }, bad = [5, 'x', {}, { length: 2 }, [null], [5], [{}], [{ ...good, at: 'here' }], [{ ...good, at: [1, 2, null] }], [{ ...good, to: 7 }]];
+  for (const wires of bad) assert.deepEqual(wiresOf({ wires }), [], JSON.stringify(wires));
+  assert.deepEqual(wiresOf({ wires: [null, good, 7] }), [good]);
+  assert.deepEqual([wiresOf({}), wiresOf(null), wiresOf({ wires: null })], [[], [], []]);
+  const all = [good];
+  assert.equal(wiresOf({ wires: all }), all, 'a clean list is not copied');
+
+  const s = await server();
+  try {
+    const { reg } = s.kernel, machines = reg.kind('gadgets').all().filter(g => reg.props.has(g.id));
+    assert.ok(machines.some(g => !g.id.startsWith('logic:')), 'there are machines of other modules');
+    for (const { id, outs } of machines) {
+      const { schema, data } = reg.props.get(id);
+      if (!outs.length && !schema.wires) {          // no wire leaves it, so it has none, whatever somebody sends
+        const r = check(schema, { ...data, wires: 5 });
+        assert.ok(!r.ok || !('wires' in r.value), `${id} has no place for wires`);
+        continue;
+      }
+      assert.ok(schema.wires, `${id} has a rule for its wires`);
+      assert.ok(check({ wires: schema.wires }, { wires: [good] }).ok, `${id} takes a wire`);
+      for (const wires of bad) assert.ok(!check({ wires: schema.wires }, { wires }).ok, `${id} takes ${JSON.stringify(wires)} for wires`);
+    }
+  } finally { await s.stop(); }
 });
 
 test('button, gate, lamp, door; a stranger cannot touch the wires', async () => {

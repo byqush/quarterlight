@@ -58,6 +58,13 @@ export function pointAt(from, at) {
   return [from.x + at[0] * c + at[2] * s, from.y + at[1], from.z + at[2] * c - at[0] * s];
 }
 
+const isWire = w => typeof w?.o === 'string' && typeof w.to === 'string' && typeof w.i === 'string' && Array.isArray(w.at) && w.at.length === 3 && w.at.every(Number.isFinite);
+/**
+ * The wires in the data of a gadget. Every module has a rule of its own for that data, and one that is not strict about it, or a world saved in such
+ * times, must not stop the machines of a whole world: what is no wire is not there.
+ */
+export const wiresOf = data => { const { wires } = data ?? {}; return Array.isArray(wires) ? (wires.every(isWire) ? wires : wires.filter(isWire)) : []; };
+
 export const wireKey = (from, w) => `${from}.${w.o}>${w.to}.${w.i}`;
 
 /** The most sensible pair of ports for a wire from one gadget to another, or null: what a newcomer means by "connect these two". */
