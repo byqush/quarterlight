@@ -106,3 +106,9 @@ the director looks at it and saves a version in git.
 - Seen by the director in the pictures: at the start of a race the compass and the strip of the first steps lie over the sign of the track, the sign SMALL CHANGE outshines its own letters, the red arc of a hit lies over the card of the wave. For the next repairs.
 - Measured by the director: everything within budget except the way into the city (6.8 s, allowed 6). See docs/BENCHMARKS.md for the causes. A package of its own cures them before the judges come.
 - Two single server ticks of 133 and 140 ms were seen once in The Breakers on an overloaded machine and could not be repeated.
+
+## Start faster, and the readers (started 2026-12-24, from commit 329cb24)
+
+- "Start": script `.tmp/start.js`. Three builders (files, shaders, what can wait), then one who measures wave 2, wave 3 and now in turns.
+- Readers: script `.tmp/readers.js`. Twelve readers and an opponent for each, all in the frozen copy `.tmp/frozen/w3a`; nobody of them changes the platform. What they confirm goes into the packages of the next repairs.
+- Then: a new frozen copy with the faster start, ten judges (`.tmp/judges1.js` with `.tmp/judges1-args.json`; the tenth plays somebody who has long wished for such a place), and one round of repairs from both lists.
