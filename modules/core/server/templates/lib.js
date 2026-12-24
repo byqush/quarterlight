@@ -43,6 +43,22 @@ export class Ground {
   }
 }
 
+/**
+ * What grows: grass in drifts, flowers in patches of one kind. Called last, so that nothing stands on a path or in a house.
+ * soil: blocks it grows on. grass, flowers: names of plants. thick: how much of a drift is covered, 0..1. ok(x, z) may keep places free.
+ */
+export function green(w, g, b, { soil, grass, flowers = [], thick = 0.4, ok = () => true }) {
+  const { noise } = w, [sx, , sz] = w.size, ground = new Set(soil.map(s => b(s))), blades = grass.map(p => b(p)), heads = flowers.map(p => b(p));
+  const luck = (x, z, n) => { const v = Math.sin(x * 12.9898 + z * 78.233 + n * 37.719) * 43758.5453; return v - Math.floor(v); };
+  for (let z = 1; z < sz - 1; z++) for (let x = 1; x < sx - 1; x++) {
+    const y = Math.floor(g.at(x, z));
+    if (w.get(x, y, z) !== 0 || !ground.has(w.get(x, y - 1, z)) || !ok(x, z)) continue;
+    if (luck(x, z, 1) >= thick * Math.min(1.15, noise.fbm2(x / 21 + 130, z / 21 + 40, 2) * 1.7 + 0.5)) continue;
+    const patch = heads.length && noise.noise2(x / 12 + 300, z / 12 + 77) > 0.24;
+    w.set(x, y, z, patch ? heads[Math.floor(luck(Math.floor(x / 26), Math.floor(z / 26), 2) * heads.length)] : blades[Math.floor(luck(x, z, 3) * blades.length)]);
+  }
+}
+
 /** Tries `count` spots and calls fn(x, z, i) for those that are at least `gap` apart and pass ok(x, z). */
 export function scatter(w, random, count, gap, ok, fn, margin = 6) {
   const [sx, , sz] = w.size, grid = new Map(), key = (x, z) => `${Math.floor(x / gap)},${Math.floor(z / gap)}`;

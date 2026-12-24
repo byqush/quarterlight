@@ -1,0 +1,51 @@
+/* Copies of a world and watching. Owner: W08.4. Every class begins with net-copy or net-watch. */
+
+/* ── the panel ───────────────────────────────────────────────────────────────────────────────────────────── */
+.net-copies { display: flex; flex-direction: column; gap: var(--s4); }
+.net-copy { gap: var(--s4); padding: var(--s3); }
+.net-copy.is-here { background: var(--plate); box-shadow: inset 3px 0 0 var(--bulb); }
+.net-copy.is-here + .net-copy { box-shadow: none; }
+.net-copy-number { display: flex; align-items: center; justify-content: center; flex: none; width: 2.7rem; height: 2.7rem; border-radius: var(--corner); background: var(--glass); box-shadow: inset 0 0 0 1px var(--phosphor-dim); font: 400 2.2rem/1 var(--font-screen); color: var(--phosphor); }
+.net-copy.is-here .net-copy-number { color: var(--bulb); box-shadow: inset 0 0 0 1px var(--bulb-deep); }
+.net-copy-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); margin-bottom: 0.35rem; }
+.net-copy .meter { height: 0.4rem; }
+.net-copy > button { flex: none; width: 6.2rem; margin: 0; }
+.net-copy-here { flex: none; width: 6.2rem; font: 400 1.15rem/1 var(--font-screen); letter-spacing: 0.02em; text-transform: uppercase; text-align: center; color: var(--bulb); }
+.net-copy-friends { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; margin-top: 0.45rem; }
+.net-copy-friend { display: inline-flex; align-items: center; gap: 0.4rem; font-size: var(--t-sm); font-weight: 600; color: var(--teal-text); }
+.net-copy-alone { display: flex; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--corner); background: var(--plate); color: var(--paper-dim); font-size: var(--t-sm); }
+.net-copy-alone > .icon { margin-top: 0.1rem; color: var(--ash); }
+
+/* ── the line for whoever lands in copy 2 or later ───────────────────────────────────────────────────────── */
+button.net-copy-notice { display: inline-flex; align-items: center; gap: 0.7rem; max-width: min(40rem, 92vw); min-height: 0; margin: 0; padding: 0.55rem 0.9rem 0.6rem; border-left: 3px solid var(--sky); background: var(--ink); box-shadow: var(--lift); font-weight: 600; line-height: 1.3; text-align: left; text-shadow: none; animation: net-watch-in 240ms var(--ease); }
+button.net-copy-notice:hover { background: var(--plate); }
+.net-copy-notice > .icon { flex: none; color: var(--sky); }
+.net-copy-key { display: inline-flex; align-items: center; gap: 0.45rem; flex: none; padding-left: 0.7rem; border-left: 1px solid var(--line-hi); color: var(--paper-dim); }
+
+/* ── the bar while watching ──────────────────────────────────────────────────────────────────────────────── */
+.net-watch-bar { display: flex; align-items: stretch; background: var(--ink); border: 1px solid var(--line); border-top: 3px solid var(--sky); border-radius: var(--corner); box-shadow: var(--lift); text-shadow: none; animation: net-watch-in 240ms var(--ease); }
+.net-watch-bar > button { min-height: 0; margin: 0; padding: 0 1rem; border-radius: 0; background: none; box-shadow: none; transform: none; }
+.net-watch-bar > button:hover { background: var(--plate-hi); }
+.net-watch-who { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 11rem; padding: 0.5rem 0.6rem 0.6rem; }
+.net-watch-word { display: inline-flex; align-items: center; gap: 0.35rem; font: 600 var(--t-sm)/1.2 var(--font-tight); color: var(--sky); }
+.net-watch-word .icon { width: 1rem; height: 1rem; }
+.net-watch-who strong { display: flex; align-items: center; gap: 0.5rem; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.3rem; line-height: 1.25; }
+.net-watch-state { font-size: var(--t-sm); color: var(--bulb); }
+.net-watch-end { gap: 0.55rem; border-left: 1px solid var(--line) !important; color: var(--paper-dim); }
+@keyframes net-watch-in { from { opacity: 0; transform: translateY(0.6rem); } }
+
+/* what belongs to the own body is out of the picture meanwhile */
+#ui[data-mode=watch] :is([data-hud="interact"], [data-hud="net.landing"], [data-hud="shell.compass"], [data-hud="shell.objective"], [data-hud="shell.hint"], .shell-pins, .crosshair, .touch-key) { display: none; }
+
+/* ── being watched: a quiet lamp under the coins ─────────────────────────────────────────────────────────── */
+.net-watch-eyes { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.6rem 0.3rem; border-radius: var(--corner); background: rgba(13, 16, 32, 0.78); box-shadow: inset 2px 0 0 var(--sky); font-size: var(--t-sm); font-weight: 600; text-shadow: none; }
+.net-watch-eyes > .icon { color: var(--sky); }
+.net-watch-eyes > b { display: none; }
+.net-watch-eyes.is-folded > b { display: inline; }
+.net-watch-eyes.is-folded > .net-watch-names { display: none; }
+
+@media (max-width: 760px) {
+  .net-watch-who { min-width: 7rem; }
+  .net-watch-bar > button { min-width: var(--touch); padding: 0 0.7rem; }
+}
+.calm :is(.net-copy-notice, .net-watch-bar) { animation: none; }

@@ -68,7 +68,7 @@ export function createPhysics(app) {
 
   /**
    * The first thing on a ray. Blocks always count; props and other solid boxes unless props is false; people and entities only when asked for.
-   * kind 'mover' is a platform or any other box a module put into colliders, with its id and tag.
+   * ents may be a function that says which ones. kind 'mover' is a platform or any other box a module put into colliders, with its id and tag.
    */
   function ray(o, dir, max, { props = true, players = false, ents = false, liquids = false } = {}) {
     const len = Math.hypot(dir[0], dir[1], dir[2]);
@@ -93,7 +93,7 @@ export function createPhysics(app) {
       best = hitOf(o, d, t, face.axis === 0 ? face.side : 0, face.axis === 1 ? face.side : 0, face.axis === 2 ? face.side : 0, 'player', { player: p });
     }
     if (ents) for (const ent of app.ents.all()) {
-      if (!ent.object?.isObject3D) continue;
+      if (!ent.object?.isObject3D || (typeof ents === 'function' && !ents(ent))) continue;
       const b = boundsOf(ent.object);
       q.set(ent.q[0], ent.q[1], ent.q[2], ent.q[3]);
       back.copy(q).invert();

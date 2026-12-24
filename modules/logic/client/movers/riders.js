@@ -5,7 +5,7 @@
 // added there, and what the reports say is followed softly.
 import { FLAGS, ORDER } from '../../../../shared/constants.js';
 
-const DELAY = 120;                       // client/kernel/players.js draws other people this many ms late
+const DELAY = 120;                       // ms other people are drawn late, while nobody knows better
 const LOOK = 5;                          // frames between two looks for something under the feet
 const HIGH = 0.45, WIDE = 0.35;          // metres the reports may be off and still count as standing on it
 const FOLLOW = 5, BLEND = 9, LEAVE = 8;  // per second
@@ -49,10 +49,10 @@ export function riders(app, rig) {
 
   app.engine.onUpdate(dt => {
     if (!list.length) return;
-    const now = app.net.now(), then = now - DELAY;
+    const now = app.net.now();
     frame++;
     for (let i = 0; i < list.length; i++) {
-      const r = list[i], { p } = r, grounded = (p.flags & FLAGS.GROUND) !== 0;
+      const r = list[i], { p } = r, grounded = (p.flags & FLAGS.GROUND) !== 0, then = now - (app.players._behind?.(p) || DELAY);
       if (r.slot && !(grounded && stands(p, r.slot, then))) r.slot = null;
       if (!r.slot && grounded && p.distance < 90 && (frame + i) % LOOK === 0) {
         r.slot = find(p, then);

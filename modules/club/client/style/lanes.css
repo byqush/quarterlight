@@ -1,0 +1,158 @@
+/* club: lanes. Only tokens of client/style/tokens.css, every class starts with club-lanes */
+
+/* ── the panel on the left: choosing and the result ── */
+.club-lanes-screen { outline: none; touch-action: none; user-select: none; }
+.club-lanes-panel {
+  position: absolute; left: max(var(--s6), var(--safe-l)); top: 50%; transform: translateY(-50%); width: 33rem; max-width: calc(100% - 2 * var(--s4)); max-height: calc(100% - 2 * var(--s4)); overflow: auto;
+  display: flex; flex-direction: column; gap: var(--s4); padding: var(--s5); touch-action: pan-y;
+  background: var(--ink); border: 2px solid var(--ember); border-radius: var(--corner); box-shadow: 0 0 0 6px var(--bezel), var(--lift);
+}
+.motion .club-lanes-panel { animation: club-lanes-in 260ms var(--ease); }
+@keyframes club-lanes-in { from { opacity: 0; translate: -1.5rem 0; } }
+.club-lanes-panel h2 { font: 400 2.1rem/1 var(--font-sign); color: var(--bulb); }
+.club-lanes-panel h3 { margin-top: var(--s2); font: 600 var(--t-sm)/1.2 var(--font-ui); color: var(--ash-clear); }
+.club-lanes-panel header p { margin-top: var(--s2); color: var(--paper-dim); }
+.club-lanes-panel footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-top: var(--s2); }
+.club-lanes-panel footer .primary { min-width: 11rem; }
+
+.club-lanes-songs { display: flex; flex-direction: column; gap: var(--s2); }
+button.club-lanes-song { --face: var(--plate); --face-hi: var(--plate-hi); --lip: var(--lip-plate); display: flex; justify-content: flex-start; align-items: center; gap: var(--s4); width: 100%; min-height: 3.5rem; margin: 0; padding: var(--s2) var(--s4) var(--s2) 0; border: 1px solid transparent; text-align: left; overflow: hidden; }
+.club-lanes-song > i { flex: none; align-self: stretch; width: 0.4rem; margin: calc(-1 * var(--s2)) 0; background: var(--tone); opacity: 0.45; }
+.club-lanes-song[aria-pressed=true] { border-color: var(--bulb); background: var(--plate-hi); }
+.club-lanes-song[aria-pressed=true] > i { opacity: 1; }
+.club-lanes-names { flex: 1; min-width: 0; }
+.club-lanes-song strong { display: block; font-size: var(--t-lg); line-height: 1.2; }
+.club-lanes-song small { font-size: var(--t-sm); font-weight: 400; color: var(--paper-dim); }
+.club-lanes-best { flex: none; text-align: right; line-height: 1.2; }
+.club-lanes-best small { display: block; }
+.club-lanes-best b { color: var(--bulb); }
+
+.club-lanes-side { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.club-lanes-side .seg > button { min-height: 2.3rem; padding: 0 var(--s4); font-size: var(--t-md); }
+.club-lanes-about { color: var(--paper-dim); }
+.club-lanes-board li { display: flex; gap: var(--s3); padding: 0.2rem 0; border-bottom: 1px solid var(--line); }
+.club-lanes-board li > span:first-child { width: 1.2em; color: var(--ash-clear); }
+.club-lanes-board li > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.club-lanes-board .is-me { color: var(--bulb); }
+.club-lanes-none { color: var(--paper-dim); }
+.club-lanes-rival { padding: var(--s2) var(--s3); border-left: 3px solid var(--teal); background: var(--teal-well); }
+.club-lanes-quiet { color: var(--bulb); }
+
+/* ── while the song runs ── */
+.club-lanes-plate { position: absolute; top: max(var(--s4), var(--safe-t)); display: flex; flex-direction: column; min-width: 11rem; padding: var(--s3) var(--s4); background: var(--ink); border: 1px solid var(--line-hi); border-top: 2px solid var(--tone, var(--ember)); border-radius: var(--corner); pointer-events: none; }
+.club-lanes-plate > span { font-size: var(--t-sm); color: var(--paper-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.club-lanes-plate > b { font: 400 2.9rem/0.9 var(--font-screen); color: var(--phosphor); }
+.club-lanes-plate.is-song { left: max(var(--s5), var(--safe-l)); width: 15rem; }
+.club-lanes-plate.is-song > span { font-size: var(--t-lg); font-weight: 600; color: var(--paper); }
+.club-lanes-plate.is-song > small { color: var(--paper-dim); }
+.club-lanes-bar { height: 0.3rem; margin-top: var(--s2); background: var(--well); }
+.club-lanes-bar > i { display: block; height: 100%; background: var(--ember); transform: scaleX(0); transform-origin: left; }
+.club-lanes-plate.is-score { right: max(var(--s5), var(--safe-r)); text-align: right; }
+.club-lanes-plate.is-rival { right: max(var(--s5), var(--safe-r)); top: calc(max(var(--s4), var(--safe-t)) + 6.6rem); text-align: right; max-width: 14rem; }
+.club-lanes-plate.is-rival > b { font-size: 2.1rem; color: var(--paper); }
+.club-lanes-plate.is-rival > span:first-child { color: var(--tone); font-weight: 600; }
+.club-lanes-plate.is-gone { opacity: 0.6; }
+.club-lanes-out { position: absolute; left: max(var(--s5), var(--safe-l)); bottom: max(var(--s5), var(--safe-b)); z-index: 2; }
+
+.club-lanes-field { position: absolute; top: 0; bottom: 0; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.club-lanes-field kbd { position: absolute; left: var(--x); top: calc(var(--y) + var(--half) * 1.05 + 0.5rem); transform: translateX(-50%); min-width: 2em; font-size: 1.15rem; }
+.club-lanes-field.is-down kbd { background: var(--tone); }
+.is-touch .club-lanes-field { top: 34%; }
+.is-touch .club-lanes-out { bottom: auto; top: max(var(--s4), var(--safe-t)); left: calc(max(var(--s5), var(--safe-l)) + 12rem); }     /* away from the thumbs */
+.is-touch .club-lanes-field kbd { display: none; }
+.is-touch .club-lanes-word { bottom: auto; top: 2.5%; }       /* the thumbs are at the bottom */
+
+.club-lanes-word, .club-lanes-streak, .club-lanes-count { position: absolute; transform: translateX(-50%); white-space: nowrap; pointer-events: none; text-align: center; text-shadow: var(--engrave); }
+.club-lanes-word { bottom: 2.6%; font: 400 2.3rem/1 var(--font-sign); opacity: 0; }
+.club-lanes-word small { margin-left: 0.6rem; font: 600 1.1rem/1 var(--font-ui); color: var(--paper); }
+.club-lanes-word[data-grade=perfect] { color: var(--bulb); }
+.club-lanes-word[data-grade=good] { color: var(--teal-hi); }
+.club-lanes-word[data-grade=close] { color: var(--sky); }
+.club-lanes-word[data-grade=miss] { color: var(--rose-text); font-size: 1.6rem; }
+.club-lanes-word.is-new { animation: club-lanes-word 620ms var(--ease) forwards; }
+.club-lanes-word.is-still { animation: club-lanes-still 700ms linear forwards; }
+@keyframes club-lanes-word { 0% { opacity: 1; scale: 1.18; } 18% { scale: 1; } 60% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes club-lanes-still { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+.club-lanes-streak { top: 15%; font: 400 1.9rem/1 var(--font-screen); color: var(--phosphor-hi); }
+.club-lanes-count { top: 30%; font: 400 6rem/1 var(--font-sign); color: var(--bulb); }
+.club-lanes-count.is-words { font-size: 2rem; }
+.club-lanes-count.is-new { animation: club-lanes-count 420ms var(--ease); }
+@keyframes club-lanes-count { from { scale: 1.35; opacity: 0.2; } }
+
+/* ── the result ── */
+.club-lanes-panel.is-result h2 { font-size: 3.4rem; }
+.club-lanes-panel h2.is-rough { color: var(--ash-hi); }
+.club-lanes-panel h2.is-loose { color: var(--sky); }
+.club-lanes-panel h2.is-warm { color: var(--ember); }
+.club-lanes-panel h2.is-tight { color: var(--teal); }
+.club-lanes-main { display: flex; flex-direction: column; gap: var(--s3); }
+.club-lanes-total { display: flex; align-items: baseline; gap: var(--s3); color: var(--paper-dim); }
+.club-lanes-total b { font: 400 4.4rem/0.8 var(--font-screen); color: var(--phosphor); }
+.club-lanes-duel { display: flex; flex-direction: column; gap: var(--s3); }
+.club-lanes-duel > strong { font-size: var(--t-xl); }
+.club-lanes-beam { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; }
+.club-lanes-beam b { font: 400 2rem/0.9 var(--font-screen); }
+.club-lanes-beam i { flex: 0 0 100%; height: 0.5rem; margin-top: 0.2rem; background: linear-gradient(90deg, var(--tone) var(--part), var(--well) var(--part)); }
+.club-lanes-news { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.club-lanes-news li { padding: 0.15rem 0.6rem; border-radius: var(--corner); background: var(--bulb-well); color: var(--bulb); font-weight: 600; }
+.club-lanes-coins { color: var(--paper-dim); }
+.club-lanes-counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s3) var(--s2); }
+.club-lanes-counts > div:last-child { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; }
+.club-lanes-counts dt { font-size: var(--t-sm); color: var(--paper-dim); }
+.club-lanes-counts dd { font: 700 1.5rem/1.1 var(--font-tight); }
+.club-lanes-counts [data-grade=perfect] dd { color: var(--bulb); }
+.club-lanes-counts [data-grade=good] dd { color: var(--teal-hi); }
+.club-lanes-counts [data-grade=close] dd { color: var(--sky); }
+.club-lanes-counts [data-grade=miss] dd { color: var(--rose-text); }
+
+/* ── tapping along ── */
+.club-lanes-timing { display: flex; flex-direction: column; gap: var(--s4); }
+button.club-lanes-tap { display: flex; flex-direction: column; gap: var(--s2); width: 100%; min-height: 8.5rem; touch-action: none; }
+.club-lanes-tap strong { font: 400 1.5rem/1 var(--font-sign); }
+.club-lanes-tap span { color: var(--paper-dim); font-weight: 400; }
+.club-lanes-lamp { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: radial-gradient(circle, var(--bulb-hot) 0 25%, var(--bulb) 55%); }
+.motion .club-lanes-tap.is-down { animation: club-lanes-tapped 180ms var(--ease); }
+@keyframes club-lanes-tapped { from { filter: brightness(1.7); } }
+.club-lanes-scale { position: relative; display: flex; justify-content: space-between; align-items: flex-end; height: 3.6rem; padding: 0 var(--s2) 0.2rem; background: var(--well); border: 1px solid var(--line-hi); border-radius: var(--corner); font-size: var(--t-sm); color: var(--ash-clear); overflow: hidden; }
+.club-lanes-scale i { position: absolute; }
+.club-lanes-scale .is-middle { left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line-hi); }
+.club-lanes-dots { position: absolute; inset: 0; }
+.club-lanes-dots i { top: 0.7rem; width: 0.5rem; height: 0.5rem; margin-left: -0.25rem; border-radius: 50%; background: var(--teal); opacity: 0.7; }
+.club-lanes-scale .club-lanes-needle { top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--bulb); }
+.club-lanes-verdict { min-height: 1.5em; font-weight: 600; }
+.club-lanes-row { display: flex; flex-wrap: wrap; gap: var(--s3); }
+
+/* ── a phone lying on its side ── */
+@media (max-height: 540px) {
+  .club-lanes-panel { left: 50%; translate: -50% 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--s3) var(--s5); width: calc(100% - 2 * max(var(--s4), var(--safe-l), var(--safe-r))); padding: var(--s3) var(--s4); }
+  .motion .club-lanes-panel { animation: none; }
+  .club-lanes-panel header, .club-lanes-panel footer { grid-column: 1 / -1; margin-top: 0; }
+  .club-lanes-panel header { display: flex; align-items: baseline; gap: var(--s4); }
+  .club-lanes-panel header p { margin: 0; }
+  .club-lanes-panel h2 { font-size: 1.4rem; }
+  .club-lanes-panel.is-result h2 { font-size: 1.9rem; }
+  .club-lanes-panel h3 { margin: 0; }
+  button.club-lanes-song { min-height: 2.9rem; }
+  .club-lanes-song strong { font-size: var(--t-md); }
+  .club-lanes-total b { font-size: 3.2rem; }
+  .club-lanes-plate { min-width: 0; padding: var(--s2) var(--s3); }
+  .club-lanes-plate.is-song { width: 11rem; }
+  .club-lanes-plate > b { font-size: 2.3rem; }
+  .club-lanes-plate.is-rival { top: calc(max(var(--s4), var(--safe-t)) + 5rem); max-width: 10rem; }
+  .club-lanes-plate.is-rival > b { font-size: 1.7rem; }
+  .club-lanes-word { font-size: 1.7rem; }
+  .club-lanes-streak { top: 13%; font-size: 1.5rem; }
+  .club-lanes-count { top: 22%; font-size: 4.4rem; }
+}
+
+/* ── a phone held upright ── */
+@media (max-width: 620px) {
+  .club-lanes-panel { left: 50%; translate: -50% 0; padding: var(--s4); }
+  .motion .club-lanes-panel { animation: none; }
+  .club-lanes-plate { min-width: 0; padding: var(--s2) var(--s3); }
+  .club-lanes-plate.is-song { width: 9.5rem; }
+  .club-lanes-plate > b { font-size: 2.2rem; }
+  .club-lanes-plate.is-rival { max-width: 9rem; top: calc(max(var(--s4), var(--safe-t)) + 5rem); }
+  .club-lanes-count.is-words { font-size: 1.3rem; }
+  .is-touch .club-lanes-out { top: calc(max(var(--s4), var(--safe-t)) + 6rem); left: max(var(--s5), var(--safe-l)); }
+}

@@ -3,12 +3,13 @@ import { ORDER } from '../../shared/constants.js';
 import { createAround } from './audio-around.js';
 
 const LOOK_MS = 500;                // how often the surroundings are listened to
+const LATE_MS = 3000;
 const REACH = 9, PROBES = 28;       // metres and samples per look
 const HOME = 'overglass';
 const clamp = v => Math.min(1, Math.max(0, v));
 
-/** `muffle(indoors 0..1)` closes the ambience bus when there is a roof overhead. */
-export function createScene(app, { voices, music, muffle }) {
+/** `muffle(indoors 0..1)` closes the ambience bus when there is a roof overhead. `space.room.under`: the ear is under water. */
+export function createScene(app, { voices, music, muffle, space = null }) {
   const beds = new Map();           // sound id -> { handle, now, goal, due: [time per detail] }
   const near = { water: 0, green: 0 }, { surfaceAt } = createAround(app, voices);
   let world = null, title = false, roof = 0, last = 0, walls = 0;   // walls: how much of the roof counts for the mix
@@ -21,7 +22,7 @@ export function createScene(app, { voices, music, muffle }) {
     if (w.slug === HOME) return 'music:dusk';
     const hour = w.env?.time ?? 18.6;
     if (hour >= 21 || hour < 5) return 'music:memory';
-    return w.system ? 'music:dusk' : 'music:build';
+    return w.system ? 'music:wander' : 'music:build';                       // somewhere made to be walked through, or a place that is still being made
   }
 
   // ── ambience ────────────────────────────────────────────────────────────
@@ -50,6 +51,7 @@ export function createScene(app, { voices, music, muffle }) {
     walls = 0;
     if (title) { goal('bed:arcade', 0.8); return; }
     if (!world) return;
+    if (space?.room.under) { goal('bed:under', 1); return; }
     const env = app.engine.env?.get?.() ?? world.env ?? {}, open = 1 - roof, wanted = env.ambience, weather = env.weather;
     const id = wanted && (app.reg.sounds.has(wanted) ? wanted : `bed:${wanted}`);
     const wet = weather === 'rain' ? 0.8 : weather === 'storm' ? 1 : 0;
@@ -65,7 +67,7 @@ export function createScene(app, { voices, music, muffle }) {
   }
   function mix(now) {
     for (const [id, b] of beds) {
-      b.now += (b.goal - b.now) * (world || title ? 0.2 : 0.5);
+      b.now += (b.goal - b.now) * (world || title ? (id === 'bed:under' ? 0.7 : 0.2) : 0.5);
       if (b.goal === 0 && b.now < 0.015) { b.handle?.stop(400); beds.delete(id); continue; }
       if (b.handle) b.handle.set({ volume: b.now }); else b.handle = voices.loop(id, { volume: b.now });
       details(id, b, now);
@@ -75,7 +77,7 @@ export function createScene(app, { voices, music, muffle }) {
     const list = app.reg.sounds.get(id)?.details ?? [];
     for (let i = 0; i < list.length; i++) {
       const [least, most] = list[i].every, wait = (least + Math.random() * (most - least)) * 1000;
-      if (b.due[i] === undefined) b.due[i] = now + wait;
+      if (b.due[i] === undefined || now - b.due[i] > LATE_MS) b.due[i] = now + wait;       // after a while in another tab they would all come at once
       if (now < b.due[i]) continue;
       b.due[i] = now + wait;
       if (b.now > 0.1) voices.play(list[i].id, { volume: (list[i].volume ?? 1) * b.now * (0.6 + 0.4 * Math.random()), lane: 'ambience' });

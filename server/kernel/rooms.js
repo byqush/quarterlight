@@ -1,29 +1,24 @@
-// All open rooms: who is where, how one gets from room to room, what happens when a line breaks, and the clock that drives every tick.
-import { roleAtLeast } from '../../shared/constants.js';
+// All open rooms: opening and closing, who is where, and the clock that drives every tick.
+// How one gets from room to room is in rooms-travel.js, what happens when a line breaks in rooms-line.js.
 import { OP, decodeEState, decodePState } from '../../shared/protocol.js';
 import { Room, TICK_MS } from './room.js';
 import { RoomPlayer } from './room-player.js';
 import { Keeper } from './room-save.js';
-import { Stream } from './room-stream.js';
 import { editByPlayer } from './room-edits.js';
-import { CLOSE } from './net.js';
+import { createLines } from './rooms-line.js';
+import { createTravel } from './rooms-travel.js';
 
 const HUB = 'overglass';
-const HOLD_MS = 30000;                   // a lost player keeps the place for this long
 const EMPTY_MS = 60000;                  // an empty room stays open for this long
 const SWEEP_MS = 1000;
 const LATE_MS = 250;                     // a clock further behind than this starts afresh instead of catching up
-const MOST_INSTANCES = 50;
 const PLACES = 12;                       // worlds per person whose last place is remembered
-const NEAR_MARK = 12, NEAR_SPAWN = 24;   // metres; see spotFor
-const OPEN = /^main(-\d+)?$/;            // instances that fill up one after another
 const INSTANCE = /^[\w-]{1,40}$/;
 
 export function createRooms(kernel) {
   const { net, bus, worlds, users, metrics, log, now, fail } = kernel;
   const rooms = new Map(), opening = new Map(), keepers = new Map();
   const where = new Map();               // user id -> Room
-  const trips = new Map();               // user id -> token of the journey that counts, the last one
   const places = new Map();              // user id -> Map(world id -> [x, y, z, yaw])
   const warps = new Map();
   let closing = false;
@@ -32,6 +27,10 @@ export function createRooms(kernel) {
   const playerOf = userId => where.get(userId)?.players.get(userId) ?? null;
   const needWorld = id => worlds.get(id) ?? fail('That world is no longer here.');
   const online = userId => net._userSockets(userId).length > 0;
+  /** What the three files about rooms share. */
+  const r = { rooms, where, places, open, join, leave, playerOf, needWorld, online, goHome, get closing() { return closing; } };
+  const line = r.line = createLines(kernel, r), travel = r.travel = createTravel(kernel, r);
+  const { send } = travel, { admit, readmit } = line;
   const gauges = () => { metrics.gauge('rooms', rooms.size); metrics.gauge('players', where.size); };
 
   // ── opening ─────────────────────────────────────────────────────────────
@@ -123,6 +122,7 @@ export function createRooms(kernel) {
 
   function join(room, user, at) {
     const before = playerOf(user.id);
+    travel.free(user.id);
     if (before) leave(before, 'travel');
     const p = new RoomPlayer(kernel, room, user, room.nextNetId(), at ?? room.arrival());
     room.players.set(p.id, p);
@@ -136,121 +136,6 @@ export function createRooms(kernel) {
     worlds._visit(room.world.id, p.id);
     return p;
   }
-  /** Tells a person everything about the room, from scratch. */
-  function admit(p) {
-    const { room } = p;
-    p._warp = room.nextWarp(p.id);
-    p._seq = -1;
-    p._move.reset();
-    p._stream = new Stream(room, p);
-    net._setRoom(p.id, room);
-    p.send('world.enter', room.welcome(p, p._stream.count));
-  }
-  /** The same body again: after a lost connection, or because the rights in this world have changed. */
-  function readmit(p, at) {
-    if (at) [p.x, p.y, p.z, p.yaw] = at;
-    p.vx = p.vy = p.vz = 0;
-    p._lostAt = 0;
-    p.flags = 0;
-    p._remember();
-    p._touch();
-    admit(p);
-  }
-
-  // ── travelling ──────────────────────────────────────────────────────────
-  const staff = user => roleAtLeast(user.role, 'mod');
-  const hasSpace = (room, user) => room.players.has(user.id) || room.players.size < room.world.rules.maxPlayers || staff(user);
-
-  /** The room of a world somebody gets into: the wished one, otherwise the first with space, opened when needed. */
-  async function pick(world, user, instance = 'main') {
-    const wished = rooms.get(`${world.id}:${instance}`);
-    if (wished?.members && !wished.members.has(user.id) && !staff(user)) fail('That is a private round. Somebody in it has to invite you.');
-    if (wished && hasSpace(wished, user)) return wished;
-    if (wished && !OPEN.test(instance)) fail('There is no space left in there right now.');
-    for (let n = 1; n <= MOST_INSTANCES; n++) {
-      const room = await open(world.id, { instance: n === 1 ? 'main' : `main-${n}` });
-      if (hasSpace(room, user)) return room;
-    }
-    return fail('This world is completely full right now. Try again in a moment.');
-  }
-
-  /** A browser may wish for a place, but only one it could have walked to: where it left, near people, marks and the spawn. Those who may fly, fly. */
-  function spotFor(room, user, at) {
-    if (!at) return null;
-    const [x, y, z] = at, near = (p, r) => p && Math.hypot(p[0] - x, p[1] - y, p[2] - z) <= r;
-    const { spawn, marks, rules } = room.world, p = room.players.get(user.id), last = places.get(user.id)?.get(room.world.id) ?? savedPlace(user.id, room.world.id);
-    if (y < rules.voidY) return null;
-    const known = kernel.config.dev || room.mayFly(user) || near(last, NEAR_MARK) || near(spawn, NEAR_SPAWN) || (p && near([p.x, p.y, p.z], NEAR_MARK))
-      || room.list.some(q => near([q.x, q.y, q.z], NEAR_MARK)) || Object.entries(marks).some(([name, list]) => name[0] !== '_' && list.some(m => near([m.x, m.y, m.z], NEAR_MARK)));
-    const free = known ? room.roomAt(x, y, z) : null;
-    return free && [...free, p?.yaw ?? last?.[3] ?? spawn[3]];
-  }
-  function savedPlace(userId, worldId) {
-    const saved = kernel.store.get(`user:${userId}`, 'place', null);
-    return saved?.world === worldId ? saved.at : null;
-  }
-
-  const begin = userId => { const token = {}; trips.set(userId, token); return token; };
-  function finish(userId, token) {
-    if (trips.get(userId) !== token) fail('You are already on your way somewhere else.');
-    trips.delete(userId);
-    if (closing || !online(userId)) fail('That person is not here right now.');
-  }
-
-  net.on('travel', { schema: { world: 'string:1..64', instance: 'string:1..40?', at: 'vec3?' }, rate: [12, 10] }, async (ctx, { world: ref, instance, at }) => {
-    const { user } = ctx, world = worlds.get(ref) ?? worlds.bySlug(ref) ?? fail('That world does not exist.');
-    const invited = instance && rooms.get(`${world.id}:${instance}`)?.members?.has(user.id);
-    if (!invited && !worlds.can(user, world, 'visit', { instance })) {
-      fail(worlds.role(user.id, world.id) === 'banned' ? 'You are not welcome in this world any more.' : 'This world is private. Its owner can invite you.');
-    }
-    const token = begin(user.id);
-    let room;
-    try { room = await pick(world, user, instance); } catch (err) { if (trips.get(user.id) === token) trips.delete(user.id); throw err; }
-    finish(user.id, token);
-    return net._answerThen({}, () => {
-      if (room.closed) { goHome(user.id); return; }
-      const p = room.players.get(user.id), spot = spotFor(room, user, at);
-      if (p) readmit(p, spot ?? (p._lostAt ? null : room.arrival()));
-      else join(room, user, spot);
-    });
-  });
-
-  /** For modules: moves somebody without asking whether they may. In the same room it is a teleport. */
-  async function send(userId, worldId, { instance, at, mark } = {}) {
-    const world = needWorld(worldId), user = users.get(userId);
-    if (!user || !online(userId)) fail('That person is not here right now.');
-    const token = begin(userId);
-    let room;
-    try {
-      room = instance && !OPEN.test(instance) ? await open(worldId, { instance }) : await pick(world, user, instance);
-      finish(userId, token);
-    } catch (err) { if (trips.get(userId) === token) trips.delete(userId); throw err; }
-    room.members?.add(userId);
-    const list = mark ? room.world.marks[mark] : null, m = list?.[Math.floor(Math.random() * list.length)];
-    if (mark && !m) log.warn(`${world.name} has no mark "${mark}", the spawn is used`);
-    const spot = at ?? (m ? [m.x, m.y, m.z, m.data?.yaw] : null), p = room.players.get(userId);
-    const [x, y, z, yaw] = spot ? [spot[0], spot[1], spot[2], spot[3] ?? p?.yaw ?? room.world.spawn[3]] : room.arrival();
-    if (p && !p._lostAt) p.teleport(x, y, z, yaw, 'travel');
-    else if (p) readmit(p, [x, y, z, yaw]);
-    else join(room, user, [x, y, z, yaw]);
-  }
-
-  // ── lines that break ────────────────────────────────────────────────────
-  function disconnected(userId, code) {
-    trips.delete(userId);
-    const p = playerOf(userId);
-    if (!p) return;
-    if (code === CLOSE.KICKED) leave(p, 'kicked');
-    else if (code === 1000 || code === CLOSE.GOING_AWAY) leave(p, 'left');      // the page was closed on purpose
-    else p._lose();
-  }
-  function reconnected(userId) {
-    const p = playerOf(userId);
-    if (!p) return;
-    if (p._lostAt) { readmit(p); bus.emit('room:back', { room: p.room, player: p }); }
-    else p._lose();                                          // a second tab took over: it has just started and will say itself where it wants to go
-  }
-
   // ── messages about the own body and the world around it ─────────────────
   net.on('respawn', { rate: [8, 10], room: true }, ctx => { ctx.player.respawn('respawn'); return {}; });
   net.binary(OP.PSTATE, { rate: [240, 6], room: true }, (ctx, bytes) => ctx.player._report(decodePState(bytes)));
@@ -271,7 +156,7 @@ export function createRooms(kernel) {
     const p = playerOf(userId);
     if (p?.room.world.id !== world.id) return;
     p._volume = null;                                        // how much one may build depends on the role
-    if (role === 'banned' && !staff(p.user)) {
+    if (role === 'banned' && !travel.staff(p.user)) {
       p.send('notice', { text: `You cannot stay in ${world.name}.`, kind: 'bad' });
       leave(p, 'banned');
       goHome(userId);
@@ -303,9 +188,10 @@ export function createRooms(kernel) {
   let timer = setTimeout(beat, TICK_MS);
 
   function sweep(t) {
+    line.sweep(t);
+    travel.sweep(t);
     for (const room of [...rooms.values()]) {
-      for (const p of room.list.slice()) if (p._lostAt && t - p._lostAt > HOLD_MS) leave(p, 'lost');
-      if (!room.keep && !room.list.length && t - room.emptySince > EMPTY_MS) closeRoom(room);
+      if (!room.keep && !room.list.length && t - room.emptySince > EMPTY_MS && !travel.awaited(room)) closeRoom(room);
     }
     if (places.size > 2000) for (const id of places.keys()) if (!where.has(id)) places.delete(id);
   }
@@ -318,8 +204,9 @@ export function createRooms(kernel) {
     playerOf, open, send,
 
     _closeRoom: closeRoom,
-    _disconnected: disconnected,
-    _reconnected: reconnected,
+    _disconnected: line.disconnected,
+    _reconnected: line.reconnected,
+    _travel: travel,
     _flush(worldId) { keepers.get(worldId)?.write(); },
     /** The saved world was exchanged under the feet of everybody in it: fresh rooms, same people, same places. */
     async _reload(worldId) {

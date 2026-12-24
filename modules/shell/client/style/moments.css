@@ -13,6 +13,10 @@
 .hud-part:has(> .shell-hint) { max-width: none; }
 #ui[data-screen=small] .shell-hint { font-size: var(--t-md); line-height: 1.45; }
 #ui[data-device=touch] .shell-hint { margin-bottom: 8.6rem; }
+/* sideways that would lie across the crosshair: there it stands at the lower edge, between the thumbs */
+@media (max-height: 520px) and (orientation: landscape) {
+  #ui[data-device=touch] .shell-hint { max-width: min(26rem, 44vw); margin-bottom: 0.4rem; }
+}
 /* upright the keys of the dock stand at the right edge: the sentence stays left of them */
 #ui[data-device=touch][data-screen=small][data-shape=tall] .hud-part:has(> .shell-hint) { align-self: flex-start; margin-right: var(--dock); }
 #ui[data-device=touch][data-screen=small][data-shape=tall] .shell-hint { max-width: calc(100vw - var(--dock) - 2rem); }

@@ -9,6 +9,11 @@
 //   city       stripes (diagonal), awning (upright), window (color2 is the lit pane), carpet (color2 is the figure), belt, rungs
 //   machine    screen, circuit, bulbs
 //   moving     water, lava, cloud
+//   rooms      books, wallpaper (color2 is the print), timber (color2 is the beams), herringbone, leaded (panes from color to color2), mosaic, rubble
+//   stage      fans, star-board (color2 is the painted figure)
+//   put together from others   path, furrow, litter: a surface on top, earth at the sides
+//   plants     tuft, tall, wheat, reeds, fern, twigs, bramble, toadstool, daisy, poppy, spikes, sunflower. Only with form: 'plant', which stands as two
+//              crossed pictures in its cell. Give it solid: false. color is stem and leaf, color2 flower, ear or berry
 // `scale` makes a pattern finer (2 = half as large). Turning a block turns the pattern on its top and bottom, and the direction of `push`.
 
 export const PATTERNS = [
@@ -20,6 +25,8 @@ export const PATTERNS = [
   'stripes', 'awning', 'window', 'carpet', 'belt', 'rungs',
   'screen', 'circuit', 'bulbs',
   'water', 'lava', 'cloud',
+  'books', 'wallpaper', 'timber', 'herringbone', 'leaded', 'mosaic', 'rubble', 'fans', 'star-board', 'path', 'furrow', 'litter',
+  'tuft', 'tall', 'wheat', 'reeds', 'fern', 'twigs', 'bramble', 'toadstool', 'daisy', 'poppy', 'spikes', 'sunflower',
 ];
 
 const SOIL = '#4a352a';
@@ -336,5 +343,78 @@ export default function registerBlocks(reg) {
     [477, 'cloud', 'Cloud', '#ece7ee', '#b9b2cc', { pattern: 'cloud', opacity: 0.86, rough: 1 }],
     [478, 'cloud-dusk', 'Dusk cloud', '#f0b39c', '#8d6a94', { pattern: 'cloud', opacity: 0.86, rough: 1 }],
     [479, 'hot-plate', 'Hot plate', '#3a2a2a', '#ff5a2a', { pattern: 'grid', scale: 0.5, glow: 1.4, light: [9, 3, 1], hurt: 12, sound: 'metal' }],
+  ]);
+
+  // ── plants, 500-529 ─────────────────────────────────────────────────────
+  // Two crossed pictures instead of a cube, nothing to bump into. `color` is stem and leaf, `color2` flower, ear or berry.
+  family('Plants', { form: 'plant', solid: false, rough: 1, sound: 'grass' }, [
+    [500, 'grass-tuft', 'Grass tuft', '#6c8f42', '#b3b862', { pattern: 'tuft', tags: ['plant', 'meadow', 'lawn', 'nature'] }],
+    [501, 'grass-tall', 'Tall grass', '#66893f', '#c9b266', { pattern: 'tall', tags: ['plant', 'meadow', 'high', 'nature'] }],
+    [502, 'grass-tall-dry', 'Tall dry grass', '#a8924f', '#d8bd7c', { pattern: 'tall', tags: ['plant', 'savanna', 'steppe', 'straw', 'nature'] }],
+    [503, 'grass-tall-frost', 'Frozen grass', '#8fa9a4', '#dfeaf0', { pattern: 'tuft', sound: 'snow', tags: ['plant', 'winter', 'ice', 'cold', 'nature'] }],
+    [504, 'fern', 'Fern', '#4d7a3e', '#7c8a3c', { pattern: 'fern', tags: ['plant', 'forest', 'undergrowth', 'nature'] }],
+    [505, 'reeds', 'Reeds', '#6f8a4a', '#6b4329', { pattern: 'reeds', tags: ['plant', 'cattail', 'bulrush', 'pond', 'shore', 'swamp', 'nature'] }],
+    [506, 'wheat', 'Wheat', '#b39a4e', '#e2b656', { pattern: 'wheat', tags: ['plant', 'corn', 'grain', 'crop', 'farm', 'harvest'] }],
+    [507, 'daisies', 'Daisies', '#5f8640', '#f1ece2', { pattern: 'daisy', tags: ['plant', 'flower', 'meadow', 'garden', 'white'] }],
+    [508, 'asters', 'Blue asters', '#5a7f48', '#6f86d8', { pattern: 'daisy', tags: ['plant', 'flower', 'garden', 'blue'] }],
+    [509, 'poppies', 'Poppies', '#64864a', '#d8432f', { pattern: 'poppy', tags: ['plant', 'flower', 'meadow', 'red'] }],
+    [510, 'lavender', 'Lavender', '#75895c', '#9276c4', { pattern: 'spikes', tags: ['plant', 'flower', 'garden', 'herb', 'purple'] }],
+    [511, 'foxgloves', 'Foxgloves', '#567a44', '#d77a9a', { pattern: 'spikes', tags: ['plant', 'flower', 'garden', 'pink'] }],
+    [512, 'sunflowers', 'Sunflowers', '#5d8340', '#efb431', { pattern: 'sunflower', tags: ['plant', 'flower', 'field', 'farm', 'yellow'] }],
+    [513, 'brambles', 'Brambles', '#48693d', '#8e2747', { pattern: 'bramble', tags: ['plant', 'bush', 'shrub', 'berry', 'thorns', 'red'] }],
+    [514, 'shrub-dead', 'Dead shrub', '#7f6650', '#a58a6b', { pattern: 'twigs', sound: 'wood', tags: ['plant', 'bush', 'dry', 'twigs', 'desert', 'branch'] }],
+    [515, 'toadstools', 'Toadstools', '#e6d8bd', '#b8442f', { pattern: 'toadstool', sound: 'soft', tags: ['plant', 'mushroom', 'fungus', 'small', 'forest', 'red'] }],
+    [516, 'glowcaps', 'Glowcaps', '#8fc9bb', '#4be0c4', { pattern: 'toadstool', sound: 'soft', glow: 0.75, light: [2, 7, 6], tags: ['plant', 'mushroom', 'fungus', 'small', 'cave', 'magic', 'teal'] }],
+    [517, 'nightbells', 'Nightbells', '#2f5f62', '#8d9cff', { pattern: 'spikes', glow: 0.85, light: [3, 4, 9], anim: 'pulse', tags: ['plant', 'flower', 'night', 'magic', 'blue'] }],
+  ]);
+
+  // ── what rooms, farms and old streets are made of, 530-599 ──────────────
+  family('Stone and brick', { rough: 0.95, sound: 'stone' }, [
+    [530, 'rubble', 'Rubble wall', '#8f8a84', '#5b5458', { pattern: 'rubble', tags: ['dry stone', 'field stone', 'ruin', 'castle', 'cottage'] }],
+    [531, 'rubble-warm', 'Limestone rubble', '#c9b48c', '#8f7459', { pattern: 'rubble', tags: ['dry stone', 'field stone', 'village', 'cottage'] }],
+    [532, 'herringbone-brick', 'Herringbone brick', '#a05643', '#5f4a42', { pattern: 'herringbone', tags: ['paving', 'floor', 'yard', 'path'] }],
+    [533, 'timber-cream', 'Timber frame', '#dccba9', '#4b3428', { pattern: 'timber', rough: 0.85, tags: ['half-timbered', 'beam', 'wood', 'cottage', 'village', 'old house'] }],
+    [534, 'timber-ochre', 'Ochre timber frame', '#c08d4c', '#3a2b28', { pattern: 'timber', rough: 0.85, tags: ['half-timbered', 'beam', 'wood', 'tavern', 'village', 'old house'] }],
+  ]);
+  family('Earth', { rough: 1, sound: 'grass' }, [
+    [535, 'path', 'Trodden path', '#7a5f48', '#b39a7c', { pattern: 'path', tags: ['trail', 'dirt road', 'track', 'way', 'gravel'] }],
+    [536, 'field', 'Ploughed field', '#5e4232', '#38271f', { pattern: 'furrow', scale: 0.75, sound: 'sand', tags: ['farm', 'soil', 'furrow', 'acre', 'garden', 'crop'] }],
+    [537, 'leaf-litter', 'Fallen leaves', '#a8682f', '#56392a', { pattern: 'litter', tags: ['forest floor', 'autumn', 'woods', 'ground'] }],
+  ]);
+  family('Wood', { rough: 0.4, sound: 'wood' }, [
+    [540, 'herringbone', 'Herringbone parquet', '#a9753f', '#6a4427', { pattern: 'herringbone', tags: ['floor', 'hall', 'ballroom', 'room'] }],
+    [541, 'herringbone-dark', 'Dark herringbone parquet', '#5f3d2c', '#33211c', { pattern: 'herringbone', rough: 0.3, tags: ['floor', 'hall', 'library', 'room'] }],
+  ]);
+  family('Home', { rough: 0.85, sound: 'wood' }, [
+    [545, 'books', 'Bookshelf', '#8a5232', '#2f7370', { pattern: 'books', tags: ['books', 'library', 'shelf', 'study', 'reading'] }],
+    [546, 'books-old', 'Old library shelf', '#5d3a2a', '#8c2f35', { pattern: 'books', tags: ['books', 'library', 'archive', 'leather', 'dark'] }],
+    [547, 'books-paper', 'Paperback shelf', '#b98a55', '#4d7fb8', { pattern: 'books', tags: ['books', 'library', 'comics', 'shop', 'bright'] }],
+    [548, 'wallpaper-rose', 'Rose wallpaper', '#d9b8a6', '#a8475a', { pattern: 'wallpaper', sound: 'soft', tags: ['room', 'damask', 'flowers', 'parlour'] }],
+    [549, 'wallpaper-green', 'Green wallpaper', '#365a4a', '#b09a5a', { pattern: 'wallpaper', sound: 'soft', tags: ['room', 'damask', 'flowers', 'parlour'] }],
+    [550, 'wallpaper-night', 'Midnight wallpaper', '#262b4a', '#c79a52', { pattern: 'wallpaper', sound: 'soft', tags: ['room', 'damask', 'flowers', 'hotel', 'gold'] }],
+    [551, 'tin-ceiling', 'Pressed tin', '#c9c4ba', '#a59f98', { pattern: 'wallpaper', sound: 'metal', rough: 0.4, metal: 0.55, tags: ['ceiling', 'bar', 'diner', 'saloon', 'metal'] }],
+    [552, 'wicker', 'Wicker', '#c59a5e', '#7c5630', { pattern: 'cloth', scale: 0.5, tags: ['basket', 'rattan', 'garden', 'woven'] }],
+    [553, 'corkboard', 'Cork board', '#b98858', '#8a5d38', { pattern: 'grain', scale: 0.5, sound: 'soft', tags: ['notice board', 'pin board', 'office', 'studio'] }],
+    [554, 'chalkboard', 'Chalkboard', '#2b3f37', '#4a5d53', { pattern: 'noise', scale: 0.5, sound: 'stone', rough: 0.95, tags: ['blackboard', 'school', 'cafe', 'menu', 'classroom'] }],
+    [555, 'screen-paper', 'Paper screen', '#4a3229', '#f0e2c4', { pattern: 'window', sound: 'soft', glow: 0.18, tags: ['room divider', 'partition', 'sliding wall', 'tea house'] }],
+  ]);
+  family('Glass', { pattern: 'leaded', rough: 0.12, sound: 'glass' }, [
+    [560, 'leaded-sunset', 'Sunset stained glass', '#ffb03e', '#e03a5c', { opacity: 0.62, tags: ['church', 'chapel', 'window', 'leaded', 'red', 'orange'] }],
+    [561, 'leaded-sea', 'Harbour stained glass', '#6fe0b8', '#2f62d0', { opacity: 0.62, tags: ['church', 'chapel', 'window', 'leaded', 'blue', 'teal'] }],
+    [562, 'leaded-lit', 'Lit stained glass', '#ffc65a', '#d8416e', { glow: 0.8, light: [9, 6, 3], tags: ['church', 'chapel', 'window', 'leaded', 'lantern'] }],
+    [563, 'glass-brick', 'Glass bricks', '#bfd8d6', '#eef8f4', { pattern: 'tile', opacity: 0.6, tags: ['wall', 'bathroom', 'pool', 'bar'] }],
+  ]);
+  family('City', { rough: 0.2, sound: 'stone' }, [
+    [565, 'mosaic-sea', 'Sea mosaic', '#2f8a90', '#d9d3b6', { pattern: 'mosaic', tags: ['tiles', 'bath', 'pool', 'fountain', 'floor'] }],
+    [566, 'mosaic-ember', 'Ember mosaic', '#c65a34', '#e6bd72', { pattern: 'mosaic', tags: ['tiles', 'court', 'fountain', 'floor'] }],
+    [567, 'mosaic-gold', 'Gold mosaic', '#d6a23e', '#7a3f2c', { pattern: 'mosaic', metal: 0.6, rough: 0.3, tags: ['tiles', 'dome', 'temple', 'palace'] }],
+  ]);
+  family('Stage', { rough: 0.5, sound: 'wood' }, [
+    [570, 'fans-red', 'Picture house fans', '#74202c', '#d8a34e', { pattern: 'fans', sound: 'soft', rough: 0.9, tags: ['theatre', 'cinema', 'art deco', 'curtain', 'wall', 'gold'] }],
+    [571, 'fans-night', 'Midnight fans', '#1f2440', '#c99a4c', { pattern: 'fans', rough: 0.35, tags: ['theatre', 'cinema', 'art deco', 'foyer', 'wall', 'gold'] }],
+    [572, 'fans-tile', 'Fan tiles', '#2f7d78', '#e2d8c0', { pattern: 'fans', rough: 0.15, sound: 'stone', tags: ['theatre', 'art deco', 'foyer', 'floor', 'bath'] }],
+    [573, 'star-red', 'Red star board', '#a5322f', '#ecdcb8', { pattern: 'star-board', tags: ['painted sign', 'fairground', 'circus', 'arcade', 'cabinet'] }],
+    [574, 'star-ink', 'Ink star board', '#232a4c', '#e6b75a', { pattern: 'star-board', tags: ['painted sign', 'fairground', 'arcade', 'cabinet', 'magic'] }],
+    [575, 'star-cream', 'Cream star board', '#e0d2b2', '#2c7a76', { pattern: 'star-board', tags: ['painted sign', 'fairground', 'booth', 'arcade', 'cabinet'] }],
   ]);
 }

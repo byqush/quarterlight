@@ -6,6 +6,8 @@ const DEFAULT_SPEED = 40;                // m/s an owner may move an entity whos
 const SETTLE_MS = 1200;                  // after the server has moved an entity, older reports of its owner are ignored for at most this long
 const SHOW_EVERY = 1000;                 // ms between two corrections of the owner's own picture
 
+const OUTSIDE = 256;                     // metres beyond the borders of the world, as for people
+
 const finite = (...v) => v.every(Number.isFinite);
 
 export class Ent {
@@ -97,7 +99,7 @@ class RoomEnts {
     const far = Math.hypot(next.x - ent.x, next.y - ent.y, next.z - ent.z), max = this.speedOf(ent);
     if (ent._moved && now - ent._moved < SETTLE_MS && far > 6) return;
     ent._moved = 0;
-    if (!ent._reach.allow(now, max, far)) { this.correct(ent); return; }
+    if (this.outside(next) || !ent._reach.allow(now, max, far)) { this.correct(ent); return; }
     const t = this.types.get(ent.type), clean = this.cleanMove(ent, next, max);
     if (t?.onOwnerMove) {
       let ok = true;
@@ -108,6 +110,10 @@ class RoomEnts {
     Object.assign(ent, clean);
     ent._at = now;
     ent._changed = room.tick + 1;
+  }
+  outside({ x, y, z }) {
+    const [sx, sy, sz] = this.room.voxels.size;
+    return x < -OUTSIDE || z < -OUTSIDE || x > sx + OUTSIDE || z > sz + OUTSIDE || y < -1024 || y > sy + 1024;
   }
   cleanMove(ent, n, max) {
     const len = Math.hypot(n.qx, n.qy, n.qz, n.qw), speed = Math.hypot(n.vx, n.vy, n.vz), k = speed > max * 1.5 ? max * 1.5 / speed : 1;

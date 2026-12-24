@@ -28,6 +28,8 @@ float qlShadow(vec3 wp, vec3 n, vec3 eye) {
   vec4 sp = uShadowMatrix * vec4(wp + n * 0.06, 1.0);
   vec3 s = sp.xyz / sp.w;
   if (s.x <= 0.0 || s.x >= 1.0 || s.y <= 0.0 || s.y >= 1.0 || s.z >= 1.0) return 1.0;
+  vec2 rim = abs(s.xy - 0.5) * 2.0;
+  fade = max(fade, smoothstep(0.88, 1.0, max(rim.x, rim.y)));       // the map follows the viewer in steps: its border must not show
   float z = s.z - uShadowParams.z, t = uShadowParams.y, lit = 0.0;
   lit += texture(uShadowMap, vec3(s.xy + vec2(-0.375, -1.125) * t, z));
   lit += texture(uShadowMap, vec3(s.xy + vec2(1.125, -0.375) * t, z));

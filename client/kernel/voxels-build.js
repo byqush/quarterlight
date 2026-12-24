@@ -1,21 +1,26 @@
 // Decides what to build next and hands it to the workers: chunks near and in view first, edits before everything else.
-// It owns the chunk meshes in the scene. A chunk is never in two workers at once, and light never goes back in time.
+// What the workers send back goes into the pages of voxels-pages.js. A chunk is never in two workers at once, and light never goes back in time.
 import * as THREE from 'three';
 import { CHUNK } from '../../shared/constants.js';
+import { cellIndex } from '../../shared/voxel.js';
 import { REACH } from './voxels-light.js';
+import { PLANTS_SEEN } from './voxels-material.js';
+import { PADDED, meshChunk, padChunk } from './voxels-mesh.js';
+import { PageMesh, createPages, createPanes } from './voxels-pages.js';
 
 const MESH = 1, LIGHT = 2, URGENT = 4;
 const QUIET = 60, PATIENCE = 300;          // ms: wait until no neighbour of a chunk has arrived for this long, but not longer than that
 const MARGIN = 40;                         // metres beyond the view distance that are kept ready
 const MAX_BOXES = 6;                       // an edit that needs more light boxes than this is relit chunk by chunk
 const MAX_GROUP = 14;                      // jobs of one edit that appear together
-const BUDGET = { ms: 3, bytes: 1.5e6 };    // uploads per frame
-const SORT_RANGE = 56, SORT_STEP = 1.5;    // metres: translucent chunks this near are sorted again after the eye moved this far
+const AT_ONCE = { chunks: 4, spots: 64, ms: 3 };     // an edit up to this size is meshed here on the page and stands there with the next picture
+// What may be sent to the graphics card per frame: while people walk about, and while the picture is still covered.
+const BUDGET = { ms: 3, bytes: 2.5e6 }, COVERED = { ms: 6, bytes: 9e6 };
 
 /** The workers, each with its own queue of answers to wait for. */
 export function createPool(count, report) {
   const waiting = new Map(), workers = [];
-  let next = 1;
+  let next = 1, held = [];
   for (let i = 0; i < count; i++) {
     const rec = { busy: 0, worker: new Worker(new URL('./voxels-worker.js', import.meta.url), { type: 'module', name: `voxels-${i}` }) };
     const answer = ({ data }) => {
@@ -30,10 +35,18 @@ export function createPool(count, report) {
     rec.worker.onerror = ev => report(new Error(`world worker: ${ev.message || 'could not be loaded'}`));
     workers.push(rec);
   }
+  /** Chunks travel to the workers in parcels: a message costs more than what is in it. Everything else that is sent takes them along, so the order stays. */
+  function flush() {
+    if (!held.length) return;
+    const list = held;
+    held = [];
+    for (const { worker } of workers) worker.postMessage({ t: 'chunks', list });
+  }
   return {
-    count,
-    all(msg) { for (const { worker } of workers) worker.postMessage(msg); },
-    ask(i, msg, done) { const id = next++; waiting.set(id, done); workers[i].busy++; workers[i].worker.postMessage({ ...msg, id }); },
+    count, flush,
+    chunk(c) { held.push(c); },
+    all(msg) { flush(); for (const { worker } of workers) worker.postMessage(msg); },
+    ask(i, msg, done) { flush(); const id = next++; waiting.set(id, done); workers[i].busy++; workers[i].worker.postMessage({ ...msg, id }); },
     busy: i => workers[i].busy,
     /** The worker with the least to do, or -1 when all have `limit` jobs. */
     idle(limit) { let best = -1, least = limit; for (let i = 0; i < count; i++) if (workers[i].busy < least) { least = workers[i].busy; best = i; } return best; },
@@ -41,88 +54,39 @@ export function createPool(count, report) {
 }
 
 export function createBuilder({ pool, renderer, scene, looks, volume, view, report }) {
-  const materials = { solid: looks.material(), clear: looks.material({ clear: true }) };
+  const materials = { solid: looks.material(), clear: looks.material({ clear: true }), plants: looks.material({ plants: true }) };
+  // Most worlds have no plants. Their shader is made in the background when the first one comes, and until then they wait.
+  const plants = {
+    material: materials.plants, ready: false, asked: false, reach: () => PLANTS_SEEN[0] + PLANTS_SEEN[1] * looks.detail.value,
+    wanted() {
+      if (plants.asked) return;
+      plants.asked = true;
+      warm(materials.plants).finally(() => { plants.ready = true; blocks.showPlants(); });
+    },
+  };
+  function warm(...list) {
+    const stage = new THREE.Scene(), dot = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Uint16Array(12), 4));
+    for (const material of list) stage.add(new PageMesh(dot, material));
+    return renderer.compileAsync(stage, new THREE.Camera()).catch(report);
+  }
   const root = new THREE.Group();
   root.name = 'voxels';
   scene.add(root);
-  let world = null, flags, inWork, touched, since, lightSeq, chunks, groups, seq = 1, epoch = 0;
-  let ready = [], settles = [], sortAt = 0;
+  const blocks = createPages({ parent: root, material: materials.solid, name: 'blocks', castShadow: true, plants }), panes = createPanes({ parent: root, material: materials.clear, name: 'panes' });
+  let world = null, flags, inWork, known, touched, since, lightSeq, meshSeq, table = null, spent = 0, drawn, near, groups, seq = 1, epoch = 0;
+  let ready = [], settles = [];
   const eye = new THREE.Vector3(), ahead = new THREE.Vector3(), focus = new THREE.Vector3();
-  const totals = { jobs: 0, meshMs: 0, lightMs: 0, quads: 0, worstMesh: 0, worstLight: 0 };
+  const padded = new Uint16Array(PADDED), glimpse = [0, 0, 0, 0], one = { rgb: new Uint16Array(1), sd: new Uint8Array(2) };
+  const totals = { jobs: 0, meshMs: 0, lightMs: 0, worstMesh: 0, worstLight: 0 };
 
   // Compiling the block shader takes about a second. Starting now, in the background, keeps that out of the first walk past a window.
-  {
-    const warm = new THREE.Scene(), dot = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Uint16Array(12), 4));
-    warm.add(new THREE.Mesh(dot, materials.solid), new THREE.Mesh(dot, materials.clear));
-    renderer.compileAsync(warm, new THREE.Camera()).catch(report);
-  }
-
-  // ── geometry ──────────────────────────────────────────────────────────
-  let index = null;
-  /** One index for all opaque chunks: 0 1 2, 0 2 3, and so on. It only ever grows, older chunks keep the one they have. */
-  function sharedIndex(quads) {
-    if (index && index.count >= quads * 6) return index;
-    const n = Math.max(8192, 1 << Math.ceil(Math.log2(quads))), a = new Uint32Array(n * 6);
-    for (let q = 0, i = 0, v = 0; q < n; q++, v += 4) { a[i++] = v; a[i++] = v + 1; a[i++] = v + 2; a[i++] = v; a[i++] = v + 2; a[i++] = v + 3; }
-    return index = new THREE.BufferAttribute(a, 1);
-  }
-  function free() { this.array = null; }
-
-  function makeMesh(part, clear, cx, cy, cz) {
-    const g = new THREE.BufferGeometry(), pos = new THREE.BufferAttribute(part.pos, 4), dat = new THREE.BufferAttribute(part.dat, 4);
-    pos.onUpload(free); dat.onUpload(free);                             // the graphics card has them, the page does not need a second copy
-    g.setAttribute('position', pos);
-    g.setAttribute('aData', dat);
-    const [x0, y0, z0] = part.min, [x1, y1, z1] = part.max;
-    g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
-    g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
-    g.setIndex(clear ? new THREE.BufferAttribute(new Uint32Array(part.quads * 6), 1) : sharedIndex(part.quads));
-    g.setDrawRange(0, part.quads * 6);
-    const mesh = new THREE.Mesh(g, clear ? materials.clear : materials.solid);
-    mesh.name = `chunk ${cx} ${cy} ${cz}${clear ? ' clear' : ''}`;
-    mesh.matrixAutoUpdate = false;
-    mesh.castShadow = !clear;
-    mesh.receiveShadow = true;
-    mesh.position.set(cx * CHUNK, cy * CHUNK, cz * CHUNK);
-    mesh.scale.setScalar(1 / 16);
-    mesh.updateMatrix();
-    mesh.userData.quads = part.quads;
-    if (clear) prepareSort(mesh, part);
-    return mesh;
-  }
-
-  function drop(mesh) {
-    if (!mesh) return;
-    root.remove(mesh);
-    totals.quads -= mesh.userData.quads;
-    if (mesh.material === materials.solid) mesh.geometry.setIndex(null);      // the shared index lives on
-    mesh.geometry.dispose();
-  }
-
-  // Panes behind panes need the right order. Quads are sorted by the distance of their middle, near chunks only, one chunk per frame.
-  function prepareSort(mesh, part) {
-    const { quads, pos } = part, mid = new Float32Array(quads * 3);
-    for (let q = 0; q < quads; q++) for (let a = 0; a < 3; a++) mid[q * 3 + a] = (pos[q * 16 + a] + pos[q * 16 + 8 + a]) / 32 + mesh.position.getComponent(a);
-    mesh.userData.sort = { mid, keys: new Float64Array(quads), at: new THREE.Vector3(Infinity, 0, 0) };
-    sortQuads(mesh);
-  }
-  function sortQuads(mesh) {
-    const { mid, keys, at } = mesh.userData.sort, out = mesh.geometry.index, a = out.array, n = keys.length;
-    for (let q = 0; q < n; q++) {
-      const d = Math.min(Math.hypot(mid[q * 3] - eye.x, mid[q * 3 + 1] - eye.y, mid[q * 3 + 2] - eye.z), 1000);
-      keys[q] = Math.round((1000 - d) * 256) * 262144 + q;
-    }
-    keys.sort();
-    for (let k = 0, i = 0; k < n; k++) { const v = (keys[k] % 262144) * 4; a[i++] = v; a[i++] = v + 1; a[i++] = v + 2; a[i++] = v; a[i++] = v + 2; a[i++] = v + 3; }
-    out.needsUpdate = true;
-    at.copy(eye);
-  }
+  warm(materials.solid, materials.clear);
 
   // ── what has to be done ───────────────────────────────────────────────
   function mark(cx, cy, cz, what) {
     if (!world.hasChunk(cx, cy, cz)) return;
     const i = world.chunkIndex(cx, cy, cz);
-    if (what & MESH && !world.data[i] && !chunks[i] && !inWork[i]) what &= ~MESH;      // air has no mesh, before or after
+    if (what & MESH && !world.data[i] && !drawn[i] && !inWork[i]) { what &= ~MESH; known[i] = 1; }      // air has no mesh, before or after
     if (!what) return;
     if (!flags[i]) since[i] = performance.now();
     flags[i] |= what;
@@ -155,10 +119,11 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
 
   /**
    * Something changed. spots: flat [x, y, z, lowest height whose light changed (or -1 for no change of light), reach, mesh 0|1, ...].
-   * Everything a small change touches appears in the same frame.
+   * A small change stands there with the next picture, its light follows as soon as a worker has it. Everything a larger one touches appears in the same frame.
+   * wave: lamps that were just lit, handed on to volume.putBox, or null.
    */
-  function changed(spots) {
-    const region = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], group = { left: 0, run: [] }, meshes = new Set();
+  function changed(spots, wave = null) {
+    const region = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], group = { left: 0, run: [], wave }, meshes = new Set();
     let relit = false;
     for (let i = 0; i < spots.length; i += 6) {
       const x = spots[i], y = spots[i + 1], z = spots[i + 2], low = spots[i + 3], reach = Math.min(spots[i + 4], REACH) - 1;
@@ -169,12 +134,14 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
       }
       if (!spots[i + 5]) continue;
       const cx = x >> 5, cy = y >> 5, cz = z >> 5, lx = x & 31, ly = y & 31, lz = z & 31;
-      const touch = (a, b, c) => { if (world.hasChunk(a, b, c)) { mark(a, b, c, MESH | URGENT); meshes.add(world.chunkIndex(a, b, c)); } };
+      const touch = (a, b, c) => { if (world.hasChunk(a, b, c)) meshes.add(world.chunkIndex(a, b, c)); };
       touch(cx, cy, cz);
       if (lx === 0) touch(cx - 1, cy, cz); else if (lx === 31) touch(cx + 1, cy, cz);
       if (ly === 0) touch(cx, cy - 1, cz); else if (ly === 31) touch(cx, cy + 1, cz);
       if (lz === 0) touch(cx, cy, cz - 1); else if (lz === 31) touch(cx, cy, cz + 1);
     }
+    if (atOnce(spots, meshes)) meshes.clear();
+    for (const i of meshes) mark(...world.chunkCoords(i), MESH | URGENT);
     const boxes = relit ? split(region) : [];
     if (boxes === null) {
       for (let i = 0; i < spots.length; i += 6) {
@@ -193,6 +160,38 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
     pump();
   }
 
+  /** Meshes the chunks of a small edit right here: a third of a millisecond each, where the way to a worker and back costs two pictures. */
+  function atOnce(spots, meshes) {
+    if (table === null || meshes.size === 0 || meshes.size > AT_ONCE.chunks || spots.length > AT_ONCE.spots * 6 || spent > AT_ONCE.ms) return false;
+    for (const i of meshes) if (known[i] === 0 || near[i % near.length] === 0) return false;
+    const t0 = performance.now();
+    for (const i of meshes) {
+      const [cx, cy, cz] = world.chunkCoords(i);
+      meshSeq[i] = seq;                                                    // what a worker still has in hand is older than this
+      show(i, cx, cy, cz, padChunk(world, cx, cy, cz, padded) ? meshChunk(padded, table) : { solid: null, clear: null });
+    }
+    for (let k = 0; k < spots.length; k += 6) if (spots[k + 5] && spots[k + 3] >= 0) dab(spots[k], spots[k + 1], spots[k + 2]);
+    spent += performance.now() - t0;
+    return true;
+  }
+
+  /** Light of a single changed cell until the real one comes: a wall is dark inside, and a hole is about as bright as the air beside it. */
+  function dab(x, y, z) {
+    const i = world.chunkIndex(x >> 5, y >> 5, z >> 5), { rgb, sd } = one;
+    if (world.opaque(x, y, z)) { rgb[0] = 0; sd[0] = 255; sd[1] = 0; } else {
+      if (!volume.sd[i] || volume.sd[i][cellIndex(x, y, z) * 2] === 0) return;
+      let r = 0, g = 0, b = 0, sky = 0;
+      for (let d = 0; d < 6; d++) {
+        const s = d & 1 ? 1 : -1, a = d >> 1;
+        volume.sample(x + 0.5 + (a === 0 ? s : 0), y + 0.5 + (a === 1 ? s : 0), z + 0.5 + (a === 2 ? s : 0), glimpse);
+        r = Math.max(r, glimpse[0]); g = Math.max(g, glimpse[1]); b = Math.max(b, glimpse[2]); sky = Math.max(sky, glimpse[3]);
+      }
+      rgb[0] = Math.round(r * 29) << 11 | Math.round(g * 59) << 5 | Math.round(b * 29);
+      sd[0] = 0; sd[1] = 255 - Math.round(sky * 255);
+    }
+    volume.putBox([x, y, z, x + 1, y + 1, z + 1], one, null);
+  }
+
   // Light boxes all go to the first worker, one after another, so a newer one can never be overtaken by an older one.
   function relight(box, group) {
     const mine = epoch;
@@ -200,7 +199,7 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
     group.left++;
     pool.ask(0, { t: 'relight', box }, res => {
       if (mine !== epoch) return;
-      if (res) { count(res); finish(group, () => volume.putBox(box, res.light), true); } else finish(group, null, true);
+      if (res) { count(res); finish(group, () => volume.putBox(box, res.light, group.wave), true); } else finish(group, null, true);
     });
   }
 
@@ -219,7 +218,7 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
 
   /** The most important chunk that waits. Without `calm` only those of an edit count. */
   function pick(now, calm) {
-    const far = reachOf(), [sx, , sz] = world.chunks;
+    const far = reachOf(), [sx, , sz] = world.chunks, first = settles[0];          // first: the place somebody waits for to land there
     let best = -1, least = Infinity;
     for (let i = 0; i < flags.length; i++) {
       const f = flags[i];
@@ -230,7 +229,8 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
       const dx = (i % sx) * CHUNK + 16 - focus.x, dz = (Math.floor(i / sx) % sz) * CHUNK + 16 - focus.z, dy = Math.floor(i / (sx * sz)) * CHUNK + 16 - focus.y, flat = Math.hypot(dx, dz);
       if (flat > far + 23) continue;
       let score = Math.hypot(flat, dy * 0.7);
-      if (score > 48 && dx * ahead.x + dy * ahead.y + dz * ahead.z < score * 0.35) score += 160;   // behind the viewer
+      if (first !== undefined && Math.abs(dx) < first.r + 16 && Math.abs(dy) < first.r + 16 && Math.abs(dz) < first.r + 16) score -= 1000;
+      else if (score > 48 && dx * ahead.x + dy * ahead.y + dz * ahead.z < score * 0.35) score += 160;   // behind the viewer
       if (score < least) { least = score; best = i; }
     }
     return best;
@@ -258,7 +258,7 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
       if (mine !== epoch) return;
       const apply = res && (() => {
         if (f & LIGHT) { if (lightSeq[i] >= asked) mark(cx, cy, cz, LIGHT); else volume.putChunk(i, res.light); }
-        if (f & MESH) show(i, cx, cy, cz, res.mesh);
+        if (f & MESH && meshSeq[i] < asked) show(i, cx, cy, cz, res.mesh);
       });
       const bytes = res ? (res.mesh?.solid?.pos.byteLength ?? 0) * 1.5 + (res.light ? 131072 : 0) : 0, done = () => { inWork[i] = 0; };
       if (res) count(res);
@@ -267,17 +267,12 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
     });
   }
 
-  function show(i, cx, cy, cz, parts) {
-    const old = chunks[i];
-    if (old) { drop(old.solid); drop(old.clear); }
-    chunks[i] = null;
-    if (!parts.solid && !parts.clear) return;
-    const rec = chunks[i] = { solid: null, clear: null };
-    for (const kind of ['solid', 'clear']) if (parts[kind]) {
-      const mesh = rec[kind] = makeMesh(parts[kind], kind === 'clear', cx, cy, cz);
-      totals.quads += parts[kind].quads;
-      root.add(mesh);
-    }
+  function show(i, cx, cy, cz, { solid, clear }) {
+    const x = cx * CHUNK, y = cy * CHUNK, z = cz * CHUNK, on = near[cx + cz * world.chunks[0]] === 1;
+    known[i] = 1;
+    drawn[i] = solid || clear ? 1 : 0;
+    if (solid) { blocks.put(i, solid, x, y, z); blocks.show(i, on); } else blocks.drop(i);
+    if (clear) { panes.put(i, clear, x, y, z); panes.show(i, on); } else panes.drop(i);
   }
 
   function count({ meshMs, lightMs }) {
@@ -288,39 +283,32 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
   // ── every frame ───────────────────────────────────────────────────────
   function frame(camera) {
     if (!world) return;
+    pool.flush();
+    spent = 0;
     camera.getWorldPosition(eye); camera.getWorldDirection(ahead);
     if (settles.length) focus.copy(settles[0].at); else focus.copy(eye);
-    const t0 = performance.now();
+    const t0 = performance.now(), budget = settles.length ? COVERED : BUDGET;
     let bytes = 0, n = 0;
     while (ready.length) {
-      if (!ready[0].now && n > 0 && (performance.now() - t0 > BUDGET.ms || bytes > BUDGET.bytes)) break;
+      if (!ready[0].now && n > 0 && (performance.now() - t0 > budget.ms || bytes > budget.bytes)) break;
       const item = ready.shift();
       bytes += item.bytes; n++;
       try { item.run(); } catch (err) { report(err); }
     }
     pump();
     hideFar();
-    sortOne();
+    panes.frame(camera);
     if (settles.length && looks.painted) checkSettled();
   }
 
+  /** Columns of chunks beyond the view distance are not drawn. Most frames change none. */
   function hideFar() {
-    const far = view();
-    for (const mesh of root.children) {
-      const dx = Math.max(Math.abs(mesh.position.x + 16 - eye.x) - 16, 0), dz = Math.max(Math.abs(mesh.position.z + 16 - eye.z) - 16, 0);
-      mesh.visible = dx * dx + dz * dz < far * far;
-    }
-  }
-
-  function sortOne() {
-    const list = root.children, n = list.length;
-    for (let k = 0; k < n; k++) {
-      const mesh = list[sortAt++ % n], s = mesh.userData.sort;
-      if (!s || !mesh.visible || s.at.distanceToSquared(eye) < SORT_STEP ** 2) continue;
-      const { x, y, z } = mesh.position;
-      if (Math.hypot(x + 16 - eye.x, y + 16 - eye.y, z + 16 - eye.z) > SORT_RANGE + 16) continue;
-      sortQuads(mesh);
-      return;
+    const [sx, sy, sz] = world.chunks, far = view();
+    for (let cz = 0, c = 0; cz < sz; cz++) for (let cx = 0; cx < sx; cx++, c++) {
+      const dx = Math.max(Math.abs(cx * CHUNK + 16 - eye.x) - 16, 0), dz = Math.max(Math.abs(cz * CHUNK + 16 - eye.z) - 16, 0), on = dx * dx + dz * dz < far * far ? 1 : 0;
+      if (near[c] === on) continue;
+      near[c] = on;
+      for (let cy = 0; cy < sy; cy++) { const i = c + cy * sx * sz; if (drawn[i]) { blocks.show(i, on === 1); panes.show(i, on === 1); } }
     }
   }
 
@@ -340,28 +328,27 @@ export function createBuilder({ pool, renderer, scene, looks, volume, view, repo
 
   return {
     arrived, changed, frame, totals,
+    /** meshTable of the blocks, for the chunks that are meshed on the page. */
+    setTable(next) { table = next; },
     enter(next) {
       world = next;
       const n = world.count;
-      flags = new Uint8Array(n); inWork = new Uint8Array(n); touched = new Float64Array(n); since = new Float64Array(n); lightSeq = new Float64Array(n);
-      chunks = new Array(n).fill(null); groups = new Map(); ready = [];
+      flags = new Uint8Array(n); inWork = new Uint8Array(n); known = new Uint8Array(n); touched = new Float64Array(n); since = new Float64Array(n); lightSeq = new Float64Array(n); meshSeq = new Float64Array(n);
+      drawn = new Uint8Array(n); near = new Uint8Array(next.chunks[0] * next.chunks[2]); groups = new Map(); ready = [];
     },
     leave() {
       epoch++;
-      for (const rec of chunks ?? []) if (rec) { drop(rec.solid); drop(rec.clear); }
-      chunks = null; world = null; ready = [];
+      blocks.clear(); panes.clear();
+      world = null; ready = [];
       for (const s of settles) s.resolve();
       settles = [];
     },
+    /** Does chunk i stand there in full detail right now? The far view leaves these out. */
+    fine: i => known[i] === 1 && near[i % near.length] === 1,
     settled: (x, y, z, r) => new Promise(resolve => { if (world) settles.push({ at: new THREE.Vector3(x, y, z), r: Math.min(r, view()), resolve }); else resolve(); }),
-    /** Builds every mesh again after the graphics context was lost. The old ones died with it, so there is nothing to dispose. */
-    rebuild() {
-      if (!world) return;
-      root.clear();
-      chunks.fill(null);
-      totals.quads = 0;
-      for (let i = 0; i < flags.length; i++) { const [cx, cy, cz] = world.chunkCoords(i); mark(cx, cy, cz, MESH); }
-    },
+    /** After the graphics context was lost. The pages keep their content and three.js sends it again by itself. */
+    rebuild() {},
+    sizes: () => ({ blocks: blocks.totals(), panes: panes.totals() }),
     pending() { let n = ready.length; if (world) for (let i = 0; i < flags.length; i++) if (flags[i] || inWork[i]) n++; return n; },
   };
 }

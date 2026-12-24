@@ -1,10 +1,10 @@
 // Two landscapes to settle in: a warm meadow around a pond, and a cold valley under white peaks.
 import { SHAPE } from '../../../../shared/cells.js';
-import { blocks, Ground, scatter, along, bigTree, gable, smooth, mix } from './lib.js';
+import { blocks, Ground, scatter, along, bigTree, gable, green, smooth, mix } from './lib.js';
 
 // ── meadow ────────────────────────────────────────────────────────────────
 export const meadow = {
-  id: 'core:meadow', title: 'Meadow', version: 1, size: [8, 3, 8],
+  id: 'core:meadow', title: 'Meadow', version: 2, size: [8, 3, 8],
   blurb: 'Rolling hills, one old tree, a pond with a jetty and all the room you need.',
   env: {
     time: 17.7, zenith: '#33508f', horizon: '#ffc68a', ground: '#4b4a3c', sun: '#ffdca6', sunPower: 1.1, fog: '#c9a68e', fogDensity: 0.0032,
@@ -72,6 +72,10 @@ export const meadow = {
     w.prop('core:lamp-globe', home.x - 5, hill, home.z - 3);
     w.prop('core:flag', home.x + 6, hill, home.z + 1);
     for (let i = 0; i < 4; i++) w.prop('core:fence', home.x + 6 - i * 2, hill, home.z - 7);
+    green(w, g, b, {
+      soil: ['grass', 'grass-dry'], grass: ['grass-tuft', 'grass-tuft', 'grass-tall'], flowers: ['daisies', 'poppies', 'daisies'], thick: 0.5,
+      ok: (x, z) => Math.hypot(x - home.x, z - home.z) > 6 && g.slope(x, z) < 0.9,
+    });
     w.spawn(home.x + 0.5, hill + 0.5, home.z + 2, 0.32);
     w.mark('pond', pond.x, level, pond.z);
     w.mark('tree', 86, lawn, 150);

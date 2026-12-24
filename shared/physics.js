@@ -5,6 +5,9 @@
 // swept separating-axis test over at most five axes is exact, and nothing can be tunnelled through at any speed.
 import { BODY } from './constants.js';
 import { cellBoxes, cellNum, cellRot } from './cells.js';
+import { Colliders, GRID, gridKey } from './physics-colliders.js';
+
+export { Colliders };
 
 const SKIN = 0.001;          // gap kept to every surface, so that sliding along a floor never catches on the seams between cells
 const FUZZ = 1e-6;           // rounding noise that does not count as touching
@@ -13,7 +16,17 @@ const SUBSTEP = 0.4;         // longest stretch moved at once, keeps the path cl
 const AIR_STEP = 0.35;       // a jump that is this much too low still makes the ledge
 const TOP_SPEED = 120;       // metres per second
 const LIQUID_TOP = 0.875;    // surface height inside the topmost liquid cell
-const GRID = 8;              // edge of a spatial hash cell, metres
+
+/**
+ * How fast and how high each way of moving may be. The body in the browser stays inside these numbers, the check on the server
+ * (server/kernel/room-move.js) refuses what lies outside. Metres per second at rules.speed 1; rises in metres without touching anything.
+ * airFade: speed above speeds.air has to melt away in the air at this rate per second, or a long flight off a rail is taken for a cheat.
+ */
+export const MOVE = {
+  speeds: { walk: BODY.sprint, air: 13, swim: BODY.sprint, climb: BODY.sprint, slide: 17, glide: 32, grind: 26, hook: 34, zero: 20, down: BODY.sprint, seat: BODY.sprint, fly: BODY.flyFast },
+  rises: { glide: 30, hook: 45, zero: 80, grind: 12 },
+  airFade: 1.2,
+};
 
 const pushes = (info, num) => info.push[num * 3] !== 0 || info.push[num * 3 + 1] !== 0 || info.push[num * 3 + 2] !== 0;
 
@@ -27,153 +40,6 @@ function cellPush(info, cell, out) {
     case 3: out.x = -z; out.z = x; break;
     default: out.x = x; out.z = z;
   }
-}
-
-// ═════════ COLLIDERS ═════════
-
-class Box {
-  constructor(owner, hx, hy, hz) {
-    this.owner = owner;
-    this.hx = hx; this.hy = hy; this.hz = hz;
-    this.x = 0; this.y = 0; this.z = 0; this.yaw = 0; this.cos = 1; this.sin = 0;
-    this.ex = hx; this.ez = hz;        // half size of the upright box around it
-    this.stamp = 0;
-  }
-  place(x, y, z, yaw) {
-    this.x = x; this.y = y; this.z = z;
-    if (yaw !== this.yaw) {
-      this.yaw = yaw; this.cos = Math.cos(yaw); this.sin = Math.sin(yaw);
-      if (Math.abs(this.sin) < 1e-9) this.sin = 0;
-      this.ex = Math.abs(this.cos) * this.hx + Math.abs(this.sin) * this.hz;
-      this.ez = Math.abs(this.sin) * this.hx + Math.abs(this.cos) * this.hz;
-    }
-  }
-}
-
-const gridKey = (ix, iz) => (ix + 32768) * 65536 + (iz + 32768);
-
-export class Colliders {
-  constructor() {
-    this.solids = new Map();           // id -> { id, tag, boxes, pose }
-    this.grid = new Map();             // spatial hash over x and z
-    this.movers = [];
-    this.zones = new Map();
-    this.time = 0;                     // server time the movers stand at
-    this.stamp = 0;
-  }
-
-  /** Fixed boxes in world coordinates. The same id again replaces them. */
-  set(id, boxes, tag) {
-    this.#drop(id);
-    const rec = { id, tag, boxes: [], pose: null };
-    for (const b of boxes) {
-      const box = new Box(rec, b.h[0], b.h[1], b.h[2]);
-      box.place(b.c[0], b.c[1], b.c[2], b.yaw ?? 0);
-      rec.boxes.push(box);
-      this.#cells(box, (list, key) => { if (list) list.push(box); else this.grid.set(key, [box]); });
-    }
-    this.solids.set(id, rec);
-  }
-
-  /** A box whose place is a pure function of server time. It carries, turns and pushes whoever meets it. */
-  mover(id, { h }, pose, tag) {
-    this.#drop(id);
-    const rec = { id, tag, boxes: [], pose };
-    rec.boxes.push(new Box(rec, h[0], h[1], h[2]));
-    this.solids.set(id, rec);
-    this.movers.push(rec);
-    this.#pose(rec, this.time);
-  }
-
-  /** Changed physics inside an upright box. gravity in m/s², drag per second, push in m/s², mode: a movement mode such as 'zero'. */
-  zone(id, { c, h }, props) {
-    this.zones.set(id, { x: c[0], y: c[1], z: c[2], hx: h[0], hy: h[1], hz: h[2], volume: h[0] * h[1] * h[2], ...props });
-  }
-
-  remove(id) { this.#drop(id); this.zones.delete(id); }
-
-  clear() { this.solids.clear(); this.grid.clear(); this.zones.clear(); this.movers.length = 0; }
-
-  /** Puts every mover where it is at server time t (ms). */
-  seek(t) {
-    if (t === this.time) return;
-    this.time = t;
-    for (const rec of this.movers) this.#pose(rec, t);
-  }
-
-  /** What the zones at a point add up to: the smallest zone decides gravity and mode, pushes add up, the strongest drag counts. */
-  zoneAt(x, y, z, out) {
-    out.gravity = null; out.mode = null; out.drag = 0; out.x = 0; out.y = 0; out.z = 0;
-    let gravityOf = Infinity, modeOf = Infinity;
-    for (const q of this.zones.values()) {
-      if (Math.abs(x - q.x) > q.hx || Math.abs(y - q.y) > q.hy || Math.abs(z - q.z) > q.hz) continue;
-      if (q.gravity !== undefined && q.volume < gravityOf) { out.gravity = q.gravity; gravityOf = q.volume; }
-      if (q.mode && q.volume < modeOf) { out.mode = q.mode; modeOf = q.volume; }
-      if (q.drag > out.drag) out.drag = q.drag;
-      if (q.push) { out.x += q.push[0]; out.y += q.push[1]; out.z += q.push[2]; }
-    }
-    return out;
-  }
-
-  /** Nearest box on a ray with unit direction: { t, nx, ny, nz, id, tag, mover } or null. accept(rec) may skip boxes. */
-  ray(o, d, max, accept) {
-    const best = { t: max, nx: 0, ny: 0, nz: 0, rec: null };
-    for (const rec of this.movers) if (!accept || accept(rec)) rayBox(rec.boxes[0], o, d, best);
-    const stamp = ++this.stamp, sx = d[0] < 0 ? -1 : 1, sz = d[2] < 0 ? -1 : 1;
-    let ix = Math.floor(o[0] / GRID), iz = Math.floor(o[2] / GRID), entered = 0;
-    while (entered <= best.t) {
-      const list = this.grid.get(gridKey(ix, iz));
-      if (list) for (const box of list) {
-        if (box.stamp === stamp) continue;
-        box.stamp = stamp;
-        if (!accept || accept(box.owner)) rayBox(box, o, d, best);
-      }
-      const tx = d[0] ? ((ix + (sx > 0 ? 1 : 0)) * GRID - o[0]) / d[0] : Infinity;
-      const tz = d[2] ? ((iz + (sz > 0 ? 1 : 0)) * GRID - o[2]) / d[2] : Infinity;
-      entered = Math.min(tx, tz);
-      if (tx < tz) ix += sx; else iz += sz;
-    }
-    const rec = best.rec;
-    return rec && { t: best.t, nx: best.nx, ny: best.ny, nz: best.nz, id: rec.id, tag: rec.tag, mover: rec.pose !== null };
-  }
-
-  #pose(rec, t) {
-    const p = rec.pose(t);
-    rec.boxes[0].place(p.x, p.y, p.z, p.yaw ?? 0);
-  }
-  #drop(id) {
-    const rec = this.solids.get(id);
-    if (!rec) return;
-    this.solids.delete(id);
-    if (rec.pose) { this.movers.splice(this.movers.indexOf(rec), 1); return; }
-    for (const box of rec.boxes) {
-      this.#cells(box, (list, key) => { list.splice(list.indexOf(box), 1); if (!list.length) this.grid.delete(key); });
-    }
-  }
-  #cells(box, fn) {
-    const x1 = Math.floor((box.x + box.ex) / GRID), z1 = Math.floor((box.z + box.ez) / GRID);
-    for (let x = Math.floor((box.x - box.ex) / GRID); x <= x1; x++) {
-      for (let z = Math.floor((box.z - box.ez) / GRID); z <= z1; z++) fn(this.grid.get(gridKey(x, z)), gridKey(x, z));
-    }
-  }
-}
-
-function rayBox(b, o, d, best) {
-  const px = o[0] - b.x, py = o[1] - b.y, pz = o[2] - b.z, c = b.cos, s = b.sin;
-  const ox = px * c - pz * s, oz = px * s + pz * c, dx = d[0] * c - d[2] * s, dz = d[0] * s + d[2] * c;
-  let near = -Infinity, far = Infinity, axis = 0;
-  for (let i = 0; i < 3; i++) {
-    const p = i === 0 ? ox : i === 1 ? py : oz, v = i === 0 ? dx : i === 1 ? d[1] : dz, h = i === 0 ? b.hx : i === 1 ? b.hy : b.hz;
-    if (Math.abs(v) < 1e-12) { if (Math.abs(p) > h) return; continue; }
-    const a = (v > 0 ? -h - p : h - p) / v, e = (v > 0 ? h - p : -h - p) / v;
-    if (a > near) { near = a; axis = i; }
-    if (e < far) far = e;
-  }
-  if (near > far || near < 0 || near >= best.t) return;      // near < 0: the ray starts inside, look through it
-  best.t = near; best.rec = b.owner; best.nx = 0; best.ny = 0; best.nz = 0;
-  if (axis === 1) best.ny = d[1] > 0 ? -1 : 1;
-  else if (axis === 0) { const n = dx > 0 ? -1 : 1; best.nx = n * c; best.nz = -n * s; }
-  else { const n = dz > 0 ? -1 : 1; best.nx = n * s; best.nz = n * c; }
 }
 
 // ═════════ BODIES ═════════
@@ -309,6 +175,7 @@ for (let y = -2; y <= 4; y++) for (let x = -2; x <= 2; x++) for (let z = -2; z <
 ESCAPES.sort((a, b) => a[3] - b[3]);
 
 const flow = { x: 0, y: 0, z: 0 }, DEFAULTS = {};
+const HANDS = 0.42;          // metres in front of the body in which hands find an edge
 
 /** One room as bodies feel it. voxels: a VoxelWorld, whose info says what its blocks do, or null while there is none. */
 export class Space {
@@ -356,6 +223,45 @@ export class Space {
     const hw = b.width / 2, hh = b.height / 2;
     this.gather(b.x - hw, b.y - max, b.z - hw, b.x + hw, b.y, b.z + hw);
     return sweep(b.x, b.y + hh, b.z, hw, hh, 0, -max, 0) ? hit.t * max : max;
+  }
+
+  /**
+   * An edge to pull oneself up: the lowest top between the heights lo and hi (world, metres) in the direction x, z (length 1) on which a standing
+   * body has room, with nothing in the way up and over. Fills out with the place of the feet there; out.deep: it is more than the top of a fence.
+   * Moving platforms are left out, they would be gone when one arrives.
+   */
+  ledge(b, x, z, lo, hi, out) {
+    const hw = b.width / 2, px = b.x + x * HANDS, pz = b.z + z * HANDS, tall = BODY.height;
+    if (hi <= lo) return false;
+    this.gather(Math.min(b.x, px) - hw - 0.3, b.y, Math.min(b.z, pz) - hw - 0.3, Math.max(b.x, px) + hw + 0.3, hi + tall + 0.05, Math.max(b.z, pz) + hw + 0.3);
+    for (let last = lo - 1e-6, tries = 0; tries < 6; tries++) {
+      let top = Infinity;
+      for (let i = 0; i < count; i++) {
+        const t = boxes[i * 8 + 1] + boxes[i * 8 + 4];
+        if (t > last && t < top && t <= hi && !owners[i]?.pose && depthIn(i, px, t - 0.01, pz, hw - 0.05, 0.008) > 0) top = t;
+      }
+      if (top === Infinity) return false;
+      last = top + 1e-6;
+      const y = top + SKIN, up = y - b.y;
+      if (overlaps(px, y + tall / 2, pz, hw, tall / 2)) continue;
+      if (sweep(b.x, b.y + b.height / 2, b.z, hw, b.height / 2, 0, up, 0) || sweep(b.x, y + tall / 2, b.z, hw, tall / 2, px - b.x, 0, pz - b.z)) continue;
+      out.x = px; out.y = y; out.z = pz; out.deep = false;
+      for (let i = 0; i < count && !out.deep; i++) out.deep = depthIn(i, px + x * 0.3, top - 0.2, pz + z * 0.3, 0.05, 0.19) > 0;
+      return true;
+    }
+    return false;
+  }
+
+  /** The nearest wall beside a body within reach, tall enough for a foot to push against. Fills out with the direction away from it. */
+  wallNear(b, reach, out) {
+    const hw = b.width / 2, y = b.y + 0.9;
+    this.gather(b.x - hw - reach, y - 0.4, b.z - hw - reach, b.x + hw + reach, y + 0.4, b.z + hw + reach);
+    let best = 1;
+    for (let k = 0; k < 4; k++) {
+      if (!sweep(b.x, y, b.z, hw, 0.4, k === 0 ? reach : k === 1 ? -reach : 0, 0, k === 2 ? reach : k === 3 ? -reach : 0) || hit.y !== 0 || hit.t >= best) continue;
+      best = hit.t; out.x = hit.x; out.z = hit.z;
+    }
+    return best < 1;
   }
 
   /**
@@ -613,6 +519,13 @@ export class Space {
       if (up > 0 || back > 2) { b.leaveGround(); b.vy = b.bounced = Math.max(up, back); }
       if (up > 0) { cellPush(info, cells[under], flow); b.vx += flow.x; b.vz += flow.z; }
       if (b.bounced) return;
+    }
+    const spring = bouncy && !num ? b.ride?.tag : null;            // a trampoline that is a thing, not a block
+    if (spring?.bounce > 0 && b.landed > 2) {
+      const back = Math.min(Math.max(b.landed * spring.bounce, spring.least ?? 0), 40);
+      b.leaveGround();
+      b.vy = b.bounced = back;
+      return;
     }
     if (b.ride?.pose) {
       if (b.ride === ride) return;                                 // #carry keeps the base of the platform it was on

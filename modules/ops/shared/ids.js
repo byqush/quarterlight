@@ -1,0 +1,50 @@
+// Names, schemas and numbers that more than one part of ops uses. Frozen while the workers build: ask the lead.
+
+/** Messages. Requests of the browser unless a line says "told". What they answer stands behind the arrow. */
+export const MSG = {
+  // the way in (doors)
+  door: 'ops.door',            // {} -> DOOR
+  network: 'ops.network',      // { open } -> { at }          admin: let the network in, or shut it out; needs a restart by the launcher
+  // the control room (console)
+  now: 'ops.now',              // { past? } -> NOW            admin; past: with the last five minutes, for somebody who has just come in
+  say: 'ops.say',              // { text } -> { heard }       admin: one sentence for everybody
+  restart: 'ops.restart',      // { seconds } -> { at }       admin
+  stay: 'ops.stay',            // {} -> {}                    admin: takes an announced restart back
+  closing: 'ops.closing',      // told to everybody: { at, why, back } the lights go off at this server time; at null: they stay on; back: what is not in the copy will be gone
+  // copies of everything (vault)
+  vault: 'ops.vault',          // {} -> VAULT                 admin
+  keep: 'ops.keep',            // { label } -> VAULT          admin: a copy now
+  drop: 'ops.drop',            // { file } -> VAULT           admin
+  back: 'ops.back',            // { file, seconds } -> { at } admin: the whole server goes back to this copy; needs the launcher
+  // the tape of one world (vault)
+  tape: 'ops.tape',            // { world } -> TAPE           whoever may manage that world
+  rewind: 'ops.rewind',        // { world, moment } -> { cells, things }
+  rewinding: 'ops.rewinding',  // told to everybody in the room: { on, by, at, ms } while the tape runs back
+};
+// DOOR   = { open, port, addresses: ['192.168.1.20'], launcher: boolean, may: boolean, last?: { id, do, ok, text, at } }   may: this person can change it; only they get last, what became of the last wish
+// NOW    = { at, uptime, online, rooms: [{ key, name, slug, players, instance }], numbers: [{ name, value }], launcher, crashes: [{ at, code, tail }], closing: at | null, past?: [LOOK] oldest first }
+// LOOK   = { ago: ms, uptime, online, memory: { rss }, counters, timings }   the same shape as /metrics, only the few numbers of the curve
+// COPY   = { file, at, bytes, kind: 'hourly' | 'daily' | 'hand' | 'before', label, worlds, people }
+// VAULT  = { copies: [COPY] newest first, next: ms | null, busy, folder, free: bytes | null, launcher: boolean, last: { ok, text, at } | null }
+// MOMENT = { id, at, kind: 'start' | 'built' | 'before', by: [name], cells, things }
+// TAPE   = { world: { id, name, size }, moments: [MOMENT] newest first, recording: boolean }
+
+const SECONDS = 'int:0..300';
+export const SCHEMA = {
+  door: {}, network: { open: 'bool' },
+  now: { past: 'bool?' }, say: { text: 'string:1..200' }, restart: { seconds: SECONDS }, stay: {},
+  vault: {}, keep: { label: 'string:0..60' }, drop: { file: 'string:1..80' }, back: { file: 'string:1..80', seconds: SECONDS },
+  tape: { world: 'id' }, rewind: { world: 'id', moment: 'id' },
+};
+
+/** GET /api/ops/tape/<world>/<moment> answers the world from above: gzip, two Uint16 per column (block number, height), x runs first. */
+export const TAPE_MAP = '/api/ops/tape';
+
+/** What the launcher understands. */
+export const WISHES = ['restart', 'network', 'restore'];
+
+export const SECONDS_BEFORE = 10;        // the usual warning before the lights go off
+
+/** How many copies of each kind are kept, and how the tape of a world records. The handbook quotes these numbers. */
+export const KEEP = { hourly: 6, daily: 7, hand: 10, before: 3 };
+export const TAPE = { everyMs: 5 * 60000, most: 40 };

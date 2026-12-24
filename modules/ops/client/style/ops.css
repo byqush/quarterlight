@@ -1,0 +1,13 @@
+/* What all parts of ops share, and the announcement at the top. Owner: the lead. */
+
+.ops-closing { display: flex; align-items: center; gap: var(--s3); max-width: 20rem; padding: var(--s2) var(--s4); background: var(--ink); border-left: 3px solid var(--ember); border-radius: var(--corner); box-shadow: var(--lift); font-weight: 600; line-height: 1.3; text-align: left; }
+.ops-closing > .icon { flex: none; color: var(--ember); }
+.ops-closing small { display: block; font-size: var(--t-sm); font-weight: 400; color: var(--paper-dim); }
+.ops-closing > b { flex: none; min-width: 2ch; font: 400 var(--t-xl)/1 var(--font-sign); color: var(--bulb); text-align: right; }
+
+/* A sentence that explains what a choice means, with one coloured edge. */
+.ops-note { padding: var(--s3) var(--s4); background: var(--well); border-left: 3px solid var(--sky); border-radius: var(--corner); color: var(--paper-dim); line-height: 1.45; }
+.ops-note.is-warn { border-color: var(--bulb); }
+.ops-note.is-bad { border-color: var(--rose); }
+.ops-note.is-good { border-color: var(--teal); }
+.ops-note b { color: var(--paper); }

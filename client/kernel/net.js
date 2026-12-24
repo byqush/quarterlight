@@ -1,17 +1,24 @@
 // The one socket to the server: requests, messages, binary frames, the shared clock, and quiet recovery when the line drops.
 import { OP, opOf } from '../../shared/protocol.js';
 
-const RETRY = [150, 400, 900, 1800, 3500, 6000, 10000];   // ms before each new attempt, the last one repeats
+const RETRY = [150, 400, 900, 1500, 2500, 3500];           // ms before each new attempt, the last one repeats
 const REQUEST_TIMEOUT = 12000;
 const BEAT = 5000;                 // ms between clock samples once settled
-const SILENCE = 9000;              // no frame at all for this long means the line is dead, even if the browser does not know yet
+const HELLO = 9000, HELLO_AGAIN = 5000;                      // ms until the greeting: the first time the server may still be busy starting
+const PROBE = 1500, GIVE_UP = 4000;                          // ms without any frame until we ask whether somebody is there, and until the line counts as dead
+const LOOK = 250;                  // ms between two looks at that
 const SEND_AGE = 5000;             // an unanswered message older than this is no longer worth delivering
 const QUEUE_MAX = 200;
+const RESTART = 1001;              // close code: the server stops and will be back
+// Block edits are kept until the server has answered them. After a break they are sent again: final values can be told twice.
+const EDITS_MAX = 600, EDITS_BYTES = 16 * 1024 * 1024;       // more than this cannot wait
+const EDITS_AT_ONCE = 100, EDITS_REST = 30, EDITS_WAIT = 1000;      // frames sent at once after a break, and then per wait in ms: the server takes 40 a second
+const EDITS_ANSWER = 15000;        // ms after which an edit without an answer on a good line was overlooked
 export const HOLD = { NONE: 0, MODULES: 1, ALL: 2 };
 
 // Messages of the kernel itself. Everything else belongs to a module and waits until its world has been announced.
 const ALWAYS = new Set(['hello', 'kicked', 'me', 'wallet', 'items', 'notice']);
-const KERNEL = new Set(['world.enter', 'world.ready', 'world.update', 'player.join', 'player.leave', 'player.update', 'prop.add', 'prop.update', 'prop.remove',
+const KERNEL = new Set(['world.enter', 'world.back', 'world.ready', 'world.update', 'player.join', 'player.leave', 'player.update', 'prop.add', 'prop.update', 'prop.remove',
   'ent.add', 'ent.state', 'ent.owner', 'ent.remove', 'state', 'edit.reject', 'you.warp', 'you.impulse']);
 
 /** Follows the server clock from several samples. Small errors are corrected by running a little faster or slower, so time never jumps back. */
@@ -46,15 +53,44 @@ export class Clock {
   forget() { this.samples.length = 0; }
 }
 
+/**
+ * Is anybody there? A dead line looks like a quiet one, so after a short silence we ask, and give up when nothing at all comes back.
+ * Only time in which the page was awake counts: a sleeping computer, a tab in the background and a slow frame are no silence of the server.
+ * look(now) is called every few hundred ms and answers 'ask', 'dead' or null.
+ */
+export class Silence {
+  constructor(probe = PROBE, giveUp = GIVE_UP, step = LOOK) { this.probe = probe; this.giveUp = giveUp; this.most = step * 1.5; this.begin(0); }
+  begin(now) { this.last = now; this.quiet = 0; this.asked = false; }
+  heard() { this.quiet = 0; this.asked = false; }
+  look(now) {
+    this.quiet += Math.min(this.most, Math.max(0, now - this.last));
+    this.last = now;
+    if (this.quiet >= this.giveUp && this.asked) return 'dead';
+    if (this.quiet < this.probe || this.asked) return null;
+    this.asked = true;
+    return 'ask';
+  }
+}
+
+const NAMES = Object.fromEntries(Object.entries(OP).map(([name, op]) => [op, name.toLowerCase()]));
+/** What came and went, by kind: { in: Map(kind -> [frames, bytes]), out }. The network panel of the module "net" reads it. */
+function createMeter() {
+  const add = (map, kind, bytes) => { const t = map.get(kind); if (t) { t[0]++; t[1] += bytes; } else map.set(kind, [1, bytes]); };
+  const meter = { in: new Map(), out: new Map(), add: (way, kind, bytes) => add(meter[way], kind, bytes), binary: (way, op, bytes) => add(meter[way], NAMES[op] ?? op, bytes) };
+  return meter;
+}
+
 export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {}) {
   const listeners = new Map(), binaries = new Map(), pending = new Map();
-  const clock = new Clock();
-  let ws = null, tries = 0, retryTimer = 0, beatTimer = 0, helloTimer = 0, lastFrame = 0, nextId = 1;
+  const clock = new Clock(), meter = createMeter();
+  const silence = new Silence();
+  let ws = null, tries = 0, retryTimer = 0, beatTimer = 0, helloTimer = 0, lookTimer = 0, nextId = 1;
   let greeted = false, settled = false, stopped = false;      // greeted: hello arrived; settled: our place in the world is back too
   let first = null;                                           // promise pieces of the first connection
   let queue = [], held = [], hold = HOLD.NONE;
+  let edits = [], editBytes = 0, editTimer = 0;               // { op, buf, at } in the order they were made; at: when it was sent, 0 while it waits
 
-  const address = () => url ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+  const address = () => url ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?asks=1`;       // asks: travel._resume tells the server what we still know
   const lost = () => Object.assign(new Error('The connection was lost before the answer came. Try again.'), { offline: true });
 
   // ── sending ───────────────────────────────────────────────────────────
@@ -70,14 +106,20 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
       const p = pending.get(q.id);
       if (q.until < now || (q.id && !p)) continue;
       if (p) p.sent = true;
-      ws.send(q.data);
+      put(q.data);
     }
+  }
+
+  /** Everything that leaves goes through here. */
+  function put(data, kind = 'kept') {
+    if (typeof data === 'string') meter.add('out', kind, data.length); else meter.binary('out', opOf(data), data.byteLength);
+    ws.send(data);
   }
 
   function send(type, data) {
     if (stopped) return;
     const text = JSON.stringify({ t: type, d: data ?? {} });
-    if (open() && settled) ws.send(text); else push(text, SEND_AGE);
+    if (open() && settled) put(text, type); else push(text, SEND_AGE);
   }
 
   /** direct skips the wait for our place in the world; only travel and the clock need that. */
@@ -92,14 +134,49 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
       // A request that never left may still be sent after a reconnect; one that did may have been carried out already, so it must not be repeated.
       const now = open() && (settled || direct);
       pending.set(id, { resolve, reject, timer, sent: now });
-      if (now) ws.send(text); else push(text, timeout, id);
+      if (now) put(text, type); else push(text, timeout, id);
     });
   }
 
   function sendBinary(buf) {
-    if (open() && settled) { ws.send(buf); return; }
+    if (stopped) return;
+    if (opOf(buf) === OP.EDITS) { keepEdit(buf); return; }
+    if (open() && settled) { put(buf); return; }
     // Block edits carry final values and an id, so sending them late is harmless. Positions are worthless once they are old.
-    if (opOf(buf) === OP.EDITS && !stopped) push(buf, SEND_AGE * 2);
+    // They are kept apart, see keepEdit.
+  }
+
+  // ── block edits ───────────────────────────────────────────────────────
+  function keepEdit(buf) {
+    const head = new DataView(buf.buffer ?? buf, buf.byteOffset ?? 0, buf.byteLength), op = head.getUint32(4, true);
+    if (edits.length && edits[0].at && performance.now() - edits[0].at > EDITS_ANSWER && net.online) forget(edits[0], true);
+    if (edits.length >= EDITS_MAX || editBytes + buf.byteLength > EDITS_BYTES) {
+      if (open() && settled && !edits.some(e => !e.at)) { put(buf); return; }        // a very busy moment on a good line: it goes out as always
+      queueMicrotask(() => app.voxels?._reject(op));                                // after the caller has noted it
+      app.ui?.toast('That is as much as can wait for the line. Go on building when it is back.', { kind: 'warn' });
+      return;
+    }
+    const e = { op, buf, at: 0 };
+    edits.push(e);
+    editBytes += buf.byteLength;
+    if (open() && settled && !editTimer) sendEdit(e);
+  }
+  function sendEdit(e) { e.at = performance.now(); put(e.buf); }
+  /** back: it was never answered, so what it showed was only a guess. */
+  function forget(e, back = false) {
+    edits = edits.filter(o => o !== e);
+    editBytes -= e.buf.byteLength;
+    if (back) app.voxels?._reject(e.op);
+  }
+  function answered(op) {
+    for (const e of edits) if (e.op === op && e.at) { forget(e); return; }
+  }
+  /** After a break: in order, and no faster than the server takes them. What is built meanwhile waits behind. */
+  function sendEdits(most = EDITS_AT_ONCE) {
+    clearTimeout(editTimer);
+    editTimer = 0;
+    if (!open() || !settled) return;
+    for (const e of edits) if (!e.at) { if (most-- <= 0) { editTimer = setTimeout(sendEdits, EDITS_WAIT, EDITS_REST); return; } sendEdit(e); }
   }
 
   // ── receiving ─────────────────────────────────────────────────────────
@@ -130,14 +207,18 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
   }
 
   function onFrame(ev) {
-    lastFrame = performance.now();
+    silence.heard();
     if (typeof ev.data !== 'string') {
       const bytes = new DataView(ev.data);
-      if (bytes.byteLength) arrive({ op: bytes.getUint8(0), bytes });
+      if (bytes.byteLength) {
+        if (edits.length && bytes.getUint8(0) === OP.EDITS && bytes.byteLength >= 12) answered(bytes.getUint32(4, true));
+        meter.binary('in', bytes.getUint8(0), bytes.byteLength); arrive({ op: bytes.getUint8(0), bytes });
+      }
       return;
     }
     let m;
     try { m = JSON.parse(ev.data); } catch { app.log.warn('The server sent a message that is not JSON.'); return; }
+    meter.add('in', m.t ?? 'answer', ev.data.length);
     if (m.r !== undefined && m.t === undefined) {
       const p = pending.get(m.r);
       if (!p) return;
@@ -147,6 +228,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
       else p.resolve(m.d);
       return;
     }
+    if (m.t === 'edit.reject' && edits.length) answered(m.d?.op);
     if (typeof m.t === 'string') arrive({ t: m.t, d: m.d ?? {} });
   }
 
@@ -154,11 +236,18 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
   async function beat() {
     const line = ws, sent = performance.now();
     try {
-      const r = await request('clock', { c: sent }, { direct: true, timeout: SILENCE });
-      if (line === ws && Number.isFinite(r?.s)) { clock.sample(sent, r.s); net.ping = Math.round(clock.ping); }
-    } catch {
-      if (line === ws && greeted && performance.now() - lastFrame > SILENCE - 500) down(line);
-    }
+      const r = await request('clock', { c: sent }, { direct: true, timeout: HELLO });
+      if (line === ws && Number.isFinite(r?.s)) { clock.sample(sent, r.s); net.ping = Math.round(clock.ping); net._trip = { ms: performance.now() - sent, at: sent }; }
+    } catch { /* the watch below decides whether anybody is there */ }
+  }
+  function watch() {
+    clearInterval(lookTimer);
+    const line = ws;
+    silence.begin(performance.now());
+    lookTimer = setInterval(() => {
+      const say = line === ws && greeted ? silence.look(performance.now()) : null;
+      if (say === 'ask') beat(); else if (say === 'dead') down(line, 0);
+    }, LOOK);
   }
   function startClock() {
     clearTimeout(beatTimer);
@@ -183,18 +272,23 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
     ws = line;
     line.binaryType = 'arraybuffer';
     line.onmessage = ev => { if (line === ws) onFrame(ev); };
-    line.onclose = () => down(line);
+    line.onclose = ev => down(line, ev?.code ?? 0);
     line.onerror = () => {};                                   // onclose always follows and does the work
-    helloTimer = setTimeout(() => { if (!greeted) down(line); }, SILENCE);
+    helloTimer = setTimeout(() => { if (!greeted) down(line); }, first ? HELLO : HELLO_AGAIN);
   }
 
-  function down(line) {
+  /** code: what the server said when it closed the line, 0 when it said nothing. */
+  function down(line, code = 0) {
     if (line !== ws) return;
     ws = null;
     line.onmessage = line.onclose = null;
     try { line.close(); } catch { /* already closed */ }
     clearTimeout(beatTimer);
     clearTimeout(helloTimer);
+    clearTimeout(editTimer);
+    clearInterval(lookTimer);
+    editTimer = 0;
+    for (const e of edits) e.at = 0;
     const was = greeted;
     greeted = settled = false;
     held = [];
@@ -202,7 +296,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
     if (was) {
       net.online = false;
       app.store.set('online', false);
-      if (!stopped) app.bus.emit('net:lost', {});
+      if (!stopped) app.bus.emit('net:lost', { restart: code === RESTART });
     }
     if (!stopped) again();
   }
@@ -227,7 +321,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
       const boot = await app.http.get('/api/boot');
       if (!greeted && !stopped && !boot?.me) {
         stop();
-        app._halt('YOU ARE SIGNED OUT', 'Your session on this server has ended. Sign in again to go on, everything you made is still here.', 'Sign in');
+        app._halt('YOU ARE SIGNED OUT', 'Your session on this server has ended. Sign in again to go on.', 'Sign in');
       }
     } catch { /* the server itself is away: keep trying */ }
   }
@@ -242,6 +336,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
     net.online = true;
     app.store.set('online', true);
     startClock();
+    watch();
     if (first) {
       settled = true;
       flush();
@@ -254,6 +349,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
     if (line !== ws) return;                                   // lost again meanwhile
     settled = true;
     flush();
+    sendEdits();
     app.bus.emit('net:back', {});
   }
 
@@ -265,7 +361,9 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
     for (const p of pending.values()) { clearTimeout(p.timer); p.reject(lost()); }
     pending.clear();
     queue = [];
+    dropEdits();
   }
+  function dropEdits() { edits = []; editBytes = 0; }
 
   const add = (map, key, fn) => {
     let list = map.get(key);
@@ -285,9 +383,14 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
     _connect: () => new Promise((resolve, reject) => { first = { resolve, reject }; dial(); }),
     _hold: setHold,
     _stop: stop,
+    _meter: meter,
+    _trip: null,                                                // { ms, at } of the latest round trip; ping is the usual one and follows slowly
+    /** Edits the server has not answered yet, as frames, and the end of all of them when their world is left. */
+    _unanswered: () => edits.map(e => e.buf),
+    _dropEdits: dropEdits,
   };
 
-  const hurry = () => { if (retryTimer && !stopped) { tries = 0; dial(); } };
+  const hurry = () => { if (retryTimer && !stopped) { tries = Math.min(tries, 1); dial(); } };
   globalThis.addEventListener?.('online', hurry);
   globalThis.document?.addEventListener('visibilitychange', () => { if (!document.hidden) hurry(); });
 

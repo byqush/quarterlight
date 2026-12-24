@@ -1,0 +1,158 @@
+{
+ "runs": [
+  {
+   "at": "2026-12-23T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "load": 0.96,
+    "browsers": 3,
+    "busy": true,
+    "why": "96% of the processor was at work for others, 3 other browsers were drawing"
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "player",
+   "title": "4. Player",
+   "state": "incomplete",
+   "clean": true,
+   "ms": 17344,
+   "steps": [
+    {
+     "id": "arrival",
+     "title": "Arrives with a few coins to begin with",
+     "state": "passed",
+     "ms": 6074,
+     "proofs": [
+      "Ann has 60 coins"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/player/001-arrival.jpg",
+       "label": "Ann: arrival"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "chutes",
+     "title": "Finds the way into The Chutes",
+     "state": "absent",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": [],
+     "error": "Missing: the world \"chutes\", the service \"race\"."
+    },
+    {
+     "id": "race",
+     "title": "Wins a race",
+     "state": "absent",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": [],
+     "error": "Missing: the service \"race\". Not written: how a race begins and where its result is saved. The proof has to be a race:finish of Ann with place 1."
+    },
+    {
+     "id": "breakers",
+     "title": "Finds the way into The Breakers",
+     "state": "absent",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": [],
+     "error": "Missing: the world \"breakers\", the service \"combat\"."
+    },
+    {
+     "id": "waves",
+     "title": "Survives three waves",
+     "state": "absent",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": [],
+     "error": "Missing: the service \"combat\". Not written: how the waves are called and what is kept of them. The proof has to be a combat:wave with the number 3 and Ann among its players."
+    },
+    {
+     "id": "tuppenny",
+     "title": "Finds the way into The Tuppenny",
+     "state": "absent",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": [],
+     "error": "Missing: the world \"tuppenny\", the service \"arcade\"."
+    },
+    {
+     "id": "arcade",
+     "title": "Beats a score at a cabinet",
+     "state": "absent",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": [],
+     "error": "Missing: the service \"arcade\". Not written: which cabinet, and what its board is called. The proof has to be a row of Ann on that board, above the one that was there."
+    },
+    {
+     "id": "spend",
+     "title": "Spends coins on something to wear",
+     "state": "passed",
+     "ms": 4558,
+     "proofs": [
+      "the Front-page hat belongs to Ann",
+      "exactly 20 coins are gone, and the ledger says so"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/player/002-trying-it-on.jpg",
+       "label": "Ann: trying it on"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "wear",
+     "title": "Wears it, and the others can see it",
+     "state": "passed",
+     "ms": 6712,
+     "proofs": [
+      "the Front-page hat is saved as worn"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/player/003-Ann-in-her-hat.jpg",
+       "label": "Bob: Ann in her hat"
+      }
+     ],
+     "troubles": []
+    }
+   ]
+  }
+ ]
+}

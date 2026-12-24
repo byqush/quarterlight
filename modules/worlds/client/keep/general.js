@@ -191,6 +191,8 @@ export function skyTab(s, el) {
     s.paintRail();
     paint(true);
   }, keepIt) }, 'Keep this sky');
+  // The whole editor works on the sky one stands under, so it is offered only there.
+  const more = s.here() && !s.draft.sky && app.tryUse('atmos')?.paintSky ? h('button.ghost', { onclick: () => app.tryUse('atmos').paintSky() }, 'Every colour') : null;
   foot.append(h('button.ghost', { onclick: () => { delete s.draft.sky; show(); s.paintRail(); paint(true); } }, 'Put it back'), keepIt);
 
   /** patch: what changes now. whole: the controls themselves have to follow. */
@@ -222,7 +224,7 @@ export function skyTab(s, el) {
       slider(ui, { label: 'Haze', min: 0, max: 100, step: 1, value: Math.sqrt(Math.min(1, e.fogDensity / FOG)) * 100, read: share, input: v => change({ fogDensity: Math.round((v / 100) ** 2 * FOG * 1e5) / 1e5 }) }).el,
     );
   }
-  el.append(cards, lines, foot);
+  el.append(cards, lines, more ? h('div', null, more) : '', foot);
   show();
   paint(true);
 }
@@ -248,7 +250,7 @@ export function rulesTab(s, el) {
   el.append(
     h('section', null, h('h3', null, 'Building'), h('label.worlds-keep-line.is-pick', null, h('span', null, 'Who may build'), build), warn),
     h('section', null, h('h3', null, 'What visitors may do'),
-      flip('fly', 'Fly', 'Builders always can.'), flip('glide', 'Glide', 'Hold jump in the air.'), flip('pvp', 'Fight each other', 'Matters only where there is something to fight with.'),
+      flip('fly', 'Fly', 'Builders always can.'), flip('glide', 'Glide and coin line', 'Off, nobody glides and nobody swings.'), flip('pvp', 'Fight each other', 'Matters only where there is something to fight with.'),
       slider(ui, { label: 'Places', min: 1, max: 100, step: 1, value: rules.maxPlayers, read: v => `${v} ${v === 1 ? 'person' : 'people'}`, help: 'When it is full, the next ones get a second copy of it.', change: v => set({ maxPlayers: v }) }).el),
     h('section', null, h('div.row.spread', null, h('h3', null, 'How a body moves'), back),
       scale('gravity', 'Gravity', { min: 0.1, max: 2.5, base: DEFAULT_RULES.gravity, help: 'The moon would be about 0.15.' }), scale('speed', 'Speed', { min: 0.5, max: 3 }), scale('jump', 'Jump', { min: 0.5, max: 3 })),

@@ -9,6 +9,9 @@ const HEAD = 12, CELL = 8;               // bytes of the frame head and of one c
 // Blocks a person may change per minute. Wrights work with large brushes, visitors with their hands.
 const VOLUME = { owner: [6000000, 60], editor: [3000000, 60], visitor: [200000, 60] };
 const FRAMES = [160, 4];                 // edit messages per person
+const TRUTH = [262144, 10];              // cells somebody whose edits were refused is told the truth about: it costs as much as building them
+const FAR = 240;                         // metres along the ground from a visitor to a block. Tools reach 48, a selection from corner to corner 181
+const KNOWN = 128;                       // accepted edits of a person that are remembered: more than can be on their way when a line breaks
 const NEARBY = 6;                        // metres around an edit where movement is judged kindly for a moment
 
 const REASONS = {
@@ -19,6 +22,23 @@ const REASONS = {
 /** True when one of the cells is not a block of this server. */
 const unknown = (cells, defs) => { for (let i = 3; i < cells.length; i += 4) if (cells[i] !== AIR && !defs[cellNum(cells[i])]) return true; return false; };
 const outside = (cells, [sx, sy, sz]) => { for (let i = 0; i < cells.length; i += 4) if (cells[i] >= sx || cells[i + 1] >= sy || cells[i + 2] >= sz) return true; return false; };
+
+/** Visitors build where they are. The owner and invited builders may also take back what they did at the other end of the world. */
+export function tooFar(room, player, x, z) {
+  return Math.hypot(x - player.x, z - player.z) > FAR && !roleAtLeast(player.user.role, 'mod') && room.kernel.worlds.role(player.id, room.world.id) === 'visitor';
+}
+/** The same for a whole edit, by the corners of the box around it. */
+function outOfReach(room, player, cells) {
+  let x0 = Infinity, x1 = 0, z0 = Infinity, z1 = 0;
+  for (let i = 0; i < cells.length; i += 4) {
+    if (cells[i] < x0) x0 = cells[i];
+    if (cells[i] > x1) x1 = cells[i];
+    if (cells[i + 2] < z0) z0 = cells[i + 2];
+    if (cells[i + 2] > z1) z1 = cells[i + 2];
+  }
+  const far = (lo, hi, p) => (Math.abs(lo - p) > Math.abs(hi - p) ? lo : hi);
+  return tooFar(room, player, far(x0, x1, player.x), far(z0, z1, player.z));
+}
 
 /** Writes cells into one room and notes what has to be saved. Returns how many really changed. */
 function write(room, cells, save) {
@@ -95,16 +115,26 @@ export function editByPlayer(room, player, bytes) {
   const { opId, cells } = decodeEdits(bytes), count = cells.length / 4, { user } = player;
   if (!count) return;
 
-  const refuse = reason => {
-    kernel.metrics.count('edits.refused');
-    player.send('edit.reject', { op: opId, reason });
+  /** The cells of this edit as they are now. */
+  const tellTruth = (op, author) => {
+    player._truth ??= new Bucket(TRUTH, now());
+    if (!player._truth.take(now(), Math.min(count, LIMITS.editBatch))) return false;
     const truth = [], [sx, sy, sz] = room.voxels.size;
     for (let i = 0; i < cells.length && truth.length < LIMITS.editBatch * 4; i += 4) {
       const x = cells[i], y = cells[i + 1], z = cells[i + 2];
       if (x < sx && y < sy && z < sz) truth.push(x, y, z, room.voxels.get(x, y, z));
     }
-    if (truth.length) net._sendRaw(player, encodeEdits(0, 0, truth));
+    if (truth.length) net._sendRaw(player, encodeEdits(op, author, truth));
+    return true;
   };
+  const refuse = reason => {
+    kernel.metrics.count('edits.refused');
+    player.send('edit.reject', { op: opId, reason });
+    tellTruth(0, 0);
+  };
+  // The line broke before the answer came, and the page sent it again. It has happened, and somebody else may have built there since.
+  const name = `${opId} ${cells[0]} ${cells[1]} ${cells[2]} ${count}`;      // a large edit comes in several frames with one number
+  if (player._edits.has(name) && tellTruth(opId, player.netId)) return;
 
   player._frames ??= new Bucket(FRAMES, now());
   if (!player._frames.take(now())) { refuse('A little slower, please.'); return; }
@@ -112,7 +142,8 @@ export function editByPlayer(room, player, bytes) {
   for (let i = 3; i < cells.length; i += 4) if (cellNum(cells[i]) === AIR) cells[i] = AIR;      // air has no shape
   if (outside(cells, room.voxels.size)) { refuse('The world ends here.'); return; }
   if (unknown(cells, kernel.blockInfo.defs)) { refuse('This server does not know one of these blocks.'); return; }
-  if (!worlds.can(user, room.world, 'build', { room, cells })) { refuse(REASONS[room.world.rules.build]); return; }
+  if (!worlds.can(user, room.world, 'build', { room, cells })) { refuse(worlds._why() || REASONS[room.world.rules.build]); return; }
+  if (outOfReach(room, player, cells)) { refuse('That is too far away. Go closer and try again.'); return; }
   player._volume ??= new Bucket(VOLUME[roleAtLeast(user.role, 'mod') ? 'owner' : worlds.role(player.id, room.world.id)] ?? VOLUME.visitor, now());
   if (!player._volume.take(now(), count)) { refuse('That is a lot of blocks for one minute. Take a breath and go on.'); return; }
 
@@ -122,4 +153,6 @@ export function editByPlayer(room, player, bytes) {
   frame.writeUInt16LE(player.netId, 2);
   Buffer.from(cells.buffer, cells.byteOffset, cells.byteLength).copy(frame, HEAD);
   apply(room, cells, { save: room.savesFor(user), by: player.id, frame, asker: player });
+  player._edits.add(name);
+  if (player._edits.size > KNOWN) player._edits.delete(player._edits.values().next().value);
 }

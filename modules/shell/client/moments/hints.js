@@ -180,11 +180,11 @@ export function createHints({ app, device, memory }, parts) {
       if (d.soon ? queue.now?.soon : quiet < QUIET || s.here < SETTLE || queue.now || queue.waiting.length) continue;
       if (!d.when(s)) continue;
       const text = touch && 'touch' in d ? d.touch : touch ? null : typeof d.text === 'function' ? d.text(s) : d.text;
-      if (text && offer({ id: d.id, text, keys: [], once: true, ms: 7500, soon: !!d.soon, step: d.step, still: d.live ? () => d.when(s) : undefined })) return;
+      if (text && offer({ id: d.id, text, keys: [], once: true, ms: 7500, soon: !!d.soon, step: d.step, still: d.live ? () => d.when(s) : d.knows ? () => !d.knows(s) : undefined })) return;       // done: nobody has to read it any longer
     }
   }
 
-  const blocked = () => parts.busy() || app.ui.anyOpen() || app.ui.root.classList.contains('hidden-hud') || app.ui.root.classList.contains('has-banner') || app.ui._filming?.() || app.player.alive === false;
+  const blocked = () => parts.busy() || app.ui.anyOpen() || app.ui.root.classList.contains('hidden-hud') || app.ui.root.classList.contains('has-banner') || app.ui._filming?.() || app.player.alive === false || app.store.get('mode') === 'watch';
 
   function tick(dt) {
     if ((wait += dt) < LOOK) return;

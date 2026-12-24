@@ -10,7 +10,7 @@ const SPEC = {
   only: ['list', null, 'load only these modules in the private server'],
   url: ['text', null, 'join this running server instead of a private one, to watch the crowd in your own browser'],
   noBuild: ['flag', false, 'the bots leave the blocks alone'],
-  chat: ['text', 'social.say', 'message type of the chat, gets { text }'],
+  chat: ['text', 'social.say', 'message type of the chat, gets { channel: "here", text }'],
   noChat: ['flag', false, 'the bots stay quiet'],
 };
 

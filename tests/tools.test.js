@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { pathToFileURL } from 'node:url';
 import { ROOT, TMP, parse, sleep } from '../tools/lib-args.mjs';
 import { alive, lockOneOf, tryLock } from '../tools/lib-lock.mjs';
 import { assertAllowed, claimPort, isFree } from '../tools/lib-port.mjs';
@@ -13,7 +14,7 @@ import { checkStatic } from '../tools/lib-static.mjs';
 import { startServer } from '../tools/lib-server.mjs';
 import { floorAt, percentiles, runBots } from '../tools/lib-bots.mjs';
 import { lanAddresses } from '../tools/lib-start.mjs';
-import { server } from '../tools/testkit.mjs';
+import { calm, server } from '../tools/testkit.mjs';
 import { play } from '../tools/play.mjs';
 import { makeCell, SHAPE } from '../shared/cells.js';
 
@@ -203,6 +204,26 @@ describe('test runner', () => {
   });
 });
 
+describe('measuring time', () => {
+  test('the calmest sample counts, and enough is enough', async () => {
+    const times = [9, 4, 7];
+    assert.equal(await calm(i => times[i], { samples: 3 }), 4);
+    let asked = 0;
+    assert.equal(await calm(() => { asked++; return 1; }, { samples: 9, enough: 2 }), 1);
+    assert.equal(asked, 1);
+    await assert.rejects(calm(() => 'fast'), /needs a number/);
+  });
+
+  test('timed tests wait until all others are done, and still count', async () => {
+    const kit = pathToFileURL(path.join(ROOT, 'tools/testkit.mjs')).href;
+    const file = write('timed.test.js', `import test from 'node:test';\nimport { timed } from '${kit}';\ntimed('quick', () => {});\ntest('ordinary', () => {});\n`);
+    const r = await tool('tools/test.mjs', file, '--verbose');
+    assert.equal(r.code, 0, r.text);
+    assert.ok(r.text.indexOf('ordinary') < r.text.indexOf('quick'), r.text);
+    assert.match(r.text, /2 passed, 1 files/);
+  });
+});
+
 describe('a private server', () => {
   test('a server that cannot start says why', async () => {
     const file = write('crash.mjs', 'console.error(\'the database is on fire\');\nprocess.exit(3);\n');
@@ -325,10 +346,12 @@ describe('browser', () => {
 
 describe('playing from the command line', () => {
   const id = `t${process.pid}`, drive = (...args) => tool('tools/drive.mjs', id, ...args);
-  after(() => tool('tools/drive.mjs', 'close', id));
-  test('a session stays open, obeys real keys and tells what happened', async () => {
+  before(async () => {
     const opened = await tool('tools/drive.mjs', 'open', id, '--only', 'core', '--as', 'Ann', '--world', 'overglass', '--size', '960x540');
     assert.equal(opened.code, 0, opened.text);
+  });
+  after(() => tool('tools/drive.mjs', 'close', id));
+  test('a session stays open, obeys real keys and tells what happened', async () => {
     const first = await drive('js [app.player.x, app.player.z]', 'key w 700', 'js [app.player.x, app.player.z]', 'turn 90', 'read');
     assert.equal(first.code, 0, first.text);
     const [a, b] = [...first.text.matchAll(/^ {2}(\[[-\d.,e]+\])$/gm)].map(m => JSON.parse(m[1]));

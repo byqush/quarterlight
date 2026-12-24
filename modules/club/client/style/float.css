@@ -1,0 +1,29 @@
+/* club: float. Only tokens of client/style/tokens.css, every class starts with club-float */
+
+.club-float-words {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-hud);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42em;
+  padding-bottom: 16vh;
+  font: 400 clamp(3.4rem, 13vw, 11rem) / 1 var(--font-sign);
+  color: var(--bulb-hot);
+  text-shadow: 0 0 0.06em var(--bulb), 0 0 0.35em rgba(255, 122, 61, 0.55), 0 0.03em 0.05em rgba(5, 6, 13, 0.8);
+  pointer-events: none;
+}
+.club-float-word { display: flex; gap: 0.02em; }
+.club-float-word > span { display: block; animation: club-float-go 2600ms cubic-bezier(0.32, 0, 0.62, 1) both; }
+
+/* They stand for as long as one needs to read them, then nothing holds them any more. */
+@keyframes club-float-go {
+  0% { transform: scale(1.12); opacity: 0; }
+  5% { transform: none; opacity: 1; }
+  30% { transform: none; opacity: 1; }
+  100% { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; }
+}
+
+.club-float-words.is-still .club-float-word > span { animation: none; }
+.cinema .club-float-words { display: none; }

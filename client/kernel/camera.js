@@ -2,10 +2,24 @@
 // scripted flight, is a layer above it that fades in and out. Times are milliseconds, as everywhere in the API.
 import * as THREE from 'three';
 import { ORDER } from '../../shared/constants.js';
+import { createBoom } from './camera-boom.js';
+import { createFade } from './camera-fade.js';
 
-const BACK = 3.3, SIDE = 0.52, RAISE = 0.14;      // where the camera stands behind the head, metres
-const HIDE = 0.85;                                // closer than this the own figure would fill the picture
+/**
+ * Where the camera stands in every way of moving, all of it decided here. back: metres behind the head, side: metres beside it at most,
+ * up: metres above the eyes, fov: degrees added to the player's own field of view.
+ */
+export const VIEWS = {
+  walk: { back: 2.7, side: 1, up: 0.14, fov: 0 }, air: { back: 2.9, side: 1, up: 0.18, fov: 0 }, slide: { back: 2.9, side: 1, up: 0.42, fov: 3 },
+  climb: { back: 3, side: 1, up: 0.3, fov: 0 }, swim: { back: 3.2, side: 1, up: 0.3, fov: 0 }, fly: { back: 3.9, side: 1.3, up: 0.3, fov: 0 },
+  glide: { back: 4.9, side: 1.5, up: 0.85, fov: 4 }, grind: { back: 3.6, side: 1.25, up: 0.4, fov: 4 }, hook: { back: 4.2, side: 1.4, up: 0.35, fov: 4 },
+  zero: { back: 3.8, side: 1.3, up: 0.25, fov: 0 }, seat: { back: 3.4, side: 0.8, up: 0.4, fov: 0 }, down: { back: 3.4, side: 0.7, up: 1, fov: 0 },
+};
+const THIRD = 0.33;                               // the figure stands this far from the middle of the picture, as a part of half its width
 const AIM = 80;
+const HOLD = 320;                                 // ms after which a held key changes the shoulder and not the view
+const LEAN = 0.8;                                 // how much of the lean of the body the camera takes over
+const SIDES = { left: -1, middle: 0, right: 1 };
 const SKIP_KEYS = new Set(['Space', 'Enter', 'NumpadEnter', 'KeyE', 'Escape']);
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -20,15 +34,18 @@ export function createCamera(app) {
   const { engine, input, settings, physics } = app, eye3d = engine.camera;
   const pose = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 72 }, turn = new THREE.Euler(0, 0, 0, 'YXZ');
   const forward = new THREE.Vector3(), aim = { x: 0, y: 0, z: 0 }, layers = [];
-  let mode = 'third', back = 0, side = 0, pull = 0, bob = 0, dip = 0, dipSpeed = 0, roll = 0, wide = 0, lastYaw = 0, cuts = 0, shown = null, figure = null, flight = null;
+  const boom = createBoom(), fade = createFade(app), from = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, stand: 1.6, height: 1.8 }, want = { up: 0, side: 0, back: 0 };
+  let mode = 'third', chosen = 1, pressedAt = 0, stray = 0, moreFov = 0, bob = 0, dip = 0, dipSpeed = 0, roll = 0, wide = 0, lastYaw = 0, cuts = 0, shown = null, figure = null, flight = null;
   const quake = { amount: 0, ms: 1, at: -1e9 }, kick = { add: 0, ms: 1, at: -1e9 };
 
   settings.define('camera.view', { label: 'View', group: 'Camera', type: 'choice', default: 'third', options: [{ value: 'third', label: 'Over the shoulder' }, { value: 'first', label: 'Through my eyes' }] });
+  settings.define('camera.shoulder', { label: 'Shoulder', group: 'Camera', type: 'choice', default: 'right', options: [{ value: 'left', label: 'Left' }, { value: 'middle', label: 'In the middle' }, { value: 'right', label: 'Right' }], help: 'Over which shoulder you look. In the game: X, or hold V.' });
   settings.define('camera.sensitivity', { label: 'Speed of looking around', group: 'Camera', type: 'range', default: 1, min: 0.1, max: 3, step: 0.05 });
   settings.define('camera.invert', { label: 'Turn up and down around', group: 'Camera', type: 'toggle', default: false, help: 'Pushing the mouse or the stick forward looks down.' });
   settings.define('camera.fov', { label: 'Field of view', group: 'Camera', type: 'range', default: 72, min: 55, max: 105, step: 1, help: 'How much you see at once, in degrees from top to bottom.' });
   settings.define('camera.comfort', { label: 'Calm camera', group: 'Comfort', type: 'toggle', default: false, help: 'Less nodding, tilting, shaking and widening of the picture.' });
   settings.on('camera.view', v => { mode = v; }, true);
+  settings.on('camera.shoulder', v => { chosen = SIDES[v]; }, true);
   const calm = () => (settings.get('camera.comfort') ? 0.15 : 1);
 
   // ── the base view ─────────────────────────────────────────────────────
@@ -43,18 +60,25 @@ export function createCamera(app) {
     let change = p.yaw - lastYaw;
     lastYaw = p.yaw;
     if (Math.abs(change) > Math.PI) change -= Math.sign(change) * 2 * Math.PI;
-    const lean = p.mode === 'glide' ? clamp(change / Math.max(dt, 0.004) * 0.16, -0.38, 0.38) : p.mode === 'slide' ? 0.035 : -input.move.x * 0.006 * nod;
+    const lean = p.lean ? clamp(p.lean * LEAN, -0.6, 0.6) : p.mode === 'glide' ? clamp(change / Math.max(dt, 0.004) * 0.16, -0.38, 0.38) : p.mode === 'slide' ? 0.035 : -input.move.x * 0.006 * nod;
     roll += (lean - roll) * ease(5, dt);
     const fast = Math.hypot(p.vx, p.vy * 0.6, p.vz);
     wide += (clamp((fast - 5.6) * 0.75, 0, 15) - wide) * ease(4.5, dt);
     return { k, body };
   }
 
+  /** Metres the shoulder is away, so that the figure stands in the left or right third of any picture, also of an upright one. */
+  function shoulder(view) {
+    if (!chosen) return 0;
+    const half = Math.tan(settings.get('camera.fov') * Math.PI / 360) * eye3d.aspect;
+    return chosen * Math.min(view.side, THIRD * half * view.back);
+  }
+
   function base(dt) {
-    const p = app.player, { k, body } = sway(dt), now = performance.now();
-    const third = mode === 'third', space = physics._space;
+    const p = app.player, { k, body } = sway(dt), now = performance.now(), cut = p._cuts !== cuts;
+    const third = mode === 'third', view = VIEWS[p.mode] ?? VIEWS.walk;
     physics.colliders.seek(app.net.now());
-    if (p._cuts !== cuts) { cuts = p._cuts; back = third ? BACK : 0; side = third ? SIDE : 0; roll = dip = dipSpeed = wide = 0; pull = back; }
+    if (cut) { cuts = p._cuts; roll = dip = dipSpeed = wide = 0; }
 
     let shake = 0;
     if (now - quake.at < quake.ms) shake = quake.amount * (1 - (now - quake.at) / quake.ms) ** 1.5 * k;
@@ -63,32 +87,21 @@ export function createCamera(app) {
     pose.q.setFromEuler(turn);
     forward.set(0, 0, -1).applyQuaternion(pose.q);
 
-    // Head, shoulder, back: three short sweeps of a small box, so there is always a free line from the head to the camera.
+    // The box around the lens holds the corners of the near plane, so no wall is ever cut open.
     const near = clamp(eye3d.near * Math.hypot(1, Math.tan(pose.fov * Math.PI / 360) * Math.hypot(1, eye3d.aspect)) + 0.02, 0.19, 0.29);
-    const stand = p._eyeHeight, c = Math.cos(p.yaw), sn = Math.sin(p.yaw);
-    let { x, y, z } = p;
-    const low = Math.min(stand * 0.7, body.height - 0.35);
-    const goal = third ? 1 : 0, reach = p.mode === 'glide' || p.mode === 'fly' || p.mode === 'zero' ? BACK * 1.3 : BACK;
-    side += (SIDE * goal - side) * ease(9, dt);
-    const lift = stand + RAISE * (side / SIDE) - low, head = side < 0.02 ? 1 : space.cast(x, y + low, z, near, 0, lift, 0);
-    y += low + lift * head;
-    if (side > 0.01) {
-      const free = space.cast(x, y, z, near, c * side, 0, -sn * side);
-      x += c * side * free; z -= sn * side * free;
-      if (free < 1) side = Math.max(0.01, side * free + 0.02);
-    }
-    pull += (reach * goal - pull) * ease(8, dt);
-    const open = pull < 0.02 ? 0 : pull * space.cast(x, y, z, near, -forward.x * pull, -forward.y * pull, -forward.z * pull);
-    back = open < back ? open : back + (open - back) * ease(6, dt);          // in at once, out gently
-    x -= forward.x * back; y -= forward.y * back; z -= forward.z * back;
-
-    const inHead = 1 - clamp(back / 1.2, 0, 1), step = p.feel.phase * Math.PI * 2, nod = bob * k * inHead;
+    from.x = p.x; from.y = p.y; from.z = p.z; from.yaw = turn.y; from.pitch = turn.x; from.stand = p._eyeHeight; from.height = body.height;
+    want.up = third ? view.up : 0; want.side = third ? shoulder(view) : 0; want.back = third ? view.back : 0;
+    const inHead = 1 - clamp(Math.hypot(boom.back, boom.side) / 1.2, 0, 1), step = p.feel.phase * Math.PI * 2, nod = bob * k * inHead;
+    boom.step(physics._space, from, want, near, (Math.abs(Math.cos(step)) - 0.6) * 0.045 * nod + dip * k * (0.35 + 0.65 * inHead), dt, cut);
     const across = Math.sin(step) * 0.022 * nod;
-    pose.p.set(x + c * across, y + (Math.abs(Math.cos(step)) - 0.6) * 0.045 * nod + dip * k * (0.35 + 0.65 * inHead), z - sn * across);
+    pose.p.set(boom.x + Math.cos(p.yaw) * across, boom.y, boom.z - Math.sin(p.yaw) * across);
+    stray = Math.hypot(boom.back, boom.side, boom.up);
+
     let add = 0;
     if (now - kick.at < kick.ms) add = kick.add * (1 - (now - kick.at) / kick.ms) ** 2;
-    pose.fov = clamp(settings.get('camera.fov') + (wide + add) * k, 20, 130);
-    return back;
+    moreFov += ((third ? view.fov : 0) - moreFov) * ease(4, dt);
+    pose.fov = clamp(settings.get('camera.fov') + (wide + add + moreFov) * k, 20, 130);
+    return boom.far;
   }
 
   // ── layers ────────────────────────────────────────────────────────────
@@ -128,22 +141,32 @@ export function createCamera(app) {
     avatar?.visible(on);
   }
 
-  /** In third person the crosshair looks past the shoulder: what it rests on is what the hands reach for. */
+  /**
+   * In third person the crosshair looks past the shoulder: what it rests on is what the hands reach for. The ray begins beside the head, so nothing
+   * behind the body counts. People and machines count as well, or whoever stands two steps away would be missed by the width of the shoulder;
+   * only builders look past them.
+   */
+  const start = [0, 0, 0], way = [0, 0, 0], among = { props: true, players: true, ents: ent => !ent.mine }, alone = { props: true };
   function takeAim(cover, far) {
-    if (cover > 0.5 || far < 0.6) { app.player._aim = null; return; }
-    const o = [pose.p.x + forward.x * far, pose.p.y + forward.y * far, pose.p.z + forward.z * far];
-    const t = physics.ray(o, [forward.x, forward.y, forward.z], AIM)?.t ?? AIM;
-    aim.x = o[0] + forward.x * t; aim.y = o[1] + forward.y * t; aim.z = o[2] + forward.z * t;
+    if (cover > 0.5 || stray < 0.3) { app.player._aim = null; return; }
+    way[0] = forward.x; way[1] = forward.y; way[2] = forward.z;
+    start[0] = pose.p.x + forward.x * far; start[1] = pose.p.y + forward.y * far; start[2] = pose.p.z + forward.z * far;
+    const t = physics.ray(start, way, AIM, app.store.get('mode') === 'play' ? among : alone)?.t ?? AIM;
+    aim.x = start[0] + forward.x * t; aim.y = start[1] + forward.y * t; aim.z = start[2] + forward.z * t;
     app.player._aim = aim;
   }
 
+  const straight = new THREE.Vector3();
   app.engine.onUpdate(dt => {
     const far = base(dt), cover = stack(dt);
+    if (pressedAt && performance.now() - pressedAt > HOLD && mode === 'third') { pressedAt = 0; swap(); }
     eye3d.position.copy(pose.p);
     eye3d.quaternion.copy(pose.q);
     if (Math.abs(eye3d.fov - pose.fov) > 0.01) { eye3d.fov = pose.fov; eye3d.updateProjectionMatrix(); }
-    show(cover > 0.35 || far > HIDE);
+    // The figure is there whenever somebody else holds the camera or ours is outside of the head. How much of it, fade decides.
+    show(cover > 0.35 || mode === 'third' || stray > 0.35);
     takeAim(cover, far);
+    fade.update(pose.p, straight.set(0, 0, -1).applyQuaternion(pose.q), far, cover, dt);
   }, ORDER.CAMERA);
 
   // ── scripted flights ──────────────────────────────────────────────────
@@ -188,11 +211,26 @@ export function createCamera(app) {
   }
   app.bus.on('world:leave', () => { flight?.end(); for (const l of layers) l.on = false; });
 
-  input.action('view', { label: 'Change the view', group: 'Moving', keys: ['KeyV'], pad: 'Down' }, { down: () => settings.set('camera.view', mode === 'third' ? 'first' : 'third') });
+  // ── the keys ──────────────────────────────────────────────────────────
+  function swap() {
+    settings.set('camera.shoulder', chosen > 0 ? 'left' : 'right');
+    app.audio?.play('ui:tab', { volume: 0.35 });
+  }
+  input.action('view', { label: 'Change the view, hold for the other shoulder', group: 'Moving', keys: ['KeyV'], pad: 'Down' }, {
+    down() { pressedAt = performance.now(); },
+    up(e) {
+      if (pressedAt && e?.type !== 'released') settings.set('camera.view', mode === 'third' ? 'first' : 'third');       // let go of by a panel: nobody asked for it
+      pressedAt = 0;
+    },
+  });
+  input.action('shoulder', { label: 'Look over the other shoulder', group: 'Moving', keys: ['KeyX'], when: () => mode === 'third' && app.store.get('mode') === 'play' }, { down: swap });
 
   return {
     get mode() { return mode; },
     set(next) { if (next !== 'first' && next !== 'third') throw new Error('camera.set takes "first" or "third".'); mode = next; },
+    /** Over which shoulder one looks right now: 1 right, -1 left, 0 while there is no room for one, from the middle or through the own eyes. */
+    get side() { return mode === 'third' && Math.abs(boom.side) > 0.3 ? Math.sign(boom.side) : 0; },
+    set side(next) { if (![-1, 0, 1].includes(next)) throw new Error('camera.side is -1 for left, 0 for the middle or 1 for right.'); settings.set('camera.shoulder', next < 0 ? 'left' : next > 0 ? 'right' : 'middle'); },
     push, path,
     /** amount 0..1; a stronger shake is never cut short by a weaker one. */
     shake(amount, ms = 350) {

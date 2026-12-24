@@ -1,0 +1,23 @@
+/* The controls of client/controls.js. Frozen by L02. */
+.atmos-line { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.5rem 0; }
+.atmos-line label, .atmos-name { font-weight: 600; }
+.atmos-line output { font-weight: 600; color: var(--bulb); }
+.atmos-line .seg { margin-top: 0.3rem; flex-wrap: wrap; }
+
+.atmos-section { display: flex; flex-direction: column; margin-bottom: var(--s4); }
+.atmos-section > h3 { margin-bottom: 0.3rem; }
+
+.atmos-swatch { display: flex; align-items: center; gap: 0.7rem; padding: 0.35rem 0; }
+.atmos-swatch label { font-weight: 600; cursor: pointer; }
+
+.atmos-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); gap: 0.5rem; }
+.atmos-tile { --face: var(--plate); --face-hi: var(--plate-hi); --lip: var(--lip-plate); display: flex; flex-direction: column; align-items: stretch; gap: 0.35rem; min-width: 0; padding: 0.35rem 0.35rem 0.45rem; border: 1px solid transparent; font-weight: 600; font-size: var(--t-sm); line-height: 1.2; text-align: center; white-space: normal; }
+.atmos-tile[aria-pressed=true] { border-color: var(--bulb); color: var(--bulb); }
+.atmos-face { display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 2px; background: var(--well); }
+.atmos-face > * { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* midnight, dawn, day, dusk, midnight: where the sun stands at every hour. A picture of daylight, so the colours are its own. */
+.atmos-clock input[type=range]::-webkit-slider-runnable-track { height: 0.9rem; background: linear-gradient(90deg, #070a1f 0 18%, #6a5aa0 22%, #ffb49a 25%, #7fb4e2 34%, #a9cdea 52%, #7fb4e2 68%, #ffc68a 74%, #ff7a3d 78%, #5a2f66 82%, #0a1030 88% 100%); }
+.atmos-clock input[type=range]::-moz-range-track { height: 0.9rem; background: linear-gradient(90deg, #070a1f 0 18%, #6a5aa0 22%, #ffb49a 25%, #7fb4e2 34%, #a9cdea 52%, #7fb4e2 68%, #ffc68a 74%, #ff7a3d 78%, #5a2f66 82%, #0a1030 88% 100%); }
+.atmos-clock input[type=range]::-moz-range-progress { background: transparent; }
+.atmos-clock input[type=range]::-webkit-slider-thumb { margin-top: calc(0.45rem - 0.7rem); }

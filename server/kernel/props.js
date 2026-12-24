@@ -1,6 +1,7 @@
 // Props: the things that stand in a world. The server keeps them, checks who may place them and lets their modules give them behaviour.
 import { LIMITS } from '../../shared/constants.js';
 import { check } from '../../shared/schema.js';
+import { tooFar } from './room-edits.js';
 
 const NUM = 'num:-10000..10000';
 const PLACE = { type: 'id', x: NUM, y: NUM, z: NUM, yaw: 'num:-100..100?', scale: 'num:0.1..10?', data: 'json:0..16384?' };
@@ -175,12 +176,16 @@ export function createProps(kernel) {
 
   /** The entry of a prop in the room of the asking player, who must be allowed to build there. */
   function builder(ctx, detail) {
-    if (!kernel.worlds.can(ctx.user, ctx.room.world, 'build', { room: ctx.room, ...detail })) fail('You cannot build in this world.');
+    if (!kernel.worlds.can(ctx.user, ctx.room.world, 'build', { room: ctx.room, ...detail })) fail(kernel.worlds._why() || 'You cannot build in this world.');
   }
   const need = (room, id) => room.props.map.get(id) ?? fail('That thing is no longer there.');
   function inWorld(room, { x, y, z }) {
     const [sx, sy, sz] = room.voxels.size;
     if (x < -BORDER || z < -BORDER || y < -BORDER || x > sx + BORDER || y > sy + BORDER || z > sz + BORDER) fail('The world ends here.');
+  }
+
+  function inReach(ctx, ...places) {
+    for (const p of places) if (tooFar(ctx.room, ctx.player, p.x, p.z)) fail('That is too far away. Go closer and try again.');
   }
 
   net.on('prop.place', { schema: PLACE, rate: [120, 10], room: true }, (ctx, d) => {
@@ -189,6 +194,7 @@ export function createProps(kernel) {
     inWorld(room, d);
     const prop = { id: kernel.uid('p'), type: def.id, x: d.x, y: d.y, z: d.z, yaw: d.yaw ?? 0, scale: d.scale ?? 1, data: null, by: player.id };
     builder(ctx, { prop });
+    inReach(ctx, prop);
     prop.data = room.props.dataOf(def, d.data, false);
     if (!room.props.insert(prop, room.savesFor(ctx.user), player)) fail('That cannot stand here.');
     kernel.bus.emit('prop:place', { room, prop, player });
@@ -199,17 +205,23 @@ export function createProps(kernel) {
     const { room } = ctx, e = need(room, id);
     builder(ctx, { prop: e.prop, patch });
     const { data, ...clean } = patch;
-    inWorld(room, { ...e.prop, ...clean });
+    const next = { ...e.prop, ...clean };
+    inWorld(room, next);
+    inReach(ctx, e.prop, next);
     if (data !== undefined) {
       if (!plain(data)) fail('The settings of this thing are not valid.');
-      clean.data = { ...e.prop.data, ...room.props.dataOf(e.def, { ...e.prop.data, ...data }, false) };
+      if (e.def.schema) clean.data = { ...e.prop.data, ...room.props.dataOf(e.def, { ...e.prop.data, ...data }, false) };
     }
-    return { prop: room.props.change(e, clean, room.savesFor(ctx.user)) };
+    const prop = room.props.change(e, clean, room.savesFor(ctx.user));
+    kernel.bus.emit('prop:update', { room, prop, player: ctx.player, patch: clean });
+    return { prop };
   });
 
   net.on('prop.remove', { schema: { ids: { list: 'id', min: 1, max: LIMITS.propsPerWorld } }, rate: [60, 10], room: true }, (ctx, { ids }) => {
     const { room, player } = ctx;
-    builder(ctx, { props: ids.map(id => room.props.get(id)).filter(Boolean) });
+    const props = ids.map(id => room.props.get(id)).filter(Boolean);
+    builder(ctx, { props });
+    inReach(ctx, ...props);
     for (const prop of room.props.take(ids, room.savesFor(ctx.user))) kernel.bus.emit('prop:remove', { room, prop, player });
     return {};
   });

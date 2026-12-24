@@ -1,12 +1,16 @@
-// What START.bat and START-LAN.bat do after they have found Node. Written for a person, not for a developer:
-// every message says what is happening or what to do next.
-import fs from 'node:fs';
-import http from 'node:http';
-import os from 'node:os';
-import path from 'node:path';
+// What START.bat and START-LAN.bat do after they have found Node: look whether everything is there, start the server, keep it alive.
+// Written for a person, not for a developer: every message says what is happening or what to do next, and nothing is fetched,
+// brought back or moved to another port before that person has typed a letter. The parts are in lib-launch.mjs.
 import { spawn, spawnSync } from 'node:child_process';
-import { ROOT, parse } from './lib-args.mjs';
-import { startServer } from './lib-server.mjs';
+import path from 'node:path';
+import readline from 'node:readline';
+import { addressesHere } from '../modules/ops/server/doors.js';
+import { deskOf } from '../modules/ops/server/files.js';
+import { addressOf } from '../modules/ops/shared/words.js';
+import { ROOT, isMain, parse } from './lib-args.mjs';
+import { checkDisk, checkNode, checkParts, checkPort, checkWorlds, createSupervisor, hasOwner, lastOneSaved, networkKind, otherLauncher, plain, terminalQr, whoAnswers } from './lib-launch.mjs';
+
+export { lanAddresses } from '../modules/ops/server/files.js';
 
 const SPEC = {
   lan: ['flag', false, 'let other computers on the network in'],
@@ -14,46 +18,10 @@ const SPEC = {
   data: ['text', path.join(ROOT, 'data'), 'where the worlds are kept'],
   noOpen: ['flag', false, 'do not open the browser'],
 };
-const NEEDED = [22, 13];
-const VIRTUAL = /vethernet|wsl|hyper-v|virtualbox|vmware|docker|loopback/i;
 
 const say = (...lines) => console.log(lines.map(l => (l ? `  ${l}` : '')).join('\n'));
-const stopWith = text => { throw Object.assign(new Error(text), { friendly: true }); };
-
-function checkNode() {
-  const [major, minor] = process.versions.node.split('.').map(Number);
-  if (major < NEEDED[0] || (major === NEEDED[0] && minor < NEEDED[1])) {
-    stopWith(`Your Node.js is version ${process.versions.node}, Quarterlight needs ${NEEDED.join('.')} or newer. Install the current one from https://nodejs.org and start again.`);
-  }
-}
-
-function installOnce() {
-  const { dependencies } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  if (Object.keys(dependencies).every(name => fs.existsSync(path.join(ROOT, 'node_modules', name)))) return;
-  say('First start: fetching the parts Quarterlight is built from.', 'This needs the internet once and takes about a minute.', '');
-  const r = spawnSync('npm install --no-fund --no-audit', { cwd: ROOT, stdio: 'inherit', shell: true });
-  if (r.status !== 0) stopWith('That did not work. Check the internet connection and start again.');
-  say('');
-}
-
-/** The server that answers on this port: 'ours', 'other' or null. */
-function whoAnswers(port) {
-  return new Promise(done => {
-    const req = http.get({ host: '127.0.0.1', port, path: '/healthz', agent: false, timeout: 2000 }, res => {
-      let text = '';
-      res.on('data', d => { text += d; });
-      res.on('end', () => done(/"name"\s*:\s*"Quarterlight"/.test(text) ? 'ours' : 'other'));
-    });
-    req.on('timeout', () => req.destroy(Object.assign(new Error('timeout'), { code: 'SILENT' })));
-    req.on('error', err => done(err.code === 'ECONNREFUSED' ? null : 'other'));
-  });
-}
-
-/** Addresses of this computer that others in the same house can reach. */
-export function lanAddresses(all = os.networkInterfaces()) {
-  return Object.entries(all).filter(([name]) => !VIRTUAL.test(name)).flatMap(([, list]) => list)
-    .filter(a => a.family === 'IPv4' && !a.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address)).map(a => a.address);
-}
+const stopWith = (...lines) => { throw Object.assign(new Error(lines.join('\n')), { friendly: true }); };
+const yes = text => /^y(es)?$/i.test(text.trim());
 
 function openBrowser(url) {
   const child = spawn('cmd', ['/c', 'start', '', url], { stdio: 'ignore', windowsHide: true, detached: true });
@@ -61,50 +29,150 @@ function openBrowser(url) {
   child.unref();
 }
 
-function welcome(url, opts) {
-  say('', 'QUARTERLIGHT IS RUNNING. You\'ve got next.', '', `Play here:  ${url}`);
-  if (opts.lan) {
-    const found = lanAddresses();
-    if (found.length) say('', 'Friends on the same network open:', ...found.map(a => `            http://${a}:${opts.port}/`));
-    else say('', 'This computer is not connected to a home network right now, so nobody else can reach it.');
-    say('', 'What that means: everybody on your network can now join, so use this at home and not on public Wi-Fi.',
-      'If Windows asks about the firewall, allow private networks. Create your own account first: the first one runs this server.');
-  }
-  say('', 'Leave this window open while you play. To stop, close it. Every world is saved.', '');
+/** One typed line per question. What is typed while nobody asked counts for nothing, and a closed keyboard says no. */
+function createAsk() {
+  let rl = null, waiting = null, closed = false;
+  return {
+    ask(question) {
+      say(question);
+      if (closed) return Promise.resolve('');
+      if (!rl) {
+        // terminal: false leaves Ctrl+C to the process; Windows still shows what is typed.
+        rl = readline.createInterface({ input: process.stdin, terminal: false });
+        rl.on('line', line => { waiting?.(line); waiting = null; });
+        rl.on('close', () => { closed = true; waiting?.(''); waiting = null; });
+      }
+      return new Promise(done => { waiting = done; });
+    },
+    end() { rl?.close(); process.stdin.unref?.(); },
+  };
 }
 
-async function start() {
-  const opts = parse(process.argv.slice(2), SPEC), home = `http://127.0.0.1:${opts.port}/`;
-  checkNode();
-  installOnce();
+function fetchParts() {
+  const r = spawnSync('npm install --no-fund --no-audit', { cwd: ROOT, stdio: 'inherit', shell: true });
+  return r.status === 0;
+}
 
-  const other = await whoAnswers(opts.port);
-  if (other === 'ours') {
-    if (opts.lan) stopWith('Quarterlight is already running. Close its window first, then start this one again.');
-    say(`Quarterlight is already running. Opening ${home}`);
-    if (!opts.noOpen) openBrowser(home);
+const real = {
+  root: ROOT, say, openBrowser, fetchParts,
+  startServer: async opts => (await import('./lib-server.mjs')).startServer(opts),
+  copies: () => import('../modules/ops/server/copies.js'),
+  addresses: addressesHere, networkKind,
+  onReady() {},                          // for tests: gets { leave, boss }
+};
+
+const MEANING = [
+  'You are opening the doors: everybody on the same network as this computer can join and play.',
+  'That is meant for home. Do not do it on public Wi-Fi, in a cafe or a hotel.',
+];
+
+/** Address and code for friends, and what Windows may ask about. */
+async function invite(deps, port) {
+  const found = await deps.addresses();
+  if (!found.length) {
+    deps.say('', 'The doors are open, but this computer is not connected to a home network right now, so nobody can reach it.', 'Connect it to your Wi-Fi. The address then stands in the game: menu, Bring friends.');
     return;
   }
-  if (other) stopWith(`Another program is using port ${opts.port}. Close it, or run this file from a terminal with --port 2626.`);
-
-  say('Starting. The first time, the city has to be built, which takes a little longer ...');
-  const server = await startServer({
-    port: opts.port, host: opts.lan ? '0.0.0.0' : '127.0.0.1', data: opts.data, quiet: true, timeout: 300000,
-    onLine: (line, isError) => { if (isError) console.log(line); },
-  });
-  let leaving = false;
-  const leave = () => { if (!leaving) { leaving = true; say('Saving the worlds ...'); server.stop(); } };
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(signal, leave);
-  welcome(home, opts);
-  if (!opts.noOpen) openBrowser(home);
-  const { code } = await server.exited;
-  if (!leaving) stopWith(`Quarterlight stopped unexpectedly (${code}). Your worlds are saved up to that moment. Start it again to go on.`);
-  say('Goodbye.');
+  deps.say('', 'THE DOORS ARE OPEN. Friends on the same network point a telephone camera at this code:', '', ...terminalQr(addressOf(found[0], port)), '', `or type this into a browser:  ${addressOf(found[0], port)}`);
+  if (found.length > 1) deps.say('If that does not work, try:   ', ...found.slice(1).map(a => `                              ${addressOf(a, port)}`));
+  deps.say('', 'Windows may ask whether Node.js may be reached from the network. Allow it for private networks,', 'otherwise friends cannot get in. I never change the firewall myself.');
+  if (await deps.networkKind() === 'public') {
+    deps.say('', 'Windows treats this network as a public one, so its firewall will probably keep friends out. If this is your home:',
+      'Settings, Network & internet, the properties of your connection, and there "Private network".');
+  }
 }
 
-if (process.argv[1] === import.meta.filename) {
-  start().catch(err => {
+/** Looks whether everything is there, and throws a sentence with one fix when it is not. */
+async function prepare(opts, deps, ask) {
+  const need = check => { if (check.state === 'bad') stopWith(check.text, check.fix); if (check.state === 'watch') deps.say(`${check.text} ${check.fix}`, ''); };
+  need(checkNode());
+
+  const parts = checkParts(deps.root);
+  if (parts.missing) {
+    deps.say(parts.text, 'They come once from the internet (registry.npmjs.org), into this folder only. It takes about a minute.');
+    if (!yes(await ask('Type Y and press Enter to fetch them. Only Enter stops here.'))) stopWith('Nothing was fetched. Start again whenever you like.');
+    if (!await deps.fetchParts() || checkParts(deps.root).state === 'bad') stopWith('That did not work. Check the internet connection and start again.');
+    deps.say('');
+  } else need(parts);
+  need(checkDisk(opts.data));
+}
+
+async function choosePort(opts, deps, ask) {
+  const check = await checkPort(opts.port);
+  if (check.state !== 'bad') return opts.port;
+  if (!check.other) stopWith(check.text, check.fix);
+  deps.say(check.text);
+  if (!yes(await ask(`Type Y and press Enter to use port ${check.other} this time. Only Enter stops here, so that you can close the other program.`))) stopWith('Nothing was started.', check.fix);
+  return check.other;
+}
+
+/** Quarterlight runs already: nothing starts twice, the browser opens again. */
+async function joinRunning(opts, deps, port, open) {
+  const home = `http://127.0.0.1:${port}/`;
+  deps.say(`Quarterlight is running already. ${opts.noOpen ? 'Play here: ' : 'Opening '}${home}`);
+  if (open) await invite(deps, port);
+  else if (opts.lan) deps.say('', 'Its doors are closed, only this computer can play. To let friends in: menu, Bring friends.', 'Or close the other Quarterlight window and start this file again.');
+  if (!opts.noOpen) deps.openBrowser(home);
+}
+
+/** Everything a double-click does. Returns when Quarterlight has ended; throws a sentence when it could not do its work. */
+export async function launch(argv, given = {}) {
+  const deps = { ...real, ...given }, opts = parse(argv, SPEC), keyboard = given.ask ? { ask: given.ask, end() {} } : createAsk(), { ask } = keyboard;
+  opts.data = path.resolve(opts.data);
+  try {
+    await prepare(opts, deps, ask);
+
+    const other = otherLauncher(opts.data);
+    if (other) {
+      if (other.state === 'asking') stopWith('Another Quarterlight window is waiting for an answer. Look there first.');
+      if (await whoAnswers(other.port) === 'ours') { await joinRunning(opts, deps, other.port, other.open); return; }
+      deps.say('Quarterlight is starting in another window. It opens the browser by itself.');
+      return;
+    }
+    if (!await lastOneSaved(opts.data, deps.say)) stopWith('The last session does not come to an end. Restart the computer, then start again. Your worlds are saved.');
+    if (await whoAnswers(opts.port) === 'ours') { await joinRunning(opts, deps, opts.port, false); return; }
+
+    const port = await choosePort(opts, deps, ask), copies = await deps.copies(), home = `http://127.0.0.1:${port}/`;
+    const boss = createSupervisor({ dataDir: opts.data, port, copies, startServer: deps.startServer, say: deps.say, ask, timing: deps.timing, onUp });
+    if (!await boss.claim()) { boss.release(); deps.say('Quarterlight is starting in another window. It opens the browser by itself.'); return; }
+
+    const leave = () => { deps.say('Saving the worlds ...'); if (!boss.leave() && !given.startServer) { boss.release(); process.exit(0); } };
+    const signals = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'];
+    for (const signal of signals) process.on(signal, leave);
+    deps.onReady({ leave, boss });
+
+    async function onUp({ open, first, why }) {
+      if (first) deps.say('', 'QUARTERLIGHT IS RUNNING. You\'ve got next.', '', `Play here:  ${home}`);
+      if (first && opts.lan && !open) {
+        deps.say('', 'The doors are still closed, because nobody has an account here yet and the first account runs this server. That should be you:',
+          '  1. In the browser choose "Create an account" and give yourself a name and a password.', '  2. The doors then open by themselves, and the address for your friends appears here.');
+      }
+      if (first && !opts.noOpen) deps.openBrowser(home);
+      if (open && (first || why === 'network' || why === 'owner')) await invite(deps, port).catch(() => {});
+      if (first) deps.say('', 'Leave this window open while you play. To stop, close it. Every world is saved.', '');
+    }
+
+    try {
+      const worlds = checkWorlds(opts.data, copies);
+      if (worlds.state === 'bad' && !await boss.offer([worlds.text])) stopWith('Nothing was started and nothing was changed.');
+      const owned = opts.lan && await hasOwner(opts.data);
+      if (opts.lan) deps.say(...MEANING, '');
+      if (!boss.running) deps.say('Starting. The first time, the city has to be built, which takes a little longer ...');
+      const end = await boss.run({ open: owned, want: opts.lan });
+      if (end.text === 'stopped') stopWith('Quarterlight has stopped. Your worlds are saved up to that moment. Start it again to go on.');
+      if (!end.ok) stopWith(`Quarterlight could not start: ${plain(end.text)}`, `The last messages are in ${deskOf(opts.data).log}`);
+      deps.say('Goodbye.');
+    } finally {
+      for (const signal of signals) process.off(signal, leave);
+      boss.release();
+    }
+  } finally { keyboard.end(); }
+}
+
+if (isMain(import.meta.url)) {
+  launch(process.argv.slice(2)).then(() => process.exit(0), err => {
     console.log(`\n  ${err.message.replaceAll('\n', '\n  ')}\n`);
     process.exitCode = 1;
+    setTimeout(() => process.exit(1), 100);
   });
 }

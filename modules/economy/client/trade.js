@@ -95,7 +95,6 @@ export function create(eco) {
     table = now;
     if (!old) {
       draft = null; message = null; restUntil = 0;
-      app.audio.play('ui:open');
       panel.open();
       return;
     }

@@ -1,0 +1,65 @@
+/* club: records. Only tokens of client/style/tokens.css, every class starts with club-records */
+.panel-body.club-records { display: flex; flex-direction: column; gap: var(--s4); }
+
+/* what plays now, and for whom one chooses */
+.club-records-deck { display: flex; align-items: center; gap: var(--s4); flex: none; }
+.club-records-now { flex: 1 1 0; min-width: 0; }
+.club-records-where { font: 600 var(--t-md)/1.2 var(--font-tight); color: var(--paper-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.club-records-title { display: block; margin-top: 0.15rem; font: 400 var(--t-xl)/1.1 var(--font-sign); color: var(--paper); text-wrap: balance; }
+.club-records-scope { display: flex; align-items: center; gap: var(--s3); flex: none; }
+.club-records-scope[hidden], .club-records-quiet[hidden], .club-records-foot > button[hidden] { display: none; }
+.club-records-scope .label { color: var(--paper-dim); }
+.club-records-quiet { display: flex; align-items: center; gap: var(--s3); flex: none; padding: var(--s2) var(--s3); border-radius: var(--corner); background: var(--bulb-well); color: var(--bulb); font-weight: 500; }
+.club-records-quiet > span:not(.icon) { flex: 1; }
+.club-records-quiet > button { margin: 0; }
+
+.club-records-disc {
+  display: block; flex: none; width: 3.4rem; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 1px var(--line);
+  background: radial-gradient(circle, var(--ink) 0 4%, var(--tone, var(--ember)) 5% 36%, transparent 37%),
+    conic-gradient(from 20deg, transparent 0 8%, var(--line-hi) 13%, transparent 18% 58%, var(--line-hi) 63%, transparent 68%),
+    repeating-radial-gradient(circle, var(--bezel) 0 2px, var(--plate) 2px 3px);
+}
+.motion .club-records-disc { animation: club-records-turn 1.8s linear infinite; }
+@keyframes club-records-turn { to { transform: rotate(1turn); } }
+
+/* the sleeves: cardboard with a printed edge; the one that plays lets its record look out */
+.club-records-crate { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); flex: none; }
+.club-records-sleeve {
+  --face: var(--plate); --face-hi: var(--plate-hi); --lip: var(--lip-plate); display: grid; grid-template-rows: auto minmax(2.9rem, 1fr) auto; align-items: start; justify-content: stretch; gap: 0; min-width: 0; min-height: 0; margin: 0; padding: 0 0 var(--s3);
+  overflow: hidden; border: 2px solid transparent; border-radius: var(--corner); text-align: left; white-space: normal;
+}
+.club-records-sleeve[aria-pressed=true] { border-color: var(--bulb); background: var(--plate-hi); }
+.club-records-sleeve.is-waiting { border-color: var(--line-hi); }
+.club-records-art { position: relative; display: block; overflow: hidden; aspect-ratio: 3 / 2; background: var(--well); border-bottom: 4px solid var(--tone); }
+.club-records-art > canvas { position: absolute; inset: 0 auto 0 0; width: 100%; height: 100%; object-fit: cover; transition: width var(--calm) var(--ease); }
+.club-records-art > .club-records-disc { position: absolute; right: 2%; top: 7%; width: auto; height: 86%; opacity: 0; }
+.club-records-sleeve[aria-pressed=true] .club-records-disc { opacity: 1; }
+.club-records-sleeve[aria-pressed=true] canvas { width: 79%; }
+.club-records-name { padding: var(--s3) var(--s3) 0; font: 400 1.02rem/1.15 var(--font-sign); color: var(--paper); text-wrap: balance; }
+.club-records-mood { display: flex; justify-content: space-between; gap: var(--s2); padding: 0.3rem var(--s3) 0; font: 500 var(--t-md)/1.25 var(--font-ui); color: var(--paper-dim); }
+.club-records-state { color: var(--bulb); font-weight: 600; white-space: nowrap; }
+.motion .club-records-sleeve { animation: club-records-out 260ms var(--ease) backwards; animation-delay: calc(var(--i) * 28ms); }
+@keyframes club-records-out { from { transform: translateY(1.4rem); opacity: 0; } }
+
+.club-records-foot { position: sticky; bottom: calc(-1 * var(--pad)); z-index: 1; display: flex; align-items: center; gap: var(--s4); flex: none; min-height: 3.6rem; margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad)); padding: var(--s2) var(--pad); background: var(--ink); border-top: 1px solid var(--line); }
+.club-records-note { flex: 1 1 0; color: var(--paper-dim); }
+.club-records-foot > button { margin: 0; }
+
+@media (max-width: 760px) {
+  .club-records-crate { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
+  .club-records-deck, .club-records-foot { flex-wrap: wrap; }
+}
+/* a phone held sideways: the picture beside the words, two rows of four without scrolling */
+@media (max-height: 500px) and (min-width: 640px) {
+  .panel-body.club-records { gap: 0.35rem; --pad: 0.6rem; }
+  .club-records-deck > .club-records-disc { width: 2.4rem; }
+  .club-records-title { font-size: var(--t-lg); }
+  .club-records-crate { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
+  .club-records-sleeve { grid-template-rows: auto minmax(2rem, 1fr) auto; padding-bottom: 0.25rem; }
+  .club-records-art { aspect-ratio: 3.6; border-bottom-width: 3px; }
+  .club-records-name { padding: 0.4rem 0.55rem 0; font-size: 0.86rem; }
+  .club-records-mood { padding: 0.15rem 0.55rem 0; font-size: var(--t-sm); }
+  .club-records-foot { min-height: 2.4rem; padding-block: 0.2rem; }
+  .club-records-foot > button { min-height: 2rem; margin: 0; padding-block: 0.1rem; }
+  .club-records-note { font-size: var(--t-sm); }
+}

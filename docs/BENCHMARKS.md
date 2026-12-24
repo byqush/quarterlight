@@ -60,6 +60,31 @@ Independent agents that did not build the thing play it and look at it. Same que
 
 (newest first)
 
+### 2026-12-24, after wave 2 (16 modules), measured by the director on a quiet machine
+
+| Overglass, 1600x900 | median ms | 95th percentile | JavaScript | graphics chip | draw calls | triangles |
+| --- | --- | --- | --- | --- | --- | --- |
+| quality 1, ahead | 6.8 | 8.6 | 3.0 | 4.6 | 356 | 370,000 |
+| quality 2, ahead | 6.1 | 6.9 | 2.7 | 4.0 | 383 | 435,000 |
+| quality 2, left | 8.0 | 9.1 | 2.0 | 5.3 | 152 | 214,000 |
+| quality 2, behind | 6.6 | 7.6 | 1.8 | 4.4 | 88 | 103,000 |
+| quality 2, right | 7.6 | 8.6 | 1.9 | 5.0 | 125 | 186,000 |
+| quality 2, above | 5.1 | 5.9 | 3.0 | 3.3 | 350 | 449,000 |
+| quality 3, ahead | 6.7 | 7.3 | 3.1 | 4.4 | 393 | 440,000 |
+
+| Measure | Result | Target |
+| --- | --- | --- |
+| Server tick, 40 bots, 95th percentile | 0.59 ms | 8 ms |
+| Traffic to one client | 14.6 kB/s | 60 kB/s |
+| To the title / PRESS START to the city / into a new world | 2.6 / 3.9 / 2.5 s | 6 s each |
+| Block placed: to me / to a friend, median | 14.9 / 13.3 ms | 50 / 150 ms |
+| Page memory after ten world changes | 1.02 times | 1.3 times |
+| Blocks lost: server stopped / killed | 0 of 60 / 5 of 59, the oldest 0.5 s old | 0 / the last 2 s |
+
+All targets of section A are met for the first time. Against wave 1 the view over the city takes less than half the time (13.1 to 6.1 ms) with less than half the draw calls (891 to 383); the tick is four times faster with ten bots more.
+Not in the table: every second frame draws the shadow map as well and then reaches about 527 calls (measured by L08), which is above the budget of 450.
+This time the integrator had reported the same numbers (5.2 to 8.2 ms); the lesson of wave 1, measure on a quiet machine, has been learned.
+
 ### 2026-12-24, judges, round 0: wave 1 played by six agents that had built nothing
 
 Newcomer, builder, two friends, art director, interface critic, and one who breaks things. Real keys and mouse on a frozen copy, about a thousand steps, two and a half hours. An editor played the complaints again,

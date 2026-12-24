@@ -1,0 +1,80 @@
+/* Photo mode. Owner: W02.1. Classes start with .atmos-photo */
+
+.atmos-photo-sheet { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.atmos-photo-blink { position: absolute; inset: 0; background: var(--bezel); opacity: 0; pointer-events: none; }
+
+/* the back of the camera */
+.atmos-photo {
+  position: absolute; z-index: var(--z-panel); top: 0; right: 0; bottom: 0; width: calc(17.5rem + var(--safe-r)); display: flex; flex-direction: column; pointer-events: auto;
+  padding: var(--safe-t) var(--safe-r) var(--safe-b) 0; background: var(--ink); color: var(--paper); border-left: 2px solid var(--ember); box-shadow: -6px 0 0 var(--bezel), var(--lift); animation: atmos-photo-in 170ms var(--ease);
+}
+@keyframes atmos-photo-in { from { transform: translateX(2rem); opacity: 0; } }
+.atmos-photo > header { flex: none; display: flex; align-items: center; gap: var(--s2); padding: 0.45rem 0.5rem 0.45rem var(--s4); border-bottom: 1px solid var(--line); }
+.atmos-photo > header > .icon { color: var(--ember); }
+.atmos-photo > header h2 { flex: 1; font: 400 1.15rem/1.15 var(--font-sign); }
+.atmos-photo > header button { margin: 0; }
+.atmos-photo-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--s3) var(--s4) var(--s4); }
+.atmos-photo-body .atmos-line { padding: 0.3rem 0 0.15rem; font-size: var(--t-sm); }
+.atmos-photo-films .atmos-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; margin-bottom: var(--s2); }
+.atmos-photo-films .atmos-tile { margin: 0; padding: 3px 3px 0.35rem; gap: 0.25rem; font-size: var(--t-xs); }
+/* no film at all is not one of the six: it lies above them */
+.atmos-photo-films .atmos-tile:first-child { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 0.7rem; padding: 3px; }
+.atmos-photo-films .atmos-tile:first-child .atmos-face { flex: none; width: 4.6rem; }
+.atmos-photo-middle { margin-top: 0.3rem; }
+.atmos-photo-chips { margin-top: var(--s3); }
+.atmos-photo-chips .chip { flex: 1; justify-content: center; }
+.atmos-photo-reset { margin: var(--s2) 0 0; }
+
+.atmos-photo > footer { flex: none; display: flex; align-items: center; gap: var(--s4); min-height: 5.6rem; padding: 0.7rem var(--s4); background: var(--dusk); border-top: 4px solid var(--bezel); }
+.atmos-photo-shutter {
+  flex: none; width: 4rem; height: 4rem; min-height: 0; margin: 0; padding: 0; border-radius: 50%; background: var(--bezel); box-shadow: inset 0 0 0 3px var(--paper), 0 0 0 4px var(--bezel); transform: none;
+}
+.atmos-photo-shutter:hover { background: var(--bezel); }
+.atmos-photo-shutter > i { width: 3rem; height: 3rem; border-radius: 50%; background: radial-gradient(circle at 50% 38%, var(--ember-hi), var(--ember) 60%, var(--ember-deep)); transition: transform 90ms; }
+.atmos-photo-shutter:hover > i { filter: brightness(1.12); }
+.atmos-photo-shutter:active:not(:disabled) { transform: none; box-shadow: inset 0 0 0 3px var(--paper), 0 0 0 4px var(--bezel); }
+.atmos-photo-shutter:active > i, .atmos-photo-shutter:disabled > i { transform: scale(0.86); }
+.atmos-photo-shutter:focus-visible { border-radius: 50%; outline-offset: 5px; }
+.atmos-photo-last { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.atmos-photo-thumb { width: 6.4rem; height: auto; border: 3px solid var(--paper); border-radius: 1px; background: var(--well); }
+.motion .atmos-photo-thumb.is-new { animation: atmos-photo-print 420ms var(--ease); }
+@keyframes atmos-photo-print { from { transform: translateY(1.4rem) rotate(-5deg) scale(0.9); opacity: 0; } }
+.atmos-photo-said { font-size: var(--t-xs); font-weight: 500; line-height: 1.25; color: var(--paper-dim); }
+
+/* folded away: only what takes the picture stays */
+.atmos-photo.is-folded { top: auto; width: auto; padding: 0; right: calc(var(--s4) + var(--safe-r)); bottom: calc(var(--s4) + var(--safe-b)); flex-direction: row; border: 0; border-radius: var(--corner); box-shadow: 0 0 0 4px var(--bezel), var(--lift); animation: none; }
+.is-folded > .atmos-photo-body, .is-folded > header > .icon, .is-folded > header > h2, .is-folded .atmos-photo-said { display: none; }
+.atmos-photo.is-folded > header { flex-direction: column; justify-content: center; padding: 0.3rem; border: 0; }
+.atmos-photo.is-folded > footer { min-height: 0; padding: 0.7rem 0.9rem; border: 0; border-left: 4px solid var(--bezel); }
+
+.atmos-photo-hint {
+  position: absolute; z-index: var(--z-hud); left: calc(var(--s4) + var(--safe-l)); bottom: calc(var(--s4) + var(--safe-b)); max-width: min(46rem, calc(100% - 20rem)); display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.1rem;
+  padding: 0.55rem 0.9rem; background: var(--ink); border-left: 3px solid var(--bulb); border-radius: var(--corner); font-size: var(--t-sm); font-weight: 500; box-shadow: var(--lift); transition: opacity 600ms, visibility 600ms;
+}
+/* on a phone the thumbs are at the bottom */
+.atmos-photo-hint[data-device=touch] { bottom: auto; top: calc(var(--s3) + var(--safe-t)); }
+.atmos-photo-hint > span { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
+.atmos-photo-hint.is-gone { opacity: 0; visibility: hidden; }
+
+/* the round buttons under the thumb make room for the camera */
+.atmos-photo-on .touch-key { translate: -18rem 0; }
+.atmos-photo-on:has(.atmos-photo.is-folded) .touch-key { translate: -10.6rem 0; }
+
+@media (max-height: 480px) {
+  .atmos-photo { width: calc(16rem + var(--safe-r)); }
+  .atmos-photo > header { padding-top: 0.15rem; padding-bottom: 0.15rem; }
+  .atmos-photo > footer { min-height: 0; padding: 0.4rem var(--s4); }
+  .atmos-photo-shutter { width: 3.2rem; height: 3.2rem; }
+  .atmos-photo-shutter > i { width: 2.3rem; height: 2.3rem; }
+  .atmos-photo-last { flex-direction: row; align-items: center; gap: var(--s2); }
+  .atmos-photo-thumb { width: 4.6rem; }
+  .atmos-photo-hint { max-width: calc(100% - 18.5rem); }
+}
+@media (max-width: 620px) {
+  .atmos-photo:not(.is-folded) { top: auto; left: 0; width: auto; height: 46%; border-left: 0; border-top: 2px solid var(--ember); box-shadow: 0 -6px 0 var(--bezel), var(--lift); animation: none; }
+  .atmos-photo:not(.is-folded) > footer { min-height: 0; padding: 0.4rem var(--s4); }
+  .atmos-photo:not(.is-folded) .atmos-photo-last { flex-direction: row; align-items: center; }
+  .atmos-photo:not(.is-folded) .atmos-photo-thumb { width: 4.6rem; }
+  .atmos-photo-hint { max-width: none; right: var(--s4); bottom: auto; top: calc(var(--s4) + var(--safe-t)); }
+  .atmos-photo-on:has(.atmos-photo:not(.is-folded)) .touch-key { translate: 0 -46vh; }
+}

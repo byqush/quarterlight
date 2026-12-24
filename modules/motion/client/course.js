@@ -1,0 +1,107 @@
+// Gates, clock, ghost and records in the browser, and the trampoline. The server owns the clock: this file only shows what it says. Parts in client/course/. Owner: W03.5.
+import { MSG } from '../shared/ids.js';
+import { FLIGHT } from '../shared/defs/course.js';
+import { gateModel, recordsModel, trampolineModel } from './course/gates.js';
+import { createGhost } from './course/ghost.js';
+import { createHud } from './course/hud.js';
+import { defineSounds } from './course/sounds.js';
+
+const NARROW = 1000;                     // pixels: on a phone held sideways the clock needs the room beside the line, so only its first word is shown
+const AGAIN_FOR = 20000;                 // ms after the finish in which R still means "again"
+const WHY = {
+  fly: 'Flying is another sport. The clock is off.',
+  seat: 'Sitting down stops the clock.',
+  teleport: 'You left the flight. The clock is off.',
+  time: 'Ten minutes are over. The clock went to sleep.',
+};
+
+export function course(app, motion) {
+  const { bus, net, player, store } = app;
+  /** run: what the server last said about the run, null without one. The models read it every frame. */
+  const state = {
+    run: null, last: '', doneAt: -Infinity,
+    calm: motion.calm, records: id => hud.records(id), board: id => net.request(MSG.board, { course: id }),
+  };
+  let line = null;
+
+  defineSounds(app);
+  const play = (id, opts) => app.audio.play(`motion:${id}`, opts);
+  const ghost = createGhost(app), hud = createHud(app, state, { again, quit });
+
+  app.props.model('motion:gate', gateModel(app, state));
+  app.props.model('motion:records', recordsModel(app, state));
+  app.props.model('motion:trampoline', trampolineModel(app, {
+    onThrow(prop, speed) {
+      play('trampoline', { at: [prop.x, prop.y + 0.5, prop.z], volume: Math.min(1, 0.45 + speed / 40), rate: 1.25 - Math.min(0.5, speed / 60) });
+      if (Math.hypot(player.x - prop.x, player.z - prop.z) < 4 && Math.abs(player.y - prop.y) < 4) motion.rumble(0.5, 0.3, 120);
+    },
+  }));
+
+  // ── the way on ──────────────────────────────────────────────────────────
+  const gateAt = (id, n) => app.props.all('motion:gate').find(p => p.data.course === id && p.data.n === n);
+  /** The line at the top and its mark in the next gate, for as long as the clock runs. Whatever else wants to say something there waits. */
+  function point() {
+    line?.();
+    line = null;
+    const { run } = state, next = run && gateAt(run.course, run.gate + 1);
+    if (next) line = app.tryUse('shell')?.objective?.(innerWidth < NARROW ? /^.*?\.(?= |$)/.exec(FLIGHT[run.course].line)[0] : FLIGHT[run.course].line, { id: 'motion.run', priority: 40, sound: null, at: [next.x, next.y + Math.min(next.data.h * 0.5, 2.6), next.z], label: next.data.last ? 'Finish' : `Gate ${next.data.n}` }) ?? null;
+  }
+
+  // ── what the server says ────────────────────────────────────────────────
+  function off() {
+    if (!state.run) return;
+    state.run = null;
+    hud.close(); ghost.stop(); point();
+  }
+  net.on(MSG.run, d => {
+    if (!d?.course) {
+      const had = state.run;
+      off();
+      if (had && d?.why && d.why !== 'again' && d.why !== 'other') { play('course-off'); if (WHY[d.why]) app.ui.toast(WHY[d.why], { kind: 'warn' }); }
+      return;
+    }
+    const before = state.run, fresh = before?.startedAt !== d.startedAt;
+    state.run = { ...d, against: d.against ?? before?.against ?? [] };
+    state.last = d.course;
+    if (fresh) {
+      hud.clear(); hud.open(state.run);
+      play('gate-start');
+      ghost.run(d.course, d.startedAt);
+    } else if (d.fell) play('gate-back');
+    else {
+      const mine = d.splits[d.gate], then = state.run.against[d.gate], diff = then ? mine - then : null;
+      hud.gate(state.run);
+      if (diff !== null) hud.split(diff);
+      play(diff !== null && diff < 0 ? 'gate-fast' : 'gate');
+      app.fx.burst('motion:gate', [player.x, player.y + 1.7, player.z], { color: FLIGHT[d.course].color });
+      motion.rumble(0.2, 0.4, 70);
+    }
+    point();
+  });
+  net.on(MSG.ghost, d => { ghost.learn(d); if (state.run?.course === d.course) ghost.run(d.course, state.run.startedAt); });
+  net.on(MSG.done, d => {
+    off();
+    state.last = d.course;
+    state.doneAt = performance.now();
+    hud.result(d);
+    play(d.medal ? 'course-medal' : 'course-done');
+    app.fx.burst(d.medal ? 'coin' : 'sparks', [player.x, player.y + 1.4, player.z], { count: d.medal ? 14 : 24 });
+    motion.rumble(0.6, 0.6, 260);
+    if (!d.before) motion.hint('ghost', 'The next time a pale figure runs with you. That is you. [[motion.again]] starts again.', { once: true });
+  });
+
+  // ── the two keys ────────────────────────────────────────────────────────
+  const ask = body => net.request(MSG.quit, body).catch(err => app.ui.toast(err.message, { kind: 'warn' }));
+  function again() { if (state.last) { hud.clear(); ask({ again: true }); } }
+  function quit() { if (state.run) ask({}); }
+  const free = () => !app.tryUse('build')?.active && !store.get('logic.game');
+  const mayAgain = () => free() && !!state.last && (!!state.run || performance.now() - state.doneAt < AGAIN_FOR);
+  app.input.action('motion.again', { label: 'Start the flight again', group: 'Moving', keys: ['KeyR'], pad: 'RB', when: mayAgain, touch: { label: 'Again', order: 40 } }, { down: again });
+  app.input.action('motion.quit', { label: 'Stop the run', group: 'Moving', keys: ['Backspace'], when: () => !!state.run && free(), touch: { label: 'Stop', order: 41 } }, { down: quit });
+
+  // ── coming and going ────────────────────────────────────────────────────
+  bus.on('world:enter', ({ world }) => { if (world.slug === 'proving-stairs') motion.hint('stairs', 'Four gates, four flights. Walk through one and the clock runs.', { once: true }); });
+  bus.on('world:leave', () => { off(); hud.clear(); ghost.clear(); state.last = ''; state.doneAt = -Infinity; }, { order: -50 });
+  bus.on('net:lost', off);
+  app.engine.onUpdate(() => { if (state.run) hud.tick(); }, 700);
+}

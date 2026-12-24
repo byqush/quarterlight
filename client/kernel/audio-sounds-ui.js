@@ -31,11 +31,11 @@ const ui = [
     k.body({ f: k.vary(620), modes: [[1, 1, 1], [2.4, 0.25, 0.5]], gain: 0.4, d: 0.035 });
     k.hiss({ f: 1900, q: 1, gain: 0.12, a: 0.001, d: 0.012 });
   }),
-  sound('ui:click', { bus: 'ui', volume: 0.4, seconds: 0.18, variants: 3, jitter: 0.02 }, k => {
+  sound('ui:click', { bus: 'ui', yields: 3, volume: 0.4, seconds: 0.18, variants: 3, jitter: 0.02 }, k => {
     latch(k, 0, 250, 0.6);
     latch(k, 0.055, 340, 0.2);
   }),
-  sound('ui:tab', { bus: 'ui', volume: 0.32, seconds: 0.2, variants: 2, jitter: 0.02 }, k => {
+  sound('ui:tab', { bus: 'ui', yields: 2, volume: 0.32, seconds: 0.2, variants: 2, jitter: 0.02 }, k => {
     latch(k, 0, 410, 0.4);
     k.hiss({ f: 700, to: 1700, q: 0.8, gain: 0.1, a: 0.02, d: 0.07 });
   }),
@@ -49,7 +49,7 @@ const ui = [
     tine(k, A4, 0, 0.16, 0.22); tine(k, D4, 0.06, 0.2, 0.28);
     latch(k, 0.11, 190, 0.3);
   }),
-  sound('ui:confirm', { bus: 'ui', volume: 0.55, seconds: 0.8 }, k => {
+  sound('ui:confirm', { bus: 'ui', yields: 2, volume: 0.55, seconds: 0.8 }, k => {
     latch(k, 0, 260, 0.3);
     tine(k, D5, 0.01, 0.26, 0.45); tine(k, FS5, 0.08, 0.24, 0.5); tine(k, A5, 0.15, 0.26, 0.6);
   }),
@@ -65,7 +65,7 @@ const ui = [
     k.hiss({ f: k.vary(2600, 0.15), q: 1.3, gain: 0.3, a: 0.0005, d: 0.011 });
     k.body({ f: k.vary(480, 0.12), modes: LATCH, gain: 0.35, d: 0.03, t: 0.002 });
   }),
-  sound('ui:notice', { bus: 'ui', volume: 0.42, seconds: 0.8 }, k => {
+  sound('ui:notice', { bus: 'ui', yields: 1, volume: 0.42, seconds: 0.8 }, k => {
     tine(k, A5, 0, 0.25, 0.4); tine(k, E5, 0.1, 0.2, 0.55);
   }),
 ];

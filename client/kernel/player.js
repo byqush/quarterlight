@@ -11,7 +11,7 @@ import { createFeel } from './player-feel.js';
 const DT = 1 / PHYS_HZ, REPORT = 1 / PSTATE_HZ;
 const AWAY_MS = 180000;
 const LOST_MS = 3000;            // when no answer to a respawn comes, we help ourselves
-const EYES = { slide: 0.95, seat: 1.15, down: 0.35, glide: 1.5, swim: BODY.eye };
+const EYES = { slide: 0.95, seat: 1.15, down: 0.35, glide: 1.5, grind: 1.5, swim: BODY.eye };
 const STAIR = 0.62;              // steps up to this height are taken by the feet, higher ones only by the whole body
 const PITCH = Math.PI / 2 - 0.01;
 
@@ -19,7 +19,7 @@ export function createPlayer(app) {
   const { input, physics, net, bus } = app;
   const body = new Body(), before = { x: 0, y: 0, z: 0 }, space = physics._space;
   const around = { level: 0, liquid: 0, climb: 0, climbX: 0, climbZ: 0, hurt: 0, x: 0, y: 0, z: 0 }, zone = { gravity: null, mode: null, drag: 0, x: 0, y: 0, z: 0 };
-  const here = { gravity: 24, speed: 1, jump: 1 }, tuning = new Map(), holds = new Set(), handlers = new Map();
+  const here = { gravity: 24, speed: 1, jump: 1 }, tuning = new Map(), denials = new Map(), holds = new Set(), handlers = new Map();
   const drawn = { x: 0, y: 0, z: 0 }, local = { x: 0, y: 0, z: 0, ox: 0, oy: 0, oz: 0, ride: null, yaw: 0 };
   let world = null, role = 'visitor', inside = false, stepping = false, time = 0, driver = null, zoned = false;
   let lift = 0, sink = 0, ramp = false, wasLift = 0, eye = BODY.eye, wasMode = 'walk';
@@ -30,8 +30,14 @@ export function createPlayer(app) {
     // what movement modes work with
     body, space, around, here, wish: { x: 0, z: 0, length: 0, ahead: 0 },
     clock: 0, slip: 0, crouching: false, sprinting: false, rising: false, climbX: 0, climbZ: 0, seat: null, feel: null,
+    /** How far a movement mode leans to the side, radians, positive to the left. The camera follows it softly. Zero again with every new mode. */
+    lean: 0,
 
     get grounded() { return body.grounded; },
+    /** Building with the tools in hand: the body then does nothing one did not ask for. */
+    get building() { return app.store.get('mode') === 'build' && p.can('build'); },
+    /** For movement modes that hold on to something solid, like a rail: wall jumps are counted afresh, as after standing on the ground. */
+    touch() { core.touch(); },
     eye() { const s = stepping ? body : drawn; return [s.x, s.y + eye, s.z]; },
     look() {
       const to = p._aim;
@@ -70,6 +76,7 @@ export function createPlayer(app) {
       if (id === old && data === undefined) return;
       const same = was?.h === next.h && data === undefined;       // walking and falling are two names for one mode
       if (!same) guard(was, 'exit', () => was?.h.exit?.(p));
+      if (!same) p.lean = 0;
       p.mode = id;
       if (!same && !guard(next, 'enter', () => next.h.enter?.(p, data))) p.mode = 'air';
     },
@@ -93,7 +100,10 @@ export function createPlayer(app) {
     can(what) {
       if (!world) return false;
       const { rules } = world, me = app.store.get('me'), mine = app.store.get('role') ?? role;
-      if (what === 'glide') return !!rules.glide;
+      if (what === 'glide' || what === 'hook') {                  // the coin line belongs to the same rule: a world without wings has no ropes either
+        for (const list of denials.values()) if (list.includes(what)) return false;
+        return !!rules.glide;
+      }
       if (mine === 'banned') return false;
       const staff = roleAtLeast(me?.role ?? 'guest', world.system ? 'admin' : 'mod');
       const build = rules.build !== 'none' && (staff || rules.build === 'everyone' || mine === 'owner' || (mine === 'editor' && rules.build === 'editors'));
@@ -101,6 +111,8 @@ export function createPlayer(app) {
       if (what === 'fly') return !!rules.fly || build || staff;
       return false;
     },
+    /** Takes away 'glide' or 'hook' while a reason exists: deny('race', ['hook']), deny('race', null). */
+    deny(id, list) { if (list?.length) denials.set(id, list); else denials.delete(id); },
     tune(id, mult) { if (mult) tuning.set(id, mult); else tuning.delete(id); },
 
     /** Back to the spawn. The server moves us; if the line is down we go there on our own. */

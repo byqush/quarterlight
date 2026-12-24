@@ -1,16 +1,17 @@
 // Moving things: vehicles, balls, creatures. The server or one player owns each of them; everybody else sees it interpolated.
 import { ORDER } from '../../shared/constants.js';
 import { encodeEState } from '../../shared/protocol.js';
-import { DELAY, Track, playhead, stride } from './players.js';
+import { Track, eyesOf, lagOf, playhead, stride } from './players.js';
 
 const SEND_MS = 50;               // an owner reports 20 times a second
+const LONG_AGO = 500;             // ms; before everything that will be drawn
 const AFTERGLOW = 3;              // reports still sent after driving stopped, so the last one surely tells where it rests
 
 export function createEnts(app) {
   const { THREE, scene } = app.engine;
   const types = new Map(), byId = new Map(), byNet = new Map(), group = new THREE.Group();
   const pose = { x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, mode: '', flags: 0 };
-  const clock = playhead(app.net);
+  const lag = lagOf(app), clock = playhead(app.net, lag);
   let list = [], frame = 0;
   group.name = 'ents';
   scene.add(group);
@@ -72,7 +73,7 @@ export function createEnts(app) {
     setOwner(ent.id, E.owner);
     ent.x = E.x; ent.y = E.y; ent.z = E.z; ent.vx = E.vx ?? 0; ent.vy = E.vy ?? 0; ent.vz = E.vz ?? 0;
     ent.q[0] = E.qx ?? 0; ent.q[1] = E.qy ?? 0; ent.q[2] = E.qz ?? 0; ent.q[3] = E.qw ?? 1;
-    if (!ent.mine) { ent._track = new Track(); ent._track.push(app.net.now() - DELAY, E); }
+    if (!ent.mine) { ent._track = new Track(); ent._track.push(app.net.now() - lag.delay, E); }
     ask(ent, 'state', ent.state);
     app.bus.emit('ent:correct', { ent });
   }
@@ -88,7 +89,7 @@ export function createEnts(app) {
     for (const [key, value] of Object.entries({ _track: new Track(), _built: false, _off: null, _wait: 0, _sent: 0, _left: 0 })) {
       Object.defineProperty(ent, key, { value, writable: true });
     }
-    ent._track.push(app.net.now() - DELAY * 2, E);
+    ent._track.push(app.net.now() - LONG_AGO, E);
     byId.set(ent.id, ent);
     byNet.set(ent.netId, ent);
     list = [...byId.values()];
@@ -112,7 +113,7 @@ export function createEnts(app) {
     ent.mine = isMine(owner);
     if (was && !ent.mine) {                                    // from here on others move it: start their path where we left it
       ent._track = new Track();
-      ent._track.push(app.net.now() - DELAY, { x: ent.x, y: ent.y, z: ent.z, qx: ent.q[0], qy: ent.q[1], qz: ent.q[2], qw: ent.q[3], vx: ent.vx, vy: ent.vy, vz: ent.vz });
+      ent._track.push(app.net.now() - lag.delay, { x: ent.x, y: ent.y, z: ent.z, qx: ent.q[0], qy: ent.q[1], qz: ent.q[2], qw: ent.q[3], vx: ent.vx, vy: ent.vy, vz: ent.vz });
     }
   }
 
@@ -127,6 +128,7 @@ export function createEnts(app) {
     const { q } = ent;
     pose.x = ent.x; pose.y = ent.y; pose.z = ent.z;
     ent._track.sample(t, dt, pose);
+    if (ent._track.moving) lag.saw(ent._track.missed);
     ent.x = pose.x; ent.y = pose.y; ent.z = pose.z; ent.vx = pose.vx; ent.vy = pose.vy; ent.vz = pose.vz;
     q[0] = pose.qx; q[1] = pose.qy; q[2] = pose.qz; q[3] = pose.qw;
   }
@@ -142,13 +144,13 @@ export function createEnts(app) {
   }
 
   app.engine.onUpdate(dt => {
-    const t = clock(dt), now = performance.now(), { player } = app, view = (app.engine.quality.get('view') ?? 288) * 0.95;
+    const t = clock(dt), now = performance.now(), eyes = eyesOf(app), view = (app.engine.quality.get('view') ?? 288) * 0.95;
     frame++;
     for (let i = 0; i < list.length; i++) {
       const ent = list[i];
       if (ent.mine) report(ent, now); else follow(ent, dt, t);
       if (!ent._built) continue;
-      const d = Math.hypot(ent.x - player.x, ent.y - player.y, ent.z - player.z);
+      const d = Math.hypot(ent.x - eyes.x, ent.y - eyes.y, ent.z - eyes.z);
       if (ent.object?.isObject3D) show(ent);
       ent._wait += dt;
       if (d > view || (!ent.mine && (frame + i) % stride(d))) continue;
@@ -177,9 +179,12 @@ export function createEnts(app) {
     _enter(ents) { for (const E of ents) add(E); },
     _add: add, _remove: remove, _state: setState, _owner: setOwner,
     _snap(states, serverTime) {
+      const way = app.net.now() - serverTime;
       for (let i = 0; i < states.length; i++) {
-        const ent = byNet.get(states[i].netId);
-        if (ent && !ent.mine) ent._track.push(serverTime, states[i]);
+        const ent = byNet.get(states[i].netId);                    // what we drive ourselves may be among them: we know better
+        if (!ent || ent.mine) continue;
+        const gap = ent._track.push(serverTime, states[i]);
+        if (gap !== null) lag.hear(way + gap);
       }
     },
     _clear() { for (const id of [...byId.keys()]) remove(id); },

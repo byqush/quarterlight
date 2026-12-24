@@ -1,0 +1,6 @@
+{
+  "id": "atmos",
+  "title": "Atmosphere",
+  "squad": "L02",
+  "requires": ["core"]
+}

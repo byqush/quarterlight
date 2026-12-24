@@ -122,6 +122,7 @@ export function addStatus(app, hud, isCalm) {
       let timer = 0;
       const lost = app.bus.on('net:lost', () => {
         clearTimeout(timer);
+        if (app.tryUse('net')) return;                   // modules/net tells it better, with what happens to the blocks
         timer = setTimeout(() => {                       // a blink of the line is nobody's business
           text.textContent = 'Connection lost. Your place is kept while we reconnect.';
           box.className = 'line-trouble';

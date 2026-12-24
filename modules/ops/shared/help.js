@@ -1,0 +1,50 @@
+// Pages of the handbook about running a server, and about the tape every world has. Format: docs/squads/L18.md.
+// The numbers come from where they are kept, so the handbook cannot be wrong about them.
+import { KEEP, SECONDS_BEFORE, TAPE } from './ids.js';
+
+const GROUP = 'Your own server';
+
+export const HELP = [
+  {
+    id: 'ops:rewind', title: 'Running a world back', group: 'Worlds',
+    body: `Every world has a tape. It records by itself: after every ${TAPE.everyMs / 60000} minutes of building, and when the last person leaves. You never have to think of it.\n\n`
+      + 'Stand in a world of your own, open the menu and choose Rewind this world.\n\n'
+      + '- Slide back. You see the world from above as it was, who built in between, and how much.\n- Only what is different leaves everything dark that looks the same as now.\n'
+      + '- Run it back to here, and everybody inside watches the blocks return.\n\n'
+      + 'How it was a moment before goes on the tape first. Changed your mind? Run it forward again.\n\n'
+      + `The tape keeps ${TAPE.most} moments: many of today, fewer of last week, and always the very first one. Coins, letters and clothes are not on it, only blocks and things.\n\n`
+      + 'Is one moment precious to you? Save a state under a name of its own in the settings of the world, [[panel.worlds-keep]].',
+  },
+  {
+    id: 'ops:host', title: 'Starting and stopping', group: GROUP,
+    body: 'Quarterlight runs on one computer, in the window that opens with START.bat. Leave that window open while you play. Close it to stop: everything is saved first.\n\n'
+      + '- Double-click START.bat again, and only the browser opens. Nothing starts twice.\n- If the server falls over, the window starts it again within seconds, and everybody stands where they stood.\n'
+      + '- If it falls three times in five minutes, the window stops trying, says why, and offers the newest good copy.\n\n'
+      + 'Whoever makes the first account on a server runs it, and finds the Control room in the menu.\n\n'
+      + 'Something does not start? Open a terminal in the folder of Quarterlight and type: node tools/doctor.mjs. The doctor looks at everything, changes nothing, and names one thing to do.',
+  },
+  {
+    id: 'ops:friends', title: 'Friends on your network', group: GROUP,
+    body: 'The doors are closed at first: only the computer Quarterlight runs on can play. There are two ways to open them.\n\n'
+      + '- In the game: open the menu and choose Bring friends.\n- From outside: double-click START-LAN.bat instead of START.bat. It waits until this server has its first account.\n\n'
+      + 'Then point the camera of a telephone at the code, or type the address into any browser in the same network. A name is enough to play.\n\n'
+      + 'Do this at home, not on public Wi-Fi: whoever is in the network can come in.\n\n'
+      + 'A friend cannot get in? Both devices have to be in the same network, and Windows has to allow Node.js for private networks. It asks once, on the computer Quarterlight runs on.\n\n'
+      + 'The choice counts until you close the window. The next START.bat begins with closed doors.',
+  },
+  {
+    id: 'ops:room', title: 'The control room', group: GROUP,
+    body: 'Admins find it in the menu. The sentence at the top says how the place is doing, and what to look at if it is not well.\n\n'
+      + '- Now: who is where, and how the machine felt in the last five minutes. Here you say something to everybody at once, and restart the server.\n- Front desk: reports, and people who had to be sent away.\n'
+      + '- Copies: everything, as it was an hour or a week ago.\n- Network: the doors.\n- Trouble: what broke, and the last lines the server wrote down.\n\n'
+      + `Before a restart everybody reads why, and sees the seconds run down: ${SECONDS_BEFORE} at least. Until the last one you can take it back.`,
+  },
+  {
+    id: 'ops:copies', title: 'Copies of everything', group: GROUP,
+    body: 'Worlds, people, coins and letters are one file, and Quarterlight copies it by itself while you play: once an hour, if something has changed. Nobody has to stop for it.\n\n'
+      + `Kept are the ${KEEP.hourly} newest, the first one of each of the last ${KEEP.daily} days, and the ${KEEP.hand} newest you made by hand.\n\n`
+      + 'In the control room, under Copies, you can make one before something big, or take the whole place back to an earlier one. How it was before is then kept as a copy as well.\n\n'
+      + 'Going back changes everything for everybody. For one single world the tape is better: see Running a world back.\n\n'
+      + 'A copy beside the original does not help when the computer breaks. Take one along on another disk now and then. The tab says where they lie. Give them to nobody: the locked passwords are inside.',
+  },
+];

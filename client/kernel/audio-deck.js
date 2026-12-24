@@ -7,18 +7,35 @@ import { PATCHES, playNote } from './audio-instruments.js';
 
 const PER_BEAT = 4;                 // steps are sixteenths
 const LATE = 0.03;
-const byStep = (a, b) => a.step - b.step;
+const CEILING = 0.95, STRAIGHT = 0.55;       // the tape takes everything below STRAIGHT as it is and never lets anything above CEILING through
+const byTime = (a, b) => a.ms - b.ms;
+const clamp = v => Math.min(1, Math.max(0, v));
+
+let tapeCurve = null;
+/** What a loud band does to tape: peaks are rounded off. The input arrives at half its size, so that twice full scale still fits. */
+function saturation() {
+  if (tapeCurve) return tapeCurve;
+  tapeCurve = new Float32Array(4097);
+  for (let i = 0; i < tapeCurve.length; i++) {
+    const x = (i / 2048 - 1) * 2, a = Math.abs(x), room = CEILING - STRAIGHT;
+    tapeCurve[i] = Math.sign(x) * (a < STRAIGHT ? a : STRAIGHT + room * Math.tanh((a - STRAIGHT) / room));
+  }
+  return tapeCurve;
+}
 
 /**
  * What a track's bar(s) function receives.
  *   s.bar bar number since the start    s.cycle how often the form has come round    s.n bar inside the form
  *   s.rnd() chance that differs per bar    s.form() chance that is the same in all bars of one cycle: draw from it in a fixed order
+ *   s.heat 0..1 how much is going on right now, 0.5 = as usual. Never let it decide whether s.rnd or s.form is called, or two listeners
+ *   hear different bars. Mostly a track needs no line of code for it: see `layers` in audio-tracks.js
  * Steps are sixteenths, 0..15 in a bar of four beats (s.steps of them), fractions allowed. Notes are MIDI numbers.
  */
 export class Score {
-  constructor(track) { this.track = track; this.steps = (track.beats ?? 4) * PER_BEAT; this.events = []; }
-  open(bar) {
+  constructor(track) { this.track = track; this.steps = (track.beats ?? 4) * PER_BEAT; this.events = []; this.heat = 0.5; }
+  open(bar, heat = 0.5) {
     const form = this.track.form ?? 32;
+    this.heat = heat;
     this.bar = bar; this.n = bar % form; this.cycle = Math.floor(bar / form);
     this.rnd = rng(hash(this.track.id, 'bar', bar)); this.form = rng(hash(this.track.id, 'cycle', this.cycle));
     this.events = [];
@@ -34,6 +51,8 @@ export class Score {
   /** Moves the filter of a strip towards hz, or its level (1 = as mixed), in about that many steps. Call it in every bar. */
   cut(strip, hz, steps = this.steps) { this.put('cut', strip, 0, hz, steps); }
   level(strip, v, steps = this.steps) { this.put('level', strip, 0, v, steps); }
+  /** Cuts off everything, echoes and room as well, for so many steps. */
+  hush(step, steps) { this.put('hush', '', step, steps); }
   /** 0 before bar a of the form, 1 from bar b on, even in between. */
   rise(a, b) { return Math.min(1, Math.max(0, (this.n - a) / (b - a))); }
   /** A degree of the track's scale as a note; any whole number, 0 = root. */
@@ -61,6 +80,8 @@ export class Deck {
     this.beats = track.beats ?? 4;
     this.barMs = this.beats * 60000 / track.bpm; this.stepMs = 60000 / track.bpm / PER_BEAT;
     this.score = new Score(track); this.queue = []; this.next = null; this.endsAt = Infinity; this.lfos = []; this.dust = null;
+    this.heat = 0.5;                                            // may be set at any time, counts from the next bar on
+    this.present = new Map(Object.keys(track.layers ?? {}).map(name => [name, { now: null, level: 1 }]));
     this.build(out);
     for (const name of Object.keys(track.drums ?? {})) sounds.takes(this.drumId(name));
   }
@@ -80,10 +101,12 @@ export class Deck {
   build(out) {
     const { ctx, track } = this;
     this.out = this.gain(0, out);
-    const mix = this.gain(track.volume ?? 1), tape = ctx.createDelay(0.05), wow = track.wow ?? 1;
+    const mix = this.gain(track.volume ?? 1), tape = ctx.createDelay(0.05), wow = track.wow ?? 1, warm = ctx.createWaveShaper();
     tape.delayTime.value = 0.012;                               // a delay whose length drifts: the whole band is on tape
     this.wobble(0.53, [[tape.delayTime, 0.0005 * wow]], 0.045);
-    mix.connect(tape).connect(this.out);
+    warm.curve = saturation();
+    this.gate = this.gain(1);
+    mix.connect(this.gate).connect(tape).connect(this.gain(0.5)).connect(warm).connect(this.out);
     this.mix = mix;
     this.pump = this.gain(1, mix);
     this.room = this.gain(1); this.hall(track.room ?? {}, mix);
@@ -159,12 +182,30 @@ export class Deck {
     if (this.track.dust && !this.dust) this.startDust();
   }
   write(bar) {
-    this.score.open(bar);
-    try { this.track.bar(this.score); for (const e of this.score.events) this.check(e); } catch (err) { this.sounds.failed(this.track, err); this.score.events.length = 0; }
+    this.score.open(bar, clamp(this.heat));
+    try { this.track.bar(this.score); for (const e of this.score.events) this.check(e); this.arrange(this.score); } catch (err) { this.sounds.failed(this.track, err); this.score.events.length = 0; }
     const start = this.startedAt + bar * this.barMs;
-    for (const e of this.score.events.sort(byStep)) { e.ms = start + e.step * this.stepMs; this.queue.push(e); }
+    for (const e of this.score.events) { e.ms = start + e.step * this.stepMs; this.queue.push(e); }
+    this.queue.sort(byTime);
+  }
+  /**
+   * What the intensity does to a finished bar. The notes were written without knowing it, so everybody hears the same ones: it only decides
+   * which strips play them, how loud, and how open the filters are. Levels travel for a whole bar, so nothing jumps.
+   */
+  arrange(score) {
+    const { heat, events } = score, open = 2 ** ((heat - 0.5) * 2 * (this.track.bright ?? 0.6));
+    for (const e of events) if (e.kind === 'cut') e.a *= open;
+    for (const [name, [from, to]] of Object.entries(this.track.layers ?? {})) {
+      const layer = this.present.get(name), k = clamp((heat - from) / (to - from)), share = k * k * (3 - 2 * k);
+      let told = false;
+      for (const e of events) if (e.kind === 'level' && e.name === name) { layer.level = e.a; e.a *= share; told = true; }
+      if (!told && share !== layer.now) events.push({ kind: 'level', name, step: 0, a: layer.level * share, b: layer.now === null ? 0.1 : score.steps });
+      layer.now = share;
+      if (share === 0) for (let i = events.length - 1; i >= 0; i--) if (events[i].name === name && events[i].kind !== 'level') events.splice(i, 1);
+    }
   }
   check({ kind, name }) {
+    if (kind === 'hush') return;
     const strip = this.strips.get(name);
     if (kind === 'hit' ? !this.drums.has(name) : kind === 'note' ? !strip?.patch : !strip && !this.drums.has(name)) throw new Error(`plays "${name}", which is not in its strips or drums`);
     if (kind === 'cut' && !(strip ?? this.drums.get(name)).filter) throw new Error(`"${name}" has no filter: give its strip a cut`);
@@ -182,6 +223,11 @@ export class Deck {
     } else if (e.kind === 'hit') {
       if (t < now - LATE) return;
       this.hit(e, Math.max(t, now + 0.003));
+    } else if (e.kind === 'hush') {
+      const g = this.gate.gain, from = Math.max(t, now), end = t + e.a * sec;
+      if (end < from + 0.08) return;
+      g.setTargetAtTime(0, from, 0.006); g.setValueAtTime(0, from + 0.07);
+      g.setTargetAtTime(1, end - 0.005, 0.0015); g.setValueAtTime(1, end + 0.01);
     } else {
       const s = this.strips.get(e.name) ?? this.drums.get(e.name), at = Math.max(t, now), tau = Math.max(0.01, e.b * sec / 3);
       if (e.kind === 'level') s.level.setTargetAtTime(s.base * e.a, at, tau); else s.filter.frequency.setTargetAtTime(e.a, at, tau);

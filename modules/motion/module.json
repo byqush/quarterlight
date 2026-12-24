@@ -1,0 +1,6 @@
+{
+  "id": "motion",
+  "title": "Movement",
+  "squad": "L03",
+  "requires": ["core"]
+}

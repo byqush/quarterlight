@@ -37,6 +37,7 @@ export default {
       party: userId => s.party.of(userId),
       row: userId => s.rows.of(userId),
       system: (target, text) => s.chat.system(target, text),
+      shows: (viewerId, id) => s.shows(viewerId, id),
       letter: (userId, letter) => s.letters.post(userId, letter),
     });
   },

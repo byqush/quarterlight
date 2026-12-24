@@ -1,0 +1,56 @@
+/* The grid of the step sequencer and the little plate for tuning a note block. Owner: W17.5. Colours of the tones arrive as --tone. */
+
+.club-grid-page { display: flex; flex-direction: column; gap: var(--s4); height: 100%; }
+.club-grid-desk, .club-grid-shelf { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); flex: none; }
+.club-grid-desk[hidden], .club-grid-shelf[hidden] { display: none; }
+.club-grid-desk .seg, .club-grid-shelf .seg { align-self: center; }
+.club-grid-desk .seg > button { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0 0.65rem; }
+.club-grid-run { min-width: 6.4rem; }
+.club-grid-tempo { display: flex; align-items: center; gap: var(--s3); flex: 1 1 11rem; }
+.club-grid-tempo > input { flex: 1 1 5rem; min-width: 5rem; }
+.club-grid-tempo > output { min-width: 2.2em; font: 400 1.6rem/1 var(--font-screen); color: var(--bulb); text-align: right; }
+.club-grid-lanes { display: flex; align-items: center; gap: var(--s3); }
+.club-lane { display: block; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: var(--tone); box-shadow: inset 0 0 0 2px rgba(6, 7, 14, 0.35); }
+.club-grid-shelf .seg > button { padding: 0 0.55rem; }
+
+.club-grid {
+  position: relative; display: grid; flex: 1 1 20rem; min-height: 15rem; padding: var(--s3) var(--s3) var(--s3) var(--s2); gap: 4px;
+  grid-template-columns: 4.4rem repeat(16, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr));
+  background: var(--bezel); border: 1px solid var(--line-hi); border-top: 3px solid var(--lane, var(--ember)); border-radius: var(--corner); touch-action: none; user-select: none;
+}
+.club-grid-label { display: flex; align-items: center; justify-content: flex-end; padding-right: 0.55rem; overflow: hidden; font: 600 var(--t-md)/1 var(--font-tight); color: var(--tone); white-space: nowrap; }
+.club-cell {
+  position: relative; z-index: 1; display: block; min-width: 0; min-height: 0; width: 100%; height: 100%; margin: 0; padding: 0; border-radius: 4px; background: #1a1d31;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -2px 0 rgba(0, 0, 0, 0.35); transform: none; transition: none;
+}
+.club-cell.is-even { background: #262a44; }
+.club-cell:hover, .club-cell:active:not(:disabled) { background: color-mix(in srgb, var(--tone) 34%, #20243d); transform: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+.club-cell[aria-pressed=true] { background: color-mix(in srgb, var(--tone) 86%, #0d1020); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -3px 0 rgba(0, 0, 0, 0.22), 0 0 9px -1px color-mix(in srgb, var(--tone) 60%, transparent); }
+.club-cell[aria-pressed=true]:hover { background: color-mix(in srgb, var(--tone) 80%, #ffffff); }
+.club-cell.is-hit[aria-pressed=true] { background: color-mix(in srgb, var(--tone) 38%, #ffffff); box-shadow: 0 0 1.1rem 1px var(--tone); }
+.club-cell.is-new { animation: club-cell-new 420ms var(--ease); }
+.club-cell:focus-visible { outline: 3px solid var(--paper); outline-offset: 1px; z-index: 2; }
+.club-grid-now { grid-row: 1 / -1; grid-column: 2; margin: -0.45rem -2px; border-radius: var(--corner); background: rgba(245, 236, 221, 0.17); box-shadow: inset 0 3px 0 var(--paper), inset 0 -3px 0 var(--paper); pointer-events: none; }
+.club-grid-now[hidden] { display: none; }
+.club-grid.is-locked .club-cell { cursor: not-allowed; }
+.club-grid.is-locked .club-cell:hover:not([aria-pressed=true]) { background: #20243d; }
+.club-grid-line { flex: none; min-height: 1.4em; margin: 0; color: var(--paper-dim); }
+.club-grid-line.is-bad { color: var(--rose-text); font-weight: 600; }
+@keyframes club-cell-new { from { transform: scale(1.35); } }
+
+.club-tune { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.8rem 0.4rem; background: var(--ink); border-radius: var(--corner); box-shadow: var(--lift); font: 500 var(--t-md)/1.2 var(--font-ui); color: var(--paper); white-space: nowrap; }
+.club-tune[hidden] { display: none; }
+.club-tune > b { font: 400 1.6rem/1 var(--font-screen); }
+.club-tune-keys { display: inline-flex; align-items: center; gap: 0.4rem; margin-left: 0.4rem; padding-left: 0.9rem; border-left: 1px solid var(--line-hi); color: var(--paper-dim); }
+.club-tune-keys > kbd + kbd, .club-tune-keys > kbd:nth-of-type(2) { margin-left: 0.5rem; }
+
+.calm .club-cell.is-new { animation: none; }
+
+@media (max-width: 62rem) {
+  .club-grid-desk .seg > button > span:not(.icon) { display: none; }
+}
+@media (max-width: 48rem), (max-height: 30rem) {
+  .club-grid-page { gap: var(--s2); }
+  .club-grid { grid-template-columns: 3.7rem repeat(16, minmax(0, 1fr)); gap: 2px; min-height: 12.5rem; padding: var(--s2); }
+  .club-grid-label { font-size: var(--t-sm); padding-right: 0.35rem; }
+}

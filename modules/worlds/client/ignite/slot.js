@@ -214,7 +214,7 @@ export function createSlot(app, c) {
 
   function shine(prop, s) {
     const power = s < 0 ? 0 : s >= SHOW.name + 0.4 || calm() ? 1 : s >= SHOW.run ? 0.3 : 0, id = `worlds.slot:${prop.id}`, k = prop.scale || 1;
-    app.voxels.emitter(id, power ? [prop.x + Math.sin(prop.yaw) * 1.5 * k, prop.y + 2.9 * k, prop.z + Math.cos(prop.yaw) * 1.5 * k] : null, [15 * power, 10 * power, 4 * power]);
+    app.voxels.emitter(id, power ? [prop.x + Math.sin(prop.yaw) * 1.5 * k, prop.y + 2.9 * k, prop.z + Math.cos(prop.yaw) * 1.5 * k] : null, [15 * power, 10 * power, 4 * power], { wave: s >= 0 });      // the light runs over the street, but only while somebody watches it happen
     return power;
   }
 

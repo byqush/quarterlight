@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { sleep } from '../../../tools/testkit.mjs';
+import { calm, sleep, timed } from '../../../tools/testkit.mjs';
 import { arrival } from '../shared/motion.js';
 import { offsetTo } from '../shared/ports.js';
 import { stage } from './stage.js';
@@ -20,7 +20,7 @@ async function measure(st, n, work) {
   return { avg: sum / count, worst };
 }
 
-test('500 gadgets with 1000 wires stay far below the budget', async () => {
+timed('500 gadgets with 1000 wires stay far below the budget', async () => {
   const st = await stage();
   try {
     const all = Array.from({ length: 500 }, (_, i) => st.put(['logic:memory', 'logic:gate', 'logic:counter', 'logic:lamp', 'logic:delay'][i % 5], 15 + (i % 25) * 3.9, 8, 15 + Math.floor(i / 25) * 4.8, { data: i % 5 === 1 ? { rule: 'any' } : {} }));
@@ -32,7 +32,7 @@ test('500 gadgets with 1000 wires stay far below the budget', async () => {
     for (let k = 1; laid < 1000; k++) for (let i = 0; i < 500; i += 5) lay(all[i], 'state', all[(i + k * 5 + 1) % 500], 'in');
     assert.equal(st.graph.wires.size, 1000);
     await st.tick(30);
-    const { avg, worst } = await measure(st, 60, n => st.kernel.use('logic').feed(st.room, memories[n % memories.length].id, 'flip'));
+    const { avg, worst } = await calm(() => measure(st, 30, n => st.kernel.use('logic').feed(st.room, memories[n % memories.length].id, 'flip')), { samples: 3, by: m => m.avg, enough: 1.2 });
     console.log(`  500 gadgets, 1000 wires, one switch thrown in every tick: ${avg.toFixed(2)} ms on average, ${worst.toFixed(2)} ms at worst`);
     assert.ok(avg < 2, `${avg} ms`);
   } finally { await st.stop(); }

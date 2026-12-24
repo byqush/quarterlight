@@ -2,9 +2,13 @@
 // Other people are drawn a little in the past, between two reports of the server, so their steps look smooth on any line.
 import { FLAGS, ORDER } from '../../shared/constants.js';
 
-export const DELAY = 120;          // ms between the server clock and what is drawn
-const CARRY = 200;                 // ms a body keeps its last speed when reports are late
-const TICK = 50;                   // ms between two reports of a moving body
+export const DELAY = 120;          // ms between the server clock and what is drawn, until the line has been measured
+const SOONEST = 100, LATEST = 250; // ms; the measured delay stays between these
+const CARRY = 200;                 // ms worth of way a body still goes when reports are late: at full speed for half of it, then it comes to rest
+const TICK = 50;                   // ms between two reports of a moving body near by
+const PAUSE = 650;                 // ms; the slowest bodies are reported twice a second, so a longer silence was the line
+const SEATS = 2;                   // figures made in one frame while people pour in: each also costs its first drawing, so a full bus would stop the picture
+const MOVING = 0.3;                // m/s
 const RING = 24;
 const DEEP = -100000, AWAY = 1e6;  // where a hidden person stands, metres
 const PI2 = Math.PI * 2;
@@ -12,18 +16,74 @@ const PI2 = Math.PI * 2;
 /** Shortest way from angle a to angle b. */
 const turn = (a, b) => { let d = (b - a) % PI2; if (d > Math.PI) d -= PI2; if (d < -Math.PI) d += PI2; return d; };
 
+/** The second longest of four gaps: one lost report says nothing yet about how often a body is reported. */
+function usual(gaps) {
+  let most = 0, next = 0;
+  for (let i = 0; i < 4; i++) { const g = gaps[i]; if (g > most) { next = most; most = g; } else if (g > next) next = g; }
+  return next;
+}
+
+/**
+ * How far behind the server the others are drawn on this line. Every report says how much delay it would have needed to be there in time: its way through the net
+ * plus the time since the report before it. The delay follows what nearly all of them need, so slowly that nobody sees it: time only runs a little slower or faster.
+ */
+export class Lag {
+  constructor() {
+    this.delay = this.goal = DELAY;
+    this.needs = new Float32Array(32);   // how many reports needed 0, 10, 20 ... ms, fading
+    this.heard = 0;
+    this.drawn = this.missed = 0;        // moments of moving bodies on this screen, and those for which no report had come in time, fading
+  }
+  hear(ms) {
+    if (!Number.isFinite(ms)) return;
+    this.needs[Math.max(0, Math.min(31, Math.ceil(ms / 10)))]++;
+    this.heard++;
+  }
+  saw(late) { this.drawn++; if (late) this.missed++; }
+  /** Once per frame. */
+  step(dt) {
+    const { needs } = this, fade = Math.exp(-dt / 2.5), forget = Math.exp(-dt / 4);
+    if (this.heard >= 20) {
+      let over = this.heard * 0.03, i = 31;
+      while (i > 0 && (over -= needs[i]) > 0) i--;
+      this.goal = Math.max(SOONEST, Math.min(LATEST, i * 10 + 5));
+      for (let k = 0; k < 32; k++) needs[k] *= fade;
+      this.heard *= fade;
+    }
+    this.delay += Math.max(-30 * dt, Math.min(100 * dt, this.goal - this.delay));
+    this.drawn *= forget; this.missed *= forget;
+  }
+  get late() { return this.drawn < 1 ? 0 : Math.min(1, this.missed / this.drawn); }
+}
+const lags = new WeakMap();
+/** People and things share one line, so they share one delay: whoever rides something stays on it. */
+export function lagOf(app) {
+  let lag = lags.get(app);
+  if (!lag) lags.set(app, lag = new Lag());
+  return lag;
+}
+
 /**
  * The recent path of one moving body. push() takes reports with server times, sample() answers where it was at any moment in between.
  * Teleports are recognised by a distance no speed explains; they are shown as a cut and never smeared across the world.
+ * Bodies far away in a crowd are reported less often. Such a track notices it and is drawn a little further in the past than the others.
  */
 export class Track {
   constructor() {
     this.ring = Array.from({ length: RING }, () => ({ t: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, qx: 0, qy: 0, qz: 0, qw: 1, mode: 'walk', flags: 0, cut: false }));
     this.count = 0;                // reports ever written; the newest is count - 1
-    this.late = false;
+    this.late = false;             // the last drawn moment was a guess
+    this.moving = false;
     this.ex = this.ey = this.ez = 0;   // leftover of a guess that turned out wrong, faded out instead of jumping
+    this.gaps = [0, 0, 0, 0];      // ms between the last reports while it moved
+    this.turn = 0;
+    this.wait = 0; this.extra = 0; // ms it should be, and is, drawn later than people near by
+    this.shown = -Infinity;        // the moment that was drawn last
+    this.open = false; this.knew = 0;  // whether that was beyond the newest report, and how many there were
   }
   at(i) { return this.ring[i % RING]; }
+  /** Guessed because of the line. While a track is still getting used to being told less often, the line is not to blame. */
+  get missed() { return this.late && this.wait - this.extra < 20; }
 
   write(t, s, cut) {
     const r = this.at(this.count++);
@@ -32,31 +92,48 @@ export class Track {
     r.mode = s.mode ?? 'walk'; r.flags = s.flags ?? 0; r.cut = cut;
   }
 
+  /** Returns the ms since the report before it, less what this track already waits for; null when that says nothing about the line. */
   push(t, s) {
-    if (!this.count) { this.write(t, s, true); return; }
+    if (!this.count) { this.write(t, s, true); return null; }
     const last = this.at(this.count - 1), gap = t - last.t;
-    if (gap <= 0) return;
+    if (!(gap > 0)) return null;
     const speed = Math.hypot(last.vx, last.vy, last.vz), next = Math.hypot(s.vx ?? 0, s.vy ?? 0, s.vz ?? 0);
     const moved = Math.hypot(s.x - last.x, s.y - last.y, s.z - last.z);
     const cut = moved > 4 + Math.max(speed, next) * (gap / 1000) * 2.5;
-    // Bodies at rest are not reported. After such a silence the movement began only just now, not at the last report.
-    if (!cut && speed < 0.3 && gap > TICK * 2.2) {
-      const { x, y, z, yaw, pitch, qx, qy, qz, qw, mode, flags } = last;
-      this.write(t - TICK, { x, y, z, yaw, pitch, qx, qy, qz, qw, mode, flags }, false);
+    // Bodies at rest are not reported. After such a silence the movement began only just now, not at the last report: as long ago as the way took at this speed.
+    if (!cut && speed < MOVING && gap > TICK * 2.2) {
+      const { x, y, z, yaw, pitch, qx, qy, qz, qw, mode, flags } = last, took = next < MOVING ? TICK : Math.max(TICK, Math.min(gap * 0.9, 500, moved / next * 1000));
+      this.write(Math.max(t - took, Math.min(this.shown, t - TICK), last.t + 1), { x, y, z, yaw, pitch, qx, qy, qz, qw, mode, flags }, false);
     }
     this.write(t, s, cut);
+    if (cut || speed < MOVING || gap > PAUSE) return null;
+    this.gaps[this.turn++ & 3] = gap;
+    this.wait = Math.max(0, usual(this.gaps) - TICK * 2.2);
+    return gap - this.wait;
   }
 
-  /** Writes the state at server time t into out. Returns true when the body jumped since the last call. */
-  sample(t, dt, out) {
+  /** The moment to draw. Its own delay is reached by walking slower for a while, never by jumping. */
+  moment(t, dt) {
+    if (this.extra !== this.wait) {
+      const rest = this.open && !this.moving && t - this.wait > this.at(this.count - 1).t;       // whoever stands still does not notice
+      this.extra = rest ? this.wait : this.extra + Math.max(-100 * dt, Math.min(250 * dt, this.wait - this.extra));
+    }
+    t -= this.extra;
+    if (t < this.shown && this.shown - t < 100) t = this.shown;
+    return this.shown = t;
+  }
+
+  /** Writes the state at server time t into out, which holds what was drawn last. Returns true when the body jumped since the last call. */
+  sample(time, dt, out) {
     if (!this.count) return false;
-    const oldest = Math.max(0, this.count - RING);
+    const t = this.moment(time, dt), oldest = Math.max(0, this.count - RING);
     let i = this.count - 1;
     while (i > oldest && this.at(i).t > t) i--;
-    const a = this.at(i), b = i + 1 < this.count ? this.at(i + 1) : null;
-    let x = a.x, y = a.y, z = a.z, late = false;
+    const a = this.at(i), b = i + 1 < this.count ? this.at(i + 1) : null, open = !b && t > a.t;
+    let x = a.x, y = a.y, z = a.z;
     out.yaw = a.yaw; out.pitch = a.pitch; out.qx = a.qx; out.qy = a.qy; out.qz = a.qz; out.qw = a.qw;
     out.vx = a.vx; out.vy = a.vy; out.vz = a.vz; out.mode = a.mode; out.flags = a.flags;
+    this.moving = a.vx !== 0 || a.vy !== 0 || a.vz !== 0;
     if (b && !b.cut && t > a.t) {
       const k = (t - a.t) / (b.t - a.t);
       x += (b.x - a.x) * k; y += (b.y - a.y) * k; z += (b.z - a.z) * k;
@@ -66,35 +143,61 @@ export class Track {
       const qx = a.qx * rest + b.qx * side, qy = a.qy * rest + b.qy * side, qz = a.qz * rest + b.qz * side, qw = a.qw * rest + b.qw * side;
       const n = 1 / (Math.hypot(qx, qy, qz, qw) || 1);
       out.qx = qx * n; out.qy = qy * n; out.qz = qz * n; out.qw = qw * n;
-    } else if (!b && t > a.t) {
-      const ahead = Math.min(t - a.t, CARRY) / 1000;
+    } else if (open) {
+      const over = t - a.t, half = CARRY / 2, u = Math.min(CARRY, Math.max(0, over - half));
+      const ahead = (Math.min(over, half) + u - u * u / (CARRY * 2)) / 1000, slope = 1 - u / CARRY;
       x += a.vx * ahead; y += a.vy * ahead; z += a.vz * ahead;
-      late = ahead > 0 && (a.vx !== 0 || a.vy !== 0 || a.vz !== 0);
+      out.vx *= slope; out.vy *= slope; out.vz *= slope;      // the legs come to rest together with the body
     }
-    const jumped = this.seen !== undefined && a.cut && i !== this.seen && i > this.seen;
-    if (jumped || this.seen === undefined) this.ex = this.ey = this.ez = 0;
-    else if (this.late && !late) { this.ex = out.x + a.vx * dt - x; this.ey = out.y + a.vy * dt - y; this.ez = out.z + a.vz * dt - z; }
+    let jumped = false;
+    if (this.seen === undefined || i - this.seen > RING) this.ex = this.ey = this.ez = 0;
+    else {
+      for (let k = this.seen + 1; k <= i; k++) if (this.at(k).cut) jumped = true;
+      if (jumped) this.ex = this.ey = this.ez = 0;
+      else if (this.open && this.count !== this.knew) { this.ex = out.x + a.vx * dt - x; this.ey = out.y + a.vy * dt - y; this.ez = out.z + a.vz * dt - z; }
+    }
     this.seen = i;
-    this.late = late;
-    const keep = Math.exp(-dt * 14);
-    this.ex *= keep; this.ey *= keep; this.ez *= keep;
+    this.open = open; this.knew = this.count;
+    this.late = open && this.moving;
+    this.settle(dt, a);
     out.x = x + this.ex; out.y = y + this.ey; out.z = z + this.ez;
     return jumped;
+  }
+
+  /** Fades a wrong guess out. Whoever was drawn too far ahead goes on slower until the truth has caught up, whoever is behind hurries: nobody walks backwards or leaps. */
+  settle(dt, { vx, vy, vz }) {
+    const off = Math.hypot(this.ex, this.ey, this.ez);
+    if (off < 1e-5) { this.ex = this.ey = this.ez = 0; return; }
+    const speed = Math.hypot(vx, vy, vz);
+    let step = off * (1 - Math.exp(-dt * 14));
+    if (speed > MOVING) step = Math.min(step, speed * dt * (this.ex * vx + this.ey * vy + this.ez * vz > 0 ? 0.6 : 1.4));
+    const keep = 1 - step / off;
+    this.ex *= keep; this.ey *= keep; this.ez *= keep;
   }
 }
 
 /**
- * The moment that is drawn, DELAY behind the server. It goes on by exactly the time between two pictures and only leans towards the clock,
+ * The moment that is drawn, `lag.delay` behind the server. It goes on by exactly the time between two pictures and only leans towards the clock,
  * because the clock is read a few milliseconds early or late in every frame and steady steps would tremble.
  */
-export function playhead(net) {
+export function playhead(net, lag = null) {
   let t = null;
   return dt => {
-    const goal = net.now() - DELAY;
+    const goal = net.now() - (lag?.delay ?? DELAY);
     t = t === null ? goal : t + dt * 1000;
     if (Math.abs(goal - t) > 100) t = goal; else t += (goal - t) * 0.08;
     return t;
   };
+}
+
+const ELSEWHERE = 40;              // metres between the body and the camera from which on the eyes are somewhere else
+
+/** Where this person looks from: the own body, or the camera when it follows somebody far away. */
+export function eyesOf(app) {
+  const { player } = app, at = app.engine.camera?.position;
+  if (!at) return player;
+  const dx = at.x - player.x, dy = at.y - player.y, dz = at.z - player.z;
+  return dx * dx + dy * dy + dz * dz > ELSEWHERE * ELSEWHERE ? at : player;
 }
 
 /** How often something this far away is animated: every frame, every second frame, ... */
@@ -105,8 +208,9 @@ export function createPlayers(app) {
   const byId = new Map(), byNet = new Map(), group = new THREE.Group();
   const motion = { mode: 'walk', speed: 0, vy: 0, flags: 0, yaw: 0, pitch: 0 };
   const body = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vy: 0, vz: 0, qx: 0, qy: 0, qz: 0, qw: 1, mode: 'walk', flags: 0 };
-  const hidden = new Set(), plates = createPlates(app), clock = playhead(app.net);
-  let list = [], frame = 0;
+  const hidden = new Set(), plates = createPlates(app), lag = lagOf(app), clock = playhead(app.net, lag);
+  let list = [], frame = 0, seated = 0;
+  const waiting = new Map();                                    // id -> what the server said about somebody whose figure is not made yet
   group.name = 'players';
   scene.add(group);
 
@@ -143,7 +247,7 @@ export function createPlayers(app) {
     const hidden = { value: null, writable: true };
     Object.defineProperties(p, { _track: { value: me ? null : new Track() }, _wait: { ...hidden, value: 0 }, _plate: hidden, _open: { ...hidden, value: true }, _y: { ...hidden, value: p.y } });
     p.avatar = figure({ ...p, avatar: P.avatar });
-    p._track?.push(app.net.now() - DELAY * 2, p);
+    p._track?.push(app.net.now() - LATEST * 2, p);
     byId.set(p.id, p);
     byNet.set(p.netId, p);
     list = [...byId.values()];
@@ -181,7 +285,29 @@ export function createPlayers(app) {
     app.bus.emit('player:update', { player: p, patch: d });
   }
 
+  // ── whoever comes in ──────────────────────────────────────────────────
+  function seat(P) {
+    const known = byId.has(P.id), p = add(P);
+    seated++;
+    if (!known) app.bus.emit('player:join', { player: p });
+  }
+  /** Those who wait, first come, first served. */
+  function seatSome(most) {
+    for (const [id, P] of waiting) {
+      if (seated >= most) return;
+      waiting.delete(id);
+      seat(P);
+    }
+  }
+  /** News about somebody who still waits. */
+  function amend(P, { extra, ...rest }) {
+    Object.assign(P, rest);
+    if (extra) { P.extra = { ...P.extra, ...extra }; for (const k of Object.keys(P.extra)) if (P.extra[k] === null) delete P.extra[k]; }
+  }
+
   // ── every frame ───────────────────────────────────────────────────────
+  const away = (p, eyes) => Math.hypot(p.x - eyes.x, p.y - eyes.y, p.z - eyes.z);
+
   function move(p, dt, t) {
     if (p.me) {
       const s = app.player;
@@ -190,6 +316,7 @@ export function createPlayers(app) {
     }
     body.x = p.x; body.y = p.y; body.z = p.z;                   // the track measures its corrections against what was drawn last
     p._track.sample(t, dt, body);
+    if (p._track.moving) lag.saw(p._track.missed);
     p.x = body.x; p.y = body.y; p.z = body.z; p.yaw = body.yaw; p.pitch = body.pitch;
     p.vx = body.vx; p.vy = body.vy; p.vz = body.vz; p.mode = body.mode; p.flags = body.flags;
   }
@@ -213,13 +340,16 @@ export function createPlayers(app) {
   function hide(id, on = true) {
     if (on === hidden.has(id)) return;
     const p = byId.get(id);
-    if (on) { hidden.add(id); if (p) p._y = p.y; } else { hidden.delete(id); if (p) { p.y = p._y; p.distance = Math.hypot(p.x - app.player.x, p.y - app.player.y, p.z - app.player.z); } }
+    if (on) { hidden.add(id); if (p) p._y = p.y; } else { hidden.delete(id); if (p) { p.y = p._y; p.distance = away(p, eyesOf(app)); } }
     if (p) plates.release(p);
   }
 
   app.engine.onUpdate(dt => {
-    const t = clock(dt), far = (app.engine.quality.get('view') ?? 288) * 0.9, { player } = app;
+    lag.step(dt);
+    const t = clock(dt), far = (app.engine.quality.get('view') ?? 288) * 0.9, eyes = eyesOf(app);
     frame++;
+    seated = 0;
+    if (waiting.size) seatSome(SEATS);
     for (let i = 0; i < list.length; i++) {
       const p = list[i], gone = hidden.size > 0 && !p.me && hidden.has(p.id);
       if (gone) p.y = p._y;
@@ -229,7 +359,7 @@ export function createPlayers(app) {
         if (p._open) { p._open = false; p.avatar.visible(false); }
         continue;
       }
-      p.distance = p.me ? 0 : Math.hypot(p.x - player.x, p.y - player.y, p.z - player.z);
+      p.distance = p.me ? 0 : away(p, eyes);
       if (!p.me) {
         const near = p.distance < far;
         if (near !== p._open) { p._open = near; p.avatar.visible(near); }
@@ -248,21 +378,33 @@ export function createPlayers(app) {
     near: (at, r) => list.filter(p => (p.x - at[0]) ** 2 + (p.y - at[1]) ** 2 + (p.z - at[2]) ** 2 <= r * r),
 
     _enter(people) { for (const P of people) add(P); },
-    _join(P) { const known = byId.has(P.id), p = add(P); if (!known) app.bus.emit('player:join', { player: p }); },
+    /** At once, unless many come in the same moment. */
+    _join(P) { if (seated < SEATS && !waiting.size) seat(P); else { waiting.delete(P.id); waiting.set(P.id, { ...P }); } },
+    /** Everybody who waits, now. */
+    _settle() { seatSome(Infinity); },
     _leaveOne(id, reason) {
+      waiting.delete(id);
       const p = byId.get(id);
       if (!p) return;
       app.bus.emit('player:leave', { player: p, reason });       // first the news, so listeners can still take their things off the figure
       remove(id);
     },
-    _patch: patch,
+    _patch(id, d) { const P = waiting.get(id); if (P) amend(P, d); if (!P || byId.has(id)) patch(id, d); },
     _snap(states, serverTime) {
+      if (waiting.size) for (const P of waiting.values()) { const s = states.find(v => v.netId === P.netId); if (s) for (const key of ['x', 'y', 'z', 'yaw', 'pitch', 'mode', 'flags']) P[key] = s[key]; }
+      const way = app.net.now() - serverTime;
       for (let i = 0; i < states.length; i++) {
-        const p = byNet.get(states[i].netId);
-        if (p && !p.me) p._track.push(serverTime, states[i]);
+        const p = byNet.get(states[i].netId);                      // in a crowd the own body is among them, because neighbours get the same frame
+        if (!p || p.me) continue;
+        const gap = p._track.push(serverTime, states[i]);
+        if (gap !== null) lag.hear(way + gap);
       }
     },
-    _clear() { for (const id of [...byId.keys()]) remove(id); },
+    /** delay: ms the others are drawn behind the server. late: share (0..1) of the drawn moments of moving bodies for which no report had come in time. */
+    _stats: () => ({ delay: Math.round(lag.delay), late: lag.late }),
+    /** How many ms ago the server knew this person where they are drawn now. */
+    _behind: p => (p._track ? lag.delay + p._track.extra : 0),
+    _clear() { waiting.clear(); for (const id of [...byId.keys()]) remove(id); },
   };
 }
 

@@ -61,6 +61,13 @@ export default [
       k.tone({ type: 'square', f: midi(notes[i % 6]), gain: 0.012 + 0.012 * k.rnd(), a: 0.004, hold: 0.04, d: 0.08, t, pan: k.rnd() * 1.6 - 0.8 }, lp);
     }
   }),
+  bed('under', 'Under water', { volume: 0.5 }, k => {                                                 // heard through the closed filter, so it is made of lows
+    breath(k, 110, 0.7, 0.5, -0.3, 0.09, 0.5); breath(k, 210, 1.2, 0.3, 0.35, 0.16, 0.6);
+    for (let i = 0; i < 16; i++) {                                                                    // air on its way up, a few bubbles at a time
+      const t = 14 * k.rnd(), pan = k.rnd() * 1.4 - 0.7;
+      for (let j = 0; j < 5; j++) { const f = 190 + 260 * k.rnd(); k.tone({ f, to: f * 1.7, glide: 0.08, gain: 0.05 + 0.07 * k.rnd(), a: 0.008, d: 0.09, t: t + j * 0.07 + 0.03 * k.rnd(), pan }); }
+    }
+  }),
   bed('water', 'Water', { volume: 0.4 }, k => {
     breath(k, 420, 0.6, 0.4, -0.45, 0.15, 0.4); breath(k, 760, 0.8, 0.26, 0.45, 0.23, 0.5); breath(k, 1700, 0.9, 0.08, 0, 0.31, 0.6);
     for (let i = 0; i < 90; i++) {

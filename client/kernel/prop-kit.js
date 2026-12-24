@@ -148,7 +148,8 @@ const plain = v => (v?.isColor ? `#${v.getHexString()}` : v?.uuid ?? v);
 
 export function createKit(app) {
   const shapes = new Map(), mats = new Map(), signs = new Map();
-  const { engine } = app;
+  const { engine } = app, reach = { value: 1e9 };          // metres after which things are not drawn, one value for all of them
+  const lit = opts => { const m = engine.material(opts); m.uniforms.uReach = reach; m.userData.kit = opts; return m; };
 
   const shape = (key, make) => cached(shapes, key, () => { const g = make(); g.userData.shared = true; return g; });
   function mesh(geo, mat, at) {
@@ -161,7 +162,7 @@ export function createKit(app) {
     THREE,
     /** The same options give the same material. Pass own: true for one that will be animated, or everything that shares it changes too. */
     mat({ own = false, ...opts } = {}) {
-      const make = () => { const m = engine.material(opts); m.userData.kit = opts; m.userData.shared = !own; return m; };
+      const make = () => { const m = lit(opts); m.userData.shared = !own; return m; };
       return own ? make() : cached(mats, JSON.stringify(Object.keys(opts).sort().map(k => [k, plain(opts[k])])), make);
     },
     box(w, h, d, mat, at, { bevel = Math.min(0.03, Math.min(w, h, d) * 0.18) } = {}) {
@@ -193,6 +194,16 @@ export function createKit(app) {
       return out;
     },
     group(...children) { const g = new THREE.Group(); for (const c of children.flat()) if (c) g.add(c); return g; },
+
+    _reach: reach,
+    /**
+     * The same material for instanced meshes. three.js looks the program of a material up again whenever it changes between instanced and single
+     * meshes, in every frame, so each kind has its own.
+     */
+    _instanced(m) {
+      if (!m.userData.kit || !m.userData.shared) return m;
+      return cached(mats, `instanced|${m.uuid}`, () => { const twin = lit(m.userData.kit); twin.userData.shared = true; return twin; });
+    },
 
     /** Signs are painted per text. Between two worlds the ones nobody looks at any more are thrown away. */
     _forget() {
@@ -277,7 +288,7 @@ export function inPicture(x, y, z, r) {
 
 /**
  * One look of a still prop and everybody who wears it, drawn with one call per material however many there are.
- * An item is { m: 16 numbers, light: 4 numbers, x, y, z, r }. The buffers hold only what can be seen, so a full world costs little.
+ * An item is { m: 16 numbers, light: 4 numbers, x, y, z, r, tall }. The buffers hold only what can be seen, so a full world costs little.
  */
 export class Look {
   constructor(parts, parent) {
@@ -305,12 +316,15 @@ export class Look {
       return mesh;
     });
   }
-  /** Collects what is near enough and in the picture. Things vanish at the distance where they are only a few pixels tall. */
-  draw(eye, view, reach) {
+  /**
+   * Collects what is near enough and in the picture. Things vanish at the distance where they are only a few pixels tall.
+   * shade: { far, long } of props.js. When nobody who is drawn is near enough to throw a shadow anybody sees, the look is left out of the shadow map.
+   */
+  draw(eye, view, reach, shade) {
     const { items } = this;
     if (!items.length) { for (const mesh of this.meshes) mesh.visible = false; return 0; }
     if (items.length > this.room) this.grow();
-    let n = 0, sum = 0;
+    let n = 0, sum = 0, casts = false;
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       it.place = -1;
@@ -319,7 +333,9 @@ export class Look {
       if (d2 > NEAR_CASTER * NEAR_CASTER && !inPicture(it.x, it.y, it.z, it.r + 1.5 + Math.sqrt(d2) * 0.03)) continue;
       sum = (sum * 31 + i + 1) | 0;
       it.place = n++;
+      casts ||= d2 < (shade.far + it.r + it.tall * shade.long) ** 2;
     }
+    for (const mesh of this.meshes) mesh.castShadow = casts && !mesh.material.transparent;
     if (sum !== this.seen || this.dirty) {
       this.seen = sum;
       this.dirty = false;

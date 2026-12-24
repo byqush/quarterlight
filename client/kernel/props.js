@@ -9,6 +9,8 @@ const BUILD_MS = 3;                // per frame for new models while playing
 const BUILD_MS_COVERED = 24;       // and while the picture is covered during travel
 const LIGHTS_PER_FRAME = 48;       // still props whose block light is measured each frame
 const ICON = 128;
+const LONGEST_SHADOW = 12;         // times the height of a thing: by then even the light of a low sun has lost it
+const CRUMBS_FROM = 26, CRUMB = 0.4;       // metres from the camera on, and radius: parts whose shadow is a few dots wide
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** A point given relative to a prop, in the world. */
@@ -23,6 +25,51 @@ export function propBoxes(def, p) {
   if (shape === 'none') return [];
   const list = shape === 'box' ? [{ c: [0, h / 2, 0], h: [w / 2, h / 2, d / 2] }] : shape;
   return list.map(b => ({ c: propPoint(p, b.c), h: [b.h[0] * k, b.h[1] * k, b.h[2] * k], yaw: p.yaw }));
+}
+
+// ── parts that rest ───────────────────────────────────────────────────────
+// Nearly everything on a thing stands still, but three.js puts the matrices of all of it together again in every frame. These do the same work and
+// leave out what has not changed since the last time. matrixWorldNeedsUpdate cannot say that alone: whoever asks a part for its place in the world
+// clears it, and the parts beside that one would never hear that their parent has moved. So a change is remembered until it has been handed down.
+function restingMatrix() {
+  const { position: p, quaternion: q, scale: s, _rest: r } = this;
+  if (r[0] === p.x && r[1] === p.y && r[2] === p.z && r[3] === q._x && r[4] === q._y && r[5] === q._z && r[6] === q._w && r[7] === s.x && r[8] === s.y && r[9] === s.z && this.pivot === null) return;
+  r[0] = p.x; r[1] = p.y; r[2] = p.z; r[3] = q._x; r[4] = q._y; r[5] = q._z; r[6] = q._w; r[7] = s.x; r[8] = s.y; r[9] = s.z;
+  THREE.Object3D.prototype.updateMatrix.call(this);
+  r[10] = 1;
+}
+function restingWorld(force) {
+  if (this.matrixAutoUpdate) this.updateMatrix();
+  if (force || this._rest[10] === 1 || this.matrixWorldNeedsUpdate || this._under !== this.parent) {
+    toWorld(this);
+    this._under = this.parent;
+    this._rest[10] = 0;
+    force = true;
+  }
+  const { children } = this;
+  for (let i = 0; i < children.length; i++) children[i].updateMatrixWorld(force);
+}
+/** Somebody asks between two frames where a part is: then nothing may be left out, because the last change may still wait to be handed down. */
+function restingAsked(parents, children) {
+  if (parents && this.parent) this.parent.updateWorldMatrix(true, false);
+  if (this.matrixAutoUpdate) this.updateMatrix();
+  toWorld(this);
+  if (children) for (const child of this.children) child.updateWorldMatrix(false, true, true);
+  return true;
+}
+function toWorld(o) {
+  if (o.matrixWorldAutoUpdate) { if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); else o.matrixWorld.copy(o.matrix); }
+  o.matrixWorldNeedsUpdate = false;
+}
+/** Only for objects that do it the usual way: bones, cameras and lights have their own. */
+function resting(o) {
+  const usual = THREE.Object3D.prototype;
+  if (o._rest || o.updateMatrix !== usual.updateMatrix || o.updateMatrixWorld !== usual.updateMatrixWorld) return;
+  o._rest = new Float64Array(11).fill(NaN);
+  o._under = null;
+  o.updateMatrix = restingMatrix;
+  o.updateMatrixWorld = restingWorld;
+  o.updateWorldMatrix = restingAsked;
 }
 
 export function createProps(app) {
@@ -68,7 +115,7 @@ export function createProps(app) {
     let look = looks.get(key);
     if (!look) {
       const { view } = construct(rec.prop.type, data, rec.prop);
-      look = new Look(melt(view, kit), group);
+      look = new Look(melt(view, kit).map(part => ({ ...part, material: kit._instanced(part.material) })), group);
       engine.dispose(view);
       looks.set(key, look);
     }
@@ -88,6 +135,8 @@ export function createProps(app) {
       const { view, model } = construct(prop.type, data, prop);
       rec.view = view;
       rec.model = model;
+      rec.reach = Number(view.userData.reach) || 0;
+      view.traverse(resting);
       place(rec);
       group.add(view);
       engine.lit(view);
@@ -101,6 +150,7 @@ export function createProps(app) {
       ask(rec.model, 'dispose', rec.view, rec.prop);
       engine.dispose(rec.view);
       rec.view = rec.model = null;
+      rec.unlit.length = rec.dim = 0;
       live = live.filter(r => r !== rec);
     }
     changed = true;
@@ -110,7 +160,8 @@ export function createProps(app) {
   /** Position, reach and matrix of a prop, after it was added or moved. */
   function place(rec) {
     const { prop: p } = rec, [w, h, d] = sizeOf(rec.def), k = p.scale || 1;
-    rec.r = Math.hypot(w, h, d) / 2 * k;
+    rec.r = Math.max(Math.hypot(w, h, d) / 2, rec.reach) * k;
+    rec.tall = h * k;
     rec.x = p.x; rec.y = p.y + h / 2 * k; rec.z = p.z;
     m4.compose(pos.set(p.x, p.y, p.z), quat.setFromAxisAngle(UP, p.yaw), size.setScalar(k)).toArray(rec.m);
     if (rec.view) { rec.view.position.copy(pos); rec.view.quaternion.copy(quat); rec.view.scale.copy(size); }
@@ -157,7 +208,7 @@ export function createProps(app) {
     if (recs.has(prop.id)) remove(prop.id);
     const rec = {
       prop: { by: null, ...prop, yaw: prop.yaw ?? 0, scale: prop.scale || 1, data: prop.data ?? {} }, def: defOf(prop.type), m: new Float32Array(16), light: new Float32Array([0, 0, 0, 1]),
-      x: 0, y: 0, z: 0, r: 1, place: -1, slot: -1, look: null, view: null, model: null, single: false, queued: false, off: null, wait: 0, d: 0,
+      x: 0, y: 0, z: 0, r: 1, reach: 0, tall: 1, place: -1, slot: -1, look: null, view: null, model: null, single: false, queued: false, off: null, wait: 0, d: 0, dim: 0, unlit: [],
     };
     recs.set(prop.id, rec);
     place(rec);
@@ -211,17 +262,40 @@ export function createProps(app) {
     return true;
   }
 
+  // ── who throws a shadow ───────────────────────────────────────────────
+  // Shadows are drawn for the ground around the camera only. A thing far outside of it would still cost a call per part, so its parts sit out.
+  const shade = { far: 0, long: 2 };                            // metres around the camera with shadows, and metres of shadow for every metre of height
+  function readSun() {
+    const { uSunDir, uShadowParams } = engine.uniforms, { x, y, z } = uSunDir.value;
+    shade.far = uShadowParams.value.w;
+    shade.long = Math.min(LONGEST_SHADOW, Math.hypot(x, z) / Math.max(0.01, y));
+  }
+  /** rec.dim: 0 all parts throw a shadow, 1 only the large ones, 2 none. rec.unlit: the parts that sit out. */
+  function shadows(rec, d, look) {
+    const dim = d > shade.far + rec.r + rec.tall * shade.long ? 2 : d > CRUMBS_FROM ? 1 : 0;
+    if (dim === rec.dim && !(dim && look)) return;              // some models exchange their parts, so it is looked at again now and then
+    if (dim !== rec.dim) { for (const mesh of rec.unlit) mesh.castShadow = true; rec.unlit.length = 0; }
+    rec.dim = dim;
+    if (dim) rec.view.traverse(o => { if (o.isMesh && o.castShadow && (dim === 2 || isCrumb(o))) { o.castShadow = false; rec.unlit.push(o); } });
+  }
+  function isCrumb(mesh) {
+    const g = mesh.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    return g.boundingSphere.radius * mesh.matrixWorld.getMaxScaleOnAxis() < CRUMB;
+  }
+
   function drawStill(view, reach) {
     for (let n = Math.min(LIGHTS_PER_FRAME, still.length); n > 0; n--) measure(still[cursor = (cursor + 1) % still.length]);
     if (!changed && frame % 20) return;
     changed = false;
-    for (const look of looks.values()) look.draw(eye, view, reach);
+    for (const look of looks.values()) look.draw(eye, view, reach, shade);
   }
 
   function updateLive(dt, t, view, reach) {
     for (let i = 0; i < live.length; i++) {
       const rec = live[i], d = Math.hypot(rec.x - eye.x, rec.y - eye.y, rec.z - eye.z), shown = d < Math.min(view, Math.max(45, rec.r * reach)) + rec.r;
       if (rec.view.visible !== shown) rec.view.visible = shown;
+      if (shown) shadows(rec, d, (frame + i) % 64 === 0);
       if (!shown || !rec.model?.update) continue;
       rec.wait += dt;
       const every = stride(d) * (d > 12 && !inPicture(rec.x, rec.y, rec.z, rec.r + 2) ? 6 : 1);
@@ -235,11 +309,13 @@ export function createProps(app) {
   engine.onUpdate((dt, t) => {
     const { camera } = engine, view = engine.quality.get('view') ?? 288, reach = engine.quality.level === 0 ? 70 : 110;
     frame++;
+    kit._reach.value = view;
     work();
     camera.updateMatrixWorld();
     if (moved(camera)) changed = true;
     eye.setFromMatrixPosition(camera.matrixWorld);
     readPlanes(camera, clip);
+    readSun();
     drawStill(view, reach);
     updateLive(dt, t, view, reach);
   }, ORDER.FX);

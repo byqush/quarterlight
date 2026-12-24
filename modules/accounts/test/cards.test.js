@@ -9,7 +9,7 @@ const cardOf = async (viewer, id) => (await viewer.request('accounts.card', { id
 const make = (owner, name, visibility) => k.worlds.create({ name, template: 'core:void', ownerId: owner.me.id, visibility });
 
 before(async () => {
-  s = await server({ only: ['core', 'accounts'], port: 9920 });
+  s = await server({ only: ['core', 'accounts'] });
   k = s.kernel;
   k.provide('social', {
     friends: id => [...friends].filter(pair => pair.split(' ').includes(id)).map(pair => pair.split(' ').find(x => x !== id)),

@@ -56,7 +56,10 @@ node tools/shot.mjs --only core,race --world overglass --out .tmp/x.png [--do sc
 node tools/drive.mjs open w14-1 --as Ann                  play like a person, step by step: the session stays open between two calls
 node tools/drive.mjs w14-1 "walk core:telescope" "key e" "wait 800" shot read     real keys and mouse; tells what appeared, what sounded, what went wrong
 node --test "modules/race/test/*.test.js"             unit and protocol tests (node:test; always a quoted file pattern, a bare folder fails)
-node tools/bench.mjs                                     frame time, server tick, bandwidth with bots
+node tools/bench.mjs                                     frame time, server tick, bandwidth with bots; without a name all of docs/BENCHMARKS.md, section A, in two minutes or more; with --name only the short part
+node tools/test.mjs [pattern]                            all tests, up to 12 files side by side (npm test)
+node tools/journeys.mjs [names]                          plays the six journeys of docs/BENCHMARKS.md in a real browser
+node tools/report.mjs                                    one page with the results
 ```
 
 - `--only` always brings the hub along, and without `--port` the tools take a free port from 9130 to 9199.
@@ -67,6 +70,8 @@ node tools/bench.mjs                                     frame time, server tick
 - `tools/drive.mjs` is the way to explore and to judge the result: `press "<words on a button>"`, `key`, `type`, `click`, `turn`, `face`, `walk <x z or a name>`, `around`, `read` (the screen as text,
   with places, covered and tiny controls), `shot`, `strip`, `sheet` (all pictures since the last sheet on one page: open only that), `fps`, `join Bob` and then `"Bob: key e"`, `server kill` and `server start`,
   `line 5000` (network gone), `--touch --size 844x390` for a phone, `--pad` for a gamepad. Without commands it lists them all. Use play.mjs for tests that stay in the project. Name the session after yourself and close it at the end.
+- Tests that measure time are written with `timed()` and `calm()` from `tools/testkit.mjs`: they wait until the others are done and take the calmest sample. A test server gets a free port by itself.
+- `node tools/drive.mjs open me --join http://127.0.0.1:9620` plays on a server that runs already, with several sessions if you like.
 - Put temporary files in `.tmp/` (ignored by git), never in the source folders.
 
 ## Budgets on the target laptop (integrated graphics, 1600x900, quality 2)
@@ -107,12 +112,14 @@ Account, for whoever is signed in: `GET /api/account` gives `{ guest, created, h
 | `me.update` | `{ avatar?, color?, bio?, initials?, name? }` | `{ me }` |
 | `world.settings` | `{ id, patch: { name?, blurb?, env?, rules?, visibility?, tags?, spawn? } }` | `{ world }` |
 | `respawn` | `{}` | `{}` |
+| `resume` | `{ room, role, size, netId, warp, at, yaw, mode, sums }`, after a broken line, only from a page that connects with `/ws?asks=1` (without it `world.enter` comes unasked) | `{ way: 'back' or 'enter' }` |
 | `client.error` | `{ module, where, message, stack? }` what broke in a browser, for the log of the server | nothing |
 
 | Server to client | Payload |
 | --- | --- |
 | `hello` | `{ now, me, coins, items }` |
 | `world.enter` (again when your role changes) | `{ room, world, role, you: { netId, x, y, z, yaw, warp }, players: [P], props: [prop], ents: [E], state: {}, chunks: count }` |
+| `world.back` | the same as `world.enter`, for a page that still has the picture: then only the chunks that differ, then `world.ready` |
 | binary CHUNK | nearest to the spawn first; empty chunks are not sent |
 | `world.ready` | `{}` all chunks near the spawn have been sent |
 | `player.join` / `player.leave` / `player.update` | `{ player: P }` / `{ id, reason }` / `{ id, patch }` |
@@ -141,6 +148,7 @@ Marks whose name starts with `_` stay on the server. After `world.enter` the cli
 **Keys.** W A S D and arrows move, Space jump and hold to glide, Shift sprint, Ctrl crouch, F fly (where allowed), V camera, E use, R rotate or reload, Q quick ability, G emotes, B build,
 M map and worlds, I bag, O people, J journal, K wardrobe, L world settings, H home, P photo, Tab scoreboard, Enter chat, 1-9 slots, Esc menu, F1 help, F3 performance, F8 hide the interface.
 Y and N answer a question of another player (a handshake, a trade), only while that question is open.
+The right mouse button or H, held, throws the coin line and X changes the shoulder of the camera; both step aside for every other action on the same key. T is the voice, U opens the copies of a world (in build mode it takes back).
 A key means one thing at a time: use `when` in `input.action`.
 
 ## Squads and folders

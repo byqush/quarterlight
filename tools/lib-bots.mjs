@@ -77,7 +77,7 @@ class Bot {
   }
 
   async talk() {
-    try { await this.client.request(this.opts.chat, { text: LINES[Math.floor(Math.random() * LINES.length)] }); this.count.chats++; } catch (err) { if (this.client.open && !this.count.chats) this.stopped.chat = err.message; }
+    try { await this.client.request(this.opts.chat, { channel: 'here', text: LINES[Math.floor(Math.random() * LINES.length)] }); this.count.chats++; } catch (err) { if (this.client.open && !this.count.chats) this.stopped.chat = err.message; }
   }
 }
 

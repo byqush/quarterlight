@@ -53,3 +53,11 @@
   .build-co button.build-co-way, .build-co-forms button.build-co-way { justify-content: center; min-width: 2.4rem; padding: 0; }
   .build-co-size { justify-content: space-between; padding: 0 0.3rem; }
 }
+/* held sideways there are 110 pixels between the dock and the jump button: two rows, ways above, form and size below */
+@media (max-height: 480px) and (orientation: landscape) {
+  .build-co { display: flex; flex-wrap: wrap; justify-content: space-between; width: max-content; max-width: 13.6rem; }
+  .build-co-ways { grid-template-columns: repeat(4, auto); flex: 1 0 100%; }
+  .build-co-forms { padding-right: 0; }
+  .build-co-size { gap: 2px; margin-left: auto; }
+  .build-co button.build-co-way, .build-co-forms button.build-co-way, .build-co button.build-co-step { min-width: 0; width: 2.4rem; height: 2.6rem; }
+}

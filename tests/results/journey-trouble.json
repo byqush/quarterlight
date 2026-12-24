@@ -1,0 +1,332 @@
+{
+ "runs": [
+  {
+   "at": "2026-12-23T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "load": 0.87,
+    "browsers": 3,
+    "busy": true,
+    "why": "87% of the processor was at work for others, 3 other browsers were drawing"
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "trouble",
+   "title": "6. Trouble",
+   "state": "passed",
+   "clean": true,
+   "ms": 92950,
+   "steps": [
+    {
+     "id": "password",
+     "title": "A wrong password stays outside, the right one comes in",
+     "state": "passed",
+     "ms": 19019,
+     "proofs": [
+      "Ann has an account, and as the first one here she runs the place",
+      "the server refuses the wrong password (401)",
+      "with the right one the same account is there again"
+     ],
+     "marks": {},
+     "notes": [
+      "The door says: Name or password is wrong. A recovery code works in place of the password."
+     ],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/001-wrong-password.jpg",
+       "label": "Ann: wrong password"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "cut",
+     "title": "The line is cut in the middle of building",
+     "state": "passed",
+     "ms": 17717,
+     "proofs": [
+      "Small Hours belongs to Ann",
+      "the block from before is saved",
+      "a block placed afterwards is saved in the same world",
+      "and the one from before still stands"
+     ],
+     "marks": {
+      "until the page notices": 3657,
+      "from the line being there again to playing on": 110
+     },
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/002-no-line.jpg",
+       "label": "Ann: no line"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "killed",
+     "title": "The server dies and is started again",
+     "state": "passed",
+     "ms": 7856,
+     "proofs": [
+      "both blocks came through the crash",
+      "Ann builds on, still signed in, and it is saved"
+     ],
+     "marks": {
+      "from starting the server again to playing on, without a click": 1746
+     },
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/003-server-gone.jpg",
+       "label": "Ann: server gone"
+      },
+      {
+       "file": ".tmp/journeys/trouble/004-playing-on.jpg",
+       "label": "Ann: playing on"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "full",
+     "title": "A full world opens a second copy instead of a closed door",
+     "state": "passed",
+     "ms": 20109,
+     "proofs": [
+      "Small Hours is open to everybody and has two places",
+      "Ann and Dot fill it: two of two places are taken",
+      "Bob stands in the second copy: 2 of 2 in number 1, 1 of 2 in number 2",
+      "Bob is counted as a visitor of Small Hours"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/005-the-second-copy.jpg",
+       "label": "Bob: the second copy"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "kicked",
+     "title": "Somebody is sent out, reads why, and may come back",
+     "state": "passed",
+     "ms": 13406,
+     "proofs": [
+      "the measure is on record with its reason and the name of Ann",
+      "Bob may come back: the server lets him in with his password"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/006-sent-out.jpg",
+       "label": "Bob: sent out"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "banned",
+     "title": "Somebody is banned, and the door stays shut",
+     "state": "passed",
+     "ms": 14843,
+     "proofs": [
+      "the ban is on record with its reason and the name of Ann",
+      "the server refuses his right password and says why: You are banned for 7 more days. The reason: Shouting again after a warning.",
+      "others from the same house still come in"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/007-the-decision.jpg",
+       "label": "Ann: the decision"
+      },
+      {
+       "file": ".tmp/journeys/trouble/008-banned.jpg",
+       "label": "Bob: banned"
+      },
+      {
+       "file": ".tmp/journeys/trouble/009-the-door-stays-shut.jpg",
+       "label": "Bob: the door stays shut"
+      }
+     ],
+     "troubles": []
+    }
+   ]
+  },
+  {
+   "at": "2026-12-23T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "load": 0.82,
+    "browsers": 3,
+    "busy": true,
+    "why": "82% of the processor was at work for others, 3 other browsers were drawing"
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "trouble",
+   "title": "6. Trouble",
+   "state": "failed",
+   "clean": false,
+   "ms": 78056,
+   "steps": [
+    {
+     "id": "password",
+     "title": "A wrong password stays outside, the right one comes in",
+     "state": "passed",
+     "ms": 19764,
+     "proofs": [
+      "Ann has an account, and as the first one here she runs the place",
+      "the server refuses the wrong password (401)",
+      "with the right one the same account is there again"
+     ],
+     "marks": {},
+     "notes": [
+      "The door says: Name or password is wrong. A recovery code works in place of the password."
+     ],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/001-wrong-password.jpg",
+       "label": "Ann: wrong password"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "cut",
+     "title": "The line is cut in the middle of building",
+     "state": "passed",
+     "ms": 18224,
+     "proofs": [
+      "Small Hours belongs to Ann",
+      "the block from before is saved",
+      "a block placed afterwards is saved in the same world",
+      "and the one from before still stands"
+     ],
+     "marks": {
+      "until the page notices": 3473,
+      "from the line being there again to playing on": 119
+     },
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/002-no-line.jpg",
+       "label": "Ann: no line"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "killed",
+     "title": "The server dies and is started again",
+     "state": "passed",
+     "ms": 7848,
+     "proofs": [
+      "both blocks came through the crash",
+      "Ann builds on, still signed in, and it is saved"
+     ],
+     "marks": {
+      "from starting the server again to playing on, without a click": 1708
+     },
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/003-server-gone.jpg",
+       "label": "Ann: server gone"
+      },
+      {
+       "file": ".tmp/journeys/trouble/004-playing-on.jpg",
+       "label": "Ann: playing on"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "full",
+     "title": "A full world opens a second copy instead of a closed door",
+     "state": "passed",
+     "ms": 19889,
+     "proofs": [
+      "Small Hours is open to everybody and has two places",
+      "Ann and Dot fill it: two of two places are taken",
+      "Bob stands in the second copy: 2 of 2 in number 1, 1 of 2 in number 2",
+      "Bob is counted as a visitor of Small Hours"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/005-the-second-copy.jpg",
+       "label": "Bob: the second copy"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "kicked",
+     "title": "Somebody is sent out, reads why, and may come back",
+     "state": "failed",
+     "ms": 12331,
+     "proofs": [
+      "the measure is on record with its reason and the name of Ann"
+     ],
+     "marks": {},
+     "notes": [
+      "Ann saw: Small Hours | E | S | W | N | E | S | 94 | [button] Back  @111,53 | Front desk | [button] Close Front desk  @1169,53 | by Ann | [tab] Reports  @147,103 | [tab] People  @247,103 (chosen) | [tab] Running  @348,103 | [tab] Log  @438,103 | 5/7 | Walk a little. The best things stand off the path. | W | A | S | D | [search] Find a name  @235,156 (value \"Bob\") | Bob | [button] Card  @1137,173 | Last here just now. Came first in December 2026. | [option] Bob | here just now  @235,212 (chosen, has the focus) | Take a measure | [radio] Warn  @466,287 (on) | [radio] Mute  @546,287 | [radio] Send out  @637,287 | [radio] Ban  @724,287 | The reason, which Bob will read | [field] The reason, which Bob will read  @791,357 (value \"\") | [button] Warn Bob  @1099,418 (disabled) | Bob reads this in a window and can play on. Give a reason first. | What happened so far | Sent out | Ann | Shouting at the others",
+      "Bob saw: [button] Settings  @1208,34 | WHO HAS NEXT? | A name is enough. You can add a password later. | YOUR NAME | [field] YOUR NAME  @618,358 (value \"Bob\") | [button] Pick a name for me  @908,358 | [button] PLAY  @640,442 | [button] Sign in  @544,498 | [button] Create an account  @689,498"
+     ],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/006-sent-out.jpg",
+       "label": "Bob: sent out"
+      },
+      {
+       "file": ".tmp/journeys/trouble/007-kicked-FAILED.jpg",
+       "label": "Ann: kicked FAILED"
+      },
+      {
+       "file": ".tmp/journeys/trouble/008-kicked-FAILED.jpg",
+       "label": "Bob: kicked FAILED"
+      }
+     ],
+     "troubles": [
+      "Bob: error: Failed to load resource: the server responded with a status of 400 (Bad Request)"
+     ],
+     "error": "there is no button \"PASSWORD\", only the words \"A name is enough. You can add a password later.\""
+    },
+    {
+     "id": "banned",
+     "title": "Somebody is banned, and the door stays shut",
+     "state": "unreached",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": []
+    }
+   ]
+  }
+ ]
+}

@@ -87,7 +87,7 @@ export function createDesk(a) {
     for (const news of [...mounted]) news();
   });
   app.store.on('me', () => { if (panel.isOpen && !isStaff()) panel.close(); });
-  app.bus.once('ready', () => { if (isStaff()) app.tryUse('ops')?.tab?.({ id: 'accounts.desk', title: 'Front desk', mount: el => mount(el) }); });
+  app.bus.once('ready', () => { app.tryUse('ops')?.tab?.({ id: 'accounts.desk', title: 'Front desk', mount: el => mount(el) }); });       // the console itself opens for staff only
 
   return { isStaff, person: id => panel.open({ page: 'people', arg: id }) };
 }

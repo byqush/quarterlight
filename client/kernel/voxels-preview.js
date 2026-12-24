@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { makeCell } from '../../shared/cells.js';
 import { BLANK } from './voxels-material.js';
 import { PADDED, meshChunk, meshOne } from './voxels-mesh.js';
+import { PLANTS } from './voxels-patterns.js';
 
 const P = 34, HOLE = 1023;                    // a ghost of air is drawn as a blank cube, meshed under a number of its own
 
@@ -21,7 +22,7 @@ function toGeometry(part, blank) {
 
 /** ghosts.set(id, cells, opts) as in app.voxels.ghost. */
 export function createGhosts({ scene, looks }) {
-  const ghosts = new Map(), table = new Uint8Array(1024).fill(2 | 8), color = new THREE.Color();
+  const ghosts = new Map(), cubes = new Uint8Array(1024).fill(2 | 8), color = new THREE.Color();
 
   function clear(id) {
     const old = ghosts.get(id);
@@ -30,6 +31,13 @@ export function createGhosts({ scene, looks }) {
     for (const mesh of old.group.children) mesh.geometry.dispose();
     old.material.dispose();
     ghosts.delete(id);
+  }
+
+  /** Everything is a translucent cube, only plants keep their form. */
+  function tableNow() {
+    const { plants } = looks;
+    for (let n = 1; n < 1024; n++) cubes[n] = plants[n] ? 2 | 16 : 2 | 8;
+    return cubes;
   }
 
   /** Sorts the cells into blocks of 32 around their lowest corner and meshes each. */
@@ -65,14 +73,16 @@ export function createGhosts({ scene, looks }) {
       color.set(ok ? opts.color ?? '#ffd27a' : '#ff4f7b');
       material.uniforms.uTint.value.set(color.r, color.g, color.b, 0);
       group.name = `ghost ${id}`;
+      const table = tableNow();
       for (const { at, cells: padded } of build(cells)) {
-        const part = meshChunk(padded, table).clear;
-        if (!part) continue;
-        const mesh = new THREE.Mesh(toGeometry(part, true), material);
-        mesh.position.set(...at);
-        mesh.scale.setScalar(1 / 16);
-        mesh.renderOrder = 5;
-        group.add(mesh);
+        const parts = meshChunk(padded, table);
+        for (const part of [parts.clear, parts.solid]) if (part) {                       // plants come in the solid part
+          const mesh = new THREE.Mesh(toGeometry(part, true), material);
+          mesh.position.set(...at);
+          mesh.scale.setScalar(1 / 16);
+          mesh.renderOrder = 5;
+          group.add(mesh);
+        }
       }
       scene.add(group);
       ghosts.set(id, { group, material, strength: ok ? 0.3 : 0.7 });
@@ -99,7 +109,7 @@ export function createIcons({ renderer, looks, table, defs }) {
   const lights = {
     uTime: { value: 1.2 }, uSunDir: { value: new THREE.Vector3(0.35, 0.8, 0.62).normalize() }, uSunColor: { value: new THREE.Color(1.25, 1.12, 0.95) }, uSkyLight: { value: new THREE.Color(0.62, 0.62, 0.74) },
     uGroundLight: { value: new THREE.Color(0.3, 0.26, 0.32) }, uFogColor: { value: new THREE.Color(0.4, 0.36, 0.44) }, uFogSun: { value: new THREE.Color(0, 0, 0) }, uFogDensity: { value: 0 }, uFogHeight: { value: 0 },
-    uWet: { value: 0 }, uNight: { value: 0 }, uShadowMap: { value: null }, uShadowMatrix: { value: new THREE.Matrix4() }, uShadowParams: { value: new THREE.Vector4(0, 1, 0, 1) },
+    uWind: { value: new THREE.Vector2() }, uWet: { value: 0 }, uNight: { value: 0 }, uShadowMap: { value: null }, uShadowMatrix: { value: new THREE.Matrix4() }, uShadowParams: { value: new THREE.Vector4(0, 1, 0, 1) },
   };
 
   function drawSheet(shape) {
@@ -114,14 +124,16 @@ export function createIcons({ renderer, looks, table, defs }) {
     camera.updateMatrixWorld();
     list.forEach((def, i) => {
       const x = i % COLS, y = -Math.floor(i / COLS), part = meshOne(makeCell(def.num, table[def.num] & 4 ? 0 : shape), table), box = new THREE.Box3();
-      for (const [piece, material] of [[part.solid, solid], [part.clear, clear]]) if (piece) {
+      const plant = def.form === 'plant' ? PLANTS[def.pattern] : null, size = plant ? Math.min(1.85, 1.62 / plant.tall) : 1;      // a low plant is shown larger, not as a dot at the bottom
+      for (const [piece, material] of [[part.solid, plant ? clear : solid], [part.clear, clear]]) if (piece) {
         const m = new THREE.Mesh(toGeometry(piece), material);
-        m.scale.setScalar(1 / 16);
+        m.scale.setScalar(size / 16);
         m.position.set(2 * x - y, 2 * y, -2 * x - y);
         box.union(m.geometry.boundingBox);
         scene.add(m);
       }
-      box.getCenter(centre).divideScalar(16).add(scene.children.at(-1).position).project(camera);
+      if (plant) box.max.y = plant.tall * 16;
+      box.getCenter(centre).multiplyScalar(size / 16).add(scene.children.at(-1).position).project(camera);
       places.set(def.num, [Math.round((centre.x + 1) / 2 * w - ICON / 2), Math.round((1 - centre.y) / 2 * h - ICON / 2)]);
     });
     const target = new THREE.WebGLRenderTarget(w, h, { samples: 4 }), pixels = new Uint8Array(w * h * 4);

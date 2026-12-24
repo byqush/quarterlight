@@ -1,0 +1,6 @@
+{
+  "id": "net",
+  "title": "Together",
+  "squad": "L08",
+  "requires": ["core"]
+}

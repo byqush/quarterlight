@@ -6,9 +6,11 @@
 //                          [1] free edges of a shaped quad (4 bits: u0, u1, v0, v1), rotation of the pattern (2 bits)
 //                          [2] baked occlusion inside a shape   [3] size of a shaped quad in sixteenths minus one (u, v: 4 bits each)
 // Every quad has four vertices, drawn as 0 1 2, 0 2 3. Triangles repeat their last corner.
+// The quads of a part come in a fixed order, counted in `runs`: [shapes, +x, -x, +y, -y, +z, -z, plants]. `under` says that some of the +y quads look down.
+// Plants (blocks with form 'plant') are two crossed pictures: bit 6 of data[1] is set, the pattern is taken from the corner u, v and turned by data[1] bits 4-5.
 // Soft occlusion and light are not baked: the material reads them from the light volume, so flat walls stay one quad under any light.
 import { CHUNK } from '../../shared/constants.js';
-import { rotPoint } from '../../shared/cells.js';
+import { SHAPE, rotPoint } from '../../shared/cells.js';
 
 const P = CHUNK + 2, PX = 1, PZ = P, PY = P * P;      // padded chunk: index = (x+1) + (z+1)*P + (y+1)*P*P
 export const PADDED = P * P * P;
@@ -122,7 +124,9 @@ class Sink {
     if (this.pos) { pos.set(this.pos); dat.set(this.dat); }
     this.pos = pos; this.dat = dat; this.room = quads;
   }
-  clear() { this.quads = 0; this.min = [512, 512, 512]; this.max = [0, 0, 0]; }
+  clear() { this.quads = 0; this.runs = new Uint32Array(8); this.under = false; this.min = [512, 512, 512]; this.max = [0, 0, 0]; }
+  /** Counts everything since the last call as run r. */
+  mark(r) { let n = this.quads; for (let i = 0; i < r; i++) n -= this.runs[i]; this.runs[r] = n; }
   next() { if (this.quads === this.room) this.grow(this.room * 2); return this.quads++ * 16; }
   put(o, x, y, z, num, a, b, c, d) {
     const { pos, dat, min, max } = this;
@@ -133,18 +137,18 @@ class Sink {
   }
   take() {
     if (!this.quads) return null;
-    return { quads: this.quads, pos: this.pos.slice(0, this.quads * 16), dat: this.dat.slice(0, this.quads * 16), min: this.min, max: this.max };
+    return { quads: this.quads, pos: this.pos.slice(0, this.quads * 16), dat: this.dat.slice(0, this.quads * 16), min: this.min, max: this.max, runs: this.runs, under: this.under };
   }
 }
 const solidOut = new Sink(), clearOut = new Sink();
 
 // ── meshing ───────────────────────────────────────────────────────────────
-/** Table by block number: 1 drawn in the opaque pass, 2 translucent, plus 4 when it is a liquid and 8 when a full cube of it hides its neighbours. */
+/** Table by block number: 1 drawn in the opaque pass, 2 translucent, plus 4 when it is a liquid, 8 when a full cube of it hides its neighbours, 16 when it is a plant and 32 when nothing of it is seen (opacity 0: it only gives light). */
 export function meshTable(info) {
   const table = new Uint8Array(1024);
   for (let n = 1; n < 1024; n++) {
     const def = info.defs[n];
-    table[n] = (def && (def.opacity ?? 1) < 1 ? 2 : 1) | (info.liquid[n] ? 4 : 0) | (info.opaque[n] ? 8 : 0);
+    table[n] = (def && (def.opacity ?? 1) < 1 ? 2 : 1) | (info.liquid[n] ? 4 : 0) | (info.opaque[n] ? 8 : 0) | (def?.form === 'plant' ? 16 : 0) | (def?.opacity === 0 ? 32 : 0);
   }
   return table;
 }
@@ -174,75 +178,125 @@ export function padChunk(world, cx, cy, cz, out) {
   return true;
 }
 
-const mask = new Uint32Array(1024);
+// What the mesher asks about a cell, by its complete value: one look instead of several. Made once per table.
+const CUBE = 1, HIDES = 2, SHAPED = 4, PLANT = 8;       // a cube or a liquid; an opaque full cube; a shape; a plant
+const kinds = new WeakMap();
+function kindsOf(table) {
+  let k = kinds.get(table);
+  if (!k) {
+    kinds.set(table, k = new Uint8Array(65536));
+    for (let v = 1; v < 65536; v++) {
+      const t = table[v & 1023], shape = (v & 0x1c00) !== 0;
+      k[v] = (t & 16) !== 0 ? PLANT | ((t & 8) !== 0 && !shape ? HIDES : 0) : shape && (t & 4) === 0 ? SHAPED : CUBE | (shape ? SHAPED : 0) | ((t & 8) !== 0 && !shape ? HIDES : 0);
+    }
+  }
+  return k;
+}
+
+// Rows of 32 cells along x as bits. cubes: what may have flat faces. hides: opaque full cubes, with one more row on every side.
+const cubes = new Uint32Array(1024), hides = new Uint32Array(P * P);
+// Faces of one direction, by slice, v and u. The greedy pass empties what it reads, so between two directions everything is zero.
+const mask = new Uint32Array(CHUNK * 1024), used = new Uint32Array(CHUNK);      // used: rows of a slice that hold something, as bits
 // For each direction: normal axis, u axis, v axis (0 x, 1 y, 2 z) and whether the corners must be reversed to face outwards.
 const FACES = [[0, 2, 1, true], [0, 2, 1, false], [1, 0, 2, true], [1, 0, 2, false], [2, 0, 1, false], [2, 0, 1, true]];
-const STRIDE = [PX, PY, PZ], ORIGIN = PX + PY + PZ;
-const LOWERED = 1 << 12, STRIP = 1 << 13;
+const ORIGIN = PX + PY + PZ;
+const LOWERED = 1 << 12, STRIP = 1 << 13, POST = SHAPE.POST << 10;
 
 /** Meshes padded cells. Returns { solid, clear }, each { quads, pos, dat, min, max } in sixteenths, or null. */
 export function meshChunk(cells, table) {
   solidOut.clear(); clearOut.clear();
-  let shaped = 0;
-  for (let y = 0; y < 32; y++) for (let z = 0; z < 32; z++) {
-    const row = ORIGIN + z * PZ + y * PY;
-    for (let i = row; i < row + 32; i++) if ((cells[i] & 0x1c00) !== 0) { shaped++; if ((table[cells[i] & 1023] & 4) === 0) shapeCell(cells, table, i, i - row, y, z); }
+  const kind = kindsOf(table);
+  let shaped = 0, plants = 0, any = 0;
+  for (let y = 0; y < P; y++) for (let z = 0; z < P; z++) {
+    const inside = y > 0 && z > 0 && y < P - 1 && z < P - 1, row = PX + z * PZ + y * PY;
+    let cube = 0, hide = 0;
+    for (let x = 0; x < 32; x++) {
+      const c = cells[row + x];
+      if (c === 0) continue;
+      const k = kind[c];
+      if ((k & HIDES) !== 0) hide |= 1 << x;
+      if ((k & CUBE) !== 0) cube |= 1 << x;
+      if (k > 3 && inside) {
+        if ((k & PLANT) !== 0) plants++; else { shaped++; if ((k & CUBE) === 0) shapeCell(cells, table, row + x, x, y - 1, z - 1); }
+      }
+    }
+    hides[z + y * P] = hide;
+    if (inside) { cubes[z - 1 + (y - 1) * 32] = cube; any |= cube; }
   }
-  for (let dir = 0; dir < 6; dir++) cubeFaces(cells, table, dir, shaped > 0);
+  solidOut.mark(0); clearOut.mark(0);
+  for (let dir = 0; dir < 6; dir++) { if (any !== 0) cubeFaces(cells, table, kind, dir, shaped > 0); solidOut.mark(dir + 1); clearOut.mark(dir + 1); }
+  if (plants) for (let y = 0; y < 32; y++) for (let z = 0; z < 32; z++) {
+    const row = ORIGIN + z * PZ + y * PY;
+    for (let i = row; i < row + 32; i++) if ((table[cells[i] & 1023] & 16) !== 0) plantCell(cells[i], i - row, y, z);
+  }
+  solidOut.mark(7);
   return { solid: solidOut.take(), clear: clearOut.take() };
 }
 
-function cubeFaces(cells, table, dir, shaped) {
-  const [na, ua, va, reverse] = FACES[dir], sn = STRIDE[na], su = STRIDE[ua], sv = STRIDE[va], out = AT[dir], back = dir ^ 1;
-  for (let s = 0; s < 32; s++) {
-    let any = 0;
-    const base = ORIGIN + s * sn;
-    for (let v = 0, m = 0; v < 32; v++) {
-      for (let u = 0, i = base + v * sv; u < 32; u++, i += su, m++) {
-        const c = cells[i];
-        mask[m] = 0;
-        if (c === 0) continue;
-        const num = c & 1023, kind = table[num], liquid = (kind & 4) !== 0;
-        if ((c & 0x1c00) !== 0 && !liquid) continue;
-        const b = cells[i + out], bn = b & 1023, bk = table[bn], cube = (b & 0x1c00) === 0;
-        let key = num | ((c >> 13) & 3) << 10;
-        if (liquid) {
-          if (b !== 0 && (bk & 8) !== 0 && (cube || (shaped && FULL_SIDE[(b >> 10) * 6 + back]))) continue;
-          const over = cells[i + PY] & 1023, low = over !== num && !((table[over] & 8) !== 0 && (cells[i + PY] & 0x1c00) === 0);
-          key = num | (low ? LOWERED : 0);
-          if (bn === num) {
-            // The same liquid next door: only the strip above its lower surface shows.
-            if (low || na === 1) continue;
-            const above = cells[i + out + PY];
-            if ((above & 1023) === num || ((table[above & 1023] & 8) !== 0 && (above & 0x1c00) === 0)) continue;
-            key |= STRIP;
-          }
-        } else if (b !== 0) {
-          if (cube ? (bk & 8) !== 0 || bn === num : (bk & 8) !== 0 && FULL_SIDE[(b >> 10) * 6 + back] === 1) continue;
-        }
-        mask[m] = key; any = 1;
-      }
+/** First all cubes of a row at once that have something else than an opaque cube next to them, then a closer look at these few. */
+function cubeFaces(cells, table, kind, dir, shaped) {
+  for (let y = 0; y < 32; y++) for (let z = 0; z < 32; z++) {
+    const cube = cubes[z + y * 32];
+    if (cube === 0) continue;
+    const h = z + 1 + (y + 1) * P, row = ORIGIN + z * PZ + y * PY;
+    let next;
+    if (dir === 0) next = hides[h] >>> 1 | ((kind[cells[row + 32]] & HIDES) !== 0 ? 0x80000000 : 0);
+    else if (dir === 1) next = hides[h] << 1 | ((kind[cells[row - 1]] & HIDES) !== 0 ? 1 : 0);
+    else next = hides[dir === 2 ? h + P : dir === 3 ? h - P : dir === 4 ? h + 1 : h - 1];
+    for (let bits = cube & ~next; bits !== 0; bits &= bits - 1) {
+      const x = 31 - Math.clz32(bits & -bits), key = faceOf(cells, table, row + x, dir, shaped);
+      if (key === 0) continue;
+      const s = dir < 2 ? x : dir < 4 ? y : z, u = dir < 2 ? z : x, v = dir === 2 || dir === 3 ? z : y;
+      mask[s << 10 | v << 5 | u] = key;
+      used[s] |= 1 << v;
     }
-    if (any) greedy(table, dir, s, na, ua, va, reverse);
   }
+  const [na, ua, va, reverse] = FACES[dir];
+  for (let s = 0; s < 32; s++) if (used[s] !== 0) greedy(table, dir, s, na, ua, va, reverse);
+}
+
+/** What the face of a cell in one direction looks like, as a number that is the same for faces that may be joined. 0: it cannot be seen. */
+function faceOf(cells, table, i, dir, shaped) {
+  const c = cells[i], num = c & 1023, b = cells[i + AT[dir]], bn = b & 1023, bk = table[bn], cube = (b & 0x1c00) === 0;
+  if ((table[num] & 4) === 0) {
+    if (b !== 0 && (cube ? (bk & 8) !== 0 || bn === num : (bk & 8) !== 0 && FULL_SIDE[(b >> 10) * 6 + (dir ^ 1)] === 1)) return 0;
+    return num | ((c >> 13) & 3) << 10;
+  }
+  if (b !== 0 && (bk & 8) !== 0 && (cube || (shaped && FULL_SIDE[(b >> 10) * 6 + (dir ^ 1)]))) return 0;
+  const above = cells[i + PY], over = above & 1023, low = over !== num && !((table[over] & 8) !== 0 && (above & 0x1c00) === 0), key = num | (low ? LOWERED : 0);
+  // A post or a plant that stands in the water has no walls of water around it.
+  if (b !== 0 && dir !== 2 && dir !== 3 && ((bk & 16) !== 0 || (b & 0x1c00) === POST)) return 0;
+  if (bn !== num) return key;
+  // The same liquid next door: only the strip above its lower surface shows.
+  if (low || dir === 2 || dir === 3) return 0;
+  const beside = cells[i + AT[dir] + PY];
+  if ((beside & 1023) === num || ((table[beside & 1023] & 8) !== 0 && (beside & 0x1c00) === 0)) return 0;
+  return key | STRIP;
 }
 
 function greedy(table, dir, s, na, ua, va, reverse) {
-  for (let v = 0; v < 32; v++) for (let u = 0; u < 32;) {
-    const key = mask[u + v * 32];
-    if (key === 0) { u++; continue; }
-    const low = (key & (LOWERED | STRIP)) !== 0 && na !== 1;             // sides of a liquid do not merge upwards
-    let w = 1, h = 1;
-    while (u + w < 32 && mask[u + w + v * 32] === key) w++;
-    if (!low) grow: for (; v + h < 32; h++) for (let k = 0; k < w; k++) if (mask[u + k + (v + h) * 32] !== key) break grow;
-    for (let j = 0; j < h; j++) mask.fill(0, u + (v + j) * 32, u + w + (v + j) * 32);
-    emit(table[key & 1023], key, dir, s, na, ua, va, reverse, u, v, w, h);
-    u += w;
+  const at = s << 10;
+  for (let v = 0, rows = used[s]; v < 32; v++) {
+    if ((rows & (1 << v)) === 0) continue;
+    const row = at | v << 5;
+    for (let u = 0; u < 32;) {
+      const key = mask[row + u];
+      if (key === 0) { u++; continue; }
+      const low = (key & (LOWERED | STRIP)) !== 0 && na !== 1;           // sides of a liquid do not merge upwards
+      let w = 1, h = 1;
+      while (u + w < 32 && mask[row + u + w] === key) w++;
+      if (!low) grow: for (; v + h < 32; h++) for (let k = row + u + h * 32, end = k + w; k < end; k++) if (mask[k] !== key) break grow;
+      for (let j = 0; j < h; j++) for (let k = row + u + j * 32, end = k + w; k < end; k++) mask[k] = 0;
+      emit(table[key & 1023], key, dir, s, na, ua, va, reverse, u, v, w, h);
+      u += w;
+    }
   }
+  used[s] = 0;
 }
 
 const point = [0, 0, 0];
 function emit(kind, key, dir, s, na, ua, va, reverse, u, v, w, h) {
+  if ((kind & 32) !== 0) return;
   const sink = (kind & 3) === 2 ? clearOut : solidOut, lowered = (key & LOWERED) !== 0, num = key & 1023;
   let plane = (s + (dir & 1 ? 0 : 1)) * 16, v0 = v * 16, v1 = (v + h) * 16;
   if (lowered && dir === 2) plane -= 16 - LOW;
@@ -250,6 +304,7 @@ function emit(kind, key, dir, s, na, ua, va, reverse, u, v, w, h) {
   if ((key & STRIP) !== 0) v0 += LOW;
   const a = dir | (lowered && dir === 2 ? 128 : 0), b = (key & 0xc00) >> 6;
   const both = lowered && dir === 2 ? 2 : 1;                             // a liquid surface is also seen from below
+  if (both === 2) sink.under = true;
   for (let side = 0; side < both; side++) {
     const o = sink.next(), back = side === 1 ? !reverse : reverse;
     for (let k = 0; k < 4; k++) {
@@ -262,6 +317,7 @@ function emit(kind, key, dir, s, na, ua, va, reverse, u, v, w, h) {
 
 function shapeCell(cells, table, i, x, y, z) {
   const c = cells[i], code = c >> 10, num = c & 1023, kind = table[num], sink = (kind & 3) === 2 ? clearOut : solidOut;
+  if ((kind & 32) !== 0) return;
   for (const q of SHAPES[code]) {
     if (q.cover !== null) {
       const b = cells[i + AT[q.dir]];
@@ -280,12 +336,25 @@ function shapeCell(cells, table, i, x, y, z) {
   }
 }
 
+// Two upright pictures that cross, each seen from both sides. A plant stands a little off the middle, different in every cell, so a meadow has no rows.
+const CROSS = [[3, 3, 13, 13], [13, 3, 3, 13]];
+function plantCell(c, x, y, z) {
+  const h = Math.imul(x * 73 + 11, 40503) ^ Math.imul(z * 151 + 7, 30011) ^ Math.imul(y + 3, 7919), dx = (h >> 4 & 3) - 1, dz = (h >> 7 & 3) - 1, kind = 64 | (h >> 10 & 3) << 4;
+  for (const [ax, az, bx, bz] of CROSS) for (let side = 0; side < 2; side++) {
+    const o = solidOut.next();
+    for (let k = 0; k < 4; k++) {
+      const v = side ? 3 - k : k, u1 = v === 1 || v === 2, top = v > 1;
+      solidOut.put(o + k * 4, x * 16 + (u1 ? bx : ax) + dx, y * 16 + (top ? 16 : 0), z * 16 + (u1 ? bz : az) + dz, c & 1023, 2 | (u1 ? 16 : 0) | (top ? 32 : 0) | 64, kind, top ? 255 : 120, 255);
+    }
+  }
+}
+
 const alone = new Uint16Array(PADDED);
 /** Meshes a single cell with nothing around it, a cube too, with all its edges free. */
 export function meshOne(cell, table) {
   solidOut.clear(); clearOut.clear();
   alone[ORIGIN] = cell;
-  shapeCell(alone, table, ORIGIN, 0, 0, 0);
+  if ((table[cell & 1023] & 16) !== 0) plantCell(cell, 0, 0, 0); else shapeCell(alone, table, ORIGIN, 0, 0, 0);
   alone[ORIGIN] = 0;
   return { solid: solidOut.take(), clear: clearOut.take() };
 }

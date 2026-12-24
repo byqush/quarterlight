@@ -8,13 +8,16 @@
 //
 // Only real keys, real mouse movements and real clicks reach the game. After every call the tool says what appeared on the screen, which
 // sounds started, what went wrong and where you stand. Between two calls the page draws nothing, so an open session costs the machine next to nothing.
+//
+// The hands and eyes are exported for tools/journeys: enter, command, press, picture, sheet, where. They work on a session
+//   { id, opts: { size, quality, only, touch, pad, calm, port? }, url, browser, server, data, players: Map, sheet: [], count: 0, folder? }
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { TMP, help, main, rel, sleep } from './lib-args.mjs';
+import { TMP, help, isMain, main, rel, sleep } from './lib-args.mjs';
 import { launch, takeTurn } from './lib-browser.mjs';
 import { startServer } from './lib-server.mjs';
 import { eyes } from './lib-drive-page.mjs';
@@ -28,7 +31,7 @@ const SPEC = {
   touch: ['flag', false, 'a phone: touch instead of a mouse (use --size 844x390)'],
   pad: ['flag', false, 'a gamepad is plugged in'],
   calm: ['flag', false, 'the system asks for reduced motion'],
-  join: ['text', null, 'use the server of another open session instead of an own one'],
+  join: ['text', null, 'use the server of another open session, or one that runs already, for example http://127.0.0.1:9620 (START.bat --port 9620)'],
   data: ['text', null, 'keep the data in this folder (default: a fresh one, removed at the end)'],
   keep: ['number', 12, 'minutes without a command after which the session closes itself'],
   daemon: ['flag', false, 'internal'],
@@ -36,6 +39,8 @@ const SPEC = {
 const USAGE = 'node tools/drive.mjs open <session> [options]   |   node tools/drive.mjs <session> "command" ...   |   node tools/drive.mjs close <session>';
 const DIR = path.join(TMP, 'drive');
 const fileOf = id => path.join(DIR, `${id}.json`);
+const folderOf = s => s.folder ?? path.join(DIR, s.id);
+const LOCAL = /^http:\/\/127\.0\.0\.1:\d+\/?$/;
 const RAD = Math.PI / 180, PER_PIXEL = 0.0022;                       // the constant of client/kernel/input.js
 const NAMES = { esc: 'Escape', escape: 'Escape', enter: 'Enter', return: 'Enter', space: 'Space', shift: 'Shift', ctrl: 'Control', control: 'Control', alt: 'Alt', tab: 'Tab', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', backspace: 'Backspace', delete: 'Delete', home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown' };
 const keyOf = k => NAMES[k.toLowerCase()] ?? (/^f\d+$/i.test(k) ? k.toUpperCase() : k);
@@ -45,7 +50,7 @@ const pct = (list, q) => [...list].sort((a, b) => a - b)[Math.min(list.length - 
 const side = deg => Math.abs(deg) < 8 ? 'ahead' : Math.abs(deg) > 172 ? 'behind' : `${Math.abs(deg)}° ${deg > 0 ? 'right' : 'left'}`;
 
 // ── the hands of one player ─────────────────────────────────────────────
-const where = p => p.page.evaluate(() => window.__drive.where());
+export const where = p => p.page.evaluate(() => window.__drive.where());
 
 async function moveBy(p, dx, dy) {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 40));
@@ -128,15 +133,15 @@ async function finger(p, points, ms, hold = 0) {
   await send('touchEnd', null);
 }
 
-const picture = async (p, s, name) => {
-  const file = path.join(DIR, s.id, `${String(++s.count).padStart(3, '0')}-${(name ?? 'shot').replace(/[^\w-]+/g, '-')}.jpg`);
+export const picture = async (p, s, name) => {
+  const file = path.join(folderOf(s), `${String(++s.count).padStart(3, '0')}-${(name ?? 'shot').replace(/[^\w-]+/g, '-')}.jpg`);
   await p.page.screenshot({ path: file, type: 'jpeg', quality: 82 });
   s.sheet.push({ file, label: `${p.name}: ${name ?? 'shot'}` });
   return file;
 };
 
 /** All pictures since the last sheet on one page: one look instead of ten. */
-async function sheet(s, name = 'sheet', cols) {
+export async function sheet(s, name = 'sheet', cols) {
   const list = s.sheet.splice(0);
   if (!list.length) throw new Error('there are no pictures since the last sheet');
   const n = cols ?? (list.length <= 4 ? Math.min(2, list.length) : 3), wide = n === 1 ? 1600 : n === 2 ? 800 : 620;
@@ -144,10 +149,19 @@ async function sheet(s, name = 'sheet', cols) {
   try {
     const box = ({ file, label }) => `<figure><img src="data:image/jpeg;base64,${fs.readFileSync(file).toString('base64')}"><figcaption>${label.replace(/[<&]/g, '')}</figcaption></figure>`;
     await page.setContent(`<style>body{margin:0;display:grid;grid-template-columns:repeat(${n},1fr);gap:4px;background:#000}figure{margin:0}img{width:100%;display:block}figcaption{font:14px sans-serif;color:#fff;padding:2px 6px}</style>${list.map(box).join('')}`, { waitUntil: 'load' });
-    const file = path.join(DIR, s.id, `${String(++s.count).padStart(3, '0')}-${name.replace(/[^\w-]+/g, '-')}.jpg`);
+    const file = path.join(folderOf(s), `${String(++s.count).padStart(3, '0')}-${name.replace(/[^\w-]+/g, '-')}.jpg`);
     await page.screenshot({ path: file, type: 'jpeg', quality: 84, fullPage: true });
     return `${rel(file)}  (${list.map(l => l.label).join(' | ')})`;
   } finally { await context.close(); }
+}
+
+/** Clicks the control a person would click, or taps it. Answers what was hit: { kind, label, x, y, scrolled, disabled, by: what lay over it }. */
+export async function press(p, text) {
+  const f = await p.page.evaluate(t => window.__drive.find(t), text);
+  if (f.missing) throw new Error(`nothing on the screen says "${text}". There is: ${f.near.join(' / ') || 'no control at all'}`);
+  if (p.touch) await p.page.touchscreen.tap(f.x, f.y); else { p.mouse = [f.x, f.y]; await p.page.mouse.move(f.x, f.y); await sleep(60); await p.page.mouse.click(f.x, f.y, { delay: 50 }); }
+  await sleep(120);
+  return f;
 }
 
 // ── the commands ────────────────────────────────────────────────────────
@@ -161,10 +175,7 @@ const COMMANDS = {
   release: ['release <key>', '', async (p, [k]) => { await p.page.keyboard.up(keyOf(k)); }],
   type: ['type "<text>"', 'types into the field that has the focus', async (p, args) => { await p.page.keyboard.type(args.join(' '), { delay: 25 }); }],
   press: ['press "<words on a button>"', 'clicks the control a person would click, or taps it on a phone', async (p, args) => {
-    const text = args.join(' '), f = await p.page.evaluate(t => window.__drive.find(t), text);
-    if (f.missing) throw new Error(`nothing on the screen says "${text}". There is: ${f.near.join(' / ') || 'no control at all'}`);
-    if (p.touch) await p.page.touchscreen.tap(f.x, f.y); else { p.mouse = [f.x, f.y]; await p.page.mouse.move(f.x, f.y); await sleep(60); await p.page.mouse.click(f.x, f.y, { delay: 50 }); }
-    await sleep(120);
+    const f = await press(p, args.join(' '));
     return `${f.kind} "${f.label}" at ${f.x},${f.y}${f.scrolled ? ', after scrolling to it' : ''}${f.disabled ? ', IT IS DISABLED' : ''}${f.by ? `, BUT ${f.by} LIES OVER IT and got the click` : ''}`;
   }],
   click: ['click [x y] [left|right|middle] [ms]', 'without a place: where the crosshair or the mouse is', async (p, args) => {
@@ -214,6 +225,7 @@ const COMMANDS = {
     if (what === 'kill') { s.server.child.kill('SIGKILL'); await s.server.exited; } else if (what !== 'start') await s.server.stop();
     if (what === 'stop' || what === 'kill') return 'the server is gone. Bring it back with: server start';
     s.server = await startServer({ port, only: s.opts.only, data: s.data });
+    s.url = s.server.url;
     return 'the server runs again';
   }],
   log: ['log [lines]', 'the last lines of the server', (p, [n], s) => s.server ? s.server.tail(num(n, 20)).split('\n') : 'this session uses the server of another one'],
@@ -227,7 +239,8 @@ async function started(p) {
   if (halt) throw new Error(`the page gave up: ${halt}`);
 }
 
-async function enter(s, name, { as, world } = {}) {
+/** A new player with an own browser context: at the title screen, or at once in a world when `as` is given. */
+export async function enter(s, name, { as, world } = {}) {
   if (s.players.has(name)) throw new Error(`${name} is here already`);
   const { opts } = s, [width, height] = opts.size, t0 = Date.now();
   const context = await s.browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: opts.calm ? 'reduce' : 'no-preference', ...(opts.touch && { hasTouch: true, isMobile: true }) });
@@ -245,7 +258,7 @@ async function enter(s, name, { as, world } = {}) {
     await page.goto(url.href, { waitUntil: 'commit', timeout: 30000 });
     await started(p);
   } catch (err) {
-    const file = path.join(DIR, s.id, 'failed.jpg');
+    const file = path.join(folderOf(s), 'failed.jpg');
     await page.screenshot({ path: file, type: 'jpeg', timeout: 5000 }).catch(() => {});
     await context.close();
     throw new Error(`${err.message}\n${p.errors.join('\n')}\nWhat it looked like: ${rel(file)}`);
@@ -268,6 +281,14 @@ async function report(p, say, several) {
   say(`${tag}now: ${at}${w.mode && w.mode !== 'play' ? `, mode ${w.mode}` : ''}${w.open ? ', something is open on the screen' : ''}${w.prompt ? `, prompt "${w.prompt}"` : ''}${w.online === false ? ', NOT CONNECTED' : ''}`);
 }
 
+/** Does one line for one player and answers what the command has to say. */
+export async function command(s, p, text) {
+  const [word, ...args] = words(text), found = COMMANDS[word];
+  if (!found) throw new Error(`there is no command "${word}". There are: ${Object.keys(COMMANDS).join(' ')}`);
+  if (!p) throw new Error('nobody is left in this session');
+  return found[2](p, args, s, text.slice(word.length).trim());
+}
+
 async function run(s, list, say) {
   const release = await takeTurn(), pages = () => [...s.players.values()].filter(p => !p.page.isClosed());
   const all = on => Promise.all(pages().map(p => p.page.evaluate(v => window.__drive?.hold(v), on).catch(() => {})));
@@ -276,11 +297,8 @@ async function run(s, list, say) {
     await sleep(120);
     for (const line of list) {
       const named = /^([^\s:]+):\s+(.*)$/s.exec(line), who = named && s.players.has(named[1]) ? named[1] : null, text = who ? named[2] : line;
-      const p = who ? s.players.get(who) : s.players.values().next().value, [word, ...args] = words(text), command = COMMANDS[word];
       say(`> ${line}`);
-      if (!command) throw new Error(`there is no command "${word}". There are: ${Object.keys(COMMANDS).join(' ')}`);
-      if (!p) throw new Error('nobody is left in this session');
-      const out = await command[2](p, args, s, text.slice(word.length).trim());
+      const out = await command(s, who ? s.players.get(who) : s.players.values().next().value, text);
       for (const l of out === undefined ? [] : [out].flat()) say(`  ${l}`);
     }
   } catch (err) {
@@ -310,7 +328,8 @@ async function daemon(id, opts) {
   const touch = () => { clearTimeout(idle); idle = setTimeout(leave, opts.keep * 60000); };
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(signal, leave);
   try {
-    if (opts.join) s.url = JSON.parse(fs.readFileSync(fileOf(opts.join), 'utf8')).url;
+    if (LOCAL.test(opts.join ?? '')) s.url = opts.join;
+    else if (opts.join) s.url = JSON.parse(fs.readFileSync(fileOf(opts.join), 'utf8')).url;
     else {
       s.data = opts.data ? path.resolve(opts.data) : path.join(TMP, 'data', `drive-${id}-${process.pid}`);     // kept while the session lives, so that the server can be restarted
       fs.mkdirSync(s.data, { recursive: true });
@@ -362,14 +381,14 @@ const ask = (s, message) => new Promise((done, fail) => {
 
 const list = () => Object.values(COMMANDS).map(([form, text]) => `  ${form.padEnd(46)}${text}`).join('\n');
 
-await main(`${USAGE}\n\nCommands:\n${list()}\n\nOptions of open:`, SPEC, async opts => {
+if (isMain(import.meta.url)) await main(`${USAGE}\n\nCommands:\n${list()}\n\nOptions of open:`, SPEC, async opts => {
   const [first, second] = opts._;
   if (opts.daemon) return daemon(first, opts);
   if (!first) { console.log(`${help(USAGE, SPEC)}\nCommands:\n${list()}`); return 1; }
   if (first === 'open') {
     if (!/^[\w-]{1,30}$/.test(second ?? '')) throw new Error('A session needs a name of letters and digits, for example: node tools/drive.mjs open l07');
     if (session(second)) throw new Error(`The session ${second} is open already. Use it, or close it first.`);
-    if (opts.join && !session(opts.join)) throw new Error(`There is no open session ${opts.join} to join.`);
+    if (opts.join && !LOCAL.test(opts.join) && !session(opts.join)) throw new Error(`There is no open session ${opts.join} to join.`);
     fs.mkdirSync(DIR, { recursive: true });
     fs.rmSync(fileOf(second), { force: true });
     const log = fs.openSync(path.join(DIR, `${second}.log`), 'w');

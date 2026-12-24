@@ -1,0 +1,133 @@
+{
+ "runs": [
+  {
+   "at": "2026-12-23T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "load": 0.94,
+    "browsers": 3,
+    "busy": true,
+    "why": "94% of the processor was at work for others, 3 other browsers were drawing"
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "seeker",
+   "title": "5. Seeker",
+   "state": "incomplete",
+   "clean": true,
+   "ms": 5741,
+   "steps": [
+    {
+     "id": "arrival",
+     "title": "Arrives in the city Ida left behind",
+     "state": "passed",
+     "ms": 5741,
+     "proofs": [
+      "Ann is counted as a visitor of Overglass"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/001-arrival.jpg",
+       "label": "Ann: arrival"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "trace",
+     "title": "Finds a trace of Ida",
+     "state": "absent",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": [],
+     "error": "Missing: the service \"hunt\". Not written: where the first trace lies. The proof has to be hunt:clue for Ann, once and never twice."
+    },
+    {
+     "id": "journal",
+     "title": "Opens the journal and reads it there",
+     "state": "absent",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": [],
+     "error": "Missing: the service \"hunt\". Not written: what the journal (key J) shows of a clue."
+    },
+    {
+     "id": "nerve",
+     "title": "Solves the trial of nerve",
+     "state": "absent",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": [],
+     "error": "Missing: the service \"hunt\", the service \"race\", the world \"chutes\". Not written: how it is solved. The proof has to be hunt:quarter for Ann, after a race:mile."
+    },
+    {
+     "id": "memory",
+     "title": "Solves the trial of memory",
+     "state": "absent",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": [],
+     "error": "Missing: the service \"hunt\", the world \"repair-shop\". Not written: how it is solved. The proof has to be hunt:quarter for Ann."
+    },
+    {
+     "id": "craft",
+     "title": "Solves the trial of craft",
+     "state": "absent",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": [],
+     "error": "Missing: the service \"hunt\", the world \"unfinished\". Not written: how it is solved. The proof has to be hunt:quarter for Ann."
+    },
+    {
+     "id": "fourth",
+     "title": "Is given the fourth quarter by somebody else",
+     "state": "absent",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": [],
+     "error": "Missing: the service \"hunt\". Not written: how it is handed over. The proof has to be hunt:given from Bob to Ann, and that Ann could not use her own."
+    },
+    {
+     "id": "finale",
+     "title": "Starts the last cabinet",
+     "state": "absent",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": [],
+     "error": "Missing: the service \"hunt\". Not written: where it stands. The proof has to be hunt:finale for Ann, and refused with three quarters."
+    }
+   ]
+  }
+ ]
+}

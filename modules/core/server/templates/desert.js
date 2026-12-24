@@ -1,12 +1,12 @@
 // Dunes at the end of the day, and an amusement arcade that the sand has half taken back.
 import { SHAPE } from '../../../../shared/cells.js';
-import { blocks, Ground, scatter, along, smooth, mix } from './lib.js';
+import { blocks, Ground, scatter, along, green, smooth, mix } from './lib.js';
 
 const FLOOR = 24;                                                   // the arcade floor
 const HALL = { x0: 104, x1: 155, z0: 78, z1: 113 };                 // its walls; the front looks along +Z
 
 export const desert = {
-  id: 'core:desert', title: 'Dune Arcade', version: 1, size: [8, 3, 8],
+  id: 'core:desert', title: 'Dune Arcade', version: 2, size: [8, 3, 8],
   blurb: 'Long dunes, a red sky and a ruined arcade with a few screens still glowing.',
   env: {
     time: 18.35, zenith: '#2a2a62', horizon: '#ff9a58', ground: '#6b4038', sun: '#ffbf80', sunPower: 1.15, fog: '#c07a58', fogDensity: 0.0036,
@@ -51,6 +51,7 @@ export const desert = {
       if (pick < 0.4) { const h = random.int(2, 5); w.box(x, y, z, x, y + h - 1, z, b('cactus')); if (h > 3) { w.box(x + 1, y + 2, z, x + 1, y + 3, z, b('cactus')); w.set(x - 1, y + 1, z, b('cactus')); } } else if (pick < 0.8) w.prop('core:rock', x, g.feet(x, z) - 0.2, z, { yaw: random.range(0, 6.28), scale: random.range(0.6, 1.7), data: { color: '#b98a62' } });
       else w.prop('core:bush', x, g.feet(x, z), z, { yaw: random.range(0, 6.28), scale: random.range(0.5, 0.8) });
     });
+    green(w, g, b, { soil: ['sand', 'sand-red'], grass: ['shrub-dead', 'shrub-dead', 'grass-tall-dry'], thick: 0.035, ok: away });
     w.prop('core:telescope', start.x + 4, sy, start.z - 3, { yaw: 0.2 });
     w.prop('core:bench', start.x - 4, sy, start.z - 1, { yaw: Math.PI + 0.3, data: { color: '#8b6239' } });
     w.spawn(start.x + 0.5, sy, start.z + 1, 0.22);

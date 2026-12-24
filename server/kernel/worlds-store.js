@@ -101,7 +101,9 @@ export function createWorldStore({ db, log }) {
       }
     },
     /** The chunks as they are stored: data is run-length pairs (shared/protocol.js), deflated. */
-    chunks: id => db.all('SELECT cx, cy, cz, data FROM world_chunks WHERE world_id = ?', id).map(c => ({ ...c })),
+    chunks: (id, { after = null, limit = -1 } = {}) => (after
+      ? db.all('SELECT cx, cy, cz, data FROM world_chunks WHERE world_id = ? AND (cx, cy, cz) > (?, ?, ?) ORDER BY cx, cy, cz LIMIT ?', id, ...after, limit)
+      : db.all('SELECT cx, cy, cz, data FROM world_chunks WHERE world_id = ? ORDER BY cx, cy, cz LIMIT ?', id, limit)).map(c => ({ ...c })),
     /** chunks: [{ cx, cy, cz, cells }], cells null or empty deletes the chunk. */
     saveChunks(id, chunks) {
       const packed = chunks.map(({ cx, cy, cz, cells }) => ({ cx, cy, cz, data: cells?.some(c => c !== 0) ? packCells(cells) : null }));

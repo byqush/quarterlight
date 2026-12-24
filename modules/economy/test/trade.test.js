@@ -125,7 +125,7 @@ test('300 offers: pages, search, kinds and order, each answered within 10 ms', a
   assert.equal((await bob.request('economy.offers', { mine: true })).offers.length, 0);
 
   for (const ask of [{}, { sort: 'cheap', from: 240 }, { search: 'e' }, { kind: 'tool', sort: 'dear' }, { mine: true }]) for (let i = 0; i < 4; i++) await cat.request('economy.offers', ask);
-  const { p95 } = k.metrics._snapshot().timings['net.economy.offers'];
+  const { p95 } = k.metrics.snapshot().timings['net.economy.offers'];
   assert.ok(p95 < 10, `19 of 20 answers should take less than 10 ms, it was ${p95} ms`);
   offers.clear(BOARD);
 });

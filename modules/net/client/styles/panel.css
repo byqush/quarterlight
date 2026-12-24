@@ -1,0 +1,34 @@
+/* Owner: W08.5. Every class begins with net-panel or net-line. */
+
+/* ── under the performance panel: the same width, the same letters, one edge that says how the line is ──────────── */
+.net-panel { --edge: var(--teal); width: 17rem; padding: 0.55rem 0.8rem 0.65rem; background: var(--ink); border-left: 2px solid var(--edge); font: 500 var(--t-sm)/1.45 var(--font-ui); text-align: left; text-shadow: none; font-variant-numeric: tabular-nums; }
+.net-panel[data-grade=fair] { --edge: var(--bulb); }
+.net-panel[data-grade=poor], .net-panel[data-grade=gone] { --edge: var(--rose); }
+.net-panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem; font: 600 var(--t-md)/1.3 var(--font-tight); }
+.net-panel-grade { display: flex; align-items: center; gap: 0.45rem; }
+.net-panel-grade::before { content: ''; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--edge); }
+.net-panel-curve { display: grid; margin-bottom: 0.35rem; }                    /* one lies on the other without being lifted over the rest of the HUD */
+.net-panel-curve > * { grid-area: 1 / 1; }
+.net-panel-curve canvas { display: block; width: 100%; min-width: 0; height: 2.6rem; }
+.net-panel-scale { place-self: start; margin-top: 0.15rem; padding-right: 0.3rem; background: var(--ink); color: var(--ash); font-size: var(--t-xs); line-height: 1.1; }
+.net-panel-line { display: flex; justify-content: space-between; gap: 1rem; white-space: nowrap; }
+.net-panel-line[hidden] { display: none; }
+.net-panel-line > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ash); }
+.net-panel-line > span:last-child { flex: none; }
+.net-panel-line > [data-state=fair] { color: var(--bulb); }
+.net-panel-line > [data-state=poor] { color: var(--rose); }
+.net-panel section { margin-top: 0.35rem; padding-top: 0.3rem; border-top: 1px solid var(--line); }
+.net-panel section[hidden], .net-panel-kinds:not(:has(> :not([hidden]))) { display: none; }
+.net-panel-kind .icon { margin-right: 0.35rem; vertical-align: -0.12em; }
+.net-panel-kind[data-way=in] .icon:nth-child(2), .net-panel-kind[data-way=out] .icon:nth-child(1) { display: none; }
+.net-panel-title { color: var(--paper-dim); }
+
+/* Where the window is too low for both, this one stands beside the other instead of running out of the picture. */
+@media (min-width: 761px) { .hud-slot.at-left:has(> [data-hud='net.panel']) { flex-wrap: wrap; align-content: flex-start; } }
+@media (max-width: 760px), (max-height: 480px) { .net-panel-kinds.net-panel-kinds, .net-panel-staff.net-panel-staff { display: none; } }
+
+/* ── the sign for a poor line ────────────────────────────────────────────────────────────────────────────────── */
+.net-line { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.9rem 0.5rem 0.75rem; background: var(--ink); border-left: 3px solid var(--rose); border-radius: var(--corner); box-shadow: var(--lift); font-weight: 500; line-height: 1.3; text-align: left; text-shadow: none; animation: net-line-in 240ms var(--ease); }
+.net-line > .icon { flex: none; color: var(--rose); }
+.net-line-key[hidden] { display: none; }
+@keyframes net-line-in { from { opacity: 0; transform: translateY(-0.4rem); } }

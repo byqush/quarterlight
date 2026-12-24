@@ -7,6 +7,7 @@ import { sound, midi } from './audio-kit.js';
  * cut    lowpass per note: [base Hz, extra Hz at the start, seconds to fall back, resonance]. Left out: only the filter of the strip works
  * fm     [frequency ratio, depth, decay in seconds] pairs that bend the first oscillator: tines, bells, glass
  * vib    [Hz, cents, seconds before it begins]
+ * slide  [semitones, seconds]: begins that far beside the note and arrives after so long
  */
 export const PATCHES = {
   strings: { osc: [['sawtooth', -8, 0.3, 0], ['sawtooth', 7, 0.3, 0]], a: 0.9, d: 0.5, s: 0.9, r: 1.8 },
@@ -20,6 +21,15 @@ export const PATCHES = {
   sub: { osc: [['sine', 0, 0.8, 0], ['triangle', 0, 0.16, 0]], a: 0.03, d: 0.4, s: 0.85, r: 0.3 },
   drive: { osc: [['sawtooth', -5, 0.4, 0], ['square', 4, 0.35, 0]], a: 0.003, d: 0.2, s: 0.45, r: 0.06, cut: [200, 1100, 0.09, 4] },
   lead: { osc: [['triangle', 0, 0.45, 0], ['sawtooth', 6, 0.13, 0]], a: 0.04, d: 0.4, s: 0.75, r: 0.35, vib: [5.1, 9, 0.28] },
+  wide: { osc: [['sawtooth', -13, 0.17, 0], ['sawtooth', -5, 0.2, 0], ['sawtooth', 6, 0.2, 0], ['sawtooth', 14, 0.17, 0]], a: 0.12, d: 0.6, s: 0.85, r: 1.2 },
+  soar: { osc: [['sawtooth', -8, 0.2, 0], ['sawtooth', 9, 0.2, 0], ['triangle', 0, 0.34, 0]], a: 0.05, d: 0.5, s: 0.8, r: 0.6, vib: [5.3, 11, 0.35] },
+  deep: { osc: [['sine', 0, 0.7, 0], ['triangle', 0, 0.3, 0], ['sawtooth', 5, 0.2, 0]], a: 0.005, d: 0.4, s: 0.7, r: 0.09, cut: [150, 460, 0.13, 1.4] },
+  pizz: { osc: [['triangle', 0, 0.6, 0], ['sine', 2, 0.3, 1]], a: 0.002, d: 0.3, s: 0, r: 0.12, cut: [500, 1900, 0.06, 0.9] },
+  reed: { osc: [['square', 0, 0.16, 0], ['triangle', 3, 0.42, 0]], a: 0.045, d: 0.3, s: 0.8, r: 0.22, vib: [4.7, 7, 0.4], cut: [800, 700, 0.4, 0.7] },
+  chip: { osc: [['square', 0, 0.3, 0]], a: 0.002, d: 0.35, s: 0.35, r: 0.05, vib: [6.2, 14, 0.22] },
+  blip: { osc: [['square', 0, 0.3, 0]], a: 0.001, d: 0.11, s: 0, r: 0.03 },
+  toy: { osc: [['triangle', 0, 0.85, 0], ['square', 0, 0.1, 0]], a: 0.002, d: 0.3, s: 0.7, r: 0.04 },
+  rise: { osc: [['sawtooth', -11, 0.2, 0], ['sawtooth', 10, 0.2, 0], ['sawtooth', 0, 0.16, 1]], a: 6, d: 4, s: 1, r: 0.05, slide: [-12, 15] },
   brass: { osc: [['sawtooth', -7, 0.3, 0], ['sawtooth', 8, 0.3, 0]], a: 0.03, d: 0.35, s: 0.7, r: 0.25, cut: [500, 2300, 0.3, 0.9] },
 };
 
@@ -47,6 +57,7 @@ export function playNote(ctx, to, p, t, note, dur, vel, pan = 0) {
   for (const [type, detune, level, octave] of p.osc) {
     const osc = ctx.createOscillator(), mix = ctx.createGain();
     osc.type = type; osc.detune.value = detune; osc.frequency.value = f * 2 ** octave; mix.gain.value = level;
+    if (p.slide) { osc.detune.setValueAtTime(detune + p.slide[0] * 100, t); osc.detune.linearRampToValueAtTime(detune, t + p.slide[1]); }
     osc.connect(mix).connect(input);
     osc.start(t); osc.stop(stop);
     first ??= osc;
@@ -98,6 +109,11 @@ export default [
   drum('tom', { seconds: 0.7 }, k => {
     k.tone({ f: 150, to: 92, glide: 0.09, gain: 0.7, a: 0.001, d: 0.42 });
     k.hiss({ type: 'lowpass', f: 1500, gain: 0.14, a: 0.001, d: 0.03 });
+  }),
+  drum('boom', { seconds: 2.4 }, k => {                                 // the floor under a big moment
+    const w = k.warm(1.7);
+    k.tone({ f: 118, to: 36, glide: 0.5, gain: 0.8, a: 0.002, hold: 0.1, d: 2 }, w);
+    k.hiss({ type: 'lowpass', f: 900, to: 120, glide: 0.7, gain: 0.3, a: 0.001, d: 0.9 }, w);
   }),
   drum('tick', { variants: 3, seconds: 0.1 }, k => k.body({ f: k.vary(1150, 0.08), modes: [[1, 0.8, 1], [2.7, 0.3, 0.4]], gain: 0.4, d: 0.02 })),
   drum('crash', { stereo: true, seconds: 2.6 }, k => {

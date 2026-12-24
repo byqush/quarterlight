@@ -1,12 +1,17 @@
 // The ways a body moves. Each mode is a small object with enter, step and exit; step runs exactly 60 times a second.
 // They read p (the player), its body p.body, what surrounds it p.around, the numbers that hold here p.here, and the input.
 import { BODY } from '../../shared/constants.js';
+import { MOVE } from '../../shared/physics.js';
 
 const COYOTE = 0.1;              // seconds after a ledge in which a jump still counts
 const BUFFER = 0.13;             // seconds a jump pressed too early is remembered
 const FALL_LIMIT = 55;
 const FLOAT = 1.36;              // how deep the feet hang while the head is above water
 const TAP = 0.3;                 // seconds between the two taps that start and end flying
+const PULL = { low: 1.05, over: 0.93, grip: 0.36, fast: 18, room: 0.02 };   // an edge: height above the take-off that a jump does not manage alone, how far hands reach above
+                                 // the highest point of a jump (2.4 m in all), least height above the feet, fall at which hands slip off, forgiven rounding
+const KICKS = 3;                 // jumps off walls without touching ground
+const THROWN = 0.42;             // seconds after such a jump until one steers as freely as before
 const NO_STEP = { step: 0, snap: 0, edge: false, bounce: true };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -15,6 +20,10 @@ const ease = (k, dt) => 1 - Math.exp(-k * dt);
 export function createModes(p) {
   const { body: b, around, here, wish } = p, timer = { jump: -9, ground: -9, slide: -9, climb: -9, swim: -9, tap: -9, seat: 0 };
   const opts = { step: BODY.step, snap: BODY.step, edge: false, bounce: true };
+  // Since the last hold on something: height of the take-off, wall jumps, the wall of the last one, and the speed a wall has just swallowed.
+  const air = { from: 0, kicks: 0, x: 0, z: 0, thrown: -9, carry: 0, carryAt: -9 }, edge = { x: 0, y: 0, z: 0, deep: false }, near = { x: 0, z: 0 };
+  const pull = { on: false, t: 0, time: 0.3, x0: 0, y0: 0, z0: 0, vx: 0, vz: 0 };
+  let downhill = 0;
   let tossed = false;            // thrown up by a trampoline: plain gravity, or every bounce would be higher than the last
 
   // ── shared pieces ─────────────────────────────────────────────────────
@@ -61,12 +70,14 @@ export function createModes(p) {
 
   // ── on foot and in the air ────────────────────────────────────────────
   const foot = {
+    enter() { air.from = b.y; air.carry = 0; },
     step(_, input, dt) {
       aim(input);
       if (around.level > b.height * 0.62 && p.clock - timer.swim > 0.35) { p.setMode('swim'); modes.swim.step(p, input, dt); return; }
       if (mayClimb()) { p.setMode('climb'); return; }
       const speed = Math.hypot(b.vx, b.vz);
       if (b.grounded && input.pressed('crouch') && speed > BODY.walk * 1.2 * here.speed && p.clock - timer.slide > 0.45) { p.setMode('slide'); modes.slide.step(p, input, dt); return; }
+      if (!b.grounded && input.pressed('jump') && kickOff()) { fall(dt); opts.edge = false; opts.bounce = true; p.move(dt, opts); p.mode = 'air'; return; }
       if (!b.grounded && wantsGlide(input)) { p.setMode('glide'); return; }
 
       const low = input.held('crouch');
@@ -90,17 +101,57 @@ export function createModes(p) {
         fall(dt, tossed ? 1 : p.rising && !held ? 2.3 : Math.abs(b.vy) < 1.4 && held ? 0.72 : b.vy < 0 ? 1.12 : 1);
       }
       opts.edge = low && !jumped; opts.bounce = !low;
+      const { vx, vz } = b, fell = !b.grounded;
       p.move(dt, opts);
       if (b.bounced) { timer.ground = -9; p.rising = false; tossed = true; }
       if (b.grounded) { timer.ground = p.clock; tossed = false; }
       p.mode = b.grounded || p.clock - timer.ground < 0.06 ? 'walk' : 'air';
+      if (b.grounded) { p.touch?.(); air.from = b.y; } else if (b.y > air.from + jumpHeight() + 0.35) air.from = b.y;      // thrown or blown higher than legs can: the hands count from here
+      if (b.wall && !low) {
+        const into = -(vx * b.wallX + vz * b.wallZ);
+        if (into > air.carry || p.clock - air.carryAt > 0.5) air.carry = into;
+        air.carryAt = p.clock;
+        if (reachesEdge()) p.setMode('climb', edge);
+      } else if (low && fell && b.grounded && Math.hypot(b.vx, b.vz) > BODY.walk * 1.35 * here.speed && p.clock - timer.slide > 0.45 && !p.building) p.setMode('slide');
     },
   };
 
+  const jumpHeight = () => (BODY.jump * here.jump) ** 2 / (2 * Math.max(here.gravity, 1));
+
+  /** Is there an edge in front that the hands can take now? Only for those who push towards it; in the air always, on the ground only at a run. */
+  function reachesEdge() {
+    if (wish.ahead < 0.3 || around.climb || around.level > 0.5 || b.vy < -PULL.fast || here.jump <= 0) return false;
+    const x = -b.wallX, z = -b.wallZ;
+    if ((wish.x * x + wish.z * z) / wish.length < 0.5) return false;
+    if (b.grounded && (!p.sprinting || air.carry < BODY.walk * 0.9 * here.speed)) return false;
+    if (p.building) return false;
+    const lo = b.y > air.from - 0.05 ? Math.max(b.y + PULL.grip, air.from + PULL.low) : b.y + PULL.grip;
+    const hi = Math.min(b.y, air.from) + jumpHeight() + PULL.over + PULL.room;
+    return p.space.ledge(b, x, z, lo, Math.min(hi, b.y + 2.4 + PULL.room), edge) && (edge.deep || !b.grounded);
+  }
+
+  /** Jumps off a wall in the air: three times at most without a hold, and never twice in a row off walls that face the same way. */
+  function kickOff() {
+    if (air.kicks >= KICKS || p.clock - timer.ground <= COYOTE || here.jump <= 0 || here.gravity < 1 || around.level > 0 || p.building) return false;
+    if (!p.space.wallNear(b, 0.32, near) || (air.kicks && near.x * air.x + near.z * air.z > 0.7)) return false;
+    if (b.vy <= 0 && p.space.drop(b, 0.5) < 0.5) return false;    // about to land: this press belongs to the next jump from the ground
+    const into = b.vx * near.x + b.vz * near.z, away = Math.max(6.2 * Math.min(1.2, here.speed), -into * 0.8);
+    b.vx += near.x * (away - into); b.vz += near.z * (away - into);
+    b.vy = Math.max(b.vy * 0.4, 0) + BODY.jump * 0.93 * here.jump;
+    air.kicks++; air.x = near.x; air.z = near.z; air.thrown = p.clock; air.from = b.y; air.carry = 0;
+    timer.jump = -9; p.rising = false;
+    p.feel.kick(near.x, near.z);
+    return true;
+  }
+
   /** In the air one can steer, but speed that is already there is only lost slowly. */
   function steerInAir(tx, tz, dt) {
+    // What is faster than a flight may be melts away, see MOVE in shared/physics.js.
+    const most = MOVE.speeds.air * here.speed, s = Math.hypot(b.vx, b.vz);
+    if (s > most) { const k = (most + (s - most) * Math.exp(-MOVE.airFade * dt)) / s; b.vx *= k; b.vz *= k; }
+    const free = clamp((p.clock - air.thrown) / THROWN, 0.1, 1);
     if (wish.length < 0.05) { const k = ease(0.35, dt); b.vx -= b.vx * k; b.vz -= b.vz * k; return; }
-    const before = Math.hypot(b.vx, b.vz), dx = tx - b.vx, dz = tz - b.vz, far = Math.hypot(dx, dz), a = Math.min(1, 24 * dt / Math.max(far, 1e-6));
+    const before = Math.hypot(b.vx, b.vz), dx = tx - b.vx, dz = tz - b.vz, far = Math.hypot(dx, dz), a = Math.min(1, 24 * free * dt / Math.max(far, 1e-6));
     b.vx += dx * a; b.vz += dz * a;
     const now = Math.hypot(b.vx, b.vz), keep = before - 1.6 * dt;
     if (before > Math.hypot(tx, tz) && now < keep && b.vx * tx + b.vz * tz > 0) { const k = keep / Math.max(now, 1e-6); b.vx *= k; b.vz *= k; }
@@ -112,14 +163,16 @@ export function createModes(p) {
       stance(true);
       const s = Math.hypot(b.vx, b.vz), k = clamp(s + 2.4, s, 11.5 * here.speed) / Math.max(s, 0.01);
       if (k > 1) { b.vx *= k; b.vz *= k; }
+      downhill = 0;
       p.feel.slide();
     },
     step(_, input, dt) {
       aim(input);
       if (tryJump(input)) { p.setMode('air'); p.move(dt, opts); return; }
       let s = Math.hypot(b.vx, b.vz);
-      // Downhill gives speed, uphill takes it. The rest is friction, less of it on ice.
-      s = Math.sqrt(Math.max(0, s * s - 2 * here.gravity * 0.55 * b.stepped)) - (4.6 * (1 - 0.9 * p.slip)) * dt;
+      // Downhill gives speed, uphill takes it. The rest is friction, less of it on ice and hardly any on the way down.
+      downhill += ((b.stepped < -0.002 ? 1 : 0) - downhill) * ease(6, dt);
+      s = Math.sqrt(Math.max(0, s * s - 2 * here.gravity * 0.55 * b.stepped)) - (4.6 - 3.2 * downhill) * (1 - 0.9 * p.slip) * dt;
       s = Math.min(s, 16 * here.speed);
       const now = Math.atan2(b.vx, b.vz);
       let turn = wish.length > 0.1 ? Math.atan2(wish.x, wish.z) - now : 0;
@@ -133,7 +186,8 @@ export function createModes(p) {
       if (b.grounded) timer.ground = p.clock;
       if (around.level > b.height * 0.62) p.setMode('swim');
       else if (p.clock - timer.ground > 0.12 || b.bounced) p.setMode('air');
-      else if (!input.held('crouch') || Math.hypot(b.vx, b.vz) < BODY.sneak * 1.2 * here.speed) p.setMode('walk');
+      else if (Math.hypot(b.vx, b.vz) < BODY.sneak * 1.2 * here.speed) p.setMode('walk');
+      else if (!input.held('crouch') && p.space.fits(b.x, b.y + 0.002, b.z, b.width, BODY.height)) p.setMode('walk');      // under something low the slide goes on
     },
     exit() { timer.slide = p.clock; },
   };
@@ -194,10 +248,39 @@ export function createModes(p) {
   };
 
   // ── climbing ──────────────────────────────────────────────────────────
+  /** Up over an edge: first the height, then forward onto it, and the speed one came with goes on. */
+  function pullUp(input, dt) {
+    pull.t += dt;
+    if (input.pressed('jump')) timer.jump = p.clock;
+    const k = Math.min(1, pull.t / pull.time), up = Math.min(1, k / 0.72), rise = up * (2 - up), over = Math.max(0, (k - 0.55) / 0.45), on = over * over * (3 - 2 * over);
+    b.vx = (pull.x0 + (edge.x - pull.x0) * on - b.x) / dt; b.vz = (pull.z0 + (edge.z - pull.z0) * on - b.z) / dt;
+    b.vy = (pull.y0 + (edge.y + 0.004 - pull.y0) * rise - b.y) / dt;
+    b.leaveGround();
+    p.move(dt, NO_STEP);
+    if (k < 1) return;
+    const there = Math.abs(b.y - edge.y) < 0.2 && Math.hypot(b.x - edge.x, b.z - edge.z) < 0.25;
+    b.vx = there ? pull.vx : 0; b.vz = there ? pull.vz : 0; b.vy = 0;
+    if (there) timer.ground = p.clock;
+    p.setMode(there ? 'walk' : 'air');
+  }
+
   const climb = {
-    enter() { stance(false); },
+    enter(_, data) {
+      stance(false);
+      pull.on = data === edge;
+      if (!pull.on) return;
+      const x = -b.wallX, z = -b.wallZ, keep = clamp(air.carry, BODY.walk * 0.7 * here.speed, MOVE.speeds.air * here.speed), side = b.vx * z - b.vz * x;
+      pull.t = 0; pull.time = 0.19 + 0.05 * (edge.y - b.y);
+      pull.x0 = b.x; pull.y0 = b.y; pull.z0 = b.z;
+      pull.vx = x * keep + z * side; pull.vz = z * keep - x * side;
+      p.rising = false;
+      p.feel.pull();
+    },
+    exit() { pull.on = false; },
     step(_, input, dt) {
       aim(input);
+      if (pull.on) { pullUp(input, dt); return; }
+      p.touch?.();
       const { climbX: cx, climbZ: cz } = around;
       if (!around.climb) {                                       // over the top, or past the side
         if (b.vy > 0.5) { b.vy = 3.4; b.vx = p.climbX * 2.6; b.vz = p.climbZ * 2.6; }
@@ -292,6 +375,8 @@ export function createModes(p) {
   const modes = { walk: foot, air: foot, slide, glide, swim, climb, fly, zero, seat, down: lying };
   return {
     modes,
+    /** Something solid is held or stood on. */
+    touch() { air.kicks = 0; air.thrown = -9; },
     /** Before every step: two quick taps on Space start and stop flying. */
     taps(input) {
       if (!input.pressed('jump')) return;
@@ -300,6 +385,6 @@ export function createModes(p) {
       if (twice) p.toggleFly();
     },
     /** After a teleport nothing old may count: no jump from before, no ground from before. */
-    reset() { for (const key of Object.keys(timer)) timer[key] = -9; b.height = BODY.height; p.crouching = p.sprinting = p.rising = tossed = false; },
+    reset() { for (const key of Object.keys(timer)) timer[key] = -9; b.height = BODY.height; p.crouching = p.sprinting = p.rising = tossed = pull.on = false; air.from = b.y; air.kicks = 0; air.thrown = air.carryAt = -9; air.carry = 0; },
   };
 }

@@ -4,6 +4,7 @@
 // burst of delayed reports passes, while the sum of all steps can never be faster than the speed that is allowed.
 import { BODY } from '../../shared/constants.js';
 import { cellShape } from '../../shared/cells.js';
+import { MOVE } from '../../shared/physics.js';
 
 const SLACK = 1.15;                      // clocks and rounding never agree completely
 const FREE = 1.5;                        // metres that are always there
@@ -13,6 +14,9 @@ const LONGEST = 6;                       // seconds of silence that are paid bac
 const FALL = 130;                        // m/s
 const WANT = 1.25;                       // ground this close under the feet still holds
 const TOUCH = 1.4;                       // width of the box that looks for something to hold on to
+const UNDER = 0.58;                      // width of the box that looks for ground under the feet, a hair less than the body: a wall beside it is no ground
+const KICKS = 3;                         // jumps off walls before the feet need ground again, see client/kernel/player-modes.js
+const BURIED_MS = 3000;                  // time to work oneself out of blocks that appeared around the body
 const HOVER_MS = 2500;                   // nobody hangs in the air longer than this without falling
 const FAST_MS = 1500;                    // speed from a jump, a hook or a vehicle fades over this time
 const EDIT_GRACE_MS = 1000;              // blocks that appear around somebody do not count against them for this long
@@ -22,10 +26,9 @@ const UPDRAFT = 60;                      // metres a rising wind may carry someb
 const BOUNCE = 42;                       // metres the bounciest block throws somebody up
 const OUTSIDE = 256;                     // metres beyond the borders of the world
 
-// Metres per second at rules.speed 1, along the ground. What a mode allows beyond walking is generous: it depends on slopes, ropes and rails.
-const SPEEDS = { walk: BODY.sprint, air: 13, swim: BODY.sprint, climb: BODY.sprint, slide: 17, glide: 32, grind: 26, hook: 34, zero: 20, down: BODY.sprint, seat: BODY.sprint, fly: BODY.flyFast };
-// Metres somebody may rise without touching anything.
-const RISES = { glide: 30, hook: 45, zero: 80, grind: 12 };
+// Metres per second at rules.speed 1, and metres somebody may rise without touching anything. What a mode allows beyond walking is generous: it depends on
+// slopes, ropes and rails, and whether there is one is asked by modules/motion/server/guard.js.
+const SPEEDS = MOVE.speeds, RISES = MOVE.rises;
 
 /** A distance budget. allow() pays for one step and says whether there was enough. */
 export class Reach {
@@ -46,6 +49,8 @@ export class MoveCheck {
   constructor(room, player) {
     this.room = room; this.player = player;
     this.reach = new Reach(room.now);
+    this.climb = new Reach(room.now);    // the same for the way up
+    this.buriedAt = 0;                   // since when the body has been inside blocks
     this.heard = room.now;               // when the last report came
     this.held = room.now;                // when the body last touched something
     this.touchAt = 0;                    // since when it has been touching without a break, 0 in the air
@@ -64,11 +69,11 @@ export class MoveCheck {
   reset() {
     const { now } = this.room;
     this.reach.reset(now);
+    this.climb.reset(now);
     this.heard = this.held = this.airAt = now;
     this.topY = this.airY = this.player.y;
     this.rise = this.jump(); this.pull = this.gravity();
     this.fast = 0; this.touchAt = 0;
-    this.graceUntil = now + EDIT_GRACE_MS;
   }
 
   /** Something on the server throws this player around. */
@@ -89,7 +94,10 @@ export class MoveCheck {
     const p = this.player, zone = this.room.zoneAt(p.x, p.y + 0.9, p.z);
     return Math.max(0.5, zone.gravity ?? this.room.world.rules.gravity);
   }
-  jump() { const v = BODY.jump * Math.max(0.5, this.room.world.rules.jump); return v * v / (2 * this.gravity()) * 1.5 + 2.4; }
+  leap() { return BODY.jump * Math.max(0.5, this.room.world.rules.jump); }
+  jump() { const v = this.leap(); return v * v / (2 * this.gravity()) * 1.5 + 2.4; }
+  /** Metres that jumps from wall to wall and a pull over an edge add to a jump. */
+  kicks() { const v = this.leap(); return KICKS * v * v / (2 * this.gravity()) + 1.5; }
 
   /** Flying is open to everybody by rule, to those who may build here, and to moderators. Asked again once a second. */
   mayFly() {
@@ -122,6 +130,10 @@ export class MoveCheck {
     if (dy < -(FALL * Math.max(seqStep * 0.05, gap) + 3)) return 'jump';
     if (!this.reach.allow(now, limit, far)) return 'speed';
     if (free) { this.land(s); return null; }
+    // Upwards nobody is faster than a jump, a throw or the way they move: without this, a roof far above would be ground to stand on after a single step.
+    const up = Math.max(limit, this.leap() * 1.25, Math.min(FALL, Math.sqrt(2 * this.gravity() * this.lift)));
+    if (dy > up * 1.4 * time + FREE + BODY.step) return 'rise';
+    if (!this.climb.allow(now, up, Math.max(0, dy))) return 'rise';
     if (now > this.graceUntil && this.throughWall(p, s)) return 'wall';
     return this.airborne(s, dy, touching);
   }
@@ -131,13 +143,29 @@ export class MoveCheck {
     const { room } = this, { now } = room;
     if (now < this.boostUntil) limit = Math.max(limit, this.boost + 1);
     limit += room.carrySpeed(s);
-    const left = this.fast * Math.max(0, 1 - (now - this.fastAt) / FAST_MS);
+    const since = now - this.fastAt, flies = s.mode === 'air' && this.touchAt === 0;      // whoever folds the wing at speed flies on like a stone, and loses little of it
+    const left = flies ? Math.max(0, this.fast - MOVE.airFade * since / 1000) : this.fast * Math.max(0, 1 - since / FAST_MS);
     if (limit >= left) { this.fast = limit; this.fastAt = now; }
     return Math.max(limit, left);
   }
 
   touches(s) {
     return !this.room.space.fits(s.x, s.y - WANT, s.z, TOUCH, WANT + 1.7) || this.room.inLiquid(s.x, s.y, s.z);
+  }
+  /** Ground under the feet, water, or something made for climbing. A bare wall at one's side is none of them. */
+  carried(s) {
+    const { room } = this, { voxels } = room;
+    if (!room.space.fits(s.x, s.y - WANT, s.z, UNDER, WANT - 0.02) || room.inLiquid(s.x, s.y, s.z)) return true;
+    const { climb } = voxels.info;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) if (climb[voxels.get(s.x + (i & 1 ? 0.7 : -0.7), s.y + j * 0.9, s.z + (i & 2 ? 0.7 : -0.7)) & 1023]) return true;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) if (climb[voxels.get(s.x + (i === 0 ? 0.7 : i === 1 ? -0.7 : 0), s.y + j * 0.9, s.z + (i === 2 ? 0.7 : i === 3 ? -0.7 : 0)) & 1023]) return true;
+    return false;
+  }
+  /** Something this check does not know carries the body: heights are counted from here on. */
+  holds() {
+    this.held = this.airAt = this.room.now;
+    this.topY = this.airY = this.player.y;
+    this.rise = this.jump(); this.pull = this.gravity();
   }
   land(s) {
     const { room } = this, { now } = room;
@@ -158,7 +186,13 @@ export class MoveCheck {
   /** Nobody climbs through the air or hangs in it. */
   airborne(s, dy, touching) {
     const { now } = this.room;
-    if (touching) { this.land(s); return null; }
+    if (touching && this.carried(s)) { this.land(s); return null; }
+    if (touching) {                                          // a wall: it stops a fall and throws one a little higher, but nobody walks up a tower
+      this.held = this.airAt = now;
+      this.airY = s.y;
+      this.touchAt ||= now;
+      return dy > 0 && s.y - this.topY > Math.max(this.rise, RISES[s.mode] ?? 0) + this.lift + this.kicks() ? 'rise' : null;
+    }
     this.touchAt = 0;
     if (this.room.zoneAt(s.x, s.y + 0.9, s.z).y > 0) this.lift = Math.max(this.lift, UPDRAFT);
     // Whoever jumps into a place with less gravity keeps the speed of the heavy jump and rises much higher with it. Paid once per flight and gravity.
@@ -169,7 +203,8 @@ export class MoveCheck {
       this.pull = pull;
     }
     const special = RISES[s.mode];
-    if (dy > 0 && s.y - this.topY > Math.max(this.rise, special ?? 0) + this.lift) return 'rise';
+    if (special > this.rise) this.rise = special;            // stays until the next ground: the way up goes on for a moment when the mode ends
+    if (dy > 0 && s.y - this.topY > this.rise + this.lift) return 'rise';
     if (special !== undefined || this.lift > 0 || this.gravity() < 6) {
       this.airAt = now; this.airY = s.y;
       if (special !== undefined) this.held = now;
@@ -185,7 +220,12 @@ export class MoveCheck {
   /** The middle of a body is never inside a full solid block, unless it was built around it. */
   throughWall(a, b) {
     const { room } = this, ya = a.y + 0.9, yb = b.y + 0.9;
-    if (room.walled(a.x, ya, a.z)) return false;
+    if (room.walled(a.x, ya, a.z)) {
+      if (!room.walled(b.x, yb, b.z)) { this.buriedAt = 0; return false; }
+      this.buriedAt ||= room.now;
+      return room.now - this.buriedAt > BURIED_MS && (a.x !== b.x || a.y !== b.y || a.z !== b.z);      // rock is no way to travel
+    }
+    this.buriedAt = 0;
     const dx = b.x - a.x, dy = yb - ya, dz = b.z - a.z, n = Math.ceil(Math.hypot(dx, dy, dz) / 0.25);
     if (n === 0) return false;
     if (room.walled(b.x, yb, b.z)) return true;
@@ -198,8 +238,11 @@ export class MoveCheck {
   riding(s) {
     const beside = (e, at) => Math.hypot(e.x - at.x, e.y - at.y, e.z - at.z) < RIDE + Math.hypot(e.vx, e.vy, e.vz) * RIDE_LAG;
     if (this.ride?.gone || (this.ride && !beside(this.ride, s))) this.ride = null;
-    this.ride ??= this.room.ents.list.find(e => beside(e, s) && beside(e, this.player)) ?? null;
-    if (!this.ride) return false;
+    if (!this.ride) {                                        // getting on: through the door of the vehicle, not through a wall
+      if (this.throughWall(this.player, s)) return false;
+      this.ride = this.room.ents.list.find(e => beside(e, s) && beside(e, this.player)) ?? null;
+    }
+    if (!this.ride || this.throughWall(this.ride, s)) return false;       // nor does anybody sit on the other side of a wall from it
     this.reset();
     this.fast = Math.hypot(this.ride.vx, this.ride.vy, this.ride.vz) + BODY.sprint;       // jumping off keeps the speed for a moment
     this.fastAt = this.room.now;

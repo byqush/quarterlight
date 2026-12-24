@@ -1,0 +1,17 @@
+/* Words over the sky. Owner: W02.4. Classes start with .atmos-show */
+/* The sign hangs in the kernel's line of banners and keeps its frame and bulbs. Its face is dark, so that any colour can stand on it. */
+.atmos-show .atmos-show-face { padding: 0.8rem 2.4rem 0.95rem; background: var(--ink); color: var(--paper); text-align: center; border-block: 2px solid var(--show, var(--bulb)); }
+.atmos-show .atmos-show-over { display: block; margin-bottom: 0.3rem; font: 400 1.25rem/1 var(--font-screen, 'VT323', monospace); letter-spacing: 0.06em; text-transform: uppercase; color: var(--bulb); }
+.atmos-show .banner-title { color: var(--paper); text-shadow: 0 0 0.5em color-mix(in srgb, var(--show, var(--bulb)) 70%, transparent), 0 0 0.12em var(--show, var(--bulb)); }
+.atmos-show .banner-sub { color: var(--paper); }
+.atmos-show:not(.is-leaving) { animation: atmos-show-in 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.atmos-show.tone-ash .atmos-show-over { color: var(--ash); }
+.atmos-show.tone-ash .banner-title { text-shadow: none; }
+@keyframes atmos-show-in { from { opacity: 0; transform: translate(-50%, 1.2rem); } }
+.calm .atmos-show:not(.is-leaving) { animation: atmos-show-fade 900ms linear both; }
+@keyframes atmos-show-fade { from { opacity: 0; } }
+
+@media (max-width: 700px), (max-height: 480px) {
+  .atmos-show .atmos-show-face { padding: 0.45rem 1.1rem 0.55rem; }
+  .atmos-show .atmos-show-over { font-size: 1rem; }
+}

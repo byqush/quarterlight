@@ -38,6 +38,21 @@ export function rleDecode(pairs, out = new Uint16Array(CHUNK_CELLS)) {
   return out;
 }
 
+/** A 32-bit sum of the cells of a chunk, never 0: that stands for a chunk of air. After a broken line both sides compare what they hold with it. About 20 microseconds. */
+export function sumOf(cells) {
+  const words = cells.byteOffset % 4 ? new Uint32Array(cells.slice().buffer) : new Uint32Array(cells.buffer, cells.byteOffset, cells.length >> 1);
+  let h = 0x9747b28c;
+  for (let i = 0; i < words.length; i++) {
+    let k = Math.imul(words[i], 0xcc9e2d51);
+    k = Math.imul((k << 15) | (k >>> 17), 0x1b873593);
+    h ^= k;
+    h = Math.imul((h << 13) | (h >>> 19), 5) + 0xe6546b64 | 0;
+  }
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0 || 1;
+}
+
 /** [op u8, flags u8, cx u16, cy u16, cz u16, version u32, pairs u16...] */
 export function encodeChunk(cx, cy, cz, version, pairs) {
   const buf = new ArrayBuffer(12 + pairs.length * 2), d = new DataView(buf);

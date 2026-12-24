@@ -10,8 +10,8 @@ The organisation: one director, 20 leads (L01 to L20), 100 workers (W01.1 to W20
 | Kernel | 11 leads and an integrator | done 2026-12-22: 30,000 lines, 184 tests, every Overglass view under 11 ms per frame |
 | Wave 1, people and building | L04 Avatars, L05 Build, L06 Logic, L07 Worlds, L09 Accounts, L10 Social, L11 Economy, L18 Interface | done 2026-12-23: 10 modules, about 95,000 lines, 733 tests |
 | Judges, round 0 | six agents that built nothing played a frozen copy of wave 1, an editor sorted their findings | done 2026-12-24: 89 findings for twelve squads, scores in `docs/BENCHMARKS.md` |
-| Repairs after round 0 | twelve repairers with disjoint files, then a second agent checks each cure | starts when wave 2 is saved, runs beside wave 3 |
-| Wave 2, depth | L01 World Engine, L02 Atmosphere, L03 Movement, L08 Realtime, L17 Sound and The Float, L20 Operations | |
+| Repairs after round 0 | fourteen repairers with disjoint files, then a second agent checks each cure | started 2026-12-24 beside wave 3 |
+| Wave 2, depth | L01 World Engine, L02 Atmosphere, L03 Movement, L08 Realtime, L17 Sound and The Float, L20 Operations | done 2026-12-24: 16 modules, about 138,000 lines, 1,237 tests, the city view in 6 ms |
 | Wave 3, places and adventures | L12 Overglass, L13 The Hunt, L14 Racing, L15 The Breakers, L16 The Tuppenny, L19 Living World | |
 | Journeys and judges, round 1 | independent agents, `docs/BENCHMARKS.md` | |
 | Improvement rounds | the squads whose scores are lowest | |
@@ -61,3 +61,13 @@ the director looks at it and saves a version in git.
 - **Lost line:** short breaks change nothing; while the sign stands nobody builds; what was placed before is kept and sent again; what cannot be kept is counted and said.
 - **After the first ten minutes** there was a hole: the guide ended with the lit marquee. After wave 3 a card called "Tonight" follows it: nine fields, one for each part of the city and one without a label.
 - The repairs wait until wave 2 is saved: its integrator may edit every file, and two people curing the same file cure nothing.
+
+## Wave 2, result (2026-12-24)
+
+- 43 agents, none lost, three hours and twenty-five minutes.
+- What a player has now: a view of 450 m, light that spreads from lamp to lamp (First Light), twelve skies to paint, weather, water to swim in, photo mode, glider, coin line, a timed course (The Proving Stairs), The Float with the Drop,
+  a rhythm game for two (the lanes), record player and step sequencer for the own world, copies of a full world, reconnecting to the same spot, a control room with copies, rewind and network page, and START.bat that brings a fallen server back.
+- Checked by the director: benchmark on a quiet machine (docs/BENCHMARKS.md), `check --all`, the whole test run, voice between two hidden browsers with simulated microphones (heard near, fading, silent beyond 24 m).
+- The open ends of the six reports went into the packages of the repairers (now fourteen: L02 and L20 joined) and into the notes for wave 3; the rest stands in docs/requests.
+- Repairs and wave 3 run side by side. The file .tmp/repairs0.running says that the repairers are still at work; the integrator of wave 3 leaves the kernel alone until it is gone.
+- Not tried by anybody yet: START-LAN.bat (opening a computer to the network is not for an agent to decide), a second real computer, a real gamepad, a real phone, sound by ear.

@@ -70,7 +70,8 @@ uniform sampler2D tInput, tBloom, uNoise;
 uniform float uBloom, uExposure, uDusk, uFrame, uAspect;
 ${QL_TONE}
 void main() {
-  vec3 c = texture2D(tInput, vUv).rgb + texture2D(tBloom, vUv).rgb * uBloom;
+  vec3 c = texture2D(tInput, vUv).rgb;
+  c += texture2D(tBloom, vUv).rgb * uBloom / (1.0 + 0.9 * max(max(max(c.r, c.g), c.b) - 1.0, 0.0));     // the halo lies around a lamp: on the lamp itself it would wipe out its shape
   c = qlEncode(qlTone(c * uExposure));
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(vec3(l), c, 1.07);

@@ -1,0 +1,6 @@
+{
+  "id": "terrain",
+  "title": "World Engine",
+  "squad": "L01",
+  "requires": ["core"]
+}

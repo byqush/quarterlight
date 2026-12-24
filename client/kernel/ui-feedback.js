@@ -6,6 +6,7 @@ const MAX_TOASTS = 4;
 const TONES = ['bulb', 'ember', 'rose', 'teal', 'ash'];
 const STAGE_LIMIT = 30000;      // ms one sign may stay at most
 const TRAVEL_LOOK = 200;
+const SCENE_HOLD = 20000;       // ms a message waits at most for a scene to end
 const FILM = /(^|\s)(cinema|worlds-igniting|worlds-falling)(\s|$)/;
 
 /** True while a large panel lies in the middle: whatever hangs over it covers its title and its tabs. */
@@ -17,7 +18,23 @@ export const filming = root => FILM.test(root.className);
 export function createToasts(lane) {
   const polite = h('div.toasts', { role: 'status', 'aria-live': 'polite' }), urgent = h('div.toasts', { role: 'alert' });
   lane.append(urgent, polite);
-  const live = [], waiting = [];
+  const live = [], waiting = [], quiet = [];
+  let look = 0;
+
+  /** A scene is running: what is said in the corner waits until it is over, except bad news. */
+  function later(t) {
+    const at = quiet.length ? 0 : performance.now();
+    quiet.push(t);
+    if (at) look = setInterval(() => {
+      if (filming(lane.closest('#ui') ?? lane) && performance.now() - at < SCENE_HOLD) return;
+      clearInterval(look);
+      for (const q of quiet.splice(0)) enter(q);
+    }, TRAVEL_LOOK);
+  }
+  function enter(t) {
+    if (live.length < MAX_TOASTS) show(t);
+    else { waiting.push(t); if (waiting.length > 12) waiting.shift(); }
+  }
 
   function leave(t) {
     const i = live.indexOf(t);
@@ -43,15 +60,14 @@ export function createToasts(lane) {
     text = String(text ?? '').trim();
     if (!text) return;
     if (!(kind in TOAST_ICONS)) kind = 'info';
-    const same = live.find(t => t.text === text && t.kind === kind) ?? waiting.find(t => t.text === text && t.kind === kind);
+    const same = live.find(t => t.text === text && t.kind === kind) ?? [...waiting, ...quiet].find(t => t.text === text && t.kind === kind);
     if (same) {                                        // saying it five times does not make it five messages
       same.count++;
       if (same.el) { same.badge.hidden = false; same.badge.textContent = `×${same.count}`; arm(same); }
       return;
     }
     const t = { text, kind, icon: name ?? TOAST_ICONS[kind], ms: ms ?? Math.min(9000, 2600 + text.length * 45 + (kind === 'bad' ? 1500 : 0)), count: 1, timer: 0, el: null, badge: null };
-    if (live.length < MAX_TOASTS) show(t);
-    else { waiting.push(t); if (waiting.length > 12) waiting.shift(); }
+    if (kind !== 'bad' && filming(lane.closest('#ui') ?? lane)) later(t); else enter(t);
   };
 }
 

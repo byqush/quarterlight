@@ -129,9 +129,10 @@ export function createUi(app) {
     const left = lane.offsetLeft, right = left + lane.offsetWidth;
     let low = 0;
     const sign = layers.banner.lastElementChild;                    // while it hangs there, the compass is not to be seen
-    for (const el of [sign ? null : topSlot, sign]) {
-      if (!el?.offsetHeight) continue;
-      const from = el === topSlot ? el.offsetLeft : el.offsetLeft - el.offsetWidth / 2;          // a banner is centred by a transform
+    // The slot itself is a row of the grid and half as high as the window, so its parts are asked.
+    for (const el of sign ? [sign] : topSlot.children) {
+      if (!el.offsetHeight) continue;
+      const from = el === sign ? el.offsetLeft - el.offsetWidth / 2 : el.offsetLeft;             // a banner is centred by a transform
       if (from < right && from + el.offsetWidth > left) low = Math.max(low, el.offsetTop + el.offsetHeight);
     }
     root.style.setProperty('--toast-top', low ? `${low + 12}px` : '0px');
@@ -140,7 +141,11 @@ export function createUi(app) {
     root.style.setProperty('--toast-room', beside ? `${Math.max(0, Math.round(box.bottom - rightSlot.getBoundingClientRect().top))}px` : '0px');
   }
   const topSlot = layers.hud.querySelector('.at-top'), rightSlot = layers.hud.querySelector('.at-right'), sizes = new ResizeObserver(placeToasts);
-  for (const el of [topSlot, lane]) sizes.observe(el);
+  for (const el of [topSlot, lane, ...topSlot.children]) sizes.observe(el);
+  new MutationObserver(list => {
+    for (const { addedNodes, removedNodes } of list) { for (const el of addedNodes) sizes.observe(el); for (const el of removedNodes) sizes.unobserve(el); }
+    placeToasts();
+  }).observe(topSlot, { childList: true });
   new MutationObserver(placeToasts).observe(layers.banner, { childList: true });
   window.addEventListener('resize', placeToasts);
   layers.panel.addEventListener('animationend', e => { if (e.animationName === 'panel-in') placeToasts(); });

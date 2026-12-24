@@ -48,6 +48,8 @@ export function createTitle(app) {
       stage.flash();
       stage.go('glass', 1.25);
       setTimeout(() => { stage.idle(false); crt.hidden = false; show(known ? 'continue' : 'guest'); }, ui._calm() ? 60 : 720);
+      crt.inert = !ui._calm();
+      if (crt.inert) setTimeout(() => { crt.inert = false; focusFirst(); }, 1050);
     }
 
     function back() {
@@ -124,8 +126,9 @@ export function createTitle(app) {
       crt.replaceChildren(pages[next]());
       const name = crt.querySelector('input[name=name]');
       if (name && typed) name.value = typed;
-      ([...crt.querySelectorAll('input')].find(i => !i.value) ?? crt.querySelector('[data-autofocus], button.primary')).focus();
+      focusFirst();
     }
+    function focusFirst() { ([...crt.querySelectorAll('input')].find(i => !i.value) ?? crt.querySelector('[data-autofocus], button.primary'))?.focus(); }
 
     let over = false;
     function finish(me) {

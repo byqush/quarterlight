@@ -51,6 +51,7 @@ button.shell-dock-key[aria-pressed=true] > .icon { color: inherit; }
   #ui[data-device=touch] .at-top-right { margin-left: -6rem; margin-right: var(--dock); }      /* a wide middle must not push the coins under the dock */
   #ui[data-device=touch] [data-hud='ui.coins'] { max-width: none; }                            /* a fortune grows to the left */
   #ui[data-device=touch] .at-right { padding-top: 7rem; }                    /* below the dock, above the jump button */
+  #ui[data-device=touch][data-mode=build] .at-right { padding-top: 10rem; }   /* the dock has a third row then */
   #ui[data-device=touch] :is(.at-right, .at-bottom-right) { margin-right: 0; }
   #ui[data-device=touch]:not(:has(.has-centre)) .toast-lane { right: calc(max(var(--s5), var(--safe-r)) + var(--dock) + var(--inset-right)); width: 19rem; }
 }
@@ -64,3 +65,6 @@ button.shell-dock-key[aria-pressed=true] > .icon { color: inherit; }
   .shell-wide > .icon { display: none; }
   .shell-wide > p { white-space: nowrap; }
 }
+
+/* the dock has a key for the chat: a second one with the same picture would only ask which of the two is meant */
+#ui[data-device=touch]:has(.shell-dock-key[data-key=chat]) .social-chat > button.social-talk { display: none; }

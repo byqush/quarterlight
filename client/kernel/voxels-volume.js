@@ -3,8 +3,13 @@
 // never bleeds through a wall. A new texture is all zeros, which already means open air under the sky: only changed chunks are uploaded.
 import * as THREE from 'three';
 import { CHUNK, CHUNK_CELLS } from '../../shared/constants.js';
+import { Waves } from './voxels-wave.js';
 
 const ZERO_RGB = new Uint16Array(CHUNK_CELLS), ZERO_SD = new Uint8Array(CHUNK_CELLS * 2);
+const boxed = new Uint16Array(CHUNK_CELLS);          // scratch: a box of lamp light on its way to the graphics card
+
+/** Whoever asked for less motion sees new light at once. */
+const still = () => typeof document !== 'undefined' && document.getElementById('ui')?.classList.contains('calm') === true;
 
 /** A texture whose memory three.js creates but whose content we send ourselves, piece by piece. */
 export function emptyTexture(Type, width, height, depth, setup) {
@@ -32,6 +37,8 @@ export class LightVolume {
     this.renderer = renderer;
     this.uniforms = uniforms;
     this.world = null;
+    this.waves = new Waves();
+    this.sendRgb = this.#sendRgb.bind(this);
   }
 
   enter(world) {
@@ -40,6 +47,7 @@ export class LightVolume {
     this.world = world;
     this.rgb = new Array(world.count).fill(null);
     this.sd = new Array(world.count).fill(null);
+    this.waves.enter(world, this.rgb);
     // Texture axes are x, z, y: the order of the cells in memory.
     this.texRgb = emptyTexture(THREE.Data3DTexture, w, d, h, { ...common, format: THREE.RGBFormat, internalFormat: 'RGB565' });
     this.texSd = emptyTexture(THREE.Data3DTexture, w, d, h, { ...common, format: THREE.RGFormat, internalFormat: 'RG8' });
@@ -52,6 +60,7 @@ export class LightVolume {
     if (!this.world) return;
     this.texRgb.dispose(); this.texSd.dispose();
     this.uniforms.uVolRgb.value = this.uniforms.uVolSd.value = null;
+    this.waves.leave();
     this.world = this.rgb = this.sd = null;
   }
 
@@ -60,11 +69,20 @@ export class LightVolume {
     const [cx, cy, cz] = this.world.chunkCoords(i);
     if (!light && !this.rgb[i]) return;
     this.rgb[i] = light?.rgb ?? null; this.sd[i] = light?.sd ?? null;
-    this.#send(cx * CHUNK, cy * CHUNK, cz * CHUNK, CHUNK, CHUNK, CHUNK, light);
+    const x = cx * CHUNK, y = cy * CHUNK, z = cz * CHUNK;
+    this.waves.settle(x, y, z, x + CHUNK, y + CHUNK, z + CHUNK);           // writes into the very arrays that are sent now
+    this.#send(x, y, z, CHUNK, CHUNK, CHUNK, light);
   }
 
-  /** Light of any box of at most 32 cells per edge. */
-  putBox([x0, y0, z0, x1, y1, z1], light) {
+  /** Once per frame, before anything is drawn. now: performance.now(). */
+  frame(now) { if (this.waves.running > 0) this.waves.step(now, this.sendRgb); }
+
+  /**
+   * Light of any box of at most 32 cells per edge.
+   * wave: the lamps that were just lit, [{ x, y, z, r, g, b }] in cells and 0..15, when this light should be seen spreading; otherwise null.
+   */
+  putBox([x0, y0, z0, x1, y1, z1], light, wave = null) {
+    if (wave !== null && light && !still()) this.waves.begin(x0, y0, z0, x1, y1, z1, light, wave);
     const w = x1 - x0, h = y1 - y0, d = z1 - z0, { world } = this;
     for (let y = y0; y < y1; y++) for (let z = z0; z < z1; z++) for (let x = x0; x < x1;) {
       const i = world.chunkIndex(x >> 5, y >> 5, z >> 5), end = Math.min(x1, (x | 31) + 1), n = end - x;
@@ -76,12 +94,28 @@ export class LightVolume {
       }
       x = end;
     }
-    this.#send(x0, y0, z0, w, h, d, light);
+    const held = this.waves.settle(x0, y0, z0, x1, y1, z1);
+    this.#send(x0, y0, z0, w, h, d, light, held);
   }
 
-  #send(x, y, z, w, h, d, light) {
+  /** The lamp light of a box of at most 32 cells per edge, as it stands in the arrays. */
+  #sendRgb(x0, y0, z0, x1, y1, z1) {
+    const w = x1 - x0, h = y1 - y0, d = z1 - z0, gl = this.renderer.getContext(), { world, rgb } = this;
+    if (w <= 0 || h <= 0 || d <= 0) return;
+    let o = 0;
+    for (let y = y0; y < y1; y++) for (let z = z0; z < z1; z++) for (let x = x0; x < x1;) {
+      const a = rgb[world.chunkIndex(x >> 5, y >> 5, z >> 5)], end = Math.min(x1, (x | 31) + 1);
+      let i = (x & 31) | ((z & 31) << 5) | ((y & 31) << 10);
+      if (a === null) for (; x < end; x++) boxed[o++] = 0; else for (; x < end; x++) boxed[o++] = a[i++];
+    }
+    uploadBox(this.renderer, this.texRgb, gl.TEXTURE_3D, x0, z0, y0, w, d, h, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, boxed);
+  }
+
+  /** held: a wave holds some of the lamp light back, so the arrays know better than `light` what can be seen. */
+  #send(x, y, z, w, h, d, light, held = false) {
     const gl = this.renderer.getContext(), n = w * h * d;
-    uploadBox(this.renderer, this.texRgb, gl.TEXTURE_3D, x, z, y, w, d, h, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, light ? light.rgb : ZERO_RGB.subarray(0, n));
+    if (held) this.#sendRgb(x, y, z, x + w, y + h, z + d);
+    else uploadBox(this.renderer, this.texRgb, gl.TEXTURE_3D, x, z, y, w, d, h, gl.RGB, gl.UNSIGNED_SHORT_5_6_5, light ? light.rgb : ZERO_RGB.subarray(0, n));
     uploadBox(this.renderer, this.texSd, gl.TEXTURE_3D, x, z, y, w, d, h, gl.RG, gl.UNSIGNED_BYTE, light ? light.sd : ZERO_SD.subarray(0, n * 2));
   }
 

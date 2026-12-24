@@ -1,0 +1,13 @@
+/* Coin line and gravity lamps. Owner: W03.3. Class names start with .motion-weight */
+
+/* Four short arcs of brass around the crosshair: here the coin would hold. */
+.motion-weight-mark {
+  position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; z-index: var(--z-hud); pointer-events: none;
+  opacity: 0; transform: scale(1.7) rotate(45deg); transition: opacity 0.12s, transform 0.18s ease-out;
+}
+.motion-weight-mark::before, .motion-weight-mark::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; filter: drop-shadow(0 0 1px rgba(5, 6, 13, 0.9)); }
+.motion-weight-mark::before { border-top-color: var(--bulb); border-bottom-color: var(--bulb); clip-path: polygon(22% 0, 78% 0, 78% 100%, 22% 100%); }
+.motion-weight-mark::after { border-left-color: var(--bulb); border-right-color: var(--bulb); clip-path: polygon(0 22%, 100% 22%, 100% 78%, 0 78%); }
+.motion-weight-mark.is-on { opacity: 0.9; transform: scale(1) rotate(45deg); }
+#ui:not(.can-aim) .motion-weight-mark, #ui.is-open .motion-weight-mark, .hidden-hud .motion-weight-mark, .cinema .motion-weight-mark { display: none; }
+.calm .motion-weight-mark { transform: rotate(45deg); transition: opacity 0.12s; }

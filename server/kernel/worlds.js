@@ -51,6 +51,8 @@ export function createWorlds(kernel) {
   function update(id, patch) {
     const world = need(id), clean = cleanWorld(patch);
     if (clean.spawn && clean.spawn.some((v, i) => i < 3 && (v < (i === 1 ? world.rules.voidY : 0) || v > world.size[i] * 32 + (i === 1 ? 64 : 0)))) fail('The arrival point must be inside the world.');
+    const floor = clean.rules?.voidY, spawn = clean.spawn ?? world.spawn;
+    if (floor !== undefined && floor > spawn[1] - 1) fail('The void has to begin below the arrival point, or nobody could ever stand there.');
     return Object.keys(clean).length ? apply(world, clean) : world;
   }
 
@@ -163,11 +165,15 @@ export function createWorlds(kernel) {
       default: throw new Error(`unknown action "${action}"`);
     }
   }
+  let why = '';                          // what the guard that said no to the last question gave as its reason
   function can(user, world, action, detail) {
+    why = '';
     if (!world || !allowed(user, world, action)) return false;
     for (const g of guards) {
-      try { if (g.fn({ user, world, action, detail }) === false) return false; }
-      catch (err) { log.error(`guard of "${g.owner}" failed and forbids:`, err); return false; }
+      try {
+        const said = g.fn({ user, world, action, detail });
+        if (said === false || typeof said === 'string') { why = said || ''; return false; }
+      } catch (err) { log.error(`guard of "${g.owner}" failed and forbids:`, err); return false; }
     }
     return true;
   }
@@ -280,10 +286,15 @@ export function createWorlds(kernel) {
       return () => guards.delete(g);
     },
     snapshot, snapshots: store.snapshots, restore,
-    /** What is saved of a world, open or not: for pictures and copies. Reading disturbs nobody; what was built in the last two seconds may be missing. */
-    chunks: id => (byId.has(id) ? store.chunks(id) : []),
+    /**
+     * What is saved of a world, open or not: for pictures and copies. Reading disturbs nobody; what was built in the last two seconds may be missing.
+     * A large world in pages: { after: [cx, cy, cz] of the last chunk, limit }. They come in the order of their places.
+     */
+    chunks: (id, page) => (byId.has(id) ? store.chunks(id, page) : []),
     props: id => (byId.has(id) ? store.props(id) : []),
 
+    /** The reason a guard gave for the no to the question asked just before, or ''. */
+    _why: () => why,
     _forClients: forClients,
     _visit: visit,
     async _ready() {

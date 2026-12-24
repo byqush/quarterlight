@@ -6,7 +6,7 @@ const LIMIT = 100;               // BlockDef.hurt is counted per second against 
 const HEAL = 12;                 // and this much of it heals per second
 
 export function createFeel(app, p) {
-  const { body: b, around } = p, at = [0, 0, 0], quiet = {};
+  const { body: b, around } = p, at = [0, 0, 0], quiet = {}, push = [0, 0.3, 0], puff = {};
   let walked = 0, wind = null, windAt = 0, stroke = 0, harm = 0, cry = 0, calm = 0, wet = false, slideDust = 0;
 
   const play = (id, volume, rate = 1) => { quiet.volume = volume; quiet.rate = rate; app.audio?.play(id, quiet); };
@@ -29,6 +29,16 @@ export function createFeel(app, p) {
     thud: 0,
     jump() { play('move:jump', 0.8); walked = 0; },
     slide() { play(`land:${surface()}`, 0.5, 1.25); dust(8, 0.8); },
+    /** Hands on the edge, then the body follows. */
+    pull() { play('land:stone', 0.35, 1.5); play('move:jump', 0.45, 0.8); walked = 0; },
+    /** Off a wall. x, z: the direction away from it. */
+    kick(x, z) {
+      play('land:stone', 0.6, 1.3); play('move:jump', 0.7, 1.15);
+      at[0] = b.x - x * 0.3; at[1] = b.y + 0.35; at[2] = b.z - z * 0.3;
+      push[0] = x; push[2] = z;
+      puff.dir = push; puff.count = 9; puff.scale = 0.7;
+      app.fx?.burst('dust', at, puff);
+    },
     whoosh() { play('move:jump', 0.7, 0.7); },
     splash(speed) {
       const hard = Math.min(1, Math.abs(speed) / 14);
@@ -79,7 +89,7 @@ export function createFeel(app, p) {
 
   /** The rush of air: a glider, or falling fast. */
   function blow(dt) {
-    const s = Math.hypot(b.vx, b.vy, b.vz), fast = p.mode === 'glide' ? 0.3 + s / 30 : p.mode === 'air' || p.mode === 'fly' ? Math.max(0, (s - 17) / 30) : 0, loud = Math.min(1.1, fast);
+    const s = Math.hypot(b.vx, b.vy, b.vz), fast = p.mode === 'glide' ? 0.3 + s / 30 : p.mode === 'air' || p.mode === 'fly' ? Math.max(0, (s - 17) / 30) : p.mode === 'grind' || p.mode === 'hook' ? Math.max(0, (s - 9) / 26) : 0, loud = Math.min(1.1, fast);
     if (loud > 0.02 && !wind) wind = app.audio?.loop('move:glide', { volume: 0 }) ?? null;
     if (!wind) return;
     windAt += (loud - windAt) * Math.min(1, dt * 5);

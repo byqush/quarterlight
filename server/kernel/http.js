@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { hostname, networkInterfaces } from 'node:os';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { extname, join, sep } from 'node:path';
 import { NAME, PROTOCOL, ROLES, VERSION, roleAtLeast } from '../../shared/constants.js';
 import { check } from '../../shared/schema.js';
@@ -23,6 +25,9 @@ const HEADERS = {
   'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin',
   'Permissions-Policy': 'camera=(), geolocation=(), payment=(), usb=(), microphone=(self)',
 };
+
+const TEXT = /^(?:text\/|application\/json|image\/svg)/, WORTH_BYTES = 1400;        // below that it fits into one packet anyway
+const pack = promisify(gzip);
 
 const plainAddress = a => String(a ?? '').replace(/^::ffff:/, '').replace(/%.*$/, '');
 const ownAddresses = () => Object.values(networkInterfaces()).flat().map(i => plainAddress(i.address));
@@ -172,6 +177,19 @@ export function createHttp(kernel) {
     return null;
   }
 
+  // Guests get text files compressed, each packed once per version. This computer itself gains nothing from it.
+  const packed = new Map();              // file -> { tag, body: Promise<Buffer> }
+  function packedFile(file, tag, data) {
+    let p = packed.get(file);
+    if (p?.tag !== tag) {
+      packed.set(file, p = { tag, body: pack(data, { level: 7 }) });
+      p.body.catch(() => packed.delete(file));
+    }
+    return p.body;
+  }
+  const wantsPacked = (req, type, size) => size >= WORTH_BYTES && TEXT.test(type) && !LOOPBACK.has(plainAddress(req.socket.remoteAddress))
+    && /\bgzip\b(?!\s*;\s*q=0(?:\.0*)?\s*(?:,|$))/.test(req.headers['accept-encoding'] ?? '');
+
   let page = { tag: '', html: '', policy: '' };
   /** index.html may contain one inline script: the import map. Its exact text is allowed through its hash. */
   function preparePage(tag, data) {
@@ -192,10 +210,11 @@ export function createHttp(kernel) {
     const asked = join(folder, ...inside);
     const [base, file, info] = await Promise.all([realpath(folder), realpath(asked), stat(asked)]).catch(missing);
     if (!info.isFile() || !file.startsWith(base + sep)) fail('That does not exist here.', 404);
-    const tag = `"${info.size.toString(36)}-${Math.floor(info.mtimeMs * 1000).toString(36)}"`, isPage = parts[0] === '';
+    const type = MIME[extname(file).toLowerCase()] ?? 'application/octet-stream', small = wantsPacked(req, type, info.size), isPage = parts[0] === '';
+    const tag = `"${info.size.toString(36)}-${Math.floor(info.mtimeMs * 1000).toString(36)}${small ? '-gz' : ''}"`;
     const headers = {
       ETag: tag, 'Cache-Control': longCache ? 'public, max-age=604800' : 'no-cache',
-      'Content-Type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream',
+      'Content-Type': type, ...(TEXT.test(type) && { Vary: 'Accept-Encoding' }),
     };
     let data = null;
     if (isPage) {
@@ -205,7 +224,9 @@ export function createHttp(kernel) {
     }
     const known = String(req.headers['if-none-match'] ?? '').split(',').some(t => t.trim().replace(/^W\//, '') === tag);
     if (known) { res.writeHead(304, headers); res.end(); return; }
-    send(req, res, 200, data ?? await readFile(file), headers);
+    data ??= await readFile(file);
+    if (small) { data = await packedFile(file, tag, data); headers['Content-Encoding'] = 'gzip'; }
+    send(req, res, 200, data, headers);
   }
 
   // ── one request ─────────────────────────────────────────────────────────
@@ -287,7 +308,7 @@ export function createHttp(kernel) {
   add('GET', '/healthz', {}, () => ({ ok: true, name: NAME, version: VERSION }));
   add('GET', '/metrics', {}, c => {
     if (!LOOPBACK.has(c.ip) && c.user?.role !== 'admin') fail('You are not allowed to do that.', 403);
-    return { ...metrics._snapshot(), online: users.online().length, modules: kernel.modules.list() };
+    return { ...metrics.snapshot(), online: users.online().length, modules: kernel.modules.list() };
   });
 
   return {

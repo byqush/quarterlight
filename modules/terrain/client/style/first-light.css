@@ -1,0 +1,41 @@
+/* First Light: three bulbs for the sparks in the hand and nine for the streets. */
+
+.terrain-light {
+  display: flex; flex-direction: column; align-items: flex-end; gap: var(--s2); min-width: 11.5rem; padding: var(--s3) var(--s3) var(--s2);
+  border: 1px solid var(--line); border-radius: var(--corner); background: var(--scrim); color: var(--paper);
+}
+
+button.terrain-light-hand {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s4); width: 100%; min-height: 0; margin: 0; padding: 0;
+  border: 0; background: none; box-shadow: none; color: inherit; font-weight: 600; font-size: var(--t-sm); pointer-events: auto;
+}
+.terrain-light-bulbs { display: flex; gap: 0.4rem; }
+.terrain-light-verb { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+
+.terrain-light-bulb {
+  position: relative; width: 0.95rem; height: 0.95rem; border-radius: 50%; border: 1.5px solid var(--ash); background: var(--well);
+  transition: background var(--calm, 200ms), box-shadow var(--calm, 200ms), border-color var(--calm, 200ms);
+}
+.terrain-light-bulb::after { content: ''; position: absolute; left: 50%; bottom: -0.32rem; width: 0.45rem; height: 0.22rem; margin-left: -0.225rem; border-radius: 0 0 2px 2px; background: var(--ash); }
+.terrain-light-bulb.is-lit { border-color: var(--bulb); background: radial-gradient(circle at 45% 40%, var(--bulb-hot), var(--bulb) 60%, var(--ember)); box-shadow: 0 0 10px var(--bulb); }
+
+.terrain-light-streets { display: flex; gap: 0.28rem; width: 100%; margin-top: 0.15rem; }
+.terrain-light-pip { --tone: var(--ember); --part: 0; flex: 1; position: relative; overflow: hidden; height: 0.5rem; border-radius: 2px; background: var(--track); }
+.terrain-light-pip::before { content: ''; position: absolute; inset: 0; background: var(--tone); transform: scaleX(var(--part)); transform-origin: left; transition: transform 240ms ease-out; opacity: 0.55; }
+.terrain-light-pip.is-lit { box-shadow: 0 0 7px var(--tone); }
+.terrain-light-pip.is-lit::before { transform: none; opacity: 1; }
+.terrain-light-pip[data-street='1'] { --tone: var(--rose); }
+.terrain-light-pip[data-street='2'] { --tone: var(--bulb); }
+.terrain-light-pip[data-street='3'] { --tone: var(--sky); }
+.terrain-light-pip[data-street='4'] { --tone: var(--paper); }
+.terrain-light-pip[data-street='5'] { --tone: var(--epic); }
+.terrain-light-pip[data-street='6'] { --tone: var(--teal); }
+.terrain-light-pip[data-street='7'] { --tone: var(--legendary); }
+.terrain-light-pip[data-street='8'] { --tone: var(--phosphor); }
+
+.terrain-light-line { font: 600 var(--t-sm)/1.3 var(--font-ui); color: var(--paper-dim); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 760px), (max-height: 460px) {
+  .terrain-light { min-width: 9rem; padding: var(--s2); gap: 0.3rem; }
+  .terrain-light-pip { height: 0.38rem; }
+}

@@ -1,13 +1,14 @@
 // Everything the player presses: keyboard, mouse, gamepad and touch, seen by the game only as named actions.
 // A key means one thing at a time: of all actions on a key exactly one gets it, first those with a fitting modifier (Ctrl+Z),
-// then those whose when() holds, then the one registered last. Nothing reaches the game while somebody types or a panel is open.
+// then those whose when() holds, then the one with the higher priority, then the one registered last. One that yields comes after all others.
+// Nothing reaches the game while somebody types or a panel is open.
 import { ORDER } from '../../shared/constants.js';
-import { PAD_BUTTONS, keyCode, keyLabel, padButton, padLabel, parseBinding, stick } from './player-keys.js';
+import { keyCode, keyLabel, padButton, padLabel, parseBinding } from './player-keys.js';
+import { createPad } from './input-pad.js';
 import { createTouch } from './player-touch.js';
 
 const SAVED = 'input.bindings';
 const MOUSE = 0.0022;            // radians per pixel at sensitivity 1
-const PAD_TURN = 3.1;            // radians per second with the stick fully pushed
 const SPIKE = 400;               // browsers sometimes report an absurd jump of the mouse right after locking it
 const LOCK_PAUSE = 1300;         // after Escape the browser refuses to lock the mouse again for a moment
 const KEEP = new Set(['F5', 'F11', 'F12']);       // these always belong to the browser
@@ -26,9 +27,9 @@ function typing(el = document.activeElement) {
 
 export function createInput(app) {
   const { canvas } = app.engine;
-  const actions = new Map(), byCode = new Map(), down = new Map(), captures = [], fresh = new Set(), warned = new Set();
-  const move = { x: 0, z: 0 }, look = { x: 0, y: 0 }, mouse = { x: 0, y: 0 }, turned = { x: 0, y: 0 }, left = { x: 0, y: 0 }, right = { x: 0, y: 0 };
-  let dirty = true, serial = 0, device = 'keys', locked = false, ours = false, wanted = false, lostAt = -Infinity, wasOpen = false, dragging = false, failures = 0, padRun = false, padSeen = false, asking = false;
+  const actions = new Map(), byCode = new Map(), down = new Map(), captures = [], onGlass = [], fresh = new Set(), warned = new Set();
+  const move = { x: 0, z: 0 }, look = { x: 0, y: 0 }, mouse = { x: 0, y: 0 }, turned = { x: 0, y: 0 };
+  let dirty = true, serial = 0, device = 'keys', locked = false, ours = false, wanted = false, lostAt = -Infinity, wasOpen = false, dragging = false, failures = 0, padRun = false, asking = false;
 
   // ── actions and their keys ────────────────────────────────────────────
   const overrides = () => { const all = app.settings.get(SAVED); return all && typeof all === 'object' ? all : {}; };
@@ -43,10 +44,17 @@ export function createInput(app) {
   function action(id, d, handlers = {}) {
     if (typeof id !== 'string' || !d?.label || !Array.isArray(d.keys)) throw new Error('input.action needs an id, a label and keys.');
     if (actions.has(id)) throw new Error(`The action "${id}" is already registered.`);
-    const rec = { id, label: d.label, group: d.group ?? 'Playing', when: d.when ?? null, inUi: !!d.allowInUi, hidden: !!d.hidden, h: handlers, owner: app.owner, serial: ++serial, defaults: texts(d.keys), defaultPad: padButton(d.pad), keys: [], pad: null, count: 0 };
+    const rec = { id, label: d.label, group: d.group ?? 'Playing', when: d.when ?? null, yields: !!d.yields, priority: Math.max(-50, Math.min(50, Number(d.priority) || 0)), inUi: !!d.allowInUi, hidden: !!d.hidden, h: handlers, owner: app.owner, serial: ++serial, defaults: texts(d.keys), defaultPad: padButton(d.pad), keys: [], pad: null, count: 0, touch: d.touch?.label ? { label: String(d.touch.label), order: d.touch.order ?? 50 } : null };
     actions.set(id, rec);
+    if (rec.touch) onGlass.push(rec);
     adopt(rec);
-    return () => { if (actions.get(id) !== rec) return; letGo(rec); actions.delete(id); dirty = true; };
+    return () => {
+      if (actions.get(id) !== rec) return;
+      letGo(rec);
+      actions.delete(id);
+      if (rec.touch) onGlass.splice(onGlass.indexOf(rec), 1);
+      dirty = true;
+    };
   }
 
   function index() {
@@ -97,11 +105,11 @@ export function createInput(app) {
 
   function choose(code, e) {
     if (dirty) index();
-    let best = null, most = -1;
+    let best = null, most = -Infinity;
     for (const { rec, bind } of byCode.get(code) ?? []) {
       if (bind && ((bind.ctrl && !(e.ctrlKey || e.metaKey)) || (bind.shift && !e.shiftKey) || (bind.alt && !e.altKey))) continue;
       if (!wants(rec)) continue;
-      const rank = (bind?.mods ?? 0) * 1e7 + (rec.when ? 1e6 : 0) + rec.serial;
+      const rank = (bind?.mods ?? 0) * 1e7 + (rec.yields ? -1e6 : rec.when ? 1e6 : 0) + rec.priority * 1e4 + rec.serial;
       if (rank > most) { most = rank; best = rec; }
     }
     return best;
@@ -179,7 +187,7 @@ export function createInput(app) {
     else navigator.keyboard?.unlock?.();
   });
   document.addEventListener('focusin', () => { if (typing()) releaseAll(); });
-  window.addEventListener('blur', () => { releaseAll(); down.clear(); dragging = false; });
+  window.addEventListener('blur', () => { releaseAll(); down.clear(); dragging = false; mouse.x = mouse.y = turned.x = turned.y = 0; pad.rest(); touch.letGo(); });
 
   // ── mouse ─────────────────────────────────────────────────────────────
   const wheel = { sum: 0, at: 0 };
@@ -261,32 +269,19 @@ export function createInput(app) {
   });
 
   // ── gamepad ───────────────────────────────────────────────────────────
-  const padDown = new Array(PAD_BUTTONS.length).fill(false);
-  function readPad() {
-    left.x = left.y = right.x = right.y = 0;
-    const pads = navigator.getGamepads?.();
-    let pad = null;
-    for (let i = 0; pads && i < pads.length; i++) if (pads[i]?.connected && pads[i].buttons.length >= 12) { pad = pads[i]; break; }
-    if (!pad) {
-      if (padSeen) { padSeen = false; padDown.forEach((on, i) => { if (on) { padDown[i] = false; release(`Pad${PAD_BUTTONS[i]}`, { type: 'pad' }); } }); }
-      return;
-    }
-    padSeen = true;
-    stick(pad.axes[0] ?? 0, pad.axes[1] ?? 0, left);
-    stick(pad.axes[2] ?? 0, pad.axes[3] ?? 0, right);
-    if (left.x || left.y || right.x || right.y) device = 'pad';
-    for (let i = 0; i < PAD_BUTTONS.length; i++) {
-      const b = pad.buttons[i], on = !!b && (b.pressed || b.value > (padDown[i] ? 0.35 : 0.55));
-      if (on === padDown[i]) continue;
-      padDown[i] = on;
-      const e = { type: 'pad', button: PAD_BUTTONS[i], pad };
-      if (!on) { release(`Pad${PAD_BUTTONS[i]}`, e); continue; }
-      device = 'pad';
-      if (top()) { if (PAD_BUTTONS[i] === 'Start') window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); continue; }
-      if (press(`Pad${PAD_BUTTONS[i]}`, e)) { if (down.get(`Pad${PAD_BUTTONS[i]}`) === actions.get('sprint')) padRun = true; continue; }
-      if (PAD_BUTTONS[i] === 'Start' && active()) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
-    }
-  }
+  const pad = createPad(app, {
+    press, release, used() { device = 'pad'; },
+    playing: active, captured: () => top() !== null,
+    run(code) { if (down.get(code) === actions.get('sprint')) padRun = true; },       // one push of the stick runs until one stops
+    gone() {
+      padRun = false;
+      if (device !== 'pad') return;
+      device = 'keys';
+      if (playing()) app.ui.toast('The gamepad is gone. Keyboard and mouse take over.', { kind: 'warn' });
+    },
+  });
+  /** Shakes the gamepad, or the phone, when that is what the player holds. strong and weak: the two motors, 0..1. inUi: also while a panel or a game on the whole screen is open. False when nothing shook. */
+  const rumble = (strong, weak, ms = 120, { inUi = false } = {}) => (device === 'pad' || device === 'touch') && (inUi || !uiOpen()) && pad.rumble(strong, weak, ms, device === 'touch');
 
   // ── touch ─────────────────────────────────────────────────────────────
   const touchEvent = { type: 'touch' };
@@ -296,6 +291,8 @@ export function createInput(app) {
     release: id => release(`Touch:${id}`, touchEvent),
     look(dx, dy) { turned.x += dx; turned.y += dy; },
     tap(e) { press('Mouse0', e); release('Mouse0', e); },
+    /** Actions that ask for a button of their own, and whether they apply right now. */
+    extra: onGlass, wants,
   });
 
   /** One short press of a named action from a button on the screen, as if its key had been hit. False when it does not apply now. */
@@ -307,6 +304,13 @@ export function createInput(app) {
     release(code, called);
     return true;
   }
+  /** Whether a press of its key, or of its button on the device in use, would reach this action right now and no other one. */
+  function wins(id) {
+    const rec = actions.get(id);
+    if (!rec || device === 'touch') return !!rec && wants(rec);
+    const code = device === 'pad' && rec.pad ? `Pad${rec.pad}` : rec.keys.length ? parseBinding(rec.keys[0]).code : null;
+    return code !== null && choose(code, called) === rec;
+  }
   /** Whether an action applies here, open panels aside. */
   function fits(rec) { try { return !rec.when || !!rec.when(); } catch { return false; } }
 
@@ -314,28 +318,27 @@ export function createInput(app) {
   const count = id => (actions.get(id)?.count > 0 ? 1 : 0);
 
   function poll(dt = 0) {
-    readPad();
+    pad.read(dt);
     const open = uiOpen();
     if (open !== wasOpen) {
       wasOpen = open;
-      if (open) releaseAll();
+      if (open) { releaseAll(); pad.still(); }
       else if (wanted && !locked && playing() && lostAt > 0 && device === 'keys') lock();   // the menu was closed: back into the game
     }
     const on = active();
     touch.update(on && device === 'touch');
     move.x = move.z = 0;
     if (on) {
-      move.x = count('right') - count('left') + left.x + touch.move.x;
-      move.z = count('back') - count('forward') + left.y + touch.move.z;
+      move.x = count('right') - count('left') + pad.move.x + touch.move.x;
+      move.z = count('back') - count('forward') + pad.move.y + touch.move.z;
       const len = Math.hypot(move.x, move.z);
       if (len > 1) { move.x /= len; move.z /= len; }
       if (len < 0.3) padRun = false;
     }
     const k = app.settings.get('camera.sensitivity') ?? 1, flip = app.settings.get('camera.invert') ? -1 : 1;
     if (on) {
-      const curve = Math.hypot(right.x, right.y) * PAD_TURN * dt;
-      look.x = (mouse.x * MOUSE + right.x * curve + turned.x) * k;
-      look.y = (mouse.y * MOUSE + right.y * curve * 0.75 + turned.y) * k * flip;
+      look.x = (mouse.x * MOUSE + pad.turn.x + turned.x) * k;
+      look.y = (mouse.y * MOUSE + pad.turn.y + turned.y) * k * flip;
     } else look.x = look.y = 0;
     mouse.x = mouse.y = turned.x = turned.y = 0;
   }
@@ -350,6 +353,7 @@ export function createInput(app) {
       if (!rec) return '';
       if (device === 'pad' && rec.pad) return padLabel(rec.pad);
       if (device === 'touch' && (id === 'jump' || id === 'crouch' || id === 'interact.use')) return 'Tap';
+      if (device === 'touch' && rec.touch) return rec.touch.label;
       return rec.keys.length ? keyLabel(rec.keys[0]) : rec.pad ? padLabel(rec.pad) : '';
     },
     /** Wished direction: x -1 left .. 1 right, z -1 forward .. 1 back, at most one long. */
@@ -361,11 +365,13 @@ export function createInput(app) {
     get _locking() { return locked || asking; },
     lock, unlock, capture,
     press: call,
+    wins,
+    rumble,
     /** True once for every new press of an action. For movement modes and vehicles: cleared after each fixed step. */
     pressed: id => fresh.has(id),
     /** 'keys', 'pad' or 'touch': whatever was used last. */
     get device() { return device; },
-    actions: () => [...actions.values()].map(a => ({ id: a.id, label: a.label, group: a.group, keys: a.keys.slice(), defaults: a.defaults.slice(), pad: a.pad, defaultPad: a.defaultPad, hidden: a.hidden, get usable() { return fits(a); } })),
+    actions: () => [...actions.values()].map(a => ({ id: a.id, label: a.label, group: a.group, keys: a.keys.slice(), defaults: a.defaults.slice(), pad: a.pad, defaultPad: a.defaultPad, hidden: a.hidden, touch: a.touch, get usable() { return fits(a); } })),
     /** New keys for an action, null for its own ones, undefined leaves them. pad: gamepad button, undefined leaves it. */
     rebind(id, keys, pad) {
       if (!actions.has(id)) throw new Error(`There is no action "${id}".`);

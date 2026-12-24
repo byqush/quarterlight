@@ -60,6 +60,19 @@ function paint(app, canvas, clip, w, h) {
 
   const near = lamps.length > LAMPS ? lamps.filter((_, i) => i % Math.ceil(lamps.length / LAMPS) === 0) : lamps, spill = [0, 0, 0], halos = [];
   ctx.lineJoin = 'round';
+  /** What grows is a few blades from one root, with its second colour at the tips. */
+  function plant(def, x, y, z, spill, grain) {
+    const from = rgb(def.color), tip = def.color2 ? rgb(def.color2) : from, tall = /tall|reed|wheat|sunflower/.test(def.id) ? 1.1 : 0.62, X = px(x + 0.5, z + 0.5), Y = py(x + 0.5, y, z + 0.5);
+    const tone = c => `rgb(${c.map((v, j) => Math.round(Math.min(255, v * (0.92 * NIGHT[j] + Math.min(1, spill[j]) * 0.5) + Math.min(1, spill[j]) * 14)))})`;
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = Math.max(0.8, k * 0.09);
+    for (let n = 0; n < 5; n++) {
+      const lean = (n - 2) * 0.17 + (grain - 0.5) * 0.2, high = tall * (0.7 + 0.3 * ((grain * 7 + n * 0.37) % 1)), ex = X + lean * k, ey = Y - high * k;
+      ctx.strokeStyle = tone(from);
+      ctx.beginPath(); ctx.moveTo(X + lean * k * 0.3, Y); ctx.quadraticCurveTo(X + lean * k * 0.4, Y - high * k * 0.6, ex, ey); ctx.stroke();
+      if (def.color2 && n % 2 === 0) { ctx.fillStyle = tone(tip); ctx.beginPath(); ctx.arc(ex, ey, Math.max(0.8, k * 0.09), 0, 6.3); ctx.fill(); }
+    }
+  }
   for (let y = 0, i = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++, i++) {
     const c = cells[i];
     if (!c) continue;
@@ -74,6 +87,7 @@ function paint(app, canvas, clip, w, h) {
       if (d < REACH * REACH) { const f = (1 - Math.sqrt(d) / REACH) ** 2 * 0.8; spill[0] += l[3] * f; spill[1] += l[4] * f; spill[2] += l[5] * f; }
     }
     const mix = /strip|awning/.test(def.pattern ?? '') ? (x + z) % 2 : def.pattern && def.pattern !== 'plain' ? 0.12 + grain * 0.16 : 0;
+    if (def.form === 'plant') { plant(def, x, y, z, spill, grain); continue; }
     ctx.globalAlpha = clear ? Math.max(0.34, (def.opacity ?? 1) * 0.8) : 1;
     let shown = false;
     for (const f of facesOf(c)) {

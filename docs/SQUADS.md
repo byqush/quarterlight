@@ -20,15 +20,17 @@ Server (`k.provide` / `k.tryUse`) and browser (`app.provide` / `app.tryUse`). S 
 | `atmos` S | L02 | `spectacle(kind, { color, name, text })` seen in every world: `quarter`, `ignite`, `finale`, `grey`, `fireworks` |
 | `atmos` C | L02 | `skies()` presets `{ id, title, env }`, `skyEditor(el, env, onChange)` |
 | `terrain` S C | L01 | `sculpt(op, voxels, at, radius, opts) -> cells[]` with `raise, lower, smooth, flatten, paint, roughen, erode` |
-| `build` C | L05 | `active`, `start()`, `stop()`, `tool({ id, title, icon, order, enter, exit, pointer, wheel, key, hud })` adds a tool to the build bar, `selected()`, `blueprints` |
+| `build` C | L05 | `active`, `start()`, `stop()`, `tool({ id, title, icon, order, enter, exit, pointer, wheel, key, hud })` adds a tool to the build bar, `selected()`, `blueprints`, `symmetry([x, y, z])` the place and its reflections as a flat list of fours |
 | `build` S | L05 | `stamp(room, blueprintId, at, { rot, by })` |
 | `logic` S | L06 | `gadget(propType, { ins, outs, setup, input, tick })`, `fire(room, propId, port, value, player)`; gadget definitions live in `reg.kind('gadgets')` |
 | `worlds` C | L07 | `atlas(tab)`, `create()`, `page(worldId)`, `thumb(worldId) -> url` |
 | `worlds` S | L07 | `featured(n)`, `friendsIn(worldId, userId)` |
-| `social` S | L10 | `friends(userId)`, `party(userId) -> { id, leader, members }`, `row(userId) -> { id, name, tag, color }`, `system(target, text)` target = room, user id or 'all' |
+| `social` S | L10 | `friends(userId)`, `party(userId) -> { id, leader, members }`, `row(userId) -> { id, name, tag, color }`, `system(target, text)` target = room, user id or 'all', `shows(viewerId, userId)` whether somebody may see where that person is |
 | `social` C | L10 | `say(text)`, `whisper(userId)`, `invite(userId)`, `people()` |
 | `economy` S | L11 | `reward(userId, { coins, items }, reason, key)` with daily caps, `shop(def)`, `open(player, shopId)` |
 | `economy` C | L11 | `bag()`, `shop(id)`, `itemIcon(itemId, size) -> url`, `trade(userId)` |
+| `net` S | L08 | `gather(userIds, worldId, { instance, at, mark, private })` moves a group into one room, `copies(worldId)`, `watch(watcherId, targetId)`, `unwatch`, `watchers(userId)`, `health()`, `refused()` |
+| `net` C | L08 | `copies()` opens the panel, `watch({ id, ids, label, onEnd })`, `unwatch()`, `watching()`, `line()` how the line is doing |
 | `hunt` S | L13 | `quarters(userId)`, `clue(userId, clueId)` true when new, `leaders(n)` |
 | `hunt` C | L13 | `journal()` |
 | `race` S | L14 | `vehicle(room, type, at, owner)`, `tracks()` |

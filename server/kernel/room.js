@@ -12,8 +12,8 @@ const SLOW_TICK_MS = 25;                 // half of the time there is: a tick lo
 const HEAVY_MS = 3;                      // average per tick that one module may use before it is named
 const NAME_EVERY = 60000;                // ms between two such lines about the same module
 const AVERAGE = 0.05;                    // weight of the newest tick in the running average
-const SPREAD = [[0, 0]];                 // where people arrive around the spawn, so nobody stands inside somebody else
-for (const [r, n] of [[1.2, 6], [2.4, 10], [3.6, 14]]) for (let i = 0; i < n; i++) SPREAD.push([Math.cos(i / n * Math.PI * 2) * r, Math.sin(i / n * Math.PI * 2) * r]);
+const SPREAD = [[0, 0]];                 // where people arrive around the spawn, so nobody stands inside somebody else: places for a hundred at once
+for (const [r, n] of [[1.2, 6], [2.4, 10], [3.6, 14], [4.8, 18], [6, 22], [7.2, 30]]) for (let i = 0; i < n; i++) SPREAD.push([Math.cos(i / n * Math.PI * 2) * r, Math.sin(i / n * Math.PI * 2) * r]);
 
 export class Room {
   constructor(kernel, { world, voxels, props }, { instance, members, keep, keeper, warps }) {
@@ -62,6 +62,8 @@ export class Room {
   get now() { return this.kernel.now(); }
   /** Changes are kept in worlds people made; a system world always starts as its template built it. */
   get saves() { return !this.world.system; }
+  /** Whether everything that belongs to the saved world has been written, or at least what was changed up to a moment. */
+  saved(until = Infinity) { const { since } = this.keeper; return !since || since > until; }
   /** An admin who builds in the open room of a system world means it. */
   savesFor(user) { return this.saves || (!this.members && this.kernel.worlds.can(user, this.world, 'manage')); }
 

@@ -1,0 +1,49 @@
+/* The tool "Ground". Every class starts with terrain-ground. Colours come from client/style/tokens.css. It stands where the plate of the Earth tool stands and looks like it. */
+.terrain-ground { width: 13.6rem; padding-bottom: 0.7rem; background: var(--ink); color: var(--paper); border-top: 2px solid var(--bulb); border-radius: var(--corner); box-shadow: 0 0 0 3px var(--bezel); text-align: left; text-shadow: none; }
+.terrain-ground[hidden], .terrain-ground [hidden] { display: none; }
+.terrain-ground > header { display: flex; align-items: baseline; justify-content: space-between; padding: 0.4rem 0.8rem; border-bottom: 1px solid var(--line); }
+.terrain-ground > header > b { font: 700 var(--t-xl)/1.15 var(--font-tight); }
+.terrain-ground > header > span { font-size: var(--t-sm); color: var(--paper-dim); font-variant-numeric: tabular-nums; }
+.terrain-ground-head { display: flex; align-items: center; justify-content: space-between; min-height: 1.5rem; padding: 0.45rem 0.8rem 0.3rem; font: 600 var(--t-sm)/1.2 var(--font-ui); color: var(--paper-dim); }
+.terrain-ground-keys { display: inline-flex; gap: 0.2rem; }
+.terrain-ground-keys kbd { min-width: 1.6em; font-size: 0.72rem; background: transparent; color: var(--paper-dim); box-shadow: inset 0 0 0 1px var(--line-hi); }
+.terrain-ground-ways { display: grid; gap: 0.25rem; padding: 0 0.8rem; }
+.terrain-ground button { --face: var(--plate); --face-hi: var(--plate-hi); min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+.terrain-ground button:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+.terrain-ground button.terrain-ground-way { justify-content: flex-start; gap: 0.55rem; height: 2rem; padding: 0 0.6rem; font: 500 var(--t-sm)/1 var(--font-ui); }
+.terrain-ground-way .icon { width: 1rem; height: 1rem; color: var(--bulb); }
+.terrain-ground button.terrain-ground-way[aria-pressed=true] { background: var(--bulb); color: var(--on-bulb); font-weight: 600; }
+.terrain-ground-way[aria-pressed=true] .icon { color: inherit; }
+
+/* what it paints with */
+.terrain-ground-dye { display: flex; align-items: center; gap: 0.55rem; margin: 0.5rem 0.8rem 0; padding: 0.3rem 0.5rem; background: var(--well); border-radius: var(--corner); }
+.terrain-ground-dye img { width: 1.9rem; height: 1.9rem; }
+.terrain-ground-dye b { font: 600 var(--t-sm)/1.2 var(--font-ui); color: var(--bulb); }
+
+.terrain-ground-note { margin: 0; padding: 0.45rem 0.8rem 0.1rem; min-height: 3.4em; font-size: var(--t-xs); line-height: 1.35; color: var(--paper-dim); }
+.terrain-ground-size { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.8rem; }
+.terrain-ground button.terrain-ground-step { flex: none; width: 2rem; height: 1.8rem; }
+.terrain-ground button.terrain-ground-step:disabled { opacity: 1; color: var(--knob); }
+.terrain-ground-track { flex: 1 1 0; height: 0.4rem; background: var(--track); border-radius: var(--corner); overflow: hidden; }
+.terrain-ground-track > i { display: block; height: 100%; background: var(--bulb); transition: width var(--quick) var(--ease); }
+.calm .terrain-ground-track > i { transition: none; }
+
+/* fingers have no keys, and a phone has no room for words */
+@media (pointer: coarse) {
+  .terrain-ground-keys { display: none; }
+  .terrain-ground button.terrain-ground-way, .terrain-ground button.terrain-ground-step { height: var(--touch); }
+  .terrain-ground button.terrain-ground-step { width: var(--touch); }
+}
+/* a low window: messages may stand above the plate, so it does without the sentence that the help page has too */
+@media (max-height: 800px) {
+  .terrain-ground-note { display: none; }
+}
+@media (max-width: 760px), (max-height: 560px) {
+  .terrain-ground { position: relative; width: auto; padding: 0.3rem 0; }
+  .terrain-ground > header, .terrain-ground-head, .terrain-ground-note, .terrain-ground-way > span:last-child, .terrain-ground-track, .terrain-ground-dye b { display: none; }
+  .terrain-ground-ways { grid-template-columns: repeat(3, auto); gap: 2px; padding: 0 0.3rem 2px; }
+  .terrain-ground button.terrain-ground-way { justify-content: center; min-width: var(--touch); padding: 0; }
+  .terrain-ground-size { justify-content: space-between; padding: 0 0.3rem; }
+  /* the paint lies between minus and plus: a phone held sideways has room for two rows between the dock and the jump button, not for three */
+  .terrain-ground-dye { position: absolute; left: 50%; bottom: 0.3rem; height: var(--touch); margin: 0; padding: 0; background: none; transform: translateX(-50%); pointer-events: none; }
+}

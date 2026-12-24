@@ -92,6 +92,7 @@ export function createDialogs(app, layer, changed) {
         changed();
         if (from?.isConnected && from !== document.body) from.focus({ preventScroll: true });
         else stack.at(-1)?.el.focus();
+        app.bus.emit('dialog:close', { action });
         resolve(action === null ? null : { action, values });
       }
 
@@ -121,6 +122,7 @@ export function createDialogs(app, layer, changed) {
       const first = (fields.find(f => f.wrong) ?? fields[0])?.input ?? el.querySelector('.dialog-body [data-autofocus]') ?? buttons[safe] ?? buttons.at(-1);
       first?.focus();
       if (first?.localName === 'input' && ['text', 'password', 'number'].includes(first.type)) first.select();
+      app.bus.emit('dialog:open', { title: String(d.title ?? '') });
     });
   }
 

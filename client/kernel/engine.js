@@ -12,6 +12,7 @@ import { createGovernor, LEVELS, RUNGS, START_RUNG } from './engine-quality.js';
 import { createGpuTimer, createStats } from './engine-stats.js';
 
 const FOG_HEIGHT = 56;                   // metres above the bottom of the world where the air starts to clear
+const FLASH_GAP = 0.34;                  // seconds: the sky never lights up more than three times a second
 const RUNG_KEY = 'ql.rung';              // the rung this computer settled on last time
 
 function makeUniforms() {
@@ -30,9 +31,32 @@ function findCanvas() {
   return canvas;
 }
 
+/**
+ * A program must not be deleted while the graphics card still builds it: the browser asks once more whether it is ready and then writes
+ * "glGetProgramiv: Program object expected" into the console. Such a program is kept until it is done.
+ */
+function deletePatiently(gl) {
+  const parallel = gl.getExtension('KHR_parallel_shader_compile');
+  if (!parallel) return;
+  const drop = gl.deleteProgram, late = new Set();
+  let timer = 0;
+  const done = p => gl.isContextLost() || !gl.isProgram(p) || gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR);
+  function sweep() {
+    timer = 0;
+    for (const p of late) if (done(p)) { late.delete(p); drop.call(gl, p); }
+    if (late.size) timer = setTimeout(sweep, 100);
+  }
+  gl.deleteProgram = p => {
+    if (!p || done(p)) { drop.call(gl, p); return; }
+    late.add(p);
+    timer ||= setTimeout(sweep, 100);
+  };
+}
+
 export function createEngine(app) {
   const params = app.params ?? {}, canvas = findCanvas();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, depth: false, stencil: false, powerPreference: 'high-performance' });
+  deletePatiently(renderer.getContext());
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;           // our last pass writes finished sRGB, nothing may convert it again
   renderer.setPixelRatio(1);
@@ -46,7 +70,7 @@ export function createEngine(app) {
   const ownerNow = () => app.owner ?? 'kernel', report = (owner, err, where) => app._report(owner, err, where);
   const loop = createLoop({ owner: ownerNow, report });
   const env = createEnv({ now: () => app.net?.now() ?? Date.now(), still: params.still === true });
-  const noise = makeNoiseTexture(), sky = createSky({ scene, noise, uniforms }), shadow = createShadow({ renderer, scene, uniforms });
+  const noise = makeNoiseTexture(), sky = createSky({ scene, noise, uniforms }), shadow = createShadow({ renderer, scene, uniforms, clock: () => time });
   const post = createPost({ renderer, scene, camera, noise, uniforms, report, owner: ownerNow });
   const stats = createStats(), timer = createGpuTimer(renderer.getContext()), look = {};
   let time = 0, last = 0, running = false, lost = false, resized = true;
@@ -132,13 +156,38 @@ export function createEngine(app) {
     set(u.uFogColor, look.fog);
     const f = look.fog, h = look.horizon, k = 0.12 + 0.7 * look.twilight * (1 - look.night * 0.35);
     u.uFogSun.value.setRGB(f[0] + (h[0] - f[0]) * k, f[1] + (h[1] - f[1]) * k, f[2] + (h[2] - f[2]) * k);
-    u.uFogDensity.value = Math.max(look.fogDensity, look.fogDensity > 0 ? 1.7 / LEVELS[level].view : 0);      // hides where the drawn world ends
+    u.uFogDensity.value = Math.max(look.fogDensity, look.fogDensity > 0 ? 1.7 / LEVELS[level].far : 0);      // hides where the drawn world ends
     u.uWind.value.set(look.windX, look.windZ);
     u.uWet.value = look.wet;
     u.uNight.value = look.night;
     sky.apply(look);
     post.settings.uBloom.value = look.bloom * (0.085 + 0.055 * look.night);
     post.settings.uDusk.value = 0.35 + 0.65 * Math.max(look.twilight, look.night);
+    if (glare.now > 0) shineOn(glare.now);
+  }
+
+  // ── a flash: lightning, a rocket bursting ─────────────────────────────
+  const glare = { color: new THREE.Color(), power: 0, at: -1e9, seconds: 1, now: 0 };
+  const add = (c, k) => { const g = glare.color; c.r += g.r * k; c.g += g.g * k; c.b += g.b * k; };
+  /** Lies on top of the light of the hour, so everything that is lit by the sky answers: ground, walls, people, clouds and haze. */
+  function shineOn(k) {
+    add(uniforms.uSkyLight.value, k);
+    add(uniforms.uGroundLight.value, k * 0.35);
+    add(uniforms.uFogColor.value, k * 0.1); add(uniforms.uFogSun.value, k * 0.1);
+    add(sky.uniforms.uZenith.value, k * 0.07); add(sky.uniforms.uMid.value, k * 0.12);
+  }
+  /** Lights the whole sky for a moment. power 1 is as bright as an overcast noon. Whoever asked for less motion gets a slow, faint glow. */
+  function flash(color, power = 1, ms = 350) {
+    if (time - glare.at < FLASH_GAP) return;
+    const calm = app.ui?.root?.classList.contains('calm') === true, want = Math.min(Math.max(power, 0), 2) * (calm ? 0.15 : 1);
+    if (want <= glare.now) return;
+    glare.color.set(color);
+    glare.power = want; glare.at = time; glare.seconds = Math.max(ms, calm ? 1400 : 80) / 1000;
+  }
+  function fadeFlash() {
+    const k = (time - glare.at) / glare.seconds, was = glare.now;
+    glare.now = k >= 1 ? 0 : glare.power * Math.min(k * 12, 1) * (1 - k) * (1 - k);
+    return was > 0 || glare.now > 0;
   }
 
   // ── the frame ─────────────────────────────────────────────────────────
@@ -146,7 +195,8 @@ export function createEngine(app) {
 
   function draw(dt) {
     if (resized) resize();
-    if (env.update(dt, look)) light();
+    const flashes = fadeFlash();
+    if (env.update(dt, look) || flashes) light();
     sky.view(camera, post.height, LEVELS[level].clouds);
     sky.uniforms.uSkyTime.value = params.still ? 40 : time;
     shadow.update(camera, look.light);
@@ -178,7 +228,7 @@ export function createEngine(app) {
   }
 
   canvas.addEventListener('webglcontextlost', ev => { ev.preventDefault(); lost = true; });
-  canvas.addEventListener('webglcontextrestored', () => { lost = false; resized = true; timer.reset(); shadow.touch(); });
+  canvas.addEventListener('webglcontextrestored', () => { lost = false; resized = true; timer.reset(); shadow.touch(true); });
   new ResizeObserver(() => { resized = true; }).observe(canvas);
   setQuality(fixedByAddress ?? app.settings?.get('quality') ?? 'auto');
   app.settings?.on('quality', v => { if (fixedByAddress === null) setQuality(v); });
@@ -195,6 +245,7 @@ export function createEngine(app) {
     lit: createLit({ scene, clock: () => time, sample: (x, y, z) => (app.voxels?.world ? app.voxels.light(x, y, z) : null) }),
     /** Adds a full-screen pass. render(ctx) gets the helpers described at ctx in engine-post.js; the orders of the built-in passes are in PASS there. */
     pass: post.add,
+    flash,
     preview: previews.add,
     dispose: disposeTree,
     /** Numbers of the last two seconds. owners: milliseconds per frame by module, slowest first. */

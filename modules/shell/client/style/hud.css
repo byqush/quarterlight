@@ -118,3 +118,5 @@
 
 .calm :is(.shell-pin-body, .shell-pin-chip, .shell-pin-shape, .shell-aim, .shell-mate-hp > i) { transition: none; }
 .contrast .shell-compass-plate { background: linear-gradient(90deg, transparent, var(--ink) 12%, var(--ink) 88%, transparent); }
+/* scenes nobody may talk over */
+.cinema .shell-pins { opacity: 0; }

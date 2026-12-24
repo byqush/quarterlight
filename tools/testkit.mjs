@@ -17,6 +17,7 @@ import { Client, call } from './lib-client.mjs';
 
 export { Client, call };
 export { sleep } from './lib-args.mjs';
+export { calm, timed } from './lib-calm.mjs';
 
 const KERNEL = pathToFileURL(path.join(ROOT, 'server', 'kernel', 'index.js')).href;
 

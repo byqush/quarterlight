@@ -2,12 +2,12 @@
 
 /** What engine.quality.get(key) answers, per level. */
 export const LEVELS = [
-  { view: 128, shadow: 0, shadowRange: 0, shadowEvery: 0, bloom: 3, scale: 0.8, pixels: 0.8e6, clouds: 0, particles: 0.35, previews: 1 },
-  { view: 192, shadow: 1024, shadowRange: 44, shadowEvery: 3, bloom: 4, scale: 0.9, pixels: 1.15e6, clouds: 1, particles: 0.7, previews: 1 },
-  { view: 288, shadow: 1536, shadowRange: 60, shadowEvery: 2, bloom: 5, scale: 1, pixels: 1.6e6, clouds: 2, particles: 1, previews: 2 },
-  { view: 512, shadow: 2048, shadowRange: 84, shadowEvery: 1, bloom: 6, scale: 1, pixels: 4e6, clouds: 2, particles: 1, previews: 2 },
+  { view: 128, far: 300, shadow: 0, shadowRange: 0, shadowEvery: 0, bloom: 3, scale: 0.8, pixels: 0.8e6, clouds: 0, particles: 0.35, previews: 1 },
+  { view: 192, far: 450, shadow: 1024, shadowRange: 44, shadowEvery: 3, bloom: 4, scale: 0.9, pixels: 1.15e6, clouds: 1, particles: 0.7, previews: 1 },
+  { view: 288, far: 450, shadow: 1536, shadowRange: 60, shadowEvery: 2, bloom: 5, scale: 1, pixels: 1.6e6, clouds: 2, particles: 1, previews: 2 },
+  { view: 512, far: 512, shadow: 2048, shadowRange: 84, shadowEvery: 1, bloom: 6, scale: 1, pixels: 4e6, clouds: 2, particles: 1, previews: 2 },
 ];
-// view: metres that are drawn. shadow: map size in texels. shadowRange: metres around the camera with shadows. shadowEvery: frames between two
+// view: metres that are drawn in full. far: metres that are drawn at all, coarse beyond view (voxels-far.js). shadow: map size in texels. shadowRange: metres around the camera with shadows. shadowEvery: frames between two
 // refreshes. bloom: blur steps. scale: share of the window's pixels. pixels: most pixels that are rendered. clouds: 0 one soft layer, 1 two,
 // 2 two with lit edges. particles: share of the particles of an effect. previews: panel views drawn per frame.
 

@@ -69,7 +69,7 @@ export const WEATHER = {
   clear: { clouds: 0, sun: 1, up: 1, fog: 1, wet: 0, wind: 1, grey: 0 },
   rain: { clouds: 0.86, sun: 0.35, up: 0.85, fog: 1.9, wet: 1, wind: 1.4, grey: 0.55 },
   storm: { clouds: 0.97, sun: 0.15, up: 0.62, fog: 2.6, wet: 1, wind: 2.6, grey: 0.72 },
-  snow: { clouds: 0.78, sun: 0.5, up: 1.15, fog: 2.2, wet: 0.1, wind: 1, grey: 0.5 },
+  snow: { clouds: 0.78, sun: 0.5, up: 1.15, fog: 1.7, wet: 0.1, wind: 1, grey: 0.5 },
   fog: { clouds: 0.6, sun: 0.4, up: 0.95, fog: 7, wet: 0.35, wind: 0.5, grey: 0.45 },
   embers: { clouds: 0.45, sun: 0.8, up: 0.9, fog: 1.7, wet: 0, wind: 1.2, grey: 0.1, tint: '#5a2418' },
   sand: { clouds: 0.3, sun: 0.6, up: 0.95, fog: 4, wet: 0, wind: 2.6, grey: 0.2, tint: '#a8794c' },
@@ -162,6 +162,28 @@ function resolve(env, hour, out) {
   return w.wet;
 }
 
+// ── bright days ───────────────────────────────────────────────────────────
+// The tone curve has little to say above 1.5, and white snow in a noon sun would reach 3.5: one flat white. So strong light is held back before it
+// falls on anything, the sun by what it does to a floor or to a wall, whichever it hits harder. Everything up to the brightness of dusk stays exactly as it is.
+const SUN_FREE = 0.95, SUN_ROOM = 0.25, UP_FREE = 0.3, UP_ROOM = 0.14, DOWN_FREE = 0.12, DOWN_ROOM = 0.07;
+const hold = (x, free, room, soft) => (x <= free ? x : free + room * (1 - Math.exp((free - x) / soft)) + 0.1 * Math.log(x / free));
+
+/** What is left of the power of the sun. dir: towards it. */
+export function heldSun(power, color, dir) {
+  const hit = power * lum(color, 0) * Math.max(dir[1], 0.8 * Math.hypot(dir[0], dir[2]));
+  return hit > SUN_FREE ? power * hold(hit, SUN_FREE, SUN_ROOM, 0.4) / hit : power;
+}
+/** Light from above in place: less of it, so that shade stays shade, and never as blue as the sky itself. */
+export function holdSky(up) {
+  const l = lum(up, 0), k = l > UP_FREE ? hold(l, UP_FREE, UP_ROOM, 0.25) / l : 1, grey = 0.45 * smooth(0.55, 1.2, Math.max(up[0], up[1], up[2]));
+  for (let i = 0; i < 3; i++) up[i] = mix(up[i], l, grey) * k;
+}
+/** Light from the ground in place: a white floor would light the shaded side of a figure nearly as much as the sky does. */
+export function holdGround(down) {
+  const l = lum(down, 0), k = l > DOWN_FREE ? hold(l, DOWN_FREE, DOWN_ROOM, 0.1) / l : 1;
+  for (let i = 0; i < 3; i++) down[i] *= k;
+}
+
 const same = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]));
 
 /**
@@ -242,7 +264,8 @@ export function createEnv({ now, still }) {
     const day = el > SWITCH, src = day ? out.sunDisc : out.moonDir, d = out.sunDir ??= [0, 1, 0];
     const y = Math.max(src[1], LOWEST_LIGHT), flat = Math.hypot(src[0], src[2]) || 1, r = Math.sqrt(1 - y * y) / flat;
     d[0] = src[0] * r; d[1] = y; d[2] = src[2] * r;
-    out.light = day ? out.sunPower : out.moonPower;
+    out.light = heldSun(day ? out.sunPower : out.moonPower, out.sun, d);
+    holdSky(out.up); holdGround(out.down);
     out.elevation = el;
     out.hour = hour;
     out.wet = wet;

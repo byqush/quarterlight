@@ -34,6 +34,9 @@ everything else is looked up at call time.
 | `worlds._load(worldId) -> { world, voxels, props }`, `worlds._saveChunks(worldId, [{ cx, cy, cz, cells }])`, `worlds._saveProps(worldId, props)` | worlds.js | rooms.js |
 | `generator.js generate({ template, seed, size, name }) -> { chunks: [{ cx, cy, cz, pairs }], props, spawn, marks }` | one worker thread, queue | worlds.js |
 
+`rooms.js` is split: `rooms-line.js` (lost and found again), `rooms-travel.js` (which copy, and where in it), `room-reach.js` (is there a way from here to there). `net._traffic` on the server and `net._meter` in the browser count frames and bytes by kind.
+`worlds._why()` is the sentence of the guard that just refused, for whoever has to tell it.
+
 A user has one body: a second browser tab of the same user takes over and the first is told `kicked { reason }`.
 
 ## Browser (`client/`)

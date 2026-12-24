@@ -23,6 +23,8 @@ export class RoomPlayer {
     this._at = room.now;                 // server time of its position
     this._changed = room.tick + 1;
     this._stream = null;                 // chunks still to be sent, see room-stream.js
+    this._eye = null;                    // the player whose surroundings it watches instead of its own, see modules/net/server/watch.js
+    this._edits = new Set();             // the last edits that were accepted, so that one sent again after a break is not carried out twice
     this._volume = null;                 // blocks it may still change this minute, see room-edits.js
     this._view = { netId, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vy: 0, vz: 0, mode: 'walk', flags: 0 };
     this._past = new Float64Array(PAST * STEP);
@@ -42,14 +44,25 @@ export class RoomPlayer {
     this.x = x; this.y = y; this.z = z; this.yaw = yaw;
     this.vx = this.vy = this.vz = 0;
     this._place();
+    this._pushed('teleport', 300);
     if (this._joined) this.send('you.warp', { x, y, z, yaw, reason, warp: this._warp });
   }
   impulse(x, y, z) {
     if (![x, y, z].every(Number.isFinite)) throw new Error(`impulse needs a direction, got ${x}, ${y}, ${z}`);
     this._move.impulse(x, y, z);
+    this._pushed('impulse', 1500);
     this.send('you.impulse', { x, y, z });
   }
-  allowSpeed(metresPerSecond, ms) { this._move.allowSpeed(metresPerSecond, ms); }
+  allowSpeed(metresPerSecond, ms) {
+    this._move.allowSpeed(metresPerSecond, ms);
+    this._pushed('speed', ms + 600);
+  }
+  /** Whoever keeps an account of how people move has to know when the server itself throws them around. ms: how long it counts. */
+  _pushed(how, ms) { this._kernel.bus.emit('player:pushed', { room: this.room, player: this, how, ms }); }
+  /** It hangs on to something the check does not know, such as a rail or a rope: heights are counted from here, as if it stood on the ground. */
+  holds() { this._move.holds(); }
+  /** Goes up with every teleport, so a module can tell a throw from a step. */
+  get warp() { return this._warp; }
 
   respawn(reason = 'respawn') {
     const [x, y, z, yaw] = this.room.arrival();
@@ -126,6 +139,7 @@ export class RoomPlayer {
   /** Back to the last place that was fine. The budgets of the check are kept, so trying again and again gains nothing. */
   _refuse(why, yaw) {
     this._kernel.metrics.count(`move.refused.${why}`);
+    this._kernel.bus.emit('player:refused', { room: this.room, player: this, why });
     this._kernel.log.debug(`${this.name}: step refused (${why})`);
     if (why === 'hover') {                                   // back into the air would never end: down to the ground
       const down = this.room.space.drop({ x: this.x, y: this.y, z: this.z, width: BODY.width, height: BODY.height }, DROP);

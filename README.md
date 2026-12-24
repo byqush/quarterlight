@@ -1,0 +1,77 @@
+# Quarterlight
+
+> **You've got next.** What would you build?
+
+A universe of worlds, made by whoever walks up to it. It runs on your computer and in your browser: you arrive in the city of Overglass, become somebody, make a world, and build in it
+together with friends, block by block. There is no account with any company, nothing to pay, and nothing leaves your network.
+
+## Play
+
+1. Double-click **`START.bat`**. A window says what it is doing, and the browser opens.
+2. Press start, give yourself a name, and go.
+
+Leave the window open while you play. To stop, close it: every world is saved.
+
+The window tells you if something is missing, and asks before it installs or fetches anything. The first start takes a little longer, because the city has to be built.
+
+**The first account made here runs this place.** Give your name a password (menu, *You and your account*), and you find the *Control room* in the menu.
+
+## Friends
+
+Everybody in the same network can play, with a computer or a telephone. Open the menu and choose **Bring friends**, or start with **`START-LAN.bat`** instead of `START.bat`.
+You get an address and a code to scan. A name is enough to join.
+
+Do that at home, not on public Wi-Fi: whoever is in the network can come in. Windows may ask whether Node.js may be reached. Allow it for private networks. The next `START.bat` begins with closed doors.
+
+## Your worlds are safe
+
+- Everything is in the folder `data`. Take that folder along and you take everything along.
+- While you play, Quarterlight copies it once an hour into `data/backups`. In the control room, under *Copies*, you make one yourself or go back to one.
+- Every world has a tape as well: menu, *Rewind this world*. Slide back, look, and run it back.
+
+A copy beside the original does not help when the computer breaks. Put one on another disk now and then, and show it to nobody: the locked passwords are inside.
+
+## Something is wrong
+
+Double-click `START.bat` again and read what the window says. For more, open a terminal in this folder:
+
+```
+node tools/doctor.mjs
+```
+
+It looks at everything, changes nothing, and names one thing to do.
+
+| | |
+| --- | --- |
+| The picture stutters | Menu, *Settings*, and there the graphics. **F3** shows how fast your computer draws |
+| A friend cannot get in | Both devices in the same network? Has Windows allowed Node.js for *private* networks? Is your home network marked as private? |
+| Another program has the port | The window offers another one. Or choose one: `START.bat --port 2626` |
+| It fell over | It gets up by itself. After three falls in five minutes it stops and offers the newest good copy |
+
+You need Windows 10 or 11, [Node.js](https://nodejs.org) 22.16 or newer, and a current browser. The graphics of an ordinary laptop are enough.
+
+**[The guide](docs/GUIDE.md)** explains playing, building and looking after a server. In the game, **F1** has all keys and a handbook.
+
+## For people who build Quarterlight itself
+
+Plain JavaScript on Node, three.js in the browser, one SQLite file. There is no build step: change a file and start again.
+
+```
+npm start                        the server alone, on port 2525
+npm test                         all tests
+npm run check                    loads every module on both sides and looks for mistakes
+npm run bench                    frame times, server load, traffic, saving
+node tools/drive.mjs             play from the command line, step by step
+node tools/journeys.mjs          six journeys, played like people play
+node tools/report.mjs            one page with everything that was measured
+```
+
+| Folder | |
+| --- | --- |
+| `server`, `client`, `shared` | the kernel: rooms, blocks, bodies, saving, drawing |
+| `modules` | everything else, one folder each with its own `README.md` |
+| `tools`, `tests` | how we find out whether it works |
+| `docs` | [the idea](docs/BIBLE.md), [the rules](docs/CONTRACT.md), [who does what](docs/SQUADS.md), [how it is measured](docs/BENCHMARKS.md) |
+| `types/kernel.d.ts` | what a module can use |
+
+A new part is a new folder in `modules`. Read `docs/CONTRACT.md` first, then look at `modules/core`.

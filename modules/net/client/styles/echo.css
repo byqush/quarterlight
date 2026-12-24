@@ -1,0 +1,25 @@
+/* Owner: W08.2. Every class begins with net-echo. */
+
+
+.net-echo-sign {
+  display: flex; align-items: center; gap: 0.85rem; padding: 0.6rem 1.15rem 0.65rem 0.95rem; text-align: left;
+  background: var(--ink); border-radius: var(--corner); border-left: 3px solid var(--tone); box-shadow: var(--lift); text-shadow: none;
+  animation: net-echo-in 220ms var(--ease);
+}
+.net-echo-sign[hidden] { display: none; }
+.net-echo-sign[data-tone=fair] { --tone: var(--bulb); }
+.net-echo-sign[data-tone=poor] { --tone: var(--rose); }
+.net-echo-sign[data-tone=good] { --tone: var(--teal); }
+
+.net-echo-words, .net-echo-more { display: block; }
+.net-echo-words { font: 600 var(--t-lg)/1.25 var(--font-ui); color: var(--paper); }
+.net-echo-more { font: 500 var(--t-sm)/1.35 var(--font-ui); color: var(--paper-dim); }
+
+/* a lamp that breathes while the line is looked for */
+.net-echo-lamp { flex: none; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--tone); box-shadow: 0 0 0.7rem var(--tone); animation: net-echo-breathe 1.6s ease-in-out infinite; }
+.net-echo-sign[data-tone=good] .net-echo-lamp { animation: none; }
+.calm .net-echo-lamp, .calm .net-echo-sign { animation: none; }
+
+@keyframes net-echo-breathe { 50% { opacity: 0.35; box-shadow: none; } }
+@keyframes net-echo-in { from { opacity: 0; transform: translateY(-0.5rem); } }
+@media (prefers-reduced-motion: reduce) { .net-echo-lamp, .net-echo-sign { animation: none; } }

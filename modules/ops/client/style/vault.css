@@ -1,0 +1,95 @@
+/* The tab Copies and the panel Rewind. Owner: W20.2. */
+
+/* ── Copies ── */
+.ops-copies { display: flex; flex-direction: column; gap: var(--s5); }
+.ops-copies h3 { margin-bottom: var(--s2); outline: none; }
+.ops-copies-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--s3); }
+.ops-copies-fact { --tone: var(--line-hi); display: flex; flex-direction: column; gap: 0.2rem; padding: var(--s3) var(--s4); background: var(--well); border-left: 3px solid var(--tone); border-radius: var(--corner); }
+.ops-copies-fact.is-good { --tone: var(--teal); }
+.ops-copies-fact.is-warn { --tone: var(--bulb); }
+.ops-copies-fact.is-bad { --tone: var(--rose); }
+.ops-copies-fact > span { font: 600 var(--t-sm)/1.2 var(--font-ui); color: var(--paper-dim); }
+.ops-copies-fact > b { font: 700 var(--t-2xl)/1.05 var(--font-tight); }
+.ops-copies-fact > small { font-size: var(--t-sm); line-height: 1.3; color: var(--paper-dim); }
+.ops-copies-notes { display: flex; flex-direction: column; gap: var(--s2); }
+.ops-copies-notes[hidden] { display: none; }
+.ops-copies-make { display: flex; flex-direction: column; gap: var(--s2); }
+.ops-copies-make input { flex: 1 1 12rem; min-width: 0; }
+.ops-copies-make button { flex: none; }
+.ops-copies-list { background: var(--well); border-radius: var(--corner); }
+.ops-copies-kind { display: grid; flex: none; place-items: center; width: 2.2rem; color: var(--ash-hi); }
+.item[data-kind=hand] .ops-copies-kind { color: var(--bulb); }
+.item[data-kind=before] .ops-copies-kind { color: var(--sky); }
+.ops-copies-label { margin-left: var(--s2); font-weight: 500; color: var(--bulb); overflow-wrap: anywhere; }
+.ops-copies-path { font-weight: 600; overflow-wrap: anywhere; user-select: text; }
+
+/* ── Rewind ── */
+.panel-body.ops-tape { display: flex; flex-direction: column; gap: var(--s4); }
+.ops-tape-view { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: var(--s5); min-height: 0; }
+.ops-tape-stage { container-type: size; display: grid; place-items: center; min-height: 13rem; background: var(--bezel); border: 1px solid var(--line); border-radius: var(--corner); }
+.ops-tape-frame { position: relative; aspect-ratio: var(--shape, 1); width: min(100cqw, 100cqh * var(--ratio, 1)); }
+.ops-tape-map { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.ops-tape-me { position: absolute; width: 0; height: 0; }
+.ops-tape-me::before { content: ''; position: absolute; left: -0.45rem; top: -0.7rem; width: 0.9rem; height: 1.2rem; background: var(--paper); clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%); transform: rotate(var(--turn, 0rad)); transform-origin: 50% 58%; }
+.ops-tape-me::after { content: ''; position: absolute; left: -0.95rem; top: -0.95rem; width: 1.9rem; height: 1.9rem; border: 2px solid var(--ink); border-radius: 50%; background: rgba(13, 16, 32, 0.55); z-index: -1; }
+.ops-tape-me { isolation: isolate; }
+.ops-tape-me[hidden], .ops-tape-veil[hidden] { display: none; }
+.ops-tape-veil { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s4); background: rgba(6, 7, 14, 0.45); text-align: center; }
+.ops-tape-side { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.ops-tape-day { display: block; font: 600 var(--t-lg)/1.2 var(--font-tight); color: var(--paper-dim); }
+.ops-tape-clock { display: block; font: 700 3.4rem/0.95 var(--font-tight); color: var(--bulb); }
+.ops-tape-kind { font-weight: 600; line-height: 1.35; }
+.ops-tape-facts { display: flex; gap: var(--s5); }
+.ops-tape-facts:empty, .ops-tape-who:empty, .ops-tape-differs:empty { display: none; }
+.ops-tape-who { color: var(--paper-dim); overflow-wrap: anywhere; }
+.ops-tape-change { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); margin-top: auto; }
+.ops-tape-differs { font-size: var(--t-sm); line-height: 1.4; color: var(--paper-dim); }
+.ops-tape-change button[aria-pressed=true] { --face: var(--bulb); --face-hi: var(--bulb); --text: var(--on-bulb); }
+
+.ops-tape-deck { display: flex; align-items: flex-start; gap: var(--s3); }
+.ops-tape-deck > button { flex: none; margin: 0; }
+.ops-tape-track { position: relative; flex: 1 1 auto; min-width: 0; padding-top: 0.35rem; }
+.ops-tape-slider { position: relative; z-index: 1; display: block; }
+.ops-tape-ticks { position: relative; height: 0.65rem; margin: 0.1rem 0.425rem 0; }          /* half a thumb: the ends of the way it can go */
+.ops-tape-ticks > i { position: absolute; top: 0; width: 2px; height: 0.5rem; margin-left: -1px; background: var(--ash); border-radius: 1px; }
+.ops-tape-ticks > .is-before { background: var(--sky); height: 0.65rem; }
+.ops-tape-ticks > .is-start, .ops-tape-ticks > .is-now { background: var(--bulb); height: 0.65rem; }
+.ops-tape-ends { display: flex; justify-content: space-between; font-size: var(--t-sm); color: var(--paper-dim); }
+.ops-tape-foot { align-items: center; margin-top: 0; }
+.ops-tape-hint { flex: 1 1 12rem; color: var(--paper-dim); }
+
+/* ── while it runs ── */
+.ops-rewinding { display: flex; align-items: center; gap: var(--s3); max-width: 25rem; padding: var(--s2) var(--s4) var(--s3); background: var(--ink); border-left: 3px solid var(--bulb); border-radius: var(--corner); box-shadow: var(--lift); line-height: 1.3; text-align: left; }
+.ops-rewinding small { display: block; font-size: var(--t-sm); color: var(--paper-dim); }
+.ops-rewinding .meter { --tone: var(--bulb); margin-top: var(--s2); }
+.ops-rewinding .meter > i { transition: none; }
+.ops-rewinding-reels { flex: none; display: flex; gap: 0.3rem; }
+.ops-rewinding-reels > i { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 0.3rem dashed var(--bulb); }
+.motion .ops-rewinding-reels > i { animation: ops-reel 700ms linear infinite; }
+@keyframes ops-reel { to { transform: rotate(-1turn); } }
+
+@media (max-width: 760px), (max-height: 520px) {
+  .ops-copies-facts { grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
+  .ops-copies-fact > b { font-size: var(--t-xl); }
+  .ops-tape-view { grid-template-columns: minmax(0, 1fr) 12.5rem; gap: var(--s3); }
+  .ops-tape-stage { min-height: 10rem; }
+  .ops-tape-clock { font-size: 2.2rem; }
+  .ops-tape-side { gap: var(--s1); }
+}
+/* A phone on its side: the button moves up beside the slider, so that the map keeps the height. */
+@media (max-height: 520px) and (min-width: 561px) {
+  .panel-body.ops-tape { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); overflow: hidden; }
+  .ops-tape-view { grid-column: 1 / -1; }
+  .ops-tape-stage { min-height: 0; }
+  .ops-tape-side { overflow: auto; }
+  .ops-tape-day { font-size: var(--t-md); }
+  .ops-tape-facts { gap: var(--s4); }
+  .ops-tape-foot { position: static; margin: 0; padding: 0; border: 0; background: none; }
+  .ops-tape-hint { display: none; }
+}
+@media (max-width: 560px) {
+  .panel-body.ops-tape { display: block; }
+  .ops-tape-view, .ops-tape-deck { margin-bottom: var(--s4); }
+  .ops-tape-view { grid-template-columns: 1fr; }
+  .ops-tape-stage { min-height: 16rem; }
+}

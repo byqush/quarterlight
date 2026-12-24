@@ -87,6 +87,20 @@ export function failure(title, errors, server) {
 }
 
 /**
+ * The hand on the real mouse of this computer reaches a hidden page as soon as that page has caught the pointer: then the head of the player turns
+ * by itself, and a test fails for no reason. So a page listens only to movements that the test makes. Events made inside the page pass as well.
+ */
+function shield() {
+  const mine = window.__qlMouse = { moving: 0 };
+  window.addEventListener('mousemove', e => { if (e.isTrusted && document.pointerLockElement && !mine.moving) e.stopImmediatePropagation(); }, true);
+}
+async function shieldMouse(page) {
+  await page.addInitScript(shield);
+  const move = page.mouse.move.bind(page.mouse), mark = by => page.evaluate(n => { if (window.__qlMouse) window.__qlMouse.moving += n; }, by).catch(() => {});
+  page.mouse.move = async (...args) => { await mark(1); try { await move(...args); } finally { await mark(-1); } };
+}
+
+/**
  * Opens one player in its own browser context (own cookies) and waits until the world is on screen.
  * Returns the helpers that play() hands to its callback.
  */
@@ -94,6 +108,7 @@ export async function openPlayer(browser, server, opts = {}) {
   const { name = 'Ann', size = [1600, 900], timeout = 90000, tolerate = null } = opts;
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 1 });
   const page = await context.newPage(), errors = watch(page, name, tolerate);
+  await shieldMouse(page);
   const url = pageUrl(server.url, opts);
   let handle, loadMs;
   try {

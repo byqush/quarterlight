@@ -11,7 +11,7 @@ import { beside, standing } from '../server/powers.js';
 let s, k, eco, ann, bob, cat, world, room, floor;
 const original = Object.fromEntries(ARTIFACTS.map(a => [a.id.slice(8), { ...a.data }]));
 const id = c => c.me.id, body = c => k.rooms.playerOf(id(c)), zones = () => [...room.colliders.zones.keys()];
-const refused = () => Object.entries(k.metrics._snapshot().counters ?? {}).filter(([name]) => name.startsWith('move.refused')).reduce((n, [, v]) => n + v, 0);
+const refused = () => Object.entries(k.metrics.snapshot().counters ?? {}).filter(([name]) => name.startsWith('move.refused')).reduce((n, [, v]) => n + v, 0);
 
 /** Every use gets a fresh piece, so that waiting times of one test do not hold up the next one. */
 const piece = (c, name) => eco.give(id(c), `economy:${name}`, 1, { how: 'made for the test' });

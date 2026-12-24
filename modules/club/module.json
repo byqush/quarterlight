@@ -1,0 +1,6 @@
+{
+  "id": "club",
+  "title": "Sound and The Float",
+  "squad": "L17",
+  "requires": ["core"]
+}

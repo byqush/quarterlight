@@ -31,7 +31,8 @@ export function createMetrics() {
       done();
       return result;
     },
-    _snapshot() {
+    /** Everything measured so far, as plain numbers. */
+    snapshot() {
       const memory = process.memoryUsage();
       return {
         uptime: Math.round((performance.now() - started) / 1000),

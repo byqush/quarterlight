@@ -3,6 +3,8 @@ import { ORDER } from '../../shared/constants.js';
 
 const RANGE = 3;
 const LOOK_EVERY = 4;              // frames between two searches
+const HASTE = 40;                  // m/s: nothing that can be used comes closer faster than this
+const REST = 20;                   // metres of way after which even the farthest target is looked at again, half a second at HASTE
 
 /**
  * How much a target wants the prompt; higher wins, null when it is out of question.
@@ -16,7 +18,8 @@ export function score(d, range, facing, priority = 0) {
 
 export function createInteract(app) {
   const targets = new Map(), blockers = [0, 0, 0], aim = [0, 0, 0];
-  let current = null, frame = 0, prompt = null, wasHeld = false, spent = 0;
+  const seen = [NaN, NaN, NaN];      // where the eye was at the last search
+  let list = null, way = 0, last = 0, current = null, frame = 0, prompt = null, wasHeld = false, spent = 0;
 
   const nameOf = t => (typeof t.label === 'function' ? t.label() : t.label);
   function safely(t, what, fn) { try { return fn(); } catch (err) { app._report(t.owner, err, `interact "${t.id}" ${what}`); return null; } }
@@ -28,14 +31,30 @@ export function createInteract(app) {
     return !!app.voxels.world?.raycast(eye, blockers, d - 0.9);
   }
 
+  /**
+   * How far eye and targets can have come towards each other so far, metres. A target that is 30 m out of reach is not asked again before 30 more have gone by:
+   * a city has thousands of targets, and nearly all of them are far away.
+   */
+  function advance(eye) {
+    const now = performance.now(), gone = Math.hypot(eye[0] - seen[0], eye[1] - seen[1], eye[2] - seen[2]);
+    way += (Number.isFinite(gone) ? gone : 0) + Math.min(1, (now - last) / 1000) * HASTE;
+    last = now;
+    seen[0] = eye[0]; seen[1] = eye[1]; seen[2] = eye[2];
+  }
+
   function find() {
     const { player } = app, eye = player.eye(), look = player.look();
     let best = null, most = -Infinity;
-    for (const t of targets.values()) {
+    advance(eye);
+    list ??= [...targets.values()];
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      if (t.wake > way) continue;
       const at = typeof t.at === 'function' ? safely(t, 'position', t.at) : t.at;
       if (!at) continue;
       const range = t.range ?? RANGE;
-      if (Math.abs(at[0] - eye[0]) > range || Math.abs(at[2] - eye[2]) > range) continue;       // cheap test first: a city has thousands
+      const out = Math.max(Math.abs(at[0] - eye[0]), Math.abs(at[1] - eye[1]), Math.abs(at[2] - eye[2])) - range;
+      if (out > 0) { t.wake = way + Math.min(out, REST * (0.7 + 0.3 * ((i * 7 & 15) / 15))); continue; }      // not all of them in the same frame
       const dx = at[0] - eye[0], dy = at[1] - eye[1], dz = at[2] - eye[2], d = Math.hypot(dx, dy, dz) || 0.001;
       const s = score(d, range, (dx * look[0] + dy * look[1] + dz * look[2]) / d, t.priority);
       if (s === null || s + (t === current ? 0.25 : 0) <= most) continue;                         // a small bonus keeps the prompt from flickering
@@ -78,9 +97,10 @@ export function createInteract(app) {
   return {
     add(t) {
       if (typeof t?.id !== 'string' || typeof t.run !== 'function' || !t.at) throw new Error('interact.add needs id, at and run.');
-      const own = { ...t, owner: app.owner };
+      const own = { ...t, owner: app.owner, wake: 0 };
       targets.set(t.id, own);
-      return () => { if (targets.get(t.id) === own) targets.delete(t.id); if (current === own) { current = null; prompt?.show(null); } };
+      list = null;
+      return () => { if (targets.get(t.id) === own) { targets.delete(t.id); list = null; } if (current === own) { current = null; prompt?.show(null); } };
     },
     /** The target the prompt is showing, with the point it refers to. */
     current: () => (current ? { id: current.id, label: nameOf(current), at: aim.slice() } : null),

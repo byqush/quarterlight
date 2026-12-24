@@ -44,6 +44,8 @@ export default {
       selected: () => core.selected(),
       get blueprints() { return core.blueprints; },
       /** For tools of other modules: where the crosshair rests, frames of light, handles, and edits that can be taken back. */
+      /** Where a place lies in the mirrors that stand now: a flat list of x, y, z, 1 and so on, the place itself first. */
+      symmetry: ([x, y, z]) => (core.symmetry ? core.symmetry([x, y, z, 1]) : [x, y, z, 1]),
       aim: core.aim, frames: core.frames, handles: core.handles, edit: core.edit, things: core.things, use: core.setTool,
     });
   },

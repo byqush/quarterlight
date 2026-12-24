@@ -59,7 +59,7 @@ varying vec3 vWorld;
 varying vec3 vNormal3;
 varying vec4 vLight;
 uniform vec3 uColor, uGlow;
-uniform float uRough, uMetal, uOpacity, uRim, uCut;
+uniform float uRough, uMetal, uOpacity, uRim, uCut, uReach;
 #ifdef USE_MAP
   varying vec2 vMapUv;
   uniform sampler2D map;
@@ -80,6 +80,9 @@ void main() {
     glow *= vTint.rgb;
   #endif
   if (base.a < uCut) discard;
+  // Things end where the fine world ends. Over the last metres ever more of their dots are left out, so that nothing vanishes at once.
+  float beyond = distance(cameraPosition, vWorld) - uReach + 14.0;
+  if (beyond > 0.0 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) * 14.0 < beyond) discard;
   #ifdef FLAT_SHADED
     vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
   #else
@@ -98,6 +101,8 @@ void main() {
 
 const WHITE = 0xffffff;
 const DARK = [0, 0, 0, 1];                                 // no lamp near, open sky
+const NO_LAMP = new THREE.Vector4(...DARK);
+let drawn = null;                                          // the last material of this kind that was drawn
 
 /**
  * Lit like the voxels. Every option can be changed later as a property: color, glow (colours), glowPower, rough, metal, opacity, rim, map.
@@ -108,11 +113,13 @@ export class QLMaterial extends THREE.ShaderMaterial {
     const { color = WHITE, map = null, rough = 0.75, metal = 0, glow = null, glowPower = 1, opacity = 1, vertexColors = false, side = THREE.FrontSide, rim = 0.25, flatShading = false, alphaTest = 0, transparent, name } = opts;
     super({ vertexShader: VERT, fragmentShader: FRAG, vertexColors, side, name: name ?? 'ql', transparent: transparent ?? opacity < 1 });
     this.flatShading = flatShading;
+    this.isQL = true;
+    this.relit = false;
     this.shared = shared;
     this.uniforms = {
       ...shared,
       uLight: { value: new THREE.Vector4(...DARK) }, uColor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
-      uRough: { value: rough }, uMetal: { value: metal }, uOpacity: { value: 1 }, uRim: { value: rim }, uCut: { value: alphaTest },
+      uRough: { value: rough }, uMetal: { value: metal }, uOpacity: { value: 1 }, uRim: { value: rim }, uCut: { value: alphaTest }, uReach: { value: 1e9 },
       map: { value: null }, uMapMatrix: { value: new THREE.Matrix3() },
     };
     this.defaultAttributeValues.instanceLight = DARK;
@@ -144,8 +151,24 @@ export class QLMaterial extends THREE.ShaderMaterial {
     this.uniforms.map.value = t;
     if (t) this.uniforms.uMapMatrix.value = t.matrix;
   }
-  /** Called by three.js before every draw: keeps a scrolling map scrolling. */
-  onBeforeRender() { const t = this.map; if (t?.matrixAutoUpdate) t.updateMatrix(); }
+  /**
+   * Called by three.js before every draw, after the object has said which light it stands in. Changing from one material to another sends all
+   * values to the graphics card anyway, so only the second object in a row with the same material has to ask for it.
+   */
+  onBeforeRender() {
+    const t = this.map;
+    if (t?.matrixAutoUpdate) t.updateMatrix();
+    if (this.relit && drawn === this) this.uniformsNeedUpdate = true;
+    this.relit = false;
+    drawn = this;
+  }
+  /** Puts an object into its light. */
+  light(v) {
+    const now = this.uniforms.uLight.value;
+    if (now.x === v.x && now.y === v.y && now.z === v.z && now.w === v.w) return;
+    now.copy(v);
+    this.relit = true;
+  }
   clone() {
     const m = new QLMaterial(this.shared, {
       color: this.color, map: this.map, rough: this.rough, metal: this.metal, glow: this.ownGlow ? true : this.glow, glowPower: this.glowPower, opacity: this.opacity,
@@ -210,9 +233,11 @@ export function createLit({ scene, sample, clock }) {
     Object.defineProperty(mesh.userData, 'qlLit', { enumerable: false });    // toJSON and clone leave it out
     mesh.onBeforeRender = function (renderer, inScene, camera, geometry, material, group) {
       before.call(this, renderer, inScene, camera, geometry, material, group);
+      const light = inScene === scene ? follow(link.entry) : NO_LAMP;
+      if (material.isQL) { material.light(light); return; }
       const u = material.uniforms?.uLight;
       if (!u) return;
-      if (inScene === scene) u.value.copy(follow(link.entry)); else u.value.fromArray(DARK);
+      u.value.copy(light);
       material.uniformsNeedUpdate = true;
     };
   }
@@ -253,7 +278,7 @@ export function createLit({ scene, sample, clock }) {
   }
 
   return function lit(object, { every = 200 } = {}) {
-    const entry = { object, every: every / 1000, value: new THREE.Vector4(...DARK), goal: [0, 0, 0, 1], next: 0, seen: -1, fresh: true };
+    const entry = { object, every: every / 1000, value: NO_LAMP.clone(), goal: [0, 0, 0, 1], next: 0, seen: -1, fresh: true };
     object.traverse(o => {
       if (!o.isMesh || !o.material) return;
       const mats = Array.isArray(o.material) ? o.material : [o.material];

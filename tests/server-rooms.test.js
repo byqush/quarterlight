@@ -535,6 +535,7 @@ test('hostile frames do not hurt', async t => {
   for (const f of frames) ben._write(f);
   await sleep(200);
   assert.ok(ben.open, 'a few broken frames are no reason to throw somebody out');
+  await assert.rejects(ben.request('me.update', { bio: 'x'.repeat(LIMITS.jsonBytes) }), /too much at once/, 'what is too large to be read is still answered');
   assert.deepEqual([p.x, p.y, p.z], [x, y, z]);
   assert.deepEqual(room.voxels.versions, before);
   await assert.rejects(ben.request('no.such.request'), /does not know/);
@@ -579,7 +580,7 @@ test('thirty people in one square stay below 100 kB a second each', async t => {
   const from = crowd.map(c => c.bytesIn), t0 = performance.now(), seconds = 3;
   await Promise.all(crowd.map(c => walk(c, 4 * seconds, 4)));
   const took = (performance.now() - t0) / 1000, rates = crowd.map((c, i) => (c.bytesIn - from[i]) / took / 1024);
-  const top = Math.max(...rates), ticks = s.kernel.metrics._snapshot().timings['server.tick'];
+  const top = Math.max(...rates), ticks = s.kernel.metrics.snapshot().timings['server.tick'];
   t.diagnostic(`${top.toFixed(1)} kB/s at most, tick p50 ${ticks.p50.toFixed(2)} ms, p95 ${ticks.p95.toFixed(2)} ms`);
   assert.ok(top < 100, `${top.toFixed(1)} kB/s`);
   assert.ok(ticks.p95 < 12, `a tick takes ${ticks.p95} ms`);
