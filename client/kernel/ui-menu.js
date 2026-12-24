@@ -186,9 +186,17 @@ export function createPlayerMenu(app, ui) {
   });
   const open = p => { if (p && !p.me) panel.open(p); };
 
+  let mx = 0, mz = 0, seenAt = 0;
+  /** Sitting in something that drives: whoever races past a friend wants the road, not a menu. */
+  function driving(player) {
+    const now = performance.now(), gone = Math.hypot(player.x - mx, player.z - mz), ms = now - seenAt;
+    mx = player.x; mz = player.z; seenAt = now;
+    return player.mode === 'seat' && ms > 0 && ms < 1000 && gone / ms > 0.003;          // metres per ms: faster than walking pace
+  }
   /** The person in front of you, close enough to talk to, or null. */
   function facing() {
     const { player, players } = app, dir = player.look(), at = player.eye();
+    if (driving(player)) return null;
     let best = null, bestDot = 0.93;
     for (const p of players.all()) {
       if (p.me) continue;

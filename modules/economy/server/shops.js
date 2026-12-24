@@ -149,6 +149,7 @@ export function create(eco) {
       pay(def, user, price, pieces > 1 ? `${pieces} × ${item.title}` : item.title);
       return goods.give(user.id, g.item, pieces, { how: `bought at ${def.title}` }) ?? k.fail('The last one there will ever be has just been sold.');
     });
+    k.bus.emit('economy:buy', { userId: user.id, item: g.item, qty: pieces, coins: def.pay ? 0 : price });
     if (g.left !== null || item.kind === 'artifact') tell(id, user.id);
     return { item: g.item, qty: pieces, price, meta: stack.meta, shop: view(id) };
   });

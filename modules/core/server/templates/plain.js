@@ -1,4 +1,4 @@
-// The two quiet ones: an open floor under a soft sky, and a single lit platform in the dark.
+// The two quiet ones: an open floor under a soft sky, and one lamp in the dark.
 import { SHAPE } from '../../../../shared/cells.js';
 import { blocks } from './lib.js';
 
@@ -32,28 +32,25 @@ export const studio = {
 };
 
 export const lastLamp = {
-  id: 'core:void', title: 'One Lamp', version: 1, size: [4, 3, 4],
-  blurb: 'A single lit platform in the dark. Everything else is up to you.',
+  id: 'core:void', title: 'One Lamp', version: 2, size: [4, 3, 4],
+  blurb: 'One tall lamp and its pool of light. The dark around it is yours.',
   env: {
-    time: 0.5, zenith: '#02030a', horizon: '#0b0d1e', ground: '#030409', sun: '#7f93d8', sunPower: 0.35, fog: '#04050d', fogDensity: 0.006,
-    ambient: 0.22, stars: 1.6, clouds: 0, wind: [0, 0],
+    time: 0.5, zenith: '#02030a', horizon: '#0b0d1e', ground: '#030409', sun: '#7f93d8', sunPower: 0.12, fog: '#04050d', fogDensity: 0.006,
+    ambient: 0.1, stars: 1.6, clouds: 0, wind: [0, 0],
   },
   generate(w) {
     const b = blocks(w), [sx, , sz] = w.size, y = 40, c = sx / 2 - 0.5;
     for (let k = 0; k < 9; k++) w.cylinder(c, y - 2 - k, c, 8.5 - k, 1, b(k % 3 === 2 ? 'steel-dark' : 'basalt'));
     w.set(c, y - 11, c, b('machine-core'));
     w.cylinder(c, y - 1, c, 10, 1, b('brass'));
-    w.cylinder(c, y - 1, c, 9, 1, b('terrazzo-night'));
+    w.cylinder(c, y - 1, c, 9, 1, b('basalt'));
     w.cylinder(c, y - 1, c, 5, 1, b('brass'));
-    w.cylinder(c, y - 1, c, 4, 1, b('terrazzo-night'));
-    for (let i = 0; i < 16; i++) {
-      const a = i / 16 * Math.PI * 2;
-      w.set(Math.round(c + Math.cos(a) * 9.6), y - 2, Math.round(c + Math.sin(a) * 9.6), b('lamp-warm', SHAPE.SLAB, 0, true));
-    }
-    w.prop('core:lamp-street', sx / 2 - 4, y, sz / 2 - 5, { yaw: 0.6 });
-    w.prop('core:bench', sx / 2 - 5.2, y, sz / 2 - 2.6, { yaw: 0.9 });
+    w.cylinder(c, y - 1, c, 4, 1, b('terrazzo'));                                // pale, so that the pool of light is a pool
+    // you arrive in the dark and look at the lamp: it stands behind the middle, its arm reaches towards you and over the bench
+    w.prop('core:lamp-street', sx / 2, y, sz / 2 - 2.5, { scale: 1.2 });
+    w.prop('core:bench', sx / 2 - 2.4, y, sz / 2 - 0.6, { yaw: 0.9 });
     w.prop('core:telescope', sx / 2 + 6, y, sz / 2 - 5, { yaw: -0.7 });
-    w.spawn(sx / 2 + 1, y, sz / 2 + 6, 0.12);
+    w.spawn(sx / 2, y, sz / 2 + 7.5, 0);
     w.mark('centre', sx / 2, y, sz / 2);
   },
 };

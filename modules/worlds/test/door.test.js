@@ -10,6 +10,10 @@ test('worlds: the way to the door of a world', async t => {
   await ann.enter('overglass');
   const { card } = await ann.request('worlds.create', { name: 'Borrowed Afternoon', template: 'core:studio', seed: 7 });
   const room = k.rooms.byWorld(k.worlds.bySlug('overglass').id)[0], me = () => room.players.get(ann.me.id);
+  // The newest world stands behind the door under the coin, and that is what 'my door' means. An older one has a door in the ring at best.
+  const newer = (await ann.request('worlds.create', { name: 'Second Helping', template: 'core:studio', seed: 8 })).card, own = room.props.all('hub:own-door')[0];
+  assert.ok(own, 'the city has a door under the coin');
+  assert.deepEqual((await ann.request('worlds.door', { world: newer.id })).at, [own.x, own.y, own.z]);
   await assert.rejects(ann.request('worlds.door', { world: card.id }), /no door in the ring right now\. The atlas/);
 
   // A sign that names the world is no door; the prop has to say that one steps through it.

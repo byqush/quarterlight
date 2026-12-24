@@ -15,13 +15,15 @@ export function advice(s) {
 }
 
 export function sticks(app, motion) {
-  const s = { device: 'keys', mode: 'walk', view: 'third', side: 1, tight: 0, walked: 0, air: 0, room: false }, told = new Set();
+  const s = { device: 'keys', mode: 'walk', view: 'third', side: 1, tight: 0, walked: 0, been: 0, air: 0, room: false }, told = new Set();
   let wait = 0;
   /** Whether there is a metre of air beside the head on the side the camera is not told to use. */
   function otherSide() {
     const { player: p } = app, k = app.settings.get('camera.shoulder') === 'left' ? 1 : -1;
     return !app.physics.ray([p.x, p.y + p._eyeHeight, p.z], [Math.cos(p.yaw) * k, 0, -Math.sin(p.yaw) * k], 1.1);
   }
+  // Whoever has just arrived has not walked into a wall: the camera is still finding its place, and which device it is nobody knows before the first key or touch.
+  app.bus.on('world:enter', () => { s.been = s.tight = 0; });
   app.engine.onUpdate(dt => {
     if ((wait += dt) < LOOK) return;
     const past = wait;
@@ -31,7 +33,8 @@ export function sticks(app, motion) {
     s.device = input.device; s.mode = p.mode; s.view = camera.mode; s.side = camera.side;
     const moving = Math.hypot(p.vx, p.vz) > 2, wished = app.settings.get('camera.shoulder') !== 'middle';
     s.walked = p.mode === 'walk' && moving && !p.sprinting ? s.walked + past : 0;
-    s.tight = p.mode === 'walk' && wished && s.side === 0 ? s.tight + past : 0;
+    if (moving) s.been += past;
+    s.tight = p.mode === 'walk' && s.been > 2 && wished && s.side === 0 ? s.tight + past : 0;
     s.air = p.mode === 'glide' ? s.air + past : 0;
     s.room = s.tight > 1.5 && !told.has('shoulder') && otherSide();
     const say = advice(s);

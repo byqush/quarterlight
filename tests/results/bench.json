@@ -8,6 +8,1260 @@
     900
    ],
    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+   "startMs": 1986,
+   "loadMs": 7247,
+   "chip": "ANGLE (AMD, AMD Radeon 780M Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "frames": {
+    "q1 ahead": {
+     "p50": 9.7,
+     "p95": 11.2,
+     "p99": 11.5,
+     "max": 16.1,
+     "js": 3.9,
+     "gpu": 6.5,
+     "calls": 231,
+     "triangles": 520717
+    },
+    "q1 left": {
+     "p50": 10.4,
+     "p95": 13.2,
+     "p99": 17.3,
+     "max": 40.9,
+     "js": 3.5,
+     "gpu": 5.6,
+     "calls": 163,
+     "triangles": 346597
+    },
+    "q1 behind": {
+     "p50": 7,
+     "p95": 9.1,
+     "p99": 10.3,
+     "max": 28.1,
+     "js": 2.7,
+     "gpu": 3.7,
+     "calls": 85,
+     "triangles": 187511
+    },
+    "q1 right": {
+     "p50": 9.7,
+     "p95": 11.4,
+     "p99": 12.1,
+     "max": 85,
+     "js": 2.9,
+     "gpu": 5.3,
+     "calls": 124,
+     "triangles": 304714
+    },
+    "q1 above": {
+     "p50": 11.4,
+     "p95": 12.1,
+     "p99": 14.6,
+     "max": 15.8,
+     "js": 3.3,
+     "gpu": 6.6,
+     "calls": 180,
+     "triangles": 443017
+    },
+    "q2 ahead": {
+     "p50": 9.6,
+     "p95": 11.1,
+     "p99": 11.5,
+     "max": 12.6,
+     "js": 4.1,
+     "gpu": 6.3,
+     "calls": 240,
+     "triangles": 591245
+    },
+    "q2 left": {
+     "p50": 11.4,
+     "p95": 12.5,
+     "p99": 12.8,
+     "max": 13.6,
+     "js": 3,
+     "gpu": 6.7,
+     "calls": 169,
+     "triangles": 372559
+    },
+    "q2 behind": {
+     "p50": 8.8,
+     "p95": 10.1,
+     "p99": 11.1,
+     "max": 17.3,
+     "js": 2.6,
+     "gpu": 5,
+     "calls": 91,
+     "triangles": 204448
+    },
+    "q2 right": {
+     "p50": 10.6,
+     "p95": 11.7,
+     "p99": 12.6,
+     "max": 17.5,
+     "js": 2.7,
+     "gpu": 6.9,
+     "calls": 129,
+     "triangles": 325959
+    },
+    "q2 above": {
+     "p50": 7.4,
+     "p95": 9.1,
+     "p99": 9.9,
+     "max": 11,
+     "js": 3.7,
+     "gpu": 4.7,
+     "calls": 209,
+     "triangles": 574892
+    },
+    "q3 ahead": {
+     "p50": 8.6,
+     "p95": 10,
+     "p99": 10.6,
+     "max": 10.7,
+     "js": 4.7,
+     "gpu": 5.6,
+     "calls": 241,
+     "triangles": 595964
+    },
+    "q3 left": {
+     "p50": 11.6,
+     "p95": 12.1,
+     "p99": 12.2,
+     "max": 12.2,
+     "js": 3.1,
+     "gpu": 7,
+     "calls": 171,
+     "triangles": 374581
+    },
+    "q3 behind": {
+     "p50": 9.1,
+     "p95": 10,
+     "p99": 10.7,
+     "max": 11.5,
+     "js": 2.5,
+     "gpu": 5.3,
+     "calls": 93,
+     "triangles": 206482
+    },
+    "q3 right": {
+     "p50": 11.2,
+     "p95": 11.8,
+     "p99": 12.9,
+     "max": 14.3,
+     "js": 2.8,
+     "gpu": 7.1,
+     "calls": 131,
+     "triangles": 329995
+    },
+    "q3 above": {
+     "p50": 7.7,
+     "p95": 8.5,
+     "p99": 8.9,
+     "max": 8.9,
+     "js": 3.6,
+     "gpu": 5.1,
+     "calls": 212,
+     "triangles": 623401
+    }
+   },
+   "crowd": {
+    "bots": 40,
+    "world": "overglass",
+    "seconds": 12,
+    "connected": 40,
+    "kicked": null,
+    "inPerClient": 14902,
+    "outPerClient": 592,
+    "inWorst": 15571,
+    "rtt": {
+     "p50": 0.7,
+     "p95": 2.1,
+     "p99": 3.27,
+     "max": 5.25
+    },
+    "moved": 23,
+    "corrections": 0,
+    "edits": 0,
+    "editsRefused": 120,
+    "chats": 0,
+    "buildStopped": "Building is switched off in this world.",
+    "chatStopped": null,
+    "timings": {
+     "server.tick": {
+      "count": 1124,
+      "avg": 0.419,
+      "p50": 0.343,
+      "p95": 1.11,
+      "max": 8.135
+     },
+     "folk.raid": {
+      "count": 218,
+      "avg": 0.01,
+      "p50": 0.008,
+      "p95": 0.021,
+      "max": 0.212
+     },
+     "http.file": {
+      "count": 1065,
+      "avg": 1.653,
+      "p50": 1.412,
+      "p95": 2.372,
+      "max": 14.205
+     },
+     "http.api": {
+      "count": 43,
+      "avg": 12.263,
+      "p50": 0.761,
+      "p95": 2.955,
+      "max": 472.689
+     },
+     "net.clock": {
+      "count": 412,
+      "avg": 0.005,
+      "p50": 0.004,
+      "p95": 0.009,
+      "max": 0.085
+     },
+     "net.travel": {
+      "count": 41,
+      "avg": 4.326,
+      "p50": 0.057,
+      "p95": 0.116,
+      "max": 174.98
+     },
+     "room.tick": {
+      "count": 1030,
+      "avg": 0.446,
+      "p50": 0.334,
+      "p95": 1.083,
+      "max": 7.272
+     },
+     "net.core.door": {
+      "count": 19,
+      "avg": 0.059,
+      "p50": 0.036,
+      "p95": 0.124,
+      "max": 0.147
+     },
+     "net.social.friends": {
+      "count": 2,
+      "avg": 0.212,
+      "p50": 0.055,
+      "p95": 0.055,
+      "max": 0.369
+     },
+     "net.folk.favours": {
+      "count": 1,
+      "avg": 1.105,
+      "p50": 1.105,
+      "p95": 1.105,
+      "max": 1.105
+     },
+     "net.net.copies": {
+      "count": 1,
+      "avg": 0.46,
+      "p50": 0.46,
+      "p95": 0.46,
+      "max": 0.46
+     },
+     "net.social.history": {
+      "count": 1,
+      "avg": 0.261,
+      "p50": 0.261,
+      "p95": 0.261,
+      "max": 0.261
+     },
+     "net.shell.company": {
+      "count": 1,
+      "avg": 0.09,
+      "p50": 0.09,
+      "p95": 0.09,
+      "max": 0.09
+     },
+     "net.shell.first": {
+      "count": 1,
+      "avg": 0.335,
+      "p50": 0.335,
+      "p95": 0.335,
+      "max": 0.335
+     },
+     "net.shell.tonight": {
+      "count": 1,
+      "avg": 0.138,
+      "p50": 0.138,
+      "p95": 0.138,
+      "max": 0.138
+     },
+     "net.worlds.away": {
+      "count": 1,
+      "avg": 0.769,
+      "p50": 0.769,
+      "p95": 0.769,
+      "max": 0.769
+     },
+     "net.hunt.page": {
+      "count": 1,
+      "avg": 0.925,
+      "p50": 0.925,
+      "p95": 0.925,
+      "max": 0.925
+     },
+     "net.social.party.get": {
+      "count": 1,
+      "avg": 0.134,
+      "p50": 0.134,
+      "p95": 0.134,
+      "max": 0.134
+     },
+     "net.social.row.get": {
+      "count": 1,
+      "avg": 0.093,
+      "p50": 0.093,
+      "p95": 0.093,
+      "max": 0.093
+     },
+     "net.social.letters": {
+      "count": 1,
+      "avg": 0.165,
+      "p50": 0.165,
+      "p95": 0.165,
+      "max": 0.165
+     },
+     "net.ops.door": {
+      "count": 1,
+      "avg": 0.982,
+      "p50": 0.982,
+      "p95": 0.982,
+      "max": 0.982
+     },
+     "net.worlds.card": {
+      "count": 1,
+      "avg": 0.51,
+      "p50": 0.51,
+      "p95": 0.51,
+      "max": 0.51
+     }
+    },
+    "memoryMb": 168
+   },
+   "memory": {
+    "first": {
+     "mb": 209.1,
+     "geometries": 243,
+     "textures": 60
+    },
+    "last": {
+     "mb": 220.1,
+     "geometries": 350,
+     "textures": 61
+    },
+    "times": 1.05,
+    "way": [
+     "breakers",
+     "chutes",
+     "desire-lines",
+     "first-light",
+     "float",
+     "light-library",
+     "model-room",
+     "night-bus",
+     "picture-house",
+     "overglass"
+    ]
+   },
+   "start": {
+    "serverMs": 776,
+    "browserMs": 308,
+    "titleMs": 4747,
+    "formMs": 972,
+    "mirrorMs": 5452,
+    "cityMs": 365,
+    "standMs": 6789,
+    "worldMs": 2632
+   },
+   "block": {
+    "me": {
+     "p50": 14.7,
+     "p95": 21.8,
+     "p99": 21.8,
+     "max": 23.7
+    },
+    "friend": {
+     "p50": 16.4,
+     "p95": 22.3,
+     "p99": 22.3,
+     "max": 28.3
+    },
+    "n": 15
+   },
+   "loss": {
+    "stopped": {
+     "placed": 60,
+     "lost": 0,
+     "lostSeconds": 0
+    },
+    "killed": {
+     "placed": 60,
+     "lost": 5,
+     "lostSeconds": 0.4
+    }
+   },
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "chip": "ANGLE (AMD, AMD Radeon 780M Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "load": 0.07,
+    "browsers": 0,
+    "busy": false,
+    "why": null
+   }
+  },
+  {
+   "at": "2026-12-24T12:00:00.000Z",
+   "world": "overglass",
+   "size": [
+    1600,
+    900
+   ],
+   "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+   "startMs": 1625,
+   "loadMs": 6524,
+   "chip": "ANGLE (AMD, AMD Radeon 780M Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "frames": {
+    "q1 ahead": {
+     "p50": 8.5,
+     "p95": 9.5,
+     "p99": 10.3,
+     "max": 17.1,
+     "js": 3.7,
+     "gpu": 5.5,
+     "calls": 237,
+     "triangles": 520443
+    },
+    "q1 left": {
+     "p50": 9.6,
+     "p95": 11.3,
+     "p99": 16.2,
+     "max": 38.8,
+     "js": 2.9,
+     "gpu": 5.2,
+     "calls": 158,
+     "triangles": 345187
+    },
+    "q1 behind": {
+     "p50": 7.1,
+     "p95": 7.8,
+     "p99": 8,
+     "max": 8.2,
+     "js": 2.3,
+     "gpu": 3.6,
+     "calls": 84,
+     "triangles": 196155
+    },
+    "q1 right": {
+     "p50": 9,
+     "p95": 10,
+     "p99": 10.2,
+     "max": 94.5,
+     "js": 2.6,
+     "gpu": 5.2,
+     "calls": 123,
+     "triangles": 304731
+    },
+    "q1 above": {
+     "p50": 10.7,
+     "p95": 11.4,
+     "p99": 11.6,
+     "max": 11.9,
+     "js": 2.9,
+     "gpu": 6.5,
+     "calls": 179,
+     "triangles": 452175
+    },
+    "q2 ahead": {
+     "p50": 8.5,
+     "p95": 9.6,
+     "p99": 10,
+     "max": 10.7,
+     "js": 3.8,
+     "gpu": 5.5,
+     "calls": 247,
+     "triangles": 602122
+    },
+    "q2 left": {
+     "p50": 11,
+     "p95": 11.8,
+     "p99": 11.9,
+     "max": 12.5,
+     "js": 2.9,
+     "gpu": 6.7,
+     "calls": 165,
+     "triangles": 370688
+    },
+    "q2 behind": {
+     "p50": 8.4,
+     "p95": 9.2,
+     "p99": 9.4,
+     "max": 9.8,
+     "js": 2.3,
+     "gpu": 4.9,
+     "calls": 91,
+     "triangles": 211645
+    },
+    "q2 right": {
+     "p50": 10.6,
+     "p95": 11.5,
+     "p99": 11.7,
+     "max": 19.7,
+     "js": 2.7,
+     "gpu": 7.2,
+     "calls": 129,
+     "triangles": 326525
+    },
+    "q2 above": {
+     "p50": 6.7,
+     "p95": 7.2,
+     "p99": 7.5,
+     "max": 9.1,
+     "js": 3,
+     "gpu": 4.2,
+     "calls": 208,
+     "triangles": 585615
+    },
+    "q3 ahead": {
+     "p50": 8.6,
+     "p95": 10.1,
+     "p99": 10.7,
+     "max": 11,
+     "js": 4.1,
+     "gpu": 6,
+     "calls": 247,
+     "triangles": 595253
+    },
+    "q3 left": {
+     "p50": 11.4,
+     "p95": 12.1,
+     "p99": 12.3,
+     "max": 12.4,
+     "js": 3.2,
+     "gpu": 6.9,
+     "calls": 167,
+     "triangles": 373720
+    },
+    "q3 behind": {
+     "p50": 9,
+     "p95": 9.5,
+     "p99": 9.8,
+     "max": 10.1,
+     "js": 2.5,
+     "gpu": 5.2,
+     "calls": 93,
+     "triangles": 216192
+    },
+    "q3 right": {
+     "p50": 10.8,
+     "p95": 11.6,
+     "p99": 11.9,
+     "max": 20.9,
+     "js": 2.8,
+     "gpu": 6.8,
+     "calls": 131,
+     "triangles": 330056
+    },
+    "q3 above": {
+     "p50": 7.4,
+     "p95": 8,
+     "p99": 8.3,
+     "max": 9.2,
+     "js": 3.4,
+     "gpu": 4.8,
+     "calls": 212,
+     "triangles": 632104
+    }
+   },
+   "crowd": {
+    "bots": 40,
+    "world": "overglass",
+    "seconds": 12,
+    "connected": 40,
+    "kicked": null,
+    "inPerClient": 15131,
+    "outPerClient": 589,
+    "inWorst": 15851,
+    "rtt": {
+     "p50": 0.77,
+     "p95": 2.05,
+     "p99": 3.52,
+     "max": 5.99
+    },
+    "moved": 24.2,
+    "corrections": 0,
+    "edits": 0,
+    "editsRefused": 120,
+    "chats": 0,
+    "buildStopped": "Building is switched off in this world.",
+    "chatStopped": null,
+    "timings": {
+     "server.tick": {
+      "count": 1107,
+      "avg": 0.479,
+      "p50": 0.338,
+      "p95": 1.099,
+      "max": 113.153
+     },
+     "folk.raid": {
+      "count": 215,
+      "avg": 0.009,
+      "p50": 0.007,
+      "p95": 0.019,
+      "max": 0.23
+     },
+     "http.file": {
+      "count": 1065,
+      "avg": 1.473,
+      "p50": 1.291,
+      "p95": 2.045,
+      "max": 13.933
+     },
+     "http.api": {
+      "count": 43,
+      "avg": 9.834,
+      "p50": 0.613,
+      "p95": 3.996,
+      "max": 373.116
+     },
+     "net.clock": {
+      "count": 412,
+      "avg": 0.004,
+      "p50": 0.003,
+      "p95": 0.006,
+      "max": 0.065
+     },
+     "net.travel": {
+      "count": 41,
+      "avg": 4.059,
+      "p50": 0.044,
+      "p95": 0.075,
+      "max": 164.47
+     },
+     "room.tick": {
+      "count": 1024,
+      "avg": 0.508,
+      "p50": 0.329,
+      "p95": 1.084,
+      "max": 113.142
+     },
+     "net.core.door": {
+      "count": 19,
+      "avg": 0.045,
+      "p50": 0.028,
+      "p95": 0.103,
+      "max": 0.105
+     },
+     "net.social.friends": {
+      "count": 2,
+      "avg": 0.309,
+      "p50": 0.14,
+      "p95": 0.14,
+      "max": 0.478
+     },
+     "net.folk.favours": {
+      "count": 1,
+      "avg": 2.658,
+      "p50": 2.658,
+      "p95": 2.658,
+      "max": 2.658
+     },
+     "net.net.copies": {
+      "count": 1,
+      "avg": 0.471,
+      "p50": 0.471,
+      "p95": 0.471,
+      "max": 0.471
+     },
+     "net.social.history": {
+      "count": 1,
+      "avg": 0.178,
+      "p50": 0.178,
+      "p95": 0.178,
+      "max": 0.178
+     },
+     "net.shell.company": {
+      "count": 1,
+      "avg": 0.092,
+      "p50": 0.092,
+      "p95": 0.092,
+      "max": 0.092
+     },
+     "net.shell.first": {
+      "count": 1,
+      "avg": 0.491,
+      "p50": 0.491,
+      "p95": 0.491,
+      "max": 0.491
+     },
+     "net.shell.tonight": {
+      "count": 1,
+      "avg": 0.192,
+      "p50": 0.192,
+      "p95": 0.192,
+      "max": 0.192
+     },
+     "net.worlds.away": {
+      "count": 1,
+      "avg": 0.595,
+      "p50": 0.595,
+      "p95": 0.595,
+      "max": 0.595
+     },
+     "net.hunt.page": {
+      "count": 1,
+      "avg": 0.991,
+      "p50": 0.991,
+      "p95": 0.991,
+      "max": 0.991
+     },
+     "net.social.party.get": {
+      "count": 1,
+      "avg": 0.228,
+      "p50": 0.228,
+      "p95": 0.228,
+      "max": 0.228
+     },
+     "net.ops.door": {
+      "count": 1,
+      "avg": 1.14,
+      "p50": 1.14,
+      "p95": 1.14,
+      "max": 1.14
+     },
+     "net.social.row.get": {
+      "count": 1,
+      "avg": 0.155,
+      "p50": 0.155,
+      "p95": 0.155,
+      "max": 0.155
+     },
+     "net.social.letters": {
+      "count": 1,
+      "avg": 0.254,
+      "p50": 0.254,
+      "p95": 0.254,
+      "max": 0.254
+     },
+     "net.worlds.card": {
+      "count": 1,
+      "avg": 0.469,
+      "p50": 0.469,
+      "p95": 0.469,
+      "max": 0.469
+     }
+    },
+    "memoryMb": 164
+   },
+   "memory": {
+    "first": {
+     "mb": 208.8,
+     "geometries": 243,
+     "textures": 60
+    },
+    "last": {
+     "mb": 220.3,
+     "geometries": 349,
+     "textures": 61
+    },
+    "times": 1.06,
+    "way": [
+     "breakers",
+     "chutes",
+     "desire-lines",
+     "first-light",
+     "float",
+     "light-library",
+     "model-room",
+     "night-bus",
+     "picture-house",
+     "overglass"
+    ]
+   },
+   "start": {
+    "serverMs": 669,
+    "browserMs": 292,
+    "titleMs": 4485,
+    "formMs": 1047,
+    "mirrorMs": 4879,
+    "cityMs": 379,
+    "standMs": 6305,
+    "worldMs": 2642
+   },
+   "block": {
+    "me": {
+     "p50": 17,
+     "p95": 22.4,
+     "p99": 22.4,
+     "max": 23.2
+    },
+    "friend": {
+     "p50": 12.3,
+     "p95": 19.5,
+     "p99": 19.5,
+     "max": 33.3
+    },
+    "n": 15
+   },
+   "loss": {
+    "stopped": {
+     "placed": 60,
+     "lost": 0,
+     "lostSeconds": 0
+    },
+    "killed": {
+     "placed": 60,
+     "lost": 6,
+     "lostSeconds": 0.5
+    }
+   },
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "chip": "ANGLE (AMD, AMD Radeon 780M Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "load": 0.02,
+    "browsers": 0,
+    "busy": false,
+    "why": null
+   }
+  },
+  {
+   "at": "2026-12-24T12:00:00.000Z",
+   "world": "overglass",
+   "size": [
+    1600,
+    900
+   ],
+   "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+   "startMs": 1098,
+   "loadMs": 5115,
+   "chip": "ANGLE (AMD, AMD Radeon 780M Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "frames": {
+    "q1 ahead": {
+     "p50": 6.2,
+     "p95": 8.4,
+     "p99": 9.1,
+     "max": 9.7,
+     "js": 3.1,
+     "gpu": 3.6,
+     "calls": 228,
+     "triangles": 520277
+    },
+    "q1 left": {
+     "p50": 7.6,
+     "p95": 9.4,
+     "p99": 11.1,
+     "max": 28.3,
+     "js": 2.7,
+     "gpu": 3.7,
+     "calls": 160,
+     "triangles": 346151
+    },
+    "q1 behind": {
+     "p50": 5.8,
+     "p95": 7.6,
+     "p99": 9.3,
+     "max": 14,
+     "js": 2,
+     "gpu": 2.5,
+     "calls": 86,
+     "triangles": 188501
+    },
+    "q1 right": {
+     "p50": 6.8,
+     "p95": 7.9,
+     "p99": 8.4,
+     "max": 9.2,
+     "js": 2.2,
+     "gpu": 3.1,
+     "calls": 123,
+     "triangles": 302085
+    },
+    "q1 above": {
+     "p50": 7.4,
+     "p95": 8.5,
+     "p99": 9.1,
+     "max": 9.9,
+     "js": 2.5,
+     "gpu": 3.7,
+     "calls": 180,
+     "triangles": 443345
+    },
+    "q2 ahead": {
+     "p50": 6.3,
+     "p95": 7.7,
+     "p99": 8.2,
+     "max": 8.6,
+     "js": 2.8,
+     "gpu": 3.6,
+     "calls": 237,
+     "triangles": 590464
+    },
+    "q2 left": {
+     "p50": 6,
+     "p95": 7.7,
+     "p99": 8.5,
+     "max": 11.9,
+     "js": 2.4,
+     "gpu": 3.2,
+     "calls": 167,
+     "triangles": 374836
+    },
+    "q2 behind": {
+     "p50": 6.2,
+     "p95": 7.2,
+     "p99": 7.9,
+     "max": 8.6,
+     "js": 2.1,
+     "gpu": 3,
+     "calls": 93,
+     "triangles": 203600
+    },
+    "q2 right": {
+     "p50": 7.5,
+     "p95": 8.5,
+     "p99": 8.6,
+     "max": 9.2,
+     "js": 2.3,
+     "gpu": 4.1,
+     "calls": 129,
+     "triangles": 327029
+    },
+    "q2 above": {
+     "p50": 5.9,
+     "p95": 6.9,
+     "p99": 7.5,
+     "max": 8.2,
+     "js": 2.7,
+     "gpu": 3.6,
+     "calls": 209,
+     "triangles": 576234
+    },
+    "q3 ahead": {
+     "p50": 9.1,
+     "p95": 10,
+     "p99": 10.3,
+     "max": 10.4,
+     "js": 3.1,
+     "gpu": 4.8,
+     "calls": 238,
+     "triangles": 595814
+    },
+    "q3 left": {
+     "p50": 8.3,
+     "p95": 9,
+     "p99": 9.3,
+     "max": 10.3,
+     "js": 2.5,
+     "gpu": 4.3,
+     "calls": 168,
+     "triangles": 374930
+    },
+    "q3 behind": {
+     "p50": 6.7,
+     "p95": 7.5,
+     "p99": 7.9,
+     "max": 8.4,
+     "js": 2.2,
+     "gpu": 3.5,
+     "calls": 95,
+     "triangles": 208255
+    },
+    "q3 right": {
+     "p50": 7.6,
+     "p95": 8.4,
+     "p99": 9,
+     "max": 9.3,
+     "js": 2.5,
+     "gpu": 4.1,
+     "calls": 131,
+     "triangles": 330181
+    },
+    "q3 above": {
+     "p50": 6.1,
+     "p95": 7.2,
+     "p99": 7.4,
+     "max": 8.9,
+     "js": 2.6,
+     "gpu": 3.6,
+     "calls": 210,
+     "triangles": 615411
+    }
+   },
+   "crowd": {
+    "bots": 40,
+    "world": "overglass",
+    "seconds": 12,
+    "connected": 40,
+    "kicked": null,
+    "inPerClient": 15291,
+    "outPerClient": 589,
+    "inWorst": 15967,
+    "rtt": {
+     "p50": 0.64,
+     "p95": 1.54,
+     "p99": 2.47,
+     "max": 6.28
+    },
+    "moved": 20.9,
+    "corrections": 0,
+    "edits": 0,
+    "editsRefused": 120,
+    "chats": 0,
+    "buildStopped": "Building is switched off in this world.",
+    "chatStopped": null,
+    "timings": {
+     "server.tick": {
+      "count": 1063,
+      "avg": 0.371,
+      "p50": 0.309,
+      "p95": 0.883,
+      "max": 5.028
+     },
+     "folk.raid": {
+      "count": 206,
+      "avg": 0.009,
+      "p50": 0.006,
+      "p95": 0.018,
+      "max": 0.288
+     },
+     "http.file": {
+      "count": 1065,
+      "avg": 1.308,
+      "p50": 1.108,
+      "p95": 2.098,
+      "max": 8.152
+     },
+     "http.api": {
+      "count": 43,
+      "avg": 5.257,
+      "p50": 0.368,
+      "p95": 1.796,
+      "max": 194.758
+     },
+     "net.clock": {
+      "count": 413,
+      "avg": 0.004,
+      "p50": 0.003,
+      "p95": 0.007,
+      "max": 0.075
+     },
+     "net.travel": {
+      "count": 41,
+      "avg": 2.291,
+      "p50": 0.027,
+      "p95": 0.086,
+      "max": 92.481
+     },
+     "room.tick": {
+      "count": 991,
+      "avg": 0.389,
+      "p50": 0.301,
+      "p95": 0.866,
+      "max": 4.906
+     },
+     "net.core.door": {
+      "count": 19,
+      "avg": 0.05,
+      "p50": 0.029,
+      "p95": 0.109,
+      "max": 0.201
+     },
+     "net.social.friends": {
+      "count": 2,
+      "avg": 0.229,
+      "p50": 0.046,
+      "p95": 0.046,
+      "max": 0.412
+     },
+     "net.folk.favours": {
+      "count": 1,
+      "avg": 1.267,
+      "p50": 1.268,
+      "p95": 1.268,
+      "max": 1.267
+     },
+     "net.net.copies": {
+      "count": 1,
+      "avg": 0.462,
+      "p50": 0.462,
+      "p95": 0.462,
+      "max": 0.462
+     },
+     "net.social.history": {
+      "count": 1,
+      "avg": 0.159,
+      "p50": 0.159,
+      "p95": 0.159,
+      "max": 0.159
+     },
+     "net.shell.company": {
+      "count": 1,
+      "avg": 0.1,
+      "p50": 0.101,
+      "p95": 0.101,
+      "max": 0.1
+     },
+     "net.shell.first": {
+      "count": 1,
+      "avg": 0.543,
+      "p50": 0.543,
+      "p95": 0.543,
+      "max": 0.543
+     },
+     "net.shell.tonight": {
+      "count": 1,
+      "avg": 0.155,
+      "p50": 0.155,
+      "p95": 0.155,
+      "max": 0.155
+     },
+     "net.worlds.away": {
+      "count": 1,
+      "avg": 0.574,
+      "p50": 0.574,
+      "p95": 0.574,
+      "max": 0.574
+     },
+     "net.hunt.page": {
+      "count": 1,
+      "avg": 0.673,
+      "p50": 0.673,
+      "p95": 0.673,
+      "max": 0.673
+     },
+     "net.social.party.get": {
+      "count": 1,
+      "avg": 0.125,
+      "p50": 0.125,
+      "p95": 0.125,
+      "max": 0.125
+     },
+     "net.social.row.get": {
+      "count": 1,
+      "avg": 0.092,
+      "p50": 0.092,
+      "p95": 0.092,
+      "max": 0.092
+     },
+     "net.social.letters": {
+      "count": 1,
+      "avg": 0.16,
+      "p50": 0.16,
+      "p95": 0.16,
+      "max": 0.16
+     },
+     "net.ops.door": {
+      "count": 1,
+      "avg": 0.919,
+      "p50": 0.919,
+      "p95": 0.919,
+      "max": 0.919
+     },
+     "net.worlds.card": {
+      "count": 1,
+      "avg": 0.345,
+      "p50": 0.345,
+      "p95": 0.345,
+      "max": 0.345
+     }
+    },
+    "memoryMb": 186
+   },
+   "memory": {
+    "first": {
+     "mb": 208.7,
+     "geometries": 245,
+     "textures": 61
+    },
+    "last": {
+     "mb": 220.1,
+     "geometries": 348,
+     "textures": 61
+    },
+    "times": 1.05,
+    "way": [
+     "breakers",
+     "chutes",
+     "desire-lines",
+     "first-light",
+     "float",
+     "light-library",
+     "model-room",
+     "night-bus",
+     "picture-house",
+     "overglass"
+    ]
+   },
+   "start": {
+    "serverMs": 455,
+    "browserMs": 269,
+    "titleMs": 2973,
+    "formMs": 1266,
+    "mirrorMs": 3633,
+    "cityMs": 280,
+    "standMs": 5179,
+    "worldMs": 2552
+   },
+   "block": {
+    "me": {
+     "p50": 15,
+     "p95": 19.9,
+     "p99": 19.9,
+     "max": 24.7
+    },
+    "friend": {
+     "p50": -4.2,
+     "p95": 18.7,
+     "p99": 18.7,
+     "max": 18.8
+    },
+    "n": 15
+   },
+   "loss": {
+    "stopped": {
+     "placed": 59,
+     "lost": 0,
+     "lostSeconds": 0
+    },
+    "killed": {
+     "placed": 59,
+     "lost": 4,
+     "lostSeconds": 0.4
+    }
+   },
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "chip": "ANGLE (AMD, AMD Radeon 780M Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "load": 0.08,
+    "browsers": 1,
+    "busy": true,
+    "why": "1 other browser was drawing"
+   }
+  },
+  {
+   "at": "2026-12-24T12:00:00.000Z",
+   "world": "overglass",
+   "size": [
+    1600,
+    900
+   ],
+   "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
    "startMs": 647,
    "loadMs": 4188,
    "chip": "ANGLE (AMD, AMD Radeon 780M Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)",

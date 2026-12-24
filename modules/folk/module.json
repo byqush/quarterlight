@@ -1,0 +1,6 @@
+{
+  "id": "folk",
+  "title": "Townsfolk and Living World",
+  "squad": "L19",
+  "requires": ["core"]
+}

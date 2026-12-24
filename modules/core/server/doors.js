@@ -61,7 +61,7 @@ export function createDoors(k) {
     if (!ref) k.fail('This door leads nowhere yet.');
     const world = await open(ref);
     if (!world) k.fail('The world behind this door is gone.');
-    if (!k.worlds.can(player.user, world, 'visit')) k.fail('That world is private. Its wright can invite you.');
+    if (!k.worlds.can(player.user, world, 'visit')) k.fail(k.worlds._why?.() || 'That world is private. Its wright can invite you.');
     if (world.id === room.world.id) { player.respawn('door'); return { here: true }; }
     return { world: world.id };
   }

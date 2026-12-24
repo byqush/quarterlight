@@ -17,7 +17,7 @@ import { alive } from '../lib-lock.mjs';
 import { launch, takeTurn } from '../lib-browser.mjs';
 import { startServer } from '../lib-server.mjs';
 import { Client, call } from '../lib-client.mjs';
-import { command, enter, picture, press, sheet, where } from '../drive.mjs';
+import { command, enter, grab, moveBy, picture, press, sheet, where } from '../drive.mjs';
 import { unpackCells } from '../../server/kernel/worlds-store.js';
 
 // Node warns on every start that its database is new. That line would stand above every report, so it is loaded without a word.
@@ -161,6 +161,24 @@ class Person {
     await this.sees('a block changes', (app, n) => window.__blocks.length > n, { arg: before, within: 3000 });
     await sleep(250);
     return (await this.blocks()).slice(before);
+  }
+
+  /** Moves the mouse by so many pixels, catching it first if it is free. */
+  async turn(dx, dy) { if (await this.see(() => !document.pointerLockElement)) await grab(this.p); await moveBy(this.p, dx, dy); }
+  /**
+   * Goes up to the front of a thing, looks at it and waits for its sign: await ann.before('hunt:lever', { data: { gap: 0 } }). at: metres in front of it, or from: [x, z].
+   * Answers { id, label, x, y, z }. What the thing is and where it stands is what everybody sees who is in the room.
+   */
+  async before(type, { data = {}, at = 1.7, side = 0, from = null, run = false, within = 8000 } = {}) {
+    const t = await this.sees(`a ${type}`, (app, [type, data]) => {
+      const me = app.player, list = app.props.all(type).filter(p => Object.keys(data).every(k => p.data[k] === data[k]));
+      list.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
+      return list[0] && { id: list[0].id, x: list[0].x, y: list[0].y, z: list[0].z, yaw: list[0].yaw };
+    }, { arg: [type, data], within });
+    const [x, z] = from ?? [t.x + Math.sin(t.yaw) * at + Math.cos(t.yaw) * side, t.z + Math.cos(t.yaw) * at - Math.sin(t.yaw) * side];
+    await this.do(`walk ${x.toFixed(2)} ${z.toFixed(2)}${run ? ' run' : ''}`, `face ${t.x.toFixed(2)} ${(t.y + (from ? 0.1 : 1)).toFixed(2)} ${t.z.toFixed(2)}`);
+    t.label = await this.sees(`the sign of ${type}`, (app, id) => { const c = app.interact.current(); return c?.id.split(':').includes(id) ? c.label : null; }, { arg: t.id, within });
+    return t;
   }
 
   picture(name) { return this.stage.picture(this, name); }

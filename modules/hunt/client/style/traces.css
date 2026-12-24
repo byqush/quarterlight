@@ -1,0 +1,59 @@
+/* Ida's traces and her voice, the plaque, the last cabinet. Owner: W13.5. Classes begin with hunt-traces- and hunt-finale-, colours are tokens of client/style/tokens.css. */
+
+/* ── a note held up, or a label ── */
+.hunt-traces-sheet {
+  position: absolute; z-index: var(--z-hud); left: 50%; bottom: max(17vh, 7.5rem); width: min(34rem, calc(100vw - 2rem)); padding: var(--s5) var(--s5) var(--s4); transform: translateX(-50%) rotate(-0.7deg);
+  background: repeating-linear-gradient(transparent 0 1.72rem, color-mix(in srgb, var(--ink) 12%, transparent) 1.72rem 1.8rem) 0 3.55rem, var(--paper); color: var(--ink);
+  border-radius: 2px; box-shadow: var(--lift); pointer-events: none; animation: hunt-traces-up 240ms var(--ease);
+}
+.hunt-traces-sheet::before { content: ''; position: absolute; left: 50%; top: -0.6rem; width: 5.5rem; height: 1.2rem; transform: translateX(-50%) rotate(1.4deg); background: var(--rose-deep); }
+.hunt-traces-title { display: block; margin-bottom: 0.55rem; font: 700 1.25rem/1.4 var(--font-tight); text-transform: uppercase; }
+.hunt-traces-text { font: 500 1.28rem/1.8rem var(--font-ui); text-wrap: pretty; }
+.hunt-traces-from { display: block; margin-top: 0.4rem; text-align: right; font: italic 600 1.15rem/1.8rem var(--font-ui); }
+button.hunt-traces-back { position: absolute; left: 50%; top: calc(100% + 0.7rem); margin: 0; transform: translateX(-50%) rotate(0.7deg); pointer-events: auto; white-space: nowrap; }
+.hunt-traces-sheet.is-label { width: max-content; max-width: calc(100vw - 2rem); padding: 0; background: none; box-shadow: none; transform: translateX(-50%) rotate(-1deg); }
+.hunt-traces-sheet.is-label::before { content: none; }
+.hunt-traces-tape {
+  padding: 0.35em 0.7em 0.4em; border-radius: 3px; background: linear-gradient(color-mix(in srgb, var(--paper) 14%, var(--ink)) 0 8%, var(--ink) 9%); color: var(--paper); box-shadow: var(--lift);
+  font: 700 clamp(1.5rem, 4.4vw, 2.7rem)/1.15 var(--font-tight); text-transform: uppercase; text-align: center;
+}
+.hunt-traces-sheet.is-leaving { opacity: 0; transition: opacity 200ms; }
+@keyframes hunt-traces-up { from { opacity: 0; transform: translate(-50%, 1.4rem) rotate(-2deg); } }
+.calm .hunt-traces-sheet { animation: none; }
+.hunt-traces-reading [data-hud='interact'] { visibility: hidden; }
+
+/* ── the plaque, read ── */
+.hunt-finale-plaque { display: flex; flex-direction: column; gap: var(--s4); }
+.hunt-finale-slots { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); padding: var(--s4) var(--s3); border-radius: var(--corner); background: var(--well); box-shadow: inset 0 0 0 2px var(--bulb-deep); }
+.hunt-finale-slots li { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--s2); text-align: center; font: 600 var(--t-md)/1.25 var(--font-tight); color: var(--ash-clear); overflow-wrap: anywhere; }
+.hunt-finale-slots li.is-lit { color: var(--paper); }
+.hunt-finale-say { font: 600 1.25rem/1.4 var(--font-ui); text-wrap: pretty; }
+.hunt-finale-next { font-size: var(--t-lg); line-height: 1.45; color: var(--paper-dim); }
+.hunt-finale-holder { padding-top: var(--s3); border-top: 1px solid var(--line); font: 600 var(--t-lg)/1.35 var(--font-tight); color: var(--bulb); overflow-wrap: anywhere; }
+.hunt-finale-row { display: flex; flex-wrap: wrap; gap: var(--s3); }
+
+/* ── four quarters go in ── */
+.hunt-finale-scene { position: absolute; inset: 0; pointer-events: none; }
+.hunt-finale-scene::before, .hunt-finale-scene::after { content: ''; position: absolute; left: 0; right: 0; height: 7vh; background: var(--bezel); animation: hunt-finale-bars 500ms ease-out; }
+.hunt-finale-scene::before { top: 0; }
+.hunt-finale-scene::after { bottom: 0; }
+.hunt-finale-name { position: absolute; left: 50%; bottom: 11vh; width: max-content; max-width: 92vw; padding: 0.5rem 1.3rem 0.55rem; transform: translateX(-50%); border-radius: var(--corner); background: var(--ink); text-align: center; animation: hunt-finale-name 260ms ease-out; }
+.hunt-finale-name strong { display: block; font: 400 clamp(1.5rem, 4.6vw, 2.6rem)/1.1 var(--font-sign); text-transform: uppercase; color: var(--tone); overflow-wrap: anywhere; }
+.hunt-finale-name q { display: block; margin-top: 0.3rem; font: italic 500 1.25rem/1.35 var(--font-ui); color: var(--paper); overflow-wrap: anywhere; }
+.hunt-finale-name span { display: block; margin-top: 0.3rem; font: 600 1.2rem/1.35 var(--font-ui); color: var(--paper); }
+@keyframes hunt-finale-bars { from { height: 0; } }
+@keyframes hunt-finale-name { from { opacity: 0; transform: translate(-50%, 0.8rem); } }
+.calm .hunt-finale-scene::before, .calm .hunt-finale-scene::after, .calm .hunt-finale-name { animation: none; }
+
+/* ── the question ── The tube above it asks already, so its title is only shown where the tube has no room. */
+.takeover#screen-hunt-question { background: none; pointer-events: none; }
+.hunt-finale-ask { position: absolute; left: 50%; bottom: max(4vh, var(--safe-b)); width: min(44rem, calc(100vw - 1.5rem)); max-height: calc(100vh - 1.5rem); overflow: auto; transform: translateX(-50%); padding: var(--s4) var(--s5); display: grid; gap: var(--s3); pointer-events: auto; border-radius: var(--corner); background: var(--ink); color: var(--paper); box-shadow: 0 0 0 3px var(--bezel), 0 0 0 5px var(--phosphor-dim), var(--lift); }
+.hunt-finale-ask h2 { font: 400 clamp(1.7rem, 5vw, 2.6rem)/1 var(--font-screen); color: var(--phosphor); }
+.hunt-finale-ask label { display: grid; gap: 0.3rem; font: 600 var(--t-md)/1.3 var(--font-ui); }
+.hunt-finale-ask input { width: 100%; min-height: var(--touch); font: 400 1.7rem/1.2 var(--font-screen); color: var(--phosphor-hi); background: var(--glass); }
+.hunt-finale-ask input.is-small { font: 500 1.1rem/1.3 var(--font-ui); color: var(--paper); }
+.hunt-finale-ask .hunt-finale-error { min-height: 1.4em; font: 600 var(--t-md)/1.4 var(--font-ui); color: var(--rose-text); }
+.hunt-finale-ask .hunt-finale-error:empty { display: none; }
+.hunt-finale-note { font-size: var(--t-md); line-height: 1.45; color: var(--paper-dim); }
+@media (max-height: 480px) { .hunt-finale-ask { padding: var(--s3) var(--s4); gap: var(--s2); } .hunt-finale-note { display: none; } .hunt-traces-sheet { bottom: 4.5rem; } }
+@media (min-height: 640px) and (min-width: 600px) { .hunt-finale-ask h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }

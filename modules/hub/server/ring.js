@@ -1,7 +1,8 @@
-// Which world is behind which door of the Glass. The worlds of players that "worlds" recommends come first, then the brightest other public ones;
-// a third of the doors belongs to the showcase worlds of the house, and what is left opens into house copies of the starter worlds. A world keeps its door as long as it stays among the brightest, so that people find it again.
+// Which world is behind which door of the Glass. The worlds of players that "worlds" recommends come first, then the brightest other public ones.
+// A door is part of the ring when it stands on a mark `portal` and nobody has signed it with `by`: whatever another module puts up is not touched.
+// A third of the doors belongs to the showcase worlds of the house, and what is left opens into house copies of the starter worlds. A world keeps its door as long as it stays among the brightest, so that people find it again.
 
-const HUB = 'overglass', SHOW = 'show:', SETTLE_MS = 1500;
+const HUB = 'overglass', SHOW = 'show:', SETTLE_MS = 1500, STEP = 1.5;       // metres a door may stand beside its mark
 
 export function createRing(k) {
   let timer = null;
@@ -20,9 +21,14 @@ export function createRing(k) {
     return next.map(ref => ref || waiting.shift() || '');
   }
 
+  function doorsOf(room) {
+    const places = room.world.marks.portal ?? [];
+    return room.props.all('core:portal').filter(p => !p.by && places.some(m => Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z) < STEP));
+  }
+
   function dress(room) {
     if (room.world.slug !== HUB) return;
-    const doors = room.props.all('core:portal').filter(p => !p.by), next = assign(doors.map(p => p.data.world));
+    const doors = doorsOf(room), next = assign(doors.map(p => p.data.world));
     doors.forEach((p, i) => { if (p.data.world !== next[i]) room.props.update(p.id, { data: { world: next[i] } }); });
   }
 
@@ -38,5 +44,5 @@ export function createRing(k) {
     timer = k.after(SETTLE_MS, dressAll);
   }
 
-  return { assign, dress, changed };
+  return { assign, doorsOf, dress, changed };
 }

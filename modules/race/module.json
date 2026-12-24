@@ -1,0 +1,6 @@
+{
+  "id": "race",
+  "title": "Racing",
+  "squad": "L14",
+  "requires": ["core"]
+}

@@ -1,0 +1,106 @@
+/* The card of a race, the grid, the result, the table of best times. Owner: W14.4. */
+
+/* ── medals: three steps up on a disc ── */
+.race-medal { --hue: transparent; display: inline-grid; place-items: center; flex: none; width: 1.15em; height: 1.15em; border-radius: 50%; background: var(--hue); box-shadow: inset 0 -0.12em 0 rgba(0, 0, 0, 0.32), inset 0 0.08em 0 rgba(255, 255, 255, 0.45); vertical-align: -0.2em; }
+.race-medal i { width: 46%; height: 46%; background: rgba(13, 16, 32, 0.6); clip-path: polygon(0 100%, 0 66%, 33% 66%, 33% 33%, 66% 33%, 66% 0, 100% 0, 100% 100%); }
+.race-medal.is-gold { --hue: #ffc24d; }
+.race-medal.is-silver { --hue: #cfd4e2; }
+.race-medal.is-bronze { --hue: #d08a55; }
+.race-medal.is-none { box-shadow: inset 0 0 0 2px var(--line-hi); }
+.race-medal.is-none i { background: var(--line-hi); }
+.race-medal.is-big { width: 4.4rem; height: 4.4rem; }
+
+/* ── the card, for a server without the social module ── */
+.race-ask { position: relative; width: min(20rem, 45vw); overflow: hidden; padding: 0.8rem 0.9rem 1rem; background: var(--ink); border-left: 3px solid var(--ember); border-radius: var(--corner); box-shadow: var(--lift); text-align: left; text-shadow: none; }
+.race-ask-head { display: flex; gap: 0.75rem; }
+.race-ask-head .icon { flex: none; color: var(--ember); }
+.race-ask strong { font-size: var(--t-lg); line-height: 1.25; }
+.race-ask p { margin: 0.15rem 0 0; color: var(--paper-dim); line-height: 1.35; }
+.race-ask-keys { display: flex; gap: var(--s2); margin-top: 0.7rem; }
+.race-ask-fuse { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: var(--ember); transform-origin: left; animation: race-fuse var(--fuse) linear forwards !important; animation-duration: var(--fuse) !important; }
+@keyframes race-fuse { to { transform: scaleX(0); } }
+
+/* ── the grid ── */
+.race-wait { width: min(27rem, 92vw); padding: 0.7rem 1rem 0.8rem; background: var(--ink); border-top: 3px solid var(--ember); border-radius: var(--corner); box-shadow: 0 0 0 3px var(--bezel), var(--lift); text-align: left; text-shadow: none; }
+.race-wait header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.race-wait-title { font: 400 1.15rem/1.2 var(--font-sign); color: var(--bulb); }
+.race-wait-time { flex: none; font: 400 1.9rem/1 var(--font-screen); color: var(--phosphor); font-variant-numeric: tabular-nums; }
+.race-wait-list { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.45rem 0 0; padding: 0; list-style: none; }
+.race-wait-list li { display: flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0.55rem; background: var(--plate); border-radius: var(--corner); font: 600 var(--t-md)/1.3 var(--font-ui); color: var(--paper); }
+.race-wait-list i { width: 0.65rem; height: 0.65rem; border-radius: 50%; }
+.race-wait-list small { color: var(--ash-hi); font-size: 0.85em; }
+.race-wait-list .is-ready { background: var(--teal-well); color: var(--teal-text); }
+.race-wait-list .is-coming { color: var(--paper-dim); }
+.race-wait-line { margin: 0.45rem 0 0; color: var(--paper-dim); font: 500 var(--t-md)/1.35 var(--font-ui); }
+.race-wait footer { display: flex; gap: var(--s2); margin-top: 0.55rem; }
+
+/* ── the result ── */
+.race-end { position: absolute; left: 50%; top: 7vh; width: min(37rem, 94vw); overflow: hidden; transform: translateX(-50%); background: var(--ink); border-top: 4px solid var(--ember); border-radius: var(--corner); box-shadow: 0 0 0 4px var(--bezel), var(--lift); text-align: left; text-shadow: none; animation: race-end-in 320ms var(--ease) both; }
+.race-end.is-gold { border-top-color: #ffc24d; }
+.race-end.is-silver { border-top-color: #cfd4e2; }
+.race-end.is-bronze { border-top-color: #d08a55; }
+#ui .race-end, #ui .race-end button { pointer-events: auto; }
+@keyframes race-end-in { from { opacity: 0; transform: translate(-50%, -2rem); } }
+.calm .race-end { animation: none; }
+.race-end.is-leaving { opacity: 0; transition: opacity 220ms; }
+.race-end p { margin: 0; }
+.race-end-head { display: flex; align-items: center; gap: 0.9rem; padding: 0.55rem 0.5rem 0.2rem 1.2rem; font: 400 1.05rem/1.2 var(--font-sign); color: var(--bulb); }
+.race-end-head > span { flex: 1; min-width: 0; }
+.race-end-coins { display: flex; align-items: center; gap: 0.35rem; font: 400 1.25rem/1 var(--font-sign); }
+#ui .race-end-shut { min-width: 2.4rem; min-height: 2.4rem; margin: 0; padding: 0; }
+.race-end-main { display: flex; align-items: center; gap: 1.1rem; padding: 0.1rem 1.2rem 0.9rem; }
+.race-end-time { flex: 1; min-width: 0; }
+.race-end-time strong { display: block; font: 400 4.7rem/0.86 var(--font-screen); color: var(--phosphor-hi); font-variant-numeric: tabular-nums; }
+.race-end-time p { margin-top: 0.25rem; font: 600 var(--t-md)/1.3 var(--font-ui); color: var(--paper); }
+.race-end-side { flex: none; max-width: 11rem; font: 600 var(--t-md)/1.3 var(--font-ui); color: var(--paper-dim); text-align: right; }
+.race-end-place { color: var(--paper); font-size: 1.1rem; }
+.race-end-place b { font: 400 2rem/1.1 var(--font-sign); color: var(--bulb); }
+.race-end-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0 1.4rem; margin: 0; padding: 0.35rem 1.2rem 0.5rem; list-style: none; border-top: 1px solid var(--line); }
+.race-end-list[hidden] { display: none; }
+.race-end-list li { display: grid; grid-template-columns: 1.1rem 0.7rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; padding: 0.14rem 0.4rem; font: 600 var(--t-md)/1.35 var(--font-ui); color: var(--paper); }
+.race-end-list .is-me { background: var(--teal-well); color: var(--teal-text); border-radius: var(--corner); }
+.race-end-list b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race-end-n { color: var(--bulb); text-align: right; font-variant-numeric: tabular-nums; }
+.race-end-dot { width: 0.65rem; height: 0.65rem; border-radius: 50%; }
+.race-end-t { font: 400 1.4rem/1 var(--font-screen); font-variant-numeric: tabular-nums; }
+.race-end-t.is-word { font: 500 var(--t-sm)/1.2 var(--font-ui); color: var(--paper-dim); }
+.race-end-next { display: flex; align-items: center; gap: 1rem; padding: 0.7rem 1.2rem 0.8rem; background: var(--plate); }
+.race-end-next p { flex: 1; color: var(--paper); font: 500 var(--t-md)/1.35 var(--font-ui); }
+.race-end-next button { flex: none; }
+
+/* ── the table as a page ── */
+.race-times { display: grid; align-content: start; gap: 1rem; min-height: 20rem; padding-top: 1rem; }
+.race-times-medals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.race-times-medals li { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 0.8rem; background: var(--plate); border-radius: var(--corner); font: 600 var(--t-md)/1.2 var(--font-ui); color: var(--paper-dim); }
+.race-times-medals b { margin-left: auto; font: 400 1.4rem/1 var(--font-screen); color: var(--paper); }
+.race-times-medals .is-won { box-shadow: inset 0 0 0 2px var(--teal); color: var(--paper); }
+.race-times-rows { margin: 0; padding: 0; list-style: none; }
+.race-times-rows li { display: grid; grid-template-columns: 2rem 3.4rem minmax(0, 1fr) auto 6rem; align-items: center; gap: 0.6rem; padding: 0.4rem 0.8rem; border-bottom: 1px solid var(--line); font: 600 var(--t-md)/1.3 var(--font-ui); color: var(--paper); }
+.race-times-rows .is-me { background: var(--teal-well); color: var(--teal-text); }
+.race-times-rows .race-times-gap { padding: 0.35rem 0; }
+.race-times-n { color: var(--ash-hi); text-align: right; font-variant-numeric: tabular-nums; }
+.race-times-rows b { font: 400 1.4rem/1 var(--font-screen); letter-spacing: 0.06em; }
+.race-times-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race-times-t { font: 400 1.5rem/1 var(--font-screen); text-align: right; font-variant-numeric: tabular-nums; }
+.race-times p.race-times-empty { margin: 0; padding: 1.4rem 0.8rem; background: var(--glass); border-radius: var(--corner); font: 400 1.5rem/1.2 var(--font-screen); color: var(--phosphor); text-align: center; }
+
+/* ── small windows ── */
+@media (max-width: 760px), (max-height: 480px) {
+  .race-wait { padding: 0.45rem 0.7rem 0.55rem; }
+  .race-wait-line { display: none; }
+  .race-end { top: 0.5rem; }
+  .race-end-head { padding: 0.3rem 0.4rem 0 0.8rem; }
+  .race-end-main { gap: 0.8rem; padding: 0 0.8rem 0.6rem; }
+  .race-end-time strong { font-size: 3.2rem; }
+  .race-medal.is-big { width: 3.1rem; height: 3.1rem; }
+  .race-end-list { padding: 0.3rem 0.8rem 0.35rem; }
+  .race-end-next { padding: 0.5rem 0.8rem; }
+}
+@media (max-width: 560px) {
+  .race-end-main { flex-wrap: wrap; }
+  .race-end-side { display: flex; flex: 1 0 100%; align-items: baseline; justify-content: space-between; max-width: none; text-align: left; }
+  .race-end-place b { font-size: 1.5rem; }
+  .race-times-medals { grid-template-columns: 1fr; }
+  .race-times-rows li { grid-template-columns: 1.4rem 3rem minmax(0, 1fr) auto 5rem; padding: 0.4rem 0.3rem; }
+}
+@media (max-height: 480px) { .race-end-list { display: none; } }          /* a phone held sideways: the road stays in sight */

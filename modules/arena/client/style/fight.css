@@ -1,0 +1,100 @@
+/* Health, shield, lying down, what ended it. Owner: W15.1. Every class begins with arena-. */
+
+/* ── health and shield ── */
+.arena-health { --tone: var(--teal); display: flex; align-items: stretch; gap: 0.75rem; width: clamp(16rem, 27vw, 25rem); padding: 0.5rem 0.75rem 0.55rem 0.7rem; background: var(--ink); border-left: 4px solid var(--tone); border-radius: 3px; box-shadow: var(--lift); text-align: left; }
+.arena-health[data-state='hurt'] { --tone: var(--bulb); }
+.arena-health[data-state='low'] { --tone: var(--rose); }
+.arena-health-num { flex: none; min-width: 3.1ch; align-self: center; font: 400 2.35rem/1 var(--font-sign); color: var(--tone); text-align: center; font-variant-numeric: tabular-nums; }
+.arena-health-side { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.3rem; }
+.arena-health-bar { position: relative; height: 1.35rem; background: var(--track); border-radius: 2px; overflow: hidden; }
+.arena-health-bar i, .arena-shield-bar i { position: absolute; inset: 0; transform-origin: 0 50%; }
+.arena-health-fill { background: var(--tone); transition: transform 90ms ease-out, background-color 200ms; }
+.arena-health-lag { background: var(--paper); transition: transform 420ms ease-in 320ms; }
+.arena-health-bar::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 2px), var(--ink) calc(25% - 2px) 25%); }
+.arena-health[data-state='low'] .arena-health-fill { background: repeating-linear-gradient(115deg, var(--rose) 0 0.6rem, var(--rose-hi) 0.6rem 1.2rem); }
+.arena-health.is-safe .arena-health-bar { box-shadow: 0 0 0 2px var(--teal); }
+.arena-health-word { font: 600 1rem/1.15 var(--font-ui); color: var(--paper); white-space: nowrap; }
+.arena-shield { display: flex; align-items: center; gap: 0.4rem; color: var(--bulb); font: 700 1.05rem/1 var(--font-ui); transform-origin: 0 50%; }
+.arena-shield[hidden], .arena-health-word[hidden] { display: none; }
+.arena-shield-bar { position: relative; flex: 1; height: 0.6rem; background: var(--track); border-radius: 2px; overflow: hidden; }
+.arena-shield-fill { background: var(--bulb); transition: transform 120ms ease-out; }
+
+/* ── the edge of the picture: low health, a blow, lying there ── */
+.arena-veil { position: absolute; inset: 0; z-index: calc(var(--z-hud) - 1); pointer-events: none; }
+.arena-veil::before, .arena-veil::after { content: ''; position: absolute; inset: 0; opacity: 0; }
+.arena-veil::before { background: radial-gradient(ellipse at center, transparent 58%, var(--rose-deep) 135%); transition: opacity 300ms; }
+.arena-veil::after { background: radial-gradient(ellipse at center, transparent 52%, var(--rose) 130%); }
+.arena-veil.is-low::before { opacity: 0.75; animation: arena-beat 1.2s ease-in-out infinite; }
+.arena-veil.is-down::before { opacity: 1; background: radial-gradient(ellipse at center, transparent 34%, var(--ink-deep) 100%); animation: none; }
+@keyframes arena-beat { 50% { opacity: 0.4; } }
+.calm .arena-veil.is-low::before { animation: none; }
+
+/* ── where a blow came from ── */
+.arena-blows { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: var(--z-hud); pointer-events: none; }
+.arena-blows svg { --size: min(80vh, 88vw); position: absolute; width: var(--size); height: var(--size); left: calc(var(--size) / -2); top: calc(var(--size) / -2); overflow: visible; color: var(--rose); }
+.arena-blows path { fill: currentColor; stroke: var(--ink); stroke-width: 1.6; paint-order: stroke; }
+.arena-blows .is-weak path:first-child { transform: scale(0.94); fill-opacity: 0.75; }
+.hidden-hud .arena-blows, .hidden-hud .arena-veil, .hidden-hud .arena-lifting, .is-open .arena-blows, .cinema .arena-blows, .cinema .arena-lifting { visibility: hidden; }
+
+/* ── a dial: time that runs out, or a hand that holds ── */
+.arena-ring-dial { position: relative; flex: none; width: 5rem; height: 5rem; display: grid; place-items: center; color: var(--bulb); }
+.arena-ring-dial > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.arena-ring-dial circle { fill: none; stroke: currentColor; stroke-width: 7; }
+.arena-ring-dial circle.back { stroke: var(--track); }
+.arena-ring-dial b { position: relative; font: 400 1.75rem/1 var(--font-sign); color: var(--paper); }
+.arena-ring-dial b:empty { display: none; }
+
+.arena-down { display: flex; align-items: center; gap: 1rem; padding: 0.7rem 1.2rem 0.7rem 0.8rem; background: var(--ink); border-left: 4px solid var(--rose); border-radius: 3px; box-shadow: var(--lift); text-align: left; }
+.arena-down-words { display: grid; gap: 0.2rem; justify-items: start; }
+.arena-down strong { font: 400 1.5rem/1.1 var(--font-sign); color: var(--paper); }
+.arena-down p { margin: 0; font: 500 1.1rem/1.3 var(--font-ui); color: var(--paper-dim); }
+.arena-down.is-last .arena-ring-dial { color: var(--rose); }
+.arena-down.is-lifted { border-left-color: var(--teal); }
+.arena-down.is-lifted .arena-ring-dial { color: var(--teal); }
+.arena-down-end { margin-top: 0.25rem; }
+.arena-down-end[hidden], .arena-down-end kbd[hidden] { display: none; }
+
+.arena-lifting { position: absolute; left: 50%; top: 47%; z-index: var(--z-hud); transform: translateX(-50%); display: grid; justify-items: center; gap: 0.5rem; pointer-events: none; color: var(--paper); font: 600 1.15rem/1.2 var(--font-ui); white-space: nowrap; }
+.arena-lifting[hidden] { display: none; }
+.arena-lifting .arena-ring-dial { width: 6rem; height: 6rem; color: var(--teal); background: var(--ink); border-radius: 50%; }
+.arena-lifting > span { padding: 0.3rem 0.8rem; background: var(--ink); border-radius: 3px; }
+
+/* ── what ended it ── */
+.arena-out-line { display: flex; align-items: center; gap: 0.7rem; max-width: 38rem; padding: 0.6rem 1rem; background: var(--ink); border-left: 4px solid var(--rose); border-radius: 3px; box-shadow: var(--lift); color: var(--paper-dim); font: 500 1.05rem/1.35 var(--font-ui); text-align: left; }
+.arena-out-line b { color: var(--paper); }
+.arena-out-line .icon { flex: none; color: var(--rose); }
+.arena-out-glass { display: flex; justify-content: space-between; gap: 1rem; padding: 0.7rem 1.4rem; background: var(--glass); border-bottom: 6px solid var(--bezel); color: var(--phosphor); font: 400 1.6rem/1.1 'VT323', monospace; }
+.arena-out-glass span:last-child { color: var(--bulb); }
+.arena-out-body { display: grid; gap: 0.8rem; padding: 1.2rem 1.4rem 1.5rem; }
+.arena-out h2 { margin: 0; font: 400 1.75rem/1.12 var(--font-sign); color: var(--paper); overflow-wrap: anywhere; }
+.arena-out p { margin: 0; font: 500 1.12rem/1.4 var(--font-ui); color: var(--paper-dim); }
+.arena-out .arena-out-how { margin-top: -0.6rem; color: var(--rose-text); }
+.arena-out-word { display: flex; gap: 0.7rem; padding: 0.75rem 0.9rem; background: var(--plate); border-left: 3px solid var(--bulb); border-radius: 3px; }
+.arena-out p.arena-out-word { color: var(--paper); }
+.arena-out-word .icon { flex: none; margin-top: 0.1rem; color: var(--bulb); }
+.arena-out-row { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.7rem; margin-top: 0.3rem; }
+
+@media (max-width: 760px) {
+  .arena-health { width: min(64vw, 17rem); padding: 0.4rem 0.6rem; gap: 0.5rem; }
+  .arena-health-num { font-size: 1.9rem; }
+  .arena-health-bar { height: 1.15rem; }
+  .arena-health-word { font-size: 0.9rem; }
+  .arena-ring-dial { width: 4rem; height: 4rem; }
+  .arena-down { max-width: 92vw; padding: 0.5rem 0.8rem 0.5rem 0.5rem; gap: 0.7rem; }
+  .arena-down strong { font-size: 1.2rem; }
+  .arena-down p { font-size: 1rem; }
+  .arena-lifting { top: 52%; }
+  .arena-out-line { max-width: 92vw; font-size: 0.98rem; }
+  .arena-out-row > button { flex: 1 1 auto; }
+}
+@media (max-height: 480px) {
+  .arena-health { width: 14rem; padding: 0.3rem 0.5rem; }
+  .arena-health-num { font-size: 1.6rem; }
+  .arena-health-bar { height: 0.95rem; }
+  .arena-ring-dial { width: 3.4rem; height: 3.4rem; }
+  .arena-lifting { top: 46%; }
+  .arena-lifting .arena-ring-dial { width: 4.4rem; height: 4.4rem; }
+  .arena-out-body { gap: 0.55rem; padding: 0.8rem 1.1rem 1rem; }
+  .arena-out-glass { padding: 0.4rem 1.1rem; font-size: 1.35rem; }
+  .arena-out h2 { font-size: 1.4rem; }
+}

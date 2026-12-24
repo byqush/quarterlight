@@ -52,6 +52,8 @@ export interface PropDef {
   cost?: number; hidden?: boolean;
   seats?: [number, number, number, number][];       // places to sit: x, y, z, yaw of the sitter's feet, relative to the prop
   mount?: 'wall';                                   // its back is at z = 0 and it reaches out towards +Z
+  row?: boolean;                                    // read by the build tools: set up in rows, clicks on to its neighbours
+  snap?: (at: any, props: any[], size: XYZ) => { x: number; z: number; yaw: number; y?: number; joint?: XYZ } | null;   // read by the build tools in the browser: where its ghost clicks on, see modules/build/README.md
 }
 export interface ItemDef {
   id: string; title: string; blurb?: string; kind: 'wearable' | 'tool' | 'gear' | 'artifact' | 'material' | 'ticket' | 'keepsake' | 'vehicle' | 'pet' | 'blueprint';
@@ -280,7 +282,7 @@ export interface App {
     x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; pitch: number; mode: string; flags: number; grounded: boolean; alive: boolean;
     eye(): XYZ; look(): XYZ; teleport(x: number, y: number, z: number, yaw?: number): void; impulse(x: number, y: number, z: number): void;
     mode_(id: string, handler: { enter?(p: any, data: any): void; step(p: any, input: any, dt: number): void; exit?(p: any): void }): void;   // register a movement mode listed in MODES
-    setMode(id: string, data?: any): void; hold(id: string, on: boolean): void;     // hold: freeze movement while a reason exists
+    setMode(id: string, data?: any): void; hold(id: string, on: boolean): void;     // hold: freeze movement while a reason exists. Who is in the air just above the ground still comes down to it
     toggleFly(): void; respawn(reason?: string): void; move(dt: number, opts?: { step?: number; snap?: number; edge?: boolean; bounce?: boolean }): void;   // move: for movement modes, velocity and collision
     crouching: boolean; sprinting: boolean; seat: any;
     control(owner: string, c: { step(dt: number, input: any): void; exit?(): void }): Off;   // take over completely (vehicles), mode is 'seat' meanwhile; the returned function gives control back
@@ -297,7 +299,7 @@ export interface App {
     // touch: a round button on phones while when() holds, at most four at once, five letters.
     wins(id: string): boolean;                       // whether a press would reach this action right now
     rumble(strong: number, weak: number, ms?: number, opts?: { inUi?: boolean }): boolean;   // gamepad or phone, 0..1 each. inUi: also while a panel or a game on the whole screen is open
-    held(id: string): boolean; glyph(id: string): string; move: { x: number; z: number };   // z -1 is forward
+    held(id: string): boolean; glyph(id: string): string /* what to press on the device in use; 'Key G' on a gamepad without a button for it */; move: { x: number; z: number };   // z -1 is forward
     look: { x: number; y: number }; device: string; pressed(id: string): boolean; actions(): any[] /* { id, label, group, keys, pad, defaults, defaultPad, usable, ... } */; rebind(id: string, keys: string[] | null | undefined, pad?: string | null): any /* undefined leaves the keys or the button alone, null puts the defaults back */; press(id: string): boolean /* one short press; false when it cannot be used now */; conflicts(): any[]; locked: boolean; lock(): void; unlock(): void;
     capture(owner: string, h: { key?(e: KeyboardEvent): void; mouse?(e: any): void; wheel?(e: any): void }): Off;   // everything goes to the owner, Escape always releases
   };

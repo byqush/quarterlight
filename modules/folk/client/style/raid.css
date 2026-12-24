@@ -1,0 +1,60 @@
+/* The Collectors: strip, dial, stamped card. Everything Amalgam says is grey and tidy; what a player does lights up. Owner: W19.5 */
+
+/* ── the strip ────────────────────────────────────────────────────────────────────────────────────────────── */
+.folk-raid { display: grid; justify-items: center; gap: 0.25rem; max-width: 34rem; padding: 0.4rem 0.9rem 0.45rem 0.8rem; background: var(--ink); border-left: 3px solid var(--ash); border-radius: var(--corner); color: var(--paper); text-shadow: none; text-align: center; box-shadow: 0 2px 10px rgba(3, 4, 10, 0.4); }
+.folk-raid[data-phase=won] { border-left-color: var(--bulb); }
+.folk-raid p { margin: 0; font: 600 1rem/1.3 var(--font-ui); text-wrap: balance; }
+.folk-raid [hidden] { display: none; }
+.folk-raid-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.2rem 1rem; }
+.folk-raid-title { color: var(--ash-hi); font: 600 1.05rem/1.2 var(--font-tight); letter-spacing: 0.02em; }
+.folk-raid[data-phase=won] .folk-raid-title { color: var(--bulb); font: 400 1.25rem/1.2 var(--font-sign); }
+.folk-raid-count { display: inline-flex; align-items: center; gap: 0.28rem; }
+.folk-raid-count small { margin-right: 0.12rem; color: var(--paper-dim); font: 600 0.9rem/1 var(--font-ui); }
+.folk-raid-count i { width: 0.62rem; height: 0.62rem; background: var(--ash); border-radius: 2px; box-shadow: inset 0 0 0 1px var(--ash-hi); }
+.folk-raid-count i.done { background: var(--bulb); border-radius: 50%; box-shadow: 0 0 6px var(--bulb); }
+.folk-raid-clock { min-width: 2.6rem; color: var(--paper); font: 700 1.05rem/1 var(--font-ui); }
+.folk-raid-clock.late { color: var(--ember); }
+.folk-raid-next { color: var(--bulb); }
+
+/* ── the dial ─────────────────────────────────────────────────────────────────────────────────────────────── */
+.folk-dial { position: absolute; left: 0; top: 0; width: 15rem; padding: 0.7rem 0.7rem 0.6rem; background: var(--ink); border-top: 3px solid var(--ash); border-radius: var(--corner); color: var(--paper); pointer-events: none; box-shadow: 0 4px 18px rgba(3, 4, 10, 0.55); will-change: transform; }
+.folk-dial[hidden], .folk-card[hidden] { display: none; }
+.folk-dial svg { display: block; width: 100%; overflow: visible; }
+.folk-dial-way { fill: none; stroke: var(--knob); stroke-width: 20; }
+.folk-dial-lit { fill: none; stroke: var(--ember); stroke-width: 20; }
+.folk-dial-tick { stroke: var(--ash); stroke-width: 2; }
+.folk-dial-hand { stroke: var(--paper); stroke-width: 5; stroke-linecap: round; }
+.folk-dial-hub { fill: var(--paper); }
+.folk-dial-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.5rem; }
+.folk-dial-bolts { display: flex; gap: 0.3rem; }
+.folk-dial-bolts i { width: 0.85rem; height: 0.85rem; background: var(--bulb-deep); clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0 50%); }
+.folk-dial-bolts i.out { background: var(--line-hi); }
+.folk-dial-do { display: inline-flex; align-items: center; gap: 0.35rem; font: 600 0.95rem/1 var(--font-ui); white-space: pre; }
+.folk-dial-said { min-height: 2.5em; margin: 0.5rem 0 0; color: var(--paper-dim); font: 600 0.92rem/1.25 var(--font-ui); text-align: center; }
+.folk-dial-said[data-tone=good] { color: var(--bulb); }
+.folk-dial-said[data-tone=bad] { color: var(--rose-text); }
+.folk-dial.good { animation: folk-dial-good 380ms ease-out; }
+.folk-dial.bad { animation: folk-dial-bad 260ms linear; }
+@keyframes folk-dial-good { 0% { border-top-color: var(--bulb-hot); background: var(--bulb-well); } }
+@keyframes folk-dial-bad { 25% { margin-left: -5px; } 75% { margin-left: 5px; } }
+.calm .folk-dial.bad { animation: none; }
+
+/* ── the stamped card ─────────────────────────────────────────────────────────────────────────────────────── */
+.folk-card { position: absolute; left: 50%; top: 62%; display: grid; gap: 0.15rem; width: 17rem; padding: 0.8rem 1rem 1rem; background: var(--paper); border-radius: 3px; color: var(--ink); text-shadow: none; transform: translate(-50%, -50%) rotate(-2deg); pointer-events: none; box-shadow: 0 6px 24px rgba(3, 4, 10, 0.6); animation: folk-card 220ms ease-out; }
+.folk-card small { font: 600 0.8rem/1.2 var(--font-tight); letter-spacing: 0.08em; color: var(--ash-deep); }
+.folk-card span { font: 500 0.95rem/1.3 var(--font-ui); }
+.folk-card b { font: 700 1.1rem/1.3 var(--font-ui); }
+.folk-card i { position: absolute; right: 0.7rem; bottom: 0.7rem; padding: 0.1rem 0.45rem; border: 3px solid var(--rose-deep); color: var(--rose-deep); font: 400 1.35rem/1.2 var(--font-sign); transform: rotate(9deg); animation: folk-stamp 260ms 200ms ease-in backwards; }
+@keyframes folk-card { from { opacity: 0; transform: translate(-50%, 0) rotate(3deg); } }
+@keyframes folk-stamp { from { opacity: 0; transform: rotate(9deg) scale(2.4); } }
+.calm .folk-card, .calm .folk-card i { animation: none; }
+
+#ui[data-screen=small] .folk-raid { max-width: 45vw; padding: 0.3rem 0.6rem; }
+#ui[data-screen=small] .folk-raid p { font-size: 0.9rem; }
+#ui[data-screen=small] .folk-dial { width: 11.5rem; padding: 0.45rem 0.5rem; }
+#ui[data-screen=small] .folk-card { width: 14rem; top: 50%; }
+#ui[data-screen=small] .folk-dial-foot { flex-wrap: wrap; justify-content: center; margin-top: 0.3rem; }
+#ui[data-screen=small] .folk-dial-said { margin-top: 0.3rem; }
+/* A spanner in the hand: the eye has one place to be, so nobody else's hint lies over the dial, and on a small screen the list of favours makes room. */
+#ui:has(.folk-dial:not([hidden])) .hud-part:has(> .shell-hint) { opacity: 0; }
+#ui[data-screen=small]:has(.folk-dial:not([hidden])) .folk-favours { visibility: hidden; }

@@ -1,0 +1,4 @@
+/* The Unfinished World. Owner: W13.4. Classes begin with hunt-, colours are tokens of client/style/tokens.css. */
+
+/* While the eyes follow the coin nothing is within reach of the hands. */
+.hunt-craft-watching [data-hud='interact'] { visibility: hidden; }

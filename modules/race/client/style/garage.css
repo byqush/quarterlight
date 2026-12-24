@@ -1,0 +1,48 @@
+/* W14.3: the panel at the turntable. Class names start with race-bay. The colours of lacquers come from shared/defs/carts.js. */
+
+.panel-body.race-bay { display: flex; flex-direction: column; gap: var(--s4); padding-bottom: 0; }
+.race-bay-law { padding: var(--s3) var(--s4); border-left: 3px solid var(--bulb); background: var(--plate); color: var(--paper-dim); text-wrap: pretty; }
+.race-bay-law strong { color: var(--paper); }
+
+.race-bay-part h3 { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s2); }
+.race-bay-now { font: 500 var(--t-sm)/1.2 var(--font-ui); color: var(--bulb); }
+.race-bay-part.is-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.race-bay-part.is-line h3 { margin: 0; }
+.race-bay-blurb { min-height: 2.9em; margin-top: var(--s2); color: var(--paper-dim); text-wrap: pretty; }
+
+.race-bay-bodies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+button.race-bay-body { --face: var(--plate); --face-hi: var(--plate-hi); --lip: var(--lip-plate); flex-direction: column; gap: 0.1rem; min-width: 0; padding: 0.3rem 0.25rem 0.5rem; border: 2px solid transparent; }
+button.race-bay-body[aria-pressed=true] { border-color: var(--bulb); background: var(--plate-hi); }
+.race-bay-body canvas { max-width: 100%; height: auto !important; pointer-events: none; }
+.race-bay-name { max-width: 100%; font-size: var(--t-sm); line-height: 1.15; }
+.race-bay-tag { font-size: var(--t-xs); font-weight: 500; color: var(--paper-dim); }
+.race-bay-tag[data-mine=true] { color: var(--teal); }
+.race-bay-earn { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--bulb); }
+.race-bay-earn .icon { width: 0.9rem; height: 0.9rem; }
+
+.race-bay-dots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s2); }
+button.race-bay-dot { min-height: 2.3rem; margin: 0; padding: 0; background: var(--lacquer); box-shadow: inset 0 0 0 1px var(--line-hi), inset 0 0.5rem 0.6rem -0.4rem var(--line-hi); }
+button.race-bay-dot:hover { background: var(--lacquer); filter: brightness(1.12); }
+button.race-bay-dot[aria-pressed=true] { outline: 3px solid var(--paper); outline-offset: 2px; }
+button.race-bay-dot:focus-visible { outline: 3px solid var(--bulb); outline-offset: 2px; }
+
+.race-bay-number { display: flex; align-items: center; gap: 0.35rem; }
+.race-bay-number button { margin: 0; }
+.race-bay-figure { min-width: 3.6rem; padding: 0.15rem 0; border-radius: var(--corner); background: var(--paper); color: var(--ink); font: 400 1.6rem/1.25 var(--font-sign); text-align: center; }
+
+.race-bay-chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.race-bay-chips .chip[aria-pressed=true] :is(.race-bay-tag, .coins, .race-bay-earn) { color: inherit; }
+.race-bay-chips .chip { min-height: 2.4rem; }
+
+.race-bay-stage { flex: none; position: sticky; top: calc(-1 * var(--pad)); z-index: 2; display: grid; place-items: center; margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0; background: radial-gradient(ellipse 60% 60% at 50% 60%, var(--dusk-hi), var(--well)); border-bottom: 1px solid var(--line-hi); }
+.race-bay-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: var(--s3); margin: auto calc(-1 * var(--pad)) 0; padding: var(--s4) var(--pad); background: var(--ink); border-top: 1px solid var(--line-hi); }
+.race-bay-foot button { margin-bottom: 0; }
+.race-bay-note { display: flex; align-items: center; gap: var(--s2); font-size: var(--t-sm); color: var(--paper-dim); }
+.race-bay-note.is-good .icon { color: var(--teal); }
+.race-bay-offer { display: flex; align-items: center; gap: var(--s3); }
+.race-bay-offer p { font-size: var(--t-sm); color: var(--paper-dim); text-wrap: pretty; }
+.race-bay-offer > .icon { color: var(--bulb); }
+.race-bay-offer .primary .coins { color: inherit; }
+.race-bay-offer .primary .coins::before { box-shadow: inset 0 0 0 0.12em var(--ember-deep), inset 0 0 0 0.26em var(--bulb), inset 0 0 0 0.36em var(--ember-deep); }
+
+@media (max-height: 520px) { .race-bay-blurb { display: none; } .race-bay-foot { padding: var(--s2) var(--pad); gap: var(--s2); } }

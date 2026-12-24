@@ -1,6 +1,7 @@
 // The ground of the city: the Glass in the middle, the promenade around it, the ring street and four avenues.
 import { SHAPE } from '../../../../shared/cells.js';
 
+export const VERSION = 2;
 export const G = 40;                 // feet stand here on every pavement
 export const C = 191.5;              // the centre of the city in cells: the border between cells 191 and 192
 export const GLASS = 30;             // radius of the pane
@@ -12,7 +13,7 @@ export function ground(w) {
   const b = (id, shape = 0, rot = 0, flip = false) => w.block(id.includes(':') ? id : `core:${id}`, shape, rot, flip), [sx, , sz] = w.size;
   const c = {
     stone: b('stone'), sub: b('concrete-dark'), pane: b('hub:pane'), brass: b('tread-brass'), night: b('terrazzo-night'), cream: b('terrazzo'), rose: b('terrazzo-rose'), kerb: b('kerb'),
-    road: b('hub:asphalt-wet', SHAPE.SLAB), line: b('hub:line-wet', SHAPE.SLAB), walk: b('paving'), dark: b('paving-dark'), grate: b('grate'),
+    road: b('hub:asphalt-wet', SHAPE.SLAB), line: b('hub:line-wet', SHAPE.SLAB), walk: b('paving'), quay: b('hub:quay'), dark: b('paving-dark'), grate: b('grate'),
   };
   w.box(0, 33, 0, sx - 1, G - 4, sz - 1, c.stone);            // nothing below: nobody can get there, and an empty chunk costs nothing
   w.box(156, 8, 156, 227, 32, 227, c.stone);                  // except around the machine
@@ -37,6 +38,7 @@ function surface(c, dx, dz, x, z) {
     const dash = Math.abs(r - 51) < 0.55 && ((a * 51 / 5) % 1 + 1) % 1 < 0.5;
     return dash ? c.line : c.road;
   }
+  if (dx < -STREET[1] + 1 && az < AVENUE + 6) return az < AVENUE + 1 ? c.kerb : (x + Math.floor(z / 2)) % 11 ? c.walk : c.quay;      // in the west no carriageway but the canal (canal.js)
   if (far > STREET[1] - 2 && lane < AVENUE) return lane < 0.6 && Math.floor(far / 3) % 2 ? c.line : c.road;
   if (r < STREET[1] + 1 || (far > STREET[1] && lane < AVENUE + 1)) return c.kerb;
   if (lane < AVENUE + 6) return c.walk;

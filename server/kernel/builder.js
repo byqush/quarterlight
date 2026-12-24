@@ -1,5 +1,6 @@
 // WorldBuilder: what a template's generate(w) draws with. All cells live in one flat array, so filling is fast.
 // Runs inside the generator thread and must stay deterministic: same seed, same world.
+// modules/worlds/server/core/sketch-worker.js imports this file by its path and makes a WorldBuilder of its own: whoever moves it or changes the constructor changes that worker too.
 //
 // Coordinates are whole cells. Fractions are allowed where shapes have a centre: x = 10 is the middle of cell 10,
 // x = 10.5 the border between cells 10 and 11, which gives shapes of even width.

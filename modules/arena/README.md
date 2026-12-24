@@ -1,0 +1,63 @@
+# arena
+
+The Breakers: the yard where old arcades are broken up, and everything that is a fight. Owner: L15. Design, file list and journeys: `docs/squads/L15.md`.
+
+Every part has `create(arena) -> { api?, start? }`, called by `index.js` of its side. A part that throws is reported and left out.
+
+| Part | For the player | Server | Browser |
+|---|---|---|---|
+| `fight` | health, shield, lying down, being lifted, what ended it | `fight.js` | `fight.js`, `signs.js`, `yard.js` |
+| `pots` | stakes, and coins of the crowd | `pots.js` | in `fight.js` |
+| `arms`, `shots` | what the hands do, the rack, the dummies | `arms.js`, `shots.js` | the same |
+| `foes`, `pit` | machines, and waves of them | `foes.js`, `pit.js` | the same |
+| `rings` | the Ring and the Lot | `rings.js` | `rings.js` |
+| `bosses`, `kit` | the Magnet, the Press, things for builders | `bosses.js`, `kit.js` | the same |
+| `street` | the door in Overglass, and the board on the pavement before the gate | `street.js` | - |
+
+## For other modules
+
+**Service `combat`, server:** `k.use('combat')`
+
+- `enable(room, { teams, mend, kind, on })` makes a whole room a fight; `teams(player) -> side`, friends have the same side. `enable(room, null)` ends it.
+- `hp(player)` is a number, or null when no fight is on. `down(player)`.
+- `hurt(room, target, amount, { by, kind, push, name })` and `heal(room, target, amount)`; target is a player, a user id or the id of a machine. Nobody outside of a fight can be hurt.
+
+**Events, server bus:** `combat:kill { room, by, target, kind }` (`by` is a user id; `kind` is `player` or the kind of machine), `combat:wave { room, wave, players }` when a wave is cleared.
+
+**Public fields of a player:** `extra.hp` 0 to 100 while a fight is on, else missing.
+
+**Boards:** `arena:wave`, `arena:duel`, `arena:press`.
+
+**Names shared by the parts but not in `shared/ids.js`:** `WIND` (an arm is drawn back), `KIT` (the three arms of a person) and `DUMMY` in `shared/arms.js`.
+
+**A call through the yard:** `arena.fight.call(room, player, text)` tells everybody who is free that something has begun which they can join. The Pit, the Ring, the Lot and the Press use it.
+
+**While somebody fights** the objective line of `shell` is taken (`arena.fight`, priority 38, in the Ring `arena.ring`, 40), so the guide waits. It is given back when the fight is over.
+
+## Keys
+
+All of them can be changed in the settings, group "Fighting".
+
+| Action | Key | Gamepad | Phone |
+|---|---|---|---|
+| `arena.strike`: strike or throw, held for the heavy one | left mouse button | RT | Strike |
+| `arena.guard`: shield | right mouse button | LT | Shield |
+| `arena.swap`: the other arm | Q | Y | Swap |
+| `arena.first`, `arena.second`: one of the two arms | 1, 2 | - | - |
+| `arena.skip`: next wave now | R | Y | Next |
+| `arena.drop`: lying down, do not wait | R | Y | on the card |
+| `arena.ring.yes`, `arena.ring.no`: answer in the Ring or the Lot | Y, N | right, left | Yes, No |
+| `arena.ring.again`, `arena.ring.leave` | R, Backspace | RB, - | Again, Leave |
+| `interact.use` (kernel): lever, posts, bell, rack; held: lift a friend | E | X | tap, or hold |
+
+## Handbook pages
+
+`arena:start`, `arena:arms`, `arena:pit`, `arena:ring`, `arena:bosses`, `arena:kit` (`shared/defs/`).
+
+## Cost
+
+Measured on 24 December 2026 at 1280x720 and 1600x900, quality 2: 0.06 ms per frame and 4 draw calls more in the arrival view of Overglass; 0.08 ms in the yard; 0.54 ms with 23 machines around two people. On the server 1.7 ms per tick with 24 machines and 8 people.
+
+## Tests
+
+`node tools/check.mjs arena` and `node tools/test.mjs arena`, or `node --test "modules/arena/test/*.test.js"`. `test/stage.js` gives a yard with two people in it.

@@ -23,7 +23,7 @@ All coins go through `k.wallet`, all things through `k.inventory`. Design, files
 
 **Limits it keeps:** 300 coins a day from one source and 1,000 from all, dealing with others from 50 earned coins on, a password before handing anything over, 12 offers on the board and 8 on a counter, 12 counters in a world.
 
-**Events:** emits `economy:sale { itemId, qty, price, from, to }`. Listens to `room:join`, `build:first`, `worlds:ignite`, `worlds:like`, `social:friend` and pays for them itself: nobody else needs to.
+**Events:** emits `economy:sale { itemId, qty, price, from, to }` when something changes hands between players and `economy:buy { userId, item, qty, coins }` when a shop has sold something (coins 0: paid with something else, such as tickets). Listens to `room:join`, `build:first`, `worlds:ignite`, `worlds:like`, `social:friend` and pays for them itself: nobody else needs to.
 
 **Keys:** I bag, Q uses what is in the pocket (item slot `pocket`; it goes before the thing in the hand), J follows a bell, Y and N answer a question to trade when the social module is off.
 

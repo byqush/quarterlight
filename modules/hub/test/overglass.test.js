@@ -6,6 +6,7 @@ import { WorldBuilder } from '../../../server/kernel/builder.js';
 import coreShared from '../../core/shared/index.js';
 import hubShared from '../shared/index.js';
 import worlds from '../server/worlds.js';
+import { MARKS } from './marks.js';
 import { server } from '../../../tools/testkit.mjs';
 
 const reg = new Registries();
@@ -32,9 +33,14 @@ test('hub blocks keep to their numbers', () => {
   for (const b of reg.blocks.all()) if (b.id.startsWith('hub:')) assert.ok(b.num >= 800 && b.num <= 849, b.id);
 });
 
+test('no mark has moved: other squads build on these places', () => {
+  const r = v => Math.round(v * 100) / 100, now = Object.entries(w.marks).flatMap(([name, list]) => list.map(m => JSON.stringify([name, r(m.x), r(m.y), r(m.z), r(m.data?.yaw ?? 0)])));
+  for (const mark of MARKS) assert.ok(now.includes(JSON.stringify(mark)), `${mark} is gone or somewhere else`);
+});
+
 test('every mark the other squads build on is there, with free space above the ground', () => {
   const counts = { board: 1, 'coin-plaque': 1, 'arcade-door': 1, 'arcade-front': 3, 'club-door': 1, 'arena-door': 1, 'race-door': 1, 'race-display': 1, 'repair-door': 1, 'market-stall': 6, portal: 12,
-    'create-door': 1, mirror: 1, notice: 3, busker: 1, lookout: 1, 'amalgam-office': 1, 'tram-stop': 4, arcade: 1, club: 1, arena: 1, race: 1, 'repair-shop': 1, market: 1 };
+    'own-door': 1, 'stairs-door': 1, 'light-door': 1, 'create-door': 1, mirror: 1, notice: 3, busker: 1, lookout: 1, 'amalgam-office': 1, 'tram-stop': 4, arcade: 1, club: 1, arena: 1, race: 1, 'repair-shop': 1, market: 1 };
   for (const [name, n] of Object.entries(counts)) assert.equal(w.marks[name]?.length, n, name);
   assert.equal(Object.keys(w.marks).filter(m => m.startsWith('folk-')).length, 14);
   for (const [name, list] of Object.entries(w.marks)) {
@@ -44,6 +50,13 @@ test('every mark the other squads build on is there, with free space above the g
       for (const h of [0, 1].slice(m.y % 1 ? 1 : 0)) assert.equal(w.get(x, y + h, z), 0, `${name} at ${m.x}, ${m.y}, ${m.z} is inside a block`);
       assert.notEqual(w.get(x, y - (m.y % 1 ? 0 : 1), z), 0, `${name} at ${m.x}, ${m.y}, ${m.z} hangs in the air`);
     }
+  }
+});
+
+test('the service tunnel is open from the pit to the alley behind the terrace', () => {
+  for (let x = 216; x <= 318; x++) {
+    const y = x < 305 ? 28 : Math.min(40, 29 + (x - 305));
+    assert.ok([0, 1].every(h => w.get(x, y + h, 209) === 0), `something is in the way at ${x}, ${y}`);
   }
 });
 

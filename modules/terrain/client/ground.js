@@ -217,9 +217,9 @@ function createPlate(app, { setWay, resize }) {
   const ways = WAYS.map((w, i) => button('terrain-ground-way', w.title, () => setWay(i), icon(w.icon), h('span', null, w.title)));
   let size = 1;
   const less = button('terrain-ground-step', 'Smaller', () => resize(size - 1), icon('minus')), more = button('terrain-ground-step', 'Larger', () => resize(size + 1), icon('plus'));
-  const with_ = h('div.terrain-ground-dye', { role: 'status' }, image, paint);
+  const with_ = h('div.terrain-ground-dye', { role: 'status' }, image, paint), sizeKey = h('div.terrain-ground-head', null, 'Size');
   const el = h('div.terrain-ground', { hidden: true, role: 'group', 'aria-label': 'Options of the tool' }, h('header', null, h('b', null, 'Ground'), wide), wayKey,
-    h('div.terrain-ground-ways', { role: 'group', 'aria-label': 'What it does' }, ways), with_, note, h('div.terrain-ground-head', null, 'Size', cap('Shift', 'Wheel')), h('div.terrain-ground-size', null, less, h('div.terrain-ground-track', null, fill), more));
+    h('div.terrain-ground-ways', { role: 'group', 'aria-label': 'What it does' }, ways), with_, note, sizeKey, h('div.terrain-ground-size', null, less, h('div.terrain-ground-track', null, fill), more));
   app.ui.hud({ id: 'terrain.ground', slot: 'right', order: 32, modes: ['build'], mount(slot) { slot.append(el); return () => {}; } });
 
   return {
@@ -228,6 +228,7 @@ function createPlate(app, { setWay, resize }) {
       if (!active) return;
       size = now;
       wayKey.replaceChildren('What it does', cap(app.input.glyph('build.extra')));
+      sizeKey.replaceChildren('Size', cap(...(app.tryUse('build')?.signs?.(['Shift', 'Wheel']) ?? ['Shift', 'Wheel'])));
       ways.forEach((b, i) => b.setAttribute('aria-pressed', i === way));
       wide.textContent = `${size * 2 + 1} blocks wide`;
       fill.style.width = `${(size - 1) / (SCULPT.radius - 1) * 100}%`;

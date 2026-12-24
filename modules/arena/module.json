@@ -1,0 +1,6 @@
+{
+  "id": "arena",
+  "title": "The Breakers",
+  "squad": "L15",
+  "requires": ["core"]
+}

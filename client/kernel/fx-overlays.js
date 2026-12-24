@@ -78,7 +78,7 @@ void main() {
   if (lForm.x <= 0.0 || k < 0.0 || k >= 1.0) return;
   vec3 p = lAt.xyz + vec3(0.0, lForm.y * (1.0 - (1.0 - k) * (1.0 - k)), 0.0);
   float dist = distance(cameraPosition, p), pop = 1.0 + 0.35 * exp(-age * 14.0) - 0.6 * exp(-age * 40.0);
-  vec2 c = position.xy * vec2(${(CELL_W / CELL_H).toFixed(1)}, 1.0) * lForm.z * 0.5 * pop * max(1.0, dist / 11.0);      // never smaller than it is at 11 m
+  vec2 c = position.xy * vec2(${(CELL_W / CELL_H).toFixed(1)}, 1.0) * lForm.z * 0.5 * pop * max(min(1.0, dist / 3.5), dist / 11.0);      // never smaller than it is at 11 m, never larger than at 3.5 m
   float slot = lForm.w;
   vMap = (vec2(mod(slot, ${COLS}.0), floor(slot / ${COLS}.0)) + position.xy * vec2(0.5, -0.5) + 0.5) / vec2(${COLS}.0, ${ROWS}.0);
   vTint = vec4(lTint.rgb, smoothstep(1.0, 0.65, k) * smoothstep(90.0, 60.0, dist));

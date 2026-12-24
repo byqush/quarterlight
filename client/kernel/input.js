@@ -392,6 +392,7 @@ export function createInput(app) {
       if (device === 'touch' && (id === 'jump' || id === 'crouch' || id === 'interact.use')) return 'Tap';
       if (device === 'touch' && rec.touch) return rec.touch.label;
       const key = rec.keys.find(k => !stepsAside(rec, k)) ?? rec.keys[0];
+      if (key && device === 'pad' && keyLabel(key).length === 1) return `Key ${keyLabel(key)}`;         // no button has it, and a bare X would be read as the button X
       return key ? keyLabel(key) : rec.pad ? padLabel(rec.pad) : '';
     },
     /** Wished direction: x -1 left .. 1 right, z -1 forward .. 1 back, at most one long. */

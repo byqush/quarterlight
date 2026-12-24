@@ -12,7 +12,10 @@ The organisation: one director, 20 leads (L01 to L20), 100 workers (W01.1 to W20
 | Judges, round 0 | six agents that built nothing played a frozen copy of wave 1, an editor sorted their findings | done 2026-12-24: 89 findings for twelve squads, scores in `docs/BENCHMARKS.md` |
 | Repairs after round 0 | fourteen repairers with disjoint files, then a second agent checks each cure | done 2026-12-24: 107 of 118 points cured, 10 in part, commit da79d5a |
 | Wave 2, depth | L01 World Engine, L02 Atmosphere, L03 Movement, L08 Realtime, L17 Sound and The Float, L20 Operations | done 2026-12-24: 16 modules, about 138,000 lines, 1,237 tests, the city view in 6 ms |
-| Wave 3, places and adventures | L12 Overglass, L13 The Hunt, L14 Racing, L15 The Breakers, L16 The Tuppenny, L19 Living World | |
+| Wave 3, places and adventures | L12 Overglass, L13 The Hunt, L14 Racing, L15 The Breakers, L16 The Tuppenny, L19 Living World | done 2026-12-24: 22 modules, 1,745 tests, all six journeys run through |
+| Tonight and building | L18 the card for after the first ten minutes, L05 the first minute of building; each played by a second agent | done 2026-12-24, commit 16074f4 |
+| Start faster | three builders, one who measures old and new in turns | |
+| Readers | twelve readers go through the code, an opponent tries to refute each finding | |
 | Journeys and judges, round 1 | independent agents, `docs/BENCHMARKS.md` | |
 | Improvement rounds | the squads whose scores are lowest | |
 | Final check | clean install, launcher, guide, results | |
@@ -90,3 +93,16 @@ the director looks at it and saves a version in git.
 - "Tonight" (L18, `modules/shell`) and the loose ends of building (L05, `modules/build`): script `.tmp/tonight.js`, no arguments. While it runs, `.tmp/tonight.running` stands there and the integrator of wave 3
   leaves the two modules alone (`docs/requests/L00.md`). When it is done: look, commit, delete the marker and L00.md.
 - Then: benchmark on a quiet machine, frozen copy, judges round 1 (`.tmp/judges1.js`), the second improvement round.
+
+### Tonight and building, result (2026-12-24)
+
+- The card has nine fields, one for each part of the city and one that nobody explains. The checker earned a full card by playing: 100 coins, badge and wearable, once and only once, also after F5 and a killed server. Twelve repairs on the way.
+- Building: the first block hangs ahead and one click places it, four sentences lead to the first house with a door, fences and shelves click on, a gamepad sizes brush, earth and things.
+- The director added: guide, hints and card are silent in the three worlds of the trials.
+
+## Wave 3, result (2026-12-24)
+
+- 43 agents, 6.8 hours, none lost. The integrator played all six journeys through and repaired eighteen mistakes they brought to light (a wave of the Pit that could hang for ever, damage numbers that filled the screen, hints that outlived their situation).
+- Seen by the director in the pictures: at the start of a race the compass and the strip of the first steps lie over the sign of the track, the sign SMALL CHANGE outshines its own letters, the red arc of a hit lies over the card of the wave. For the next repairs.
+- Measured by the director: everything within budget except the way into the city (6.8 s, allowed 6). See docs/BENCHMARKS.md for the causes. A package of its own cures them before the judges come.
+- Two single server ticks of 133 and 140 ms were seen once in The Breakers on an overloaded machine and could not be repeated.

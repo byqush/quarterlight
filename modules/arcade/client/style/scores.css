@@ -1,0 +1,44 @@
+/* Tables and three letters. Owner: W16.4. Every class begins with arcade-, colours come from client/style/tokens.css. */
+
+.arcade-tabs { margin-bottom: var(--s2); }
+.arcade-tabs > button { font: 600 var(--t-md)/1 var(--font-tight); letter-spacing: 0.02em; }
+.arcade-tabs > button[aria-selected=true] { border-color: var(--arcade-tone); }
+
+.arcade-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); margin-top: var(--s2); }
+.arcade-pair h3 { margin: 0 0 var(--s2); font: 600 var(--t-lg)/1 var(--font-tight); color: var(--paper-dim); }
+.arcade-list { display: flex; flex-direction: column; min-height: 17.6rem; margin: 0; padding: var(--s2); border-radius: var(--corner); background: var(--well); list-style: none; }
+.arcade-list > li { display: grid; grid-template-columns: 1.6rem 3.4rem minmax(0, 1fr) auto; align-items: center; gap: var(--s2); min-height: 1.68rem; padding: 0 var(--s2); border-left: 3px solid transparent; color: var(--paper); }
+.arcade-list b { font: 400 1.5rem/1 var(--font-screen); color: var(--phosphor); }
+.arcade-list .num { font: 400 1.5rem/1 var(--font-screen); }
+.arcade-rank { text-align: right; color: var(--paper-dim); font: 600 var(--t-sm)/1 var(--font-tight); }
+.arcade-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--paper-dim); font-size: var(--t-sm); }
+.arcade-list > .is-ida b, .arcade-list > .is-ida .num { color: var(--bulb); }
+.arcade-list > .is-me { border-color: var(--teal); background: var(--teal-well); }
+.arcade-list > .is-me .arcade-name { color: var(--paper); }
+.arcade-list > .arcade-gap { display: block; min-height: 1.2rem; text-align: center; color: var(--paper-dim); }
+.arcade-list > .arcade-none { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; gap: var(--s1); padding: var(--s4); text-align: center; text-wrap: balance; color: var(--paper-dim); }
+.arcade-none strong { color: var(--paper); font-size: var(--t-lg); }
+
+.arcade-way { min-height: 1.6em; margin: var(--s2) 0 0; font-size: var(--t-lg); text-align: center; }
+.arcade-way b { color: var(--bulb); font-weight: 700; }
+
+.arcade-below { display: flex; align-items: center; justify-content: space-between; gap: var(--s5); margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.arcade-letters { display: flex; align-items: center; gap: var(--s4); }
+.arcade-wheels { display: flex; gap: var(--s1); }
+.arcade-wheel { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.arcade-wheel > .square { width: 2.9rem; min-width: 0; height: 1.5rem; min-height: 0; padding: 0; }
+.arcade-wheel-glass { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: var(--corner); background: var(--glass); box-shadow: inset 0 0 0 1px var(--line-hi); color: var(--phosphor-hi); font: 400 2.5rem/1 var(--font-screen); cursor: ns-resize; user-select: none; }
+.arcade-letters-side { max-width: 19rem; }
+.arcade-letters-side > .sub { margin: 0 0 var(--s2); font-size: var(--t-sm); }
+.arcade-letters-note { min-height: 1.3em; margin: var(--s1) 0 0; font-size: var(--t-sm); color: var(--teal-text); }
+.arcade-letters-note.is-wrong { color: var(--rose-text); }
+.arcade-purse { max-width: 17rem; margin: 0; color: var(--paper-dim); text-wrap: balance; }
+.arcade-purse > .icon { margin-right: var(--s1); vertical-align: -0.25em; color: var(--rose); }
+.arcade-purse > b { color: var(--paper); font-size: var(--t-lg); }
+
+.is-touch .arcade-wheel > .square { height: 2.4rem; }
+@media (max-width: 760px) {
+  .arcade-pair { grid-template-columns: 1fr; gap: var(--s4); }
+  .arcade-list { min-height: 0; }
+  .arcade-below, .arcade-letters { flex-direction: column; align-items: flex-start; }
+}

@@ -35,7 +35,7 @@ export function create(eco) {
   const single = item => (defOf(item)?.stack ?? 1) === 1;
 
   function mount(el, first) {
-    let data = first ?? { offers: [] }, picked = null, amount = 1, price = 0, asked = '', stocking = false, busy = false, table = null, worth = null;
+    let data = { offers: [], ...first }, picked = null, amount = 1, price = 0, asked = '', stocking = false, busy = false, table = null, worth = null;
     const offs = [], root = h('div.economy-shop'), head = h('header.economy-shop-head'), list = h('div.economy-tiles.economy-shop-list', { role: 'group', 'aria-label': 'For sale' });
     const stage = h('div.economy-shop-stage'), story = h('div.economy-shop-story'), foot = h('div.economy-shop-foot'), side = h('aside.economy-shop-side', null, stage, story, foot);
     root.append(head, h('div.economy-shop-main', null, list, side));

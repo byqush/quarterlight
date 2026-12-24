@@ -47,7 +47,15 @@ Registries of your own: `badges` (L09), `skies` (L02), `gadgets` (L06), `wearabl
 
 `race:finish { userId, track, ms, place, count }`, `race:mile { userId, ms, place, helped, stops }`, `arcade:score { userId, cabinet, score, record }`, `combat:kill { room, by, target, kind }`, `combat:wave { room, wave, players }`,
 `social:friend { a, b }`, `social:row { rowId, userId, joined }`, `build:first { userId, worldId }`, `build:blueprint { userId, id }`, `logic:win { room, userId, worldId }`, `worlds:publish { world, userId }`, `worlds:ignite { world, userId }`,
-`worlds:like { worldId, userId }`, `economy:sale { itemId, price, from, to }`, `hunt:clue { userId, id }`, `hunt:quarter { userId, quarter, first }`, `hunt:given { from, to }`, `hunt:finale { userId }`, `folk:quest { userId, id }`, `folk:raid { state, world }`, `club:drop { room, count }`, `motion:course { userId, course, ms, medal }`.
+`worlds:like { worldId, userId }`, `economy:sale { itemId, price, from, to }`, `economy:buy { userId, item, qty, coins }` (a shop sold something), `hunt:clue { userId, id }`, `hunt:quarter { userId, quarter, first }`, `hunt:given { from, to }`, `hunt:finale { userId }`, `folk:quest { userId, id }`, `folk:raid { state, world }`, `club:drop { room, count }`, `motion:course { userId, course, ms, medal }`.
+
+## Rules that the squads learned from each other
+
+- **A message that reaches one person** (an invitation, a challenge, a gift) stands in the table of `modules/accounts/server/gate.js`, with its name and the field that holds the person. Otherwise somebody who has blocked the sender still gets it.
+- **A prize behind a door**: the server knows walls of blocks only. A door does not stop a changed browser, so ask on the server as well.
+- **Items of your own** are drawn with `app.use('economy').look(itemId, build)`, otherwise they are shown as a parcel. An item in the slot `pocket` goes before the thing in the hand on the key Q; every action on Q needs a `when`.
+- **Whoever moves bodies on the server** along the ring street of Overglass (49.4 to 52.6 m from the middle) calls `meet(body, ms)` of `modules/hub/shared/tram.js` after the step, or stays off the rails.
+- **The answers of the Hunt** stand only under `modules/hunt/server`. The journeys import them while they run.
 
 ## System worlds
 

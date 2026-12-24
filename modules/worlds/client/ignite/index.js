@@ -92,9 +92,9 @@ export function setupIgnite(app, c) {
     const since = performance.now();
     await quiet();
     if (!inHub() || app.travel.busy || ui.anyOpen() || performance.now() - since > MOST_WAIT) return;
-    const door = sky.doorOf(card);
+    const own = app.props.all('hub:own-door').length > 0, door = own || sky.doorOf(card);
     const answer = await ui.dialog({
-      title: `${card.name} is lit`, body: `Its name went up over Overglass. ${door ? 'Its door stands in the ring around the Glass' : 'Everybody finds it in the atlas'}, open to all.`,
+      title: `${card.name} is lit`, body: `Its name went up over Overglass. ${own ? 'Your own door leads there now, and everybody finds it in the atlas' : door ? 'Its door stands in the ring around the Glass' : 'Everybody finds it in the atlas'}, open to all.`,
       actions: [{ id: 'stay', label: 'Stay here' }, ...(door ? [{ id: 'door', label: 'Show me my door' }] : []), { id: 'back', label: 'Back to my world', primary: true }],
     });
     if (answer?.action === 'back') await c.go(card);

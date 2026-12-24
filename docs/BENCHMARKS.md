@@ -60,6 +60,33 @@ Independent agents that did not build the thing play it and look at it. Same que
 
 (newest first)
 
+### 2026-12-24, after wave 3 (22 modules), measured by the director on a quiet machine
+
+| Overglass, 1600x900 | median ms | 95th percentile | JavaScript | graphics chip | draw calls | triangles |
+| --- | --- | --- | --- | --- | --- | --- |
+| quality 1, ahead | 9.7 | 11.2 | 3.9 | 6.5 | 231 | 521,000 |
+| quality 2, ahead | 9.6 | 11.1 | 4.1 | 6.3 | 240 | 591,000 |
+| quality 2, left | 11.4 | 12.5 | 3.0 | 6.7 | 169 | 373,000 |
+| quality 2, behind | 8.8 | 10.1 | 2.6 | 5.0 | 91 | 204,000 |
+| quality 2, right | 10.6 | 11.7 | 2.7 | 6.9 | 129 | 326,000 |
+| quality 2, above | 7.4 | 9.1 | 3.7 | 4.7 | 209 | 575,000 |
+| quality 3, ahead | 8.6 | 10.0 | 4.7 | 5.6 | 241 | 596,000 |
+
+| Measure | Result | Target |
+| --- | --- | --- |
+| Server tick, 40 bots, 95th percentile | 1.11 ms | 8 ms |
+| Traffic to one client | 14.9 kB/s | 60 kB/s |
+| To the title / PRESS START to the city / into a new world | 4.7 / **6.8** / 2.6 s | 6 s each |
+| Block placed: to me / to a friend, median | 14.7 / 16.4 ms | 50 / 150 ms |
+| Page memory after ten world changes | 1.05 times | 1.3 times |
+| Blocks lost: server stopped / killed | 0 of 60 / 5 of 60, the oldest 0.4 s old | 0 / the last 2 s |
+
+Draw calls fell again, from 383 to 240, with a city that holds far more. **The way into the city is over its target.** To tell our own fault from a slow day of the computer, wave 2 was measured again in turns with today: it needs 3.1 to 3.6 s to the
+title and 5.4 to 6.7 s into the city now, instead of 2.6 and 3.9 s last night. So the machine is about a third slower today, and we have made the title 1.4 s and the way into the city about one second slower ourselves. The profile names three causes:
+shader programs built one after the other, pictures for shelves made in the middle of the arrival, and 851 files that arrive in a long chain. That is a package of its own now ("Start").
+
+All six journeys of section B run from beginning to end in hidden browsers with real keys: Newcomer 8 of 8 steps, Friends 6, Maker 6, Player 9, Seeker 8 (the whole Hunt in 444 s), Trouble 6. They found eighteen mistakes on the way, all repaired.
+
 ### 2026-12-24, after wave 2 (16 modules), measured by the director on a quiet machine
 
 | Overglass, 1600x900 | median ms | 95th percentile | JavaScript | graphics chip | draw calls | triangles |

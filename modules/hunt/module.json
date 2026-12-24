@@ -1,0 +1,6 @@
+{
+  "id": "hunt",
+  "title": "The Hunt",
+  "squad": "L13",
+  "requires": ["core"]
+}

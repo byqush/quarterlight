@@ -1,0 +1,359 @@
+// Race control: gathering, GO, gates, places, what goes wrong in between, records, ghosts and what is paid. Owner: W14.4.
+// The drivers here have no browser: they follow the road and report where they are twenty times a second, as fast as a cart may go.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MSG, PROP, RULES, STATE, boardOf } from '../shared/ids.js';
+import { houseTracks } from '../shared/defs/tracks.js';
+import { gateOn, nextGate } from '../shared/track.js';
+import { network, openEnds, snapPiece } from '../shared/defs/kit.js';
+import { layoutOf, nextOf, packPath, payFor, placeText, unpackPath, verdict } from '../shared/defs/control.js';
+import { server, sleep } from '../../../tools/testkit.mjs';
+
+const { tracks } = houseTracks(), change = tracks.get('change'), mile = tracks.get('mile');
+
+/** The room somebody stands in, and their body there. */
+const roomOf = (s, c) => s.kernel.rooms.ofUser(c.me.id);
+const seatOf = (c, ms = 8000) => c.next(MSG.seat, d => d.id && d.hold, ms);
+const scoreOf = (s, c, board) => s.kernel.db.get('SELECT score, meta FROM scores WHERE board = ? AND user_id = ?', board, c.me.id);
+const walk = c => c.move(c.you.x, c.you.y, c.you.z);
+
+function report(c, netId, p) { c.drive({ netId, x: p.x, y: p.y, z: p.z, qx: p.q[0], qy: p.q[1], qz: p.q[2], qw: p.q[3], vx: 0, vy: 0, vz: 0 }); }
+
+/**
+ * Drives along a ribbon from where the cart stands, at `speed` metres per second, until `until(metres)` or the result says stop.
+ * Answers the metres. ribbon: the main road unless something else is said.
+ */
+async function follow(s, c, seat, { speed = 34, track = change, ribbon = track.ribbon, from = null, until = () => false, early = false, aside = null } = {}) {
+  const ent = roomOf(s, c).ents.get(seat.id), spot = {};
+  houseTracks().road.near(seat.at.x, seat.at.y, seat.at.z, spot);
+  let at = from ?? spot.s, last = 0;
+  const u = aside ?? spot.u ?? 0;
+  if (!early) await sleep(Math.max(0, seat.hold - s.kernel.now()) + 20);
+  last = s.kernel.now();
+  const end = ribbon.closed ? at + (track.laps + 0.5) * ribbon.length : Infinity;
+  while (c.open && at < end && !c.got(MSG.done).length && !ent.gone && ent.owner === c.me.id) {
+    const now = s.kernel.now();
+    at += speed * Math.min(120, now - last) / 1000; last = now;
+    if (until(at)) return at;
+    if (!ribbon.closed && at > ribbon.length - 1) return at;
+    report(c, ent.netId, ribbon.pose(ribbon.closed ? ribbon.wrap(at) : at, u, 0.05));
+    await sleep(48);
+  }
+  return at;
+}
+
+/** Runs something with one lap instead of three and short patience, and puts everything back. */
+async function quick(fn, { laps = 1, after = 4000, open = 4000 } = {}) {
+  const old = { laps: change.laps, after: RULES.after, open: RULES.open, lost: RULES.lost };
+  change.laps = laps; RULES.after = after; RULES.open = open; RULES.lost = 2500;
+  try { await fn(); } finally { change.laps = old.laps; RULES.after = old.after; RULES.open = old.open; RULES.lost = old.lost; }
+}
+
+test('words, numbers and ways', () => {
+  assert.deepEqual([1, 2, 3, 4, 8, 11, 12, 13, 21, 22].map(placeText), ['1st', '2nd', '3rd', '4th', '8th', '11th', '12th', '13th', '21st', '22nd']);
+  const flat = [256.31, 12.2, 356.02, 0, 0.7071, 0, 0.7071, 511, 128, 3, 0.5, -0.5, 0.5, -0.5], back = unpackPath(packPath(flat));
+  assert.equal(back.length, flat.length);
+  flat.forEach((v, i) => assert.ok(Math.abs(v - back[i]) < 0.02, `${i}: ${v} became ${back[i]}`));
+  assert.equal(payFor('change', 1, 1), 10); assert.equal(payFor('mile', 1, 8), 35); assert.equal(payFor('mile', 8, 8), 20); assert.equal(payFor('w-1', 1, 8), 15);
+  assert.notEqual(layoutOf(change), layoutOf(mile));
+  const m = change.medals, base = { track: 'change', before: 0, medal: '', ms: m.bronze + 4000 };
+  assert.equal(nextOf(base, m).id, 'again');
+  assert.match(nextOf({ ...base, before: m.bronze + 9000 }, m).text, /4\.00 s to bronze/);
+  assert.match(nextOf({ ...base, before: m.silver + 1500 }, m).text, /Your best is 1\.50 s from silver/, 'the best counts, not the bad day');
+  assert.equal(nextOf({ ...base, medal: 'gold', ms: m.gold - 1 }, m).id, 'mile'); assert.equal(nextOf({ ...base, track: 'mile', medal: 'gold', ms: 1 }, m).id, 'garage');
+  assert.equal(nextOf({ ...base, before: 5 }, null).id, 'again', 'a road without medals');
+  assert.match(verdict({ ms: 1000, before: 1840 }), /0\.84 s faster/); assert.match(verdict({ ms: 1840, before: 1000 }), /0\.84 s behind/); assert.match(verdict({ ms: 1, before: 0 }), /first/);
+});
+
+test('alone: off within five seconds, timed, paid once, written down, and the own ghost on the second try', () => quick(async () => {
+  const s = await server({ only: ['core', 'economy', 'race'] }), heard = [];
+  try {
+    s.kernel.bus.on('race:finish', e => heard.push(e));
+    const ann = await s.client({ name: 'Ann' });
+    await ann.enter('chutes');
+    assert.equal(ann.got('prop.add').length + ann.room.props.filter(p => p.type === 'race:board').length, 2, 'two signs');
+    const sign = ann.room.props.find(p => p.type === 'race:board' && p.data.track === 'change');
+    walk(ann);
+    ann.move(sign.x, sign.y, sign.z + 3);
+    const asked = s.kernel.now();
+    roomOf(s, ann).players.get(ann.me.id).teleport(sign.x, sign.y, sign.z + 3);
+    await ann.request('prop.use', { id: sign.id, payload: null });
+    const seat = await seatOf(ann);
+    assert.ok(seat.hold - asked <= 5000, `GO after ${seat.hold - asked} ms`);
+    assert.equal(ann.got(MSG.ghost).length, 0, 'nobody is there who could be a ghost');
+    await follow(s, ann, seat);
+    const d = await ann.next(MSG.done);
+    assert.equal(d.place, 1); assert.equal(d.count, 1); assert.equal(d.best, true); assert.equal(d.before, 0); assert.equal(d.rank, 1);
+    assert.ok(d.ms > 18000 && d.ms < 24000, `${d.ms} ms for a lap`);
+    assert.equal(d.splits.length, change.gates.length); assert.ok(d.splits.every((ms, i) => !i || ms > d.splits[i - 1]));
+    assert.equal(d.medal, 'gold'); assert.equal(d.coins, 10 + 40 + 25 + 15);
+    assert.deepEqual(heard, [{ userId: ann.me.id, track: 'change', ms: d.ms, place: 1, count: 1 }]);
+    const row = scoreOf(s, ann, 'race:change');
+    assert.equal(row.score, d.ms); assert.deepEqual(JSON.parse(row.meta), { place: 1, count: 1, medal: 'gold' });
+    assert.equal(roomOf(s, ann).state.get(STATE.top('change'))[0].name, 'Ann');
+
+    // The second try begins from the cart, with company.
+    ann.clear();
+    await ann.request(MSG.open, { track: 'change' });
+    const ghost = await ann.next(MSG.ghost), second = await seatOf(ann), run = await ann.next(MSG.run, r => r.race);
+    assert.equal(run.best, d.ms); assert.deepEqual(run.against, d.splits);
+    const way = unpackPath(ghost.path), n = way.length / 7, grid = change.grid[0];
+    assert.ok(Math.abs(n * ghost.step - d.ms) < 400, `${n} places every ${ghost.step} ms for ${d.ms} ms`);
+    assert.ok(Math.hypot(way[0] - grid.x, way[2] - grid.z) < 2.5, 'it starts on the grid');
+    await follow(s, ann, second, { speed: 30 });
+    const e = await ann.next(MSG.done);
+    assert.equal(e.best, false); assert.equal(e.before, d.ms); assert.equal(e.coins, 10, 'a medal pays once');
+    const board = await ann.request(MSG.board, { track: 'change' });
+    assert.equal(board.mine.ms, d.ms); assert.equal(board.top.length, 1); assert.deepEqual(board.medals, change.medals);
+    assert.deepEqual((await ann.request(MSG.board, { track: 'mile' })).top, [], 'nobody is invented');
+  } finally { await s.stop(); }
+}));
+
+test('eight on the grid: one from another world, one never loads, one line breaks, one gives up, one never arrives', () => quick(async () => {
+  const s = await server({ only: ['core', 'net', 'social', 'race'] }), heard = [];
+  try {
+    s.kernel.bus.on('race:finish', e => heard.push(e));
+    const names = ['Ann', 'Ben', 'Cleo', 'Dan', 'Eva', 'Finn', 'Gus', 'Hal'], all = [];
+    for (const name of names) all.push(await s.client({ name, keepChunks: false }));
+    const [ann, ben, cleo, dan, eva, finn, gus, hal] = all, id = Object.fromEntries(all.map(c => [c.name, c.me.id]));
+    for (const c of [ann, ben, cleo, dan, eva, finn]) { await c.enter('chutes'); walk(c); }
+    for (const c of [gus, hal]) { await c.enter('overglass'); walk(c); }
+    for (const c of [gus, hal]) {
+      await ann.request('social.party.invite', { to: c.me.id });
+      const { party } = await c.next('social.party.invited', d => d.until);
+      await c.request('social.party.answer', { party, yes: true });
+    }
+    // Being in a party may take the others along; for this test they stay in the city.
+    for (const c of [gus, hal]) assert.equal(roomOf(s, c).world.slug, 'overglass');
+    const { race } = await ann.request(MSG.open, { track: 'change' });
+    const cards = await Promise.all([ben, cleo, dan, eva, finn, gus, hal].map(c => c.next(MSG.ask, d => d.race === race)));
+    for (const card of cards) assert.deepEqual({ ...card, until: 0 }, { race, track: 'change', title: 'Small Change', by: id.Ann, name: 'Ann', until: 0 });
+    await Promise.all([ben, cleo, dan, eva, finn].map(c => c.request(MSG.join, { race })));
+    await Promise.all([gus.request(MSG.join, { race }), hal.request(MSG.join, { race })]);
+    const room = roomOf(s, ann);
+    assert.equal(roomOf(s, gus), room); assert.equal(roomOf(s, hal), room);
+    await gus.next('world.ready', null, 15000).catch(() => {});
+    walk(gus);                                                               // the browser of Gus shows the world, that of Hal does not
+    const seats = Object.fromEntries(await Promise.all([ann, ben, cleo, dan, eva, finn, gus].map(async c => [c.name, await c.next(MSG.seat, d => d.id && d.hold)])));
+    const spots = Object.values(seats).map(q => `${q.at.x.toFixed(1)} ${q.at.z.toFixed(1)}`);
+    assert.equal(new Set(spots).size, 7, 'everybody has a place of their own on the grid');
+    const goAt = room.state.get(STATE.race(race)).goAt;
+    const speeds = { Ann: 33, Ben: 36, Cleo: 30, Gus: 34.5 };                 // so the places must be Ben, Gus, Ann, Cleo
+    const racing = [ann, ben, cleo, gus].map(c => follow(s, c, { ...seats[c.name], hold: goAt }, { speed: speeds[c.name] }));
+    racing.push(follow(s, eva, { ...seats.Eva, hold: goAt }, { speed: 9 }));  // she looks at the houses
+    racing.push(follow(s, dan, { ...seats.Dan, hold: goAt }, { speed: 25, until: at => at > change.ribbon.length + 60 }).then(() => dan.drop()));
+    racing.push(follow(s, finn, { ...seats.Finn, hold: goAt }, { speed: 25, until: at => at > change.ribbon.length + 40 }).then(() => finn.request(MSG.leave)));
+    await sleep(goAt - s.kernel.now() + 400);
+    const run = room.state.get(STATE.race(race));
+    assert.equal(run.phase, 'run'); assert.equal(run.racers.length, 7); assert.ok(!run.racers.some(r => r.id === id.Hal), 'nobody waits for Hal');
+
+    // Hal arrives when the others are long gone, and gets a race of his own.
+    walk(hal);
+    assert.equal((await hal.next(MSG.run, d => d.race === null)).why, 'late');
+    const own = await seatOf(hal);
+    assert.ok(own.hold > goAt);
+    await hal.request(MSG.quit);
+
+    const results = Object.fromEntries(await Promise.all([ann, ben, cleo, gus].map(async c => [c.name, await c.next(MSG.done, null, 40000)])));
+    assert.deepEqual(Object.entries(results).map(([name, d]) => [name, d.place]).sort((a, b) => a[1] - b[1]), [['Ben', 1], ['Gus', 2], ['Ann', 3], ['Cleo', 4]]);
+    const byTime = Object.values(results).sort((a, b) => a.ms - b.ms).map(d => d.place);
+    assert.deepEqual(byTime, [1, 2, 3, 4], 'the places follow the times');
+    for (const d of Object.values(results)) assert.equal(d.count, 7);
+    assert.equal((await eva.next(MSG.run, d => d.race === null, 12000)).why, 'time');
+    const over = room.state.get(STATE.race(race));
+    assert.equal(over.phase, 'done');
+    assert.deepEqual(Object.fromEntries(over.racers.filter(r => r.out).map(r => [r.name, r.out])), { Dan: 'gone', Eva: 'time', Finn: 'quit' });
+    assert.equal(heard.length, 4);
+    for (const e of heard) assert.deepEqual(Object.keys(e).sort(), ['count', 'ms', 'place', 'track', 'userId']);
+    for (const c of [dan, eva, finn, hal]) assert.equal(scoreOf(s, c, 'race:change'), undefined, `${c.name} has no time`);
+    assert.equal(room.ents.all('race:cart').filter(e => e.owner && ![id.Ann, id.Ben, id.Cleo, id.Gus].includes(e.owner)).length, 0, 'nobody else sits in a cart');
+    await Promise.all(racing);
+  } finally { await s.stop(); }
+}, { open: 9000 }));
+
+test('no gate is left out, the shutter stays shut, nobody starts before GO, and the Mile tells who helped', async () => {
+  const s = await server({ only: ['core', 'race'] }), miles = [], finishes = [], finish = { medals: mile.medals, gates: mile.gates, length: mile.length };
+  try {
+    s.kernel.bus.on('race:mile', e => miles.push(e));
+    s.kernel.bus.on('race:finish', e => finishes.push(e));
+    // The Mile ends two gates after the place where the service chute comes back, so that this test needs no minute per person.
+    const [ann, ben, cleo] = [await s.client({ name: 'Ann' }), await s.client({ name: 'Ben' }), await s.client({ name: 'Cleo' })];
+    for (const c of [ann, ben, cleo]) { await c.enter('chutes'); walk(c); }
+    const { race } = await ann.request(MSG.open, { track: 'mile' }), room = roomOf(s, ann), races = room.data.raceControl;
+    await ben.request(MSG.join, { race }); await cleo.request(MSG.join, { race });
+    for (const c of [ann, ben, cleo]) await c.request(MSG.ready);
+    const goAt = room.state.get(STATE.race(race)).goAt, [branch] = mile.branches;
+    assert.ok(goAt - s.kernel.now() <= RULES.count + 50, 'all are ready: it starts now');
+    const carts = [ann, ben, cleo].map(c => room.data.raceCarts.of(room.players.get(c.me.id)));
+    const start = { x: carts[0].x, z: carts[0].z };
+    report(ann, carts[0].netId, mile.ribbon.pose(60, 0, 0.05));
+    await sleep(120);
+    assert.ok(Math.hypot(carts[0].x - start.x, carts[0].z - start.z) < 0.01, 'the grid holds her');
+    await sleep(goAt - s.kernel.now() + 80);
+
+    /** Puts a cart in front of a gate like a cheat who can do everything except being believed about gates, and lets it roll through. */
+    const run = c => races.runOf(room.players.get(c.me.id));
+    async function through(c, cart, ribbon, s0) {
+      race_place(cart, ribbon.pose(s0 - 4, 0, 0.05));
+      await sleep(30);
+      for (let i = 1; i <= 8; i++) { report(c, cart.netId, ribbon.pose(s0 - 4 + i * 1.1, 0, 0.05)); await sleep(45); }
+    }
+    const race_place = (cart, pose) => room.data.raceCarts.place(cart, pose), sOf = g => g.s + 40;
+
+    // Ann leaves out gate 2.
+    await through(ann, carts[0], mile.ribbon, sOf(mile.gates[1]));
+    assert.equal(run(ann).gate, 1);
+    await through(ann, carts[0], mile.ribbon, sOf(mile.gates[3]));
+    await through(ann, carts[0], mile.ribbon, sOf(mile.gates.at(-1)));
+    assert.equal(run(ann).gate, 1, 'the finish does not count for her');
+
+    // Ben and Cleo stand before the fork. Only Cleo has helped.
+    for (const c of [ben, cleo]) run(c).gate = branch.from;
+    run(cleo).helped = true;
+    const [b0] = branch.gates, along = branch.ribbon.length / (branch.gates.length + 1);
+    await through(ben, carts[1], branch.ribbon, along);
+    assert.deepEqual([run(ben).gate, run(ben).branch], [branch.from, ''], 'the shutter is shut for Ben, whatever his browser shows');
+    await through(cleo, carts[2], branch.ribbon, along);
+    assert.deepEqual([run(cleo).gate, run(cleo).branch], [0, branch.id], `Cleo is through the first gate of the chute at ${b0.s}`);
+    for (const g of branch.gates.slice(1)) await through(cleo, carts[2], branch.ribbon, along * (branch.gates.indexOf(g) + 1));
+    for (const g of mile.gates.slice(branch.to)) await through(cleo, carts[2], mile.ribbon, sOf(g));
+    for (const g of [mile.gates.at(-1)]) await through(ben, carts[1], mile.ribbon, sOf(g));
+    const d = await cleo.next(MSG.done);
+    assert.equal(d.helped, true); assert.equal(d.place, 1); assert.equal(d.count, 3);
+    assert.equal(miles.length, 1);
+    assert.deepEqual(Object.keys(miles[0]).sort(), ['helped', 'ms', 'place', 'stops', 'userId']);
+    assert.equal(miles[0].userId, cleo.me.id); assert.equal(miles[0].helped, true); assert.equal(typeof miles[0].stops, 'number');
+    assert.deepEqual(finishes, [{ userId: cleo.me.id, track: 'mile', ms: d.ms, place: 1, count: 3 }]);
+    assert.equal(ann.got(MSG.done).length + ben.got(MSG.done).length, 0);
+    for (const c of [ann, ben]) assert.equal(scoreOf(s, c, boardOf('mile')), undefined);
+  } finally { Object.assign(mile, finish); await s.stop(); }
+});
+
+test('the starter leaves, somebody says no, two signs at once, and an empty room leaves nothing behind', () => quick(async () => {
+  const s = await server({ only: ['core', 'race'] });
+  try {
+    const ann = await s.client({ name: 'Ann' }), ben = await s.client({ name: 'Ben' });
+    for (const c of [ann, ben]) { await c.enter('chutes'); walk(c); }
+    const room = roomOf(s, ann), stateOf = id => room.state.get(STATE.race(id));
+
+    // No is an answer, too: Ann need not wait for the rest of the time.
+    const one = await ann.request(MSG.open, { track: 'change' });
+    await ben.next(MSG.ask, d => d.race === one.race);
+    await ben.request(MSG.quit);
+    assert.ok(stateOf(one.race).goAt - s.kernel.now() <= RULES.alone + RULES.count + 50);
+
+    // Another sign: the first race is over for her, and Ben, who has just said no, is left alone.
+    const two = await ann.request(MSG.open, { track: 'mile' });
+    assert.notEqual(two.race, one.race); assert.equal(stateOf(one.race) ?? null, null);
+    assert.equal(ben.got(MSG.ask).filter(d => d.race === two.race).length, 0);
+    await ann.request(MSG.quit);
+    assert.equal(stateOf(two.race) ?? null, null);
+    assert.equal(room.ents.all('race:cart').filter(e => e.owner).length, 0);
+
+    // The one who started goes home, the race stays.
+    ann.clear();
+    const three = await ben.request(MSG.open, { track: 'change' });
+    const card = await ann.next(MSG.ask, d => d.race === three.race && d.until);
+    await ann.request(MSG.join, { race: card.race });
+    await ben.enter('overglass');
+    const left = stateOf(three.race);
+    assert.equal(left.by, ann.me.id); assert.deepEqual(left.racers.map(r => r.name), ['Ann']);
+    await sleep(left.goAt - s.kernel.now() + 150);
+    assert.equal(stateOf(three.race).phase, 'run');
+    await assert.rejects(ben.request(MSG.join, { race: three.race }), /off already/);
+    await ann.request(MSG.leave);
+    assert.equal(room.data.raceControl.runOf(room.players.get(ann.me.id)), null);
+    await sleep(120);
+    room.close();
+    assert.equal(room.ents.all('race:cart').filter(e => e.owner).length, 0);
+  } finally { await s.stop(); }
+}, { open: 3500 }));
+
+test('whoever sits in a cart is asked from the other end of the yard, whoever only walks there is not', () => quick(async () => {
+  const s = await server({ only: ['core', 'race'] });
+  try {
+    const [ann, ben, cleo] = [await s.client({ name: 'Ann' }), await s.client({ name: 'Ben' }), await s.client({ name: 'Cleo' })];
+    for (const c of [ann, ben, cleo]) { await c.enter('chutes'); walk(c); }
+    const room = roomOf(s, ann), cart = room.ents.all('race:cart').find(e => !e.owner);
+    Object.assign(room.players.get(ben.me.id), { x: cart.x, y: cart.y, z: cart.z });
+    await ben.request(MSG.sit, { id: cart.id });
+    // Both are far from Ann; only Ben has a wheel in his hands.
+    for (const c of [ben, cleo]) Object.assign(room.players.get(c.me.id), { x: ann.you.x + RULES.near + 40 });
+    const one = await ann.request(MSG.open, { track: 'change' });
+    await ben.next(MSG.ask, d => d.race === one.race);
+    assert.equal(cleo.got(MSG.ask).length, 0);
+  } finally { await s.stop(); }
+}));
+
+test('a short break of the line costs no race', () => quick(async () => {
+  const s = await server({ only: ['core', 'race'] });
+  try {
+    const ann = await s.client({ name: 'Ann' });
+    await ann.enter('chutes'); walk(ann);
+    await ann.request(MSG.open, { track: 'change' });
+    const seat = await seatOf(ann), at = await follow(s, ann, seat, { until: m => m > change.ribbon.length + 80 });
+    await ann.drop();
+    await sleep(700);
+    await ann.reconnect();
+    const run = await ann.next(MSG.run, d => d.race), again = await ann.next(MSG.seat, d => d.id);
+    assert.ok(run.gate >= 1 && again.id === seat.id);
+    await follow(s, ann, { ...again, hold: 0 }, { from: at - 4 });
+    assert.equal((await ann.next(MSG.done)).place, 1);
+  } finally { await s.stop(); }
+}));
+
+test('a road somebody built: its own book, no coins, news only when it is long enough, and a fresh book for a new layout', async () => {
+  const s = await server({ only: ['core', 'economy', 'race'] }), heard = [];
+  try {
+    s.kernel.bus.on('race:finish', e => heard.push(e));
+    const world = await s.kernel.worlds.create({ name: 'Ring', template: 'core:studio', ownerId: null, visibility: 'public', rules: { build: 'everyone', fly: true } });
+    const ann = await s.client({ name: 'Ann' });
+    await ann.enter(world.slug); walk(ann);
+    const room = roomOf(s, ann), me = () => room.players.get(ann.me.id), { straight, bend, start } = PROP, pieces = [];
+    for (const type of [straight, bend, straight, bend, straight, bend, straight, bend]) {
+      const p = { id: `t${pieces.length}`, type, scale: 1, x: 44, y: 8, z: 72, yaw: 0, data: {} };
+      if (pieces.length) { const net = network(pieces), e = openEnds(net).filter(o => o.prop === pieces.at(-1)).at(-1), to = snapPiece(type, { x: e.x, y: e.y, z: e.z, yaw: 0 }, net, { flip: 0, magnet: 3 }); Object.assign(p, { x: to.x, y: to.y, z: to.z, yaw: to.yaw }); }
+      pieces.push(p);
+    }
+    for (const { type, x, y, z, yaw } of pieces) await ann.request('prop.place', { type, x, y, z, yaw });
+    const { prop: arch } = await ann.request('prop.place', { type: start, x: pieces[0].x, y: 8.3, z: pieces[0].z, yaw: 0, data: { laps: 1, name: 'Round the lamp' } }), id = `w-${arch.id}`;
+    await assert.rejects(ann.request(MSG.open, { track: 'w-nothing' }));
+
+    me().teleport(arch.x + 90, 40, arch.z, 0); ann.move(arch.x + 90, 40, arch.z); await sleep(100);
+    await assert.rejects(ann.request(MSG.open, { track: id }), /too far away/);
+    me().teleport(arch.x, 8.6, arch.z + 3, 0); ann.move(arch.x, 8.6, arch.z + 3); await sleep(100);
+
+    /** One race: the cart is set down before every gate and rolls through it. */
+    async function drive() {
+      ann.clear();
+      await ann.request(MSG.open, { track: id });
+      const seat = await seatOf(ann), run = room.data.raceControl.runOf(me()), cart = room.ents.get(seat.id), { track } = run;
+      await sleep(seat.hold - s.kernel.now() + 60);
+      for (let n = 0; n < 60 && !ann.got(MSG.done).length; n++) {
+        const next = nextGate(track, run), g = next?.gate;
+        if (!g) break;
+        const at = d => ({ x: g.x + g.ux * 1.05 + g.tx * d, y: g.y + g.uy * 1.05 + g.ty * d, z: g.z + g.uz * 1.05 + g.tz * d, q: seat.at.q });
+        room.data.raceCarts.place(cart, at(-2)); await sleep(30);
+        for (let i = 1; i <= 4; i++) { report(ann, cart.netId, at(-2 + i)); await sleep(45); }
+        await sleep(30);
+      }
+      return { d: await ann.next(MSG.done, null, 4000), track };
+    }
+    const { d, track } = await drive(), long = track.length * track.laps >= 200;
+    assert.equal(d.track, id); assert.equal(d.rank, 1); assert.equal(d.coins, 0); assert.equal(d.medal, ''); assert.equal(d.best, true);
+    assert.equal(heard.length, long ? 1 : 0, `${Math.round(track.length)} m`);
+    assert.equal(room.state.get(STATE.top(id))[0].ms, d.ms);
+    const book = await ann.request(MSG.board, { track: id });
+    assert.equal(book.title, 'Round the lamp'); assert.equal(book.medals, null); assert.deepEqual(book.mine, { rank: 1, ms: d.ms, medal: '' });
+    assert.equal(s.kernel.db.get("SELECT count(*) AS n FROM scores WHERE board LIKE 'race:w-%'").n, 0, 'nothing of it lies in the tables of the platform');
+
+    // Three laps are another road.
+    await ann.request('prop.update', { id: arch.id, patch: { data: { laps: 3 } } }); await sleep(200);
+    assert.deepEqual((await ann.request(MSG.board, { track: id })).top, []);
+    const again = await drive();
+    assert.equal(again.d.before, 0, 'the old ghost knows another road'); assert.equal(heard.length, (long ? 1 : 0) + (again.track.length * 3 >= 200 ? 1 : 0));
+    assert.ok(again.track.length * 3 >= 200);
+  } finally { await s.stop(); }
+});
+
+test('a gate stands where its ribbon is', () => { const g = gateOn(change.ribbon, 10), p = change.ribbon.point(10, 0, 0); assert.ok(Math.hypot(g.x - p.x, g.z - p.z) < 0.5); });

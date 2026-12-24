@@ -1,0 +1,72 @@
+// Names that travel or are saved: entity, props, marks, messages with their schemas, room state, numbers of a race. Owner: L14, frozen.
+
+export const SLUG = 'chutes';
+export const CART = 'race:cart';             // the only entity type. Its owner is whoever drives it; owner null: free to take
+
+/** Props. Worlds are saved with these names, so they never change. */
+export const PROP = {
+  board: 'race:board',                       // the sign that starts a race, data { track }. W14.4
+  records: 'race:records',                   // table of the best times, data { track }. W14.4
+  bay: 'race:bay',                           // the turntable in the garage where a cart gets its looks. W14.3
+  display: 'race:display',                   // the cart on the plinth in Overglass. W14.3
+  stand: 'race:stand',                       // a cart stand for any world: always one cart ready. W14.5
+  start: 'race:start', gate: 'race:gate',    // start arch with laps, numbered checkpoint. W14.5
+  straight: 'race:straight', bend: 'race:bend', ramp: 'race:ramp', loop: 'race:loop', jump: 'race:jump', boost: 'race:boost',      // pieces of road. W14.5
+};
+
+/** C > S asks and is always answered, errors are sentences. S > C tells. */
+export const MSG = {
+  // carts, W14.1
+  sit: 'race.sit',                           // C > S { id } take this free cart
+  leave: 'race.leave',                       // C > S {} get out. In a race that is giving up
+  back: 'race.back',                         // C > S {} put me back on the road: the last gate in a race, else the nearest road or the ground
+  horn: 'race.horn',                         // C > S {}; S > C { user } to the others in the room
+  seat: 'race.seat',                         // S > C { id, at: Pose, hold } you sit in this cart, now, here. hold: server time until which it stands still, 0 = drive. { id: null, why } you no longer do
+  // looks, W14.3
+  look: 'race.look',                         // C > S { look } save my look > { look, owned }
+  garage: 'race.garage',                     // C > S {} > { look, owned: [partId] }
+  buy: 'race.buy',                           // C > S { part } > { owned }
+  // races, W14.4
+  open: 'race.open',                         // C > S { track } start a race here, or join the one that is waiting > { race }
+  join: 'race.join',                         // C > S { race } the answer to an invitation, also from another world > { race }
+  ready: 'race.ready',                       // C > S {} I need no more time
+  quit: 'race.quit',                         // C > S {} out of the waiting race or the running one
+  board: 'race.times',                       // C > S { track } > { title, medals, mine, top }
+  ask: 'race.ask',                           // S > C { race, track, title, by, name, until } somebody near or in the party starts a race
+  run: 'race.run',                           // S > C my own run, see RUN below, or { race: null, why }
+  order: 'race.order',                       // S > C { race, list: [[userId, metres]] } twice a second, best first
+  done: 'race.done',                         // S > C my result, see RESULT below
+  ghost: 'race.ghost',                       // S > C { track, step, path } my own best run
+  // the stranded racer, W14.2
+  help: 'race.help',                         // C > S {} > {}
+  helped: 'race.helped',                     // S > C { user } this racer got her going again; everybody in the race hears it
+};
+
+export const SCHEMA = {
+  sit: { id: 'id' }, none: {}, open: { track: 'id' }, join: { race: 'id' }, board: { track: 'id' }, buy: { part: 'id' },
+  look: { look: { body: 'id', paint: 'color', trim: 'color', glow: 'color', trail: 'id', horn: 'id', number: 'int:0..99' } },
+};
+
+/**
+ * RUN: { race, track, startAt, lap (1..), laps, gate (last one passed, counted on `branch`), branch ('' = main road), gates, splits: [ms], best (ms of my best run or 0), against: [ms] (its splits), helped, falls }
+ * RESULT: { race, track, ms, place, count, best (true: my best ever), before (ms or 0), rank, medal ('gold'|'silver'|'bronze'|''), splits, helped, coins }
+ *
+ * Room state, seen by everybody in the room and there for late arrivals:
+ * 'race.r.<race id>': { id, track, title, laps, phase: 'open' | 'count' | 'run' | 'done', by, openUntil, goAt, endsAt, racers: [{ id, name, color, ready, ms, place, out }] }, null when it is over.
+ * 'race.top.<track id>': [{ rank, name, initials, ms }], the five best.
+ */
+export const STATE = { race: id => `race.r.${id}`, top: track => `race.top.${track}`, isRace: key => key.startsWith('race.r.') };
+
+export const RULES = {
+  most: 8,                                   // racers in one race
+  open: 15000,                               // ms others have to join; ends early when everybody is ready
+  alone: 1500,                               // the same when there is nobody to ask
+  count: 3000,                               // 3, 2, 1
+  after: 45000,                              // ms the others have once the first is through
+  longest: 8 * 60000,
+  lost: 12000,                               // ms a broken line is waited for
+  near: 60,                                  // metres around the start in which people are asked
+};
+
+/** Board of the kernel's scores for a house track. */
+export const boardOf = track => `race:${track}`;

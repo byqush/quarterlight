@@ -63,13 +63,7 @@ export function lampWall(kit) {
 // ── clock ─────────────────────────────────────────────────────────────────
 const FACE_Y = 3.6;
 
-function hand(kit, length, width, color) {
-  const { Group } = kit.THREE, p = new Parts(kit), g = new Group();
-  p.box(width, length, 0.02, color, [0, length / 2 - 0.05, 0], { finish: 'paint' });
-  g.add(...p.meshes());
-  return g;
-}
-
+/** The clock without its hands. */
 export function clock(kit) {
   const p = new Parts(kit);
   foot(p, 0.26);
@@ -77,7 +71,6 @@ export function clock(kit) {
   p.lathe([[0.07, 0], [0.18, 0.05], [0.08, 0.14], [0.12, 0.2]], BRASS, [0, 2.9, 0], { finish: 'gloss' });
   p.cyl(0.58, 0.58, 0.34, IRON, [0, FACE_Y, 0], { finish: 'gloss', seg: 24, rot: [Math.PI / 2, 0, 0] });
   p.lathe([[0.07, 0], [0.13, 0.06], [0.04, 0.14], [0, 0.26]], BRASS, [0, FACE_Y + 0.55, 0], { finish: 'gloss', seg: 8 });
-  const hands = [];
   for (const side of [1, -1]) {
     p.within({ at: [0, FACE_Y, 0], rot: [0, side > 0 ? 0 : Math.PI, 0] }, () => {
       p.cyl(0.5, 0.5, 0.02, '#ffe9c4', [0, 0, 0.175], { finish: { glow: 0.85 }, seg: 24, rot: [Math.PI / 2, 0, 0] });
@@ -86,22 +79,57 @@ export function clock(kit) {
         p.box(long ? 0.045 : 0.02, long ? 0.1 : 0.06, 0.01, IRON, [Math.sin(a) * 0.42, Math.cos(a) * 0.42, 0.19], { rot: [0, 0, -a], finish: 'gloss' });
       }
     });
-    const pivot = new kit.THREE.Group(), hour = hand(kit, 0.32, 0.05, IRON), minute = hand(kit, 0.46, 0.03, '#8a2b3f');
-    pivot.position.set(0, FACE_Y, 0);
-    pivot.rotation.y = side > 0 ? 0 : Math.PI;
-    hour.position.z = 0.205; minute.position.z = 0.225;
-    pivot.add(hour, minute);
-    hands.push({ pivot, hour, minute });
   }
-  const view = p.build(...hands.map(h => h.pivot));
-  view.userData = { hands, sides: { front: [hands[0].pivot], back: [hands[1].pivot], small: [] } };
-  return view;
+  return p;
 }
 
-/** hour: 0..24 */
-export function setClock(view, hour) {
-  for (const h of view.userData.hands) {
-    h.hour.rotation.z = -(hour / 12) * Math.PI * 2;
-    h.minute.rotation.z = -(hour % 1) * Math.PI * 2;
+const HANDS = [{ long: 0.32, wide: 0.05, z: 0.205, color: IRON, turns: 1 / 12 }, { long: 0.46, wide: 0.03, z: 0.225, color: '#8a2b3f', turns: 1 }];
+
+/** A clock as an object of its own, for icons and ghosts: it says ten past ten, as clocks in shops do. */
+export function clockAlone(kit) {
+  const p = clock(kit);
+  for (const side of [0, Math.PI]) for (const h of HANDS) {
+    p.within({ at: [0, FACE_Y, 0], rot: [0, side, 0] }, () => p.within({ at: [0, 0, h.z], rot: [0, 0, -(10 + 1 / 6) * h.turns * Math.PI * 2] }, () => p.box(h.wide, h.long, 0.02, h.color, [0, h.long / 2 - 0.05, 0])));
   }
+  return p.build();
+}
+
+/** The hands of all clocks of a world in one draw call. */
+export function createHands(app) {
+  const { engine } = app, { THREE } = engine, clocks = new Map(), m = new THREE.Matrix4(), part = new THREE.Matrix4(), size = new THREE.Matrix4(), color = new THREE.Color();
+  let mesh = null, shown = NaN, stale = false;
+
+  function make(n) {
+    if (mesh) { mesh.removeFromParent(); engine.dispose(mesh); }
+    mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), app.props.kit.mat({ own: true, rough: 0.72 }), n);
+    mesh.name = 'core.batch hands';
+    mesh.frustumCulled = false;
+    for (let i = 0; i < n; i++) mesh.setColorAt(i, color.set(HANDS[i % 2].color));
+    engine.scene.add(mesh);
+  }
+  function draw(hour) {
+    const n = clocks.size * 4, fresh = stale;
+    stale = false;
+    shown = hour;
+    if (!mesh || mesh.instanceMatrix.count < n) make(Math.max(16, n * 2));
+    let i = 0;
+    for (const prop of clocks.values()) for (const side of [0, Math.PI]) for (const h of HANDS) {
+      const k = prop.scale || 1;
+      m.makeRotationY(prop.yaw + side).setPosition(prop.x, prop.y + FACE_Y * k, prop.z)
+        .multiply(part.makeRotationZ(-hour * h.turns * Math.PI * 2).setPosition(0, 0, h.z * k))
+        .multiply(size.makeScale(h.wide * k, h.long * k, 0.02 * k).setPosition(0, (h.long / 2 - 0.05) * k, 0));
+      mesh.setMatrixAt(i++, m);
+    }
+    mesh.count = n;
+    mesh.visible = n > 0;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (fresh) { engine.lit(mesh); mesh.castShadow = false; }
+  }
+  return {
+    show(prop) { clocks.set(prop.id, prop); stale = true; },
+    hide(id) { if (clocks.delete(id)) stale = true; },
+    touch(id) { if (clocks.has(id)) stale = true; },
+    /** hour: 0..24 */
+    work(hour) { if (stale || (clocks.size && Math.abs(hour - shown) > 0.004)) draw(hour); },
+  };
 }

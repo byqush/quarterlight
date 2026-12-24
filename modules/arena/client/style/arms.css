@@ -1,0 +1,35 @@
+/* The rack, what is in the hand. Owner: W15.2. Every class begins with arena-arm. */
+
+/* ── the two arms and the shield, bottom right ── */
+.arena-arm-bar { display: flex; align-items: flex-end; gap: 0.35rem; }
+.arena-arm-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; width: 4.5rem; padding: 0.2rem 0 0.3rem; background: var(--ink); border-bottom: 4px solid var(--line-hi); border-radius: 3px; overflow: hidden; opacity: 0.82; transition: opacity 120ms, border-color 120ms; }
+.arena-arm-slot.is-on { opacity: 1; border-bottom-color: var(--bulb); }
+.arena-arm-slot:last-child.is-on { border-bottom-color: var(--teal); }
+.arena-arm-slot.is-full { background: #4a3316; border-bottom-color: #fff0c8; }
+.arena-arm-pic { display: block; }
+.arena-arm-slot .arena-arm-picture { display: block; width: 3.9rem; height: 2.56rem; }
+.arena-arm-slot kbd { position: relative; z-index: 1; min-width: 1.3rem; padding: 0 0.3rem; font-size: 0.8125rem; line-height: 1.15rem; text-align: center; }
+.arena-arm-slot kbd:empty { display: none; }
+.arena-arm-wait { position: absolute; inset: 0; background: rgba(8, 9, 20, 0.72); transform: scaleY(var(--wait, 0)); transform-origin: 50% 0; }
+
+/* ── where a throw goes ── */
+.arena-arm-dot { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border: 2px solid var(--ink); border-radius: 50%; background: var(--bulb); opacity: 0; transition: opacity 120ms; pointer-events: none; z-index: var(--z-hud); }
+.arena-arm-dot.is-on { opacity: 0.95; }
+
+/* ── the panel ── */
+.arena-arm-intro { margin: 0 0 0.5rem; color: var(--paper-dim); }
+section > .arena-arm-row { grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.6rem; margin: 0.25rem 0 0.9rem; }
+.arena-arm-card { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); align-items: center; gap: 0 0.7rem; padding: 0.55rem 0.8rem 0.6rem 0.55rem; border-width: 2px; }
+.arena-arm-card .arena-arm-picture { width: 5.6rem; height: 3.66rem; }
+.arena-arm-words { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; height: 100%; text-align: left; }
+.arena-arm-words .card-meta { flex: 1; color: var(--paper); line-height: 1.28; white-space: normal; }
+.arena-arm-facts { display: flex; flex-wrap: wrap; gap: 0.1rem 0.75rem; margin: 0.15rem 0 0; }
+.arena-arm-facts > div { display: flex; flex-direction: column; }
+.arena-arm-facts dt { color: var(--paper-dim); font: 500 0.9rem/1.1 var(--font-tight); }
+.arena-arm-facts dd { margin: 0; color: var(--bulb); font: 700 1.1rem/1.15 var(--font-tight); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arena-arm-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.arena-arm-say { margin: 0; min-width: 0; }
+
+/* On a phone the thumb covers this corner, and the buttons say the same */
+@media (pointer: coarse) { .arena-arm-bar { display: none; } }
+@media (forced-colors: active) { .arena-arm-slot.is-on { outline: 2px solid Highlight; } }

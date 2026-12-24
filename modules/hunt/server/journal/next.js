@@ -1,0 +1,68 @@
+// The one next thing in the journal. A pure function: everything it needs to know is handed in, so every branch has a test. Owner: W13.1.
+//
+// It names exactly one thing, says honestly what this server cannot offer, and never gives an answer away: about a trial it only repeats what the trial
+// itself wants to have said.
+import { CITY, MARK, SLUG, TRIALS } from '../../shared/ids.js';
+
+const COUNT = ['No pane burns', 'One pane burns', 'Two panes burn', 'Three panes burn'];
+const NUMBER = ['nobody', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const ORDER = ['memory', 'craft', 'nerve'];      // the shop is next door, the race is the longest way
+const CLOSE = 70, FOND = 25;                     // friendship, 0 to 100, see the service of modules/folk
+
+const step = (text, go = null, trial = null) => ({ text, go, trial });
+const list = words => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
+
+/** Who could give the fourth quarter, as it is right now. { text, go } */
+function giver({ folk, friend, others }) {
+  if (friend && friend.points >= CLOSE) return { text: `${friend.name} would. Go and talk.`, go: { world: CITY, mark: friend.mark, label: friend.name } };
+  if (others === 1) return { text: 'One person who is online still holds theirs.', go: null };
+  if (others > 1) return { text: `${others < NUMBER.length ? NUMBER[others][0].toUpperCase() + NUMBER[others].slice(1) : others} people who are online still hold theirs.`, go: null };
+  if (friend && friend.points > 0) {
+    const how = friend.points >= FOND ? 'is fond of you, but not that fond yet' : 'has begun to know you, no more than that';
+    return { text: `${friend.name} ${how}.`, go: { world: CITY, mark: friend.mark, label: friend.name } };
+  }
+  return { text: folk ? 'Nobody on this server can give you one yet: it takes a second player, or a friend among the townsfolk.' : 'Nobody on this server can give you one yet: it takes a second player.', go: null };
+}
+
+/**
+ * q = {
+ *   state      what engine.state(userId) says
+ *   trials     [{ id, title, riddle, missing, solved }] as on the page
+ *   nextOf     (id) -> { text, go } or null: the words of a trial itself
+ *   seenShop   has this person been in the Repair Shop before
+ *   first      name of the mark where the first trace lies
+ *   folk       are there townsfolk on this server
+ *   friend     { id, name, points, mark } the townsperson who likes them best, or null
+ *   others     how many people online could give them theirs
+ *   world      { slug, name } the world that came out of their answer, or null
+ * } -> { text, go: null or { world, mark?, label: the name of the place }, trial: id, 'fourth' or null }
+ */
+export function nextStep(q) {
+  const { state, trials } = q, got = new Set(state.quarters.map(x => x.id));
+  if (!state.started) return step('Something is ringing on the terrace.', { world: CITY, mark: q.first, label: 'The terrace' });
+
+  if (state.finale) {
+    const mine = state.given ? '' : ' You still hold yours. Who has none?';
+    if (q.world) return step(`You answered her question, and ${q.world.name} came out of it.${mine}`, { world: q.world.slug, label: q.world.name });
+    return step(`You answered her question.${mine || ' What comes now is yours.'}`);
+  }
+
+  const won = TRIALS.filter(id => got.has(id)).length;
+  if (won === TRIALS.length && got.has('fourth')) return step('Four panes burn. At the foot of the great coin is a plaque with four slots.', { world: CITY, mark: MARK.plaque, label: 'The great coin' });
+
+  const find = id => trials.find(t => t.id === id), open = ORDER.map(find).filter(t => t && !t.solved && !t.missing);
+  if (open.length) {
+    const t = open[0];
+    if (!won && t.id === 'memory' && !q.seenShop) return step('Below the terrace stands the lowest house of the city, one lamp on. It was her Repair Shop.', { world: CITY, mark: MARK.shop, door: SLUG.shop, label: 'The Repair Shop' }, 'memory');
+    const own = q.nextOf(t.id);
+    return step(own?.text || t.riddle || `${t.title} is still open.`, own?.go ?? null, t.id);
+  }
+
+  const shut = trials.filter(t => t.missing && !t.solved);
+  if (!got.has('fourth')) {
+    const who = giver(q), head = shut.length ? `${COUNT[won]}, and more cannot be won on this server. The fourth never can` : `${COUNT[won]}. The fourth cannot be won`;
+    return step(`${head}: somebody has to give you theirs. ${who.text}`, who.go, 'fourth');
+  }
+  const names = list(shut.map(t => t.title)), why = [...new Set(shut.map(t => t.missing))].join(' ');
+  return step(`There is nothing left to do here for now. ${names} ${shut.length === 1 ? 'is' : 'are'} still dark. ${why}`);
+}

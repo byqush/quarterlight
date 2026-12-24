@@ -1,0 +1,42 @@
+/* The bar of a boss, and the line after its end. Owner: W15.5. Every class begins with arena-boss. */
+.arena-boss { width: clamp(20rem, 32vw, 32rem); padding: 0.45rem 0.8rem 0.5rem; background: var(--ink); border-top: 4px solid var(--ember); border-radius: 3px; box-shadow: var(--lift); text-align: left; }
+.arena-boss-head { display: flex; align-items: center; gap: 0.7rem; }
+.arena-boss strong { font: 400 1.35rem/1.1 var(--font-sign); color: var(--paper); white-space: nowrap; }
+.arena-boss-lamps { display: flex; gap: 0.3rem; }
+.arena-boss-lamps i { width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--ember); }
+.arena-boss-lamps i.is-out { background: transparent; box-shadow: inset 0 0 0 2px var(--knob); }
+.arena-boss-time { margin-left: auto; font: 700 1.2rem/1 var(--font-ui); color: var(--bulb); font-variant-numeric: tabular-nums; }
+.arena-boss-bar { position: relative; height: 1.1rem; margin-top: 0.35rem; background: var(--track); border-radius: 2px; overflow: hidden; }
+.arena-boss-bar i { position: absolute; inset: 0; transform-origin: 0 50%; }
+.arena-boss-lag { background: var(--paper); transition: transform 420ms ease-in 320ms; }
+.arena-boss-fill { background: var(--ash); transition: transform 90ms ease-out; }
+/* the two places where it changes its ways */
+.arena-boss-bar::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(33.33% - 1.5px), var(--ink) calc(33.33% - 1.5px) calc(33.33% + 1.5px), transparent calc(33.33% + 1.5px) calc(66.67% - 1.5px), var(--ink) calc(66.67% - 1.5px) calc(66.67% + 1.5px), transparent calc(66.67% + 1.5px)); }
+.arena-boss-line { position: relative; margin-top: 0.35rem; }
+.arena-boss-line p { margin: 0; font: 600 1.08rem/1.25 var(--font-ui); color: var(--paper-dim); }
+.arena-boss-rest { position: absolute; left: 0; right: 0; bottom: -0.3rem; height: 3px; background: var(--bulb); transform-origin: 0 50%; visibility: hidden; }
+.arena-boss.is-open { border-top-color: var(--bulb); }
+.arena-boss.is-open .arena-boss-fill { background: var(--ember); }
+.arena-boss.is-open .arena-boss-line p { color: var(--bulb); }
+.arena-boss.is-open .arena-boss-rest { visibility: visible; }
+
+.arena-boss-next { display: flex; align-items: center; gap: 0.8rem; max-width: 40rem; padding: 0.55rem 1rem; background: var(--ink); border-left: 4px solid var(--ember); border-radius: 3px; box-shadow: var(--lift); color: var(--paper); font: 500 1.08rem/1.35 var(--font-ui); text-align: left; }
+.arena-boss-next b { font: 400 1.35rem/1 var(--font-sign); color: var(--bulb); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 760px) {
+  .arena-boss { width: min(88vw, 24rem); padding: 0.35rem 0.6rem 0.45rem; }
+  .arena-boss strong { font-size: 1.1rem; }
+  .arena-boss-line p { font-size: 1rem; }
+  .arena-boss-next { max-width: 92vw; font-size: 1rem; }
+}
+/* a phone on its side: the words go beside the name, so that the bar stays two lines high. It lies over the compass, which nobody needs in a fight, and leaves the boss in sight */
+@media (max-height: 480px) {
+  .arena-boss { position: fixed; top: 0.5rem; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: auto 1fr; column-gap: 0.8rem; align-items: center; width: min(54vw, 28rem); padding: 0.2rem 0.6rem 0.4rem; border-top-width: 3px; }
+  .arena-boss-head { gap: 0.5rem; }
+  .arena-boss strong { font-size: 1rem; }
+  .arena-boss-time { font-size: 1rem; }
+  .arena-boss-line { grid-row: 1; grid-column: 2; margin-top: 0; }
+  .arena-boss-line p { font-size: 0.95rem; text-align: right; white-space: nowrap; }
+  .arena-boss-rest { bottom: -0.1rem; }
+  .arena-boss-bar { grid-row: 2; grid-column: 1 / 3; height: 0.7rem; margin-top: 0.2rem; }
+}

@@ -405,7 +405,7 @@ export class Space {
     return true;
   }
 
-  /** A platform that drives into a body pushes it the way the platform moves, not through to the other side. */
+  /** A platform that drives into a body pushes it the way the platform moves, not through to the other side. Whoever stands beside one that turns is let out sideways. */
   #shoved(b, i, depth, t, dt) {
     const rec = owners[i], box = rec.boxes[0], p = rec.pose(t - dt * 1000), mx = box.x - p.x, my = box.y - p.y, mz = box.z - p.z;
     const o = i * 8, reach = b.width / 2;
@@ -414,8 +414,9 @@ export class Space {
       hit.x = 0; hit.y = 1; hit.z = 0;
       return box.y + box.hy - b.y;
     }
-    if (hit.y !== 0 || (mx === 0 && mz === 0) || hit.x * mx + hit.z * mz >= 0) return depth;
-    const len = Math.hypot(mx, mz), nx = mx / len, nz = mz / len, cos = boxes[o + 6], sin = boxes[o + 7];
+    const len = Math.hypot(mx, mz);
+    if (hit.y !== 0 || len === 0 || hit.x * mx + hit.z * mz >= -0.35 * len) return depth;
+    const nx = mx / len, nz = mz / len, cos = boxes[o + 6], sin = boxes[o + 7];
     const extent = Math.abs(nx * cos - nz * sin) * box.hx + Math.abs(nx * sin + nz * cos) * box.hz + reach * (Math.abs(nx) + Math.abs(nz));
     hit.x = nx; hit.y = 0; hit.z = nz;
     return extent - ((b.x - box.x) * nx + (b.z - box.z) * nz);

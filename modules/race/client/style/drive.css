@@ -1,0 +1,8 @@
+/* Styles of the part "drive". Class names begin with race-drive. Colour tokens only, never hex values. */
+
+/* On a phone the thumb that jumps on foot drifts at the wheel: the button for jumping steps aside, and the one for drifting takes its large, comfortable place. */
+.race-drive-on .touch-key.is-jump, .race-drive-on .touch-key.is-down { display: none !important; }
+.race-drive-on .touch-key.is-extra[aria-label='Drift'] {
+  right: calc(28px + env(safe-area-inset-right)) !important; bottom: calc(36px + env(safe-area-inset-bottom)) !important;
+  width: 92px !important; height: 92px !important; font-size: 17px !important;
+}

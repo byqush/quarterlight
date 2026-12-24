@@ -54,7 +54,7 @@ const side = deg => Math.abs(deg) < 8 ? 'ahead' : Math.abs(deg) > 172 ? 'behind'
 // ── the hands of one player ─────────────────────────────────────────────
 export const where = p => p.page.evaluate(() => window.__drive.where());
 
-async function moveBy(p, dx, dy) {
+export async function moveBy(p, dx, dy) {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 40));
   await p.page.evaluate(() => { window.__drive.ours = true; });
   p.mouse = [p.mouse[0] + dx, p.mouse[1] + dy];
@@ -63,7 +63,7 @@ async function moveBy(p, dx, dy) {
 }
 
 /** Catches the mouse like a person who clicks into the world. */
-async function grab(p) {
+export async function grab(p) {
   const w = await where(p);
   if (w?.locked) return;
   if (w?.open) throw new Error('something is open on the screen, so the mouse is free: close it first (key Esc) or use "press"');

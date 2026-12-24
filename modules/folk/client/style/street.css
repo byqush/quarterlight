@@ -1,0 +1,36 @@
+/* Plates and bubbles of people nobody plays. An enamel plate with a lip and a trade, not the bare name of a player: one must see the difference at a glance. Owner: W19.1 */
+.layer.is-hud.folk-layer { display: block; z-index: 0; padding: 0; overflow: hidden; contain: strict; text-shadow: none; }
+#ui[data-mode=title] .folk-layer, #ui[data-mode=travel] .folk-layer, #ui[data-mode=photo] .folk-layer { visibility: hidden; }
+
+.folk-plate { position: absolute; left: 0; top: 0; display: grid; justify-items: center; visibility: hidden; opacity: 0; transition: opacity var(--calm), visibility 0s var(--calm); will-change: transform; }
+.folk-plate.on { visibility: visible; opacity: 1; transition: opacity var(--calm); }
+
+.folk-sign {
+  --lip: var(--bulb); display: grid; justify-items: center; padding: 0.28rem 0.7rem 0.34rem; background: linear-gradient(var(--plate-hi), var(--ink) 70%); border-top: 3px solid var(--lip);
+  border-radius: var(--corner); box-shadow: 0 0 0 1px var(--bezel), 0 3px 8px rgba(3, 4, 10, 0.45); white-space: nowrap;
+}
+.folk-sign b { color: var(--bulb); font: 700 1.08rem/1.15 var(--font-tight); letter-spacing: 0.03em; }
+.folk-sign span { color: var(--paper); font: 500 0.88rem/1.2 var(--font-ui); }
+.folk-sign span:empty { display: none; }
+.folk-plate[data-step='1'] .folk-sign { padding: 0.2rem 0.55rem 0.26rem; }
+.folk-plate[data-step='1'] .folk-sign b { font-size: 0.96rem; }
+.folk-plate[data-step='1'] .folk-sign span { font-size: 0.8rem; }
+.folk-plate[data-step='2'] .folk-sign { padding: 0.1rem 0.45rem 0.14rem; border-top-width: 2px; }
+.folk-plate[data-step='2'] .folk-sign b { font-size: 0.86rem; }
+.folk-plate[data-step='2'] .folk-sign span { display: none; }
+
+/* Collectors have no names, only numbers: grey enamel. */
+.folk-plate[data-kind=collector] .folk-sign { --lip: var(--ash); }
+.folk-plate[data-kind=collector] .folk-sign b { color: var(--ash-hi); }
+
+/* What somebody says aloud: paper, with a corner that points at the head it comes from. */
+.folk-said { position: absolute; bottom: calc(100% + 9px); left: 50%; width: max-content; max-width: min(18rem, calc(100vw - 1.5rem)); transform: translateX(calc(-50% + var(--side, 0px))); visibility: hidden; opacity: 0; }
+.folk-said.on { visibility: inherit; opacity: 1; }
+.folk-said p { margin: 0; padding: 0.5rem 0.8rem 0.55rem; background: var(--paper); border-radius: var(--corner); box-shadow: 0 0 0 2px var(--ink), 0 5px 14px rgba(3, 4, 10, 0.5); color: var(--ink); font: 600 1.02rem/1.32 var(--font-ui); text-align: center; text-wrap: balance; }
+.folk-said::after { content: ''; position: absolute; left: calc(50% - var(--side, 0px)); top: calc(100% - 1px); width: 14px; height: 8px; background: var(--paper); clip-path: polygon(0 0, 100% 0, 50% 100%); transform: translateX(-50%); }
+.folk-plate[data-step='2'] .folk-said p { padding: 0.34rem 0.6rem 0.38rem; font-size: 0.92rem; }
+.motion .folk-said.on p { animation: folk-said 180ms var(--ease); }
+@keyframes folk-said { from { transform: translateY(6px) scale(0.94); } }
+
+.contrast .folk-sign { background: var(--bezel); }
+@media (max-width: 760px) { .folk-said { max-width: min(15rem, calc(100vw - 1.25rem)); } .folk-said p { font-size: 0.96rem; } }

@@ -1,0 +1,6 @@
+{
+  "id": "arcade",
+  "title": "The Tuppenny",
+  "squad": "L16",
+  "requires": ["core"]
+}

@@ -14,6 +14,7 @@ const LOST_MS = 3000;            // when no answer to a respawn comes, we help o
 const EYES = { slide: 0.95, seat: 1.15, down: 0.35, glide: 1.5, grind: 1.5, swim: BODY.eye };
 const STAIR = 0.62;              // steps up to this height are taken by the feet, higher ones only by the whole body
 const PITCH = Math.PI / 2 - 0.01;
+const FALLING = ['walk', 'air', 'slide'], DOWN = [0, -1, 0], LAND = 4, DROP = 30;        // who is held within LAND metres of the ground lands on it, at most DROP m/s fast
 
 export function createPlayer(app) {
   const { input, physics, net, bus } = app;
@@ -248,7 +249,17 @@ export function createPlayer(app) {
     remember();
   }
 
+  /** Held in the middle of a jump, or right after the server has put us somewhere: down to the ground that is close, instead of hanging there in the pose of falling. */
+  function land(dt) {
+    if (body.grounded || !p.alive || driver || p.seat || !FALLING.includes(p.mode) || holds.has('travel') || holds.has('line') || !physics.ray([body.x, body.y + 0.1, body.z], DOWN, LAND, { solid: true })) return false;
+    body.vx = body.vz = 0;
+    body.vy = Math.max(-DROP, body.vy - here.gravity * dt);
+    p.move(dt);
+    if (body.grounded) p.setMode('walk');
+    return true;
+  }
   function freeze(dt) {
+    if (land(dt)) return;
     body.vx = body.vy = body.vz = 0;
     if (body.ride?.pose && p.alive) p.move(dt);                  // still carried along while waiting
     if (!p.alive && performance.now() - lostAt > LOST_MS && world) {

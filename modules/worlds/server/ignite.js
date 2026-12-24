@@ -167,7 +167,8 @@ export function createIgnite(k, w) {
   w.on('door', { rate: [6, 60] }, async ({ user }, { world: ref }) => {
     const world = w.need(ref, user), hub = k.worlds.bySlug(HUB), mine = k.rooms.ofUser(user.id);
     const room = mine?.world.id === hub?.id ? mine : hub && await k.rooms.open(hub.id);
-    const door = room?.props.all().find(p => [world.id, world.slug].includes(leads(p)));
+    // one word, one door: 'my door' is the one under the coin, as long as it leads there; every other world has one in the ring at best
+    const door = (room && k.tryUse('hub')?.ownDoorTo?.(room, user.id, world.id)) || room?.props.all().find(p => [world.id, world.slug].includes(leads(p)));
     if (!door) k.fail(`${world.name} has no door in the ring right now. The atlas shows the way to it.`);
     const free = [7.5, 6, 5, 4, 3].map(d => [door.x + Math.sin(door.yaw) * d, door.y, door.z + Math.cos(door.yaw) * d]).find(([x, y, z]) => room.roomAt(x, y, z));
     const [x, y, z] = free ?? [door.x, door.y, door.z];

@@ -1,5 +1,5 @@
-// Everything with words on it, except the doorway.
-import { Parts, fit, merge } from '../parts.js';
+// Everything with words on it, except the doorway. marquee, neon and arch give their Parts: parts.js draws them together or as one object.
+import { Parts, breakLines, fit } from '../parts.js';
 
 const IRON = '#23252f';
 const BRASS = '#b98a45';
@@ -12,34 +12,6 @@ export function edgeBulbs(w, h, z, gap, y0 = 0) {
   for (let i = 0; i < nx; i++) out.push([w / 2 - w * i / nx, y0 + h, z]);
   for (let i = 0; i < ny; i++) out.push([-w / 2, y0 + h - h * i / ny, z]);
   return out;
-}
-
-/** Two sets of bulbs that take turns. Returns { meshes, turn(phase) }. */
-export function chaser(kit, points, { r = 0.05, color = '#ffd27a', bright = 2.6, dim = 0.5 } = {}) {
-  const { THREE } = kit, p = new Parts(kit), shape = p.bulbShape(r), white = new THREE.Color('#ffffff');
-  const on = kit.mat({ color, glow: color, glowPower: bright }), off = kit.mat({ color, glow: color, glowPower: dim });
-  const meshes = [0, 1].map(k => new THREE.Mesh(merge(THREE, points.filter((_, i) => i % 2 === k).map(at => ({
-    geometry: shape, matrix: new THREE.Matrix4().makeTranslation(...at), color: white,
-  }))), k ? off : on));
-  let last = 0;
-  return {
-    meshes,
-    turn(phase) {
-      const now = phase & 1;
-      if (now === last) return;
-      last = now;
-      meshes[0].material = now ? off : on;
-      meshes[1].material = now ? on : off;
-    },
-  };
-}
-
-/** One or two lines, broken near the middle when the text is long. */
-export function breakLines(text, limit) {
-  if (text.length <= limit || !text.includes(' ')) return [text];
-  let best = -1;
-  for (let i = text.indexOf(' '); i >= 0; i = text.indexOf(' ', i + 1)) if (best < 0 || Math.abs(i - text.length / 2) < Math.abs(best - text.length / 2)) best = i;
-  return [text.slice(0, best), text.slice(best + 1)];
 }
 
 /** Lettering that fills a box of w x h, centred on `at`; empty text gives nothing. */
@@ -55,11 +27,7 @@ export function marquee(kit, data = {}) {
   p.box(4.06, 1.16, 0.04, back, [0, 0.75, 0.31], { finish: { glow: 0.95 } });
   p.box(4.44, 0.05, 0.36, BRASS, [0, 1.5, 0.17], { finish: 'gloss' });
   p.box(4.44, 0.05, 0.36, BRASS, [0, 0, 0.17], { finish: 'gloss' });
-  const bulbs = chaser(kit, edgeBulbs(4.22, 1.32, 0.33, 0.25, 0.09));
-  const text = lettering(kit, (data.text ?? '').toUpperCase(), 3.8, 1, [0, 0.75, 0.345], { color: data.color ?? '#0d1020', glow: 0 });
-  const view = p.build(...bulbs.meshes, ...text);
-  view.userData.bulbs = bulbs;
-  return view;
+  return p.bulbs(edgeBulbs(4.22, 1.32, 0.33, 0.25, 0.09)).words((data.text ?? '').toUpperCase(), 3.8, 1, [0, 0.75, 0.345], { color: data.color ?? '#0d1020' });
 }
 
 export function neon(kit, data = {}) {
@@ -75,8 +43,7 @@ export function neon(kit, data = {}) {
     loop.push(loop[0]);
     for (let i = 0; i + 1 < loop.length; i++) p.tube([loop[i], loop[i + 1]], 0.022, color, { finish: { glow: 1.5 }, seg: 1, sides: 5 });
   }
-  const text = lettering(kit, data.text ?? '', 2.7, 0.62, [0, 0.55, 0.14], { color, glow: 0.8 }, 20);
-  return p.build(...text);
+  return p.words(data.text ?? '', 2.7, 0.62, [0, 0.55, 0.14], { color, glow: 0.8, limit: 20 });
 }
 
 // ── notice board ──────────────────────────────────────────────────────────
@@ -133,15 +100,9 @@ export function arch(kit, data = {}) {
     for (const z of [-0.22, 0.22]) curve.push([-2.68 * u * u + 2.68 * t * t, 3.66 * u * u + 2 * u * t * 5.26 + 3.66 * t * t, z]);
   }
   const front = curve.filter(q => q[2] > 0), back = curve.filter(q => q[2] < 0);
-  const bulbs = chaser(kit, [...front, ...back], { r: 0.055 });
-  const words = (data.text ?? '').toUpperCase(), opts = { color: '#ffd27a', glow: 0.4 }, sides = { front: [], back: [], small: [] };
-  if (words) {
-    p.box(3.4, 0.72, 0.5, IRON, [0, 4.86, 0], { finish: 'gloss', bevel: 0.05 });
-    sides.front = lettering(kit, words, 3.1, 0.5, [0, 4.86, 0.262], opts, 20);
-    sides.back = lettering(kit, words, 3.1, 0.5, [0, 4.86, -0.262], opts, 20);
-    for (const m of sides.back) m.rotation.y = Math.PI;
-  }
-  const view = p.build(...bulbs.meshes, ...sides.front, ...sides.back);
-  view.userData = { bulbs, sides };
-  return view;
+  p.bulbs([...front, ...back], { r: 0.055, speed: 1.8 });
+  const words = (data.text ?? '').toUpperCase(), opts = { color: '#ffd27a', glow: 0.4, limit: 20 };
+  if (!words) return p;
+  p.box(3.4, 0.72, 0.5, IRON, [0, 4.86, 0], { finish: 'gloss', bevel: 0.05 });
+  return p.words(words, 3.1, 0.5, [0, 4.86, 0.262], opts).words(words, 3.1, 0.5, [0, 4.86, -0.262], { ...opts, back: true });
 }

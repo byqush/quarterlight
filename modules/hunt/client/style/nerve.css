@@ -1,0 +1,4 @@
+/* The shut chute. Owner: W13.2. Classes begin with hunt-, colours are tokens of client/style/tokens.css. */
+
+/* There is one way in there and no north. The compass would only lie over the first line of the screen in the last hall. */
+.hunt-nerve-inside [data-hud='shell.compass'] { visibility: hidden; }

@@ -1,0 +1,97 @@
+/* The conversation: a low card under the face of whoever speaks. Owner: W19.2 */
+
+/* The picture stays: no dark sheet over it, the card at the lower edge, and what the HUD says there makes room. */
+#ui:has(#panel-folk-talk) .scrim { background: linear-gradient(to top, rgba(6, 7, 14, 0.62), rgba(6, 7, 14, 0) 46%); }
+.panel-cell.is-center:has(> #panel-folk-talk) { --gap: var(--s4); align-items: flex-end; }
+#ui:has(#panel-folk-talk) :is(.crosshair, .hud-slot.at-top, .hud-slot.at-bottom, .hud-slot.at-bottom-left, .hud-slot.at-bottom-right, .shell-pins) { opacity: 0; }
+#ui:has(#panel-folk-talk) .toast-lane { top: var(--s5); bottom: auto; left: auto; right: var(--s5); align-items: flex-end; }
+/* a gamepad: the shell says at the lower edge what the buttons do, so the card stands above that */
+#ui[data-device=pad] .panel-cell.is-center:has(> #panel-folk-talk) { padding-bottom: 2.6rem; }
+#panel-folk-talk { max-width: 58rem; height: auto; max-height: min(100%, 60vh); border: 0; border-top: 3px solid var(--bulb); }
+
+.folk-talk { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); min-height: 0; overflow: auto; }
+.folk-talk-face { position: relative; align-self: stretch; min-height: 9.5rem; overflow: hidden; background: radial-gradient(circle at 50% 34%, var(--dusk-hi), var(--dusk) 58%, var(--ink)); border-right: 1px solid var(--line); }
+.folk-talk-face img { position: absolute; left: 50%; bottom: 0; width: 12.5rem; height: min(100%, 13.5rem); transform: translateX(-50%); object-fit: cover; object-position: 50% 100%; animation: folk-talk-in var(--calm) var(--ease); }
+.folk-talk-main { display: grid; align-content: start; gap: var(--s3); min-width: 0; padding: var(--s3) var(--s4) var(--s4) var(--s5); }
+
+.folk-talk-head { display: flex; align-items: center; gap: 0 var(--s3); min-width: 0; }
+.folk-talk-head > b { color: var(--bulb); font: 400 1.2rem/1.2 var(--font-sign); }
+.folk-talk-head > span { overflow: hidden; color: var(--paper-dim); font: 500 1rem/1.2 var(--font-tight); text-overflow: ellipsis; white-space: nowrap; }
+.folk-talk-head > button { flex: none; margin: 0 -0.35rem 0 0; }
+.folk-talk-friend { display: flex; align-items: center; gap: var(--s2); flex: none; margin: 0 0 0 auto; color: var(--paper); font: 600 0.95rem/1 var(--font-tight); }
+.folk-talk-bulbs { display: flex; gap: 3px; }
+.folk-talk-bulbs i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--track); }
+.folk-talk-bulbs i.on { background: var(--bulb); box-shadow: 0 0 6px rgba(255, 210, 122, 0.6); }
+.folk-talk-bulbs i.new { animation: folk-talk-bulb 900ms var(--ease); }
+
+.folk-talk-words { min-height: 3.6rem; }
+.folk-talk-text { margin: 0; color: var(--paper); font-size: 1.3rem; font-weight: 500; line-height: 1.38; text-wrap: pretty; }
+.folk-talk-text.is-new { animation: folk-talk-in var(--calm) var(--ease); }
+.folk-talk[data-mood=aside] .folk-talk-text { color: var(--paper-dim); font-style: italic; }
+.folk-talk-note { margin: var(--s2) 0 0; padding-left: var(--s3); border-left: 2px solid var(--teal); color: var(--paper-dim); font-size: var(--t-md); line-height: 1.4; }
+.folk-talk-note.is-up { border-color: var(--bulb); color: var(--bulb); font-weight: 600; }
+.folk-talk-chip { display: inline-flex; align-items: center; gap: 0.35rem; margin-right: var(--s2); color: var(--sky); font-size: var(--t-sm); }
+
+.folk-talk-things { display: flex; gap: var(--s2); overflow-x: auto; padding: 2px 2px var(--s2); scroll-snap-type: x proximity; }
+.folk-talk-things[hidden] { display: none; }
+.folk-talk-thing { position: relative; display: grid; grid-template-rows: 3.5rem auto; justify-items: center; align-content: start; flex: none; width: 6.4rem; min-height: 0; margin: 0; padding: var(--s2) 0.35rem; scroll-snap-align: start; }
+.folk-talk-thing img { width: 3.5rem; height: 3.5rem; object-fit: contain; }
+.folk-talk-thing span:not(.icon) { font: 500 0.88rem/1.15 var(--font-tight); text-align: center; text-wrap: balance; white-space: normal; }
+.folk-talk-thing em { position: absolute; top: 0.25rem; right: 0.35rem; color: var(--bulb); font: 600 0.88rem/1 var(--font-tight); }
+
+.folk-talk-answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+.folk-talk-answers > button { justify-content: flex-start; gap: var(--s3); min-height: 2.7rem; margin: 0; padding: 0.35rem 0.9rem 0.4rem 0.6rem; font-size: 1.05rem; text-align: left; white-space: normal; }
+.folk-talk-answers > button > span { line-height: 1.2; }
+.folk-talk-answers > .is-favour { --text: var(--bulb); }
+.folk-talk-answers > .is-bye { --text: var(--paper-dim); }
+#ui:is([data-device=touch], [data-device=pad]) .folk-talk-answers kbd { display: none; }
+#ui:is([data-device=touch], [data-device=pad]) .folk-talk-answers > button { padding-left: 0.9rem; }
+.folk-talk.is-busy .folk-talk-answers, .folk-talk.is-busy .folk-talk-things { pointer-events: none; }
+.folk-talk.is-slow .folk-talk-answers, .folk-talk.is-slow .folk-talk-things { opacity: 0.45; }
+.folk-talk.is-slow .folk-talk-text { opacity: 0.6; }
+
+@keyframes folk-talk-in { from { opacity: 0; transform: translate(var(--from-x, 0), 0.4rem); } }
+.folk-talk-face img { --from-x: -50%; }
+@keyframes folk-talk-bulb { 0% { transform: scale(0.4); background: var(--track); } 45% { transform: scale(1.7); background: var(--bulb-hot); } }
+.calm :is(.folk-talk-text, .folk-talk-face img, .folk-talk-bulbs i) { animation: none; }
+
+/* held upright: the picture of the head goes, the real one is right above */
+@media (max-width: 760px) {
+  .folk-talk { grid-template-columns: minmax(0, 1fr); }
+  .folk-talk-face { display: none; }
+  .folk-talk-main { padding-left: var(--s4); }
+  .folk-talk-head { flex-wrap: wrap; }
+  .folk-talk-head > button { order: 1; margin-left: auto; }
+  .folk-talk-friend { order: 2; flex-basis: 100%; margin: 0.2rem 0 0; }
+  .folk-talk-text { font-size: 1.15rem; }
+}
+/* held sideways: little height, so everything lies closer together */
+@media (max-height: 480px) {
+  #panel-folk-talk { max-height: 62vh; }
+  .folk-talk { grid-template-columns: 6.5rem minmax(0, 1fr); }
+  .folk-talk-face { min-height: 0; }
+  .folk-talk-main { gap: 0.35rem; padding: 0.3rem 0.6rem 0.5rem 0.8rem; }
+  .folk-talk-head > b { font-size: 1rem; }
+  .folk-talk-words { min-height: 2.4rem; }
+  .folk-talk-text { font-size: 1.05rem; line-height: 1.28; }
+  .folk-talk-note { margin-top: 0.2rem; font-size: var(--t-sm); line-height: 1.25; }
+  .folk-talk-answers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .folk-talk-answers[data-n='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .folk-talk-answers[data-n='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .folk-talk-answers > button { min-height: 44px; padding: 0.2rem 0.6rem; font-size: 0.92rem; }
+  .folk-talk-thing { grid-template-columns: 2.4rem auto; grid-template-rows: auto; align-items: center; width: auto; max-width: 11rem; gap: 0.4rem; }
+  .folk-talk-thing img { width: 2.4rem; height: 2.4rem; }
+}
+
+/* the page in the control room */
+.folk-model { display: grid; gap: var(--s4); max-width: 44rem; }
+.folk-model > * { margin: 0; }
+.folk-model .field-line { justify-content: space-between; min-height: 2.8rem; padding: var(--s2) var(--s4); background: var(--plate); border-radius: var(--corner); }
+.folk-model .field-line > input { flex: none; }
+.folk-model .field-line > select { flex: 0 1 18rem; }
+.folk-model .field-line[hidden], .folk-model > [hidden] { display: none; }
+.folk-model > button { justify-self: start; }
+.folk-model-state { display: flex; align-items: flex-start; gap: var(--s2); min-height: 1.6rem; color: var(--paper-dim); }
+.folk-model-state.is-good { color: var(--teal); }
+.folk-model-state.is-bad { color: var(--bulb); }
+.folk-model ul { display: grid; gap: var(--s2); padding-left: 1.2rem; color: var(--paper-dim); }

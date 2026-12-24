@@ -29,7 +29,8 @@ export class Frame {
 
 /** Which columns of the city are taken, so that nothing is ever built into something else. */
 export class Plan {
-  constructor(size) { this.n = size; this.used = new Uint8Array(size * size); }
+  /** houses: every house of the streets as { x, z, dir, width, depth, top, shop, away }, for whoever builds on the roofs. top is the y of the roof slab, feet stand on top + 1. */
+  constructor(size) { this.n = size; this.used = new Uint8Array(size * size); this.houses = []; }
   each(x0, z0, x1, z1, fn) {
     for (let z = Math.max(0, Math.min(z0, z1)); z <= Math.min(this.n - 1, Math.max(z0, z1)); z++) for (let x = Math.max(0, Math.min(x0, x1)); x <= Math.min(this.n - 1, Math.max(x0, x1)); x++) if (fn(x + z * this.n) === false) return false;
     return true;
@@ -40,5 +41,8 @@ export class Plan {
     return this.each(x0, z0, x1, z1, i => (this.used[i] ? false : undefined));
   }
 }
+
+/** A window by chance: r from 0 to 1. Nearly half of them are lit. */
+export const windowOf = r => (r < 0.46 ? 'window-warm' : r < 0.52 ? 'window-rose' : r < 0.59 ? 'window-cool' : 'window-dark');
 
 export { SHAPE };

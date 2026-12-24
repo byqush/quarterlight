@@ -3,6 +3,8 @@
 import { Frame, SHAPE } from './frame.js';
 import { G } from './ground.js';
 
+export const VERSION = 2;
+
 const facing = dir => dir * Math.PI / 2;
 
 /** Puts a mark in terms of the house; turned is true for things that look into the house. */
@@ -10,6 +12,9 @@ function mark(f, name, u, v, data = {}, turned = false) {
   const cx = f.x + 0.5 - f.rx * 0.5 - f.vx * 0.5 + f.rx * u + f.vx * v, cz = f.z + 0.5 - f.rz * 0.5 - f.vz * 0.5 + f.rz * u + f.vz * v;
   f.w.mark(name, cx, G, cz, { yaw: facing(f.dir) + (turned ? Math.PI : 0), ...data });
 }
+
+/** The name over the door. All names of the city are drawn with one call, see hub:sign. */
+const name = (f, u, y, v, scale, data) => f.prop('hub:sign', u, y, v, { scale, data });
 
 /** Four walls, a floor, a roof and a doorway in the middle of the front. Everything is counted from the front left corner. */
 function shell(f, { w, d, h, wall, base, floor, ceiling, roof, door = 6, doorHeight = 5 }) {
@@ -46,7 +51,7 @@ export function tuppenny(w, plan, { x, z, dir }) {
   for (const [a, b] of [[2, 5], [W - 6, W - 3]]) { f.box(a, G + 1, 0, b, G + 4, 0, f.cell('glass')); f.box(a, G + 8, 0, b, G + 13, 0, f.cell('glass-amber')); }
   f.box(u0 - 1, G + 5, -3, u0 + 8, G + 5, -1, f.cell('enamel-ink')); f.box(u0 - 1, G + 6, -3, u0 + 8, G + 6, -3, f.cell('bulbs-chase'));
   for (let u = u0; u < u0 + 8; u += 2) f.set(u, G + 5, -2, f.cell('lamp-warm'));
-  f.prop('core:marquee', W / 2, G + 8, -0.02, { scale: 3.2, data: { text: 'THE TUPPENNY', color: '#241a38', back: '#ffd27a', frame: '#ff4f7b' } });
+  name(f, W / 2, G + 8, -0.02, 3.2, { text: 'THE TUPPENNY', look: 'board', color: '#241a38', back: '#ffd27a', frame: '#ff4f7b' });
   f.w.prop('core:flag', ...at(f, 1.5, 1.5, G + H + 1)); f.w.prop('core:flag', ...at(f, W - 1.5, 1.5, G + H + 1));
   for (const u of [5, W - 6]) for (let v = 6; v < D - 4; v += 6) { f.box(u, G, v, u, G + H - 2, v, f.cell('velvet-red')); f.box(u, G + 5, v, u, G + 5, v, f.cell('lamp-rose')); }
   for (let v = 4; v < D - 3; v += 4) for (let u = 3; u < W - 3; u += 3) f.set(u, G + H - 2, v, f.cell('lamp-warm', SHAPE.SLAB, 0, true));
@@ -67,7 +72,7 @@ export function float(w, plan, { x, z, dir }) {
   for (let i = 0; i < 3; i++) f.box(0, G + 2 + i * 3, -1, W - 1, G + 2 + i * 3, -1, f.cell(['neon-teal', 'neon-sky', 'neon-rose'][i], SHAPE.SLAB));
   f.box(9, G, -1, 16, G + 6, -1, 0);
   f.box(9, G + 4, -2, 16, G + 4, -1, f.cell('chrome'));
-  f.prop('core:neon', W / 2, G + 5, -0.02, { scale: 2.2, data: { text: 'THE FLOAT', color: '#38d6c4', border: true } });
+  name(f, W / 2, G + 5.1, -0.02, 1.75, { text: 'THE FLOAT', look: 'neon', color: '#38d6c4', back: '#141726', frame: '#38d6c4' });
   const [gx, , gz] = at(f, W / 2 - 0.5, D / 2 - 0.5, 0);
   w.sphere(gx, G + H + 9, gz, 7, f.cell('glass-teal'), { hollow: 1 });
   w.sphere(gx, G + H + 9, gz, 3.4, f.cell('neon-teal'));
@@ -106,7 +111,7 @@ export function breakers(w, plan, { x, z, dir }) {
   f.box(mid - 5, G, 0, mid + 4, G + 7, 0, 0);
   f.box(mid - 5, G + 8, 0, mid + 4, G + 14, 1, f.cell('steel-dark'));
   f.box(mid - 5, G + 7, 0, mid + 4, G + 7, 0, f.cell('hazard'));
-  f.prop('core:marquee', mid, G + 9, -0.02, { scale: 2.1, data: { text: 'THE BREAKERS', color: '#f5ecdd', back: '#8a2b1f', frame: '#ff7a3d' } });
+  name(f, mid, G + 9, -0.02, 2.1, { text: 'THE BREAKERS', look: 'board', color: '#f5ecdd', back: '#8a2b1f', frame: '#ff7a3d' });
   for (const [u, v] of [[2, 8], [W - 3, 8], [2, D - 3], [W - 3, D - 3]]) { f.box(u, G, v, u, G + 17, v, f.cell('iron', SHAPE.POST)); f.box(u - 1, G + 18, v, u + 1, G + 19, v, f.cell('lamp-sodium')); }
   for (const [u, v] of [[10, 12], [12, 27], [32, 14], [31, 26]]) { f.prop('core:barrel', u, G, v); f.prop('core:barrel', u + 0.9, G, v + 0.5); f.prop('core:crate', u + 0.3, G, v + 1.6, { yaw: 0.4, data: { label: 'SCRAP' } }); }
   mark(f, 'arena', mid, 20, { w: 30, h: 20, d: 20 });
@@ -131,7 +136,7 @@ export function chutes(w, plan, { x, z, dir }) {
     for (let s = 0; s <= 40; s++) { const t = s / 40, p = at(f, 8 + i * 10.5 + Math.sin(t * 5 + i) * 3, 6 + t * 34, 0); w.set(Math.round(p[0]), Math.round(G + H + 3 + Math.sin(t * Math.PI) * (14 + i * 5)), Math.round(p[2]), glow); }
   });
   f.box(mid - 9, G + 11, 0, mid + 8, G + 17, 0, f.cell('enamel-ink'));
-  f.prop('core:marquee', mid, G + 11.4, -0.02, { scale: 3.6, data: { text: 'THE CHUTES', color: '#f5ecdd', back: '#c4501f', frame: '#38d6c4' } });
+  name(f, mid, G + 11.4, -0.02, 3.6, { text: 'THE CHUTES', look: 'board', color: '#f5ecdd', back: '#c4501f', frame: '#38d6c4' });
   for (let v = 4; v < D - 3; v += 5) for (let u = 5; u < W - 3; u += 7) f.set(u, G + H - 2, v, f.cell('lamp-cool', SHAPE.SLAB, 0, true));
   for (let v = 6; v < D - 6; v += 5) { f.prop('core:barrel', 2, G, v, { data: { color: '#c4501f' } }); f.prop('core:crate', W - 2.4, G, v, { yaw: 0.2, data: { label: 'TYRES' } }); }
   stage(f, W, D, 7, 'corrugated-red', 'hazard');
@@ -142,19 +147,39 @@ export function chutes(w, plan, { x, z, dir }) {
   w.mark('race-display', dx, G + 0.5, dz, { w: 4, h: 3, d: 4, yaw: facing(dir) + 0.5 });
 }
 
+/** Low and of the same ochre brick as the house, at the end away from the stairs: from the terrace the way to the coin stays free. */
+function chimney(f, y) {
+  f.box(2, y, 6, 4, y + 7, 7, f.cell('brick-ochre'));
+  f.box(2, y + 8, 6, 4, y + 8, 7, f.cell('limestone', SHAPE.SLAB));
+  for (const u of [2, 4]) f.set(u, y + 9, 6, f.cell('roof-clay', SHAPE.POST));
+}
+
+/** The back of the shop is what people see first who come down the stairs: a door with a lamp, and Ida's arrow, because everybody asked her the way. */
+function backDoor(f, D) {
+  const wall = D - 1, lit = f.cell('bulbs'), paint = f.cell('enamel-ink');
+  f.box(9, G + 2, wall, 14, G + 4, wall, lit); f.box(10, G + 3, wall, 14, G + 3, wall, paint);
+  for (let k = 0; k < 3; k++) f.box(15 + k, G + 1 + k, wall, 15 + k, G + 5 - k, wall, lit);                 // it points along the house, to the street that leads to the Glass
+  const out = { yaw: Math.PI };
+  f.prop('hub:sign', 12, G + 2.62, D + 0.02, { ...out, scale: 1.2, data: { text: 'TO THE GLASS', look: 'enamel', color: '#241a38', back: '#ffd27a', frame: '#2f6f6d' } });
+  f.prop('hub:door', 7, G, D + 0.02, { ...out, data: { color: '#2f6f6d' } });
+  f.prop('core:lamp-wall', 5.6, G + 2.5, D, out);
+  f.prop('core:crate', 1.2, G, D + 0.9, { yaw: 0.3, data: { label: 'OLD FUSES' } }); f.prop('core:barrel', 2.4, G, D + 0.8);
+}
+
 /** Ida's Repair Shop: the lowest house of the city, one lamp on, everything labelled. */
 export function repairShop(w, plan, { x, z, dir }) {
   const W = 20, D = 15, H = 6, f = new Frame(w, x, z, dir);
   shell(f, { w: W, d: D, h: H, wall: 'brick-ochre', base: 'granite', floor: 'plank-oak', ceiling: 'plank-walnut', roof: 'plank-walnut', door: 4, doorHeight: 3 });
   for (let k = 0; k < 6; k++) { f.box(-1, G + H + 1 + k, k * 1 - 1, W, G + H + 1 + k, k - 1, f.cell('roof-clay', SHAPE.STAIRS, 2)); f.box(-1, G + H + 1 + k, D - k, W, G + H + 1 + k, D - k, f.cell('roof-clay', SHAPE.STAIRS, 0)); f.box(0, G + H + 1 + k, k, W - 1, G + H + 1 + k, D - 1 - k, f.cell('brick-ochre')); }
   f.box(-1, G + H + 7, 5, W, G + H + 7, D - 6, f.cell('roof-clay', SHAPE.SLAB));
-  f.box(W - 5, G + H + 1, 4, W - 4, G + H + 9, 5, f.cell('brick-soot'));
+  chimney(f, G + H + 1);
   for (const u of [3, 8, 13]) f.box(u, G + H + 3, D - 2, u + 2, G + H + 4, D - 2, f.cell('window-warm'));          // skylights, seen from the terrace
   f.box(1, G + 1, 0, 6, G + 3, 0, f.cell('glass')); f.box(W - 7, G + 1, 0, W - 2, G + 3, 0, f.cell('glass'));
   f.box(0, G + 4, 0, W - 1, G + 4, 0, f.cell('plank-teal'));
-  for (const u of [3, W - 6]) f.box(u, G + 1, D - 1, u + 2, G + 3, D - 1, f.cell('window-warm'));
+  f.box(2, G + 1, D - 1, 4, G + 3, D - 1, f.cell('window-warm'));
+  backDoor(f, D);
   f.box(1, G + 4, -1, 6, G + 4, -1, f.cell('awning-teal', SHAPE.SLOPE, 2)); f.box(W - 7, G + 4, -1, W - 2, G + 4, -1, f.cell('awning-teal', SHAPE.SLOPE, 2));
-  f.prop('core:marquee', W / 2, G + 5, -0.02, { scale: 1.6, data: { text: 'REPAIRS', color: '#241a38', back: '#ffe2b0', frame: '#2f6f6d' } });
+  name(f, W / 2, G + 5, -0.02, 1.6, { text: 'REPAIRS', look: 'enamel', color: '#241a38', back: '#ffe2b0', frame: '#2f6f6d' });
   f.prop('core:lamp-wall', 7.3, G + 2.7, 0); f.prop('core:lamp-wall', W - 7.3, G + 2.7, 0);
   f.box(1, G, 3, 1, G, D - 4, f.cell('plank-walnut')); f.box(W - 2, G, 3, W - 2, G, D - 4, f.cell('plank-walnut'));
   f.box(1, G + 2, 4, 1, G + 4, D - 5, f.cell('circuit-green')); f.box(W - 2, G + 2, 4, W - 2, G + 3, D - 5, f.cell('screen-amber'));
@@ -176,7 +201,7 @@ export function amalgam(w, plan, { x, z, dir }) {
   f.box(5, G, D - 5, 12, G, D - 5, f.cell('marble-black'));
   f.box(0, G + H + 1, 0, W - 1, G + H + 1, 0, f.cell('kerb', SHAPE.SLAB));
   f.box(5, G + 5, 0, 12, G + 8, 0, f.cell('concrete'));
-  f.prop('core:neon', W / 2, G + 5.6, -0.02, { scale: 2.4, data: { text: 'AMALGAMATED', color: '#c9d3e6', border: false } });
+  name(f, W / 2, G + 5.2, -0.02, 1.9, { text: 'AMALGAMATED', look: 'enamel', color: '#2b2e3a', back: '#c3cad8', frame: '#8d8799' });
   mark(f, 'amalgam-office', W / 2, D / 2 - 1, { w: 12, h: 5, d: 6 });
 }
 
@@ -196,7 +221,7 @@ export function market(w, plan, { x, z }) {
     f.box(0, G + 3, -1, 7, G + 3, -1, f.cell(c, SHAPE.SLOPE, 2)); f.box(0, G + 3, 0, 7, G + 3, 0, f.cell(c));
     f.box(0, G + 4, 0, 7, G + 4, 0, f.cell(c, SHAPE.SLOPE, 2)); f.box(0, G + 4, 1, 7, G + 4, 3, f.cell(c)); f.box(0, G + 4, 4, 7, G + 4, 4, f.cell(c, SHAPE.SLOPE, 0));
     f.box(1, G, 4, 6, G + 2, 4, f.cell('plank-teal'));
-    f.box(1, G + 1, 3, 6, G + 1, 3, f.cell(goods[i], SHAPE.SLAB));
+    f.box(1, G + 1, 4, 6, G + 1, 4, f.cell(goods[i]));                       // a painted band: nothing sticks out of the wall into the stall
     f.set(3, G + 3, 2, f.cell('lamp-warm', SHAPE.SLAB, 0, true)); f.set(4, G + 3, 2, f.cell('lamp-warm', SHAPE.SLAB, 0, true));
     mark(f, 'market-stall', 4, 1.5, { w: 4, h: 3, d: 3 });
   }

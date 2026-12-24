@@ -57,8 +57,9 @@ test('a push comes only when something changed', async () => {
   await sleep(ROUND * 2);
   assert.equal(ann.got(MSG.company).length, 0, 'nothing changed, nothing is sent');
   assert.equal(cem.got(MSG.company).length, 0, 'and strangers hear nothing at all');
-  s.kernel.users.update(bob.me.id, { color: '#38d6c4' });
-  assert.equal(memberOf(await ann.next(MSG.company), bob).color, '#38d6c4');
+  const color = s.kernel.users.card(bob.me.id).color === '#38d6c4' ? '#ff7a3d' : '#38d6c4';            // everybody begins with one of ten colours by chance, and it has to be another one
+  s.kernel.users.update(bob.me.id, { color });
+  assert.equal(memberOf(await ann.next(MSG.company), bob).color, color);
   parties = [];
   assert.deepEqual(await ann.next(MSG.company), { party: null, friends: [] });
 });

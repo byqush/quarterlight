@@ -1,35 +1,47 @@
 // The doorway: a small marquee theatre front. Its surface is a window: the sky and the hills of the world behind it,
-// seen from where you stand, so the view shifts as you walk past.
+// seen from where you stand, so the view shifts as you walk past. The body of a door is drawn by the batch in parts.js, all the windows of a
+// world together are one more draw call.
 import { Parts } from '../parts.js';
-import { chaser, edgeBulbs, lettering } from './signs.js';
+import { edgeBulbs } from './signs.js';
 
 export const OPENING = { w: 2.36, h: 3.36 };          // clear width and height of the passage
 const IRON = '#23252f';
 const BRASS = '#b98a45';
 const LEVELS = 6;                                      // steps of marquee brightness; steps share materials and draw calls
+/** What is known about a door that leads nowhere. asks: it stands for a world that somebody has still to make. */
 export const DARK = { name: '', by: '', people: 0, glow: 0, sky: null };
+const LINE_INK = '#8a2b3f';
 
 const VERTEX = /* glsl */`
+attribute vec3 aAccent, aZenith, aHorizon, aGround, aSun, aMore;       // aMore: 0 dark, 0.5 waiting, 1 lit; stars; seed
 varying vec3 vAt;                  // the point on the surface, in door space
 varying vec3 vEye;                 // the eye, in door space
 varying float vDist;
+varying vec3 vAccent, vZenith, vHorizon, vGround, vSun, vMore;
 void main() {
   vAt = position;
-  vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
-  vec4 world = modelMatrix * vec4(position, 1.0);
+  vAccent = aAccent; vZenith = aZenith; vHorizon = aHorizon; vGround = aGround; vSun = aSun; vMore = aMore;
+  mat4 place = modelMatrix * instanceMatrix;
+  vEye = (inverse(place) * vec4(cameraPosition, 1.0)).xyz;
+  vec4 world = place * vec4(position, 1.0);
   vDist = distance(world.xyz, cameraPosition);
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
 const FRAGMENT = /* glsl */`
-uniform float uTime, uFogDensity, uSeed, uLit, uStars;
-uniform vec3 uFogColor, uZenith, uHorizon, uGround, uSun, uAccent;
+uniform float uTime, uFogDensity;
+uniform vec3 uFogColor;
 varying vec3 vAt, vEye;
 varying float vDist;
+varying vec3 vAccent, vZenith, vHorizon, vGround, vSun, vMore;
+float uSeed;
 float hash(float n) { return fract(sin(n * 127.1 + uSeed) * 43758.5453); }
 float noise(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash(i), hash(i + 1.0), f); }
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed) * 43758.5453); }
 void main() {
+  vec3 uAccent = vAccent, uZenith = vZenith, uHorizon = vHorizon, uGround = vGround, uSun = vSun;
+  float uLit = step(0.75, vMore.x), uWaits = step(0.25, vMore.x) - uLit, uStars = vMore.y;
+  uSeed = floor(vMore.z + 0.5);
   vec2 half_ = vec2(${(OPENING.w / 2).toFixed(3)}, ${OPENING.h.toFixed(3)});
   vec2 p = vAt.xy;
   float edge = min(min(half_.x - abs(p.x), p.y), half_.y - p.y);
@@ -59,27 +71,77 @@ void main() {
     col = mix(col, col * 1.25 + uAccent * 0.05, 0.5 + 0.5 * sin(p.y * 2.0 - uTime * 0.8));
   } else {
     float line = 0.5 + 0.5 * sin(p.y * 60.0 - uTime * 3.0), drift = noise(p.x * 1.5 + uTime * 0.2) * noise(p.y * 1.2 - uTime * 0.3 + 5.0);
-    col = vec3(0.012, 0.016, 0.034) + uAccent * (0.015 * line + 0.09 * drift * drift);
+    col = vec3(0.012, 0.016, 0.034) + uAccent * (0.015 * line + 0.09 * drift * drift) * (1.0 + uWaits);
   }
   float rim = exp(-edge * 9.0) * (0.75 + 0.25 * sin(uTime * 2.2 + p.y * 3.0 + p.x * 4.0));
-  col += uAccent * rim * (uLit > 0.5 ? 1.4 : 0.25);
+  col += uAccent * rim * (uLit > 0.5 ? 1.4 : 0.25 + uWaits * 0.55);
   float fog = 1.0 - exp(-pow(vDist * uFogDensity, 1.35));
   gl_FragColor = vec4(mix(col, uFogColor, clamp(fog, 0.0, 1.0)), 1.0);
 }`;
 
-function surface(app, THREE, accent) {
-  const shared = app.engine.uniforms;
-  const material = new THREE.ShaderMaterial({
-    vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide,
-    uniforms: {
-      uTime: shared.uTime, uFogColor: shared.uFogColor, uFogDensity: shared.uFogDensity,
-      uSeed: { value: 0 }, uLit: { value: 0 }, uStars: { value: 0.5 }, uAccent: { value: new THREE.Color(accent) },
-      uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGround: { value: new THREE.Color() }, uSun: { value: new THREE.Color() },
-    },
+const FLOATS = { aAccent: 3, aZenith: 3, aHorizon: 3, aGround: 3, aSun: 3, aMore: 3 };
+
+/** The windows of all doors of a world as one mesh. show(prop, accent, info), hide(id), and mesh for a single one that is drawn by somebody else. */
+export function createGlass(app, { room = 16, alone = false } = {}) {
+  const { THREE, scene, uniforms: shared } = app.engine, doors = new Map(), color = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+  const at = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3(), matrix = new THREE.Matrix4();
+  const material = glassOf(app, THREE, shared);
+  let mesh = null, stale = false;
+
+  function make(n) {
+    if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.dispose(); }
+    const g = new THREE.PlaneGeometry(OPENING.w, OPENING.h);
+    g.translate(0, OPENING.h / 2, 0);
+    for (const [name, width] of Object.entries(FLOATS)) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(n * width), width));
+    mesh = new THREE.InstancedMesh(g, material, n);
+    mesh.name = 'core.batch glass';
+    mesh.frustumCulled = false;
+    mesh.castShadow = true;
+    if (!alone) scene.add(mesh);
+  }
+  function write(i, { prop, accent, info }) {
+    const { attributes: a } = mesh.geometry, put = (name, hex) => color.set(hex).toArray(a[name].array, i * 3), sky = info.sky;
+    mesh.setMatrixAt(i, matrix.compose(at.set(prop.x, prop.y, prop.z), turn.setFromAxisAngle(up, prop.yaw), size.setScalar(prop.scale || 1)));
+    put('aAccent', accent);
+    let seed = 7;
+    if (sky) {
+      put('aZenith', sky.zenith); put('aHorizon', sky.horizon); put('aGround', sky.ground); put('aSun', sky.sun);
+      for (const ch of info.name) seed = (seed * 31 + ch.charCodeAt(0)) % 997;
+    }
+    a.aMore.setXYZ(i, sky ? 1 : info.asks ? 0.5 : 0, sky?.stars ?? 0.5, seed);
+  }
+  function draw() {
+    stale = false;
+    const n = doors.size;
+    if (!mesh || mesh.instanceMatrix.count < n) make(Math.max(room, Math.ceil(n * 1.5)));
+    let i = 0;
+    for (const door of doors.values()) write(i++, door);
+    mesh.count = n;
+    mesh.visible = n > 0;
+    mesh.instanceMatrix.needsUpdate = true;
+    for (const name of Object.keys(FLOATS)) mesh.geometry.attributes[name].needsUpdate = true;
+  }
+  return {
+    show(prop, accent, info) { doors.set(prop.id, { prop, accent, info }); stale = true; },
+    hide(id) { if (doors.delete(id)) stale = true; },
+    /** The place of a door has changed. */
+    touch(id) { if (doors.has(id)) stale = true; },
+    /** Once per frame. */
+    work() { if (stale) draw(); },
+    get mesh() { if (stale) draw(); return mesh; },
+  };
+}
+
+let glass = null;
+/** One material for every window there is. */
+function glassOf(app, THREE, shared) {
+  if (glass) return glass;
+  glass = new THREE.ShaderMaterial({
+    vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, name: 'core-glass',
+    uniforms: { uTime: shared.uTime, uFogColor: shared.uFogColor, uFogDensity: shared.uFogDensity },
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(OPENING.w, OPENING.h), material);
-  mesh.geometry.translate(0, OPENING.h / 2, 0);
-  return mesh;
+  glass.userData.shared = true;
+  return glass;
 }
 
 /** The part that never changes: posts, steps, marquee box and crown. */
@@ -108,31 +170,32 @@ const small = info => {
   return bits.join(', ');
 };
 
-/** app is needed for the shared uniforms; info is what the server says about the world behind the door. */
-export function portal(app, kit, data = {}, info = DARK) {
-  const accent = data.accent ?? '#ff7a3d', lit = !!info.sky, level = lit ? Math.round(Math.min(1, info.glow) * LEVELS) / LEVELS : 0;
-  const p = frame(kit, accent), panel = lit ? '#ffd9a0' : '#3a3446', power = lit ? 0.5 + level * 0.75 : 0.12;
-  const sides = { front: [], back: [], small: [] };
+/** Which of the few bodies a door wears: doors with the same key share one. */
+export const bodyOf = (accent, info) => `door|${accent}|${stateOf(info)}|${levelOf(info)}`;
+const stateOf = info => (info.sky ? 'lit' : info.asks ? 'asks' : 'dark');
+const levelOf = info => (info.sky ? Math.round(Math.min(1, info.glow) * LEVELS) / LEVELS : 0);
+
+const POWER = { lit: 0.8, asks: 0.62, dark: 0.12 };       // the glass of a lit marquee is dark paint with much light behind it: lamps nearby must not wash out the letters
+
+/** Body and words. info is what the server says about the world behind the door; line replaces the small print, glass are words in the window. */
+export function doorway(kit, accent = '#ff7a3d', info = DARK) {
+  const state = stateOf(info), level = levelOf(info), lit = state !== 'dark', line = info.line ?? small(info);
+  const p = frame(kit, accent), panel = lit ? '#d0b080' : '#3a3446';
   for (const z of [-1, 1]) {
-    p.box(3.36, 0.9, 0.03, panel, [0, 4.1, z * 0.56], { finish: { glow: power } });
-    const words = lettering(kit, (info.name || 'YOU\'VE GOT NEXT').toUpperCase(), 3.1, small(info) ? 0.56 : 0.74, [0, small(info) ? 4.2 : 4.1, z * 0.585], { color: lit ? '#1a1228' : '#b9b2c4', glow: lit ? 0 : 0.12 }, 15);
-    const line = lettering(kit, small(info), 3, 0.28, [0, 3.8, z * 0.585], { color: '#8a2b3f', font: 'barlow', glow: 0 }, 60);
-    if (z < 0) for (const m of [...words, ...line]) m.rotation.y = Math.PI;
-    sides[z > 0 ? 'front' : 'back'].push(...words, ...line);
-    sides.small.push(...line);
+    const back = z < 0;
+    p.box(3.36, 0.9, 0.03, panel, [0, 4.1, z * 0.56], { finish: { glow: POWER[state] + level * 0.1 } });
+    p.words((info.name || 'YOU\'VE GOT NEXT').toUpperCase(), 3.1, line ? 0.56 : 0.74, [0, line ? 4.2 : 4.1, z * 0.585], { color: lit ? '#1a1228' : '#b9b2c4', glow: lit ? 0 : 0.12, limit: 15, back });
+    p.words(line, 3, 0.28, [0, 3.8, z * 0.585], { color: LINE_INK, font: 'barlow', limit: 60, back });
+    (info.glass ?? []).forEach((text, i, all) => p.words(text, 1.9, 0.5, [0, 1.95 + ((all.length - 1) / 2 - i) * 0.44, z * 0.05], { color: '#ffd27a', font: 'vt323', glow: 0.75, limit: 99, back }));
   }
   const points = [...edgeBulbs(3.52, 1.06, 0.575, 0.25, 3.57), ...edgeBulbs(3.52, 1.06, -0.575, 0.25, 3.57)];
-  const bulbs = chaser(kit, points, { r: 0.05, bright: lit ? 1.4 + level * 2.2 : 0.18, dim: lit ? 0.35 + level * 0.3 : 0.1 });
-  const glass = surface(app, kit.THREE, accent);
-  const view = p.build(glass, ...bulbs.meshes, ...sides.front, ...sides.back);
-  if (lit) {
-    const u = glass.material.uniforms;
-    u.uLit.value = 1; u.uStars.value = info.sky.stars;
-    u.uZenith.value.set(info.sky.zenith); u.uHorizon.value.set(info.sky.horizon); u.uGround.value.set(info.sky.ground); u.uSun.value.set(info.sky.sun);
-    let seed = 7;
-    for (const ch of info.name) seed = (seed * 31 + ch.charCodeAt(0)) % 997;
-    u.uSeed.value = seed;
-  }
-  view.userData.door = { bulbs, sides, lit, speed: lit ? 1.2 + level * 4 : 0 };
-  return view;
+  const bulbs = { lit: { bright: 1.4 + level * 2.2, dim: 0.35 + level * 0.3, speed: 1.2 + level * 4 }, asks: { bright: 1.2, dim: 0.2, speed: 0.9 }, dark: { bright: 0.18, dim: 0.1, speed: 0 } };
+  return p.bulbs(points, { r: 0.05, ...bulbs[state] });
+}
+
+/** A door as an object of its own, for icons and ghosts. */
+export function portal(app, kit, data = {}, info = DARK) {
+  const glass = createGlass(app, { room: 1, alone: true }), accent = data.accent ?? '#ff7a3d';
+  glass.show({ id: 'one', x: 0, y: 0, z: 0, yaw: 0, scale: 1 }, accent, info);
+  return doorway(kit, accent, info).build(glass.mesh);
 }

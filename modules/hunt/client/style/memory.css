@@ -1,0 +1,13 @@
+/* The Repair Shop. Owner: W13.3. Classes begin with hunt-, colours are tokens of client/style/tokens.css. */
+.hunt-memory-line {
+  --edge: var(--bulb);
+  display: grid; gap: .15rem; max-width: min(34rem, 88vw); margin: 0 auto .5rem; padding: .6rem 1rem .65rem;
+  border-left: 3px solid var(--edge); border-radius: 3px; background: var(--ink); color: var(--paper); box-shadow: var(--lift);
+  font: 500 var(--t-lg)/1.3 var(--font-ui); text-align: left; pointer-events: none;
+}
+.hunt-memory-line[hidden] { display: none; }
+.hunt-memory-line b { color: var(--edge); font-weight: 700; font-size: .82em; letter-spacing: .02em; }
+.hunt-memory-line.is-new { animation: hunt-memory-in .28s ease-out; }
+@keyframes hunt-memory-in { from { opacity: 0; transform: translateY(.5rem); } }
+.calm .hunt-memory-line.is-new { animation: none; }
+@media (max-height: 480px) { .hunt-memory-line { font-size: var(--t-md); padding: .4rem .7rem; } }

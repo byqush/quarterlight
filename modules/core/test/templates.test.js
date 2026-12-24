@@ -40,3 +40,11 @@ for (const def of reg.templates.all()) {
   test(`${def.id} is the same world for the same seed`, () => assert.equal(print(make(def, 99).w), print(make(def, 99).w)));
 }
 
+
+test('One Lamp has one lamp, in front of whoever arrives, and no other light', () => {
+  const def = reg.templates.get('core:void'), { w } = make(def, 7), [x, , z] = w.spawnPoint(), lamps = w.props.filter(p => reg.props.get(p.type)?.light);
+  assert.equal(lamps.length, 1);
+  assert.ok(Math.abs(lamps[0].x - x) < 0.5 && z - lamps[0].z > 8, 'on the way you look');
+  const glowing = new Set(reg.blocks.all().filter(b => b.light?.some(v => v > 0) && !b.id.endsWith('machine-core')).map(b => b.num));
+  assert.ok(!w.cells.some(c => glowing.has(c & 1023)), 'no block shines but the core far below');
+});

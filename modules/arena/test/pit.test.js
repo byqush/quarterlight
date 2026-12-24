@@ -1,0 +1,277 @@
+// The Pit from the first lever to the coins: a scripted person who walks, dodges what the floor shows and strikes back; the rules of coming and going; five machines and what they do. Owner: W15.3.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { calm, sleep, timed } from '../../../tools/testkit.mjs';
+import { ARMS } from '../shared/arms.js';
+import { FOES, FOE_IDS, WAVES } from '../shared/foes.js';
+import { BOARD, EXTRA, MARK, MSG, PROP, STATE, TELL } from '../shared/ids.js';
+import { PIT, PIT_FLOOR } from '../shared/plan.js';
+import { ahead, inside } from '../shared/shapes.js';
+import { compose, crowd } from '../server/pit.js';
+import { inHole } from '../server/world/pit.js';
+import { until, yard } from './stage.js';
+
+const STEP = 50, PACE = 5.6;               // ms between two reports of a person; metres per second, less than anybody can run
+
+/**
+ * Somebody with two eyes and a cabinet lever: leaves a sign before it is full, steps aside when a token comes, otherwise goes to the nearest machine and strikes. Not clever.
+ * Knows only what a browser is told: signs and shots as messages, machines where they are.
+ */
+function person(client, room, arena) {
+  const me = room.players.get(client.me.id), signs = new Map(), shots = new Map(), offs = [];
+  let yaw = 0, swing = 0, alive = true, seen = 0;
+  const pull = () => {
+    for (const s of client.got(TELL.sign)) signs.set(s.id, s);
+    for (const s of client.got(TELL.unsign)) signs.delete(s.id);
+    for (const s of client.got(TELL.shot)) shots.set(s.id, s);
+  };
+  const danger = (x, z, now) => {
+    let n = 0;
+    for (const s of signs.values()) { if (now > s.until + 200) signs.delete(s.id); else if (inside(s, x, PIT_FLOOR, z, 0.75)) n += 5; }
+    for (const s of shots.values()) {
+      const t = (now - s.at) / 1000, l = Math.hypot(s.dx, s.dz);
+      if (t > 1.6) { shots.delete(s.id); continue; }
+      const px = x - s.x - s.dx * t, pz = z - s.z - s.dz * t, along = (px * s.dx + pz * s.dz) / l;
+      if (along > -0.5 && along < 9 && Math.abs(px * s.dz - pz * s.dx) / l < 0.9) n += 1;
+    }
+    return n;
+  };
+  const free = (x, z) => inHole(Math.floor(x), Math.floor(z)) && inHole(Math.floor(x + 0.6), Math.floor(z + 0.6)) && inHole(Math.floor(x - 0.6), Math.floor(z - 0.6));
+  async function turn() {
+    const f = arena.fight.of(me), now = room.now;
+    pull();
+    if (f?.state !== 'up' || !f.bout.foes.size) return;
+    let foe = null, near = Infinity;
+    for (const t of f.bout.foes) { const d = Math.hypot(t.x - me.x, t.z - me.z) + (t.y > PIT_FLOOR + 1.5 ? 30 : 0); if (d < near) { near = d; foe = t; } }
+    const far = PACE * STEP / 1000, here = danger(me.x, me.z, now);
+    let best = null, least = Infinity;
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * Math.PI * 2, x = me.x + Math.sin(a) * far, z = me.z + Math.cos(a) * far;
+      if (!free(x, z)) continue;
+      let far2 = 0;
+      for (const step of [6, 14]) far2 += danger(me.x + Math.sin(a) * far * step, me.z + Math.cos(a) * far * step, now);
+      const goal = Math.abs(Math.hypot(foe.x - x, foe.z - z) - foe.r - 1.3), cost = danger(x, z, now) * 3 + far2 * (here ? 4 : 0.5) + goal * (here ? 0.05 : 1) + (free(x + Math.sin(a) * 2, z + Math.cos(a) * 2) ? 0 : 1);
+      if (cost < least) { least = cost; best = [x, z]; }
+    }
+    yaw = Math.atan2(me.x - foe.x, me.z - foe.z);
+    const reach = Math.hypot(foe.x - me.x, foe.z - me.z) - foe.r;
+    if (best && (here || Math.abs(reach - 1.3) > 0.5)) client.move(best[0], me.y, best[1], { yaw }); else client.move(me.x, me.y, me.z, { yaw });
+    if (now < swing || reach > ARMS.lever.light.reach || foe.y > PIT_FLOOR + 1.5) return;
+    swing = now + ARMS.lever.light.wait + 60; seen++;
+    const [dx, dz] = ahead(yaw);
+    client.request(MSG.act, { arm: 'lever', how: 'light', dir: [dx, 0, dz], seen: 0, hits: [foe.id] }).catch(() => {});
+  }
+  const loop = (async () => { while (alive) { await turn(); await sleep(STEP); } })();
+  offs.push(() => { alive = false; });
+  return { me, get swings() { return seen; }, stop: async () => { for (const off of offs) off(); await loop; } };
+}
+
+const toLever = async (room, client) => {
+  const p = room.players.get(client.me.id), m = room.world.marks[MARK.lever][0];
+  p.teleport(m.x, m.y, m.z + 1.6, 0);
+  await until(() => Math.hypot(client.you.x - m.x, client.you.z - m.z) < 2);
+  return room.props.all(PROP.lever)[0].id;
+};
+/** Breaks everything that is down there, as if this person had done it. */
+const sweep = (arena, run, player) => { run.queue.length = 0; for (const t of [...run.bout.foes]) arena.fight.hurt(t, 99999, { by: arena.fight.of(player) }); };
+
+test('waves: every kind has its place, more people bring more machines, never more than the plan can hold', () => {
+  assert.equal(crowd(1), 1); assert.ok(crowd(8) > 4);
+  const plan = { meter: 3, till: 1 };
+  assert.deepEqual([...compose(plan, 1)].sort(), ['meter', 'meter', 'meter', 'till']);
+  let last = 0;
+  for (let n = 1; n <= 8; n++) { const many = compose(plan, n).length; assert.ok(many > last || n === 1, `${n} people`); last = many; }
+  for (const id of FOE_IDS) assert.ok(FOES[id].worth > 0 && FOES[id].blurb);
+  assert.deepEqual(Object.keys(WAVES.boss).map(Number), [5, 10]);
+});
+
+test('a person pulls the lever, stands through three waves, and it is written down', { timeout: 180000 }, async () => {
+  const { s, room, arena, ann, stop } = await yard();
+  let bot = null;
+  try {
+    const cleared = [], hurts = [], run = () => room.data.arenaPit, id = await toLever(room, ann);
+    s.kernel.bus.on('combat:wave', e => cleared.push([e.wave, [...e.players]]));
+    await ann.request('prop.use', { id, payload: {} });
+    const f = arena.fight.of(room.players.get(ann.me.id));
+    assert.equal(f.bout.kind, 'pit'); assert.ok(f.y < PIT_FLOOR + 1);
+    assert.equal(room.state.get(STATE.pit).phase, 'rest');
+    const { hurt } = f.bout.on;
+    f.bout.on.hurt = (t, blow, r) => { if (t === f && r.dealt) hurts.push(blow.kind); hurt?.(t, blow, r); };
+    bot = person(ann, room, arena);
+    while (cleared.length < 3) {
+      assert.equal(arena.fight.of(bot.me), f, `out of light in wave ${run().wave}, struck by ${hurts}`);
+      if (run().phase === 'rest' && !run().visits.get(ann.me.id).ready) await ann.request(MSG.pit, { do: 'skip' });
+      await sleep(100);
+    }
+    assert.deepEqual(cleared, [1, 2, 3].map(n => [n, [ann.me.id]]));
+    const row = s.kernel.db.raw.prepare('SELECT score FROM scores WHERE board = ? AND user_id = ?').get(BOARD.wave, ann.me.id);
+    assert.ok(row.score >= 3);
+    assert.equal(run().phase, 'plate');
+    assert.ok(bot.swings > 5);
+    await bot.stop(); bot = null;
+    await ann.next(TELL.pit, d => d.what === 'take' && d.n > 5);
+  } finally { await bot?.stop(); await stop(); }
+});
+
+test('walking out pays all, being carried out pays half, each once', { timeout: 60000 }, async () => {
+  const { s, room, arena, ann, bob, stop } = await yard({ only: ['core', 'arena', 'economy'] });
+  try {
+    const run = () => room.data.arenaPit, a = room.players.get(ann.me.id), b = room.players.get(bob.me.id), { wallet } = s.kernel, paid = [];
+    s.kernel.bus.on('wallet:change', e => paid.push(e));
+    await assert.rejects(ann.request(MSG.pit, { do: 'out' }), /not down there/);
+    await ann.request(MSG.pit, { do: 'down' });
+    await assert.rejects(ann.request(MSG.pit, { do: 'down' }), /already/);
+    await assert.rejects(bob.request(MSG.pit, { do: 'down', from: 4 }), /wave 1 or at wave 6/);
+    run().until = room.now;
+    await until(() => run().phase === 'wave' && run().bout.foes.size);
+    await bob.request(MSG.pit, { do: 'down' });                                // in the middle of a wave
+    assert.equal(run().bout.members.size, 2);
+    await assert.rejects(ann.request(MSG.pit, { do: 'out' }), /plate is dark/);
+    sweep(arena, run(), a);
+    await until(() => run().phase === 'rest');
+    assert.equal(s.kernel.scores.top(BOARD.wave, 5).length, 1, 'whoever came at the end and broke nothing has not stood through it');
+    run().wave = 2; run().until = room.now;
+    await until(() => run().phase === 'wave' && run().bout.foes.size);
+    sweep(arena, run(), a);
+    await until(() => run().phase === 'plate');
+    const visits = run().visits, takeA = Math.floor(visits.get(a.id).take), takeB = Math.floor(visits.get(b.id).take), before = [wallet.balance(a.id), wallet.balance(b.id)];
+    assert.ok(takeA >= takeB && takeB >= 2, `${takeA} ${takeB}`);
+
+    await assert.rejects(ann.request(MSG.pit, { do: 'out' }), /Step onto/);
+    const plate = room.world.marks[MARK.plate][0];
+    a.teleport(plate.x, plate.y, plate.z, 0);
+    await until(() => !arena.fight.of(a), 5000);
+    const won = await ann.next(TELL.pit, d => d.what === 'result');
+    assert.deepEqual([won.how, won.take, won.paid, won.others], ['walked', takeA, takeA, 1]);
+    assert.equal(wallet.balance(a.id), before[0] + takeA);
+    assert.ok(a.y > PIT_FLOOR + 8, 'up on the gallery');
+
+    const f = arena.fight.of(b); f.safeUntil = 0;
+    arena.fight.hurt(f, 500, { kind: 'meter', name: 'Meter' });
+    await until(() => !arena.fight.of(b), 5000);
+    const lost = await bob.next(TELL.pit, d => d.what === 'result');
+    assert.deepEqual([lost.how, lost.paid], ['out', Math.floor(takeB / 2)]);
+    assert.equal(wallet.balance(b.id), before[1] + Math.floor(takeB / 2));
+    assert.equal(paid.filter(e => /Pit/.test(e.reason)).length, 2, 'once each');
+    await until(() => run().phase === 'open' && !run().bout.foes.size);       // the last one has gone: a fresh Pit
+    assert.equal(run().bout.closed, false);
+  } finally { await stop(); }
+});
+
+test('leaving, starting at six, all agree, and a room that closes', { timeout: 60000 }, async () => {
+  const { s, room, arena, ann, bob, stop } = await yard();
+  try {
+    const run = () => room.data.arenaPit, a = room.players.get(ann.me.id), b = room.players.get(bob.me.id), id = await toLever(room, ann);
+    await assert.rejects(ann.request('prop.use', { id, payload: { from: 6 } }), /wave 5 once/);
+    run().arena.k.store.set(`user:${a.id}`, 'pitBest', 5);
+    assert.deepEqual((await ann.request('prop.use', { id, payload: {} })).choose, [1, 6]);
+    assert.equal(arena.fight.of(a), null, 'only asked so far');
+    await ann.request('prop.use', { id, payload: { from: 6 } });
+    assert.equal(run().wave, 5);
+    await bob.request(MSG.pit, { do: 'down' });
+    await ann.request(MSG.pit, { do: 'skip' });
+    assert.ok(run().until - room.now > 2000, 'one of two is not all');
+    await bob.request(MSG.pit, { do: 'skip' });
+    assert.ok(run().until - room.now < 1000);
+    await until(() => run().phase === 'wave');
+    assert.equal(run().wave, 6);
+
+    const first = run();
+    const top = room.world.marks[MARK.lever][0];
+    a.teleport(top.x, top.y, top.z + 1.6, 0);                                  // gone, whatever the way
+    await until(() => !arena.fight.of(a));
+    assert.equal(run(), first, 'Bob is still down there');
+    const c = room.world.marks[MARK.pitDoor][0];
+    b.teleport(c.x, c.y, c.z, 0);                                              // up behind the shutter: that is no way out
+    await until(() => Math.hypot(b.x - PIT.cx, b.z - PIT.cz) < 10);
+    assert.ok(arena.fight.of(b));
+
+    const { bout } = run();
+    room.close();
+    await sleep(300);
+    assert.equal(bout.closed, true); assert.equal(room.data.arenaPit, first, 'nobody opens a new run in a room that closes');
+  } finally { await stop(); }
+});
+
+test('what the machines do: signs before blows, a closed front, a fall out of step, nobody stuck for ever', { timeout: 60000 }, async () => {
+  const { room, arena, ann, stop } = await yard();
+  try {
+    const a = room.players.get(ann.me.id), c = room.world.marks[MARK.pit][0], { fight, foes } = arena, seen = [], blows = [];
+    const bout = fight.open(room, { kind: 'test', on: { hurt: (t, blow) => { if (!t.foe) blows.push({ kind: blow.kind, at: room.now }); } } });
+    const f = bout.join(a, { at: [c.x, c.y, c.z + 5, 0] }), { blow } = bout;
+    f.max = f.hp = 1e6; f.safeUntil = 0;
+    bout.blow = d => { seen.push({ kind: d.kind, lands: room.now + d.ms, ms: d.ms }); return blow.call(bout, d); };
+
+    const gate = foes.spawn(bout, 'turnstile', [c.x, c.y, c.z], { still: true, yaw: Math.PI });       // it looks towards +z
+    assert.equal(fight.hurt(gate, 30, { by: f, from: [c.x, c.y + 1, c.z + 3] }).res, 'block');
+    assert.equal(gate.hp, gate.max);
+    assert.equal(fight.hurt(gate, 30, { by: f, from: [c.x, c.y + 1, c.z - 3] }).dealt, 30, 'from behind');
+    fight.hurt(gate, 999, { from: [c.x, c.y + 1, c.z - 3] });
+
+    for (const kind of FOE_IDS) {
+      const t = foes.spawn(bout, kind, [c.x + 3, c.y, c.z - 6], {}), from = blows.length;
+      await until(() => blows.length > from && blows.at(-1).kind === kind, 14000);
+      if (kind !== 'till') { const s = seen.filter(e => e.kind === kind).at(-1); assert.ok(s.ms >= 700, `${kind} warns for ${s.ms} ms`); assert.ok(blows.at(-1).at >= s.lands, 'not before the sign is full'); }
+      else assert.ok(ann.got(TELL.shot).some(s => s.by === t.id), 'the token could be seen');
+      fight.hurt(t, 9999, { by: f, from: [t.x, t.y, t.z + (kind === 'turnstile' ? 0 : 1)] });
+      if (t.state === 'up') { t.brain.stun = room.now + 1000; fight.hurt(t, 9999, { by: f }); }
+      await until(() => bout.foes.size === 0);
+    }
+
+    const m = foes.spawn(bout, 'meter', [f.x, f.y, f.z - 1.6], {});
+    await until(() => m.brain.act?.n === 'hit', 6000);
+    const many = ann.got(TELL.unsign).length;
+    fight.hurt(m, 16, { by: f, push: [0, 2.5, -4] });
+    assert.equal(m.brain.act.n, 'stun', 'struck out of its step');
+    await until(() => ann.got(TELL.unsign).length > many);
+    fight.hurt(m, 999, { by: f });
+
+    const lost = foes.spawn(bout, 'meter', [40, 1, 40], {});                   // walled in, deep in the ground
+    lost.brain.checked = 0;
+    await until(() => lost.state !== 'up' || lost.brain.stuck > 1 || lost.brain.lost > 0, 8000);
+    bout.close();
+    assert.equal(foes.count(bout), 0);
+  } finally { await stop(); }
+});
+
+test('a till that somebody has driven back to its shutter comes out again: no wave hangs on it', { timeout: 60000 }, async () => {
+  const { room, arena, ann, stop } = await yard();
+  try {
+    await ann.request(MSG.pit, { do: 'down' });
+    const run = room.data.arenaPit, f = arena.fight.of(room.players.get(ann.me.id)), out = t => Math.max(Math.abs(t.x - PIT.cx) - (PIT.x1 - PIT.x0 + 1) / 2, Math.abs(t.z - PIT.cz) - (PIT.z1 - PIT.z0 + 1) / 2);
+    f.max = f.hp = 1e6;
+    for (const door of room.world.marks[MARK.pitDoor]) {
+      const dx = door.x - PIT.cx, dz = door.z - PIT.cz, d = Math.hypot(dx, dz), at = m => [door.x + dx / d * m, door.y, door.z + dz / d * m];
+      const [x, , z] = at(-2.6);
+      f.player.teleport(x, PIT_FLOOR, z, 0);                                   // right under the opening
+      const t = arena.foes.spawn(run.bout, 'till', at(1.4), {});
+      assert.ok(out(t) > 1, 'it begins in the chamber');
+      await until(() => out(t) < 0.3, 8000);
+      await sleep(1200);
+      assert.ok(out(t) < 0.6, `it is back in the chamber, ${out(t).toFixed(1)} m behind the wall`);
+      arena.fight.hurt(t, 9999, { by: f });
+    }
+  } finally { await stop(); }
+});
+
+timed('twenty-four machines and eight people: a tick stays short, and never all of them strike', { timeout: 60000 }, async () => {
+  const { s, room, arena, ann, bob, stop } = await yard();
+  try {
+    const people = [ann, bob], c = room.world.marks[MARK.pit][0], sign = new Set(['hit', 'charge', 'slam', 'sweep', 'spit']);
+    for (let i = 0; i < 6; i++) { const p = await s.client({ name: `P${i}` }); await p.enter('breakers'); people.push(p); }
+    const bout = arena.fight.open(room, { kind: 'test' });
+    people.forEach((p, i) => { const f = bout.join(room.players.get(p.me.id), { at: [c.x + Math.sin(i) * 8, c.y, c.z + Math.cos(i) * 8, 0] }); f.max = f.hp = 1e6; });
+    for (let i = 0; i < 24; i++) arena.foes.spawn(bout, FOE_IDS[i % 5], [c.x + Math.sin(i * 0.26) * 15, c.y, c.z + Math.cos(i * 0.26) * 15], {});
+    assert.equal(arena.foes.count(bout), 24);
+    let most = 0, taken = [];
+    const { step } = room;
+    room.step = dt => { const t = performance.now(); step.call(room, dt); taken.push(performance.now() - t); };
+    const off = room.onTick(() => { let n = 0; for (const t of bout.foes) if (sign.has(t.brain.act?.n)) n++; most = Math.max(most, n); });
+    await sleep(2500);
+    const p95 = await calm(async () => { taken = []; await sleep(1500); return taken.sort((x, y) => x - y)[Math.floor(taken.length * 0.95)]; }, { samples: 6, enough: 2.5 });
+    off();
+    assert.ok(most >= 2 && most <= 14, `${most} of 24 at once`);
+    assert.ok(p95 < 4, `the tick took ${p95.toFixed(2)} ms`);
+    for (const p of people) assert.equal(room.players.get(p.me.id)._extra[EXTRA.bout], bout.id);
+  } finally { await stop(); }
+});

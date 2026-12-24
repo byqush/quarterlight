@@ -2,6 +2,7 @@
 import { SHAPE } from '../../../../shared/cells.js';
 import { C, G } from './ground.js';
 
+export const VERSION = 2;
 export const TOP = G + 16;
 export const AREA = { x0: 276, x1: 320, z0: 158, z1: 225 };        // columns that belong to the terrace
 const X0 = 282, Z0 = 170, Z1 = 213, X1 = 316;
@@ -29,18 +30,16 @@ export function lookout(w) {
   p('core:telescope', X0 + 1.8, mid - 6, { yaw: -west }); p('core:telescope', X0 + 1.8, mid + 6, { yaw: -west });     // it looks where the visitor looks
   for (const s of [-1, 1]) {
     p('core:lamp-globe', X0 + 1.6, mid + s * 11, { yaw: Math.PI / 2 }); p('core:lamp-globe', X0 + 16, mid + s * 11, { yaw: Math.PI / 2 });
-    p('core:bench', X0 + 5, mid + s * 15, { yaw: west }); p('core:planter', X0 + 1.7, mid + s * 14.5, { yaw: west, data: { color: s > 0 ? '#ff4f7b' : '#ffd27a' } });
-    p('core:tree-cherry', X0 + 11, mid + s * 17.5, { yaw: s }); p('core:tree-cherry', X0 + 21, mid + s * 24, { yaw: 2 + s, scale: 1.1 });
-    p('core:bush-flower', X0 + 13, mid + s * 18.6, { yaw: s * 2 });
+    p('core:tree-cherry', X0 + 21, mid + s * 24, { yaw: 2 + s, scale: 1.1 });
   }
+  // The front south corner (x 283 to 292, z 207 to 212) belongs to the start of the coinway (coinway.js), so its bench and its tree stand further back.
+  p('core:bench', X0 + 5, mid - 15, { yaw: west }); p('core:planter', X0 + 1.7, mid - 14.5, { yaw: west, data: { color: '#ffd27a' } });
+  p('core:tree-cherry', X0 + 11, mid - 17.5, { yaw: -1 }); p('core:bush-flower', X0 + 13, mid - 18.6, { yaw: -2 });
+  p('core:bench', X0 + 19, mid + 14, { yaw: west }); p('core:planter', X0 + 19, mid + 11.6, { yaw: west, data: { color: '#ff4f7b' } });
   p('core:notice-board', X0 + 10, mid - 12, { yaw: west + 0.5, data: { title: 'WELCOME', text: 'This is Overglass. Down there is the Glass, and that is Ida\'s coin.\nThe doors around it lead into worlds people built.' } });
   p('core:arch', X1 - 8, mid, { yaw: west, data: { text: 'OVERGLASS' } });
   p('core:fountain', X1 - 4.5, mid, { scale: 0.8 });
   w.spawn(X0 + 3.2, TOP + 0.2, mid, Math.PI / 2);
-  w.mark('lookout', X0 + 3, TOP, mid, { yaw: Math.PI / 2 });
-  w.mark('create-door', X0 + 24, TOP, mid - 13, { w: 6, h: 6, d: 4, yaw: west });
-  w.mark('mirror', X0 + 24, TOP, mid + 13, { w: 5, h: 4, d: 3, yaw: west });
-  w.mark('notice', X0 + 10, TOP, mid - 12, { yaw: west + 0.5 });
 }
 
 function parapets(w, b, cap) {
@@ -60,6 +59,5 @@ function board(w, b) {
   w.box(X0 - 1, G + 14, z0 - 1, X0 - 1, G + 14, z1 + 1, b('bulbs'));
   const { width } = w.text('IDA', 0, -40, 0, 0);                            // below the world, only to measure
   w.text('IDA', X0 - 1, G + 5, Math.round((z0 + z1 + 1 - width) / 2), b('chalk'), { dir: 3 });      // the name on the top line, as everywhere
-  for (const [z, s] of [[174, 1], [209, -1]]) { w.box(X0, G, z - 2, X0 + 1, G + 5, z + 2, 0); w.box(X0 + 2, G, z - 2, X0 + 2, G + 5, z + 2, b('window-warm')); w.set(X0 + 1, G + 5, z, b('lamp-warm', SHAPE.SLAB, 0, true)); w.prop('core:bench', X0 + 1.3, G, z + 0.5, { yaw: -Math.PI / 2, data: { color: s > 0 ? '#2f6f6d' : '#a5532f' } }); }
-  w.mark('board', X0 - 1, G + 3, C + 0.5, { w: 24, h: 10, d: 0, yaw: -Math.PI / 2 });
+  for (const z of [174, 209]) { w.box(X0, G, z - 2, X0 + 1, G + 5, z + 2, 0); w.box(X0 + 2, G, z - 2, X0 + 2, G + 5, z + 2, b('window-warm')); w.set(X0 + 1, G + 5, z, b('lamp-warm', SHAPE.SLAB, 0, true)); }
 }

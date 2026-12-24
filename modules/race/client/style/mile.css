@@ -1,0 +1,7 @@
+/* What Fen says beside the road, and the key that helps. Class names begin with race-mile. Colour tokens only, never hex values. Owner: W14.2. */
+.race-mile-say { display: none; align-items: center; gap: 0.7rem 1rem; flex-wrap: wrap; justify-content: center; max-width: min(40rem, 92vw); margin: 0 auto; padding: 0.7rem 1.1rem; background: var(--ink); border-left: 4px solid var(--teal); border-radius: var(--corner); box-shadow: 0 0 0 3px var(--bezel), var(--lift); }
+.race-mile-say.is-on { display: flex; }
+.race-mile-name { font: 400 var(--t-lg)/1.1 var(--font-sign); color: var(--teal-hi); }
+.race-mile-words { margin: 0; font: 600 var(--t-lg)/1.3 var(--font-ui); color: var(--paper); }
+.race-mile-offer { display: none; align-items: center; gap: 0.6rem; padding: 0.35rem 0.9rem 0.35rem 0.4rem; background: var(--teal-well); border-radius: var(--corner); font: 700 var(--t-lg)/1.2 var(--font-ui); color: var(--teal-text); }
+.race-mile-say.has-key .race-mile-offer { display: flex; }

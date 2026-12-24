@@ -1,0 +1,11 @@
+/* Styles of the part "post": the panel "Where to?". Class names begin with hub-post. */
+.hub-post .hub-post-arm {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.6rem;
+  height: 2.1rem;
+  border-radius: var(--corner);
+  background: var(--way);
+  color: var(--ink);
+}

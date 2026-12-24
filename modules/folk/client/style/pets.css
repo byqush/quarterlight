@@ -1,0 +1,50 @@
+/* The small machines of Wren Tully: names over them, the shelf in the panel, the card of something found. Owner: W19.3 */
+
+/* ── names in the world ── */
+.folk-pet-names { display: block; padding: 0; }
+.folk-pet-names span { position: absolute; left: 0; top: 0; padding: 0.05rem 0.4rem 0.1rem; border-radius: var(--corner); background: var(--ink); color: var(--paper); font: 600 var(--t-sm)/1.25 var(--font-ui); white-space: nowrap; opacity: 0; transition: opacity 180ms; will-change: transform; }
+.folk-pet-names span.on { opacity: 0.94; }
+
+/* ── the shelf ── */
+#panel-folk-pets { height: auto; }
+.folk-bench-words { margin-bottom: var(--s3); color: var(--paper-dim); line-height: 1.4; }
+.folk-shelf { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: var(--dusk); border-radius: var(--corner); overflow: hidden; }
+.folk-shelf > canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+/* bench.js sets --shelf, and its FOOT are the 74 pixels: the picture is drawn to fit the buttons */
+button.folk-machine { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.1rem; min-width: 0; height: calc(var(--shelf, 150px) + 74px); margin: 0; padding: calc(var(--shelf, 150px) + 6px) 0.3rem 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; box-shadow: none; color: var(--paper); text-align: center; transform: none; }
+button.folk-machine b { font-size: var(--t-md); line-height: 1.2; }
+button.folk-machine .item-sub { display: block; max-width: 100%; }
+button.folk-machine .coins { font-size: inherit; }
+button.folk-machine:hover { background: linear-gradient(transparent, var(--plate)); }
+button.folk-machine.is-on { border-bottom-color: var(--bulb); background: linear-gradient(transparent 30%, var(--bulb-well)); }
+button.folk-machine.is-on b { color: var(--bulb); }
+button.folk-machine:focus-visible { outline-offset: -4px; }
+
+.folk-machine-detail { min-height: 11rem; align-content: flex-start; display: flex; flex-wrap: wrap; gap: var(--s4) var(--s5); margin-top: var(--s4); }
+.folk-machine-about { flex: 1 1 15rem; }
+.folk-machine-about h3 { margin: 0 0 0.3rem; font-size: var(--t-lg); }
+.folk-machine-about p { line-height: 1.4; }
+.folk-machine-about .item-sub { margin-top: 0.5rem; }
+.folk-machine-do { flex: 1 1 19rem; display: flex; flex-direction: column; gap: var(--s3); }
+.folk-machine-keys { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.folk-machine-keys button { flex: 1 1 auto; }
+.folk-machine-keys .primary .coins { color: inherit; }
+
+/* ── something found ── */
+.folk-found { position: absolute; left: 50%; top: 9vh; width: min(35rem, 94vw); transform: translateX(-50%); overflow: hidden; background: var(--ink); border-top: 3px solid var(--teal); border-radius: var(--corner); box-shadow: 0 0 0 4px var(--bezel), var(--lift); animation: folk-found-in 320ms var(--ease); }
+.folk-found-top { display: flex; align-items: flex-start; gap: 1rem; padding: 1rem 1.1rem 0.9rem; }
+.folk-found-picture { flex: none; display: grid; place-items: center; width: 5.5rem; height: 5.5rem; border-radius: var(--corner); background: var(--dusk); }
+.folk-found-who { color: var(--teal-text); font: 600 1.05rem/1.2 var(--font-tight); }
+.folk-found h3 { margin: 0.2rem 0 0; font-size: 1.3rem; line-height: 1.2; }
+.folk-found blockquote { margin: 0.3rem 0 0; color: var(--paper-dim); line-height: 1.4; text-wrap: pretty; }
+.folk-found-coins { flex: none; display: flex; align-items: center; gap: 0.35rem; color: var(--bulb); font: 400 1.5rem/1 var(--font-sign); }
+.folk-found-next { display: flex; align-items: center; gap: 1rem; padding: 0.7rem 1.1rem 0.75rem; background: var(--plate); }
+.folk-found-next p { color: var(--paper-dim); line-height: 1.3; }
+.folk-found-next b { color: var(--paper); }
+#ui .folk-found, #ui .folk-found button { pointer-events: auto; }
+.folk-found.is-leaving { opacity: 0; transform: translate(-50%, -1rem); transition: opacity 240ms, transform 240ms; }
+@keyframes folk-found-in { from { opacity: 0; transform: translate(-50%, -2rem); } }
+@media (max-width: 600px) {
+  .folk-found-next { flex-wrap: wrap; }
+  .folk-found-picture { width: 4rem; height: 4rem; }
+}

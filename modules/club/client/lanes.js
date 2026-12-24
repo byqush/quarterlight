@@ -221,8 +221,8 @@ export function create(club) {
     s.runKey = { id: s.id, side: s.side, run: state.run, shift };
     s.startAt = state.startAt;
     s.run = createRun(club, { id: s.id, song: s.song, level: s.level, run: state.run, startAt: state.startAt, shift, get bed() { return tables.get(s.id)?.beds[s.side] ?? NO_BED; } }, {
-      hit(lane, g, off) { screen.during.hit(g, off); },
-      miss() { screen.during.hit({ id: 'miss' }, 0); },
+      hit(lane, g, off) { screen.during.hit(g, off); app.input.rumble(0, 0.3, 40, { inUi: true }); },
+      miss() { screen.during.hit({ id: 'miss' }, 0); app.input.rumble(0.3, 0, 90, { inUi: true }); },
       score: r => screen.during.score(r),
       held() {},
     });

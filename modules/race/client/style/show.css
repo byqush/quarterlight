@@ -1,0 +1,74 @@
+/* What a driver reads: place, laps, speed, wrong way. Class names begin with race-show. Colour tokens only, never hex values. Owner: W14.5. */
+
+/* ── place ─────────────────────────────────────────────────────────────── */
+.race-show-place { display: flex; align-items: baseline; gap: 0.5rem; font-family: var(--font-sign); text-shadow: var(--engrave); }
+.race-show-rank { font-size: 2.6rem; font-weight: 400; line-height: 1; color: var(--paper); }
+.race-show-place.is-first .race-show-rank { color: var(--bulb); }
+.race-show-of { font: 700 var(--t-lg)/1 var(--font-ui); color: var(--paper); }
+
+/* ── wrong way ─────────────────────────────────────────────────────────── */
+.race-show-wrong { display: flex; align-items: center; gap: 0.4rem 1rem; flex-wrap: wrap; justify-content: center; padding: 0.55rem 1.1rem 0.6rem; background: var(--ink); border: 2px solid var(--rose); border-radius: var(--corner); box-shadow: 0 0 0 3px var(--bezel), var(--lift); }
+.race-show-wrong > strong { font: 400 var(--t-xl)/1.1 var(--font-sign); color: var(--rose-hi); }
+.race-show-wrong > span { display: inline-flex; align-items: center; gap: 0.45rem; font: 600 var(--t-lg)/1.2 var(--font-ui); color: var(--paper); }
+
+/* ── laps and time ─────────────────────────────────────────────────────── */
+.race-show-laps { width: 12.5rem; margin-left: auto; overflow: hidden; padding-bottom: 0.45rem; background: var(--ink); border-top: 3px solid var(--ember); border-radius: var(--corner); box-shadow: 0 0 0 3px var(--bezel), var(--lift); text-align: center; text-shadow: none; }
+.race-show-laps > header { display: flex; align-items: baseline; justify-content: center; gap: 0.35rem; padding: 0.4rem 0.7rem 0.1rem; font: 600 var(--t-lg)/1.2 var(--font-ui); color: var(--paper-dim); font-variant-numeric: tabular-nums; }
+.race-show-laps > header > b { font: 400 var(--t-xl)/1 var(--font-sign); color: var(--ember-hi); }
+.race-show-word { white-space: nowrap; }
+.race-show-time { display: block; margin: 0.15rem 0.5rem 0; background: var(--glass); border-radius: var(--corner); font: 400 3.1rem/1 var(--font-screen); color: var(--phosphor); font-variant-numeric: tabular-nums; }
+.race-show-way { display: block; height: 3px; margin: 0.35rem 0.5rem 0; background: linear-gradient(var(--bulb), var(--bulb)) left / calc(var(--done, 0) * 100%) 100% no-repeat, var(--line); }
+.race-show-split { height: 0; margin: 0; overflow: hidden; opacity: 0; font: 400 1.75rem/1 var(--font-screen); color: var(--paper); white-space: pre; }
+.race-show-split.is-on { height: 1.95rem; padding-top: 0.3rem; opacity: 1; }
+#ui:not(.calm) .race-show-split { transition: opacity var(--quick), height var(--quick); }
+.race-show-split.is-fast { color: var(--teal-hi); }
+.race-show-split.is-slow { color: var(--rose-hi); }
+.race-show-best { margin: 0; padding: 0.35rem 0.6rem 0; font: 600 var(--t-md)/1.25 var(--font-ui); color: var(--paper); font-variant-numeric: tabular-nums; }
+
+/* The strip of a phone held upright: one line, the difference or the time of a lap comes in at the end of it. */
+.race-show-top { display: flex; align-items: center; justify-content: center; gap: 0.6rem; }
+.race-show-top > .race-show-laps { margin: 0; }
+.race-show-laps.is-strip:not([hidden]) { display: grid; grid-template-columns: auto auto auto; align-items: center; justify-content: center; width: auto; margin: 0 auto; padding: 0.2rem 0.3rem 0.3rem; }
+.is-strip.race-show-laps > header { padding: 0 0.5rem; }
+.is-strip > .race-show-time { margin: 0; padding: 0 0.4rem; }
+.is-strip > .race-show-split { height: auto; padding: 0 0.4rem; }
+.is-strip > .race-show-split:not(.is-on) { display: none; }
+.is-strip > .race-show-way { grid-column: 1 / -1; grid-row: 2; margin: 0.25rem 0.2rem 0; }
+.is-strip > .race-show-best { display: none; }
+
+/* ── speed ─────────────────────────────────────────────────────────────── */
+.race-show-gauge { position: relative; width: 8.6rem; height: 7.75rem; text-align: center; text-shadow: var(--engrave); }
+.race-show-gauge > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 3px var(--bezel)); }
+.race-show-gauge path { fill: none; stroke-linecap: butt; }
+.race-show-rail { stroke: var(--ink); stroke-width: 11; opacity: 0.82; }
+.race-show-rail.is-thin { stroke-width: 6; }
+.race-show-speed, .race-show-charge { stroke-dasharray: 100; stroke-dashoffset: 100; }
+.race-show-speed { stroke: var(--ember); stroke-width: 7; }
+.race-show-charge { stroke: var(--teal); stroke-width: 4; }
+.is-half .race-show-charge { stroke: var(--bulb); }
+.is-full .race-show-charge { stroke: var(--bulb-hot); stroke-width: 6; }
+.is-pushed .race-show-speed { stroke: var(--bulb); stroke-width: 9; }
+.race-show-gauge > strong { position: absolute; left: 0; right: 0; top: 2.35rem; font: 400 2.5rem/1 var(--font-sign); color: var(--paper); font-variant-numeric: tabular-nums; }
+.is-pushed.race-show-gauge > strong { color: var(--bulb); }
+.race-show-gauge > span { position: absolute; left: 0; right: 0; top: 4.95rem; font: 700 var(--t-md)/1 var(--font-ui); color: var(--paper); }
+
+@media (max-width: 760px), (max-height: 480px) {
+  .race-show-rank { font-size: 1.9rem; }
+  .race-show-of { font-size: var(--t-md); }
+  .race-show-wrong { padding: 0.35rem 0.8rem 0.4rem; }
+  .race-show-wrong > strong { font-size: var(--t-lg); }
+  .race-show-wrong > span { font-size: var(--t-md); }
+  .race-show-laps { width: 8.6rem; padding-bottom: 0.35rem; }
+  .race-show-laps > header { padding: 0.25rem 0.5rem 0; font-size: var(--t-md); }
+  .race-show-laps > header > b { font-size: var(--t-lg); }
+  .race-show-time { font-size: 2.1rem; }
+  .race-show-split { font-size: 1.35rem; }
+  .race-show-split.is-on { height: 1.55rem; }
+  .race-show-best { padding-top: 0.25rem; font-size: var(--t-sm); }
+  .race-show-gauge { width: 6.4rem; height: 5.75rem; }
+  .race-show-gauge > strong { top: 1.8rem; font-size: 1.8rem; }
+  .race-show-gauge > span { top: 3.7rem; font-size: var(--t-sm); }
+  .race-show-top > .race-show-gauge { flex: none; width: 5rem; height: 4.5rem; }
+  .race-show-top > .race-show-gauge > strong { top: 1.3rem; font-size: 1.5rem; }
+  .race-show-top > .race-show-gauge > span { top: 2.85rem; }
+}

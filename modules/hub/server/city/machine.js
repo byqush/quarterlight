@@ -2,9 +2,10 @@
 import { SHAPE } from '../../../../shared/cells.js';
 import { C, G, GLASS } from './ground.js';
 
+export const VERSION = 2;
 const FLOOR = 12;                       // feet stand here at the bottom
 const WALK = 28;                        // and here on the ring of gratings
-const DOOR = { z0: 208, z1: 210 };      // the service tunnel, hidden behind the terrace
+const DOOR = { z0: 208, z1: 210 };      // the service tunnel, its other end is a small door behind the terrace
 
 /** Angle of a gear so that its teeth fall into the gaps of the gear that drives it. phi points from the driver to it. */
 function mesh(driver, teeth, phi) {
@@ -35,20 +36,21 @@ function gears(w) {
 
 export function machine(w) {
   const b = (id, shape = 0, rot = 0, flip = false) => w.block(id.includes(':') ? id : `core:${id}`, shape, rot, flip);
-  const wall = { panel: b('machine-panel'), vent: b('machine-vent'), steel: b('steel-dark'), amber: b('screen-amber'), green: b('screen-green'), wire: b('circuit-ink'), hot: b('circuit-ember'), brass: b('grate-brass') };
+  // Two quiet plates and a brass band on every eighth row. Only every sixth bay is awake: a screen or a vent, so that the hollow is dark and the wheels are what shines.
+  const wall = { panel: b('steel-dark'), seam: b('machine-panel'), vent: b('machine-vent'), amber: b('screen-amber'), wire: b('circuit-ink'), brass: b('grate-brass'), floor: b('steel-dark') };
   const n = Math.ceil(GLASS + 2);
   for (let z = Math.floor(C) - n; z <= C + n; z++) for (let x = Math.floor(C) - n; x <= C + n; x++) {
     const r = Math.hypot(x - C, z - C);
     if (r >= GLASS + 1.6) continue;
     if (r < GLASS) {
       w.box(x, FLOOR, z, x, G - 2, z, 0);
-      w.set(x, FLOOR - 1, z, r > 24 ? wall.steel : r > 23 ? wall.brass : b('tread'));
+      w.set(x, FLOOR - 1, z, r > 24 ? wall.floor : r > 23 ? wall.brass : b('tread'));
       continue;
     }
     const a = (Math.atan2(z - C, x - C) + Math.PI) / (Math.PI * 2) * 48, cellA = Math.floor(a), rib = a - cellA < 0.2;
     for (let y = FLOOR - 1; y < G - 1; y++) {
-      const row = Math.floor((y - FLOOR) / 4), k = (cellA * 5 + row * 7) % 13;
-      w.set(x, y, z, (y - FLOOR) % 8 === 7 ? wall.brass : rib ? wall.steel : k === 0 ? wall.amber : k === 4 ? wall.green : k === 7 ? wall.wire : k === 9 ? wall.hot : k < 7 ? wall.vent : wall.panel);
+      const row = Math.floor((y - FLOOR) / 4), awake = cellA % 6 === 2 && y % 4 < 2 && !rib;
+      w.set(x, y, z, (y - FLOOR) % 8 === 7 ? wall.brass : awake ? [wall.vent, wall.amber, wall.wire][(cellA + row) % 3] : rib ? wall.seam : wall.panel);
     }
   }
   // beams that carry the pane, and the spine under the coin
@@ -69,7 +71,21 @@ export function machine(w) {
   belts(w, b);
   tubes(w, b);
   walkway(w, b);
+  hatch(w, b);
   w.mark('underglass', C + 20, WALK, (DOOR.z0 + DOOR.z1 + 1) / 2);
+}
+
+/** The way on into Underglass, a few steps from the foot of the rungs, and a lit line on the floor that leads there. */
+function hatch(w, b) {
+  const x = 186, z = 171;
+  w.box(x - 2, FLOOR - 1, z - 2, x + 2, FLOOR - 1, z + 2, b('hazard'));
+  w.box(x - 1, FLOOR - 1, z - 1, x + 1, FLOOR - 1, z + 1, b('brass'));
+  for (let i = x + 3; i <= 192; i += 2) w.set(i, FLOOR - 1, 169, b('neon-ember'));
+  w.box(x - 1, FLOOR, z - 1, x + 1, FLOOR + 3, z + 1, 0);
+  w.prop('hub:hatch', x + 0.5, FLOOR, z + 0.5, { yaw: Math.PI / 2 });
+  w.prop('hub:sign', x + 0.5, FLOOR + 2.6, z - 1.2, { data: { text: 'UNDERGLASS', look: 'neon', color: '#ff7a3d', back: '#1b1430', frame: '#ffd27a' } });
+  for (const s of [-2, 2]) w.box(x + s, FLOOR, z - 2, x + s, FLOOR + 3, z - 2, b('iron', SHAPE.POST));
+  w.box(x - 2, FLOOR + 3, z - 2, x + 2, FLOOR + 3, z - 2, b('steel-dark'));
 }
 
 /** Two belts carry what people lost through the machine. */
@@ -103,17 +119,18 @@ function walkway(w, b) {
   w.box(191, FLOOR, 166, 192, WALK - 1, 166, b('steel-dark'));
   w.box(191, FLOOR, 167, 192, WALK - 1, 167, b('rungs'));                  // climb it from the middle and step forward onto the gratings
   w.box(191, WALK, 165, 192, WALK, 167, 0);
-  // the service tunnel: from the walkway below street and promenade to the foot of the terrace
-  const { z0, z1 } = DOOR;
-  w.box(214, WALK - 1, z0 - 1, 263, WALK + 4, z1 + 1, b('brick-soot'));
-  w.box(214, WALK, z0, 263, WALK + 3, z1, 0);
-  w.box(214, WALK - 1, z0, 263, WALK - 1, z1, b('tread'));
-  for (let x = 224; x < 262; x += 9) w.box(x, WALK + 3, z0 + 1, x, WALK + 3, z0 + 1, b('lamp-old', SHAPE.SLAB, 0, true));
+  // the service tunnel: from the walkway below promenade, street and terrace to the alley behind the terrace
+  const { z0, z1 } = DOOR, UP = 305;
+  w.box(214, WALK - 1, z0 - 1, UP - 1, WALK + 4, z1 + 1, b('brick-soot'));
+  w.box(214, WALK, z0, UP - 1, WALK + 3, z1, 0);
+  w.box(214, WALK - 1, z0, UP - 1, WALK - 1, z1, b('tread'));
+  for (let x = 224; x < UP; x += 9) w.box(x, WALK + 3, z0 + 1, x, WALK + 3, z0 + 1, b('lamp-old', SHAPE.SLAB, 0, true));
   for (let z = z0 - 1; z <= z1 + 1; z++) for (let x = 212; x < 220; x++) if (Math.hypot(x - C, z - C) < GLASS && w.get(x, WALK, z)) w.box(x, WALK, z, x, WALK + 4, z, 0);
   for (let i = 0; i < 12; i++) {
-    const x = 264 + i;
+    const x = UP + i;
     w.box(x, WALK + i - 1, z0 - 1, x, WALK + i + 5, z1 + 1, b('brick-soot'));
     w.box(x, WALK + i, z0, x, WALK + i + 4, z1, 0);
     w.box(x, WALK + i, z0, x, WALK + i, z1, b('stone-brick-dark', SHAPE.STAIRS, 1));
   }
+  w.set(UP + 11, G + 3, z0 + 1, b('lamp-old', SHAPE.SLAB, 0, true));
 }
