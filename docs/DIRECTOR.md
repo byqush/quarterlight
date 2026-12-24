@@ -171,3 +171,18 @@ the director looks at it and saves a version in git.
 
 - Script `.tmp/judges1.js` with `.tmp/judges1-args.json` (run script `.tmp/judges1-run.js`), on the copy `.tmp/frozen/w3` of commit `9bcb0be`.
 - Somebody who has long wished for such a place, a newcomer (two of them), a player, a seeker, three friends, a builder, an art director, somebody without a mouse, one who breaks things, and the host. Then an editor plays the doubtful findings again and cuts packages.
+
+### Ten judges, result (2026-12-24)
+
+- 11 agents, 2.1 hours, no failure, 2,236 steps. Scores and reasons in `docs/BENCHMARKS.md`. 100 findings in 14 packages, 15 refused.
+- Every question that was asked in round 0 has a better answer now. Lowest again: clarity, 7.5. Best: originality, 9.4.
+- The agent who played the one with the long wish would show it to somebody, and names one thing to do next: make the race a real contest, with drivers of the house when friends are missing.
+- Decided by the director about the eight larger wishes: all but one are built. Drivers in the race, bends worth learning, dancers in the club, people on the terrace and passers-by with a face, a grey one can see and a first visit that is about the
+  own door, one evening everybody wins together (it grants the wish of Odile Wick), one present a day that costs nothing and is worth nothing in coins, building with two thumbs, a warmer Repair Shop and last world.
+  The eighth (somebody walks the first ten minutes as a stranger after every change) is what the last jury is for.
+- Coins between guests stay forbidden. A present has no price, cannot be sold, traded or passed on, so ten invented names gain nothing by it.
+
+### Alone is not empty: repairs and the last things that are built (started 2026-12-24, from commit 782d799)
+
+- Script `.tmp/round4.js` with `.tmp/round4-args.mjs` (run script `.tmp/round4-run.js`, carries its arguments). 21 lines of work side by side, 28 steps, each followed by a second pair of eyes; at most 11 agents at once.
+- Nobody shares a file with anybody who works at the same moment. In the race, the building, the Hunt, the city and the raid one step follows the other in the same files.
