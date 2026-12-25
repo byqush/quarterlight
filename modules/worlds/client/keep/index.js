@@ -140,6 +140,13 @@ export function setupKeep(app, c) {
       timer = setTimeout(() => { if (s.d && LIVE.has(tab) && !page.querySelector('input:focus, select:focus')) load(); }, 500);
     }
     for (const evt of ['player:join', 'player:leave']) closers.push(app.bus.on(evt, follow));
+    /** My own part in this world has changed while I look: other tabs, other fields. Whoever is typing is left in peace until the hand goes. */
+    function promoted() {
+      if (closed || !s.d || !s.here()) return;
+      const field = page.querySelector('input:focus, textarea:focus, select:focus');
+      if (field) field.addEventListener('blur', () => setTimeout(promoted), { once: true }); else load();
+    }
+    closers.push(store.on('role', promoted));
     /** Closing throws nothing away. What is new says so once. */
     function shelve() {
       if (!s.d) return;
