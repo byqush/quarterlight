@@ -8,6 +8,362 @@
     "memoryGb": 30,
     "system": "Windows_NT 10.0",
     "node": "v24.13.1",
+    "load": 0.03,
+    "browsers": 0,
+    "busy": false,
+    "why": null
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "player",
+   "title": "4. Player",
+   "state": "passed",
+   "clean": true,
+   "ms": 352245,
+   "steps": [
+    {
+     "id": "arrival",
+     "title": "Arrives with a few coins to begin with",
+     "state": "passed",
+     "ms": 7153,
+     "proofs": [
+      "Ann has 60 coins"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/player/001-arrival.jpg",
+       "label": "Ann: arrival"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "chutes",
+     "title": "Finds the way into The Chutes",
+     "state": "passed",
+     "ms": 7230,
+     "proofs": [
+      "Ann is counted as a visitor of The Chutes"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/player/002-The-Chutes.jpg",
+       "label": "Ann: The Chutes"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "race",
+     "title": "Beats somebody in a race",
+     "state": "passed",
+     "ms": 92995,
+     "proofs": [
+      "Ann came in as number 2 of 4 in 75.38 s"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/player/003-at-the-start.jpg",
+       "label": "Ann: at the start"
+      },
+      {
+       "file": ".tmp/journeys/player/004-the-result.jpg",
+       "label": "Ann: the result"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "breakers",
+     "title": "Finds the way into The Breakers",
+     "state": "passed",
+     "ms": 5931,
+     "proofs": [
+      "Ann is counted as a visitor of The Breakers"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/player/005-The-Breakers.jpg",
+       "label": "Ann: The Breakers"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "waves",
+     "title": "Survives three waves",
+     "state": "passed",
+     "ms": 140812,
+     "proofs": [
+      "Ann has cleared wave 3"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/player/006-down-in-the-Pit.jpg",
+       "label": "Ann: down in the Pit"
+      },
+      {
+       "file": ".tmp/journeys/player/007-after-the-third-wave.jpg",
+       "label": "Ann: after the third wave"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "tuppenny",
+     "title": "Finds the way into The Tuppenny",
+     "state": "passed",
+     "ms": 6102,
+     "proofs": [
+      "Ann is counted as a visitor of The Tuppenny"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/player/008-The-Tuppenny.jpg",
+       "label": "Ann: The Tuppenny"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "arcade",
+     "title": "Beats a score at a cabinet",
+     "state": "passed",
+     "ms": 74278,
+     "proofs": [
+      "Bob has left 590 points on the board",
+      "Ann has 3640 points and stands above him"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/player/009-at-the-cabinet.jpg",
+       "label": "Ann: at the cabinet"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "spend",
+     "title": "Spends coins on something to wear",
+     "state": "passed",
+     "ms": 3643,
+     "proofs": [
+      "the Front-page hat belongs to Ann",
+      "exactly 20 coins are gone, and the ledger says so"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/player/010-trying-it-on.jpg",
+       "label": "Ann: trying it on"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "wear",
+     "title": "Wears it, and the others can see it",
+     "state": "passed",
+     "ms": 14101,
+     "proofs": [
+      "the Front-page hat is saved as worn"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/player/011-Ann-in-her-hat.jpg",
+       "label": "Bob: Ann in her hat"
+      }
+     ],
+     "troubles": []
+    }
+   ]
+  },
+  {
+   "at": "2026-12-25T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "load": 0.04,
+    "browsers": 0,
+    "busy": false,
+    "why": null
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "player",
+   "title": "4. Player",
+   "state": "failed",
+   "clean": true,
+   "ms": 109968,
+   "steps": [
+    {
+     "id": "arrival",
+     "title": "Arrives with a few coins to begin with",
+     "state": "passed",
+     "ms": 7239,
+     "proofs": [
+      "Ann has 60 coins"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/player/001-arrival.jpg",
+       "label": "Ann: arrival"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "chutes",
+     "title": "Finds the way into The Chutes",
+     "state": "passed",
+     "ms": 7192,
+     "proofs": [
+      "Ann is counted as a visitor of The Chutes"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/player/002-The-Chutes.jpg",
+       "label": "Ann: The Chutes"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "race",
+     "title": "Wins a race against somebody",
+     "state": "failed",
+     "ms": 95537,
+     "proofs": [],
+     "marks": {},
+     "notes": [
+      "Ann saw: The Chutes | 115 | Small Change | +55 | [button] Close  @893,81 | 1:14.93 | 2nd of 4 | Your first time on this road. | Ahead of Bo Larkin for the first time. That horn is yours now, in the garage. Four to go. | Best time of all visitors | 1 | Sable Quill Engraver | Bob | 1:11.98 | 2 | You | 1:14.93 | Bob | on the road | Bo Larkin Lost property | on the road | From now on your ghost drives with you: a pale cart, on your best run. | [button] Y | Again  @851,404 | 31 | km/h",
+      "Bob saw: The Chutes | 60 | 4th | of 4 | R | puts you back on the road | E | twice gives up this race | Bo Larkin | Lost property | Lap | 1 | / 3 | 1:21.4 | First time on this road | 0 | km/h"
+     ],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/player/003-at-the-start.jpg",
+       "label": "Ann: at the start"
+      },
+      {
+       "file": ".tmp/journeys/player/004-race-FAILED.jpg",
+       "label": "Ann: race FAILED"
+      },
+      {
+       "file": ".tmp/journeys/player/005-race-FAILED.jpg",
+       "label": "Bob: race FAILED"
+      }
+     ],
+     "troubles": [],
+     "error": "Cannot read properties of undefined (reading 'count')"
+    },
+    {
+     "id": "breakers",
+     "title": "Finds the way into The Breakers",
+     "state": "unreached",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": []
+    },
+    {
+     "id": "waves",
+     "title": "Survives three waves",
+     "state": "unreached",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": []
+    },
+    {
+     "id": "tuppenny",
+     "title": "Finds the way into The Tuppenny",
+     "state": "unreached",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": []
+    },
+    {
+     "id": "arcade",
+     "title": "Beats a score at a cabinet",
+     "state": "unreached",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": []
+    },
+    {
+     "id": "spend",
+     "title": "Spends coins on something to wear",
+     "state": "unreached",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": []
+    },
+    {
+     "id": "wear",
+     "title": "Wears it, and the others can see it",
+     "state": "unreached",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": []
+    }
+   ]
+  },
+  {
+   "at": "2026-12-25T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
     "load": 0.12,
     "browsers": 0,
     "busy": false,
@@ -1932,324 +2288,6 @@
      "marks": {},
      "notes": [],
      "pictures": [],
-     "troubles": []
-    }
-   ]
-  },
-  {
-   "at": "2026-12-24T12:00:00.000Z",
-   "machine": {
-    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
-    "cores": 16,
-    "memoryGb": 30,
-    "system": "Windows_NT 10.0",
-    "node": "v24.13.1",
-    "load": 0.13,
-    "browsers": 1,
-    "busy": true,
-    "why": "1 other browser was drawing"
-   },
-   "size": [
-    1280,
-    720
-   ],
-   "quality": 2,
-   "only": null,
-   "id": "player",
-   "title": "4. Player",
-   "state": "failed",
-   "clean": true,
-   "ms": 99481,
-   "steps": [
-    {
-     "id": "arrival",
-     "title": "Arrives with a few coins to begin with",
-     "state": "passed",
-     "ms": 6099,
-     "proofs": [
-      "Ann has 60 coins"
-     ],
-     "marks": {},
-     "notes": [],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/player/001-arrival.jpg",
-       "label": "Ann: arrival"
-      }
-     ],
-     "troubles": []
-    },
-    {
-     "id": "chutes",
-     "title": "Finds the way into The Chutes",
-     "state": "passed",
-     "ms": 6187,
-     "proofs": [
-      "Ann is counted as a visitor of The Chutes"
-     ],
-     "marks": {},
-     "notes": [],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/player/002-The-Chutes.jpg",
-       "label": "Ann: The Chutes"
-      }
-     ],
-     "troubles": []
-    },
-    {
-     "id": "race",
-     "title": "Wins a race against somebody",
-     "state": "passed",
-     "ms": 85863,
-     "proofs": [
-      "Ann came in first of 2 in 70.13 s"
-     ],
-     "marks": {},
-     "notes": [],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/player/003-at-the-start.jpg",
-       "label": "Ann: at the start"
-      },
-      {
-       "file": ".tmp/journeys/player/004-the-result.jpg",
-       "label": "Ann: the result"
-      }
-     ],
-     "troubles": []
-    },
-    {
-     "id": "breakers",
-     "title": "Finds the way into The Breakers",
-     "state": "failed",
-     "ms": 1332,
-     "proofs": [],
-     "marks": {},
-     "notes": [
-      "Ann saw: The Chutes | 115 | Atlas | +40 Silver on Small Change | V | [button] Sky  @1093,53 | [button] List  @1164,53 (chosen) | [button] Close Atlas  @1228,53 | [tab] Brightest  @80,126 (chosen) | [tab] New  @146,126 | [tab] Friends here  @221,126 | [tab] Mine  @298,126 | [tab] Liked  @351,126 | [tab] Built by the house  @447,126 COVERED | [search] Search worlds  @379,179 COVERED (value \"\") | [list] Every kind | Adventure | Art | Build together | Calm | Club | Fight | Game | Home | Maze | Music | Parkour | Puzzle | Race | Spooky | Story | Town  @805,179 COVERED (value \"\") | [list] Usual order | Brightest first | Newest first | Most liked | Most visited | By name  @990,179 (value \"\") | [button] Make a world  @1162,179 | 14 worlds | [button] 2 people there | The Chutes | Built by the house | 2 | 0  @190,349 | [button] Overglass | Built by the house | 1 | 0  @490,349 | [button] The Light Library | Built by the house | 0 | 0  @790,349 | [button] The Night Bus | Built by the house | 0 | 0  @1090,349 | Bob | [button] Desire Lines | Built by the house | 0 | 0  @190,588 | [button] The Model Room | Built by the house | 0 | 0  @490,588 | [button] Once Round the Clock | Built by the house | 0 | 0  @790,588 | [button] The Picture House | Built by the house | 0 | 0  @1090,588 | 67 | km/h | [button] First Light | Built by the house | 0 | 0  @190,828 | [button] The Proving Stairs | Built by the house | 0 | 0  @490,828 | [button] The Repair Shop | Built by the house | 0 | 0  @790,828 | [button] The ",
-      "Bob saw: The Chutes | 60 | S | W | N | E | S | W | Now one of your own. All it needs is a name. | 2/7 | M | 2nd | of 2 | Lap | 1 | / 3 | 1:14.6 | First time on this road | 0 | km/h"
-     ],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/player/005-breakers-FAILED.jpg",
-       "label": "Ann: breakers FAILED"
-      },
-      {
-       "file": ".tmp/journeys/player/006-breakers-FAILED.jpg",
-       "label": "Bob: breakers FAILED"
-      }
-     ],
-     "troubles": [],
-     "error": "\"Search worlds\" is covered by div.race-end-main \"1:10.13 | Your first time on this road. | 1st of 2\""
-    },
-    {
-     "id": "waves",
-     "title": "Survives three waves",
-     "state": "unreached",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": []
-    },
-    {
-     "id": "tuppenny",
-     "title": "Finds the way into The Tuppenny",
-     "state": "unreached",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": []
-    },
-    {
-     "id": "arcade",
-     "title": "Beats a score at a cabinet",
-     "state": "unreached",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": []
-    },
-    {
-     "id": "spend",
-     "title": "Spends coins on something to wear",
-     "state": "unreached",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": []
-    },
-    {
-     "id": "wear",
-     "title": "Wears it, and the others can see it",
-     "state": "unreached",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": []
-    }
-   ]
-  },
-  {
-   "at": "2026-12-23T12:00:00.000Z",
-   "machine": {
-    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
-    "cores": 16,
-    "memoryGb": 30,
-    "system": "Windows_NT 10.0",
-    "node": "v24.13.1",
-    "load": 0.96,
-    "browsers": 3,
-    "busy": true,
-    "why": "96% of the processor was at work for others, 3 other browsers were drawing"
-   },
-   "size": [
-    1280,
-    720
-   ],
-   "quality": 2,
-   "only": null,
-   "id": "player",
-   "title": "4. Player",
-   "state": "incomplete",
-   "clean": true,
-   "ms": 17344,
-   "steps": [
-    {
-     "id": "arrival",
-     "title": "Arrives with a few coins to begin with",
-     "state": "passed",
-     "ms": 6074,
-     "proofs": [
-      "Ann has 60 coins"
-     ],
-     "marks": {},
-     "notes": [],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/player/001-arrival.jpg",
-       "label": "Ann: arrival"
-      }
-     ],
-     "troubles": []
-    },
-    {
-     "id": "chutes",
-     "title": "Finds the way into The Chutes",
-     "state": "absent",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": [],
-     "error": "Missing: the world \"chutes\", the service \"race\"."
-    },
-    {
-     "id": "race",
-     "title": "Wins a race",
-     "state": "absent",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": [],
-     "error": "Missing: the service \"race\". Not written: how a race begins and where its result is saved. The proof has to be a race:finish of Ann with place 1."
-    },
-    {
-     "id": "breakers",
-     "title": "Finds the way into The Breakers",
-     "state": "absent",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": [],
-     "error": "Missing: the world \"breakers\", the service \"combat\"."
-    },
-    {
-     "id": "waves",
-     "title": "Survives three waves",
-     "state": "absent",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": [],
-     "error": "Missing: the service \"combat\". Not written: how the waves are called and what is kept of them. The proof has to be a combat:wave with the number 3 and Ann among its players."
-    },
-    {
-     "id": "tuppenny",
-     "title": "Finds the way into The Tuppenny",
-     "state": "absent",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": [],
-     "error": "Missing: the world \"tuppenny\", the service \"arcade\"."
-    },
-    {
-     "id": "arcade",
-     "title": "Beats a score at a cabinet",
-     "state": "absent",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": [],
-     "error": "Missing: the service \"arcade\". Not written: which cabinet, and what its board is called. The proof has to be a row of Ann on that board, above the one that was there."
-    },
-    {
-     "id": "spend",
-     "title": "Spends coins on something to wear",
-     "state": "passed",
-     "ms": 4558,
-     "proofs": [
-      "the Front-page hat belongs to Ann",
-      "exactly 20 coins are gone, and the ledger says so"
-     ],
-     "marks": {},
-     "notes": [],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/player/002-trying-it-on.jpg",
-       "label": "Ann: trying it on"
-      }
-     ],
-     "troubles": []
-    },
-    {
-     "id": "wear",
-     "title": "Wears it, and the others can see it",
-     "state": "passed",
-     "ms": 6712,
-     "proofs": [
-      "the Front-page hat is saved as worn"
-     ],
-     "marks": {},
-     "notes": [],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/player/003-Ann-in-her-hat.jpg",
-       "label": "Bob: Ann in her hat"
-      }
-     ],
      "troubles": []
     }
    ]
