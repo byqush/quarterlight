@@ -7,7 +7,7 @@ import { PIT, PIT_FLOOR } from '../shared/plan.js';
 const SEEN = 34;                           // metres from the middle within which somebody who only watches reads along
 const WARN_MS = 2200;                      // the lamps over the shutters come on so long before they open
 const CARD_MS = 1000;
-const REST_MS = 900;                       // after the words of the buttons have changed a press counts for nothing: it was meant for the ones before
+const REST_MS = 900;                       // after the buttons have moved a click counts for nothing: it was meant for the one that stood there before
 const SETTLE = 600;                        // ms after a question of the Ring or the Lot in which no card comes: its keys are the same, and the last press was meant for that question
 const SOON_MS = 2500;                      // a card with less time than this left is not shown any more
 const NONE = { phase: 'open', wave: 0, until: 0, left: 0, total: 0, people: 0, ready: [], boss: null, best: null };
@@ -149,15 +149,17 @@ export function create(arena) {
     if (d.wave < 3) return 'After wave 3 the plate in the middle is lit. Then you may walk out with everything.';
     return 'Wave 5 is the Magnet.';
   }
-  const again = from => async () => { if (performance.now() < restUntil) return; app.ui.closeAll(); await send(from ? { do: 'down', from } : { do: 'down' }); };
+  // Enter and a gamepad press the button that has the light, wherever it stands now: they mean what they say (detail 0). Friends press at the same moment.
+  const again = from => async e => { if (e.detail > 0 && performance.now() < restUntil) return; app.ui.closeAll(); await send(from ? { do: 'down', from } : { do: 'down' }); };
   let body = null, restUntil = 0;
   const card = app.ui.panel({ id: 'arena.pit', title: 'The Pit', icon: 'coins', size: 'sm', bare: true, mount(el) { if (result) { body = el; restUntil = 0; fill(); } return () => { body = null; }; } });
   /** Friends may come up, or go down again, while somebody reads the card: it says what is true now. */
   function follow() {
     const n = state.phase === 'open' ? 0 : state.people, d = result;
     if (n === d.others) return;
+    const three = () => !!d.late && !d.others, was = three();         // the button for a later wave comes and goes, and the others move
     d.together = !n; d.others = n;
-    if (body) { restUntil = performance.now() + REST_MS; fill(); }
+    if (body) { if (three() !== was) restUntil = performance.now() + REST_MS; fill(); }
   }
   function fill() {
     const d = result, held = body.contains(document.activeElement);

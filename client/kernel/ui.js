@@ -10,6 +10,7 @@ import { createMenu, createPlayerMenu } from './ui-menu.js';
 import { createSettingsPanel } from './ui-settings.js';
 import { createHelp, createPerf } from './ui-overlays.js';
 import { createNav } from './ui-nav.js';
+import { createBack } from './ui-back.js';
 import { createLane } from './ui-lane.js';
 import { createOccupied } from './ui-occupied.js';
 import { signOf } from './ui-signs.js';
@@ -172,6 +173,8 @@ export function createUi(app) {
     if (e.key === 'Tab') { if (dialogs.any()) dialogs.tab(e); else if (panels.any()) panels.tab(e); return; }
     if (nav.arrow(e)) e.preventDefault();
   });
+
+  createBack(app);
 
   root.addEventListener('click', e => {
     const el = e.target.closest?.('button, select, input[type=checkbox], input[type=radio]');

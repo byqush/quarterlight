@@ -33,6 +33,8 @@ export default {
       /** Is this person on my list? The bus event 'social:friends' { ids } tells when the list changes. */
       isFriend: userId => c.friends.is(userId),
       inParty: () => Boolean(c.party.get()),
+      /** How many people are online in other worlds. A promise. */
+      elsewhere: () => c.friends.elsewhere().then(d => d.people.length + d.more),
     });
   },
 };

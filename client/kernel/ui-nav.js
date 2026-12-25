@@ -4,7 +4,7 @@
 // detail { button, repeat, stick }. button is one of PAD_BUTTONS; directions of the left stick come as Up, Down, Left and Right with
 // stick: true. Whoever calls preventDefault() keeps the press (the on-screen keyboard and the key settings do). Otherwise:
 //   directions walk or change a value, A presses, B goes one step back, LB and RB turn the pages of a panel, the menu button closes.
-import { focusables, isTyping, moveFocus, paintRange } from './ui-dom.js';
+import { firstOf, focusables, isTyping, moveFocus, paintRange } from './ui-dom.js';
 import { PAD_BUTTONS } from './player-keys.js';
 
 const FIRST_REPEAT = 380, NEXT_REPEAT = 130;    // ms while a direction is held
@@ -165,7 +165,7 @@ export function createNav(host) {
   }
 
   /** The control a view offers first. */
-  const focusTarget = root => { const all = focusables(root); return all.find(el => el.matches('[data-autofocus]')) ?? all.find(el => el.matches('.primary')) ?? all[0]; };
+  const focusTarget = root => { const all = focusables(root); return all.find(el => el.matches('[data-autofocus]')) ?? all.find(el => el.matches('.primary')) ?? firstOf(all); };
 
   function choose(root, el) {
     if (!el) { focusTarget(root)?.focus({ focusVisible: true }); return; }

@@ -123,7 +123,7 @@ export function create(shell) {
   const due = id => id === 'walk' || read.has(id) || (evening().n[id] ?? 0) < TWICE;
 
   function tell(step, now, lamps) {
-    if (called()) { call = true; say(step.ring, { keys: step.keys, step: lamps }); return; }
+    if (called()) { call = true; say(guide.turning(step, step.ring), { keys: step.keys, step: lamps }); return; }
     const { text, short, label, keys, at, making } = guide.line(step, now, shell.tour.home);
     if (!making && !due(step.id)) { silence(); return; }
     const found = at && app.interact.current() && guide.distance() < AT_HAND;

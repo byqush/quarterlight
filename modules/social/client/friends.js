@@ -133,6 +133,7 @@ export function createFriends(c) {
     run: p => (asks.has(p.id) ? answer(p.id, true) : sent.has(p.id) ? cancel(p.id) : ask(p.id)),
   });
 
+  const elsewhere = () => net.request('social.elsewhere');
   createFriendPages(c, {
     friends: () => [...friends.values()], asks: () => [...asks.values()], sent: () => [...sent.values()],
     /** 'friend', 'asks' (they asked me), 'sent' (I asked them) or null. */
@@ -141,13 +142,12 @@ export function createFriends(c) {
     share: () => share,
     async setShare(on) { share = (await net.request('social.share', { on })).share; },
     find: async name => (await net.request('social.friend.find', { name })).person,
-    ask, answer, cancel, drop, join, call,
-    elsewhere: () => net.request('social.elsewhere'),
+    ask, answer, cancel, drop, join, call, elsewhere,
     /** Runs fn after every change until the returned function is called. */
     watch(fn) { watchers.add(fn); return () => watchers.delete(fn); },
   });
 
   c.mutes.watch(tellPages);
 
-  return { list: () => [...friends.values()], is: id => friends.has(id), ask, call, join };
+  return { list: () => [...friends.values()], is: id => friends.has(id), ask, call, join, elsewhere };
 }

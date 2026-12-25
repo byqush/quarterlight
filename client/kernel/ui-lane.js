@@ -81,5 +81,7 @@ export function createLane(root, layers, lane, roomChanged) {
   window.addEventListener('resize', place);
   layers.panel.addEventListener('animationend', e => { if (e.animationName === 'panel-in') place(); });
 
-  return { place, /** How many messages may be seen at once. */ room: () => (where === 'head' || where === 'below' ? 1 : MANY) };
+  /** A phone held sideways: a second message would lie on the line above the buttons. */
+  const low = () => root.dataset.screen === 'small' && root.dataset.shape === 'wide';
+  return { place, /** How many messages may be seen at once. */ room: () => (where === 'head' || where === 'below' || low() ? 1 : MANY) };
 }

@@ -177,6 +177,8 @@ button.round:focus-visible { outline-offset: 6px; border-radius: 50%; }
   .panel-head > .icon { display: none; }
   .panel-head h2 { font-size: 1.2rem; white-space: normal; text-wrap: balance; }
   .panel-tools:not(:empty) { min-width: 2.75rem; }
+  .cab-deck:has(> :nth-child(5)) { flex-wrap: wrap; row-gap: 0.9rem; padding-top: 1.1rem; }          /* five or six ways out in one row would touch each other, and a word would break in the middle */
+  .cab-deck > .deck-key:nth-last-child(n + 5), .cab-deck > .deck-key:nth-last-child(n + 5) ~ .deck-key { flex-basis: 30%; }
 }
 .initials { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 3.4rem; height: 2.4rem; padding: 0 0.5rem; border-radius: var(--corner); background: var(--well); border: 2px solid var(--tone, var(--ash)); font: 400 1.6rem/1 var(--font-screen); color: var(--paper); }
 

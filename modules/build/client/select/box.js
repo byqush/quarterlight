@@ -155,7 +155,6 @@ export function createSelect(app, core, label, work, plate) {
     arrows: () => !!core.selection && !from,
     keeps: () => !!core.selection || !!from,                      // the block in the hand is what Fill and Replace take
     key(name, down) {
-      if (name === 'paste') { if (down) { if (core.clip) core.setTool('stamp', { clip: core.clip, title: 'Copy' }); else app.ui.toast(`Nothing is copied yet. Select something and ${app.input.device === 'keys' ? `press ${app.input.glyph('build.copy')}` : 'choose "Copy"'}.`); } return true; }
       if (name === 'all' && from) { if (down) drop(); return true; }
       if (name === 'extra' && !core.selection && !from && core.clip) { if (down) core.setTool('stamp', { clip: core.clip, title: 'Copy' }); return true; }      // a gamepad has no button of its own for it
       if (!core.selection || from) return ['copy', 'cut', 'remove', 'extra'].includes(name);

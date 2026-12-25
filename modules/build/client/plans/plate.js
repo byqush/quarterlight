@@ -18,7 +18,7 @@ export function createPlate(app, sites) {
 
   function draw(near) {
     const blocked = near && !near.rising && near.away.length ? inTheWay(near.away) : '';
-    const s = near?.view, state = !s ? '' : near.rising ? 'rising' : near.pouring ? 'pouring' : app.store.get('mode') === 'build' ? 'build' : near.gap <= REACH - 1 || app.interact.current?.()?.id === `build.site.${s.id}` ? 'here' : 'far';
+    const s = near?.view, state = !s ? '' : near.rising ? 'rising' : near.pouring ? 'pouring' : app.store.get('mode') === 'build' ? 'build' : app.interact.current?.()?.id === `build.site.${s.id}` ? 'here' : near.gap <= REACH - 1 ? 'turn' : 'far';
     const next = s ? `${s.id}|${s.left}|${s.count}|${s.helpers.map(p => p.name + p.n)}|${state}|${blocked}|${app.input.glyph('interact.use')}` : '';
     if (next === drawn) return;
     drawn = next;
@@ -39,6 +39,7 @@ export function createPlate(app, sites) {
       pouring: [icon('sparkles', 16), 'It flows. Move along the light.'],
       build: ['Stop building, then you can pour. Or place its blocks by hand.'],
       here: app.input.device === 'touch' ? ['Tap "Pour blocks". No tools needed.'] : ['Hold', h('kbd', null, app.input.glyph('interact.use')), 'and pour. No tools needed.'],
+      turn: app.input.device === 'touch' ? ['Look at the ghost. Then tap "Pour blocks".'] : ['Look at the ghost. Then hold', h('kbd', null, app.input.glyph('interact.use')), 'and pour.'],      // beside it with one's back to it: the key means nothing there, or something else
       far: ['Come closer to help.'],
     }[state]));
   }

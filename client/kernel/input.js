@@ -371,7 +371,7 @@ export function createInput(app) {
 
   /** Keys that turn the view: slowly at first, so that a tap aims, and faster when held. Up is up, whatever the mouse is set to. */
   function turnByKeys(dt) {
-    const x = count('look.right') - count('look.left'), y = count('look.down') - count('look.up');
+    const x = Math.sign(count('look.right') + count('turn.right') - count('look.left') - count('turn.left')), y = count('look.down') - count('look.up');
     keyed.ms = x || y ? Math.min(RUSH_MS, keyed.ms + dt * 1000) : 0;
     const speed = (TURN + (RUSH - TURN) * (keyed.ms / RUSH_MS) ** 2) * dt;
     keyed.x = x * speed; keyed.y = y * speed * 0.7;
@@ -450,5 +450,8 @@ export function createInput(app) {
   };
 
   for (const [id, label, keys, pad] of MOVES) action(id, { label, group: 'Moving', keys, pad });
+  // Whoever plays without a mouse tries the arrows first, to turn and not to step aside. So they turn until a mouse has moved. At a wheel they steer.
+  const bare = () => !mouseSeen && device === 'keys' && app.player.mode !== 'seat';
+  for (const [id, label, key] of [['turn.left', 'Turn left', 'ArrowLeft'], ['turn.right', 'Turn right', 'ArrowRight']]) action(id, { label, group: 'Moving', keys: [key], hidden: true, when: bare });
   return input;
 }

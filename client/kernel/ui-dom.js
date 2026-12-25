@@ -121,6 +121,9 @@ export function isTyping(el = document.activeElement) {
   return el.localName === 'input' && !['checkbox', 'radio', 'range', 'color', 'button', 'submit', 'file'].includes(el.type);
 }
 
+/** Where one begins in a view that nobody has walked through yet: at what it marked itself, otherwise after its head. The buttons up there lead out again. */
+export function firstOf(all) { return all.find(el => el.matches('[data-autofocus]')) ?? all.find(el => !el.closest('.panel-head')) ?? all[0]; }
+
 /** Keeps Tab inside the given elements. */
 export function trapTab(e, roots) {
   const all = roots.flatMap(focusables);
@@ -128,7 +131,7 @@ export function trapTab(e, roots) {
   const here = all.indexOf(document.activeElement), last = all.length - 1;
   if (e.shiftKey ? here > 0 : here >= 0 && here < last) return;     // the browser can do this step itself
   e.preventDefault();
-  all[e.shiftKey ? last : 0].focus();
+  (e.shiftKey ? all[last] : here < 0 ? firstOf(all) : all[0]).focus();
 }
 
 /**
@@ -138,7 +141,7 @@ export function trapTab(e, roots) {
 export function moveFocus(roots, dx, dy) {
   const all = roots.flatMap(focusables), from = document.activeElement;
   if (!all.length) return false;
-  if (!all.includes(from)) { all[0].focus({ focusVisible: true }); return true; }
+  if (!all.includes(from)) { firstOf(all).focus({ focusVisible: true }); return true; }
   const a = from.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
   let best = null, bestScore = Infinity;
   for (const el of all) {

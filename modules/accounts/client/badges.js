@@ -98,9 +98,14 @@ export function createBadges(a) {
       const el = build(), calm = ui.root.classList.contains('calm');
       const land = setTimeout(() => { el.classList.add('is-down'); app.audio.play('accounts:pin'); }, calm ? 0 : FALL_MS);
       layer.append(el);
-      const long = Math.max(ms(), (el.innerText.match(/\S+/g)?.length ?? 0) * WORD_MS);
-      setTimeout(() => el.classList.add('is-leaving'), long);
-      setTimeout(() => { clearTimeout(land); el.remove(); signs--; end(); next(); }, long + 260);
+      let off = null, timer = 0;
+      function leave() {
+        off(); clearTimeout(timer);
+        el.classList.add('is-leaving');
+        setTimeout(() => { clearTimeout(land); el.remove(); signs--; end(); next(); }, 260);
+      }
+      timer = setTimeout(leave, Math.max(ms(), (el.innerText.match(/\S+/g)?.length ?? 0) * WORD_MS));
+      off = app.bus.on('build:mode', ({ active }) => { if (active && ui.root.dataset.screen === 'small') leave(); });       // on a phone it hangs where the first block goes
     });
   }
   const plate = (label, pins, title, text) => h('div.accounts-award', { role: 'status' }, h('div.accounts-award-pins', { 'aria-hidden': 'true' }, pins),

@@ -8,6 +8,7 @@ const target = () => {
   const on = new Map();
   return {
     style: {}, addEventListener(type, fn) { on.set(type, [...(on.get(type) ?? []), fn]); }, dispatchEvent(e) { for (const fn of on.get(e.type) ?? []) fn(e); return true; },
+    removeEventListener(type, fn) { on.set(type, (on.get(type) ?? []).filter(f => f !== fn)); },
     setPointerCapture() {}, append() {}, prepend() {}, remove() {},
   };
 };
@@ -97,6 +98,16 @@ test('on a Mac nothing stays pressed when it was let go of while Cmd was down', 
   s.down('ControlLeft', { ctrlKey: true }); s.down('KeyA', { ctrlKey: true }); s.up('ControlLeft');
   assert.deepEqual(held(), ['left'], 'with Ctrl, whose letters are reported, it goes on as always');
   s.up('KeyA');
+});
+
+test('the arrows to the side turn whoever has no mouse, and step aside as soon as one has moved', () => {
+  const s = hands(), press = code => { s.down(code); s.frame(); const seen = [Math.sign(s.input.look.x), s.input.move.x]; s.up(code); s.frame(); return seen; };
+  assert.deepEqual([press('ArrowLeft'), press('ArrowRight'), press('KeyA')], [[-1, 0], [1, 0], [0, -1]]);
+  s.app.player.mode = 'seat';
+  assert.deepEqual(press('ArrowLeft'), [0, -1], 'at a wheel they steer');
+  s.app.player.mode = 'walk';
+  window.dispatchEvent({ type: 'pointermove', pointerType: 'mouse', movementX: 3, movementY: 0 });
+  assert.deepEqual([s.input.mouse, press('ArrowLeft'), press('ArrowRight')], [true, [0, -1], [0, 1]]);
 });
 
 test('with a gamepad the ways to walk and to look are called by their stick', () => {

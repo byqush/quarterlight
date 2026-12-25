@@ -14,10 +14,13 @@ The organisation: one director, 20 leads (L01 to L20), 100 workers (W01.1 to W20
 | Wave 2, depth | L01 World Engine, L02 Atmosphere, L03 Movement, L08 Realtime, L17 Sound and The Float, L20 Operations | done 2026-12-24: 16 modules, about 138,000 lines, 1,237 tests, the city view in 6 ms |
 | Wave 3, places and adventures | L12 Overglass, L13 The Hunt, L14 Racing, L15 The Breakers, L16 The Tuppenny, L19 Living World | done 2026-12-24: 21 modules, 1,745 tests, all six journeys run through |
 | Tonight and building | L18 the card for after the first ten minutes, L05 the first minute of building; each played by a second agent | done 2026-12-24, commit 16074f4 |
-| Start faster | three builders, one who measures old and new in turns | |
-| Readers | twelve readers go through the code, an opponent tries to refute each finding | |
-| Journeys and judges, round 1 | independent agents, `docs/BENCHMARKS.md` | |
-| Improvement rounds | the squads whose scores are lowest | |
+| Start faster | three builders, one who measures old and new in turns | done 2026-12-24: the title in 1.4 s instead of 3.1, a second visit asks for 2 files instead of 951 |
+| Readers | twelve readers go through the code, an opponent tries to refute each finding | done 2026-12-24: 119 findings held, all but two cured, each proof run again by somebody else |
+| Judges, round 1 | ten strangers play a frozen copy, an editor sorts | done 2026-12-24: 100 findings, scores in `docs/BENCHMARKS.md` |
+| Alone is not empty | L14, L17, L19, L12, L05, L11 and others: nine new things, and the repairs from round 1; each step checked by a second agent | done 2026-12-25, 2,300 tests |
+| Readers of the new code | six readers, six opponents | done 2026-12-25: 28 findings, all held, all cured |
+| Judges, round 2, and the last repairs | ten strangers and an editor; fifteen repairers with disjoint files and fifteen checkers | done 2026-12-25: 121 points cured, 2,477 tests in 254 files, all six journeys complete |
+| Judges, round 3 | five strangers on the finished state, and a sceptic for the last server code | |
 | Final check | clean install, launcher, guide, results | |
 
 Each wave: a lead plans and writes the skeleton, five workers build in parallel on disjoint files, the lead integrates and polishes, a wave integrator checks everything together,

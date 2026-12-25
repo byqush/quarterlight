@@ -25,7 +25,22 @@ test('half a block of ground is filled under what stands on it, and nothing else
   assert.deepEqual(under(1, 2, 4, 0), [], 'taking away fills nothing');
   assert.deepEqual(under(1, 2, 4, BRICK, 1, 1, 4, BRICK), [], 'what is built there itself is not touched');
   put(2, 1, 4, half(PLANK)); put(3, 0, 4, BRICK); put(4, 0, 4, 0);
-  assert.deepEqual(under(2, 2, 4, BRICK, 3, 2, 4, BRICK, 4, 2, 4, BRICK), [], 'a floor of planks stays, and so does a slab of grass on a wall or in the air');
+  assert.deepEqual(under(2, 2, 4, BRICK, 3, 2, 4, BRICK, 4, 2, 4, BRICK), [], 'a slab of planks in a row stays, and so does one of grass on a wall or in the air');
+});
+
+test('a pavement of slabs is filled under a house, and a slab that is no floor stays', () => {
+  const world = new VoxelWorld([1, 1, 1]), put = (x, y, z, c) => world.set(x, y, z, c), half = makeCell(PLANK, SHAPE.SLAB), under = (...cells) => groundUnder(world, info, cells);
+  for (let x = 0; x < 20; x++) for (let z = 0; z < 20; z++) put(x, 0, z, BRICK);
+  put(3, 1, 3, half);
+  assert.deepEqual(under(3, 2, 3, BRICK), [3, 1, 3, PLANK], 'a single one on level ground');
+  assert.deepEqual(under(3, 2, 3, half, 3, 2, 3, makeCell(BRICK, SHAPE.PLATE)), [], 'boards above each other are a shelf');
+  put(8, 1, 8, BRICK); put(9, 1, 8, BRICK); put(10, 1, 8, BRICK); put(9, 2, 8, half);
+  assert.deepEqual(under(9, 3, 8, BRICK), [], 'a slit in a wall');
+  put(14, 2, 14, half); put(15, 2, 14, half);
+  assert.deepEqual(under(14, 3, 14, BRICK), [], 'a table for two');
+  for (let x = 4; x < 9; x++) for (let z = 12; z < 17; z++) put(x, 5, z, half);
+  assert.deepEqual(under(4, 6, 12, BRICK, 6, 6, 14, makeCell(BRICK, SHAPE.STAIRS, 1)), [4, 5, 12, PLANK, 6, 5, 14, PLANK], 'a floor upstairs, its corner as well');
+  assert.deepEqual(under(6, 6, 14, makeCell(BRICK, SHAPE.SLAB, 0, true)), [], 'what hangs at the top of its cell');
 });
 
 test('soil is what a flower grows in', () => {
@@ -111,5 +126,19 @@ test('the first block sits on the ground, a flower does not catch it, a copy goe
     assert.match(await app(() => document.querySelector('.build-sel-label').textContent), /1 deeper/);
     await mouse(); await wait(400);
     assert.ok(await app(a => { const w = a.voxels.world; let n = 0; for (let x = 60; x < 69; x++) for (let y = 8; y < 13; y++) if ((w.get(x, y, 57) & 1023) === 5) n++; return n; }) === 2, 'both blocks are in the wall');
+
+    // What was copied comes back into the hand with Ctrl+V, whatever is in the hand now.
+    const tool = () => app(() => document.querySelector('.build-name').textContent), paste = () => page.keyboard.press('Control+v');
+    await key('2'); await wait(80); assert.equal(await tool(), 'Blocks');
+    await app(a => { a.__box = 0; a.bus.on('build:tool', e => { a.__box = e.tool.id; }); });
+    await paste(); await wait(150);
+    assert.ok((await app(a => a.ui.toasts?.length ?? [...document.querySelectorAll('.toast')].filter(t => /Nothing is copied yet/.test(t.textContent)).length)) > 0, 'and says so when there is nothing');
+    await aim([64.5, 8, 62.5]); await mouse(); await wait(300);
+    await app(a => a.use('build').use('select')); await wait(80);
+    await mouse(); await wait(80); await mouse(); await wait(150);
+    await page.keyboard.press('Control+c'); await wait(100);
+    await key('3'); await key('3'); await wait(80); assert.equal(await tool(), 'Blocks');          // the first press chooses the block with which a selection is filled
+    await paste(); await wait(150);
+    assert.equal(await app(a => a.__box), 'stamp');
   });
 });

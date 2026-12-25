@@ -64,6 +64,16 @@ test('in one\'s own world the block comes first, with words for the moment the t
   assert.deepEqual([s.line.text, s.line.form, s.line.keys], [stepOf('block').making, 'full', ['build.main']], 'the one sentence that belongs to building stays');
 });
 
+test('whoever plays without a mouse is told how one turns, until a mouse moves', async t => {
+  const s = stage(t);
+  s.app.input.mouse = false;
+  await s.enter();
+  assert.match(s.line.text, /turn\.left and turn\.right turn you\.$/);
+  s.app.input.mouse = true;
+  await s.wait(2000);
+  assert.doesNotMatch(s.line.text, /turn you/, 'a mouse says it by itself');
+});
+
 test('in the world of somebody else nobody is told what else there is to do, only that a step counted', async t => {
   for (const done of [['walk', 'use', 'look'], ['walk', 'use', 'look', 'door'], ALL.filter(id => id !== 'coin')]) {
     const s = stage(t, { world: OTHER, done });

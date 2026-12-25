@@ -13,8 +13,9 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bezel); color: var(--paper); }
-body { font-family: var(--font-ui); font-size: 1rem; line-height: 1.45; -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
+/* a swipe to the side must never reach the browser, which would take it for the way back and throw the game away */
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bezel); color: var(--paper); }
+body { font-family: var(--font-ui); font-size: 1rem; line-height: 1.45; -webkit-font-smoothing: antialiased; }
 canvas { display: block; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; touch-action: none; }
 

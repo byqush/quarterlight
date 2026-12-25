@@ -137,6 +137,9 @@ export function createGuide(shell) {
     return { text: `${text} ${way}.`, short: way, keys: [] };
   }
 
+  /** A mouse tells everybody at once how one turns. Whoever plays without one has to be told, as long as they have not walked. */
+  const turning = (step, text) => (step.turns && app.input.device === 'keys' && app.input.mouse === false ? `${text} ${app.input.glyph('turn.left')} and ${app.input.glyph('turn.right')} turn you.` : text);
+
   /** The line for a step as it is right now. at stays the same function, so the mark follows without a new line. */
   function line(step, now, home) {
     look(step, now, home);
@@ -147,7 +150,7 @@ export function createGuide(shell) {
       return { text, short: text, label: '', keys: known(step.makingKeys.map(id => (bare && id === 'build.main' ? 'build.bare.main' : id))), at: null, making: true };
     }
     const homely = AT_HOME.includes(step.id), here = homely ? atHome() : !!target, door = homely && !here && !!target;
-    const text = here ? step.say.replace('{thing}', target?.title.toLowerCase().replace(/^(?:the|an?) /, '') ?? '') : named(door ? step.door : step.away, home);
+    const text = turning(step, here ? step.say.replace('{thing}', target?.title.toLowerCase().replace(/^(?:the|an?) /, '') ?? '') : named(door ? step.door : step.away, home));
     return {
       ...told(text, step.short ?? step.title, keysFor(step, here), homely && !here ? (home ? `Go to ${home.name}` : MENU.worlds) : step.menu),        // that button stands at the foot of the menu
       label: door ? OWN_DOOR.label : step.label ?? target?.title ?? '', at: target && !building() ? at : null,        // nothing hangs before a wall somebody is working on
@@ -170,7 +173,7 @@ export function createGuide(shell) {
   }
 
   return {
-    line, button, ownDoor, inCity, atHome, named,
+    line, button, ownDoor, inCity, atHome, named, turning,
     /** Does a door of the ring that leads into a world of the player stand this close? The door under the coin is the one that is spoken of, but this one is theirs as well. */
     byRingDoor: metres => inCity() && shell.tour.lit.length > 0 && app.props.all('core:portal').some(p => shell.tour.lit.includes(p.data?.world) && Math.hypot(p.x - app.player.x, p.y - app.player.y, p.z - app.player.z) < metres),
     workshop: () => world()?.slug === WORKSHOP,

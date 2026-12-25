@@ -4,7 +4,7 @@
 //           everything else the server sees for itself. Of 'use' it sees only what is asked of it, and half of the things here open something in the browser
 //   title   the line in the panel            say   the sentence on the screen while it is the current step; {thing} is what the mark points at
 //   away    the same sentence when the thing it speaks of is not in this world       done   one dry word of praise
-//   ring    the sentence while the telephone on the terrace rings beside somebody who has not walked yet
+//   ring    the sentence while the telephone on the terrace rings beside somebody who has not walked yet            turns   true: whoever has no mouse reads with it how one turns
 //   keys    ids of input actions, 'walk' stands for the four walking keys            key    a key code: the action that lives there, whoever made it; null: no key but where the thing stands
 //           keys are shown where the thing stands, the action on key everywhere else
 //   mark    a mark of Overglass that shows the way                                   prop   a prop type that is better than the mark when it is there
@@ -20,7 +20,7 @@
 export const STEPS = [
   {
     id: 'walk', by: 'client', title: 'Stretch your legs', keys: ['walk'], mark: null,
-    ring: 'A telephone is ringing. Walk over and pick it up.',
+    ring: 'A telephone is ringing. Walk over and pick it up.', turns: true,
     say: 'Walk along the railing. The city is worth a look.', away: 'Walk a little. The best things stand off the path.', done: 'Both legs work.',
   },
   {

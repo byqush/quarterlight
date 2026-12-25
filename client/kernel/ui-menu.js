@@ -16,7 +16,7 @@ const TRAIL = 'ql.trail';       // the way back survives F5, but not the tab
 export function createMenu(app, ui, panels) {
   function goodbye() {
     ui.closeAll();
-    ui.fade(1, 260).then(() => location.assign(location.pathname));       // a fresh page is the cleanest way back to the title
+    ui.fade(1, 260).then(() => location.replace(location.pathname));      // a fresh page is the cleanest way back to the title
   }
 
   async function savePassword() {
@@ -139,7 +139,7 @@ export function createMenu(app, ui, panels) {
       h('div.cab-marquee', null, h('i.bulbs.chase', { 'aria-hidden': 'true' }), h('strong', null, 'QUARTERLIGHT'), h('i.bulbs.chase', { 'aria-hidden': 'true' })),
       h('div.cab-glass.screen', null,
         h('p', null, h('span.truncate', null, !me ? 'YOU\'VE GOT NEXT' : phone && me.name.length > 9 ? me.name : `${hello}, ${me.name}`), h('span.cab-coins', null, `◎ ${fmt(app.store.get('coins', 0))}`)),
-        world ? h('p.cab-where', null, h('span.truncate', null, world.name), h('span', null, here === 1 ? 'JUST YOU HERE' : `${here} PEOPLE HERE`)) : null),
+        world ? h('p.cab-where', null, h('span.truncate', null, world.name), company(here)) : null),
       h('nav.cab-groups', { 'aria-label': 'Menu', class: shown.length < 2 ? 'is-single' : '' }, h('div.cab-columns', null, shown.map(g => h('section', null, h('h3.label', null, g.title), g.items.map(entry))))),
       h('div.cab-deck', null,
         deckButton('is-ember', 'play', 'Resume', () => ui.closeAll()),
@@ -155,6 +155,13 @@ export function createMenu(app, ui, panels) {
     look();
     const watch = setInterval(look, DEVICE_LOOK), off = moreSign(el.querySelector('.cab-groups'));
     return () => { clearInterval(watch); off(); };
+  }
+  /** Who is here, and as soon as it is known how many are somewhere else: two friends in two worlds must not both believe to be alone. */
+  function company(here) {
+    const line = h('span', null, here === 1 ? 'JUST YOU HERE' : `${here} PEOPLE HERE`);
+    const ask = async () => { const n = await app.tryUse?.('social')?.elsewhere?.(); if (n) line.textContent = here === 1 ? `JUST YOU, ${n} ELSEWHERE` : `${here} HERE, ${n} ELSEWHERE`; };
+    ask().catch(() => {});                       // the line is down: what stands there stays
+    return line;
   }
   /** What stands in it may change while it is open, also behind another page: whoever has just given their name a password looks after the place, and finds the control room. */
   function mount(el) {

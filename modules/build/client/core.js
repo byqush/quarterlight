@@ -275,6 +275,11 @@ export function createCore(app) {
     work: null,
     /** A list on the screen that a gamepad goes through while the game runs on: { step(by), pick(), close() }, or null. */
     menu: null,
+    /** Takes what was copied last into the hand, whatever tool is there now. */
+    paste() {
+      if (core.clip) core.setTool('stamp', { clip: core.clip, title: 'Copy' });
+      else app.ui.toast(`Nothing is copied yet. Select something and ${app.input.device === 'keys' ? `press ${app.input.glyph('build.copy')}` : 'choose "Copy"'}.`);
+    },
     /** Set by the selection part while mirrors stand: (cells) -> cells with their reflections. */
     symmetry: null,
     /** Set by the company part. push(entry), undo(), redo(), clear(), undos, redos. */
@@ -309,6 +314,7 @@ export function createCore(app) {
       else if (name === 'tip') core.setStyle({ tip: !core.tip });
       else if (name === 'shape' || name === 'shapeBack') core.setStyle({ shape: core.shape + (name === 'shape' ? 1 : 7) });
       else if (name === 'all' && selection) core.select(null);
+      else if (name === 'paste') core.paste();
     },
   };
   const visible = () => tools.filter(t => !t.hidden);
