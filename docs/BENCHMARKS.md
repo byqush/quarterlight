@@ -60,6 +60,29 @@ Independent agents that did not build the thing play it and look at it. Same que
 
 (newest first)
 
+### 2026-12-25, the finished state after the last look, measured by the director on a quiet machine
+
+| Overglass, 1600x900 | median ms | 95th percentile | JavaScript | graphics chip | draw calls | triangles |
+| --- | --- | --- | --- | --- | --- | --- |
+| quality 1, ahead | 8.5 | 10.8 | 3.6 | 5.3 | 242 | 582,000 |
+| quality 2, ahead | 8.5 | 10.6 | 3.6 | 5.5 | 246 | 646,000 |
+| quality 2, left | 11.0 | 12.3 | 3.0 | 6.8 | 178 | 437,000 |
+| quality 2, behind | 9.0 | 10.6 | 2.7 | 5.3 | 111 | 268,000 |
+| quality 2, right | 10.0 | 11.8 | 2.6 | 6.3 | 141 | 387,000 |
+| quality 2, above | 7.4 | 9.0 | 3.1 | 4.7 | 219 | 593,000 |
+| quality 3, ahead | 8.6 | 10.3 | 3.8 | 5.6 | 247 | 650,000 |
+
+| Measure | Result | Target |
+| --- | --- | --- |
+| Server tick, 40 bots, 95th percentile | 1.05 ms | 8 ms |
+| Traffic to one client | 14.8 kB/s | 60 kB/s |
+| To the title / PRESS START to the city / into a new world | 1.7 / 3.7 / 2.5 s | 6 s each |
+| Block placed: to me / to a friend, median | 16.1 / 13.1 ms | 50 / 150 ms |
+| Page memory after ten world changes | 1.04 times | 1.3 times |
+| Blocks lost: server stopped / killed | 0 of 60 / 5 of 60, the oldest 0.4 s old | 0 / the last 2 s |
+| Journeys complete | 6 of 6, 43 steps | 6 |
+| Tests | 2,557 of 2,557 in 269 files, 596 s | all |
+
 ### 2026-12-25, after the last repairs, measured by the director on a quiet machine
 
 | Overglass, 1600x900 | median ms | 95th percentile | JavaScript | graphics chip | draw calls | triangles |

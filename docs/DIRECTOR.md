@@ -21,7 +21,10 @@ The organisation: one director, 20 leads (L01 to L20), 100 workers (W01.1 to W20
 | Readers of the new code | six readers, six opponents | done 2026-12-25: 28 findings, all held, all cured |
 | Judges, round 2, and the last repairs | ten strangers and an editor; fifteen repairers with disjoint files and fifteen checkers | done 2026-12-25: 121 points cured, 2,477 tests in 254 files, all six journeys complete |
 | Judges, round 3, and a small last round | five strangers on the finished state, a sceptic for the last server code; five repairers and five checkers | done 2026-12-25: all nine questions went up, 47 of 48 findings and three faults of the server cured |
-| Final check | clean install, launcher, guide, results | |
+| The last look | a host who knows only the guide, an evening for two, a reader of everything new | done 2026-12-25: twelve findings, all cured |
+| Final check | clean install, launcher, guide, results | done 2026-12-25: 2,557 tests in 269 files, all six journeys, all targets of `docs/BENCHMARKS.md` |
+
+This log names many files in `.tmp`. They were working copies, pictures and reports, and are gone. The scripts that called the agents together stand in [organisation](organisation/README.md) in a form that can be used again.
 
 Each wave: a lead plans and writes the skeleton, five workers build in parallel on disjoint files, the lead integrates and polishes, a wave integrator checks everything together,
 the director looks at it and saves a version in git.
