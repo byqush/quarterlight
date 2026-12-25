@@ -1,7 +1,7 @@
 // The bodies of the end: the plaque under the great coin, the last cabinet that comes up through it, the same cabinet in the world it made, and the stone with
 // two names. The cabinet moves by the clock of the server, so everybody in the city sees the same. Owner: W13.5.
 import { PROP, QUARTERS } from '../../shared/ids.js';
-import { HOLDER, PLAQUE, SHOW, THING } from '../../shared/defs/traces.js';
+import { GIFT, HOLDER, PLAQUE, SHOW, THING } from '../../shared/defs/traces.js';
 import { coinModel } from '../coin.js';
 import { labelModel } from '../label.js';
 import { lightOf, pointOf } from '../lib.js';
@@ -17,6 +17,15 @@ const BLINK_MS = 530, NEAR = 26;
 
 const clamp = v => Math.min(1, Math.max(0, v)), soft = v => { const t = clamp(v); return t * t * (3 - 2 * t); };
 const all = QUARTERS.map(q => q.id);
+/** A long line in two, cut at the space nearest to its middle: in one it would be too small to read from two metres. */
+function halves(text) {
+  if (text.length <= 44) return [text];
+  const mid = text.length / 2, spaces = [...text.matchAll(/ /g)].map(m => m.index).filter(i => Math.abs(i - mid) < mid / 2);
+  if (!spaces.length) return [text];
+  const at = spaces.reduce((best, i) => (Math.abs(i - mid) < Math.abs(best - mid) ? i : best));
+  return [text.slice(0, at), text.slice(at + 1)];
+}
+
 export const QUESTION = 'WHAT WOULD YOU BUILD?';
 
 /** How many quarters lie in their slots at a moment of the show. */
@@ -205,15 +214,20 @@ export function registerThings(hunt, { use, typed }) {
       return view;
     },
     update(view) {
-      const u = view.userData, name = app.store.get('world')?.ownerName ?? '';
-      if (name === u.shown) return;
-      u.shown = name;
-      const { g, map } = u.pic;
+      const u = view.userData, name = app.store.get('world')?.ownerName ?? '', gift = app.store.get('state')?.[GIFT] ?? null;
+      if (name === u.shown && gift === u.gift) return;
+      u.shown = name; u.gift = gift;
+      const { g, map } = u.pic, up = gift ? 44 : 0;          // the giver of the fourth quarter stands below both, with what they said
       g.fillStyle = '#b9aeb0'; g.fillRect(0, 0, 1024, 400);
       g.strokeStyle = '#6c6268'; g.lineWidth = 6; g.strokeRect(20, 20, 984, 360);
       const cut = (text, y, px, font) => { g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, text, 880, px, font); g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillText(text, 512, y + 3); g.fillStyle = '#2b2430'; g.fillText(text, 512, y); };
-      cut('IDA ARKWRIGHT', name ? 122 : 200, 96, px => `${px}px ${SIGN}`);
-      if (name) { cut('AND', 204, 44, px => `600 ${px}px ${TIGHT}`); cut(name.toUpperCase(), 288, 96, px => `${px}px ${SIGN}`); }
+      cut('IDA ARKWRIGHT', name ? 122 - up : 200, 96 - up / 2, px => `${px}px ${SIGN}`);
+      if (name) { cut('AND', 204 - up * 1.3, 44 - up / 4, px => `600 ${px}px ${TIGHT}`); cut(name.toUpperCase(), 288 - up * 1.7, 96 - up / 2, px => `${px}px ${SIGN}`); }
+      if (name && gift) {
+        const said = gift.line ? halves(`"${gift.line}"`) : [], two = said.length > 1, small = px => `600 ${px}px ${TIGHT}`;
+        cut(`The fourth pane is from ${gift.from}${gift.line ? ':' : '.'}`, two ? 262 : gift.line ? 272 : 304, two ? 48 : 60, small);
+        said.forEach((words, i) => cut(words, two ? 308 + i * 44 : 336, two ? 44 : 60, small));
+      }
       map.needsUpdate = true;
     },
     dispose(view) { view.userData.pic.map.dispose(); },

@@ -1,6 +1,8 @@
 // The townsfolk hold a quarter, too. Whoever plays alone can be given the fourth one by a friend who has really become one. Owner: W13.1.
 //
 // The people belong to modules/folk; their ids are saved there and never change. voice repeats their rule, so that nobody writes a line in the wrong mouth.
+import { CITY } from '../../shared/ids.js';
+
 export const CLOSE = 70;                         // friendship from which somebody gives theirs away
 
 export const GIVERS = [
@@ -37,16 +39,32 @@ export const GIVERS = [
 export function createFriends(hunt) {
   const { k, engine } = hunt;
 
-  /** The townsperson who likes this player best: { id, name, points, mark } or null when there are none on this server, or nobody knows them. */
+  /** The townsperson who likes this player best, as nextStep wants it, or null when there are none on this server, or nobody knows them. */
   function best(userId) {
     const folk = k.tryUse('folk');
     if (!folk?.friendship) return null;
-    let top = null;
+    let top = null, most = 0;
     for (const g of GIVERS) {
       const points = Number(folk.friendship(userId, g.id)) || 0;
-      if (points > (top?.points ?? 0)) top = { id: g.id, name: g.name, points, mark: `folk-${g.mark}` };
+      if (points > most) { most = points; top = g; }
     }
-    return top;
+    return top && { id: top.id, name: top.name, mark: markOf(top), close: most >= CLOSE, left: folk.left?.(userId, top.id) ?? null };
+  }
+  const markOf = g => `folk-${g.mark}`;
+
+  /** Where a promised favour is done: the mark, the thing or the person it needs, or the player's own world. */
+  function goalOf({ where, title }, asker) {
+    const person = GIVERS.find(g => g.id === where?.person) ?? asker, home = where?.home && k.worlds.get(where.home.id);
+    if (home) return { world: home.slug, label: home.name };
+    if (where?.mark || where?.prop) return { world: CITY, mark: where.mark, prop: where.prop, label: title };
+    return { world: CITY, mark: markOf(person), label: person.name };
+  }
+  /** The one favour that comes next for this player, as the people of the city see it themselves. See nextStep. */
+  function tonight(userId) {
+    const folk = k.tryUse('folk'), next = folk?.next?.(userId), g = GIVERS.find(one => one.id === next?.who);
+    if (!g) return null;
+    const kind = next.kind === 'talk' ? 'none' : next.kind;
+    return { kind, id: g.id, name: g.name, title: next.title ?? '', left: folk.left?.(userId, g.id) ?? null, go: kind === 'open' ? goalOf(next, g) : { world: CITY, mark: markOf(g), label: g.name } };
   }
 
   const may = (userId, g) => engine.started(userId) && !engine.has(userId, 'fourth') && (Number(k.tryUse('folk')?.friendship?.(userId, g.id)) || 0) >= CLOSE;
@@ -67,5 +85,5 @@ export function createFriends(hunt) {
     }
   }
 
-  return { best, start, here: () => !!k.tryUse('folk')?.friendship };
+  return { best, tonight, start, here: () => !!k.tryUse('folk')?.friendship };
 }

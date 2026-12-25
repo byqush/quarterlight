@@ -1,11 +1,9 @@
 // What stands in the world that came out of the last cabinet besides the cabinet and the stone: her coin with the sun behind it, both names in lights, her tape
 // recorder, and the little stakes at the first blocks. Whoever owns the world may move or take away each of them. Owner: W13.5.
 import { QUARTERS } from '../../shared/ids.js';
-import { GREAT, THING } from '../../shared/defs/traces.js';
+import { GIFT, GREAT, THING } from '../../shared/defs/traces.js';
 import { labelModel } from '../label.js';
-import { pointOf } from '../lib.js';
 import { faces, fit, picture } from '../traces/things.js';
-import { SOUND } from '../traces/sounds.js';
 
 const R = GREAT.r, LIFT = GREAT.lift, THICK = 0.55;
 const PANES = [[-0.225, 0.25], [0.225, 0.25], [-0.225, -0.2], [0.225, -0.2]], PANE = [0.36, 0.38];        // as in coinModel(), in parts of the radius
@@ -45,14 +43,17 @@ export function registerPlace(hunt, { speaking }) {
     },
   });
 
-  // ── both names in lights ────────────────────────────────────────────────
-  function paintNames({ g, map }, name) {
+  // ── the names in lights ─────────────────────────────────────────────────
+  // Right under the open pane, so whoever gave the fourth quarter stands there as well, smaller: it was theirs before.
+  function paintNames({ g, map }, name, from) {
     g.fillStyle = '#fff0cf'; g.fillRect(0, 0, NW, NH);
     g.strokeStyle = '#8a2440'; g.lineWidth = 10; g.strokeRect(16, 16, NW - 32, NH - 32);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#8a2440';
     const write = (text, y, px) => { fit(g, text, NW - 130, px, k => `${k}px ${SIGN}`); g.fillText(text, NW / 2, y); };
-    write('IDA ARKWRIGHT', name ? 118 : NH / 2 + 8, 150);
-    if (name) { g.fillStyle = '#17605a'; write(name.toUpperCase(), 274, 150); }
+    const px = from ? 118 : 150;
+    write('IDA ARKWRIGHT', !name ? NH / 2 + 8 : from ? 92 : 118, px);
+    if (name) { g.fillStyle = '#17605a'; write(name.toUpperCase(), from ? 208 : 274, px); }
+    if (name && from) { g.fillStyle = '#8a5a12'; write(`THE FOURTH PANE: ${from.toUpperCase()}`, 312, 68); }
     map.needsUpdate = true;
   }
   props.model(THING.names, {
@@ -67,10 +68,10 @@ export function registerPlace(hunt, { speaking }) {
       return view;
     },
     update(view) {
-      const u = view.userData, name = app.store.get('world')?.ownerName ?? '';
-      if (name === u.shown) return;
-      u.shown = name;
-      paintNames(u.pic, name);
+      const u = view.userData, name = app.store.get('world')?.ownerName ?? '', from = app.store.get('state')?.[GIFT]?.from ?? '';
+      if (name === u.shown && from === u.from) return;
+      u.shown = name; u.from = from;
+      paintNames(u.pic, name, from);
     },
     dispose(view) { view.userData.pic.map.dispose(); },
   });
@@ -93,9 +94,8 @@ export function registerPlace(hunt, { speaking }) {
       if (speaking()) return;
       const { text } = await app.props.use(prop.id);
       silence?.();
-      playing = performance.now() + 1600 + text.length * 55;
-      app.audio.play(SOUND.tape, { at: pointOf(prop, [0, 0.7, 0]) });
-      silence = hunt.say(text, { after() { playing = 0; } });
+      const until = playing = performance.now() + 1600 + text.length * 55, rest = () => { if (playing === until) playing = 0; };
+      silence = hunt.say(text, { after: rest, cut: rest });
     },
   });
   app.bus.on('world:leave', () => { silence?.(); silence = null; playing = 0; });

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { CITY, MSG, PROP } from '../shared/ids.js';
-import { COIN, HOLDER, THING, TRACE } from '../shared/defs/traces.js';
+import { COIN, GIFT, HOLDER, THING, TRACE } from '../shared/defs/traces.js';
 import { LAST } from '../server/traces/book.js';
 import { server } from '../../../tools/testkit.mjs';
 
@@ -71,6 +71,7 @@ test('four quarters, two clicks: one public world, one coin, and the second pers
     assert.deepEqual([told.here, told.name, told.tape], [true, 'A lighthouse', LAST.text], 'she has the last word');
     assert.equal((await ann.c.request(MSG.page, {})).finale.tape.text, LAST.text, 'and it can be played again');
     assert.equal(k.rooms.playerOf(ann.id).room.world.id, world.id);
+    assert.deepEqual(k.rooms.playerOf(ann.id).room.state.get(GIFT), { from: 'The baker', line: 'Eat something.' }, 'whoever gave the fourth quarter stands in it, too');
 
     bob.stand();
     for (let i = 0; i < 60 && (await bob.look()).kind !== 'cabinet'; i++) await new Promise(r => setTimeout(r, 200));

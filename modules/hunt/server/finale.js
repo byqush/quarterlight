@@ -4,7 +4,7 @@
 // repeated: the intent is noted, the world is made, the end is written. Whatever interrupts them, the next look at the plaque or the next visit goes on where
 // it stopped, and never makes a second world.
 import { CITY, LINE, MARK, MSG, PROP, QUARTERS, SCHEMA } from '../shared/ids.js';
-import { SHOW, THING, TRACE } from '../shared/defs/traces.js';
+import { GIFT, SHOW, THING, TRACE } from '../shared/defs/traces.js';
 import { createCabinets } from './finale/cabinet.js';
 import { createCoin } from './finale/coin.js';
 import { LAST } from './traces/book.js';
@@ -61,6 +61,7 @@ export function create(hunt) {
       engine.setNote(userId, WANTS, null);
       coin.first(userId);                                              // theirs when it still lies on the glass, whatever their place is
     });
+    for (const room of k.rooms.byWorld(world.id)) engrave(room);       // after an interruption somebody may stand in it already
   }
   /** Goes on where something was interrupted. True when that made an end of it. */
   function resume(userId) {
@@ -123,6 +124,14 @@ export function create(hunt) {
       p.send(TRACE.done, { ...done, here, tape: here ? LAST.text : '' });
     });
   });
+
+  /** The third name in that world: whoever gave the fourth quarter. It is told each time the world opens, so worlds from before have it as well. */
+  function engrave(room) {
+    if (room.world.template !== TEMPLATE || !room.world.ownerId) return;
+    const mine = engine.state(room.world.ownerId), fourth = mine.finale?.world === room.world.id && mine.quarters.find(q => q.id === 'fourth');
+    if (fourth?.from) room.state.set(GIFT, { from: fourth.from.name, line: fourth.line });
+  }
+  k.bus.on('room:open', ({ room }) => engrave(room));
 
   /** The recorder beside the bench: whoever has answered her question hears it as often as they like, in anybody's world. */
   k.props.handle(THING.tape, {

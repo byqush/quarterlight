@@ -35,9 +35,10 @@ export function createTools(app) {
     /** false: light must stay steady. Fade instead of flicker. */
     flashes: () => app.settings.get('shell.flashes') !== false,
     /** Somebody speaks: Ida on tape by default. The words are always written, because the voice has none. traces.js gives it its sound. -> stop() */
-    say(text, { who = 'Ida', ms = 1600 + text.length * 55 } = {}) {
+    say(text, { who = 'Ida', ms = 1600 + text.length * 55, after = null } = {}) {
       const shell = app.tryUse('shell');
       if (shell?.caption) shell.caption(text, { who, ms }); else app.ui.toast(`${who}: ${text}`, { ms });
+      if (after) setTimeout(after, ms);
       return () => {};
     },
     /** Opens the journal, at a page when one is named: 'quarters', 'traces'. Filled by journal.js. */

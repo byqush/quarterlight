@@ -9,7 +9,7 @@ export const X0 = 64, FLOOR = 8;
  * that falls out of the doorway, box says where somebody is inside (feet: x0, z0, x1, z1), door is the middle of the opening and the yaw of its front.
  */
 export const ROOMS = [
-  { id: 'pier', title: 'THE LAST DAY OF SUMMER', name: 'The Last Day of Summer', color: '#ff9a52', box: [X0 + 0, 40, X0 + 44, 90], door: [X0 + 53, 64.5, Math.PI / 2], bed: 'hunt:memory-sea' },
+  { id: 'pier', title: 'THE LAST DAY OF SUMMER', name: 'The Last Day of Summer', color: '#ff9a52', box: [X0 + 0, 40, X0 + 51, 90], door: [X0 + 53, 64.5, Math.PI / 2], bed: 'hunt:memory-sea' },
   { id: 'launderette', title: 'TANSY STREET', name: 'Tansy Street', color: '#58e0d0', box: [X0 + 53, 46, X0 + 59, 59], door: [X0 + 56.5, 62, 0], bed: 'hunt:memory-drums' },
   { id: 'hall', title: 'AFTER CLOSING', name: 'After Closing', color: '#ff5f86', box: [X0 + 69, 44, X0 + 85, 59], door: [X0 + 71.5, 62, 0], bed: 'hunt:memory-hum' },
   { id: 'van', title: 'NO CALLS BEFORE NOON', name: 'No Calls Before Noon', color: '#7fb0ff', box: [X0 + 77.5, 62, X0 + 89, 67], door: [X0 + 75, 64.5, -Math.PI / 2], bed: 'hunt:memory-rain' },
@@ -89,6 +89,7 @@ export const PROPS = [
   still('evening-seat', 'Chair', SHAPES.seat.size, touch('seat', 'Turn the chair')),
   still('evening-lamp', 'Lamp', SHAPES.lamp.size, touch('lamp', prop => BURN[prop?.data?.kind] ?? 'Light this lamp')),
   still('evening-coin', 'Coin', [0.16, 0.16, 0.16], { colliders: 'none', use: 'Move the coin', range: REACH, data: { hang: 0 }, schema: { hang: 'int:0..2' } }),
+  moving('evening-kettle', 'Kettle on the boil', [0.36, 0.36, 0.3], { colliders: 'none', use: 'Turn off the kettle', range: REACH }),
   still('corner-bits', 'Cash box and hook', [1.6, 1.2, 0.5], { ...wall }),
   still('tag', 'Inventory tag', [0.24, 0.3, 0.05], { colliders: 'none', data: { text: 'ITEM 0417' }, schema: { text } }),
   moving('tube', 'Regulation light', [2.4, 0.2, 0.3], { colliders: 'none', light: { rgb: [7, 10, 13], at: [0, -0.4, 0] } }),

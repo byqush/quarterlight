@@ -10,7 +10,7 @@ import { WorldBuilder } from '../../../server/kernel/builder.js';
 import core from '../../core/shared/index.js';
 import hunt from '../shared/index.js';
 import { MSG, SLUG } from '../shared/ids.js';
-import { STATE, THING } from '../shared/defs/craft.js';
+import { PROPS, STATE, THING } from '../shared/defs/craft.js';
 import { AWARD_MS } from '../server/craft.js';
 import { SOLUTION } from '../server/craft/answer.js';
 import { MOST_BLOCKS, pack, unpack } from '../server/craft/keep.js';
@@ -100,6 +100,11 @@ const run = (from, to, cell = WOOD) => {
   const out = [], step = from.map((v, i) => Math.sign(to[i] - v)), p = [...from];
   for (;;) { out.push(...p, cell); if (p.every((v, i) => v === to[i])) return out; for (let i = 0; i < 3; i++) p[i] += step[i]; }
 };
+
+test('the broom reaches less far than the lever beside it, so that nobody clears the frame who wants to let the coin go', () => {
+  const range = id => PROPS.find(p => p.id === id).range;
+  assert.ok(range(THING.broom) <= range(THING.lever) / 2);
+});
 
 test('the world is built without a warning and never solves itself', () => {
   assert.deepEqual(warnings, []);

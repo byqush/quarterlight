@@ -10,7 +10,10 @@ export const TAPES = {
 
 /** Said once in the whole Hunt, when the room is hers again. */
 export const HOME = 'Back in a minute. If the kettle is off by then, you were here. Thank you.';
-export const WRONG = 'Somebody has been tidying. This is not how she left it.';
+/** The switch was pulled and it is not right: how many of the five are, never which. */
+export const wrong = right => (right ? `${['', 'One', 'Two', 'Three', 'Four'][right]} of the five ${right === 1 ? 'is' : 'are'} how I left ${right === 1 ? 'it' : 'them'}.` : 'Somebody has been tidying. None of the five is how I left it.');
+/** For whoever turns the kettle off. Nothing depends on it. */
+export const KETTLE = 'So you were here.';
 
 const COUNT = ['', 'one', 'two', 'three'];
 const list = words => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);

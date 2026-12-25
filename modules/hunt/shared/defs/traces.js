@@ -28,6 +28,8 @@ export const TRACE = {
 
 /** Key in the state of a room of the city: { id, name } who has Ida's coin, { id: null } while it changes hands. Missing: it is still on the glass. */
 export const HOLDER = 'hunt.coin';
+/** Key in the state of the world that came out of an answer: { from, line } who gave its owner the fourth quarter, and what they said with it. */
+export const GIFT = 'hunt.gift';
 
 /** The plaque in metres, seen from its front: where the slots are, and where the cabinet comes up through the floor. Both sides know it. */
 export const PLAQUE = { wide: 3, foot: 0.16, plate: [-0.68, 1.5, 1.4], slots: [-0.525, -0.175, 0.175, 0.525], slotY: 1.13, hatch: 0.86, depth: 0.99 };
@@ -98,6 +100,6 @@ export const HELP = [
     id: 'hunt:plaque', title: 'The plaque and the last cabinet', group: 'The Hunt',
     body: 'At the foot of the great coin stands a plaque with four slots. It shows the quarters you hold, and who has Ida\'s coin. If that person deletes their account, the coin goes to whoever was the first to answer among those who are left.\n\n'
       + 'Four quarters wake the last cabinet. It asks one question. Take your time: you can step back and return whenever you like, and what you wrote is still there.\n\n'
-      + 'Your answer becomes a world, open to everybody, with two names on it. It belongs to you, and you can build in it at once. What stands there is yours as well: blocks go like any block, and the tool for things takes away the coin, the marquee and the rest. Her last tape lies beside the bench. It plays for whoever has answered, as often as they like.',
+      + 'Your answer becomes a world, open to everybody, with two names on it, and below them the name of whoever gave you the fourth quarter. It belongs to you, and you can build in it at once. What stands there is yours as well: blocks go like any block, and the tool for things takes away the coin, the marquee and the rest. Her last tape lies beside the bench. It plays for whoever has answered, as often as they like.',
   },
 ];

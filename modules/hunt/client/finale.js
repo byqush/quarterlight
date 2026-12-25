@@ -82,7 +82,7 @@ export function create(hunt) {
           if (now !== visit) return;
           app.net.request(TRACE.told).catch(err => app.log.warn('Her last tape will play once more:', err.message));
           timer = setTimeout(over, REST_MS);
-        } });
+        }, cut: over });                   // she plays again at the next visit, but nothing here waits for a tape that has stopped
       }, TAPE_MS);
     });
     edits = app.voxels.onEdit(e => {

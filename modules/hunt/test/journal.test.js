@@ -18,7 +18,7 @@ function next({ started = true, won = [], missing = [], given = null, finale = n
     seenShop: true, first: 'lookout', folk: true, friend: null, others: { here: [], away: 0 }, world: null, ...more,
   });
 }
-const THREE = ['nerve', 'memory', 'craft'], FOUR = [...THREE, 'fourth'];
+const THREE = ['nerve', 'memory', 'craft'], FOUR = [...THREE, 'fourth'], IMANI = { id: 'imani', name: 'Imani Vesper', mark: 'folk-night-nurse' };
 
 test('nothing found yet: the ringing on the terrace', () => {
   const n = next({ started: false });
@@ -44,7 +44,7 @@ test('a trial that is not here is never the next thing, and one that says nothin
 
 test('three panes burn: who could give the fourth, as it really is', () => {
   const ask = more => next({ won: THREE, ...more }), cal = { here: ['Cal'], away: 0 }, gone = n => ({ here: [], away: n });
-  for (const n of [ask(), ask({ others: cal }), ask({ others: gone(1) }), ask({ friend: { name: 'Imani Vesper', points: 80, mark: 'folk-night-nurse' } })]) {
+  for (const n of [ask(), ask({ others: cal }), ask({ others: gone(1) }), ask({ friend: { ...IMANI, close: true, left: 0 } })]) {
     assert.equal(n.trial, 'fourth');
     assert.match(n.text, /^Three panes are lit\. The fourth cannot be won: somebody has to give you theirs\./);
   }
@@ -60,10 +60,20 @@ test('three panes burn: who could give the fourth, as it really is', () => {
   assert.match(ask({ others: gone(1) }).text, /One person in another world still holds theirs\. The townsfolk hold one, too\. Wren Tully/);
   assert.deepEqual([ask({ others: gone(1) }).go.mark, ask({ others: gone(1) }).people], ['folk-mechanic', false]);
   assert.match(ask({ others: gone(24), folk: false }).text, /24 people in other worlds still hold theirs\.$/);
-  const friend = points => ask({ friend: { name: 'Imani Vesper', points, mark: 'folk-night-nurse' } });
-  assert.match(friend(80).text, /Imani Vesper would/); assert.equal(friend(80).go.mark, 'folk-night-nurse');
-  assert.match(friend(40).text, /likes you, but is not a close friend yet/);
-  assert.match(friend(3).text, /hardly knows you yet/);
+  const close = ask({ friend: { ...IMANI, close: true, left: 0 } });
+  assert.match(close.text, /Imani Vesper would\. Go and talk\.$/); assert.equal(close.go.mark, 'folk-night-nurse');
+});
+
+test('alone with three panes: how far it is in favours, and always somebody who has one tonight', () => {
+  const far = { ...IMANI, close: false, left: 5 }, go = id => ({ world: 'overglass', mark: `folk-${id}`, label: id });
+  const say = (friend, tonight) => { const n = next({ won: THREE, friend, tonight }); return [n.text.slice(n.text.indexOf('theirs. ') + 8), n.go.mark]; };
+  const asks = { kind: 'ask', id: 'juno', name: 'Juno Fennimore', left: 6, title: 'A word', go: go('juno') };
+  assert.deepEqual(say(null, asks), ['The townsfolk hold one, too, for a close friend. That takes about six favours for the same person. Juno Fennimore has a favour for you now.', 'folk-juno']);
+  assert.deepEqual(say(far, { ...asks, id: 'imani', name: IMANI.name, go: go('imani') }), ['Imani Vesper would, after about five more favours. One is waiting for you now.', 'folk-imani']);
+  assert.deepEqual(say(far, asks), ['Imani Vesper would, after about five more favours, and has none left today. Juno Fennimore holds a quarter, too, and has a favour for you now.', 'folk-juno'], 'never back to somebody who has nothing to ask');
+  assert.deepEqual(say({ ...far, left: 1 }, { ...asks, kind: 'open', go: { world: 'overglass', mark: 'market', label: 'A word' } }), ['Imani Vesper would, after about one more favour. You have promised Juno Fennimore one already: A word.', 'market'], 'what is promised goes first, to where it is done');
+  assert.deepEqual(say(far, { ...asks, kind: 'none' }), ['Imani Vesper would, after about five more favours. Nobody has a favour left today. Until tomorrow a talk or a gift counts, too.', 'folk-night-nurse']);
+  assert.match(say({ ...far, left: null }, null)[0], /as a close friend\. A favour brings you closer\.$/, 'townsfolk that do not count for us are still named');
 });
 
 test('four panes, the finale, and a server on which something is missing', () => {
@@ -215,11 +225,29 @@ test('a close friend among the townsfolk gives theirs, anybody else does not', a
     const { db } = s.kernel, folk = s.kernel.use('folk'), topics = [];
     hunt.clue(ann.uid, 'first');
     for (const id of ['nerve', 'memory', 'craft']) db.run('INSERT INTO hunt_quarters VALUES (?, ?, 1, 1, NULL, NULL, \'\')', ann.uid, id);
-    assert.match((await ann.request(MSG.page, {})).next.text, /Wren Tully mends small machines\. Start with a favour/);
+    // Whoever does a favour is not sent back to the same door the same evening: the page knows how far it is, and who has one now.
+    const { favours, talk: known } = (await import('../../folk/server/index.js')).default.folk, { POINTS } = await import('../../folk/shared/favours.js');
+    const now = async () => (await ann.request(MSG.page, {})).next, asker = async () => { const { name } = GIVERS.find(g => g.id === favours.next(ann.uid).who); assert.ok((await now()).text.includes(name)); return favours.next(ann.uid); };
+    assert.match((await now()).text, /That takes about six favours for the same person\./);
+    const one = await asker();
+    favours.take(ann.uid, one.id);
+    assert.match((await now()).text, /You have promised .* one already: /);
+    assert.ok((await now()).go.label);
+    known.befriend(ann.uid, one.who, POINTS, 'favour');
+    favours.drop(ann.uid, one.id);
+    assert.match((await now()).text, /would, after about five more favours\. One is waiting for you now\./);
+    // A thing of which there are many: the one beside the player, over which the townsfolk hang their own mark, too.
+    folk.next = () => ({ kind: 'open', who: 'imani', title: 'Sit down, please', where: { prop: 'core:bench' } });
+    const { room } = s.kernel.rooms.playerOf(ann.uid), bench = room.props.all('core:bench').at(-1);
+    s.kernel.rooms.playerOf(ann.uid).teleport(bench.x + 1, bench.y, bench.z);
+    const { point } = (await now()).go;
+    assert.ok(Math.hypot(point[0] - bench.x, point[2] - bench.z) < 1.5);
+    folk.next = () => ({ kind: 'talk', who: 'gus' });
+    assert.match((await now()).text, /Nobody has a favour left today/);
     // The real friendship is weeks of talk; here the service says what it will say then.
     const friendship = folk.friendship;
     folk.friendship = (userId, id) => (id === 'imani' ? 69 : friendship(userId, id));
-    assert.match((await ann.request(MSG.page, {})).next.text, /Imani Vesper likes you, but is not a close friend yet/);
+    assert.match((await now()).text, /Imani Vesper would, after about/);
     folk.friendship = (userId, id) => (id === 'imani' ? 70 : friendship(userId, id));
     const page = await ann.request(MSG.page, {});
     assert.match(page.next.text, /Imani Vesper would/);

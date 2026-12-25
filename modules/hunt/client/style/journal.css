@@ -58,13 +58,17 @@ button.hunt-journal-fold:active:not(:disabled) { box-shadow: none; transform: no
 .hunt-journal-paper { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s3); padding: 0 var(--s4) var(--s4) 2.6rem; font-size: var(--t-lg); line-height: 1.5; }
 .hunt-journal-paper p { white-space: pre-line; max-width: 38rem; }
 
-/* ── the coin on the screen ── */
+/* ── the coin on the screen, and beside it the key while there is something new to read ── */
+.hunt-journal-corner { display: flex; align-items: center; justify-content: flex-end; gap: var(--s2); }
+.hunt-journal-key { display: inline-flex; align-items: center; gap: var(--s2); padding: 0.25rem 0.55rem; border-radius: var(--corner); background: var(--bezel); color: var(--paper); font: 600 var(--t-sm)/1.2 var(--font-ui); white-space: nowrap; }
+.hunt-journal-key[hidden] { display: none; }
 button.hunt-journal-panes { width: 3rem; min-height: 3rem; margin: 0; padding: 0; background: none; box-shadow: none; border-radius: 50%; }
 button.hunt-journal-panes:hover { background: none; box-shadow: none; filter: brightness(1.15); }
 button.hunt-journal-panes svg { filter: drop-shadow(0 2px 3px var(--bezel)); }
-button.hunt-journal-panes.is-new svg { animation: hunt-journal-glow 1.6s ease-in-out infinite; }
-@keyframes hunt-journal-glow { 50% { filter: drop-shadow(0 0 9px var(--bulb)) drop-shadow(0 0 3px var(--bulb-hot)); } }
-.calm button.hunt-journal-panes.is-new svg { animation: none; filter: drop-shadow(0 0 8px var(--bulb)); }
+/* it breathes a few times and then stays lit: that can take the whole evening, and a filter that moves is drawn anew in every frame */
+button.hunt-journal-panes.is-new svg { filter: brightness(1.45) drop-shadow(0 0 8px var(--bulb)); animation: hunt-journal-glow 1.6s ease-in-out 8; }
+@keyframes hunt-journal-glow { 50% { filter: brightness(1.8) drop-shadow(0 0 13px var(--bulb-hot)); } }
+.calm button.hunt-journal-panes.is-new svg { animation: none; }
 
 /* ── the sign: a coin in which a pane lights, and words ── */
 .hunt-journal-sign { --tone: var(--bulb); display: flex; align-items: center; gap: var(--s5); padding: var(--s4) var(--s6) var(--s4) var(--s4); border-radius: var(--corner); background: var(--ink); color: var(--paper); box-shadow: 0 0 0 3px var(--bezel), 0 0 0 5px var(--bulb-deep), var(--lift); }
@@ -140,6 +144,8 @@ button.hunt-journal-skip { position: absolute; z-index: 1; right: max(var(--s4),
 /* a phone held sideways: little height */
 @media (max-height: 480px) and (min-width: 600px) {
   #panel-hunt-journal .panel-body { padding: var(--s2); }
+  .hunt-journal-corner { flex-direction: column-reverse; align-items: center; gap: 0; }      /* beside the coin the line with the next thing ends */
+  .hunt-journal-key { padding: 0.1rem 0.3rem; }
   .hunt-journal { display: grid; grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr); }
   .hunt-journal-page { padding: var(--s3) var(--s4); }
   .hunt-journal-page.is-left { flex-direction: column; gap: var(--s3); overflow: auto; }

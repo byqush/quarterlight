@@ -16,18 +16,26 @@ export function create(hunt) {
    * Turns the name of a mark into places. at: where one arrives, a step in front of what stands there, with the yaw to look at it; point: the thing itself.
    * null when that world is not on this server.
    */
-  function place(go, thing = null) {
+  function place(go, thing = null, by = null) {
     if (!go) return null;
     const world = k.worlds.bySlug(go.world);
     if (!world) return null;
-    const m = thing ?? (go.mark ? world.marks[go.mark]?.[0] : null);
+    const m = thing ?? (go.mark ? world.marks[go.mark]?.[0] : go.prop ? nearest(go.prop, by) : null);
     if (!m) return go;
     const yaw = m.yaw ?? m.data?.yaw ?? 0;
     return { ...go, at: [m.x + Math.sin(yaw) * STAND, m.y, m.z + Math.cos(yaw) * STAND], yaw, point: [m.x, m.y + EYES, m.z] };
   }
 
+  const standing = type => k.rooms.byWorld(k.worlds.bySlug(CITY)?.id)[0]?.props.all(type) ?? [];
+  /** The one nearest to this player when they are in the city: the townsfolk put their own mark over the same one. */
+  function nearest(type, by) {
+    const all = standing(type), me = by && k.rooms.playerOf(by);
+    if (me?.room.world.slug !== CITY) return all[0] ?? null;
+    const far = p => Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z);
+    return all.reduce((best, p) => (!best || far(p) < far(best) ? p : best), null);
+  }
   /** The machine that rings, where it really stands: the terrace has a mark for it only later, or never. */
-  const ringing = () => k.rooms.byWorld(k.worlds.bySlug(CITY)?.id)[0]?.props.all(PROP.machine).find(p => p.data?.trace === 'first') ?? null;
+  const ringing = () => standing(PROP.machine).find(p => p.data?.trace === 'first') ?? null;
 
   const words = userId => id => {
     try { return hunt.trials.get(id)?.next?.(userId) ?? null; } catch (err) { k.log.error(`The trial "${id}" could not say what comes next`, err); return null; }
@@ -42,10 +50,11 @@ export function create(hunt) {
       first: city[MARK.first] ? MARK.first : 'lookout',
       folk: friends.here(),
       friend: alone ? friends.best(userId) : null,
+      tonight: alone && trials.every(t => t.solved || t.missing) ? friends.tonight(userId) : null,
       others: alone ? gift.others(userId) : undefined,
       world: made ? { slug: made.slug, name: made.name } : null,
     });
-    return { ...next, go: place(next.go, state.started ? null : ringing()) };
+    return { ...next, go: place(next.go, state.started ? null : ringing(), userId) };
   };
 
   k.bus.on('room:join', ({ room, player }) => {

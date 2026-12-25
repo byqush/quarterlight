@@ -8,7 +8,6 @@ const COUNT = ['No pane is lit', 'One pane is lit', 'Two panes are lit', 'Three 
 const NUMBER = ['nobody', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const ORDER = ['memory', 'craft', 'nerve'];      // the shop is next door, the race is the longest way
 const NOBODY = { here: [], away: 0 }, NAMES = 3;    // so many are called by their name
-const CLOSE = 70, FOND = 25;                     // friendship, 0 to 100, see the service of modules/folk
 const START = { name: 'Wren Tully', mark: 'folk-mechanic', does: 'mends small machines' };      // with whom one begins who knows nobody
 
 const step = (text, go = null, trial = null, people = false) => ({ text, go, trial, people });
@@ -16,18 +15,25 @@ const list = words => (words.length < 2 ? words.join('') : `${words.slice(0, -1)
 
 const many = n => { const word = NUMBER[n]; return word ? word[0].toUpperCase() + word.slice(1) : String(n); };
 
+const about = n => `about ${NUMBER[n] ?? n}`, favours = n => (n === 1 ? 'favour' : 'favours'), to = p => ({ world: CITY, mark: p.mark, label: p.name });
+
+/** Alone: how far it still is, counted in favours, and the one that can be done tonight. */
+function townsfolk({ friend, tonight }) {
+  const far = friend ? friend.left && `${friend.name} would, after ${about(friend.left)} more ${favours(friend.left)}` : tonight?.left && `The townsfolk hold one, too, for a close friend. That takes ${about(tonight.left)} ${favours(tonight.left)} for the same person`;
+  if (!tonight || !far) return friend ? { text: `${friend.name} would, as a close friend. A favour brings you closer.`, go: to(friend) } : { text: `The townsfolk hold one, too. ${START.name} ${START.does}. Start with a favour.`, go: to(START) };
+  if (tonight.kind === 'open') return { text: `${far}. You have promised ${tonight.name} one already: ${tonight.title}.`, go: tonight.go };
+  if (tonight.kind === 'none') return { text: `${far}. Nobody has a favour left today. Until tomorrow a talk or a gift counts, too.`, go: to(friend ?? START) };
+  if (!friend) return { text: `${far}. ${tonight.name} has a favour for you now.`, go: tonight.go };
+  return { text: friend.id === tonight.id ? `${far}. One is waiting for you now.` : `${far}, and has none left today. ${tonight.name} holds a quarter, too, and has a favour for you now.`, go: tonight.go };
+}
+
 /** Who could give the fourth quarter, as it is right now: whoever stands here by name, then the way to somebody in the city. { text, go } */
-function giver({ folk, friend, others = NOBODY }) {
-  if (friend && friend.points >= CLOSE) return { text: `${friend.name} would. Go and talk.`, go: { world: CITY, mark: friend.mark, label: friend.name } };
+function giver({ folk, friend, tonight = null, others = NOBODY }) {
+  if (friend?.close) return { text: `${friend.name} would. Go and talk.`, go: to(friend) };
   const { here, away } = others, one = here.length === 1;
   if (here.length) return { text: `${here.length > NAMES ? `${many(here.length)} people` : list(here)} ${one ? 'is' : 'are'} here and still ${one ? 'holds' : 'hold'} theirs. Ask.`, go: null };
   const far = !away ? '' : away === 1 ? 'One person in another world still holds theirs. ' : `${many(away)} people in other worlds still hold theirs. `;
-  if (friend && friend.points > 0) {
-    const how = friend.points >= FOND ? 'likes you, but is not a close friend yet' : 'hardly knows you yet';
-    return { text: `${far}${friend.name} ${how}. A favour brings you closer.`, go: { world: CITY, mark: friend.mark, label: friend.name } };
-  }
-  // Alone, and nobody in the city knows them: then it is one person and one thing to do, not a rule.
-  if (folk) return { text: `${far}The townsfolk hold one, too. ${START.name} ${START.does}. Start with a favour.`, go: { world: CITY, mark: START.mark, label: START.name } };
+  if (folk) { const { text, go } = townsfolk({ friend, tonight }); return { text: `${far}${text}`, go }; }
   return { text: far.trim() || 'Nobody on this server can give you one yet: it takes a second player.', go: null };
 }
 
@@ -39,7 +45,8 @@ function giver({ folk, friend, others = NOBODY }) {
  *   seenShop   has this person been in the Repair Shop before
  *   first      name of the mark where the first trace lies
  *   folk       are there townsfolk on this server
- *   friend     { id, name, points, mark } the townsperson who likes them best, or null
+ *   friend     { id, name, mark, close, left } the townsperson who likes them best, or null. left: favours until they are close friends, null when nobody says
+ *   tonight    { kind: 'ask' | 'open' | 'none', id, name, title, left, go } the favour that comes next: somebody asks, one is promised, nobody has one left today. null when nobody says
  *   others     who is online and could give them theirs: { here: [names], away: how many in other worlds }
  *   world      { slug, name } the world that came out of their answer, or null
  * } -> { text, go: null or { world, mark?, label: the name of the place }, trial: id, 'fourth' or null, people: true when it is worth looking who is here }

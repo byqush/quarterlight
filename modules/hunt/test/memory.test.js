@@ -9,7 +9,7 @@ import { CORNER, FLOOR, MEMORY, PROPS, REACH, ROOMS, X0, inBox } from '../shared
 import { MSG, SLUG } from '../shared/ids.js';
 import { SOLUTION, THINGS } from '../server/memory/answers.js';
 import { AWARD_MS } from '../server/memory/evening.js';
-import { HOME } from '../server/memory/lines.js';
+import { HOME, KETTLE, wrong } from '../server/memory/lines.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ONLY = { only: ['core', 'hunt'] };
 const middle = ({ box: [x0, z0, x1, z1] }) => [(x0 + x1) / 2, 8, (z0 + z1) / 2];
@@ -94,7 +94,7 @@ test('a wrong try is kind, the third names one thing, tries need time, and what 
     }
     assert.deepEqual(heard.map(w => !!w.more), [false, false, true]);
     assert.ok(Object.values(THINGS).some(t => t.bother === heard[2].more));
-    for (const w of heard) assert.deepEqual(Object.keys(w).sort(), ['line', 'more']);
+    for (const w of heard) { assert.deepEqual(Object.keys(w).sort(), ['line', 'more']); assert.match(w.line, /None of the five is how I left it/); }
     assert.deepEqual(api.quarters(id(s, 'Ann')), []);
 
     // two hands on one thing
@@ -122,6 +122,27 @@ test('a wrong try is kind, the third names one thing, tries need time, and what 
     await visit(s, 'Cleo', cleo, ROOMS.slice(1));
     player(s, 'Cleo').teleport(...middle(CORNER), 0);
     await until(() => api.quarters(id(s, 'Cleo')).includes('memory'));
+  } finally { await s.stop(); }
+});
+
+test('the first planks are the pier already, after every pull she says how many are right and never which, and the kettle goes off once', async () => {
+  const s = await server(ONLY);
+  try {
+    const ann = await s.client({ name: 'Ann' });
+    await ann.enter(SLUG.shop); ann.clear();
+    player(s, 'Ann').teleport(X0 + 50.5, FLOOR, 64.5, 0);                    // the first railing
+    assert.equal((await ann.next(MEMORY.seen, d => d.fresh)).fresh, 'pier');
+    await visit(s, 'Ann', ann, ROOMS.slice(1)); await lift(s, 'Ann', ann);
+    const { room } = player(s, 'Ann');
+
+    assert.equal((await use(s, 'Ann', ann, 'hunt:evening-kettle')).line, KETTLE);
+    assert.deepEqual([room.props.all('hunt:evening-kettle').length, room.props.all('hunt:kettle').filter(p => inBox(CORNER.box, p.x, p.z)).length], [0, 1], 'it is off, and nothing asks for it any more');
+
+    await set(s, 'Ann', ann, 'cups', SOLUTION.cups); await set(s, 'Ann', ann, 'lamp', SOLUTION.lamp);
+    ann.clear(); await pull(s, 'Ann', ann);
+    const { line } = await ann.next(MEMORY.wrong);
+    assert.equal(line, 'Two of the five are how I left them.');
+    for (let n = 0; n < 5; n++) assert.doesNotMatch(wrong(n), /clock|hands|cup|tray|chair|lamp|light|coin/i);
   } finally { await s.stop(); }
 });
 

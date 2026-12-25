@@ -7,7 +7,7 @@ import { X0 as X, FLOOR as F, MEMORY, CORNER, inBox } from '../../shared/defs/me
 import { PROP, SLUG } from '../../shared/ids.js';
 import { TAPE } from '../../shared/defs/common.js';
 import { LAST, THINGS, wrongOnes } from './answers.js';
-import { HOME, WRONG, stillMissing } from './lines.js';
+import { HOME, KETTLE, stillMissing, wrong as notRight } from './lines.js';
 import { CORNER_CELLS, GREY_TO_WARM } from './world.js';
 
 const PREFIX = 'evening', NOTE = 'memory.evening', OWED = 'memory.owed', UNTOLD = 'memory.untold';
@@ -21,6 +21,7 @@ const ARRIVE_MS = 5000;                  // after an arrival: first the place, t
 const AGAIN_MS = 5000;                   // when the quarter could not be saved
 const FROM_TRY = 3;                      // from this one on it says what bothers
 const FURNITURE = 'evening';             // `by` of everything that comes with the round
+const STOVE = [X + 61.5, F + 1, 57.2, 1.1];      // where the kettle stands
 
 export function createEvening(hunt, { seenAll, missingNames }) {
   const { k, engine, rounds } = hunt;
@@ -38,14 +39,14 @@ export function createEvening(hunt, { seenAll, missingNames }) {
     const owner = [...room.members][0], saved = engine.note(owner, NOTE, null);
     const at = start();
     for (const key of keys) if (Number.isInteger(saved?.at?.[key]) && THINGS[key].choices[saved.at[key]]) at[key] = saved.at[key];
-    const e = { room, owner, at, tries: saved?.tries ?? 0, touched: new Set(saved?.touched ?? []), by: new Set(saved?.by ?? []), warm: false, over: false, pulled: 0, hand: new Map(), props: new Map(), keyOf: new Map(), tags: new Map(), tube: null };
+    const e = { room, owner, at, tries: saved?.tries ?? 0, touched: new Set(saved?.touched ?? []), by: new Set(saved?.by ?? []), off: !!saved?.off, warm: false, over: false, pulled: 0, hand: new Map(), props: new Map(), keyOf: new Map(), tags: new Map(), tube: null };
     rooms.set(room, e);
 
     for (const p of room.props.all('hunt:shutter')) room.props.remove(p.id);
     put(room, 'hunt:shutter-up', [X + 64, F, 62.02]);
     put(room, 'hunt:cabinet', [...LAST.cabinet, 0], { color: '#7a5532', name: '', words: '', on: false });
     put(room, 'hunt:corner-bits', [X + 67, F + 0.75, 56.5, -Math.PI / 2]);
-    put(room, 'hunt:kettle', [X + 61.5, F + 1, 57.2, 1.1]);
+    put(room, e.off ? 'hunt:kettle' : 'hunt:evening-kettle', STOVE);
     put(room, 'hunt:order', [X + 61.05, F + 1.75, 58.7, Math.PI / 2]);
     put(room, 'hunt:switch', [X + 66.5, F + 1.15, 59.98, Math.PI]);
     put(room, PROP.label, [X + 66.5, F + 1.75, 59.97, Math.PI], { text: 'LAST ONE OUT', size: 0.13, color: TAPE.ink });
@@ -65,7 +66,7 @@ export function createEvening(hunt, { seenAll, missingNames }) {
     return e;
   }
 
-  function keep(e) { if (k.users.get(e.owner)) engine.setNote(e.owner, NOTE, { at: e.at, tries: e.tries, touched: [...e.touched], by: [...e.by], warm: e.warm }); }
+  function keep(e) { if (k.users.get(e.owner)) engine.setNote(e.owner, NOTE, { at: e.at, tries: e.tries, touched: [...e.touched], by: [...e.by], off: e.off, warm: e.warm }); }
 
   // ── five things ─────────────────────────────────────────────────────────
   function touch(room, prop, player) {
@@ -85,6 +86,17 @@ export function createEvening(hunt, { seenAll, missingNames }) {
     return {};
   }
 
+  /** Once. While the lamps come on she speaks already, and says nothing in between. */
+  function still(room, prop) {
+    const e = rooms.get(room);
+    if (!e || e.off) k.fail('Nothing happens.');
+    e.off = true;
+    room.props.remove(prop.id);
+    put(room, 'hunt:kettle', STOVE);
+    keep(e);
+    return { line: e.warm && !e.over ? '' : KETTLE };
+  }
+
   function pull(room, prop, player) {
     const e = rooms.get(room);
     if (!e) k.fail('Nothing happens.');
@@ -96,7 +108,7 @@ export function createEvening(hunt, { seenAll, missingNames }) {
     const wrong = wrongOnes(e.at);
     if (wrong.length) {
       keep(e);
-      room.send(MEMORY.wrong, { line: WRONG, more: e.tries >= FROM_TRY ? THINGS[wrong[e.tries % wrong.length]].bother : '' });
+      room.send(MEMORY.wrong, { line: notRight(keys.length - wrong.length), more: e.tries >= FROM_TRY ? THINGS[wrong[e.tries % wrong.length]].bother : '' });
       return {};
     }
     right(e, player);
@@ -178,6 +190,7 @@ export function createEvening(hunt, { seenAll, missingNames }) {
   function lay(e) { put(e.room, 'hunt:left-quarter', LAST.quarter); }
 
   k.props.handle('hunt:switch', { use: pull });
+  k.props.handle('hunt:evening-kettle', { use: still });
   for (const type of new Set(keys.map(key => THINGS[key].type))) k.props.handle(type, { use: touch });
 
   k.bus.on('room:open', ({ room }) => { if (isEvening(room)) dress(room); });

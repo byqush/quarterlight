@@ -99,6 +99,20 @@ export function create(hunt) {
     if (line) speak(line);
   }
 
+  model('evening-kettle', things.kettle, {
+    update(view, prop, dt, t) {
+      const u = view.userData;
+      if (t < (u.next ??= t + 0.6) || hunt.calm()) return;
+      u.next = t + 1.5;
+      app.fx.burst('steam', pointOf(prop, [0, 0.36, 0]), { dir: [0, 1, 0], count: 2, scale: 0.3, color: '#dfe3ea' });
+    },
+    async use(prop) {
+      const { line } = await app.props.use(prop.id);
+      app.audio.play('hunt:memory-relay', { at: pointOf(prop, [0, 0.2, 0]) });
+      if (line) speak(line);
+    },
+  });
+
   // ── what the server tells ───────────────────────────────────────────────
   app.net.on(MEMORY.seen, ({ rooms, fresh, line }) => {
     seen.clear();
@@ -107,7 +121,7 @@ export function create(hunt) {
     if (line) { app.audio.play('hunt:memory-tape'); speak(line); }
     if (!room) return;
     const left = ROOMS.length - seen.size;
-    mood.say(left ? `${['', 'One doorway is', 'Two doorways are', 'Three doorways are'][left]} still dark.` : 'All four doorways are lit. The grey shutter opens for you now.', { head: room.name[0].toUpperCase() + room.name.slice(1), color: room.color, ms: 6000 });
+    mood.say(left ? `${['', 'One doorway is', 'Two doorways are', 'Three doorways are'][left]} still waiting.` : 'You have been through all four doorways. The grey shutter opens for you now.', { head: room.name[0].toUpperCase() + room.name.slice(1), color: room.color, ms: 6000 });
   });
   app.net.on(MEMORY.told, ({ text }) => mood.say(text, { color: 'var(--teal)', ms: Math.max(9000, 2600 + text.length * 50) }));
 
@@ -119,7 +133,7 @@ export function create(hunt) {
   app.net.on(MEMORY.wrong, ({ line, more }) => {
     flicker = performance.now() + FLICKER_MS;
     app.audio.play('hunt:memory-cold');
-    mood.say(more ? `${line} ${more}` : line, { color: 'var(--ash)' });
+    mood.say(more ? `${line} ${more}` : line, { head: 'Ida', color: 'var(--ash)' });
   });
   app.net.on(MEMORY.right, ({ line }) => {
     if (evening) evening.warm = true;
