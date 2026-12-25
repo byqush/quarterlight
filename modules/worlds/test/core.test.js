@@ -79,12 +79,17 @@ test('worlds: core', async t => {
   });
 
   await t.test('covers', async () => {
-    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(40)]);
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(40)]), size = async () => (await (await get(ann, `/api/worlds/cover/${card.id}`)).arrayBuffer()).byteLength;
+    const lighting = n => s.http('POST', '/api/worlds/cover', { world: card.id, data: Buffer.concat([jpeg, Buffer.alloc(n)]).toString('base64'), first: true }, ann.cookie);
+    assert.equal((await lighting(1)).status, 200);
+    assert.equal(await size(), jpeg.length + 1, 'a world without a picture gets the one of its lighting');
     assert.ok((await s.http('POST', '/api/worlds/cover', { world: card.id, data: Buffer.from('hello, not a picture').toString('base64') }, ann.cookie)).status >= 400);
     assert.ok((await s.http('POST', '/api/worlds/cover', { world: card.id, data: jpeg.toString('base64') }, bob.cookie)).status >= 400);
     assert.equal((await s.http('POST', '/api/worlds/cover', { world: card.id, data: jpeg.toString('base64') }, ann.cookie)).status, 200);
     assert.equal((await get(bob, `/api/worlds/cover/${card.id}`)).headers.get('content-type'), 'image/jpeg');
     assert.ok((await bob.request('worlds.card', { world: card.id })).card.cover > 0);
+    assert.equal((await lighting(2)).status, 200);
+    assert.equal(await size(), jpeg.length, 'and the one its owner has chosen stays');
   });
 
   await t.test('a world that goes takes everything with it', async () => {

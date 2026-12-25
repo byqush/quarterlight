@@ -2,7 +2,7 @@
 //   GET  /api/worlds/mini/:id            the miniature of a world, packed as described in client/core/mini.js
 //   GET  /api/worlds/sketch?template&seed the miniature of a world that does not exist yet, for the wizard
 //   GET  /api/worlds/cover/:id           the cover, 404 without one
-//   POST /api/worlds/cover { world, data } data = base64 of a WebP or JPEG; an empty text takes the cover down
+//   POST /api/worlds/cover { world, data, first } data = base64 of a WebP or JPEG; an empty text takes the cover down. first: taken by itself at the lighting, so it never replaces a picture that is there
 import { MOST } from '../../shared/messages.js';
 
 const kindOf = b => (b.length > 16 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp'
@@ -39,8 +39,9 @@ export function createPictures(k, w) {
     if (!row) k.fail('That world has no cover yet.', 404);
     reply(req, res, Buffer.from(row.data), { tag: `"${row.at}"`, 'Content-Type': row.kind });
   });
-  k.http.route('POST', '/api/worlds/cover', { role: 'guest', rate: [10, 60], schema: { world: 'string:1..64', data: `string:0..${MOST.picture}` } }, ({ user, body }) => {
+  k.http.route('POST', '/api/worlds/cover', { role: 'guest', rate: [10, 60], schema: { world: 'string:1..64', data: `string:0..${MOST.picture}`, first: 'bool?' } }, ({ user, body }) => {
     const world = w.own(body.world, user);
+    if (body.first && covers.has(world.id)) return { card: w.card(world, user) };
     if (!body.data) { forget(world.id); return { card: w.card(world, user) }; }
     const data = Buffer.from(body.data, 'base64'), kind = kindOf(data);
     if (!kind) k.fail('That is not a picture.');

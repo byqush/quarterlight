@@ -132,17 +132,19 @@ export function createInvites(k, w, rights) {
     if (open.length >= MOST_CALLS) fail(`${to.name} has a lot of people to answer. Try again in a moment.`);
     if (rests.size > 500) for (const [old, until] of rests) if (until < now()) rests.delete(old);
 
-    const ring = { id: k.uid('c'), from: me, to: userId, worldId: world.id, until: now() + CALL_MS, off: null };
+    const ring = { id: k.uid('c'), from: me, to: userId, worldId: world.id, party: k.tryUse('social')?.takes?.(me, userId) ?? null, until: now() + CALL_MS, off: null };
     ring.off = k.after(CALL_MS, () => { end(ring, true); note(me, `${nameOf(userId)} did not answer.`); });
     calls.set(ring.id, ring);
     rests.set(key, now() + REST_MS);
     const { id, name, color, initials } = k.users.get(me);
-    k.net.toUser(userId, TELL.called, { call: ring.id, until: ring.until, from: { id, name, color, initials }, card: w.card(world, to) });
+    k.net.toUser(userId, TELL.called, { call: ring.id, until: ring.until, from: { id, name, color, initials }, card: w.card(world, to), party: Boolean(ring.party) });
   }
   w.on('call', { rate: [10, 30] }, (ctx, { world, userId }) => { call(world, ctx.user.id, userId); return {}; });
 
   /** Beside the one who called, when there is ground to stand on; otherwise null, and it is the arrival point. */
   function spotBeside(room, p) {
+    const free = p && k.tryUse('social')?.beside?.(room, p);                // where nobody stands yet, and the ground below for somebody who flies
+    if (free) return free;
     if (!p || p.mode !== 'walk') return null;
     for (const [dx, dz] of BESIDE) {
       const spot = room.roomAt?.(p.x + dx, p.y, p.z + dz);
@@ -166,6 +168,7 @@ export function createInvites(k, w, rights) {
       note(call.from, `${ctx.user.name} said yes, but something went wrong on the way. Ask again in a moment.`, 'warn');
       throw err;
     }
+    if (call.party) k.tryUse('social')?.along?.(call.from, me, call.party);
     follow(call.from, me, world);
     return {};
   });

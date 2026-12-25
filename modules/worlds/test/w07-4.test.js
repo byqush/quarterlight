@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { server, sleep } from '../../../tools/testkit.mjs';
+import { inPicture } from '../server/ignite.js';
 
 const LANDS = ['studio', 'meadow', 'islands', 'canyon', 'harbour', 'snow', 'desert', 'void'];
 const refused = (promise, text) => assert.rejects(promise, err => { assert.match(err.message, text); return true; });
@@ -90,7 +91,7 @@ test('worlds: the coin', async t => {
 });
 
 test('worlds: the marquee', async t => {
-  const s = await server({ only: ['core', 'worlds'] });
+  const s = await server({ only: ['core', 'terrain', 'worlds'] });
   t.after(() => s.stop());
   const { kernel } = s, ann = await s.client({ name: 'Ann' });
   await ann.enter('overglass');
@@ -113,6 +114,28 @@ test('worlds: the marquee', async t => {
     const later = await kernel.rooms.open(world.id);
     assert.equal(later.props.all('worlds:slot').length, 1, 'still one after opening again');
     await later.close();
+  });
+
+  // 1.29 is the edge of a wide screen. The own figure stands between -0.5 and -0.25, the board has to be read beside it.
+  // Long Country is wild: with the numbers 7, 42 and 3000 the only flat ground lies behind whoever arrives, or there is none.
+  for (const [land, ...seeds] of [...LANDS.map(l => [`core:${l}`, 7, 11, 42]), ['terrain:country', 7, 42, 3000]]) await t.test(`${land}: whole in the first picture, beside the own figure`, async () => {
+    for (const seed of seeds) {
+      const { id } = await kernel.worlds.create({ name: `Seen ${land.split(':')[1]} ${seed}`, template: land, ownerId, seed });
+      const room = await kernel.rooms.open(id), [p] = room.props.all('worlds:slot'), { spawn } = kernel.worlds.get(id), at = p && inPicture(p.x, p.z, spawn, spawn[3] ?? 0);
+      assert.ok(at && at[0] > -1.12 && at[1] < 1.12, `seed ${seed}: from ${at}`);
+      const hidden = Math.max(0, Math.min(at[1], -0.25) - Math.max(at[0], -0.5)) / (at[1] - at[0]);
+      assert.ok(hidden < 0.45, `seed ${seed}: ${Math.round(hidden * 100)} % of it is behind the own figure`);
+      await room.close();
+      kernel.worlds.remove(id);
+    }
+  });
+
+  await t.test('a world somebody has been to keeps the way its wright lets people look', async () => {
+    const world = await kernel.worlds.create({ name: 'Been There', template: 'core:canyon', ownerId, seed: 7 }), was = world.spawn[3] ?? 0;
+    kernel.worlds._visit(world.id, ownerId);
+    const room = await kernel.rooms.open(world.id);
+    assert.equal(kernel.worlds.get(world.id).spawn[3] ?? 0, was);
+    await room.close();
   });
 
   await t.test('one that was removed stays removed', async () => {

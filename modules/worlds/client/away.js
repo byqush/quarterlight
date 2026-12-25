@@ -14,6 +14,7 @@ export function setupAway(app, c) {
       id: 'worlds:away', icon: news.open === 'go' ? 'hammer' : 'book-open', title: 'While you were away', text: news.text, tone: 'bulb', sound: 'worlds:keep-call',
       yes: way[0], no: 'Later', seconds: CARD_S, onYes: () => { done(); way[1](); }, onNo: done, onGone: done,
     });
+    c.ask('away', { seen: news.at }).catch(err => app.log.debug('That the news was read could not be told:', err.message));      // it stands there: with that it is told, whatever people press
   }
 
   function ready(world, end) {

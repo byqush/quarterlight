@@ -56,21 +56,24 @@ class Sink {
   room() { if (this.at + 4 > this.quads * 4) this.make(this.quads * 2); }
 }
 
-/** Light of lamps, spread over the neighbourhood: rgb bytes per block of the miniature. */
+const BULBS = 400;                                            // lamps that are seen as a small light of their own
+const reachOf = step => Math.max(2, Math.min(9, Math.round(9 / step)));
+
+/** Light of lamps, spread over the neighbourhood: rgb bytes per block of the miniature, and of the air above its highest block, where the light on that one is looked up. */
 function spread(mini, palette) {
-  const { size: [nx, ny, nz], step, y0, cells, lamps } = mini, layer = nx * nz, light = new Uint8Array(cells.length * 3);
-  const r = Math.max(2, Math.min(9, Math.round(9 / step)));
-  function shine(x, y, z, cr, cg, cb) {
+  const { size: [nx, own, nz], step, y0, cells, lamps } = mini, r = reachOf(step), ny = own + 1, layer = nx * nz, light = new Uint8Array(layer * ny * 3);
+  /** down: how much a metre below the lamp counts. A lamp on a post is made to shine on the street. */
+  function shine(x, y, z, cr, cg, cb, down = 1) {
     for (let dy = -r; dy <= r; dy++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
       const X = x + dx, Y = y + dy, Z = z + dz;
       if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz) continue;
-      const f = 1 - Math.sqrt(dx * dx + dy * dy + dz * dz) / (r + 0.6);
+      const h = dy < 0 ? dy * down : dy, f = 1 - Math.sqrt(dx * dx + h * h + dz * dz) / (r + 0.6);
       if (f <= 0) continue;
       const i = (X + Z * nx + Y * layer) * 3, p = f * f * 15;
       light[i] = Math.max(light[i], cr * p); light[i + 1] = Math.max(light[i + 1], cg * p); light[i + 2] = Math.max(light[i + 2], cb * p);
     }
   }
-  for (let i = 0; i < lamps.length; i += 6) shine(Math.floor(lamps[i] / step), Math.floor((lamps[i + 1] - y0) / step), Math.floor(lamps[i + 2] / step), lamps[i + 3], lamps[i + 4], lamps[i + 5]);
+  for (let i = 0; i < lamps.length; i += 6) shine(Math.floor(lamps[i] / step), Math.floor((lamps[i + 1] - y0) / step), Math.floor(lamps[i + 2] / step), lamps[i + 3], lamps[i + 4], lamps[i + 5], 0.45);
   let left = 5000;                                                                 // a world made of lamps must not take seconds
   for (let i = 0; i < cells.length && left > 0; i++) {
     const l = cells[i] ? palette[cells[i]]?.light : null;
@@ -81,11 +84,11 @@ function spread(mini, palette) {
 
 /** -> { position, normal, color (sRGB + glow), lamp (rgb + openness), index } in metres of the world, y starting at mini.y0. */
 export function meshMini(mini, palette) {
-  const { size: [nx, ny, nz], step, y0, cells, trees, things } = mini, layer = nx * nz, sink = new Sink(nx * nz * 3), light = spread(mini, palette);
+  const { size: [nx, ny, nz], step, y0, cells, trees, things, lamps } = mini, layer = nx * nz, sink = new Sink(nx * nz * 3), light = spread(mini, palette);
   const at = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz ? 0 : cells[x + z * nx + y * layer]);
   const dark = [0, 0, 0], here = [0, 0, 0], tint = [0, 0, 0], corner = [0, 0, 0];
   const lightAt = (x, y, z) => {
-    if (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) return dark;
+    if (x < 0 || y < 0 || z < 0 || x >= nx || y > ny || z >= nz) return dark;
     const i = (x + z * nx + y * layer) * 3;
     here[0] = light[i]; here[1] = light[i + 1]; here[2] = light[i + 2];
     return here;
@@ -114,7 +117,7 @@ export function meshMini(mini, palette) {
   }
 
   /** A box around a point on its base, turned by yaw; top < 1 makes it narrower at the top. */
-  function box(x, y, z, w, h, d, yaw, rgb, top = 1) {
+  function box(x, y, z, w, h, d, yaw, rgb, top = 1, glow = 0) {
     const cos = Math.cos(yaw), sin = Math.sin(yaw), l = lightAt(Math.floor(x / step), Math.floor((y + h / 2 - y0) / step), Math.floor(z / step));
     for (const { n, c } of FACES) {
       if (n[1] < 0) continue;
@@ -122,7 +125,7 @@ export function meshMini(mini, palette) {
       const turned = [n[0] * cos + n[2] * sin, n[1], n[2] * cos - n[0] * sin];
       for (const v of c) {
         const s = v[1] ? top : 1, px = (v[0] - 0.5) * w * s, pz = (v[2] - 0.5) * d * s;
-        sink.vertex(x + px * cos + pz * sin, y + v[1] * h, z + pz * cos - px * sin, turned, rgb, 0, l, v[1] ? 1 : 0.6);
+        sink.vertex(x + px * cos + pz * sin, y + v[1] * h, z + pz * cos - px * sin, turned, rgb, glow, l, v[1] ? 1 : 0.6);
       }
     }
   }
@@ -135,6 +138,8 @@ export function meshMini(mini, palette) {
     }
   }
   for (let i = 0; i < things.length; i += 8) box(things[i], things[i + 1], things[i + 2], things[i + 3], things[i + 4], things[i + 5], things[i + 6], bytes(things[i + 7]));
+
+  for (let i = 0, wide = Math.max(0.5, step * 0.3); i < Math.min(lamps.length, BULBS * 6); i += 6) box(lamps[i], lamps[i + 1] - wide / 2, lamps[i + 2], wide, wide, wide, 0, [0, 1, 2].map(k => Math.min(255, 90 + lamps[i + 3 + k] * 11)), 1, 255);
 
   const quads = sink.at / 4, index = new Uint32Array(quads * 6);
   for (let q = 0, i = 0; q < quads; q++) { const v = q * 4; index[i++] = v; index[i++] = v + 1; index[i++] = v + 2; index[i++] = v; index[i++] = v + 2; index[i++] = v + 3; }

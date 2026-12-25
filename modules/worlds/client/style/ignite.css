@@ -14,6 +14,9 @@
 .worlds-lit-arrive { margin-top: var(--s3); color: var(--paper-dim); font-size: var(--t-sm); }
 .worlds-lit-arrive > button { margin: 0 0 0 -0.5rem; padding: 0 0.5rem; color: var(--bulb); }
 
+/* the last picture, while the lens takes the first one of a new world from somewhere else */
+.worlds-freeze { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
 /* ── the ceremony ── */
 #ui.worlds-igniting .crosshair { display: none; }
 /* not only transparent: whoever taps to skip must not press a button that nobody sees */

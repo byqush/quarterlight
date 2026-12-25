@@ -38,20 +38,24 @@ Design, files and owners: `docs/squads/L07.md`. What passes between browser and 
 
 **The house worlds in the atlas:** `shared/house.js` is the one table for all fourteen open worlds of the house: one word for what one does there, one plain line, tags, the words people search with, and a fixed place in the sky. Whoever adds an open system world adds its row there and a poster (a test asks for both); an unlisted one stays out, because every browser gets the table. The first shelf opens with the five halls under "Something to do", and a search puts the place whose word was typed first. Small words ("where is the ...") do not count. In a low window (a phone held sideways) the names of the sky stand beside their lights; `test/names.test.js` runs the real sky and asks for every name in six windows.
 
-A picture is the cover the owner took, else the poster of a house world (`client/core/posters.js`, painted by code right into the card), else a miniature drawn from the blocks. The miniatures are made in a thread of their own (`server/core/sketch-worker.js`) and kept until the world changes.
+A picture is the cover the owner took, or the one taken by itself at the lighting (`client/core/photo.js`, from the arrival mark with the marquee burning; it never replaces a chosen one), else the poster of a house world (`client/core/posters.js`, painted by code right into the card), else a miniature drawn from the blocks. The miniatures are made in a thread of their own (`server/core/sketch-worker.js`) and kept until the world changes.
 
 **Whoever invites comes along:** when a guest says yes and the host is somewhere else, the host gets the card of a party that moves on (`worlds.follow`, six seconds, Go now or Stay) and is taken to the side of the guest. Nobody is pulled out of a round or a race. Both sides hear every other ending. When the party takes one of them there already (`social.coming`, event `social:trip`), nobody is asked twice.
 
 **A world nobody has entered yet:** `server/wish.js` remembers every new world until its owner stands in it. After F5 or a broken connection in the middle of the making, the next arrival says that it is ready (`client/away.js`), and the maker asks before it reports a mistake.
 
-**While you were away:** `server/away.js` gathers visits, likes, lines and new builder's rights of one absence into one card, told once, on the first arrival (`client/away.js`). It takes the first turn in the line of signs, so badges come after it. Blocked people are left out, people who hide their place stay nameless unless they wrote a line.
+**The marquee in the first picture:** `findSpot` in `server/ignite.js` chooses its place and the way people look on arrival together. In a wild land (Long Country) the ground under it may be a metre uneven, and people may arrive looking another way than the land was made for. On an upright phone the picture is too narrow for it.
+
+**A page loaded anew, or a line that breaks, while the coin falls:** `client/ignite/owed.js` keeps in the browser what the owner has not seen yet. The show in front of the marquee begins again for ten minutes, the name goes up at the next arrival in Overglass, once, and the first picture is taken when it is still missing.
+
+**While you were away:** `server/away.js` gathers visits, likes, lines and new builder's rights of one absence into one card, told once, on the first arrival (`client/away.js`): it counts as told when the card is on the screen, and that the same person was in the same world is news once a day. It takes the first turn in the line of signs, so badges come after it. Blocked people are left out, people who hide their place stay nameless unless they wrote a line.
 
 **Events, server:** `worlds:ignite { world, userId }` when a coin lights a world for the first time, `worlds:publish { world, userId }` when it opens to everybody, `worlds:like { worldId, userId }` once per person and world, `worlds:signed { worldId, userId }`.
 **Events, browser:** `worlds:card { card }` when a card has news, `worlds:gone { id }`.
 
 **Props:** `worlds:wish` the cabinet, `worlds:slot` the marquee with its slot, and the furniture of the house worlds in `shared/props-stage.js`.
 
-**Keys:** M atlas, V sky or list while the atlas is open, L settings of this world, E at the cabinet and at the slot. Y and N answer a call when the social module is off.
+**Keys:** M atlas, V sky or list while the atlas is open and nothing is typed, any other letter there goes to the search of the list (M closes the atlas a third of a second later, because music and maze begin with it), L settings of this world, E at the cabinet and at the slot. Y and N answer a call when the social module is off.
 
 **Works without** accounts, social, economy, shell and atmos. With them: friends to call and to see in the sky, builders whose name opens their card, more skies, a hint in the library.
 

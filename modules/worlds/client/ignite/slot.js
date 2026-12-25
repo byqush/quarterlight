@@ -9,7 +9,7 @@ const DARK = -1, LIT = 1e9;
 
 const IRON = '#23252f', BRASS = '#b98a45', WELL = '#120e1c';
 const GLASS = [0.05, 0.04, 0.065], WARM = [1, 0.62, 0.2];
-const UNLIT = '#c8c1d2';
+const UNLIT = '#ffcf96', EMBER = 0.24;           // the name of a dark board: as if one weak warm lamp hung before it, so that it can be read at night as well
 export const SLOT_AT = [-0.17, 1.36, 0.31];        // where the coin goes in, relative to the prop
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -77,7 +77,7 @@ function body(kit, accent) {
   const g = kit.group(), gloss = c => kit.mat({ color: c, rough: 0.34 }), metal = kit.mat({ color: BRASS, rough: 0.34, metal: 0.75 });
   const box = (w, h, d, mat, at, bevel = 0) => g.add(kit.box(w, h, d, mat, at, { bevel }));
   for (const x of [-1.75, 1.75]) {
-    box(0.48, 1.02, 0.48, gloss(IRON), [x, -0.09, 0]);                       // reaches into the ground, which may be uneven
+    box(0.48, 1.46, 0.48, gloss(IRON), [x, -0.31, 0]);                       // reaches into the ground, which may be uneven: ROUGH in server/ignite.js
     box(0.25, 2.75, 0.25, gloss(accent), [x, 1.76, 0]);
     box(0.34, 0.09, 0.34, metal, [x, 0.47, 0]);
     box(0.34, 0.09, 0.34, metal, [x, 3, 0]);
@@ -92,7 +92,7 @@ function body(kit, accent) {
   g.add(coin);
   for (const z of [-0.063, 0.063]) for (const [x, y] of [[-0.075, 0.05], [0.075, 0.05], [-0.075, -0.13]]) box(0.12, 0.15, 0.012, gloss(IRON), [x, 4.74 + y, z]);
   // the coin box
-  box(0.9, 0.78, 0.74, gloss(IRON), [0, -0.23, 0]);
+  box(0.9, 1.2, 0.74, gloss(IRON), [0, -0.44, 0]);
   box(0.66, 0.98, 0.52, gloss('#2c2a3d'), [0, 0.63, 0], 0.03);
   box(0.78, 0.5, 0.56, gloss(accent), [0, 1.35, 0], 0.04);
   box(0.82, 0.05, 0.6, metal, [0, 1.62, 0]);
@@ -209,7 +209,7 @@ export function createSlot(app, c) {
     bulbs.set(10 + n * 2, s >= 0 ? 0 : even ? 1 : 0.35 + 1.5 * (Math.sin(t * 2.6) * 0.5 + 0.5));       // the slot waits for a coin
     for (const m of u.names) {
       m.material.color.set(UNLIT).lerp(white, Math.min(1, name));
-      m.material.glowPower = name * 0.95;
+      m.material.glowPower = Math.max(EMBER, name * 0.95);
     }
   }
 
@@ -321,6 +321,13 @@ export function createSlot(app, c) {
 
   return {
     nearest, point, clock,
+    /** The show from the beginning, for somebody whose page was loaded anew while it ran. */
+    again() {
+      since = performance.now();
+      last = 0;
+      redress();
+      for (const p of app.props.all('worlds:slot')) shine(p, 0);
+    },
     /** To the end of the show at once. */
     finish() {
       since = 0;

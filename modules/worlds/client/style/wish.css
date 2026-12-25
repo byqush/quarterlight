@@ -23,6 +23,9 @@
 .worlds-wish-side { display: flex; flex-direction: column; min-height: 0; background: var(--ink); border-left: 6px solid var(--bezel); transition: opacity 300ms; }
 .worlds-wish-side[inert] { opacity: 0.45; }
 .worlds-wish-form { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--s5); padding: var(--s5); }
+/* the sign of the main menu, over the last line while something lies below it. It takes no room of its own: its height and the gap before it are given back */
+.worlds-wish-form { --edge: var(--s5); --side: var(--s5); }
+.worlds-wish-form > button.worlds-wish-below { flex: none; bottom: calc(-1 * var(--edge)); width: calc(100% + 2 * var(--side)); min-height: 2.6rem; margin: calc(-2.6rem - var(--edge)) calc(-1 * var(--side)) 0; padding-top: 0.7rem; }
 .worlds-wish-form > section > .label { display: flex; align-items: baseline; gap: var(--s3); margin-bottom: var(--s2); color: var(--paper-dim); }
 .worlds-wish-hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ash-hi); }
 
@@ -62,7 +65,7 @@ button.worlds-wish-go:focus-visible { outline-offset: 4px; }
 .worlds-wish-dive > canvas { position: absolute; inset: 0; object-fit: cover; }
 
 @media (max-height: 760px) and (min-width: 761px) {
-  .worlds-wish-form { gap: var(--s4); padding: var(--s4) var(--s5); }
+  .worlds-wish-form { --edge: var(--s4); gap: var(--s4); padding: var(--s4) var(--s5); }
   .worlds-wish-mood > i { height: 1.7rem; }
   .worlds-wish-foot { padding: var(--s3) var(--s5); }
   button.worlds-wish-go { min-height: 3rem; font-size: 1.4rem; }
@@ -87,7 +90,7 @@ button.worlds-wish-go:focus-visible { outline-offset: 4px; }
   .worlds-wish-seed { left: var(--s4); right: var(--s4); bottom: var(--s3); }
   .worlds-wish-number { flex: 1; }
   .worlds-wish-note { left: var(--s4); right: var(--s4); top: var(--s3); }
-  .worlds-wish-form { gap: var(--s4); padding: var(--s4); }
+  .worlds-wish-form { --edge: var(--s4); --side: var(--s4); gap: var(--s4); padding: var(--s4); }
   .worlds-wish-lands, .worlds-wish-moods { display: flex; gap: var(--s3); margin: 0 calc(-1 * var(--s4)); padding: 5px var(--s4); overflow-x: auto; scrollbar-width: none; }
   button.worlds-wish-land { flex: 0 0 6.6rem; }
   button.worlds-wish-mood { flex: 0 0 4.9rem; }

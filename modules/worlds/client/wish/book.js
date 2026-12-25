@@ -6,8 +6,8 @@ const SURE_MS = 3500;                    // how long "Cross it out?" waits for t
 export function createBook(app, c) {
   const { ui, audio } = app, { h, icon } = ui;
 
-  /** Puts the guest book of a world into an element. Returns the clean-up. */
-  function book(el, card) {
+  /** Puts the guest book of a world into an element. write: it was opened to write in, so the cursor waits in the line. Returns the clean-up. */
+  function book(el, card, { write: ready = false } = {}) {
     let gone = false, keeper = false, next = null, timer = 0;
     const sheet = h('ol.worlds-book-sheet', { 'aria-label': 'Entries, the newest first' }), write = h('div.worlds-book-write'), older = h('button.small', { hidden: true, onclick: turn }, 'Older lines');
     const root = h('div.worlds-book', null, write, sheet, older);
@@ -91,6 +91,7 @@ export function createBook(app, c) {
         keeper = page.keeper;
         next = page.more;
         if (first) { allow(page.may); sheet.replaceChildren(); }
+        if (first && ready && line.isConnected && app.input?.device === 'keys' && (!document.activeElement || document.activeElement.matches('body, .panel'))) line.focus({ preventScroll: true });      // not on a phone, where the keyboard would cover the page, and not away from what somebody has chosen meanwhile
         const rows = page.entries.map(rowFor), had = document.activeElement === older;
         sheet.append(...rows);
         older.hidden = !next;
@@ -120,7 +121,7 @@ export function createBook(app, c) {
       c.ask('card', { world: ref }).then(({ card }) => {
         if (gone) return;
         el.append(h('div.row.spread.worlds-book-of', null, h('p.sub', null, 'What people wrote in ', h('b', null, card.name), '.'), c.heart(card)));
-        off = book(el, card);
+        off = book(el, card, { write: true });
       }).catch(err => { if (!gone) el.append(h('div.empty', null, icon('book-open'), h('p', null, err.message))); });
       return () => { gone = true; off?.(); };
     },

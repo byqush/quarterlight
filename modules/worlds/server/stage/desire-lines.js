@@ -25,10 +25,10 @@ function ground(w, b) {
 
 export default {
   ...stageTemplate('worlds:desire-lines'),
-  version: 1,
+  version: 2,
   size: [3, 1, 3],
   env: {
-    time: 7.4, zenith: '#b9c6e6', horizon: '#ffe3d2', ground: '#d9d5df', sun: '#ffdcb8', sunPower: 0.8, ambient: 0.5,
+    time: 7.1, zenith: '#8fa9e0', horizon: '#ffd9bd', ground: '#c4cbf0', sun: '#ffdcc6', sunPower: 1.7, ambient: 0.5,      // a low warm sun from the side, and blue in the shade
     fog: '#e9dce2', fogDensity: 0.008, stars: 0, clouds: 0.25, weather: 'clear', wind: [0.5, 0.15], bloom: 0.5, ambience: 'bed:wind',
   },
   rules: { gravity: 24, build: 'none', fly: false, glide: false, voidY: -10, maxPlayers: 40 },
@@ -39,6 +39,10 @@ export default {
     const [hx, hz] = LINES.hill;
     at('core:tree-cherry', hx + 0.5, hz + 0.5, { scale: 1.7 });
     at('core:bench', hx + 3.6, hz + 2.6, { yaw: 0.35, data: { color: '#e0443a' } });
+
+    // The first thing to walk to: red, and near enough to be seen from the gate.
+    at('core:tree-plane', 53.5, 55.5, { scale: 0.8, yaw: 1 });
+    at('core:bench', 51.2, 56.8, { yaw: 0.25, data: { color: '#e0443a' } });
 
     at('core:lamp-street', 17.5, 22.5, { yaw: 0.6 });                              // left: a lamp that nobody switched off
     at('core:chair', 15.4, 22.8, { yaw: 0.9, data: { color: '#38d6c4' } });

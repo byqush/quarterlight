@@ -55,7 +55,7 @@ export const ASK = {
   restore: { world: WORLD, state: 'id' },                    // -> { states }
   remove: { world: WORLD, name: `string:1..${LIMITS.worldName}` },   // the name typed again -> {}
 
-  away: {},                                                  // -> { news: { text, world: { id, name }, open: 'book' | 'page' | 'go' } or null }   once per absence, see server/away.js
+  away: { seen: 'int?' },                                                  // -> { news: { text, world: { id, name }, open: 'book' | 'page' | 'go', at } or null }   seen: the news with this `at` has been on the screen, say it no more. See server/away.js
 
   // ── W07.3, the atlas ──
   list: { tab: TABS, search: 'string:0..60?', tag: 'string:1..24?', sort: { opt: SORTS }, offset: 'int:0..100000?', limit: `int:1..${MOST.page}?` },   // -> { cards, total }

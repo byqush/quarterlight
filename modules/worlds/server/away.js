@@ -1,9 +1,10 @@
 // "While you were away": what happened in somebody's worlds since they were last here, in one or two sentences on one card.
 // Nothing is estimated and nothing is sent that the owner could not read in the guest book or among the visitors anyway. Who hides from this
-// owner or is blocked is not named. A piece of news is told once.
+// owner or is blocked is not named. A piece of news is told once: from the moment its card is on the screen, whatever is pressed then.
 const QUOTE = 60;                                            // characters of a line from the guest book, the rest is in the book: a phone has six lines for the whole card
 const NAMES = 2;                                             // named one by one, the others are counted
 const MOST_WELCOMES = 10;
+const AGAIN_MS = 20 * 3600000;                               // that somebody was there is news once a day, however often they come and go
 
 const some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const and = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
@@ -45,7 +46,7 @@ export function createAway(k, w) {
 
   k.bus.on('user:offline', ({ user }) => { if (!store.get(scope(user.id), 'away')?.open) mark(user.id, now(), true); });
 
-  function gather(me, since) {
+  function gather(me, since, told) {
     const accounts = k.tryUse('accounts'), found = [];
     for (const world of k.worlds.list({ owner: me })) {
       const people = new Map(), of = id => {
@@ -57,6 +58,7 @@ export function createAway(k, w) {
       each('SELECT user_id FROM worlds_stays WHERE world_id = ? AND last > ? ORDER BY last DESC', p => { p.visited = true; });
       each('SELECT user_id FROM worlds_likes WHERE world_id = ? AND at > ? ORDER BY at DESC', p => { p.liked = true; });
       each('SELECT user_id, text, at FROM worlds_book WHERE world_id = ? AND at > ? ORDER BY at DESC', (p, r) => { p.line ??= { text: r.text, at: r.at }; p.lines++; });
+      for (const [id, p] of people) if (!p.liked && !p.line && told[`${world.id} ${id}`] > now() - AGAIN_MS) people.delete(id);
       // Whoever only looked in and keeps to themselves where they are stays without a name. A line in the book is signed anyway.
       for (const p of people.values()) if (p.line || accounts?.allows?.(p.id, 'where', me) !== false) p.name = k.users.get(p.id)?.name || null;
       if (people.size) found.push({ id: world.id, name: world.name, people: [...people.values()] });
@@ -67,12 +69,21 @@ export function createAway(k, w) {
   /** Somebody who is not here has become a builder. */
   w.welcomeLater = (userId, worldId, by) => store.set(scope(userId), 'welcomes', [...store.get(scope(userId), 'welcomes', []).filter(x => x.id !== worldId), { id: worldId, by }].slice(-MOST_WELCOMES));
 
-  w.on('away', { rate: [10, 60] }, ctx => {
-    const me = ctx.user.id, was = store.get(scope(me), 'away'), at = now();
+  w.on('away', { rate: [20, 60] }, (ctx, { seen }) => {
+    const me = ctx.user.id, was = store.get(scope(me), 'away'), at = now(), told = store.get(scope(me), 'told', {});
+    if (seen !== undefined) {
+      if (!was?.told || seen !== was.at) return { news: null };                      // another window has read it meanwhile
+      const recent = Object.entries({ ...told, ...Object.fromEntries(was.told.map(key => [key, at])) }).filter(([, when]) => when > at - AGAIN_MS);
+      store.set(scope(me), 'told', Object.fromEntries(recent));
+      store.set(scope(me), 'welcomes', store.get(scope(me), 'welcomes', []).filter(x => !was.welcomes.includes(x.id)));
+      mark(me, was.at, false);
+      return { news: null };
+    }
     const welcomes = store.get(scope(me), 'welcomes', []).filter(x => k.worlds.get(x.id) && k.worlds.role(me, x.id) === 'editor').map(x => ({ ...x, name: k.worlds.get(x.id).name }));
-    const news = tellAway(was ? gather(me, was.since) : [], welcomes);
-    mark(me, at, false);
-    if (welcomes.length) store.del(scope(me), 'welcomes');
-    return { news };
+    const found = was ? gather(me, was.since, told) : [], news = tellAway(found, welcomes);
+    if (!news) { mark(me, at, false); return { news }; }
+    // Nobody has read it yet. A page that is gone before the card came asks again and hears the same.
+    store.set(scope(me), 'away', { since: was?.since ?? at, open: true, at, told: found.flatMap(x => x.people.map(p => `${x.id} ${p.id}`)), welcomes: welcomes.map(x => x.id) });
+    return { news: { ...news, at } };
   });
 }

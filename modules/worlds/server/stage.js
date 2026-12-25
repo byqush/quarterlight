@@ -22,11 +22,18 @@ const stageOf = steps => { let s = 0; while (s < LINES.steps.length && steps >= 
 
 function createLines(k) {
   const grounds = LINES.ground.map(name => k.reg.blocks.get(`core:${name}`).num), rooms = new Set();
+  // The line that is there before anybody walks: worn in the middle, ragged at the edge, like one of ours.
+  const first = new Map();
+  for (const [x, z] of LINES.walked) {
+    first.set(x + z * N, LINES.steps[2]);
+    for (const [dx, dz, share] of EDGE.slice(0, 8)) { const j = x + dx + (z + dz) * N; if (!first.has(j) && scatter(j) < share && linesGrow(x + dx, z + dz)) first.set(j, LINES.steps[scatter(j + N) < 0.4 ? 1 : 0]); }
+  }
   let steps = load(), dirty = false;
 
   function load() {
-    const text = k.store.get('global', KEY), kept = text ? Buffer.from(text, 'base64') : null;
-    return kept?.length === N * N ? new Uint8Array(kept) : new Uint8Array(N * N);
+    const text = k.store.get('global', KEY), kept = text ? Buffer.from(text, 'base64') : null, all = kept?.length === N * N ? new Uint8Array(kept) : new Uint8Array(N * N);
+    for (const [i, n] of first) all[i] = Math.max(all[i], n);
+    return all;
   }
   function save() {
     if (!dirty) return;
@@ -92,7 +99,7 @@ function createLines(k) {
 
   k.every(SAVE_MS, save);
   k.bus.on('server:stop', save);
-  return { open, close, forget: (room, id) => { for (const r of rooms) if (r.room === room) r.on.delete(id); }, grown: () => steps.reduce((n, v) => n + (v > 0 ? 1 : 0), 0) };
+  return { open, close, forget: (room, id) => { for (const r of rooms) if (r.room === room) r.on.delete(id); }, grown: () => steps.reduce((n, v, i) => n + (v > (first.get(i) ?? 0) ? 1 : 0), 0) };
 }
 
 export function createStage(k, w) {

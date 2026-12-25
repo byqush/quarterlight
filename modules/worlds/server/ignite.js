@@ -11,18 +11,58 @@ const DOORS_MS = 400;              // the ring clears doors it does not know whe
 // ── where the marquee stands ──────────────────────────────────────────────
 const HALF_W = 2.15, HALF_D = 0.75, TALL = 4.7;
 const NEAR = 5.5, FAR = 17, BEST = 8.5;
-const IDEAL = 0.52;                // radians beside the way people look when they arrive: in the picture, not in the way
-const UNEVEN = 0.55;               // the feet of the posts reach this deep into the ground
+// The first picture, as the lens takes it from behind the right shoulder: how far to the side a thing stands for every metre in front of the lens. 1.29 is the edge of a wide screen.
+const LENS = { back: 2.7, side: 1 };
+const EDGE = 1.08;                 // the board ends before the edge
+const SELF = [-0.56, -0.18];       // here stands one's own figure
+const IDEAL = 0.42, OTHER = -0.84; // the middle of the board: beside the figure, or else on its far side
+const SIGHT = { wide: 34, most: 0.42, near: 12 };        // a landmark (a mark of the land) is so many metres wide, and one closer than that is a place and no view
+const VIEW = 0.8, LOST = 0.9;       // so far to the side a landmark is still a view, and what it costs when a landmark that was to be seen is not any more
+const TURN = { step: 0.06, most: 1.2, any: 0.3, cost: 0.6 };      // radians the arrival may turn for a better picture, what it costs to turn at all, and what a radian costs
+const UNEVEN = 0.55, ROUGH = 1.02; // how much higher one end of the ground under the board may be; ROUGH only where nothing better is left, and the feet of the posts reach that deep
+const OUT = 5;                     // what a picture costs in which the board is not whole
 const EYE = 1.6;
 const PROP_WEIGHT = 3;             // a thing says as much about where somebody built as so many blocks
 const MOST_COLUMNS = 80;
 
+/** Where the board stands in the first picture of somebody who arrives at spawn and looks along `look`: [left end, right end], or null when an end is behind the lens. */
+export function inPicture(x, z, [sx, , sz], look) {
+  const sin = Math.sin(look), cos = Math.cos(look), d = Math.hypot(sx - x, sz - z), along = [(sz - z) / d * HALF_W, -(sx - x) / d * HALF_W], out = [];
+  for (const k of [-1, 1]) {
+    const dx = x + along[0] * k - sx, dz = z + along[1] * k - sz, ahead = -dx * sin - dz * cos + LENS.back;
+    if (ahead < 1) return null;
+    out.push((dx * cos - dz * sin - LENS.side) / ahead);
+  }
+  return out.sort((a, b) => a - b);
+}
+const over = ([a, b], from, to) => Math.max(0, Math.min(b, to) - Math.max(a, from)) / (b - a);
+const whole = p => !!p && p[0] >= -EDGE && p[1] <= EDGE;
+/** How far a place is from a good first picture: the board whole, beside the own figure, and not before what the land wants to show. */
+function framing(x, z, spawn, look, marks) {
+  const p = inPicture(x, z, spawn, look);
+  if (!whole(p)) return OUT + (p ? Math.min(3, Math.max(-EDGE - p[0], p[1] - EDGE)) : 3);
+  const mid = (p[0] + p[1]) / 2, [sx, , sz] = spawn, sin = Math.sin(look), cos = Math.cos(look);
+  let cost = Math.min(Math.abs(mid - IDEAL), Math.abs(mid - OTHER) + 0.15) * 1.8 + over(p, ...SELF) * 1.4;
+  for (const m of marks) {
+    const dx = m.x - sx, dz = m.z - sz, d = Math.hypot(dx, dz), ahead = -dx * sin - dz * cos + LENS.back;
+    if (d < SIGHT.near || ahead < SIGHT.near) continue;
+    const at = (dx * cos - dz * sin - LENS.side) / ahead, half = Math.min(SIGHT.most, SIGHT.wide / d);
+    cost += over(p, at - half, at + half) * 2 + (at > SELF[0] && at < SELF[1] ? 0.3 : 0);
+  }
+  return cost;
+}
+/** The marks that stand in the picture of somebody who looks along `look`. */
+const seen = (marks, [sx, , sz], look) => marks.filter(m => {
+  const dx = m.x - sx, dz = m.z - sz, ahead = -dx * Math.sin(look) - dz * Math.cos(look) + LENS.back;
+  return ahead >= SIGHT.near && Math.abs((dx * Math.cos(look) - dz * Math.sin(look) - LENS.side) / ahead) < VIEW;
+});
+
 /**
  * Free, flat ground a few metres from the arrival point, in view of it. All in metres of the world.
- * voxels: VoxelWorld, spawn: [x, y, z, yaw], props: what stands there already, sizeOf(type) -> [w, h, d] or null.
- * -> { x, y, z, yaw } with the front towards the arrival point, or null.
+ * voxels: VoxelWorld, spawn: [x, y, z, yaw], props: what stands there already, sizeOf(type) -> [w, h, d] or null, marks: [{ x, z }], what the land wants to show.
+ * turns: whether the arrival may turn a little for a better picture. -> { x, y, z, yaw, look } with the front towards the arrival point, look: how people look when they arrive; or null.
  */
-export function findSpot(voxels, spawn, props = [], sizeOf = () => null) {
+export function findSpot(voxels, spawn, props = [], sizeOf = () => null, marks = [], turns = false) {
   const [sx, sy, sz, look = 0] = spawn, { solid, liquid } = voxels.info;
   const things = [];
   for (const p of props) {
@@ -38,16 +78,16 @@ export function findSpot(voxels, spawn, props = [], sizeOf = () => null) {
     return liquid[voxels.get(x, y + 0.1, z) & 1023] ? NaN : y;
   };
 
-  function judge(x, z) {
+  function judge(x, z, uneven) {
     const dx = sx - x, dz = sz - z, d = Math.hypot(dx, dz), fx = dx / d, fz = dz / d;          // f: the front, (fz, -fx): along the board
     if (x < 3 || z < 3 || x > voxels.size[0] - 3 || z > voxels.size[2] - 3) return null;
     let lo = Infinity, hi = -Infinity;
     for (let u = -HALF_W; u <= HALF_W + 0.01; u += HALF_W / 4) for (let v = -HALF_D; v <= HALF_D + 0.01; v += HALF_D) {
       const y = ground(x + fz * u + fx * v, z - fx * u + fz * v);
-      if (!(y >= lo - UNEVEN - 1 && y <= hi + UNEVEN + 1) && lo !== Infinity) return null;
+      if (!(y >= lo - uneven - 1 && y <= hi + uneven + 1) && lo !== Infinity) return null;
       if (Number.isNaN(y)) return null;
       lo = Math.min(lo, y); hi = Math.max(hi, y);
-      if (hi - lo > UNEVEN) return null;
+      if (hi - lo > uneven) return null;
     }
     // room to stand in front of the slot
     for (const v of [1.5, 2.4]) for (const u of [-0.8, 0, 0.8]) if (!(Math.abs(ground(x + fz * u + fx * v, z - fx * u + fz * v) - hi) <= 1)) return null;
@@ -65,24 +105,41 @@ export function findSpot(voxels, spawn, props = [], sizeOf = () => null) {
       const way = [x + fx * 0.9 - sx, hi + y - sy - EYE, z + fz * 0.9 - sz];
       if (voxels.raycast([sx, sy + EYE, sz], way, Math.hypot(...way))) return null;
     }
-    return { y: hi, cost: (hi - lo) * 1.6 + crowd, yaw: Math.atan2(fx, fz) };
+    return { y: hi, cost: (hi - lo) * 1.6 + crowd + Math.max(0, Math.abs(hi - sy) - 1) * 0.9, yaw: Math.atan2(fx, fz) };
   }
 
-  const tries = [];
-  for (let d = NEAR; d <= FAR; d += 0.75) for (let i = -23; i <= 24; i++) {
-    const turn = i * Math.PI / 24, a = look + turn;
-    tries.push({ x: sx - Math.sin(a) * d, z: sz - Math.cos(a) * d, cost: Math.abs(Math.abs(turn) - IDEAL) * 2.6 + Math.abs(d - BEST) * 0.22 + (turn > 0 ? 0.05 : 0) });
+  /** The best place, or null. most: how far the arrival may turn, any: also one from which the board is not whole in the first picture. */
+  function search(most, uneven, any) {
+    const tries = [], looks = [];
+    for (let by = 0; by <= most; by += TURN.step) for (const way of by ? [1, -1] : [1]) {
+      const to = look + by * way;
+      looks.push({ look: to, cost: (by && TURN.any + by * TURN.cost) + (seen(marks, spawn, look).length - seen(seen(marks, spawn, look), spawn, to).length) * LOST });
+    }
+    for (let d = NEAR; d <= FAR; d += 0.75) for (let i = -23; i <= 24; i++) {
+      const turn = i * Math.PI / 24, a = look + turn, x = sx - Math.sin(a) * d, z = sz - Math.cos(a) * d;
+      let best = looks[0], least = Infinity;
+      for (const l of looks) {
+        if (l.cost >= least) continue;
+        const picture = framing(x, z, spawn, l.look, marks), cost = l.cost + picture;
+        if (cost < least && (any || picture < OUT)) { least = cost; best = l; }
+      }
+      if (least < Infinity) tries.push({ x, z, look: best.look, cost: least + Math.abs(d - BEST) * 0.16 });
+    }
+    tries.sort((a, b) => a.cost - b.cost);
+    let best = null, least = Infinity;
+    for (const t of tries) {
+      if (t.cost >= least) break;
+      const found = judge(t.x, t.z, uneven);
+      if (!found || t.cost + found.cost >= least) continue;
+      least = t.cost + found.cost;
+      best = { x: t.x, y: found.y, z: t.z, yaw: found.yaw, look: t.look };
+    }
+    return best;
   }
-  tries.sort((a, b) => a.cost - b.cost);
-  let best = null, least = Infinity;
-  for (const t of tries) {
-    if (t.cost >= least) break;
-    const found = judge(t.x, t.z);
-    if (!found || t.cost + found.cost >= least) continue;
-    least = t.cost + found.cost;
-    best = { x: t.x, y: found.y, z: t.z, yaw: found.yaw };
-  }
-  return best;
+
+  // A wild land has little flat ground, and it may lie behind the back of whoever arrives. Then it may be rougher, and then people may look the other way.
+  if (!turns) return search(0, UNEVEN, true) ?? search(0, ROUGH, true);
+  return search(TURN.most, UNEVEN, false) ?? search(TURN.most, ROUGH, false) ?? search(Math.PI, ROUGH, true);
 }
 
 // ── in front of what was built ────────────────────────────────────────────
@@ -135,9 +192,12 @@ export function createIgnite(k, w) {
     const { world } = room, scope = `world:${world.id}`;
     if (!world.ownerId || world.system || k.store.get(scope, 'slot')) return;
     if (room.props.all('worlds:slot').length) { k.store.claim(scope, 'slot', 1); return; }       // the wright was faster
-    const spot = findSpot(room.voxels, world.spawn, room.props.all(), sizeOf);
+    const { spawn } = world, spot = findSpot(room.voxels, spawn, room.props.all(), sizeOf, Object.values(world.marks ?? {}).flat(), !world.visits);      // where somebody has been already, the arrival is the business of the wright
     if (!spot) { k.log.info(`No free ground for a marquee near the arrival point of ${world.name}. Trying again next time.`); return; }
-    if (k.store.claim(scope, 'slot', 1)) room.props.add({ type: 'worlds:slot', ...spot }, { save: true });
+    if (!k.store.claim(scope, 'slot', 1)) return;
+    const { look, ...place } = spot;
+    room.props.add({ type: 'worlds:slot', ...place }, { save: true });
+    if (look !== (spawn[3] ?? 0)) k.worlds.update(world.id, { spawn: [...spawn.slice(0, 3), Math.round(look * 100) / 100] });
   }
   k.bus.on('room:open', ({ room }) => {
     if (!room.world.ownerId) return;

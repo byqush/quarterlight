@@ -18,7 +18,7 @@ const REACH = 46, TAP = 36;                      // pixels from a light that sti
 const HOLD = 0.24;                               // seconds after which a held arrow stops hopping and glides
 const FLIGHT = 520;                              // ms from Enter to the page
 const NOTES = [0, 2, 4, 7, 9, 12, 14, 16];       // every world has its note, and any two of them sound well together
-const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
+const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };          // no letters: whoever types in the atlas looks for a world
 const PAD = { Up: [0, -1], Down: [0, 1], Left: [-1, 0], Right: [1, 0] };
 const TURN = Math.PI * 2;
 

@@ -98,7 +98,7 @@ export function setupInvites(app, c) {
       await c.ask('answer', { call: d.call, yes });
     };
     cards.set(d.call, question({
-      id: `worlds:${d.call}`, face, title: d.card.name, text: `${d.from.name} asks you to come.`, tone: 'ember', sound: 'worlds:keep-call', yes: 'Come', no: 'Not now',
+      id: `worlds:${d.call}`, face, title: d.card.name, text: `${d.from.name} asks you to come${d.party ? ' and join the party' : ''}.`, tone: 'ember', sound: 'worlds:keep-call', yes: 'Come', no: 'Not now',
       seconds: Math.max(2, (d.until - app.net.now()) / 1000), onYes: answer(true), onNo: answer(false), onGone: gone,
     }));
   });

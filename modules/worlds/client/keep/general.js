@@ -1,9 +1,9 @@
 // W07.2: what a world is like. The tabs World, Sky, Rules and Take down. Every function draws into el and works with the session of index.js.
 import { DEFAULT_ENV, DEFAULT_RULES, LIMITS } from '../../../../shared/constants.js';
-import { COVER, MOST, TAGS } from '../../shared/messages.js';
+import { MOST, TAGS } from '../../shared/messages.js';
+import { photograph } from '../core/photo.js';
 
 const NARROW = '(max-width: 760px)';
-const AFTER_ALL = 950;                                       // later than the last pass of the engine: the picture is on the canvas
 
 /** A slider with its name, its value in words and a line of help. read turns the number into words. */
 export function slider(ui, { label, help, min, max, step, value, read, input, change, disabled }) {
@@ -21,31 +21,6 @@ function toggle(ui, { label, help, value, change }) {
 }
 
 // ── World ─────────────────────────────────────────────────────────────────
-
-/** The view as it is, without the interface and without my own back in it, as base64 small enough to send. */
-function photograph(app) {
-  return new Promise((resolve, reject) => {
-    const { engine, player } = app, body = player.avatar?.object, small = document.createElement('canvas');
-    let hidden = false, off = null;
-    small.width = COVER.w;
-    small.height = COVER.h;
-    const step = engine.onUpdate(() => { step(); if (body?.visible) { hidden = true; body.visible = false; } }, 990);
-    const stop = () => { clearTimeout(late); step(); off?.(); if (hidden) body.visible = true; };
-    const late = setTimeout(() => { stop(); reject(new Error('The picture did not come out. Try again.')); }, 4000);
-    off = engine.pass({ id: 'worlds.keep.cover', order: AFTER_ALL, render() {
-      if (body && !hidden && body.visible) return;                            // one frame too early
-      const { width: w, height: h } = engine.canvas, cut = Math.min(w / COVER.w, h / COVER.h), pw = COVER.w * cut, ph = COVER.h * cut, pen = small.getContext('2d');
-      pen.imageSmoothingQuality = 'high';
-      pen.drawImage(engine.canvas, (w - pw) / 2, (h - ph) / 2, pw, ph, 0, 0, COVER.w, COVER.h);
-      stop();
-      for (const quality of [0.86, 0.72, 0.55, 0.38, 0.2]) {
-        const url = small.toDataURL('image/webp', quality), data = url.slice(url.indexOf(',') + 1);
-        if (data.length <= MOST.picture) { resolve(data); return; }
-      }
-      reject(new Error('This view has too much in it for a small picture. Try another one.'));
-    } });
-  });
-}
 
 export function worldTab(s, el) {
   const { app, c, ui, h, icon, d } = s, { card, may } = d;

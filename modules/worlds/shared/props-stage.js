@@ -60,8 +60,10 @@ export const LINES = {
   /** Steps on one cell from which it looks like stage 1, 2, 3, 4. */
   steps: [1, 2, 4, 8],
   /** Ground blocks of the stages; stage 0 is the untouched white. All are green on their sides too, so that a step in the ground shows no earth. */
-  ground: ['snow', 'leaves-frost', 'leaves-spring', 'moss', 'hedge'],
+  ground: ['paint-paper', 'leaves-frost', 'leaves-spring', 'moss', 'hedge'],
   pond: [73, 50, 6.5], hill: [48, 34], door: [48, 90],
+  /** Somebody was here before: their line of flowers leads from the gate past the place where one arrives, and ends a few steps further on. */
+  walked: [[47, 87], [47, 86], [48, 85], [48, 84], [49, 83], [49, 82], [49, 81], [49, 80], [49, 79], [49, 78], [49, 77], [49, 76]],
 };
 const swell = (x, z, cx, cz, r, h) => { const d = Math.min(1, Math.hypot(x - cx, z - cz) / r); return h * (1 - d * d) ** 2; };
 /** Height on which feet stand in the middle of cell (x, z), in half steps. */

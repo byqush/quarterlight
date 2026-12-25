@@ -4,11 +4,14 @@ import { createSlot } from './slot.js';
 import { createCeremony } from './ceremony.js';
 import { createSkySign, defineRise } from './skysign.js';
 import { createChute, defineRoll } from './chute.js';
+import { createOwed } from './owed.js';
+import { portrait } from '../core/photo.js';
 
 const NEWS_MS = 7000;               // after landing in the city: if the news is not there by then, we know it ourselves
 const LOOK_MS = 900;
 const QUIET_MS = 700;               // badges come a moment after the deed: so long nothing may stand in the line of signs
 const MARK_MS = 60000;              // the mark on one's door goes out when one stands there, or after this
+const LATE_MS = 2500;               // after a page was loaded anew or the line came back in the middle of it: so long one may look around before it begins again
 const MOST_WAIT = 90000;            // whoever has gone on to other things is not asked any more
 
 export function setupIgnite(app, c) {
@@ -20,6 +23,8 @@ export function setupIgnite(app, c) {
 
   let busy = false;
   let mine = null;                  // the card of the world I lit and have not yet seen over the city
+  let rising = null;                // the id of the world whose name goes up for me right now
+  const owed = createOwed(() => app.store.get('me')?.id);          // the same, and it outlives the page
 
   const here = () => app.store.get('world');
   const inHub = () => here()?.slug === HUB;
@@ -107,10 +112,10 @@ export function setupIgnite(app, c) {
   async function wayBack(card) {
     const since = performance.now();
     await quiet();
-    if (!inHub() || app.travel.busy || ui.anyOpen() || performance.now() - since > MOST_WAIT) return;
+    if (!inHub() || ui.occupied() || performance.now() - since > MOST_WAIT) return;
     const own = app.props.all('hub:own-door').length > 0, door = own || sky.doorOf(card);
     const { far } = await c.ask('arrive', { world: card.id, move: false }).catch(() => ({ far: 0 }));
-    if (!inHub() || app.travel.busy || ui.anyOpen()) return;
+    if (!inHub() || ui.occupied()) return;
     const answer = await ui.dialog({
       title: `${card.name} is lit`, body: h('div', null, h('p', null, `Its name went up over Overglass. ${own ? 'Your own door leads there now, and everybody finds it in the atlas' : door ? 'Its door stands in the ring around the Glass' : 'Everybody finds it in the atlas'}, open to all.`), far ? arrival(card, far) : null),
       actions: [{ id: 'stay', label: 'Stay here' }, ...(door ? [{ id: 'door', label: 'Show me my door' }] : []), { id: 'back', label: 'Back to my world', primary: true }],
@@ -122,28 +127,64 @@ export function setupIgnite(app, c) {
   async function celebrate(news) {
     const { card } = news;
     mine = null;
+    rising = card.id;
     let watch = null;
     await new Promise(done => {
-      sky.rise(news, () => { if (!calm() && !ui.anyOpen()) watch = watchIt(done); }).then(done);
+      sky.rise(news, () => { if (!calm() && !ui.occupied('scene')) watch = watchIt(done); }).then(done);
     });
     watch?.stop();
+    owed.note(card.id, { risen: true });
+    rising = null;
     await wayBack(card);
   }
 
   c.on('ignited', news => {
     if (!inHub() || !news?.card?.id) return;
-    if (mine?.id === news.card.id) { celebrate(news).catch(err => app.log.warn('After the coin:', err.message)); return; }
+    if ([mine?.id, owed.get()?.id].includes(news.card.id) && news.by?.id === app.store.get('me')?.id) { celebrate(news).catch(err => app.log.warn('After the coin:', err.message)); return; }
     sky.rise(news);
     ui.toast(`${news.by?.name ?? 'Somebody'} lit a new world: ${news.card.name}. Look up.`, { kind: 'coin', ms: 7000 });
   });
-  app.bus.on('world:enter', ({ world }) => {
-    if (!mine || world.slug !== HUB) return;
+  app.bus.on('world:enter', async ({ world }) => {
+    if (world.slug !== HUB) return;
+    mine ??= await late();
+    if (!mine) return;
     const card = mine;
     setTimeout(() => {
       if (mine !== card || !inHub()) return;
       celebrate({ card, by: { id: app.store.get('me')?.id, name: app.store.get('me')?.name }, at: app.net.now() }).catch(err => app.log.warn('After the coin:', err.message));
     }, NEWS_MS);
   });
+
+  /** The card of a world whose name has not gone up yet before my eyes, because the page was loaded anew in between, or null. */
+  async function late() {
+    const rec = owed.get();
+    if (!rec || rec.risen) return null;
+    const card = await c.ask('card', { world: rec.id }).then(r => r.card, err => { if (!err.offline) owed.drop(rec.id); return null; });
+    if (card && !(card.lit && card.mine && card.visibility === 'public')) { owed.drop(rec.id); return null; }
+    return rising === rec.id ? null : card;
+  }
+  /** The first picture of a world: from where people arrive, with the marquee burning. A picture the owner has chosen stays. */
+  async function takePicture(worldId) {
+    if (here()?.id !== worldId || owed.get()?.id !== worldId || owed.get().taken) return;
+    try {
+      const data = await portrait(app);
+      if (here()?.id !== worldId || app.travel.busy) return;                            // somebody left while the lens looked: that would be the picture of the way
+      const { card } = await app.http.post('/api/worlds/cover', { world: worldId, data, first: true });
+      owed.note(worldId, { taken: true });
+      c.changed(card);
+    } catch (err) { app.log.debug('The first picture did not come out:', err.message); }      // it is taken at the next arrival, or by the owner
+  }
+  // Loaded anew in one's own world while the coin was falling, or the line broke: the show begins again, and then it goes on to the city as it would have.
+  for (const back of ['world:shown', 'net:back']) app.bus.on(back, () => setTimeout(async () => {
+    const rec = owed.get(), world = here();
+    if (!rec || rec.id !== world?.id || busy || (mine && mine.id !== rec.id) || ui.occupied()) return;
+    busy = true;
+    try {
+      const card = owed.fresh(rec) ? await late() : null;
+      if (here() !== world || app.travel.busy || ui.occupied()) return;
+      if (card) { mine = card; await show(card, rec.house, slot.nearest(), true); } else await takePicture(rec.id);
+    } finally { busy = false; }
+  }, LATE_MS));
 
   // ── the coin ──────────────────────────────────────────────────────────
   /** While #ui carries this name the kernel keeps every message back. The ceremony takes it away when it is over. */
@@ -152,18 +193,30 @@ export function setupIgnite(app, c) {
     const prop = here()?.id === worldId ? slot.nearest() : null;
     let answer;
     if (prop) hush(true);                                                             // the coins for it come in before the answer, and their message would tell the end of the scene
-    try { answer = await c.ask('ignite', { world: worldId }); } catch (err) { hush(false); c.say(err); return; }
+    const known = owed.get()?.id === worldId;                                         // the line broke the last time, and nobody knows whether the coin fell
+    if (!known) owed.begin(worldId);                                                  // before the answer: the page may be gone when it comes
+    try { answer = await c.ask('ignite', { world: worldId }); } catch (err) { hush(false); if (!err.offline) owed.drop(worldId); c.say(err); return; }
     const { card, again, house } = answer;
     c.changed(card);
-    if (again) { hush(false); ui.toast(`${card.name} is lit already, and open to everybody.`, { kind: 'good' }); return; }
+    if (again) { hush(false); if (!known) owed.drop(worldId); ui.toast(`${card.name} is lit already, and open to everybody.`, { kind: 'good' }); return; }
+    owed.note(worldId, { house });
     ui.closeAll();
     mine = card;
+    await show(card, house, prop);
+  }
+  /** What follows a coin: the ceremony in front of the marquee, the first picture, the way to the city. again: the marquee has shown all this before. */
+  async function show(card, house, prop, again = false) {
     if (inHub()) return;                                                              // the news is on its way to everybody here
-    if (prop) await ceremony.run(prop, { name: card.name, house }).finally(() => hush(false));
-    else {
+    if (prop) {
+      hush(true);
+      if (again) slot.again();
+      await ceremony.run(prop, { name: card.name, house });
+      await takePicture(card.id).finally(() => hush(false));
+    } else {
       app.audio.play('coin:insert');
       ui.banner(`${card.name} is lit`, { sub: house ? 'The house lent the coin.' : '1 coin in.', tone: 'bulb', ms: 3600 });
       await new Promise(done => { setTimeout(done, 2800); });
+      await takePicture(card.id);
     }
     if (!app.net.online || app.travel.busy || inHub()) return;
     await app.travel.to(HUB).catch(err => app.log.warn('The way to the city was closed:', err.message));      // travel tells the player itself

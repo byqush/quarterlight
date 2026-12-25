@@ -8,6 +8,14 @@ import { mountPage } from './page.js';
 
 const VIEW = 'worlds.atlas';                            // the setting that remembers how the atlas opens
 const FRESH = [20000, 45000];                          // ms between two looks at the sky, for a small and for a full one
+const WORD_MS = 350;                                   // M closes the atlas, and music and maze begin with it: so long it waits for a second letter
+
+/** The letter a key press writes, or '' when it writes none, when the key is only held down since before, or when it is meant for a field of its own. keys: letters that already do something. */
+export function letterOf(e, keys = []) {
+  if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || !/^[\p{L}\p{N}]$/u.test(e.key ?? '')) return '';
+  if (['input', 'textarea', 'select'].includes(e.target?.localName) || e.target?.isContentEditable) return '';
+  return keys.some(k => k?.toLowerCase() === e.key.toLowerCase()) ? '' : e.key;
+}
 
 export function setupAtlas(app, c) {
   const { ui } = app, { h, icon } = ui;
@@ -72,11 +80,16 @@ export function setupAtlas(app, c) {
     return { focus: () => sky.focus(), stop() { closed = true; clearTimeout(timer); for (const off of offs) off(); sky.stop(); } };
   }
 
-  function mountList(el, focus) {
+  function mountList(el) {
     const box = h('div.worlds-atlas-list');
     el.append(box);
-    const list = createList(app, c, box, { state: memory, tabs: TABS, choose: card => page.open(card.id), autofocus: focus, make: true, guide: true });
-    return { focus: () => box.querySelector('.tabs [aria-selected=true]')?.focus(), stop: list.stop };
+    const list = createList(app, c, box, { state: memory, tabs: TABS, choose: card => page.open(card.id), make: true, guide: true });
+    return {
+      search: list.search,
+      /** The cursor goes into the search. On a phone that would push the keyboard over the worlds, and a pad cannot write. */
+      focus: () => (app.input?.device === 'keys' ? list.search : box.querySelector('.tabs [aria-selected=true]'))?.focus(),
+      stop: list.stop,
+    };
   }
 
   /** data: nothing, 'sky', one of TABS, or { tab, search, tag, sort } for the list. */
@@ -86,8 +99,8 @@ export function setupAtlas(app, c) {
     if (TABS.includes(wanted)) { memory.tab = wanted; if (typeof data === 'string') Object.assign(memory, { search: '', tag: null }); }
     let view = wanted === 'sky' ? 'sky' : TABS.includes(wanted) ? 'list' : app.settings.get(VIEW), part = null;
     const seg = h('div.seg.worlds-atlas-view', { role: 'group', 'aria-label': 'View' }, [['sky', 'Sky', 'moon-star'], ['list', 'List', 'layout-grid']].map(([id, words, name]) => h('button', { data: { view: id }, onclick: () => turn(id, true) }, icon(name, 16), words)));
-    const key = h('kbd.worlds-atlas-key', { title: 'Changes between sky and list' }, app.input?.glyph('worlds.view') || 'V');
-    el.closest('.panel')?.querySelector('.panel-tools')?.append(key, seg);
+    const turnKey = app.input?.glyph('worlds.view') || 'V', key = h('kbd.worlds-atlas-key', { title: 'Changes between sky and list' }, turnKey), panel = el.closest('.panel');
+    panel?.querySelector('.panel-tools')?.append(key, seg);
     el.classList.add('worlds-atlas');
     function turn(next, keep = false) {
       part?.stop();
@@ -97,11 +110,37 @@ export function setupAtlas(app, c) {
       el.classList.toggle('is-sky', view === 'sky');
       for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.view === view));
       part = view === 'sky' ? mountSky(el) : mountList(el);
-      if (keep) part.focus();
+      if (keep) { part.focus(); untouched = part.search === document.activeElement ? part.search : null; }
     }
+    // Whoever types in the atlas looks for something, wherever the focus is. Only the two keys that turn and close the atlas stay what they are,
+    // and the second one waits a moment for the rest of a word.
+    let untouched = null;                                                    // the search, while the cursor stands in it only because the view was turned
+    let held = null;                                                         // { letter, timer }: the key that closes the atlas, as long as it may still be the first letter of a word
+    const letGo = () => { clearTimeout(held?.timer); held = null; }, closeKey = () => app.input?.glyph('panel.worlds-atlas');
+    function type(e) {
+      if (untouched && e.target === untouched && !untouched.value && !e.repeat && e.key?.toLowerCase() === turnKey.toLowerCase()) { e.preventDefault(); e.stopPropagation(); turn('sky', true); return; }
+      const shuts = letterOf(e) !== '' && !letterOf(e, [closeKey()]), letter = letterOf(e, held ? [closeKey()] : [turnKey, closeKey()]);
+      if (!letter && !shuts) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (shuts) {
+        const close = () => panel.querySelector('.panel-close').click();
+        if (held) close(); else held = { letter: e.key, timer: setTimeout(close, WORD_MS) };
+        return;
+      }
+      const word = (held?.letter ?? '') + letter;
+      letGo();
+      if (view === 'sky') { Object.assign(memory, { tab: 'bright', tag: null, search: word }); turn('list'); }      // the sky shows all worlds, so all are searched
+      else { part.search.value += word; part.search.dispatchEvent(new Event('input', { bubbles: true })); }
+      part.search.focus();
+      part.search.setSelectionRange(part.search.value.length, part.search.value.length);
+    }
+    const touched = () => { untouched = null; };
+    panel?.addEventListener('keydown', type);
+    for (const what of ['input', 'pointerdown', 'focusout']) el.addEventListener(what, touched);
     turn(view);
     flip = () => turn(view === 'sky' ? 'list' : 'sky', true);
-    return () => { flip = null; part?.stop(); part = null; memory.search = ''; key.remove(); seg.remove(); };        // the head stays when the open atlas is opened once more, for example by More worlds
+    return () => { letGo(); flip = null; part?.stop(); part = null; memory.search = ''; key.remove(); seg.remove(); panel?.removeEventListener('keydown', type); for (const what of ['input', 'pointerdown', 'focusout']) el.removeEventListener(what, touched); };        // the head stays when the open atlas is opened once more, for example by More worlds
   }
 
   const atlas = ui.panel({ id: 'worlds-atlas', title: 'Atlas', icon: 'telescope', size: 'full', key: 'KeyM', menu: { label: 'Atlas', order: 10, group: 'play' }, mount });

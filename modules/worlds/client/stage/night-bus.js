@@ -11,6 +11,8 @@ const WRAP = 4680;                          // metres after which the pattern of
 const SIGNS = [['NOODLES', '#ff4f7b'], ['OPEN LATE', '#ffd27a'], ['PIANOS', '#6aa8ff'], ['LAUNDRY', '#38d6c4'], ['TEA', '#ff7a3d'], ['HOTEL', '#ff4f7b'], ['BATHS', '#38d6c4'], ['TUBES', '#ffd27a']];
 const STOPS = ['FERRY STAIRS', 'OLD GASWORKS', 'TWO BRIDGES', 'UMBRELLA STREET', 'THE LONG WALL', 'NIGHT MARKET', 'NOBODY GETS OFF HERE', 'PIANO FACTORY', 'SLEEPERS\' HILL', 'LAST BUT ONE'];
 const STOP_S = 24;
+const STRAP = { gone: 1, whole: 1.5 };      // metres from the lens
+const RAIL = { x: 1.69, y: 2.82 };         // the handrails run over the middle of the double seats, close under the ceiling: the lens of somebody in the aisle travels a metre beside them, and what hangs there would cut through the picture
 const PAINT = ['#8f2138', '#2f6f8f', '#c9b48a', '#2b2f3f', '#d9d3c6', '#3f6b4f'];
 
 const FOG = /* glsl */`
@@ -220,8 +222,8 @@ export function nightBus(s) {
   }
   for (const y of [1, 2]) inside.push([wide, 0.09, 0.07, MID, BUS.y + y, BUS.z0 + 0.03, rubber]);
   inside.push([0.09, 1, 0.08, MID, BUS.y + 1.5, BUS.z0 + 0.03, rubber]);
-  for (const x of [MID - 1.02, MID + 1.02]) {
-    inside.push([0.045, 0.045, long - 2.6, x, BUS.y + 2.62, HERE, chrome]);
+  for (const x of [MID - RAIL.x, MID + RAIL.x]) {
+    inside.push([0.045, 0.045, long - 2.6, x, BUS.y + RAIL.y, HERE, chrome]);
     for (let z = BUS.z0 + 4.4; z < BUS.z1 - 1; z += 4.65) inside.push([0.045, 3, 0.045, x, BUS.y + 1.5, z + 0.6, chrome]);
   }
   // the driver's place. Somebody has left a jacket over nothing in particular; the wheel turns all the same
@@ -297,9 +299,13 @@ export function nightBus(s) {
     city.rotation.z = Math.sin(way * 0.11) * 0.0014 * rough;
     wheel.rotation.set(-0.5, 0, Math.sin(way * 0.021) * 0.5 + Math.sin(way * 0.13) * 0.06);
 
+    const lens = engine.camera.position, behind = app.camera.mode !== 'first';
     for (let i = 0; i < 22; i++) {
       const swing = (Math.sin(t * 2.1 + i * 0.37) * 0.07 + Math.sin(way * 0.23 + i * 0.2) * 0.09) * rough;
-      m.makeRotationZ(swing).setPosition(MID + (i % 2 ? 1.02 : -1.02), BUS.y + 2.6, BUS.z0 + 4 + Math.floor(i / 2) * 1.2);
+      const x = MID + (i % 2 ? RAIL.x : -RAIL.x), y = BUS.y + RAIL.y - 0.02, z = BUS.z0 + 4 + Math.floor(i / 2) * 1.2;
+      // one that hangs right before the lens draws itself up to the rail, or it would cover whoever stands there
+      const k = behind ? Math.min(1, Math.max(0.001, (Math.hypot(x - lens.x, y - 0.2 - lens.y, z - lens.z) - STRAP.gone) / (STRAP.whole - STRAP.gone))) : 1;
+      m.makeRotationZ(swing).scale(tmp.set(k, k, k)).setPosition(x, y, z);
       straps.setMatrixAt(i, m);
     }
     straps.instanceMatrix.needsUpdate = true;

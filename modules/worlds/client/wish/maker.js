@@ -25,6 +25,14 @@ const WORDS = {
   void: [['One', 'Small', 'Last', 'Stubborn', 'Midnight', 'Lonely'], ['Lamp', 'Light', 'Spark', 'Window', 'Star', 'Platform']],
   other: [['Hidden', 'Late', 'Second', 'Quiet', 'Lucky', 'Velvet'], ['Place', 'Corner', 'Garden', 'Avenue', 'Lantern', 'Hour']],
 };
+/** Asks once the line is there, and again when it breaks before the answer, however long that takes: whoever gave up in between would make the same world twice. */
+export async function whenBack({ net, bus }, ask) {
+  for (let n = 1; ; n++) {
+    if (!net.online) await new Promise(done => { bus.once('net:back', done); });
+    try { return await ask(); } catch (err) { if (net.online && (!err.offline || n > 20)) throw err; }
+    await new Promise(done => { setTimeout(done, 250); });
+  }
+}
 const one = list => list[Math.floor(Math.random() * list.length)];
 const newSeed = () => Math.floor(Math.random() * SEEDS);
 
@@ -360,11 +368,12 @@ export function createMaker(app, c) {
       ? `You own ${limit} worlds, and that is the limit${limit === MOST.guestWorlds ? ' for a guest' : ''}. Take one down to make room.`
       : `Private until you open it. You can make ${left} ${left === 1 ? 'more, the last one' : 'more'}.`);
 
+    const many = `Light, ${sky.length} of them`, lights = h('section', null, h('h3.label', null, many, moodLine), dial.el);
     const side = h('div.worlds-wish-side', null,
       h('div.worlds-wish-form', null,
         h('section', null, h('label.label', { for: 'worlds-wish-name' }, 'What is it called?'), h('div.row.gap-s', null, h('div.grow', null, name), another), wrong),
         h('section', null, h('h3.label', null, 'Land'), reel.el),
-        h('section', null, h('h3.label', null, 'Light', moodLine), dial.el),
+        lights,
         h('section.worlds-wish-moreover', null, more, extra)),
       h('div.worlds-wish-foot', null, go, small));
 
@@ -418,17 +427,33 @@ export function createMaker(app, c) {
     async function afterAll(err, since, waited) {
       if (!err.offline && app.net.online && waited < BUILD_LIMIT_MS) throw err;
       note.textContent = 'ASKING WHETHER IT IS THERE';
-      const { world } = await c.ask('unseen').catch(() => { throw err; });
+      const { world } = await whenBack(app, () => c.ask('unseen')).catch(() => { throw err; });
       if (!world || world.created < since - CLOCKS_MS) throw err;
       return { card: (await c.ask('card', { world: world.id })).card, party: world.party };
     }
 
     el.append(host, side);
+    const unsign = moreSign(side.firstElementChild, lights, many);
     reel.set(draft.land);
     dial.set(draft.mood);
     look(true);
     if (go.disabled) host.focus({ preventScroll: true }); else if (el.contains(document.activeElement) || document.activeElement === el.closest('.panel') || document.activeElement === document.body) go.focus({ preventScroll: true });
-    return () => { gone = true; clearTimeout(thumbTimer); stage.stop(); };
+    return () => { gone = true; unsign(); clearTimeout(thumbTimer); stage.stop(); };
+  }
+
+  /** The sign of the main menu at the lower edge, while something lies below it. While `part` cannot be seen at all the sign says what it is: words. */
+  function moreSign(list, part, words) {
+    const label = h('span');
+    const sign = h('button.cab-more.worlds-wish-below', { tabindex: '-1', 'aria-hidden': 'true', onclick: () => list.scrollBy({ top: list.clientHeight * 0.7, behavior: c.calm() ? 'auto' : 'smooth' }) }, icon('chevron-down', 18), label);
+    const look = () => {
+      sign.style.visibility = list.scrollHeight - list.scrollTop - list.clientHeight > 10 ? 'visible' : 'hidden';
+      label.textContent = part.offsetTop - list.offsetTop + part.firstElementChild.offsetHeight > list.scrollTop + list.clientHeight - sign.offsetHeight * 0.6 ? words : 'More';
+    }, sizes = new ResizeObserver(look);
+    for (const el of [list, ...list.children]) sizes.observe(el);                 // a longer description moves what lies below
+    list.append(sign);
+    list.addEventListener('scroll', look, { passive: true });
+    look();
+    return () => sizes.disconnect();
   }
 
   /** A small sky: above, the horizon, and the ground under it. */

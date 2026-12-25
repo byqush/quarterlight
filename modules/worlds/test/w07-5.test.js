@@ -103,9 +103,16 @@ test('the six worlds are open, and what grows in Desire Lines stays', async t =>
   });
 
   const path = [];
-  await t.test('flowers come up where Ann walks, for Bob too', async () => {
+  await t.test('somebody has walked there before: a line leads from the gate past the place where one arrives', async () => {
     await ann.enter('desire-lines');
     await bob.enter('desire-lines');
+    const [x, , z] = s.kernel.worlds.list().find(w => w.slug === 'desire-lines').spawn, [last] = LINES.walked.slice(-1);
+    for (const [cx, cz] of LINES.walked) await until(() => block(bob, cx, cz) !== snow(), `nothing grows at ${cx} ${cz}`);
+    assert.ok(Math.hypot(last[0] + 0.5 - x, last[1] + 0.5 - z) < 6, 'and it ends within the first steps');
+    assert.equal((await bob.request('worlds.stage', { act: 'lines' })).grown, 0, 'only what people walk now is counted');
+  });
+
+  await t.test('flowers come up where Ann walks, for Bob too', async () => {
     const me = roomOf('desire-lines').players.get(ann.id) ?? [...roomOf('desire-lines').players.values()].find(p => p.name === 'Ann');
     const x = 48.5;
     let z = 78.5;

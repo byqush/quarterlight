@@ -44,15 +44,23 @@ test('worlds: whoever comes back is told once what happened', async t => {
     ann = await s.client({ cookie });
     return (await ann.request('worlds.away')).news;
   };
-  const visit = async () => { await bob.enter('overglass'); await bob.enter(id); };
+  const read = news => ann.request('worlds.away', { seen: news.at }), visit = async (who = bob) => { await who.enter('overglass'); await who.enter(id); };
 
   const news = await away(async () => { await visit(); await bob.request('worlds.like', { world: id, on: true }); await bob.request('worlds.sign', { world: id, text: 'What a pond!' }); });
-  assert.deepEqual(news, { text: 'Bob visited Borrowed Afternoon, gave it a heart and wrote "What a pond!"', world: { id, name: 'Borrowed Afternoon' }, open: 'book' });
+  assert.deepEqual([news.text, news.world, news.open], ['Bob visited Borrowed Afternoon, gave it a heart and wrote "What a pond!"', { id, name: 'Borrowed Afternoon' }, 'book']);
+  const again = await away(() => {});
+  assert.equal(again?.text, news.text, 'a page that was gone before the card came hears it again');
+  await read(again);
   assert.equal(await away(() => {}), null, 'nothing is told twice');
+  assert.equal(await away(() => visit()), null, 'that Bob comes and goes is news once a day');
+  const cleo = await s.client({ name: 'Cleo' });
   hides = true;
-  assert.equal((await away(visit)).text, 'Somebody visited Borrowed Afternoon.');
+  const hidden = await away(() => visit(cleo));
+  assert.equal(hidden.text, 'Somebody visited Borrowed Afternoon.');
+  await read(hidden);
+  const dan = await s.client({ name: 'Dan' });
   blocked = true;
-  assert.equal(await away(visit), null);
+  assert.equal(await away(() => visit(dan)), null);
   blocked = hides = false;
 
   // A builder's right that was given while somebody was not here.

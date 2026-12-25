@@ -28,9 +28,11 @@ function page(t) {
   Object.assign(globalThis, put);
   performance.now = () => now;
   t.after(() => { performance.now = clock; for (const [key, value] of Object.entries(had)) if (value === undefined) delete globalThis[key]; else globalThis[key] = value; });
-  const host = Object.assign(element(), { clientWidth: 0, clientHeight: 0 }), app = { ui: { root: element(), h: element }, audio: { play() {} } };
+  const heard = {}, listens = () => Object.assign(element(), { addEventListener(event, fn) { (heard[event] ??= []).push(fn); } });
+  const host = Object.assign(element(), { clientWidth: 0, clientHeight: 0 }), app = { ui: { root: element(), h: listens }, audio: { play() {} } };
   const sky = createSky(app, host, { open() {}, about: () => [] });
-  return { sky, size(w, h) { host.clientWidth = w; host.clientHeight = h; turned(); }, look() { for (let i = 0; i < 90 && next; i++) { const fn = next; next = null; now += 16; fn(now); } } };
+  const press = code => { const e = { code, key: code.replace('Key', '').toLowerCase(), preventDefault() { e.taken = true; }, stopPropagation() {} }; for (const what of ['keydown', 'keyup']) for (const fn of heard[what] ?? []) fn(e); return Boolean(e.taken); };
+  return { sky, press, size(w, h) { host.clientWidth = w; host.clientHeight = h; turned(); }, look() { for (let i = 0; i < 90 && next; i++) { const fn = next; next = null; now += 16; fn(now); } } };
 }
 
 const lights = HOUSE.map(({ slug, at }) => ({ id: slug, name: NAMES[slug]?.[0] ?? 'Overglass', house: true, lit: true, glow: 0, ...(at ? { slug } : { hub: true }) }));
@@ -75,5 +77,15 @@ test('worlds: the names of my own worlds never lie on each other', t => {
   assert.ok(boxes.length >= 2, 'some of them are named');
   for (const a of boxes) for (const b of boxes) if (a !== b) assert.ok(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y + 15 <= b.y || b.y + 15 <= a.y);
   for (const place of HOUSE.filter(x => x.hall)) assert.ok(p.sky.named(place.slug), `${place.slug} is named beside my own`);      // from further out the others may have to wait
+  p.sky.stop();
+});
+
+test('worlds: arrows move through the sky, letters are left to the search', t => {
+  const p = page(t);
+  p.size(1310, 660); p.sky.set(lights); p.look();
+  const was = p.sky.chosen?.id ?? null;
+  for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR']) assert.equal(p.press(code), false, code);
+  assert.equal(p.sky.chosen?.id ?? null, was);
+  assert.equal(p.press('ArrowRight'), true);
   p.sky.stop();
 });
