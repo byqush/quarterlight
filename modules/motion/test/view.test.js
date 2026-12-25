@@ -190,6 +190,26 @@ test('whoever stands between lens and head thins out, with everything they carry
   assert.ok(me.k() === 1 && me.wings.layers.mask === 3);
 });
 
+test('a friend who stands beside me stays a person, and people of the house thin out like players', () => {
+  const s = stage(), bob = { id: 'b', x: 1, y: 0, z: 0.4 }, b = s.figure(bob), lens = eye(1, 1.75, 2.9);
+  s.figure(Object.assign(s.player, { me: true }));
+  const run = n => { for (let i = 0; i < n; i++) s.fade.update(lens, AHEAD, 2.9, 0, 1 / 60); };
+  run(60);
+  assert.ok(b.k() > 0.55 && b.k() < 0.75 && b.wings.layers.mask === 3, `Bob is at ${b.k()}: he is on the way of the crosshair, 2.5 m from the lens`);
+  bob.z = 1.9; run(60);
+  assert.ok(b.k() < 0.3, 'one metre from the lens he fills the picture');
+  const mo = { x: 0, y: 0, z: 0 }, m = s.figure(mo);
+  s.list.pop();                                                    // nobody plays Mo
+  mo.avatar.object.matrixWorld = { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 2.2, 1] };
+  run(60);
+  assert.equal(m.k(), 1);
+  const off = s.fade.also(mo.avatar);
+  run(60);
+  assert.ok(m.k() < 0.3, `Mo is still at ${m.k()}`);
+  off();
+  assert.equal(m.k(), 1);
+});
+
 // ── the controls ──────────────────────────────────────────────────────────
 function hands() {
   const updates = [], values = new Map(), state = new Map([['mode', 'play']]), toasts = [], made = [], watchers = [], hears = new Map();

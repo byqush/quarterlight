@@ -34,7 +34,7 @@ export function create(folk) {
     f.close = on;
     f.wait = 0;
     dressed = false;
-    if (on && !f.avatar) { f.avatar = app.avatars.create(f.recipe, { name: f.name }); group.add(f.avatar.object); f.motion.yaw = f.yaw; f.acting = ''; f.onNear?.(f.avatar); }
+    if (on && !f.avatar) { f.avatar = app.avatars.create(f.recipe, { name: f.name }); f.thins = app.camera?.thins?.(f.avatar); group.add(f.avatar.object); f.motion.yaw = f.yaw; f.acting = ''; f.onNear?.(f.avatar); }
     f.avatar?.visible(on);
     f.idle = now + FORGET;
   }
@@ -59,7 +59,7 @@ export function create(folk) {
     for (let i = order.length - 1; i >= 0; i--) {                             // from behind, so that never more than FULL are seen
       const f = order[i], want = i < FULL && f.d < NEAR + (f.close ? BACK : 0);
       if (want !== f.close) body(f, want, now);
-      else if (!want && f.avatar && now > f.idle) { f.avatar.dispose(); f.avatar = null; }
+      else if (!want && f.avatar && now > f.idle) { f.thins?.(); f.avatar.dispose(); f.avatar = null; }
       if (f.close) notice(f, people, now);
     }
     for (const v of voices) v.d = Math.hypot(v.pose.x - eye.x, v.pose.y + 1.2 - eye.y, v.pose.z - eye.z);
@@ -134,7 +134,7 @@ export function create(folk) {
         /** Looks at this player while standing. */
         face(on) { f.facing = on; },
         play(emote, opts) { if (f.close) f.avatar?.play(emote, opts); },
-        remove() { off?.(); f.avatar?.dispose(); f.avatar = null; plates.remove(sign); if (all.get(f.id) === f) { all.delete(f.id); order = order.filter(o => o !== f); plates.choose(order, app.players.all()); dressed = false; } },
+        remove() { off?.(); f.thins?.(); f.avatar?.dispose(); f.avatar = null; plates.remove(sign); if (all.get(f.id) === f) { all.delete(f.id); order = order.filter(o => o !== f); plates.choose(order, app.players.all()); dressed = false; } },
       };
       crowd();
       f.look = far.colours(def.recipe);

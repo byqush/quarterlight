@@ -1,7 +1,8 @@
 // The first visit: whoever has lit the first marquee of their life and comes back to the city gets one Collector to themselves, at the door of that very world.
 // One man, one small meter, no clock. It happens once in a lifetime, and the note about it is the store `user:<id>`, `first`:
 //   { state: 'due', world }                            the coin has fallen, nobody has come yet
-//   { state: 'out', world, at, left, hands, behind }   he is out, or the hood hangs. From here on he never sets out again. behind: the world behind that door
+//   { state: 'out', world, at, seen, left, hands, behind }   he is out, or the hood hangs. From here on he never sets out again. at: when he set out, seen: when the player
+//                                                      was last in the city, behind: the world behind that door
 //   { state: 'done', news? }                           over. news: what the owner has not heard yet, { what: 'won' | 'missed', name, by }
 // The browser knows when nothing else speaks, so it says when he may come (client/grey/first.js); everything else is decided here.
 import { BOLT } from '../../shared/ids.js';
@@ -9,6 +10,7 @@ import { FIRST, REACH, SLACK, asideAt } from '../../shared/raid.js';
 import { createMen } from './men.js';
 
 const PART = 'first', NEAR = 40;              // metres within which somebody of the city calls out
+const KEEP = 30000;                           // ms: so often it is written down that the player is still there
 const CALLS = [
   name => `The grey man has a hood with him. He is asking for the door of ${name}!`,
   name => `Look out! That is a Collector, and he wants the door of ${name}!`,
@@ -31,12 +33,14 @@ export function createFirst(folk, host) {
   });
 
   const booked = c => new Set([...visits.values()].filter(v => v.c === c).map(v => v.door.id));
-  const keep = v => write(v.user, { state: 'out', world: v.world, at: v.at, left: v.m?.left ?? FIRST.bolts, hands: [...(v.m?.hands ?? v.hands)], behind: v.behind });
+  const keep = v => { v.kept = k.now(); write(v.user, { state: 'out', world: v.world, at: v.at, seen: v.seen, left: v.m?.left ?? FIRST.bolts, hands: [...(v.m?.hands ?? v.hands)], behind: v.behind }); };
+  /** The same, where nobody waits for an answer: it is tried again soon. */
+  const note = v => { try { keep(v); } catch (err) { k.log.error('A first visit could not be written down', err); } };
 
   // ── he comes ────────────────────────────────────────────────────────────
   function visit(c, user, { world, door, at, left, hands }) {
     const { id: behind, name } = host.worldOf(door.data.world);
-    const v = { c, user, world, door, behind, name, at, left, hands, m: null, seen: k.now(), over: false };
+    const v = { c, user, world, door, behind, name, at, left, hands, m: null, seen: k.now(), kept: 0, over: false };
     v.extra = { first: user, door: door.id, name };                         // for every browser: whose visit it is, and the name that is about to go out
     v.men = createMen(folk, c.room, { hung: man => hang(v, man.no), next: () => null, tighten() {}, aside: asideAt, extra: v.extra });
     visits.set(user, v);
@@ -68,7 +72,7 @@ export function createFirst(folk, host) {
   /** The server went down, or the city closed: the hood hangs there as it did, with the bolts that were left, and he stands beside it. The ring deals its places anew after a start, so the door is known by its world. */
   function resume(c, player, note) {
     const door = host.litDoors(c).find(p => host.worldOf(p.data.world)?.id === note.behind), office = folk.mark(c.room.world, 'amalgam-office'), name = k.worlds.get(note.world)?.name ?? 'your world';
-    if (!door || !office || k.now() - note.at > FIRST.again) { write(player.id, { state: 'done' }); return { what: 'missed', name, by: ['Odile Wick'] }; }
+    if (!door || !office || k.now() - (note.seen ?? note.at) > FIRST.again) { write(player.id, { state: 'done' }); return { what: 'missed', name, by: ['Odile Wick'] }; }
     const v = visit(c, player.id, { world: note.world, door, at: note.at, left: note.left, hands: note.hands });
     hang(v, v.men.post(door, office, note.world));
     return null;
@@ -123,7 +127,8 @@ export function createFirst(folk, host) {
 
   return {
     booked,
-    busy: c => { for (const v of visits.values()) if (v.c === c && !v.over) return true; return false; },
+    /** Has somebody just got theirs? */
+    busy: c => { for (const v of visits.values()) if (v.c === c && !v.over && k.now() - v.at < FIRST.alone) return true; return false; },
     of: id => visits.get(id) ?? null,
     /** A bolt is out of a meter of ours, not the last one. */
     bolt(m) { const v = visits.get(m.first); if (!v) return; keep(v); v.men.speak('bolt'); },
@@ -135,10 +140,11 @@ export function createFirst(folk, host) {
         if (v.over) { if (!v.men.count()) visits.delete(v.user); continue; }
         const now = k.now();
         if (c.room.players.has(v.user)) v.seen = now;
+        if (now - v.kept > KEEP) note(v);
         if (now - v.seen > FIRST.away || !c.room.props.get(v.door.id)) giveUp(v);
       }
     },
-    /** The city closes. The note stays as it is, so whoever comes back soon finds the hood where it was. */
-    shut(c) { for (const v of [...visits.values()]) if (v.c === c) { v.men.clear(); if (v.m) c.meters.delete(v.m.id); visits.delete(v.user); } },
+    /** The city closes. The note says how it hangs and when the player was last here, so whoever comes back soon finds the hood where it was. */
+    shut(c) { for (const v of [...visits.values()]) if (v.c === c) { if (!v.over) note(v); v.men.clear(); if (v.m) c.meters.delete(v.m.id); visits.delete(v.user); } },
   };
 }

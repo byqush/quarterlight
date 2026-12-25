@@ -44,6 +44,7 @@ export function createRounds(k) {
     const a = asks.get(id), host = a && k.rooms.playerOf(a.by);
     if (!a || !a.ids.has(ctx.user.id) || a.until < k.now()) k.fail('They have already gone. Ask them to come back for you.');
     if (a.room.closed || host?.room !== a.room) k.fail('They are not in there any more.');
+    if (k.tryUse('accounts')?.blocked?.(a.by, ctx.user.id)) k.fail('They are not in there any more.');      // since the question
     a.ids.delete(ctx.user.id);
     await k.rooms.send(ctx.user.id, a.room.world.id, { instance: a.room.instance, at: [host.x, host.y, host.z, host.yaw] });
     return {};

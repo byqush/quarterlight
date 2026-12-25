@@ -5,6 +5,7 @@ import path from 'node:path';
 import { mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { BOLT, MSG, PROP, STATE } from '../shared/ids.js';
 import { BOLTS, FIRST, REACH, TIME, asideAt, atMeter, field, hits, meterAt, needle, swing } from '../shared/raid.js';
+import { SPAN } from '../shared/great.js';
 import { server, sleep } from '../../../tools/testkit.mjs';
 
 // The same rules at a quicker pace. The server under test runs in this process and reads the same objects.
@@ -247,6 +248,60 @@ test('a server that went down: the hood hangs there again with the bolts that we
     assert.equal((await back.request(FIRST.message, { ready: false })).news.what, 'missed');
     assert.deepEqual([x.room().props.all(PROP.meter).length, men(x).length], [0, 0]);
   } finally { FIRST.again = was; await x?.s.stop(); rmSync(data, { recursive: true, force: true }); }
+});
+
+test('ten minutes to come back count from when the player was last there: after a restart, and after the city was empty for a while', async () => {
+  mkdirSync('.tmp/f-grey', { recursive: true });
+  const data = mkdtempSync(path.resolve('.tmp/f-grey/data-')), { away } = FIRST;
+  let x = null;
+  const hangs = async who => { await until('the ring', () => doorOf(x, { id: x.note(who).world })); assert.equal((await who.request(FIRST.message, { ready: false })).news, null); return x.first(who)?.m?.left; };
+  try {
+    FIRST.away = 60000;
+    x = await city({ data });
+    let ann = await x.person('Ann');
+    await light(x, ann, 'Late Light');
+    await comes(x, ann);
+    x.first(ann).at -= 3600000;                                              // he set out an hour ago, and she has been in the city all the time
+    await loosen(x, ann, await hooded(x, ann), 1);
+    const later = Date.now();
+    x.first(ann).kept -= 30000;                                              // nothing has happened for half a minute
+    await until('it is written down that she is still there, for a server that crashes', () => x.note(ann).seen >= later);
+    await x.s.stop();
+
+    x = await city({ data });
+    ann = await x.person('Ann');
+    assert.equal(await hangs(ann), 1, 'the hood hangs again with its last bolt');
+    assert.ok(Date.now() - x.first(ann).at > 3000000, 'and it is still the same visit');
+
+    const old = x.room();
+    x.part.remember(ann.me.id, 'first', { ...x.note(ann), seen: 1 });
+    await ann.close();
+    await until('she has left', () => !old.players.size, 40000);
+    old.emptySince = 1;                                                      // as if a minute had gone by
+    await until('the city closes', () => old.closed);
+    ann = await x.person('Ann');
+    assert.equal(await hangs(ann), 1);
+  } finally { FIRST.away = away; await x?.s.stop(); rmSync(data, { recursive: true, force: true }); }
+});
+
+for (const what of ['visit', 'evening']) test(`a hood that nobody takes off holds up the next ${what} for a while, and not for ever`, async () => {
+  const auto = SPAN.auto, x = await city(), { great } = x.part.raid;
+  try {
+    SPAN.auto = 1000;
+    const ann = await x.person('Ann'), bob = await x.person('Bob');
+    await light(x, ann, 'Late Light');
+    await light(x, bob, 'Low Tide');
+    await comes(x, ann);
+    await hooded(x, ann);
+    x.c().wait = 1000;
+    if (what === 'evening') while (great.book.left()) great.door();
+    const on = () => Boolean(what === 'evening' ? x.c().great : x.c().course);
+    await sleep(7000);
+    assert.equal(on(), false, 'she has her first minutes to herself');
+    x.first(ann).at -= 180000;
+    await until(`the ${what} begins`, on, 12000);
+    assert.ok(x.first(ann).m, 'and hers hangs on');
+  } finally { SPAN.auto = auto; await x.s.stop(); }
 });
 
 test('a private world has no door to hood: he waits until it is public. A public one without a place in the ring: he takes a neighbour and says so', async () => {

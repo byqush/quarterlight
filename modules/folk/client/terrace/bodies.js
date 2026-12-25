@@ -17,6 +17,12 @@ const BODY = 0, THIGH = 1, SHIN = 3, ARM = 5, FOREARM = 7, HEAD = 9, HEM = 10, S
 // Colours: skin, coat, legs, hair, what goes with it, shoes, dark, and the crown of the head: hair, or a cap
 const SKIN = 0, COAT = 1, LEGS = 2, HAIR = 3, ACCENT = 4, SHOES = 5, DARK = 6, CROWN = 7, STRAW = 8;
 
+// Whoever stands or walks right before the lens thins out, as players do (client/kernel/camera-fade.js), instead of filling the picture with the back of a head.
+const CLEAR = /* glsl */`float clear() {
+  vec3 at = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  at.y = clamp(cameraPosition.y, at.y + 0.3, at.y + 1.7);
+  return smoothstep(0.6, 1.6, distance(at, cameraPosition));
+}`;
 const DECLARE = /* glsl */`
 attribute vec4 aPart, aLegs, aArms, aBend, aMore, aPaint;
 varying float vHere;
@@ -24,11 +30,12 @@ vec2 turned(vec2 p, float a) { float s = sin(a), c = cos(a); return vec2(p.x * c
 void swing(inout vec3 p, inout vec3 n, float y, float a) { p.yz = turned(p.yz - vec2(y, 0.0), a) + vec2(y, 0.0); n.yz = turned(n.yz, a); }
 bool wears(float bit) { return mod(floor(aMore.z / bit), 2.0) > 0.5; }
 vec3 paint(float p) { vec3 c = vec3(floor(p / 65536.0), mod(floor(p / 256.0), 256.0), mod(p, 256.0)) / 255.0; return c * c; }
+${CLEAR}
 void main() {`;
 // aLegs: right hip, left hip, right knee, left knee.   aArms: right and left forward, right and left outward.   aBend: elbows, head to the side, head down.   aMore: lean, how much is there, what is worn, how low
 const MOVE = /* glsl */`
   float joint = aPart.x, right = mod(joint, 2.0), option = aPart.z;
-  vHere = aMore.y;
+  vHere = aMore.y * clear();
   if (joint > 0.5 && joint < 4.5) {
     if (joint > 2.5) swing(transformed, objectNormal, ${KNEE.toFixed(2)}, -mix(aLegs.w, aLegs.z, right));
     swing(transformed, objectNormal, ${HIP.toFixed(2)}, mix(aLegs.y, aLegs.x, right));
@@ -60,9 +67,10 @@ const THING_DECLARE = /* glsl */`
 attribute vec4 aPart;
 attribute vec4 aPose;
 varying float vHere;
+${CLEAR}
 void main() {`;
 const THING_MOVE = /* glsl */`
-  vHere = aPose.y;
+  vHere = aPose.y * clear();
   if (abs(aPart.x - aPose.x) > 0.5) transformed = vec3(0.0);
   if (aPart.x > 2.5 && aPart.x < 3.5) { transformed.x *= max(0.06, aPose.z); transformed.y -= (1.0 - aPose.z) * 0.5; }`;
 const THING_TINT = 'vTint.rgb *= mix(vec3(aPart.y, aPart.z, aPart.w) * vec3(aPart.y, aPart.z, aPart.w), instanceColor * aPart.z, step(1.5, aPart.y));';

@@ -60,17 +60,10 @@ export function create(race) {
     room.after(SOON, () => { looking.delete(room); recheck(room); });
   }, { order: 50 });
   function recheck(room) {
-    const over = [];
-    for (const player of room.players.values()) {
-      const r = race.control.races?.racerOf(player);
-      if (!r || r.out || r.ms || r.race.room !== room || r.race.track.house) continue;
-      const now = race.track(room, r.race.track.id);
-      if (!now || now.laps !== r.race.track.laps || layoutOf(now) !== layoutOf(r.race.track)) over.push(player);
-    }
-    for (const player of over) {
-      race.control.races.quit(player.id);
-      tell(player, 'Somebody changed the road, so this race is over.');
-    }
+    race.control.races?.changed(room, track => {
+      const now = track.house ? track : race.track(room, track.id);
+      return !!now && now.laps === track.laps && layoutOf(now) === layoutOf(track);
+    });
   }
 
   // ── the cart stand ──────────────────────────────────────────────────────

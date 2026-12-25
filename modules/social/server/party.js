@@ -64,6 +64,7 @@ export function createParty(s) {
   function changed(p, left = null) {
     k.bus.emit('social:party', { id: p.id, leader: p.leader, members: ids(p), left });
     knocks.heed(p);
+    for (const i of [...asked.values()]) if (i.party === p.id && ids(p).some(id => s.blocked(id, i.to))) lapse(i);      // somebody has joined whom they would not travel with
     touch(p);
   }
 
@@ -93,6 +94,7 @@ export function createParty(s) {
     p.members.delete(userId);
     p.behind.delete(userId);
     mine.delete(userId);
+    for (const i of [...asked.values()]) if (i.from === userId && i.party === p.id) withdraw(i);      // a yes to them would lead to the others, without them
     if (sent && online(userId)) s.note(userId, sent);
     else if (sent) keep.miss(userId, { party: null, with: [], text: sent });
     else if (!online(userId)) keep.miss(userId, { party: p.id, with: ids(p), text: p.restarted ? 'The server was restarted, and the party ended.' : 'You were away for a while, and your place in the party was given up.' });
@@ -325,6 +327,8 @@ export function createParty(s) {
   // ── invitations ─────────────────────────────────────────────────────────
   function close(i) { asked.delete(`${i.party}>${i.to}`); i.stop(); }
   function withdraw(i) { close(i); s.tell(i.to, 'social.party.invited', { party: i.party, off: true }); }
+  /** A yes would be refused by now. It ends like a question without an answer, and nobody is told why. */
+  function lapse(i) { withdraw(i); s.note(i.from, `${s.nameOf(i.to)} did not answer.`); waitingChanged(i); }
   function waitingChanged(i) { const p = parties.get(i.party); if (p) touch(p); else tell(i.from); }
   const tellInvite = i => s.tell(i.to, 'social.party.invited', { party: i.party, from: s.person(i.from), size: parties.get(i.party)?.members.size ?? 1, until: i.until });
 
@@ -332,9 +336,9 @@ export function createParty(s) {
   k.bus.on('accounts:block', ({ userId, otherId, on }) => {
     if (!on) return;
     for (const i of [...asked.values()]) {
-      if ((i.from !== userId || i.to !== otherId) && (i.from !== otherId || i.to !== userId)) continue;
-      withdraw(i);
-      waitingChanged(i);
+      const other = i.to === userId ? otherId : i.to === otherId ? userId : null;
+      if (!other) continue;
+      if (i.from === other) { withdraw(i); waitingChanged(i); } else if (parties.get(i.party)?.members.has(other)) lapse(i);
     }
     const p = mine.get(userId);
     if (!p?.members.has(otherId)) return;
@@ -394,7 +398,7 @@ export function createParty(s) {
   /** They leave their old party, belong to this one, and are brought to its leader. p: null when it begins with this yes, to the invitation i. */
   function admit(p, me, i = null) {
     const { name } = k.users.get(me), before = mine.get(me);
-    if (before) remove(before, me, `${name} left the party.`);
+    if (before) { knocks.met(p ? ids(p) : [i.from], p ? p.leader : i.from, me, before); remove(before, me, `${name} left the party.`); }
     p ??= begin(i.party, i.from);
     say(p, `${name} joined the party.`);
     enlist(p, me);
@@ -416,6 +420,8 @@ export function createParty(s) {
     if (!was || mine.has(me)) return { asked: 0 };
     const p = parties.get(was.party);
     if (p && p.members.size < MOST.party && !ids(p).some(id => s.blocked(id, me))) {
+      const i = asked.get(`${p.id}>${me}`);
+      if (i) withdraw(i);                                    // they have been asked back meanwhile, and that is answered by now
       say(p, `${ctx.user.name} is back in the party.`);
       enlist(p, me);
       changed(p);

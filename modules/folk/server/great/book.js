@@ -2,7 +2,7 @@
 // Everything a win changes is one step (won), and so is every payment (pay), so a crash between two lines leaves nothing half done. Owner: L19.
 //   global/great       { evenings, count }
 //   global/great-run   { id, at, stands: [bool], left, helpers: [[user, { bolts, bags, looks }]] }     an evening that has begun and is neither won nor lost
-//   global/great-due   [{ n, users }]                                                                 won, and not paid yet
+//   global/great-due   [{ n, day, users }]                                                            won, and not paid yet. day: on which it was won, because it pays once a day
 //   global/great:<n>   { names: [[user, name]] }                                                      one line of the plaque
 import { share } from '../../shared/raid.js';
 import { GREAT, wanted } from '../../shared/great.js';
@@ -37,11 +37,19 @@ export function createBook(folk) {
         k.db.tx(() => {
           write({ evenings: n, count: this.left() ? doc.count : 0 });       // an evening that was asked for before its time leaves the doors as they are
           k.store.set(G, `great:${n}`, { names: helpers.filter(alive).map(id => [id, k.users.get(id).name]) });
-          k.store.set(G, 'great-due', [...read('great-due', []), { n, users: helpers }]);
+          k.store.set(G, 'great-due', [...read('great-due', []), { n, day: folk.today(), users: helpers }]);
           k.store.del(G, 'great-run');
         });
       } catch (err) { doc = old; throw err; }
       return n;
+    },
+    /** Somebody was on the last bolt too, a blink after it was out: they come onto the plaque and among those who are due. */
+    join(n, id) {
+      const one = read(`great:${n}`, { names: [] });
+      k.db.tx(() => {
+        k.store.set(G, `great:${n}`, { ...one, names: [...one.names, [id, k.users.get(id).name]] });
+        k.store.set(G, 'great-due', read('great-due', []).map(d => (d.n === n ? { ...d, users: [...d.users, id] } : d)));
+      });
     },
     due: () => read('great-due', []).length > 0,
     /** Everybody who is still due. Answers [{ id, coins, lamp }], lamp: true for whoever has got theirs right now. */
@@ -50,8 +58,8 @@ export function createBook(folk) {
       if (!due.length) return [];
       return k.db.tx(() => {
         k.store.del(G, 'great-due');
-        return due.flatMap(({ users }) => users.filter(alive).map(id => ({
-          id, coins: folk.pay(id, COINS, 'Every lamp, for one minute', `great:${folk.today()}:${id}`),
+        return due.flatMap(({ users, day = folk.today() }) => users.filter(alive).map(id => ({
+          id, coins: folk.pay(id, COINS, 'Every lamp, for one minute', `great:${day}:${id}`),
           lamp: Boolean(k.inventory.add(id, GREAT.lamp, 1, { key: `folk:great:${id}` })),
         })));
       });

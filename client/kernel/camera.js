@@ -259,6 +259,8 @@ export function createCamera(app) {
     get side() { return mode === 'third' && Math.abs(boom.side) > 0.3 ? Math.sign(boom.side) : 0; },
     set side(next) { if (![-1, 0, 1].includes(next)) throw new Error('camera.side is -1 for left, 0 for the middle or 1 for right.'); settings.set('camera.shoulder', next < 0 ? 'left' : next > 0 ? 'right' : 'middle'); },
     push, path,
+    /** A figure that no player moves thins out before the lens like everybody else: const off = app.camera.thins(avatar). */
+    thins: avatar => fade.also(avatar),
     /** An arm that keeps a lens out of walls, for modules with a camera of their own: const arm = app.camera.boom(); arm.step(app.physics._space, from, want, near, nod, dt, cut) and then arm.x, y, z. */
     boom: createBoom,
     /** amount 0..1; a stronger shake is never cut short by a weaker one. */

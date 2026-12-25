@@ -323,7 +323,11 @@ export async function enter(s, name, { as, world } = {}) {
   const page = await context.newPage(), p = { name, context, page, size: [width, height], mouse: [width / 2, height / 2], edges: context.browser().browserType().name() === 'firefox', touch: opts.touch, fingers: new Map(), pads: new Set(), errors: [] };
   page.on('pageerror', err => p.errors.push(`uncaught ${err.stack || err.message}`));
   page.on('crash', () => p.errors.push('the page crashed'));
-  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') p.errors.push(`${m.type()}: ${m.text()}`); });
+  page.on('response', r => {
+    if (r.status() >= 400) r.text().catch(() => '').then(text => p.errors.push(`refused: ${r.request().method()} ${r.url().replace(/^https?:\/\/[^/]+/, '')} with ${r.status()} ${text.slice(0, 200)}`));
+  });
+  const known = as ? /^Failed to load resource: the server responded|was preloaded using link preload/ : /^Failed to load resource: the server responded/;          // said better above; without a title its icon is not needed
+  page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !known.test(m.text())) p.errors.push(`${m.type()}: ${m.text()}`); });
   await page.addInitScript(eyes, { pad: opts.pad });
   const url = new URL('/', s.url), q = url.searchParams;
   q.set('mute', '1');                                                // never through the speakers of this computer

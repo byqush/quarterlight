@@ -156,7 +156,8 @@ Whoever builds a tool that carries blocks from one place to another passes `care
 | Server to client | Payload |
 | --- | --- |
 | `hello` | `{ now, me, coins, items, run }`, run: another text after every start of the server |
-| `world.enter` (again when your role changes) | `{ room, world, role, you: { netId, x, y, z, yaw, warp }, players: [P], props: [prop], ents: [E], state: {}, chunks: count }` |
+| `world.enter` (again when you are no builder here any more) | `{ room, world, role, you: { netId, x, y, z, yaw, warp }, players: [P], props: [prop], ents: [E], state: {}, chunks: count }` |
+| `world.role` | `{ role }`, you may build here from now on, or the world is yours: nothing is loaded anew |
 | `world.back` | the same as `world.enter`, for a page that still has the picture: then only the chunks that differ, then `world.ready` |
 | binary CHUNK | nearest to the spawn first; empty chunks are not sent |
 | `world.ready` | `{}` all chunks near the spawn have been sent |

@@ -14,7 +14,7 @@ const BREATH = 3800;                          // ms after the last cable
 const LATE = 600, AHEAD = 150;                // ms, as at every meter
 
 /**
- * c: what server/raid.js knows about the room. host: { putUp(door, data), drop(m), pay(), lit(), news(), rest() }. book: great/book.js.
+ * c: what server/raid.js knows about the room. host: { putUp(door, data), drop(m), pay(), join(n, user), lit(), news(), rest(nobody) }. book: great/book.js.
  * run: an evening that was broken off, or null. by: who has rung the bell, or ''.
  */
 export function createEvening(folk, c, { host, book, glass, office, run, by }) {
@@ -91,16 +91,16 @@ export function createEvening(folk, c, { host, book, glass, office, run, by }) {
   }
   const near = p => Math.hypot(p.x - glass.x, p.z - glass.z) < PRESS && !p._lostAt;
   function press(player, when) {
-    const now = room.now, old = round.out;
-    if (old && (phase === 'light' || when < from) && now - when <= LATE && met(id, old.from, old.left, when) === old.n) {      // somebody else was a blink faster: this hand was on the same bolt
-      if (!old.hands.has(player.id)) { old.hands.add(player.id); if (open()) { helper(player.id).bolts++; keep(); } }
+    const now = room.now, old = round.out, before = pressed.get(player.id);
+    if (old && (phase === 'light' || when < from) && now - when <= LATE && met(id, old.from, old.left, when) === old.n && follows(player, old, before)) {      // somebody else was a blink faster: this hand was on the same bolt
+      if (!old.hands.has(player.id)) follow(player, old);
       return { hit: true, out: true, n: old.hands.size, need: old.need };
     }
     if (phase !== 'meter') k.fail(phase === 'light' ? 'It is off. Look up.' : 'It still hangs on its cables. Free the three cables first.');
     if (!near(player)) k.fail('Too far away. Come closer to the coin.');
     if (now - when > LATE || when - now > AHEAD) k.fail('That press came through too late. Try the next round.');
     if (when < from) k.fail('It is settling. Wait until the needle runs.');
-    const nth = Math.floor(turns(from, left, when)), before = pressed.get(player.id);
+    const nth = Math.floor(turns(from, left, when));
     if (before?.left === left && before.n === nth) k.fail('One press in every round. Wait until the needle comes into the light again.');
     pressed.set(player.id, { left, n: nth, at: now });
     const hit = met(id, from, left, when) === nth, need = handsFor(awake(nth), nth);
@@ -111,6 +111,15 @@ export function createEvening(folk, c, { host, book, glass, office, run, by }) {
     tell('hands', { user: player.id, n: count, need, out });
     if (out) bolt(nth, need);
     return { hit: true, out, n: count, need };
+  }
+  /** Not from afar, and not as a second press in the same round. before: their last press. */
+  const follows = (player, { hands, left: of, n: nth }, before) => hands.has(player.id) || (near(player) && !(before?.left === of && before.n === nth));
+  /** One more hand on the bolt that is out already. After the last one the list is written, so whoever is not on it is added. */
+  function follow(player, { hands }) {
+    const late = phase === 'light' && !ids().includes(player.id);
+    if (late) { host.join(n, player.id); names = [...names, player.name].slice(0, 40); }
+    hands.add(player.id); helper(player.id).bolts++;
+    if (open()) keep(); else if (late) push();
   }
   function bolt(nth, need) {
     const { hands } = round;
@@ -146,7 +155,7 @@ export function createEvening(folk, c, { host, book, glass, office, run, by }) {
     let paid = [];
     try { paid = book.lost({ helpers: [...helpers] }); } catch (err) { k.log.error('A great evening that was lost could not be paid', err); }
     for (const { id: user, coins } of paid) k.net.toUser(user, GREAT.message, { what: 'tried', coins });
-    host.rest();
+    host.rest(!ids().length);
     push();
     k.bus.emit('folk:great', { state: 'lost', n, world: room.world, helpers: ids() });
   }

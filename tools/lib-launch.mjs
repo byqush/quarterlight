@@ -351,11 +351,12 @@ export function createSupervisor(o) {
     say(...reason);
     const copy = newestGoodCopy(dataDir, copies);
     if (!copy) { say('There is no copy to go back to. Your worlds are untouched. The last messages are in', desk.log); return false; }
-    say('', `You can go back to ${nameOf(copy)}. What you have now is kept as a copy too.`);
+    say('', `You can go back to ${nameOf(copy)}. What you have now is kept as a copy too.`,
+      'Passwords stay as they are now. Only when the file with the worlds is damaged, or somebody has laid an older copy in by hand, may those of that time count again.');
     if ((await answer('Type R and press Enter to go back. Only Enter leaves everything as it is.')).trim().toLowerCase() !== 'r' || leaving) return false;
     crashes.length = 0;
     const r = await goBack(copy.file, open);
-    say('', r.ok ? `You are back at ${nameOf(copy)}.` : r.text);
+    say('', r.text);
     return !!server;                     // also when the old state is back: it gets its three chances again
   }
 

@@ -117,7 +117,7 @@ export function create(o) {
     return { heard: k.users.online().length };
   });
 
-  o.on('great', { rate: [4, 60] }, ctx => ({ text: k.tryUse('folk')?.great?.start({ by: ctx.user.name }) ?? k.fail('The people of the city are not here right now.') }));
+  o.on('great', { rate: [4, 60] }, ctx => ({ text: k.tryUse('folk.great')?.start({ by: ctx.user.name }) ?? k.fail('The people of the city are not here right now.') }));
 
   o.on('restart', { rate: [6, 60] }, (ctx, { seconds }) => ({ at: closing.ask({ do: 'restart' }, { by: ctx.user, why: 'Quarterlight restarts in a moment.', seconds }) }));
 

@@ -335,8 +335,11 @@ function manyFinishes(material, uniforms, words) {
       vec2 grain = fwidth(vTile);
       float soft = max(max(grain.x, grain.y), 0.001), ink = clamp(d / soft + 0.5, 0.0, 1.0);
       if (vSurf.w > 0.5) {                                                                                                // a tube: haze, glass, then the bright gas inside
-        float glass = clamp((d + 1.8) / soft + 0.5, 0.0, 1.0), haze = 0.62 * exp(d * 0.2) * smoothstep(${(-OUT).toFixed(1)}, ${(-OUT * 0.55).toFixed(1)}, d);
-        base.rgb = mix(base.rgb, mix(base.rgb, vec3(1.0), 0.72), ink);
+        float glass = clamp((d + 1.8) / soft + 0.5, 0.0, 1.0), haze = 0.62 * exp(d * 0.28) * smoothstep(${(-OUT).toFixed(1)}, ${(-OUT * 0.55).toFixed(1)}, d);
+        // The picture adds a glow of its own, and pale letters drown in light of their own colour: the paler they are, the darker the haze. As in client/kernel/prop-kit.js.
+        float pure = 1.0 - min(min(base.r, base.g), base.b) / max(max(max(base.r, base.g), base.b), 0.0001);
+        vec3 dark = base.rgb * min(1.0, (0.03 + 0.16 * pure * pure) / max(dot(base.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0001));
+        base.rgb = mix(dark, mix(base.rgb, vec3(1.0), 0.84), ink);
         glow = base.rgb * vSurf.z * 1.9;
         base.a = max(glass, haze);
       } else base.a = ink;

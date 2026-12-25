@@ -279,6 +279,121 @@ test('everybody leaves: the clock stands still, then the evening is put aside fo
   } finally { await x.s.stop(); }
 });
 
+/** An evening of which only so many bolts of the Great Meter are left: it goes on as after a crash. */
+async function late(x, left) {
+  x.great.book.keep({ id: `great_late${left}`, at: Date.now(), stands: [true, true, true], left, helpers: [] });
+  await until('all together', () => x.c.great?.phase === 'meter');
+}
+const purse = (x, who) => [x.k.wallet.balance(who.me.id), x.k.inventory.count(who.me.id, GREAT.lamp)];
+
+test('whoever wins alone and goes through a door at once is paid there when the city closes, and the city reads the name later', async () => {
+  const was = { ...SHOW }, x = await city();
+  try {
+    Object.assign(SHOW, { paid: 60000, plaque: 61000, relit: 62000, end: 63000 });
+    const ann = await x.join('Ann'), own = await x.k.worlds.create({ name: 'Late Light', ownerId: ann.me.id, template: 'core:void', seed: 1, visibility: 'public' });
+    await late(x, 1);
+    await win(x, ann);
+    const [coins, lamps] = purse(x, ann), { room } = x, paid = ann.next(GREAT.message, d => d.what === 'paid', 20000);
+    await ann.enter(own.id);
+    assert.equal(x.great.book.due(), true);
+    room.emptySince = 1;                                                     // as if a minute had gone by
+    await until('the city closes', () => room.closed);
+    assert.equal((await paid).lamp, true);
+    assert.deepEqual([purse(x, ann)[0] > coins, purse(x, ann)[1] - lamps, x.great.book.due()], [true, 1, false]);
+    await x.join('Ann');
+    await until('the city reads who it was', () => JSON.stringify(x.room.state.get('hub.news') ?? '').includes('Every lamp burned at once, thanks to Ann'));
+  } finally { Object.assign(SHOW, was); await x.s.stop(); }
+});
+
+test('an evening counts for the day on which it was won, also when it is paid later', async () => {
+  const x = await city();
+  try {
+    const ann = await x.join('Ann'), id = ann.me.id, today = x.part.today(), { book } = x.great;
+    book.won([id]);
+    assert.equal(x.part.k.store.get('global', 'great-due')[0].day, today);
+    x.part.k.store.set('global', 'great-due', [{ n: 1, day: '2020-02-02', users: [id] }, { n: 2, day: today, users: [id] }, { n: 3, day: today, users: [id] }]);
+    assert.deepEqual(book.pay().map(p => p.coins > 0), [true, true, false], 'once a day, and none for the other');
+  } finally { await x.s.stop(); }
+});
+
+test('a pay that cannot be written down is kept and tried again, but not every second', async () => {
+  const x = await city();
+  try {
+    const ann = await x.join('Ann'), { book } = x.great, { pay } = book, { error } = x.part.k.log;
+    let tries = 0;
+    x.part.k.log.error = () => {};
+    book.pay = () => { tries++; throw new Error('the disk is full'); };
+    book.won([ann.me.id]);
+    await until('the first try', () => tries);
+    await sleep(3500);
+    assert.deepEqual([tries, book.due()], [1, true]);
+    book.pay = pay;
+    x.part.k.log.error = error;
+    await until('she is paid', () => purse(x, ann)[1] === 1, 15000);
+  } finally { await x.s.stop(); }
+});
+
+test('nobody touches it: one evening and one call, then it waits for a step, a door, somebody new or the bell, and visits come meanwhile', async () => {
+  const was = { ...SPAN }, x = await city();
+  try {
+    Object.assign(SPAN, { auto: 700, cables: 700, rest: 500, lost: 300 });
+    const idle = await x.join('Idle'), other = await x.s.client({ name: 'Builder' }), heard = [], ends = [];
+    (async () => { for (;;) heard.push((await other.next(GREAT.message, null, 120000)).what); })().catch(() => {});
+    x.k.bus.on('folk:great', e => ends.push(`${e.state} ${e.helpers.length}`));
+    const evenings = n => until(`evening ${n} is over`, () => ends.length === n && !x.c.great, 30000), quiet = async n => { await sleep(5000); assert.deepEqual([ends.length, Boolean(x.c.great)], [n, false]); };
+    x.fill();
+    await evenings(1);
+    await quiet(1);
+    assert.deepEqual([ends, heard], [['lost 0'], ['call', 'begin']]);
+    assert.equal(x.great.ready(), false, 'a normal visit may come');
+    assert.equal((await other.request(GREAT.hello, {})).ready, false, 'and nobody is asked to come at every door they go through');
+    const p = x.me(idle);
+    p.teleport(p.x + 4, p.y, p.z, 0);
+    await evenings(2);                                                       // somebody is awake
+    await quiet(2);
+    x.great.door();
+    await evenings(3);
+    await quiet(3);
+    await x.join('Nora');
+    await evenings(4);
+    await quiet(4);
+    assert.equal((await x.ring(idle)).great, true, 'the bell works at any time');
+    assert.deepEqual(heard.filter(w => w === 'call').length, 1);
+  } finally { Object.assign(SPAN, was); await x.s.stop(); }
+});
+
+test('a blink after the others counts at every bolt, also at the last; from afar, or as a second press in one round, it does not', async () => {
+  const x = await city();
+  try {
+    const [ann, bob, cy, dee, far, twice] = [await x.join('Ann'), await x.join('Bob'), await x.join('Cy'), await x.join('Dee'), await x.join('Far'), await x.join('Twice')], g = x.glass();
+    for (const w of [ann, bob, cy, dee, twice]) plaza(x, w);
+    x.me(far).teleport(g.x + 100, g.y, g.z, 0);
+    await late(x, 2);
+    const send = (w, at) => w.request(GREAT.press, { at }).catch(err => err.message), refused = [];
+    for (const slow of [dee, cy]) {
+      const { left } = x.c.great;
+      let t = x.c.great.moment(Date.now() + 1000);
+      while (x.c.great.left === left) {
+        t = x.c.great.moment(Date.now() + 1000);
+        await sleep(t - 700 - Date.now());
+        assert.equal((await send(twice, t - 700)).hit, false);
+        await sleep(t - Date.now());
+        await Promise.all([send(ann, t), send(bob, t)]);
+      }
+      const got = await send(slow, t);
+      assert.deepEqual([got.hit, got.out], [true, true]);
+      assert.equal((await send(slow, t)).n, got.n, 'one hand is one hand');
+      refused.push(await send(far, t), await send(twice, t));
+    }
+    assert.ok(refused.every(r => typeof r === 'string'), JSON.stringify(refused));
+    assert.deepEqual([...x.state().by].sort(), ['Ann', 'Bob', 'Cy', 'Dee']);
+    await until('it is over', () => !x.c.great);
+    assert.deepEqual([...x.great.book.names()[0].names].sort(), ['Ann', 'Bob', 'Cy', 'Dee']);
+    assert.deepEqual([cy, dee, far, twice].map(w => purse(x, w)[1]), [1, 1, 0, 0]);
+    assert.ok(x.part.talk.friendship(cy.me.id, 'odile') > 0, 'she remembers him, too');
+  } finally { await x.s.stop(); }
+});
+
 test('invented names earn nothing that could be handed on, and a name that leaves for good leaves the plaque', async () => {
   const x = await city();
   try {

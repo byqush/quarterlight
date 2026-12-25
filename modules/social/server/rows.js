@@ -313,6 +313,7 @@ export function createRows(s) {
     }
     invites.delete(key);
     if (!['captain', 'keeper'].includes(row.members.get(invite.from)?.rank)) k.fail(`Whoever invited you can no longer do that. Ask the captain of ${row.name}.`);
+    s.mayReach(me, invite.from);                             // one of the two may have blocked the other since
     if (standing.has(me)) k.fail('You are in a Row already. Leave it first.');
     if (row.members.size >= MOST.rowMembers) k.fail(`${row.name} is full by now: ${MOST.rowMembers} people is the most.`);
     const since = k.now();

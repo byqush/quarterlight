@@ -231,6 +231,11 @@ export function create(race) {
     else if (stop) player.send(MSG.seat, { id: null, why: 'lost' });
   });
 
+  k.bus.on('world:role', ({ world, userId, role }) => {                                // no builder here any more: the page has built the world anew, and knows as little
+    const player = k.rooms.playerOf(userId), cart = role === 'visitor' ? of(player) : null;
+    if (cart && cart.room.world.id === world.id) place(cart, poseOf(cart), cart.data.hold > k.now() ? cart.data.hold : 0);
+  });
+
   const api = {
     of, park, sit, place, leave, give, floor,
     vehicle(room, type, at, owner) {

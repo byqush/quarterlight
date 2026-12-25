@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const KEY = 'accounts-clock', FILE = `${KEY}.json`;        // { n, begun: [[number, server time]], by: { id, name } | null }
+const KEY = 'accounts-clock', FILE = `${KEY}.json`, LOCKS = 'accounts-locks', LOST = 'accounts-lost';        // { n, begun: [[number, server time]], by: { id, name } | null }
 const MOST = 400;                         // numbers whose beginning is remembered: more than there are copies
 const PATIENCE_MS = 15 * 60000;           // whoever pressed the button is named only when the lights went out this soon
 
@@ -36,7 +36,11 @@ export function createTurned(a) {
     const known = read(), here = k.store.get('global', KEY, 0);
     if (known && known.n > here && k.db.get("SELECT 1 FROM users WHERE role <> 'guest' LIMIT 1")) {
       const [, since] = here ? known.begun.find(([n]) => n > here) ?? [] : [];                // the state of this database ended when the next number began
-      data.log.note(known.by, 'back', null, `Everything is as it was ${since ? `on ${spoken(since)}` : 'when that copy was made'}. What was written here after that is gone, and so are the mutes and bans given since.`);
+      // carryLocks in modules/ops/server/copies.js leaves this number. A copy laid in by hand has none, or an old one.
+      const locks = k.store.get('global', LOCKS, 0), locked = locks >= known.n;
+      if (!locked) k.store.set('global', LOST, [Math.max(here, locks), known.n]);          // a copy made between these two knows newer locks than we do, and carryLocks leaves them to it
+      data.log.note(known.by, 'back', null, `Everything is as it was ${since ? `on ${spoken(since)}` : 'when that copy was made'}. What was written here after that is gone, and so is every mute, ban and change of role since. `
+        + `Accounts deleted since are back. ${locked ? 'Passwords and sign-ins stayed as they were last.' : 'The passwords and sign-ins of that time count again: whoever has changed a password since then has to change it once more.'}`);
     }
     step(known);
   }

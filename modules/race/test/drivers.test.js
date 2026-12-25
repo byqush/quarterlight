@@ -202,6 +202,24 @@ test('from one road straight to the other: three of them again, though there are
   } finally { await s.stop(); }
 }));
 
+test('"Again" in the moment one of them comes in: three of them again, and whoever came in has a place on the old card', () => quick(async () => {
+  const s = await server({ only: ['core', 'race'] });
+  try {
+    const ann = await s.client({ name: 'Ann' });
+    await ann.enter('chutes'); walk(ann);
+    const room = roomOf(s, ann), { race } = await ann.request(MSG.open, { track: 'change' }), seat = await seatOf(ann), came = () => stateOf(room, race).racers.filter(r => r.house && r.ms), up = () => manned(room).filter(e => e.state.up > done).length;
+    await drive(s, ann, seat, 40);
+    await ann.next(MSG.done);
+    const done = s.kernel.now(), late = Date.now() + 20000;
+    while (!up() && Date.now() < late) await sleep(5);
+    assert.ok(up(), 'one of them comes in after her');
+    const old = manned(room).map(e => e.id);
+    await ann.request(MSG.open, { track: 'change' });
+    assert.equal(manned(room).length, 3); assert.ok(manned(room).every(e => !old.includes(e.id)), 'nobody of the old race stands there any more');
+    assert.ok(came().length >= 1 && came().every(r => r.place > 0), 'a time and no place');
+  } finally { await s.stop(); }
+}));
+
 test('two people: two of them. A third and a fourth take their places, up to the last moment, and nobody else moves', () => quick(async () => {
   const s = await server({ only: ['core', 'race'] });
   try {

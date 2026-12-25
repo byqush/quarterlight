@@ -1,7 +1,7 @@
 // The life of a race: people gather on the grid, GO, gates, the finish, and everything that can go wrong in between. Owner: W14.4.
 //
 // A race g:  { id, room, track, by, phase: 'open' | 'count' | 'run' | 'done', openUntil, goAt, endsAt, racers: Map user id -> r, asked: Set of user ids, count, people, house, alone }
-// A racer r: { id, name, color, race: g, slot, here, ready, cart, run, rec, best, lostAt, ms (0 until the finish), place, among, out: '' | 'quit' | 'gone' | 'time', ... }
+// A racer r: { id, name, color, race: g, slot, here, ready, cart, run, rec, best, lostAt, ms (0 until the finish), place, among, out: '' | 'quit' | 'gone' | 'time' | 'road' | 'left', ... }
 // racers are people and nobody else; the drivers of the house are in g.house, see drivers.js. place, count: among everybody on the road; among, people: among people only.
 // GO is always openUntil + RULES.count, so everybody stands on the grid with the right time from the beginning, and only a race that starts early tells them another one.
 //
@@ -18,6 +18,7 @@ const SHOWN = 9000;                          // ms the result stays in the state
 const ORDER = 500;
 const STILL = { below: 0.5, ms: 800, look: 100 };      // m/s, for how long, ms between two looks
 const MEANT = new Set(['travel', 'kicked', 'banned']);  // reasons to leave a room after which nobody expects to find their race again
+const ROAD = { text: 'Somebody changed the road, so this race is over.', kind: 'info' }, PUT_BACK = { text: 'This world was put back as it was before, so your race is over.', kind: 'info' };
 const OFF = 1;                              // metres from the grid: from here on somebody has started, and only then can they stop
 
 export function createRaces(race, starts, hooks) {
@@ -139,7 +140,7 @@ export function createRaces(race, starts, hooks) {
       if (!g.racers.has(user.id) && !g.asked.has(user.id) && !hooks.near(g.room, here, g.track)) k.fail('That start is too far away. Go there first.');
       return open(g.room, here, g.track.id);
     }
-    if (!g.asked.has(user.id)) k.fail('Nobody asked you to join that race.');
+    if (!g.asked.has(user.id) || k.tryUse('accounts')?.blocked?.(user.id, g.by)) k.fail('Nobody asked you to join that race.');
     if (g.racers.size >= RULES.most) k.fail(`All ${RULES.most} places in this race are taken. You can start the next one yourself.`);
     const old = mine.get(user.id);
     if (running(old)) drop(old, 'quit', { next: true });
@@ -265,8 +266,8 @@ export function createRaces(race, starts, hooks) {
 
   // ── leaving ─────────────────────────────────────────────────────────────
   /**
-   * Out of the race. why: 'quit' | 'time' | 'gone'. Whoever is through the finish already keeps the result. stay: they are out of the cart already. next: another race takes them
-   * at once. Everybody else stands before the start again, and whoever is offline finds a note about it when they come back.
+   * Out of the race. why: 'quit' | 'time' | 'gone' | 'road' (somebody has built on it) | 'left' (gone from this world, or sent away). Whoever is through the finish already keeps the result.
+   * stay: they are out of the cart already. next: another race takes them at once. Everybody else stands before the start again, and whoever is offline is told when they come back.
    */
   function drop(r, why, { stay = false, next = false } = {}) {
     if (!running(r)) return;
@@ -277,12 +278,13 @@ export function createRaces(race, starts, hooks) {
     if (g.by === r.id && g.racers.size && !started) g.by = list(g)[0].id;
     if (why !== 'gone') starts.forget(r.id);
     if (player) {
-      player.data.raceOut = { why, track: g.track.id };
-      player.send(MSG.run, { race: null, why: next ? '' : why, track: g.track.id });
+      const told = k.net.toUser(r.id, MSG.run, { race: null, why: next ? '' : why, track: g.track.id });
+      player.data.raceOut = told ? null : { why, track: g.track.id };                    // a line that is broken for a moment: see room:back
       if (started) race.emit('run:end', { room: g.room, player, run: r.run, why });
       if (!stay && r.cart && race.carts.of(player) === r.cart) race.carts.leave(player);
       if (r.here && !next) starts.bring(g.room, player, g.track, r.slot);
     }
+    if (why === 'road') k.net.toUser(r.id, 'notice', ROAD);                             // also to somebody who is still on their way here
     if (!started) crews.fill(g);
     settle(g);
     publish(g);
@@ -317,7 +319,7 @@ export function createRaces(race, starts, hooks) {
       crews.drive(g, now, (h, from, to, since, at) => through(g, h, from, to, since, at));
       if (g.phase !== 'run') continue;
       for (const r of g.racers.values()) if (running(r)) look(r, now);
-      if (g.dirty) rank(g, now); else check(g);
+      if (g.dirty) rank(g, now, !list(g).some(r => !r.out && !r.place)); else check(g);     // only the reports of people can be late. With all of them placed nothing waits, and the drivers of the house are free for the next race
       if (now >= g.endsAt) for (const r of list(g)) drop(r, 'time');
       if (g.phase === 'run' && now - g.toldAt >= ORDER) order(g, now);
     }
@@ -327,6 +329,7 @@ export function createRaces(race, starts, hooks) {
       else if (arrived(player)) {
         w.late.delete(id);
         if (running(mine.get(id))) continue;
+        if (!race.track(room, l.track)) { player.send('notice', ROAD); continue; }          // no promise of a new race on a road that has a hole now
         player.send(MSG.run, { race: null, why: 'late' });
         try { open(room, player, l.track); } catch (err) { player.send('notice', { text: err.message, kind: 'warn' }); }
       }
@@ -366,7 +369,8 @@ export function createRaces(race, starts, hooks) {
     hooks.forget(player);
     if (!running(r) || r.race.room !== room) {
       if (raceOut?.why === 'gone') starts.forget(player.id);
-      player.send(MSG.run, { race: null, why: raceOut?.why === 'gone' ? 'gone' : '', track: raceOut?.track });
+      player.send(MSG.run, { race: null, why: raceOut?.why ?? '', track: raceOut?.track });
+      if (raceOut?.why === 'road') player.send('notice', ROAD);
       player.data.raceOut = null;
       return;
     }
@@ -375,8 +379,18 @@ export function createRaces(race, starts, hooks) {
     if (race.carts.of(player) !== r.cart) { drop(r, 'gone', { stay: true }); return; }
     hooks.seated(r.race, r, player);                                                    // the page may be a new one that knows nothing of the race
   });
+  // No builder here any more: the page has built the world anew and knows nothing of the race.
+  k.bus.on('world:role', ({ world, userId, role }) => {
+    const r = role === 'visitor' ? mine.get(userId) : null, player = r?.race.room.players.get(userId);
+    if (running(r) && r.here && player && r.race.room.world.id === world.id) hooks.seated(r.race, r, player);
+  });
   // Before the cart hears of it. A page that is loaded anew and a server that closes say goodbye as well: only those who went to another world meant it.
-  k.bus.on('room:leave', ({ room, player, reason }) => { const r = mine.get(player.id); if (running(r) && r.race.room === room) drop(r, MEANT.has(reason) ? 'quit' : 'gone', { stay: true }); }, { order: -10 });
+  k.bus.on('room:leave', ({ room, player, reason }) => {
+    const r = mine.get(player.id);
+    if (!running(r) || r.race.room !== room) return;
+    drop(r, MEANT.has(reason) ? 'left' : 'gone', { stay: true });
+    if (reason === 'travel' && k.rooms.get(room.key) !== room) player.send('notice', PUT_BACK);      // they went nowhere: the world was exchanged under their feet
+  }, { order: -10 });
   k.bus.on('room:join', ({ room, player }) => {
     if (running(mine.get(player.id))) return;
     const note = starts.take(player.id, room);
@@ -400,6 +414,8 @@ export function createRaces(race, starts, hooks) {
   const api = {
     open, join, ready, decline, alone, warm: crews.warm, noteLast: crews.noteLast,
     quit(userId) { const r = mine.get(userId); if (!running(r)) return false; drop(r, 'quit'); return true; },
+    /** Somebody has built in this room. lies(track): is that road still as it was? */
+    changed(room, lies) { for (const g of [...rooms.get(room)?.games ?? []]) if (!lies(g.track)) for (const r of list(g)) drop(r, 'road'); },
     /** The run of somebody who stands on the grid or drives, or null. */
     runOf(player) { const r = mine.get(player?.id); return running(r) ? r.run : null; },
     racerOf(player) { return mine.get(player?.id) ?? null; },

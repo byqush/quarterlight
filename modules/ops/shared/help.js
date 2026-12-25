@@ -47,7 +47,7 @@ export const HELP = [
     body: 'Worlds, people, coins and letters are one file, and Quarterlight copies it by itself while you play: once an hour, if something has changed. Nobody has to stop for it.\n\n'
       + `Kept are the ${KEEP.hourly} newest, the first one of each of the last ${KEEP.daily} days, and the ${KEEP.hand} newest you made by hand.\n\n`
       + 'In the control room, under Copies, you can make one before something big, or take the whole place back to an earlier one. How it was before is then kept as a copy as well.\n\n'
-      + 'Going back changes everything for everybody, bans and the log of the Front desk too. For one single world the tape is better: see Running a world back.\n\n'
+      + 'Going back changes everything for everybody, bans and the log of the Front desk too. Only passwords stay as they are now, and whoever was signed out stays out. Lay a copy in its place by hand, and the passwords of that time count again. For one single world the tape is better: see Running a world back.\n\n'
       + 'A copy beside the original does not help when the computer breaks. Put one on another disk now and then. The tab says where they lie. Give them to nobody: the locked passwords are inside.',
   },
 ];

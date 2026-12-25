@@ -27,7 +27,7 @@ async function as(name, service, fn) { k._provide('test', name, service); try { 
 
 before(async () => {
   Object.assign(TIME, { partyMove: MOVE });
-  for (const verb of ['invite', 'knock', 'take', 'bring']) MESSAGES[`social.party.${verb}`].rate = [200, 1];
+  for (const verb of ['invite', 'answer', 'knock', 'let', 'lead', 'leave', 'take', 'bring']) MESSAGES[`social.party.${verb}`].rate = [200, 1];
   s = await server({ only: ['core', 'social'] });
   k = s.kernel;
   [ann, bob, cat, dan] = await Promise.all(['Ann', 'Bob', 'Cat', 'Dan'].map(name => s.client({ name, keepChunks: false })));
@@ -189,6 +189,134 @@ test('whoever asks one party and then says yes to another stays there: the late 
   assert.equal((await ann.next('social.party.knocked')).off, true, 'the card of the leader goes away');
   await assert.rejects(ann.request('social.party.let', { id: idOf(cat), yes: true }), /question is over/);
   assert.equal(partyOf(cat).id, partyOf(dan).id);
+});
+
+/** The accounts module, as far as parties ask it: these two have blocked each other. */
+const apart = (a, b) => { const pair = [idOf(a), idOf(b)], blocked = (x, y) => pair.includes(x) && pair.includes(y); return { blocked, allows: (to, what, from) => !blocked(to, from) }; };
+
+test('a block holds while a question is open: whoever joins meanwhile takes the card away, and it never moves to them', async () => {
+  await as('accounts', apart(cat, dan), async () => {
+    await join(ann, bob);
+    await dan.request('social.party.knock', { to: idOf(ann) });
+    await ann.next('social.party.knocked', d => !d.off);
+    await join(ann, cat);
+    await ann.next('social.party.knocked', d => d.off);
+    const { text } = await heard(dan, /Ann did not answer/);
+    assert.doesNotMatch(text, /block|Cat/i);
+    await assert.rejects(ann.request('social.party.let', { id: idOf(dan), yes: true }), /question is over/);
+    await ann.request('social.party.lead', { id: idOf(cat) });
+    await sleep(60);
+    assert.equal(cat.got('social.party.knocked').length, 0, 'she is not asked about somebody she has blocked');
+    assert.deepEqual([partyOf(ann).members, partyOf(dan)], [[ann, bob, cat].map(idOf), null]);
+  });
+});
+
+test('the same for an invitation: no card stands there whose yes would be refused', async () => {
+  await as('accounts', apart(cat, dan), async () => {
+    const [toCat, toDan] = [await asks(ann, cat), await asks(ann, dan)];      // the party begins with the first yes
+    await says(cat, toCat);
+    await dan.next('social.party.invited', d => d.off);
+    await heard(ann, /Dan did not answer/);
+    await assert.rejects(says(dan, toDan), /not open any more/);
+    assert.deepEqual(partyOf(ann).members, [ann, cat].map(idOf));
+  });
+  dan.clear();
+  await asks(ann, dan);                                                       // and when somebody blocks who is in the party, but has not asked
+  await as('accounts', apart(cat, dan), async () => {
+    k.bus.emit('accounts:block', { userId: idOf(dan), otherId: idOf(cat), on: true });
+    await dan.next('social.party.invited', d => d.off);
+    assert.equal((await ann.request('social.party.get')).asked.length, 0, 'nobody waits for that answer');
+  });
+});
+
+test('a leader who takes no questions from somebody does not inherit theirs', async () => {
+  await join(ann, bob);
+  await as('accounts', { blocked: () => false, allows: (to, what) => to !== idOf(bob) || what !== 'invite' }, async () => {
+    await dan.request('social.party.knock', { to: idOf(ann) });
+    await ann.next('social.party.knocked', d => !d.off);
+    await ann.request('social.party.lead', { id: idOf(bob) });
+    await heard(dan, /Ann did not answer/);
+    assert.equal(bob.got('social.party.knocked').length, 0);
+  });
+});
+
+test('two parties that ask each other end up together, not with their leaders swapped', async () => {
+  const eve = await s.client({ name: 'Eve', keepChunks: false });
+  await eve.enter(square.id);
+  try {
+    for (const verb of ['let', 'invite']) {                                   // the yes on the card, and the button Invite in its place
+      await join(ann, bob);
+      await join(cat, dan, eve);
+      await ann.request('social.party.knock', { to: idOf(cat) });
+      await cat.request('social.party.knock', { to: idOf(ann) });
+      await ann.request(`social.party.${verb}`, verb === 'let' ? { id: idOf(cat), yes: true } : { to: idOf(cat) });
+      await sleep(80);
+      assert.equal(dan.got('social.party.knocked').length, 0, `${verb}: whoever leads the other party now is not asked for somebody who has what she wanted`);
+      assert.deepEqual([partyOf(ann).members, partyOf(dan).members], [[ann, bob, cat].map(idOf), [dan, eve].map(idOf)]);
+      for (const c of [ann, bob, cat, dan, eve]) if (partyOf(c)) await c.request('social.party.leave');
+      for (const c of [ann, bob, cat, dan, eve]) c.clear();
+    }
+    await join(ann, bob);                                                     // two and two: the other party ends with the yes, and she is not told to invite who is with her
+    await join(cat, dan);
+    await ann.request('social.party.knock', { to: idOf(cat) });
+    await cat.request('social.party.knock', { to: idOf(ann) });
+    await ann.request('social.party.let', { id: idOf(cat), yes: true });
+    await heard(ann, /Cat joined the party/);
+    assert.equal(ann.got('notice').filter(d => /over by now/.test(d.text)).length, 0);
+
+    await ann.request('social.party.leave');                                  // the same with an invitation from before the other one had a party
+    if (partyOf(bob)) await bob.request('social.party.leave');
+    const old = await asks(ann, cat);
+    await join(cat, dan, eve);
+    dan.clear(); ann.clear();
+    await ann.request('social.party.knock', { to: idOf(cat) });
+    await says(cat, old);
+    await sleep(80);
+    assert.equal(dan.got('social.party.knocked').length, 0);
+    assert.deepEqual(partyOf(ann).members, [ann, cat].map(idOf));
+
+    await join(ann, bob);                                                     // Bob asks for Eve, not for Cat: he still waits, and gets whom he wanted
+    await cat.request('social.party.leave');
+    await join(dan, cat);
+    await dan.request('social.party.lead', { id: idOf(cat) });
+    dan.clear();
+    await bob.request('social.party.knock', { to: idOf(eve) });
+    await cat.request('social.party.knock', { to: idOf(ann) });
+    await ann.request('social.party.let', { id: idOf(cat), yes: true });
+    assert.equal((await dan.next('social.party.knocked', d => !d.off)).from.name, 'Bob');
+    await dan.request('social.party.let', { id: idOf(bob), yes: true });
+    assert.deepEqual([partyOf(ann).members, partyOf(bob).members], [[ann, cat].map(idOf), [dan, eve, bob].map(idOf)]);
+  } finally { await eve.close(); }
+});
+
+test('whoever goes back in by themselves has answered the invitation as well', async () => {
+  const keep = TIME.partyKeep;
+  try {
+    await join(ann, bob, cat);
+    TIME.partyKeep = 60;
+    await cat.close();
+    await until(() => !partyOf(cat), 'Cat has lost her place');
+    TIME.partyKeep = keep;
+    await cat.reconnect();
+    const party = await asks(ann, cat);
+    await cat.request('social.party.back');
+    await cat.next('social.party.invited', d => d.off);
+    await assert.rejects(says(cat, party), /not open any more/);
+    assert.deepEqual(partyOf(cat).members, [ann, bob, cat].map(idOf));
+    assert.equal((await ann.request('social.party.get')).asked.length, 0, 'nobody waits for her');
+  } finally { TIME.partyKeep = keep; }
+});
+
+test('an invitation goes with whoever sent it: nobody says yes to Ann and gets the others', async () => {
+  await join(ann, bob, cat);
+  const party = await asks(ann, dan);
+  await ann.request('social.party.leave');
+  await dan.next('social.party.invited', d => d.off);
+  await assert.rejects(says(dan, party), /not open any more/);
+  const own = await asks(ann, dan);
+  assert.notEqual(own, party, 'and her next invitation is one to herself');
+  await says(dan, own);
+  assert.deepEqual([partyOf(dan).members, partyOf(bob).members], [[ann, dan].map(idOf), [bob, cat].map(idOf)]);
 });
 
 test('the question goes to a new leader, ends with the party, and two who had the same idea need no answer', async () => {

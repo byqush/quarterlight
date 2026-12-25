@@ -54,6 +54,9 @@ A leader who hides their place is still followed by the party. That is what a pa
   sides read it at once, and whoever waits for the leader follows when the round is over or the leader is back. That somebody races is what `busy(userId)` of the service `race` says; without it a race is not noticed.
 - On the page Party the leader has "Bring here" (`social.party.bring`, an offer of six seconds; refused for a minute after a "Stay", and for those who do not follow), a member "Take me to Ada" (`social.party.take`, at once).
 - Whoever invites somebody who is in a party already may ask to come along (`server/party-knock.js`). Its leader gets one yes or no; the question moves to a new leader and ends with the party, or when the one who asks says yes to somebody else. An invitation from that party meanwhile is the yes.
+  When two parties ask each other, the first yes answers both questions. A member who asked for somebody else of the other party still waits for that answer.
+- No question stands there whose yes a block would refuse: when somebody joins or leads who has blocked the one who asks or is asked, or the other way round, the card goes away, and it ends like a question without an answer.
+  An invitation goes with whoever sent it when they leave the party, so nobody says yes to Ann and gets the others.
 - Whoever cannot come along reads why, without the name of a closed world. The leader gets `social.party.behind { who, text, call: [userId], join: userId or null }`: one card for everybody who
   stayed at the same door, with the one button that helps, "Ask them to come" or "Back to Bob".
 - `server/party-keep.js` writes every party down. After a restart it stands again, and each member has `TIME.partyKeep` to return; whoever stood beside the leader and wakes up elsewhere is brought back.

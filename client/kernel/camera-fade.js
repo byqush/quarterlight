@@ -3,7 +3,8 @@
 // backs cannot be thinned out, so they step out of the picture halfway.
 
 const NEAR = [0.42, 1.0];        // metres from the lens to the middle of a body: gone, whole
-const GHOST = 0.2;               // what is left of somebody who stands in the way
+const GHOST = 0.2;               // what is left of somebody who stands in the way and fills the picture
+const STEPS = [1.1, 2.0], BESIDE = 0.62;     // metres from the lens: within the first that much is left. A friend who stands a few steps away covers little and stays a person
 const LOOK = 14;                 // frames between two looks at who is here and what they carry
 const FAR = 7;                   // nobody farther away than this can be in the way of the lens
 
@@ -28,6 +29,7 @@ export const nearness = d => soft(d, NEAR[0], NEAR[1]);
 
 export function createFade(app) {
   const known = new Map();                 // figure -> what we changed on it
+  const more = new Set();                  // figures nobody plays: people of the house, dancers
   const eye = { x: 0, y: 0, z: 0 }, ahead = { x: 0, y: 0, z: 0 };
   let list = [], frame = 0;
 
@@ -80,8 +82,8 @@ export function createFade(app) {
       } else {
         const depth = (p.x - eye.x) * ahead.x + (p.z - eye.z) * ahead.z;
         if (depth > -0.2 && depth < arm - 0.25) {
-          const d = Math.min(toRay(p, tall, toMe, arm - 0.3), toRay(p, tall, ahead, arm - 0.3));
-          k = Math.min(k, GHOST + (1 - GHOST) * soft(d, 0.42, 0.66));
+          const d = Math.min(toRay(p, tall, toMe, arm - 0.3), toRay(p, tall, ahead, arm - 0.3)), left = GHOST + (BESIDE - GHOST) * soft(depth, STEPS[0], STEPS[1]);
+          k = Math.min(k, left + (1 - left) * soft(d, 0.42, 0.66));
         }
       }
     }
@@ -90,16 +92,22 @@ export function createFade(app) {
 
   function forget(rec) { show(rec, 1); back(rec); known.delete(rec.avatar); }
 
-  app.bus.on('world:leave', () => { for (const rec of [...known.values()]) forget(rec); list = []; frame = 0; });
+  app.bus.on('world:leave', () => { for (const rec of [...known.values()]) forget(rec); list = []; more.clear(); frame = 0; });
 
   return {
+    /** A figure nobody plays thins out as well from now on. Returns the way to take it out again; leaving the world does it too. */
+    also(avatar) {
+      const at = avatar.object.matrixWorld.elements, p = { avatar, get x() { return at[12]; }, get y() { return at[13]; }, get z() { return at[14]; } };
+      more.add(p);
+      return () => { more.delete(p); if (known.has(avatar)) forget(known.get(avatar)); list = list.filter(q => q !== p); };
+    },
     /**
      * After the camera has been placed. camera: position, dir: its unit direction, arm: metres from the lens back to the own head,
      * free: 0..1, how much a camera of somebody else covers ours.
      */
     update(position, dir, arm, free, dt) {
       if (frame++ % LOOK === 0) {
-        list = app.players?.all() ?? [];
+        list = [...app.players?.all() ?? [], ...more];
         for (const rec of known.values()) if (!list.some(p => p.avatar === rec.avatar)) forget(rec);
       }
       eye.x = position.x; eye.y = position.y; eye.z = position.z;

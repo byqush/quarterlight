@@ -177,7 +177,7 @@ export function createUi(app) {
   app.bus.on('panel:close', () => sound('ui:close'));
   app.bus.on('world:leave', () => ui.closeAll());
 
-  app.store.on('mode', next => ui._mode(next), true);
+  app.store.on('mode', next => { ui._mode(next); requestAnimationFrame(places.place); }, true);           // what hangs at the top may stand elsewhere now
   app.engine?.onUpdate(() => { nav.poll(); perf.frame(); }, ORDER.UI);
   if (app.params?.hud === false) hideAll(true);
 

@@ -165,6 +165,14 @@ test('an invitation dies with the rank of whoever sent it', async () => {
   assert.equal(row(leo), null);
 });
 
+test('a block between the question and the yes holds', async () => {
+  const cap = await person('Block Cap'), leo = await person('Block Leo'), { id } = await found(cap);
+  await cap.request('social.row.invite', { to: leo.me.id });
+  k._provide('test', 'accounts', { blocked: () => true });
+  try { await assert.rejects(leo.request('social.row.answer', { row: id, yes: true }), /^Error: Block Cap cannot be reached\.$/); } finally { k._release('test'); }
+  assert.equal(row(leo), null);
+});
+
 test('ranks: what captain, keeper and member may do', async () => {
   const cap = await person('Order Cap'), kip = await person('Order Kip'), ken = await person('Order Ken'), mo = await person('Order Mo'), out = await person('Order Out');
   await found(cap);

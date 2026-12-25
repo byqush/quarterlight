@@ -12,7 +12,7 @@ export const medalIcon = (h, medal, big = false) => h('span', { class: `race-med
 
 /** What the card says about a race without a finish: why -> [in large letters, the sentence below, or a function of the state of the race, and beside the button]. */
 const ENDED = {
-  time: ['TIME IS UP', state => (state?.racers?.some(r => r.ms && !r.house) ? `Once the first one has finished, the others have ${RULES.after / 1000} seconds.` : `A race ends after ${RULES.longest / 60000} minutes.`), 'The road is free again. Take it at your own pace.'],
+  time: ['TIME IS UP', state => (!state ? 'It ran out while you were offline.' : state.racers?.some(r => r.ms && !r.house) ? `Once the first one has finished, the others have ${RULES.after / 1000} seconds.` : `A race ends after ${RULES.longest / 60000} minutes.`), 'The road is free again. Take it at your own pace.'],
   quit: ['GIVEN UP', 'This try does not count.', 'You stand before the start again.'],
   gone: ['OFFLINE', 'Your race ended while you were offline. It does not count.', 'You stand before the start again.'],
 };
@@ -32,7 +32,7 @@ export function createResult(race, { follow, stay }) {
   const { app } = race, { ui } = app, { h, icon } = ui;
   let sign = null;                           // { gone, close, redraw, next }: waiting in line or on the screen
 
-  const WORDS = { gone: 'offline', quit: 'gave up', time: 'ran out of time' };
+  const WORDS = { gone: 'offline', quit: 'gave up', time: 'ran out of time', road: 'the road changed', left: 'left' };
   function rows(state, d) {
     const me = app.store.get('me')?.id, list = [...(state?.racers ?? [])];
     const order = r => (r.ms || (r.out ? Infinity : 1e12));

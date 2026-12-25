@@ -175,7 +175,9 @@ export function createRooms(kernel) {
       p.send('notice', { text: `You cannot stay in ${world.name}.`, kind: 'bad' });
       leave(p, 'banned');
       goHome(userId);
-    } else if (!p._lostAt) readmit(p);
+    } else if (p._lostAt) return;                            // 'resume' brings the new role along
+    else if (role === 'visitor') readmit(p);                 // what may not be open any more closes with the world
+    else p.send('world.role', { role });
   });
   const PUBLIC = ['name', 'color', 'initials', 'role', 'avatar'];
   bus.on('user:update', ({ user, patch }) => {

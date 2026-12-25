@@ -75,7 +75,8 @@ test('blocks: who may build, one order for all, nothing half done', async t => {
   assert.equal((await ann.edit([10, 10, 10, stone(s)])).ok, true, 'an edit that changes nothing is answered too');
 
   s.kernel.worlds.setRole(world.id, ben.me.id, 'editor');
-  assert.equal((await ben.next('world.enter')).role, 'editor');
+  assert.equal((await ben.next('world.role')).role, 'editor');
+  assert.equal(ben.got('world.enter').length, 0, 'whoever may build now keeps the picture');
   assert.equal((await ben.edit([12, 10, 10, stone(s)])).ok, false, 'the rule names the owner only');
   await ann.request('world.settings', { id: world.id, patch: { rules: { build: 'editors' } } });
   assert.equal((await ben.next('world.update', d => d.patch.rules)).patch.rules.build, 'editors');
@@ -83,6 +84,7 @@ test('blocks: who may build, one order for all, nothing half done', async t => {
   await assert.rejects(ben.request('world.settings', { id: world.id, patch: { name: 'Mine' } }), /owner/);
 
   s.kernel.worlds.setRole(world.id, ben.me.id, 'visitor');
+  assert.equal((await ben.next('world.enter')).role, 'visitor', 'whoever may not any more comes in anew');
   room.setRules({ build: 'everyone' });
   assert.equal(s.kernel.worlds.get(world.id).rules.build, 'editors', 'a rule for this room only is not saved');
   const many = new Array(LIMITS.editBatch * 4).fill(1);

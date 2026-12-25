@@ -115,6 +115,7 @@ function pipe(points, r) {
 const segments = r => Math.max(8, Math.min(28, Math.round(10 + r * 16)));
 
 // ── signs ─────────────────────────────────────────────────────────────────
+const HAZE = [0.03, 0.16];                // how bright the haze around neon letters is: a pale one, a colourful one. The picture adds a glow of its own, and pale letters drown in light of their own colour
 function paint(text, { color, back, font, glow }) {
   const lines = String(text).split('\n').slice(0, 8), c = document.createElement('canvas'), g = c.getContext('2d');
   const letter = Math.round(LINE_PX * (font === 'vt323' ? 0.86 : 0.62)), face = (FONTS[font] ?? FONTS.bungee).replace('{}', letter);
@@ -125,12 +126,14 @@ function paint(text, { color, back, font, glow }) {
   g.scale(c.width / w, c.height / h);
   if (back) { g.fillStyle = back; g.fillRect(0, 0, w, h); }
   g.font = face; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const lamp = `#${new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.72).getHexString()}`;
+  const tint = new THREE.Color(color), lamp = `#${tint.clone().lerp(new THREE.Color('#ffffff'), 0.84).getHexString()}`;
+  const pure = 1 - Math.min(tint.r, tint.g, tint.b) / Math.max(tint.r, tint.g, tint.b, 1e-4), light = Math.max(1e-4, 0.2126 * tint.r + 0.7152 * tint.g + 0.0722 * tint.b);
+  const haze = `#${tint.multiplyScalar(Math.min(1, (HAZE[0] + HAZE[1] * pure * pure) / light)).getHexString()}`;
   const row = (l, i) => g.fillText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * LINE_PX + letter * 0.04);
   if (glow > 0) {                                                 // a tube: wide haze, narrow haze, then the bright gas inside
-    g.fillStyle = color; g.shadowColor = color;
-    for (const blur of [30, 14]) { g.shadowBlur = blur * k; lines.forEach(row); }
-    g.shadowBlur = 0; g.strokeStyle = color; g.lineWidth = letter * 0.09; g.lineJoin = 'round';
+    g.fillStyle = haze; g.shadowColor = haze;
+    for (const blur of [16, 5]) { g.shadowBlur = blur * k; lines.forEach(row); }
+    g.shadowBlur = 0; g.strokeStyle = haze; g.lineWidth = letter * 0.07; g.lineJoin = 'round';
     lines.forEach((l, i) => g.strokeText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * LINE_PX + letter * 0.04));
     g.fillStyle = lamp;
   } else { g.fillStyle = color; if (!back) { g.shadowColor = color; g.shadowBlur = 2; } }     // colour under the soft rim, or it would look dirty

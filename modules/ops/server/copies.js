@@ -159,6 +159,51 @@ export function fold(file) {
 
 const removeWith = file => { for (const side of ['', ...SIDES]) patient(() => fs.rmSync(file + side, { force: true })); };
 
+/**
+ * A copy brings worlds back, never a lock: whoever has a password now keeps it, with their recovery code and exactly the browsers that are signed in now.
+ * Otherwise a stolen account would go back to the thief. ready: the prepared copy, live: the database that is being left.
+ * Left alone: guests, who have no other way in than the browser the copy knows, and people only one side knows. False when nothing was carried over: it could not be,
+ * or the copy knows newer locks than what is being left, because somebody had laid an older copy in by hand.
+ */
+function carryLocks(ready, live) {
+  let db = null;
+  try {
+    db = new DatabaseSync(ready);
+    db.exec('PRAGMA busy_timeout = 2500');
+    db.prepare('ATTACH ? AS was').run(live);
+    // An older Quarterlight has fewer columns, and the server adds them only at its next start.
+    const columns = (side, table) => db.prepare(`PRAGMA ${side}.table_info(${table})`).all().map(c => c.name);
+    const [users, wasUsers, sessions, wasSessions] = ['users', 'sessions'].flatMap(t => [columns('main', t), columns('was', t)]);
+    if (![users, wasUsers].every(c => c.includes('pass')) || !sessions.length || !wasSessions.length) return false;
+    const both = `FROM was.users AS w JOIN main.users AS m ON m.id = w.id WHERE w.pass IS NOT NULL${users.includes('gone') ? ' AND m.gone IS NULL' : ''}`;
+    const kv = columns('main', 'kv').length > 0 && columns('was', 'kv').length > 0;
+    if (kv) {
+      // How far the locks of a side reach, on the clock of modules/accounts/server/turned.js. lost: the stretch of it whose locks the present state has never known.
+      const age = side => db.prepare(`SELECT max(CAST(value AS INTEGER)) AS n FROM ${side}.kv WHERE module = 'accounts' AND scope = 'global' AND key IN ('accounts-clock', 'accounts-locks')`).get().n ?? 0;
+      const [after, until] = JSON.parse(db.prepare("SELECT value FROM was.kv WHERE module = 'accounts' AND scope = 'global' AND key = 'accounts-lost'").get()?.value ?? '[0, 0]'), here = age('main');
+      if (here > age('was') || (here > after && here <= until)) return false;
+    }
+
+    db.exec('BEGIN');
+    // Somebody whose password was set at this computer (tools/password.mjs) is promised to hear of it, also when that visit comes only after this.
+    if (kv) db.exec(`INSERT OR REPLACE INTO main.kv (module, scope, key, value) SELECT module, scope, key, value FROM was.kv
+      WHERE module = 'accounts' AND key = 'notes' AND scope IN (SELECT 'user:' || w.id ${both} AND m.pass IS NOT w.pass)`);
+    // A guest of that time who has a password today keeps it too, and with it the role an account has.
+    const codes = ['recovery', 'recovery_at'].filter(c => users.includes(c)).map(c => `, ${c} = ${wasUsers.includes(c) ? `w.${c}` : 'NULL'}`).join('');
+    db.exec(`UPDATE main.users AS u SET pass = w.pass, role = CASE WHEN u.role = 'guest' THEN w.role ELSE u.role END${codes} FROM was.users AS w WHERE w.id = u.id AND u.id IN (SELECT w.id ${both})`);
+    db.exec(`DELETE FROM main.sessions WHERE user_id IN (SELECT w.id ${both})`);
+    const from = { id: 'lower(hex(randomblob(10)))' }, taken = sessions.filter(c => wasSessions.includes(c) || from[c]);
+    db.exec(`INSERT INTO main.sessions (${taken.join(', ')}) SELECT ${taken.map(c => (wasSessions.includes(c) ? c : from[c])).join(', ')} FROM was.sessions WHERE user_id IN (SELECT w.id ${both})`);
+    // For modules/accounts/server/turned.js, which tells the log what counts: this went well when the clock of the log stood here. A copy laid in by hand has no such note, or an old one.
+    if (kv) db.exec(`INSERT OR REPLACE INTO main.kv (module, scope, key, value) SELECT 'accounts', 'global', 'accounts-locks', CAST(max(CAST(value AS INTEGER)) AS TEXT) FROM was.kv
+      WHERE module = 'accounts' AND scope = 'global' AND key IN ('accounts-clock', 'accounts-locks') HAVING count(*) > 0`);
+    if (kv) db.exec(`DELETE FROM main.kv WHERE module = 'accounts' AND scope = 'global' AND key = 'accounts-lost';
+      INSERT INTO main.kv (module, scope, key, value) SELECT module, scope, key, value FROM was.kv WHERE module = 'accounts' AND scope = 'global' AND key = 'accounts-lost'`);
+    db.exec('COMMIT');
+    return true;
+  } catch { return false; } finally { try { db?.close(); } catch { /* what was not committed is not in it */ } }      // going back must not fail for this: the answer says it
+}
+
 /** Keeps the present database as a copy of kind "before", whole or not. Returns its name. */
 function keepPresent(dataDir, live, whole) {
   const dir = deskOf(dataDir).copies, at = Date.now(), name = newName(dataDir, 'before', at), to = path.join(dir, name);
@@ -176,10 +221,11 @@ function keepPresent(dataDir, live, whole) {
 
 /**
  * Puts a copy in the place of the live database. The server must be stopped. The present state is kept as a copy of kind "before".
+ * Passwords and sign-ins stay as they are now, see carryLocks. text says so when they could not.
  * Never throws and never leaves the folder without a database: -> { ok, text, kept: file name | null }
  */
 export function swapIn(dataDir, file) {
-  let kept = null, ready = null;
+  let kept = null, ready = null, locked = false;
   const no = text => ({ ok: false, text: `${text} Nothing was changed.`, kept });
   try {
     if (typeof dataDir !== 'string' || typeof file !== 'string' || !COPY_NAME.test(file)) return no('That is not the name of a copy.');
@@ -205,13 +251,14 @@ export function swapIn(dataDir, file) {
         whole = false;                                     // that may be the very reason for going back
       }
       whole &&= !checkDatabase(live).damaged;                    // a hole in the middle does not show before somebody reads there
+      locked = whole && carryLocks(ready, live);
       kept = keepPresent(dataDir, live, whole);
       // Old helper files beside a new database would be read into it.
       for (const side of SIDES) patient(() => fs.rmSync(live + side, { force: true }));
     }
     patient(() => fs.renameSync(ready, live));
     prune(dataDir, [file, kept]);
-    return { ok: true, text: `Quarterlight is back at the copy of ${spoken(about?.at ?? Date.now())}.${kept ? ' How it was before is kept among the copies.' : ''}`, kept };
+    return { ok: true, text: `Quarterlight is back at the copy of ${spoken(about?.at ?? Date.now())}.${kept ? ' How it was before is kept among the copies.' : ''}${locked ? '' : ' The passwords and sign-ins of that time count again.'}`, kept };
   } catch (err) {
     if (ready) try { removeWith(ready); } catch { /* the next attempt clears it away */ }
     const why = err.code === 'ENOSPC' ? 'The disk is full.' : `Going back did not work: ${err.message}.`;

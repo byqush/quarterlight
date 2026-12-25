@@ -437,6 +437,7 @@ export function createTravel(app) {
   net.on('world.enter', d => { enter(d).catch(err => { app._report('kernel', err, 'world.enter'); trip?.reject(new Error('That world could not be opened.')); }); });
   net.on('world.ready', () => { ready?.done(); mend?.done(true); });
   net.on('world.update', ({ patch }) => { if (room && patch) renew(patch); });
+  net.on('world.role', ({ role }) => { if (room) { room.role = role; store.set('role', role); } });
   net.on('state', ({ key, value }) => {
     if (value === null || value === undefined) delete state[key]; else state[key] = value;
     store.set('state', state);

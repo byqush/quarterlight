@@ -23,7 +23,7 @@ const COLORS = ['#ff7a3d', '#ffd27a', '#ff4f7b', '#38d6c4', '#6aa8ff', '#b98cff'
 // Names of the story and names that sound like staff. Compared without spaces, dashes and trailing digits, so "Collector 12" is taken too.
 const RESERVED = new Set(['ida', 'arkwright', 'idaarkwright', 'sterling', 'grist', 'sterlinggrist', 'collector', 'collectors', 'amalgam', 'amalgamated',
   'amalgamatedamusements', 'quarterlight', 'admin', 'admins', 'administrator', 'mod', 'mods', 'moderator', 'moderators', 'system', 'server', 'root', 'operator', 'gm',
-  'owner', 'staff', 'support', 'official', 'kernel', 'everyone', 'nobody', 'lda', 'ldaarkwright',      // the last two are Ida with a small L in front
+  'owner', 'staff', 'support', 'official', 'kernel', 'everyone', 'nobody', 'lda', 'ldaarkwright', 'lmanivesper',      // the last three are Ida and Imani with a small L in front
   // Everybody who lives in the city, with both names: Fitch alone or Wren alone is a name like any other.
   'odilewick', 'junofennimore', 'osricplumb', 'captainlull', 'anselverge', 'imanivesper', 'oldpell', 'cocobastide', 'bigtam', 'dotmarlowe', 'teodorrosin', 'gusampersand', 'wrentully',
   'merrinslate', 'tuckamory', 'bolarkin', 'sablequill', 'pimokoro', 'hesterlamb', 'sukibrandt', 'mocalloway', 'abelnye', 'luxmoreno', 'dezabara', 'faywinter', 'nedquist']);
@@ -83,7 +83,8 @@ function plainStrokesOf(name) {
 /** One word out of Latin letters and signs of an alphabet that has the same ones. Nobody writes like that by accident. */
 const mixes = name => bare(name).replaceAll('\u03bc', '').split(/[\s_-]+/).some(word => /\p{Script=Latin}/u.test(word) && LOOKALIKE.test(word));       // the micro sign may stay
 const READ_AS = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's' };
-const isReserved = name => [plainOf(name), plainStrokesOf(name)].map(look => look.replace(/\p{Nd}+$/u, ''))
+// The list is written small, so a capital L is an l here: "Captain LuII" with two capital I is Captain Lull.
+const isReserved = name => [plainOf(name), plainStrokesOf(name).replaceAll('!', 'l')].map(look => look.replace(/\p{Nd}+$/u, ''))
   .some(word => RESERVED.has(word) || RESERVED.has(word.replace(/[01345]/g, d => READ_AS[d])));               // Adm1n, M0derator
 const letters = text => [...text.normalize('NFC')].filter(c => /[\p{L}\p{Nd}]/u.test(c));
 /** Everything a name is compared by, as it stands in the table. */

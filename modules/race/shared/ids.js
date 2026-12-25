@@ -34,7 +34,7 @@ export const MSG = {
   quit: 'race.quit',                         // C > S { race? } with race: no to this one invitation, and nothing else. Without: out of the waiting race or the running one, or no to everybody who has asked
   board: 'race.times',                       // C > S { track } > { title, medals, won: [medal], mine, old, top }, old: my best on the road as it lay before, ms or 0
   ask: 'race.ask',                           // S > C { race, track, title, by, name, until } somebody near or in the party starts a race
-  run: 'race.run',                           // S > C my own run, see RUN below, or { race: null, why, track }: why 'quit' | 'time' | 'gone' (offline, or the page is a new one) | 'late' | ''
+  run: 'race.run',                           // S > C my own run, see RUN below, or { race: null, why, track }: why 'quit' | 'time' | 'gone' (offline, or the page is a new one) | 'road' (somebody changed it, a notice says so) | 'late' | ''
   order: 'race.order',                       // S > C { race, list: [[userId, metres]] } twice a second, best first
   done: 'race.done',                         // S > C my result, see RESULT below
   ghost: 'race.ghost',                       // S > C { track, step, path } my own best run

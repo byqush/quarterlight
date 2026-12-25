@@ -41,11 +41,12 @@ export function createCrowd(club, group) {
     const id = `club:regular-${f.i}`;
     f.off = avatars.emote(id, { title: 'Dancing', ms: 4000, loop: true, run: (p, t, s) => moves.pose(p, f.me, s) });
     f.avatar = avatars.create(f.who.recipe, { name: f.who.name ?? `guest ${f.i}` });
+    f.thins = app.camera?.thins?.(f.avatar);
     f.avatar.motion(motion);
     f.avatar.play(id, { loop: true });
     group.add(f.avatar.object);
   }
-  function lose(f) { f.avatar?.dispose(); f.off?.(); f.avatar = f.off = null; f.there = 0; }
+  function lose(f) { f.thins?.(); f.avatar?.dispose(); f.off?.(); f.avatar = f.off = null; f.there = 0; }
 
   /** Who is here? Whoever is not needed any more goes in a line of light, as everybody does who leaves. */
   function gather(people, dt) {

@@ -277,7 +277,7 @@ export function create(folk) {
     tray.tell(c);
     great.open(c);
   }, { order: 60 });                          // after the ring has given its doors their worlds
-  k.bus.on('room:close', ({ room }) => { const c = rooms.get(room); if (!c) return; c.course?.end(); c.great?.end(); first.shut(c); shut(c); rooms.delete(room); });
+  k.bus.on('room:close', ({ room }) => { const c = rooms.get(room); if (!c) return; c.course?.end(); great.shut(c); first.shut(c); shut(c); rooms.delete(room); });
   k.bus.on('room:leave', ({ room, player }) => { const c = rooms.get(room), h = c?.hands.get(player.id); c?.read.delete(player.id); if (h && h.stamp < k.now()) c.hands.delete(player.id); });
 
   /** Doors that are gone, meters nobody came for, and the time people have spent here. */
@@ -293,7 +293,7 @@ export function create(folk) {
     }
     if (running || !c.room.players.size || great.ready()) return;          // the next thing that happens here is the great evening
     c.company += ROUND_MS * ODD_JOBS;
-    if (c.company < c.wait || first.busy(c)) return;                       // somebody has their first one: the others wait the minute
+    if (c.company < c.wait || first.busy(c)) return;                       // somebody has just got their first one: the others wait a few minutes
     const list = [...c.room.players.values()], centre = list[Math.floor(Math.random() * list.length)];
     if (!begin(c, centre, false)) c.company = c.wait - 60000;              // every door is dark or hooded: look again in a minute
   }

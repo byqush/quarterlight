@@ -226,7 +226,7 @@ export function createInvites(k, w, rights) {
   async function depart(host) {
     const trip = endTrip(host), world = trip && k.worlds.get(trip.worldId), user = k.users.get(host);
     if (!world || !user || isIn(host, world.id)) return;
-    const guest = trip.guests.find(id => isIn(id, world.id)), busy = busyIn(host);
+    const guest = trip.guests.find(id => isIn(id, world.id) && !apart(host, id)), busy = busyIn(host);
     if (!k.users.isOnline(host)) { tellGuests(trip, `${user.name} has lost the connection.`); return; }
     if (!guest) { note(host, `${names(trip.guests)} ${trip.guests.length > 1 ? 'have' : 'has'} left ${world.name} again.`); return; }
     if (busy) { stayBusy(host, trip.guests, world, busy); return; }

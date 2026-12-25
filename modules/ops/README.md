@@ -45,6 +45,8 @@ Four newcomers within five minutes get a moment each. While more keep coming, wh
 `server/still.js` holds a world still for that: what is saved through a line of its own, and what waits to be saved (`room.keeper`) copied before the stroke.
 A rewind and a copy made by hand answer when what they speak of is on the disk. For a rewind the worker thread also makes Windows write it out (`sync`), so a power cut takes nothing of it.
 A page whose connection breaks before the answer asks `ops.tape` when it is back: `run` says how the last run of this world went. After a restart of the server there is none, and the page says that the tape may have stopped halfway.
+Going back to a copy never gives a lock back: `carryLocks` in `server/copies.js` takes passwords, recovery codes and signed-in browsers of everybody with an account over from the database that is being left. Guests keep the browser the copy knows.
+It cannot when that database is damaged, when it is gone, or when somebody lays a copy into the data folder by hand. Then the passwords of that time count again, and the answer and the log of the Front desk say so. After a copy laid in by hand it leaves the locks of a newer copy alone, because those are the newer ones. An account deleted since the copy is back in any case.
 Copies known to be damaged are counted apart when old ones are deleted, so they never push out a good one.
 
 On the server bus: `ops:rewound { world, userId, moment }` and `ops:copied { file, bytes, kind }`.
