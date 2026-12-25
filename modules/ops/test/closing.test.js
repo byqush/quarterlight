@@ -18,7 +18,7 @@ function page({ role = 'user', boot = [] }) {
   };
   const closing = createClosing({ app });
   return {
-    app, log, closing, say: d => heard.get(MSG.closing)(d),
+    app, log, closing, say: d => heard.get(MSG.closing)(d), kicked: d => heard.get('kicked')(d),
     lose() { app.net.online = false; bus.get('net:lost')({ restart: true }); }, back() { app.net.online = true; bus.get('net:back')(); },
   };
 }
@@ -42,6 +42,17 @@ test('who came after the copy reads what happened, even when the server stays aw
   await wait(1300);
   assert.match(nina.log.halts[0].text, /A name is enough/);
   assert.doesNotMatch(nina.log.halts[0].text, /password/);
+});
+
+test('without an announcement, after three crashes and a copy, somebody the copy does not know reads the same, once', () => {
+  const carla = page({});
+  carla.kicked({ ended: true });
+  assert.deepEqual(carla.log.halts, [], 'a session that has simply ended is told by the kernel');
+  carla.kicked({ ended: true, back: { to: '25 December, 17:50', at: Date.now() } });
+  carla.kicked({ ended: true, back: { to: '25 December, 17:50', at: Date.now() } });
+  assert.equal(carla.log.halts.length, 1);
+  assert.equal(carla.log.halts[0].title, 'EVERYTHING WENT BACK');
+  assert.match(carla.log.halts[0].text, /as it was on 25 December, 17:50 again[\s\S]*create it once more/);
 });
 
 test('when the doors close, only the computer of the server reads that it comes back to the same spot', () => {

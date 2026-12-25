@@ -20,7 +20,7 @@ const OLD = 'the old password', NEW = 'the new password', SET = 'set by the host
 async function place(t) {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ql-locks-')), live = path.join(data, DATABASE), { copies } = deskOf(data), p = { data, live };
   t.after(() => fs.rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
-  p.run = async fn => { const s = await server({ only: ['core', 'accounts'], data }); try { return await fn(s); } finally { await s.stop(); } };
+  p.run = async (fn, only = ['core', 'accounts']) => { const s = await server({ only, data }); try { return await fn(s); } finally { await s.stop(); } };
   p.login = (s, name, password) => s.http('POST', '/api/login', { name, password });
   p.inside = async (s, cookie) => (await s.http('GET', '/api/account', undefined, cookie)).status;
   p.log = s => s.kernel.db.all('SELECT action, detail FROM accounts_log ORDER BY id').map(e => `${e.action}: ${e.detail}`);
@@ -84,6 +84,30 @@ test('nobody gets an old password, an ended session or a used code back, neither
     await tom(s, 'forward');
     assert.equal(await p.inside(s, p.late), 200, 'a guest who came after the copy has no other way in');
     assert.equal((await p.login(s, 'Gone', OLD)).status, 401);
+  });
+});
+
+test('whoever is newer than the copy reads to which moment everything went back, at the sign-in too, for a month', async t => {
+  const p = await place(t), { past } = deskOf(p.data), boot = async (s, cookie) => (await s.http('GET', '/api/boot', undefined, cookie)).json, wrong = async (s, name) => { const a = await p.login(s, name, NEW); assert.equal(a.status, 401); return a.json.error; };
+  const run = fn => p.run(fn, ['core', 'accounts', 'ops']);
+  let carla;
+  await run(async s => {
+    carla = (await s.http('POST', '/api/signup', { name: 'Carla', password: NEW })).cookie;
+    assert.equal((await boot(s)).back, undefined);
+    assert.doesNotMatch(await wrong(s, 'Nobody'), /went back/);
+  });
+  assert.equal(swapIn(p.data, p.copy).ok, true);
+  await run(async s => {
+    const { me, back } = await boot(s, carla);
+    assert.deepEqual([me, /^\d+ \w+, \d\d:\d\d$/.test(back.to), Math.abs(back.at - Date.now()) < 60000], [null, true, true]);
+    assert.equal((await boot(s, p.fresh)).back, undefined, 'the copy knows her, so nothing has happened to her');
+    const text = await wrong(s, 'Carla');
+    assert.ok(text.includes(`This place went back to ${back.to}: whoever came later than that creates the account once more.`), text);
+    assert.equal(await wrong(s, 'Host'), text, 'the same for a name that exists: nobody learns here who has an account');
+    fs.writeFileSync(past, JSON.stringify({ to: Date.now() - 40 * 86400000, at: Date.now() - 31 * 86400000 }));
+    assert.deepEqual([(await boot(s, carla)).back, /went back/.test(await wrong(s, 'Carla'))], [undefined, false], 'after a month it is no news any more');
+    fs.writeFileSync(past, 'half a fi');
+    assert.equal((await boot(s, carla)).back, undefined);
   });
 });
 

@@ -6,7 +6,7 @@ const ASK_MS = 1000;                    // so often a browser asks whether the s
 
 export function createClosing({ app }) {
   const { ui } = app, { h } = ui;
-  let at = null, back = null, out = false, shut = false, final = false, over = false, timer = 0, part = null, seconds = null, why = null, rest = null, last = null;
+  let told = false, at = null, back = null, out = false, shut = false, final = false, over = false, timer = 0, part = null, seconds = null, why = null, rest = null, last = null;
 
   function mount(el) {
     seconds = h('b.num');
@@ -22,26 +22,32 @@ export function createClosing({ app }) {
   }
   function end() { clearInterval(timer); part?.remove(); part = null; at = last = back = null; out = final = false; }
 
+  /** The last page of somebody whom the copy does not know. to: the moment of the copy, in words. */
+  function tooNew(to) {
+    if (told) return;
+    told = true;
+    app.net._stop();
+    document.getElementById('ql-halt')?.remove();                                            // the kernel may have been quicker, but it only knows that nobody is signed in
+    app._halt('EVERYTHING WENT BACK', `${to ? `This place is as it was on ${to} again.` : 'This place is as it was earlier.'} ${app.store.get('me')?.role === 'guest'
+      ? 'You came later than that, so it does not know you yet. A name is enough to come in again.'
+      : 'You signed in later than that. Is your account older? Then sign in with your password. If it is not, create it once more.'}`, 'Back to the title', () => location.assign(location.pathname));
+  }
   /**
-   * A copy does not know anybody who came after it was made. The kernel would knock for them for ever and promise that they come back by themselves,
-   * so this asks as soon as the server answers again, and says what happened. to: the moment of the copy, in words.
+   * A copy does not know anybody who came after it was made. The kernel would knock for them for a while and promise that they come back by themselves,
+   * so after an announcement this asks as soon as the server answers again, and says what happened.
    */
   async function stillKnown(to) {
-    const guest = app.store.get('me')?.role === 'guest';
     while (!app.net.online) {
       await new Promise(done => setTimeout(done, ASK_MS));
       if (app.net.online) return;
       let boot;
       try { boot = await app.http.get('/api/boot'); } catch { continue; }                    // the server is still away
-      if (boot?.me) return;
-      app.net._stop();
-      document.getElementById('ql-halt')?.remove();                                          // the kernel may have been quicker, but it does not know why
-      app._halt('EVERYTHING WENT BACK', `${to ? `This place is as it was on ${to} again.` : 'This place is as it was earlier.'} ${guest
-        ? 'You came later than that, so it does not know you yet. A name is enough to come in again.'
-        : 'You signed in later than that. Is your account older? Then sign in with your password. If it is not, create it once more.'}`, 'Back to the title', () => location.assign(location.pathname));
+      if (!boot?.me) tooNew(to);
       return;
     }
   }
+  // Without an announcement: the window at the server offered a copy after three crashes, or this page was asleep when it was said.
+  app.net.on('kicked', d => { if (d.ended && d.back) tooNew(d.back.to); });
 
   app.net.on(MSG.closing, d => {
     if (d.at === null) {

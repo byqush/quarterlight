@@ -157,6 +157,7 @@ export function createCopier(k, hand, { free = () => freeBytes(k.config.dataDir)
 /** create(o) -> { start?, stop? }. o: see index.js. */
 export function create(o) {
   const { k } = o, { dataDir } = k.config;
+  k.users.past(() => { const p = readJson(deskOf(dataDir).past); return Number.isFinite(p?.to) && Number.isFinite(p.at) ? { to: spoken(p.to), at: p.at } : null; });
   const hand = createHand(k.log), copier = createCopier(k, hand), tape = createTape(o, hand);
   const need = file => {
     const copy = COPY_NAME.test(file) ? listCopies(dataDir).find(c => c.file === file) : null;

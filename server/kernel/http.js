@@ -288,7 +288,8 @@ export function createHttp(kernel) {
 
   add('GET', '/api/boot', {}, c => {
     if (c.user) users._renewSession(c.req, c.res);
-    return { server: { name: NAME, version: VERSION, protocol: PROTOCOL }, me: c.user && users._me(c.user), modules: kernel.modules._boot() };
+    const back = c.user ? null : users._wentBack();
+    return { server: { name: NAME, version: VERSION, protocol: PROTOCOL }, me: c.user && users._me(c.user), modules: kernel.modules._boot(), ...(back && { back }) };
   });
   /** A guest who types their own name means themselves. A new person of that name would leave the old one behind for good, with coins, things and worlds: nobody signs in without a password. */
   const isMyName = c => !!c.user?.guest && users._isNameOf(c.user, c.body.name);

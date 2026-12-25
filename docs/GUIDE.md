@@ -145,7 +145,7 @@ In the menu of an admin.
 | One world is spoilt | *Rewind this world*. Nobody else notices |
 | Many things are wrong at once | *Control room*, *Copies*, *Go back to it*. Everything goes back for everybody, and how it was is kept |
 | It does not even start any more | The window offers the newest good copy. Type R and press Enter |
-| The computer is gone | Put a copy into a fresh Quarterlight: name it `quarterlight.db`, lay it into the folder `data`, start |
+| The computer is gone | Make a folder `data` in a fresh Quarterlight, lay a copy into it, start. The window sees the copy and asks: type Y and press Enter |
 
 ### A new version
 
@@ -157,7 +157,7 @@ Your worlds are in the folder `data`. That folder moves, everything else is new.
 4. Move the folder `data` out of the old folder into the new one. If you start with `--data`, your worlds are not in there: leave them where they are.
 5. Double-click `START.bat` in the new folder. It may ask to fetch the parts it is built from: type Y.
 
-Your worlds are there? Then delete the old folder. Something is wrong? Close the window. Make an empty folder `data` in the old folder, lay the copy from step 1 into it, name it `quarterlight.db`, and start there.
+Your worlds are there? Then delete the old folder. Something is wrong? Close the window. Make an empty folder `data` in the old folder, lay the copy from step 1 into it and start there. The window asks whether to go on with that copy: type Y.
 
 ### Moving to another computer
 

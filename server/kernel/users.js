@@ -15,6 +15,7 @@ const SESSION_DAYS = 365;
 const MOST_DEVICES = 50;                 // in the list; whoever has more can end them all at once
 const CACHE_USERS = 5000;
 const GOODBYE_MS = 2000;                 // a browser that does not answer the end of its line is cut off after this long
+const PAST_MS = 30 * 86400000;           // so long after everything went back people are told of it where they cannot get in
 const ANSWER_MS = 700;                   // whoever signs out or leaves for good reads the answer to that first, then the line ends
 const SIGNED_OUT = 1000;               // the ordinary end of a line, see CLOSE for the others
 
@@ -193,6 +194,7 @@ export function createUsers(kernel) {
   // ── rules of the house ──────────────────────────────────────────────────
   // The accounts module decides who is banned and which words are unkind; the kernel only asks. Without that module everything is allowed.
   let policy = null;                     // { owner, rules }
+  let past = () => null;                 // see past() at the end
   function ask(rule, ...args) {
     if (!policy?.rules[rule] || !(kernel.modules?._active?.(policy.owner) ?? true)) return undefined;
     try { return policy.rules[rule](...args); } catch (err) {
@@ -400,6 +402,10 @@ export function createUsers(kernel) {
     bus.emit('user:claim', { user });
     return user;
   }
+  /** { to: words, at } when everything was put back to an earlier copy not long ago, or null. Names and passwords from after that moment are not known here, and nobody did anything wrong. */
+  function wentBack() {
+    try { const back = past(); return back && kernel.now() - back.at < PAST_MS ? back : null; } catch { return null; }
+  }
   /** The password, or the recovery code in its place. A code opens one session and is spent. */
   async function enter(name, password, ip) {
     const row = rowByName(String(name ?? '')), forgive = tryOnce(name, row, ip);
@@ -408,7 +414,10 @@ export function createUsers(kernel) {
     const live = row && db.get('SELECT pass, recovery FROM users WHERE id = ? AND gone IS NULL', row.id), code = readCode(password);
     const known = !!live?.pass && right && live.pass === row.pass;
     const recovered = !known && !!live?.pass && !!live.recovery && code !== null && sameHash(hashCode(row.id, code), live.recovery);
-    if (!known && !recovered) fail('Name or password is wrong. A recovery code works in place of the password.', 401);
+    if (!known && !recovered) {
+      const back = wentBack();
+      fail(`Name or password is wrong. A recovery code works in place of the password.${back ? ` This place went back to ${back.to}: whoever came later than that creates the account once more.` : ''}`, 401);
+    }
     forgive();
     const user = get(row.id);
     admit(user, ip, 'login');            // after the password, so that strangers do not learn who is banned
@@ -642,6 +651,9 @@ export function createUsers(kernel) {
      * name(text) -> sentence when a name or initials are not allowed, text(text) -> cleaned text or fails, showsWorld(userId) -> false when the place is private.
      */
     policy(rules) { policy = { owner: kernel.owner, rules }; },
+    /** For the module that puts older copies in place: fn() -> { to: that moment in words, at: when it was put in place } or null. */
+    past(fn) { past = fn; },
+    _wentBack: wentBack,
     /** How a text looks to people, for whoever compares names, tags or titles: small letters, nothing invisible, Latin letters for their twins. */
     _fold: lookOf,
     /** The same without spaces, dashes and accents: two names with the same answer are one name to a reader. */

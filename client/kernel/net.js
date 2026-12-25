@@ -153,6 +153,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null, relo
   const unsaved = new Set(), parted = new Map();              // worlds the server cannot save right now; world id -> { name, list }: what it answered in such a world before we left it
   let full = false;                                           // it was said that the page cannot remember more of them
   let missed = 0, why = '';                                   // how many of their cells did not make it, and the reason of the server
+  let heardAt = 0;                                            // when the server spoke last, on its own clock
 
   const address = () => url ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?asks=1`;       // asks: travel._resume tells the server what we still know
   const lost = () => Object.assign(new Error('The connection was lost before the answer came. Try again.'), { offline: true });
@@ -394,6 +395,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null, relo
 
   function onFrame(ev) {
     silence.heard();
+    if (greeted) heardAt = net.now();
     if (typeof ev.data !== 'string') {
       const bytes = new DataView(ev.data);
       if (bytes.byteLength) {
@@ -516,7 +518,8 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null, relo
   async function checkSession() {
     try {
       const boot = await app.http.get('/api/boot');
-      if (!greeted && !stopped && !boot?.me) deliver({ t: 'kicked', d: { ended: true } });      // as if the server had said it, so whoever listens for the end switches off too: the microphone
+      // As if the server had said it, so whoever listens for the end switches off too: the microphone. back: everything went back to an earlier copy since we last heard the server.
+      if (!greeted && !stopped && !boot?.me) deliver({ t: 'kicked', d: { ended: true, ...(boot?.back?.at > heardAt && { back: boot.back }) } });
     } catch { /* the server itself is away: keep trying */ }
   }
 

@@ -5,6 +5,7 @@
 //                   want: the doors shall open as soon as this server has an owner
 //   wish.json       written by the server, read and deleted by the launcher: { id, do: 'restart' | 'network' | 'restore' | 'close', open?, file?, by, at }
 //   outcome.json    written by the launcher when a wish is done: { id, do, ok, text, at }. Not after 'close': nobody is left to read it
+//   past.json       written when a copy was put in place (copies.js): { to: the moment of the copy, at }. Whoever came later than that is not known any more
 //   log.txt         the last warnings and errors of the server, kept by the launcher
 import fs from 'node:fs';
 import os from 'node:os';
@@ -18,7 +19,7 @@ export const COPY_NAME = /^[a-z0-9][a-z0-9-]{0,70}\.db$/;            // the only
 
 export const deskOf = dataDir => {
   const dir = path.join(dataDir, 'ops');
-  return { dir, launcher: path.join(dir, 'launcher.json'), wish: path.join(dir, 'wish.json'), outcome: path.join(dir, 'outcome.json'), log: path.join(dir, 'log.txt'), copies: path.join(dataDir, 'backups') };
+  return { dir, launcher: path.join(dir, 'launcher.json'), wish: path.join(dir, 'wish.json'), outcome: path.join(dir, 'outcome.json'), past: path.join(dir, 'past.json'), log: path.join(dir, 'log.txt'), copies: path.join(dataDir, 'backups') };
 };
 
 /** The object in a file, or null when there is none or it cannot be read. */

@@ -28,8 +28,8 @@ function checkSession(dataDir) {
 }
 
 function checkCopies(dataDir, copies) {
-  if (!fs.existsSync(databaseOf(dataDir))) return line('Copies', 'good', 'None yet, and nothing to copy.');
   const newest = newestGoodCopy(dataDir, copies);
+  if (!newest && !fs.existsSync(databaseOf(dataDir))) return line('Copies', 'good', 'None yet, and nothing to copy.');
   return newest ? line('Copies', 'good', `The newest good copy is from ${moment(newest.at)}.`) : line('Copies', 'watch', 'There is no copy of your worlds yet.', 'Play for a while: Quarterlight makes copies by itself while it runs.');
 }
 

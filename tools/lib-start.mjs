@@ -9,7 +9,7 @@ import { addressesHere } from '../modules/ops/server/doors.js';
 import { deskOf } from '../modules/ops/server/files.js';
 import { addressOf } from '../modules/ops/shared/words.js';
 import { ROOT, help, isMain, parse, wantsHelp } from './lib-args.mjs';
-import { checkDisk, checkNode, checkParts, checkPort, checkWorlds, createSupervisor, databaseOf, elsewhere, hasOwner, lastOneSaved, networkKind, otherLauncher, otherWorlds, plain, terminalQr, whoAnswers } from './lib-launch.mjs';
+import { checkDisk, checkNode, checkParts, checkPort, checkWorlds, createSupervisor, databaseOf, elsewhere, hasOwner, lastOneSaved, missingWords, missingWorlds, networkKind, otherLauncher, otherWorlds, plain, terminalQr, whoAnswers } from './lib-launch.mjs';
 
 export { lanAddresses } from '../modules/ops/server/files.js';
 
@@ -24,6 +24,7 @@ const USAGE = 'START.bat starts Quarterlight on this computer and opens it in th
 export const say = (...lines) => console.log(lines.map(l => (l ? `  ${l}` : '')).join('\n'));
 const stopWith = (...lines) => { throw Object.assign(new Error(lines.join('\n')), { friendly: true }); };
 export const yes = text => /^y(es)?$/i.test(text.trim());
+const no = text => /^no?$/i.test(text.trim());
 
 function openBrowser(url) {
   const child = spawn('cmd', ['/c', 'start', '', url], { stdio: 'ignore', windowsHide: true, detached: true });
@@ -108,6 +109,20 @@ async function choosePort(opts, deps, ask) {
   return check.other;
 }
 
+/** The worlds are not where they belong, but a copy of them is there. Whoever has just put it back by hand must not find an empty city instead. */
+async function findWorlds(opts, deps, ask, copies) {
+  const found = missingWorlds(opts.data, copies);
+  if (!found) return;
+  deps.say(missingWords(opts.data, found).text);
+  const typed = await ask(found.ok ? 'Type Y and press Enter to go on with that copy. Type N for a new city without it. Only Enter stops here.' : 'Type N and press Enter for a new city. Only Enter stops here.');
+  if (no(typed)) { deps.say(''); return; }
+  if (!found.ok || !yes(typed)) stopWith('Nothing was started and nothing was changed.');
+  let done;
+  try { done = copies.swapIn(opts.data, found.laid ? copies.takeIn(opts.data, found.file) : found.file); } catch (err) { done = { ok: false, text: `${found.file} cannot be read right now: ${plain(err.message)}` }; }
+  if (!done.ok) stopWith(done.text, 'Close every program that uses that file, then start again.');
+  deps.say(done.text, '');
+}
+
 /** Quarterlight runs already: nothing starts twice, the browser opens again. */
 async function joinRunning(opts, deps, port, open) {
   const home = `http://127.0.0.1:${port}/`;
@@ -163,6 +178,7 @@ export async function launch(argv, given = {}) {
     }
 
     try {
+      await findWorlds(opts, deps, ask, copies);
       const worlds = checkWorlds(opts.data, copies);
       if (worlds.state === 'bad' && !await boss.offer([worlds.text])) stopWith('Nothing was started and nothing was changed.');
       const owned = opts.lan && await hasOwner(opts.data);

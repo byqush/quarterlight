@@ -48,6 +48,7 @@ A rewind and a copy made by hand answer when what they speak of is on the disk. 
 A page whose connection breaks before the answer asks `ops.tape` when it is back: `run` says how the last run of this world went. After a restart of the server there is none, and the page says that the tape may have stopped halfway.
 Going back to a copy never gives a lock back: `carryLocks` in `server/copies.js` takes passwords, recovery codes and signed-in browsers of everybody with an account over from the database that is being left. Guests keep the browser the copy knows.
 It cannot when that database is damaged, when it is gone, or when somebody lays a copy into the data folder by hand. Then the passwords of that time count again, and the answer and the log of the Front desk say so. After a copy laid in by hand it leaves the locks of a newer copy alone, because those are the newer ones. An account deleted since the copy is back in any case.
+Whoever is newer than the copy is not known any more and has done nothing wrong. `ops/past.json` keeps to which moment everything went back and when. For 30 days the sign-in form says it, and a page that was open says it instead of "your session is over" (`client/closing.js`), also when nobody had announced it.
 Copies known to be damaged are counted apart when old ones are deleted, so they never push out a good one.
 
 On the server bus: `ops:rewound { world, userId, moment }` and `ops:copied { file, bytes, kind }`.
@@ -63,6 +64,9 @@ Both talk through small files in `<data>/ops/`, see `server/files.js`. Started w
 
 - The wish `close` ends like a closed window: everything is saved, nothing is started again, and the window closes by itself.
 - A held file or a full disk is no fall. The launcher says once what to do, tries again every ten seconds, and offers no copy: nothing is wrong with the worlds.
+- While the server runs, the window says once when worlds cannot be saved, with the reason and what helps, and once when they are saved again (`TELL_MS` in `tools/lib-launch.mjs`: a hiccup of a virus scanner is no news).
+- A copy that somebody lays into the data folder by hand may have any name (Windows hides `.db`, so it easily becomes `quarterlight.db.db`). When there is no `quarterlight.db`, the launcher does not build a new city over it but asks: Y goes on with that copy (`takeIn` in `server/copies.js` puts it among the others under a proper name, then `swapIn`), N builds a new city, Enter changes nothing. The same when only the folder `backups` is left. `tools/doctor.mjs` names the copy as well.
+- Whether one may write in the data folder is found by making a folder in it: Windows says yes when it is only asked.
 - `launcher.json` has `want: true` when START-LAN.bat was used and nobody runs the place yet. The first account made on this computer is then asked in the game, with 30 seconds to say no.
 - Nothing here opens the network unless a person has just said so, in the window or in the game.
 - A copy has the password hashes in it. So it never leaves through the browser; the tab only says where the copies lie.

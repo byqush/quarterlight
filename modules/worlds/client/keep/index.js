@@ -140,6 +140,7 @@ export function setupKeep(app, c) {
       timer = setTimeout(() => { if (s.d && LIVE.has(tab) && !page.querySelector('input:focus, select:focus')) load(); }, 500);
     }
     for (const evt of ['player:join', 'player:leave']) closers.push(app.bus.on(evt, follow));
+    closers.push(app.bus.on('player:update', ({ patch }) => { if ('worldsBuilder' in (patch.extra ?? {})) follow(); }));          // a yes on the card that asked, or from the menu of a player
     /** My own part in this world has changed while I look: other tabs, other fields. Whoever is typing is left in peace until the hand goes. */
     function promoted() {
       if (closed || !s.d || !s.here()) return;

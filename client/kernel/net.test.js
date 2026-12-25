@@ -165,6 +165,19 @@ test('a session that ended is told to everybody who listens for the end, so the 
   assert.deepEqual([ended, p.halts.map(h => [h.title, h.label])], [1, [['YOU ARE SIGNED OUT', 'Sign in']]]);
 });
 
+test('everything went back while the line was gone: the page hears to which moment. What happened before it came is none of its business', async t => {
+  for (const [ms, known] of [[60000, true], [-60000, false]]) {
+    const p = await page(t), said = [], back = { to: '25 December, 17:50', at: p.net.now() + ms };
+    p.net.on('kicked', d => said.push(d));
+    p.app.http.get = async () => ({ me: null, back });
+    p.lines[0].onclose({ code: 1006 });
+    const real = Math.random;
+    Math.random = () => 0;
+    try { await until(() => { const l = p.lines.at(-1); if (l !== p.lines[0] && l.onclose) l.onclose({ code: 1006 }); return said.length; }, 'the last word', 9000); } finally { Math.random = real; }
+    assert.deepEqual(said, [{ ended: true, ...(known && { back }) }]);
+  }
+});
+
 test('whoever is turned away at the door is promised no way back; from the middle of the game the title is one', async t => {
   const out = await page(t, { world: null }), inside = await page(t), kicked = d => ({ t: 'kicked', d });
   out.lines[0].say(kicked({ reason: 'Nobody can come in from your address.', final: true }));

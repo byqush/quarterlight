@@ -84,6 +84,15 @@ export function listCopies(dataDir) {
   } catch { return []; }
 }
 
+/** A copy that somebody has laid into the folder of the worlds goes in among the others, whatever it is called there. Returns its name. Throws when another program holds it. */
+export function takeIn(dataDir, file) {
+  const from = path.join(dataDir, file), { copies: dir } = deskOf(dataDir), own = file.toLowerCase();
+  const name = COPY_NAME.test(own) && !fs.existsSync(path.join(dir, own)) ? own : newName(dataDir, 'hand', fs.statSync(from).mtimeMs);
+  fs.mkdirSync(dir, { recursive: true });
+  for (const side of ['-wal', '']) if (fs.existsSync(from + side)) patient(() => fs.renameSync(from + side, path.join(dir, name + side)));
+  return name;
+}
+
 /** Deletes a copy and everything that belongs to it. False when there was none. */
 export function dropCopy(dataDir, file) {
   if (!COPY_NAME.test(file)) return false;
@@ -253,11 +262,12 @@ export function swapIn(dataDir, file) {
       whole &&= !checkDatabase(live).damaged;                    // a hole in the middle does not show before somebody reads there
       locked = whole && carryLocks(ready, live);
       kept = keepPresent(dataDir, live, whole);
-      // Old helper files beside a new database would be read into it.
-      for (const side of SIDES) patient(() => fs.rmSync(live + side, { force: true }));
     }
+    // Old helper files beside a new database would be read into it.
+    for (const side of SIDES) patient(() => fs.rmSync(live + side, { force: true }));
     patient(() => fs.renameSync(ready, live));
     prune(dataDir, [file, kept]);
+    try { writeJson(deskOf(dataDir).past, { to: about?.at ?? Date.now(), at: Date.now() }); } catch { /* then they only read that they are signed out */ }
     return { ok: true, text: `Quarterlight is back at the copy of ${spoken(about?.at ?? Date.now())}.${kept ? ' How it was before is kept among the copies.' : ''}${locked ? '' : ' The passwords and sign-ins of that time count again.'}`, kept };
   } catch (err) {
     if (ready) try { removeWith(ready); } catch { /* the next attempt clears it away */ }

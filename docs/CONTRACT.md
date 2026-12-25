@@ -84,6 +84,7 @@ Ten others played it again. Company and clarity were the lowest scores this time
 
 1. **Nothing opens by itself over what somebody is doing.** No book, no question, no dialog. It lights up, or stands as one small card, and waits. `app.ui.occupied()` says in one word
    what somebody is in the middle of ('race', 'fight', 'build', 'panel', 'scene' and so on), or ''. Whatever can wait asks it first; a game of your own adds its word once with `app.ui.occupies(word, test)`.
+   The one thing that cannot wait, a journey that begins by itself in six seconds, lies over a panel as an element right below `#ui` with `data-over`: at the lower left, on a phone at the top. Messages make room for it.
 2. **One key means one thing at one spot.** After something has succeeded the key rests for a moment, before it means the next thing.
 3. **A button does what it says, or names the true reason.** Never catch something that is missing and answer with a guess: the host's button for the evening asked for a service nobody provides, and told ten people a reason that was not true.
 4. **Count in what the player counts in.** Points in a game for points, favours and not feelings, the place among all who drove.
@@ -150,7 +151,7 @@ node tools/report.mjs                                    one page with the resul
 
 JSON frames `{ t, d, r? }`, replies `{ r, d }` or `{ r, e }`. Binary frames: `shared/protocol.js`. Module messages are named `<moduleId>.<verb>`.
 
-**HTTP** `GET /api/boot` gives `{ server: { name, version, protocol }, me, modules: [{ id, title, shared, client }] }`. `POST /api/guest { name, another? }`
+**HTTP** `GET /api/boot` gives `{ server: { name, version, protocol }, me, modules: [{ id, title, shared, client }] }`, and for whoever is not known `back: { to, at }` for 30 days after everything was put back to an earlier copy (`k.users.past(fn)`, set by `ops`). `POST /api/guest { name, another? }`
 (409 `{ error, taken, free }` when somebody has that name with a password; `another: true` takes the free one, "Vera 2"),
 `/api/signup { name, password }` (at least 8 characters), `/api/login { name, password }`, `/api/claim { password }` (guest becomes account), `/api/logout`. All answer `{ me }` and set the session cookie
 (`ql_<server id>`, HttpOnly, SameSite=Strict). `GET /healthz`, and `GET /metrics` for this computer and admins. Routes of modules start with `/api/`. Errors: status 4xx with `{ error: 'readable sentence' }`;
@@ -199,7 +200,7 @@ Whoever builds a tool that carries blocks from one place to another passes `care
 | `me` / `wallet` / `items` | `{ patch }` / `{ balance, amount, reason }` / `{ items: [Stack] }` |
 | `notice` | `{ text, kind }` shown as a toast |
 | `world.saving` | `{ world, ok }`: the server cannot write this world down (false, at the first failure) or can again (true). Pages remember what they built in between |
-| `kicked` | `{ reason, final, ended }`, `final`: there is no way back into the game from this page. `ended`: only the session is over, and the page leads to the sign-in form. Then the socket closes with 4000 (another tab took over) or 4001 (sent away). 1001: the server stops, everything is saved, and the place is closed until somebody opens it again. 1012: the same, but it is back in a moment. 1011: it stops and something could not be saved, so pages send their last blocks again |
+| `kicked` | `{ reason, final, ended, back }`, `final`: there is no way back into the game from this page. `ended`: only the session is over, and the page leads to the sign-in form. `back`: everything went back to a copy that does not know this person, `{ to, at }`; only the page itself says that, after it has asked `/api/boot`. Then the socket closes with 4000 (another tab took over) or 4001 (sent away). 1001: the server stops, everything is saved, and the place is closed until somebody opens it again. 1012: the same, but it is back in a moment. 1011: it stops and something could not be saved, so pages send their last blocks again |
 
 P = `{ id, netId, name, color, initials, role, avatar, equipped, extra, x, y, z, yaw, pitch, mode, flags }`. E = `{ id, netId, type, owner, state, x, y, z, qx, qy, qz, qw }`.
 Marks whose name starts with `_` stay on the server. After `world.enter` the client ignores SNAP data older than its `room`. After `you.warp` the server ignores PSTATE frames whose `warp` is older.

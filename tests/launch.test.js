@@ -11,7 +11,8 @@ import { deskOf, launcherOf, readJson, writeJson } from '../modules/ops/server/f
 import { ROOT, TMP, sleep } from '../tools/lib-args.mjs';
 import { isFree } from '../tools/lib-port.mjs';
 import { examine } from '../tools/doctor.mjs';
-import { checkDisk, checkNode, checkParts, checkPort, checkWorlds, dataIn, hasOwner, newestGoodCopy, openLog, otherWorlds, plain, reasonOf, terminalQr, whoAnswers } from '../tools/lib-launch.mjs';
+import { swapIn, takeIn, checkDatabase, listCopies } from '../modules/ops/server/copies.js';
+import { checkDisk, checkNode, checkParts, checkPort, checkWorlds, dataIn, hasOwner, missingWorlds, newestGoodCopy, openLog, otherWorlds, plain, reasonOf, terminalQr, whoAnswers } from '../tools/lib-launch.mjs';
 import { startServer } from '../tools/lib-server.mjs';
 import { launch } from '../tools/lib-start.mjs';
 import { freshPassword, renew } from '../tools/password.mjs';
@@ -37,15 +38,17 @@ after(() => fs.rmSync(HOME, { recursive: true, force: true, maxRetries: 10, retr
 
 // ── a launcher without a server ─────────────────────────────────────────────
 /** Runs launch() with everything faked that would touch the outside. refuse(opts) -> text makes a start fail. */
-function stage(name, { lan = false, copies = {}, refuse = () => null, answers = [], lastWords = '', tail = '21:04:11  kernel    error  a loose cable', ...more } = {}) {
+function stage(name, { lan = false, copies = {}, refuse = () => null, answers = [], lastWords = '', tail = '21:04:11  kernel    error  a loose cable', bare = false, ...more } = {}) {
   const dir = folder(name), port = free.shift(), hosts = [], stops = [], said = [], asked = [], opened = [];
-  let current = null, handle = null;
+  let current = null, handle = null, speak = null;
+  if (copies.listCopies && !bare && !fs.existsSync(path.join(dir, 'quarterlight.db'))) people(dir);          // whoever has copies has worlds
   const s = {
     dir, port, hosts, stops, said, asked, opened,
     text: () => said.join('\n'),
     get server() { return current; },
     async startServer(opts) {
       hosts.push(opts.host);
+      speak = opts.onLine;
       const no = refuse(opts, hosts.length);
       if (no) throw new Error(no);
       let end;
@@ -53,6 +56,7 @@ function stage(name, { lan = false, copies = {}, refuse = () => null, answers = 
       current = { child: { pid: 4000000 + hosts.length }, exited, tail: () => tail, stop: how => { stops.push(how); if (lastWords) opts.onLine(lastWords, true); end({ code: 0 }); return exited; }, crash: () => end({ code: 7 }) };
       return current;
     },
+    hears: line => speak(line, true),
     wish: w => writeJson(deskOf(dir).wish, { id: `w${Math.random()}`, by: 'Ann', at: Date.now(), ...w }),
     outcome: () => readJson(deskOf(dir).outcome),
     leave: () => handle.leave(),
@@ -61,7 +65,7 @@ function stage(name, { lan = false, copies = {}, refuse = () => null, answers = 
     say: (...lines) => said.push(...lines), openBrowser: url => opened.push(url), startServer: s.startServer,
     ask: question => { asked.push(question); const a = answers.shift(); return a === undefined ? new Promise(() => {}) : Promise.resolve(a); },
     copies: async () => ({ listCopies: () => [], checkDatabase: () => ({ ok: true, text: '' }), swapIn: () => ({ ok: false, text: 'no', kept: null }), ...copies }),
-    addresses: async () => ['192.168.1.20', '10.0.0.4'], networkKind: async () => 'private', timing: { wish: 20, beat: 100, owner: 200, held: 20 },
+    addresses: async () => ['192.168.1.20', '10.0.0.4'], networkKind: async () => 'private', timing: { wish: 20, beat: 100, owner: 200, held: 20, tell: 150 },
     onReady: h => { handle = h; }, ...more,
   }).then(() => null, err => err);
   return s;
@@ -93,6 +97,19 @@ describe('the checks', () => {
     assert.doesNotMatch(gone.fix, /Move/);
     fs.writeFileSync(file, '');
     assert.match(checkDisk(file, ROOT).text, /is a file, not a folder/);
+  });
+  test('disk: a folder where one may not write is found by trying, and nothing stays behind', { skip: process.platform !== 'win32' }, () => {
+    const dir = folder('shut'), who = '*S-1-1-0', icacls = (...args) => spawnSync('icacls', [dir, ...args], { windowsHide: true });
+    assert.equal(checkDisk(dir, ROOT).state, 'good');
+    assert.deepEqual(fs.readdirSync(dir), []);
+    icacls('/deny', `${who}:(AD,WD)`);
+    try {
+      const no = checkDisk(path.join(dir, 'worlds'), ROOT);
+      assert.equal(no.state, 'bad', 'Windows says yes when it is only asked');
+      assert.equal(no.text, `Nothing can be saved in ${dir}.`);
+      assert.match(no.fix, /Move the Quarterlight folder/);
+      assert.match(checkDisk(path.join(dir, 'worlds'), 'C:\\elsewhere').fix, /--data, one where you may write/);
+    } finally { icacls('/remove:d', who); }
   });
   test('port: free, taken by a stranger, taken by Quarterlight', async () => {
     let body = 'hello';
@@ -272,6 +289,76 @@ describe('wishes', () => {
   });
 });
 
+describe('a copy that somebody has put back by hand', () => {
+  const real = { listCopies, checkDatabase, swapIn, takeIn };
+  /** As much of a Quarterlight as the checks ask for. */
+  function worlds(file, name) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const db = new DatabaseSync(file);
+    db.exec('CREATE TABLE migrations (id TEXT); CREATE TABLE users (id TEXT, name TEXT, pass TEXT, role TEXT); CREATE TABLE worlds (id TEXT)');
+    db.prepare("INSERT INTO users VALUES ('u1', ?, 'x', 'admin')").run(name);
+    db.close();
+  }
+  const host = dir => { const db = new DatabaseSync(path.join(dir, 'quarterlight.db'), { readOnly: true }); try { return db.prepare('SELECT name FROM users').get().name; } finally { db.close(); } };
+
+  test('it has another name than it should: no new city is built without a word, and a Y goes on with it', async () => {
+    for (const [i, name] of ['quarterlight.db.db', 'hand-20261225-174811.db', 'my worlds - Copy.db', 'quarterlight'].entries()) {
+      const at = `laid-${i}`, dir = folder(at);
+      worlds(path.join(dir, name), 'Marlow');
+      fs.writeFileSync(path.join(dir, 'quarterlight.db-wal'), 'what an older one has left behind');
+      assert.match(checkWorlds(dir, real).text, new RegExp(`a copy of them lies there: ${name.replaceAll('.', '\\.')}, from today`), 'the doctor sees it as well');
+      const s = stage(at, { copies: real, bare: true, answers: ['y'] });
+      await until(() => s.opened.length, 5000, 'the start');
+      assert.match(s.asked[0], /Type Y[\s\S]*Type N for a new city/);
+      assert.equal(host(dir), 'Marlow');
+      assert.match(s.text(), /Starting with your worlds/);
+      assert.deepEqual(fs.readdirSync(dir).sort(), ['backups', 'ops', 'quarterlight.db'], 'it stands among the copies, under a name they may have');
+      assert.equal(listCopies(dir).length, 1);
+      assert.ok(readJson(deskOf(dir).past).to > Date.now() - 60000);
+      s.leave();
+      await s.done;
+    }
+  });
+  test('Enter alone changes nothing, N is a new city, and after that nobody asks again', async () => {
+    const dir = folder('laid-no'), file = path.join(dir, 'quarterlight.db.db');
+    worlds(file, 'Marlow');
+    const stops = stage('laid-no', { copies: real, bare: true, answers: [''] });
+    assert.match((await stops.done).message, /Nothing was started and nothing was changed/);
+    assert.deepEqual([stops.hosts, fs.existsSync(file), fs.existsSync(path.join(dir, 'quarterlight.db'))], [[], true, false]);
+    const fresh = stage('laid-no', { copies: real, bare: true, answers: ['N'] });
+    await until(() => fresh.opened.length, 5000, 'the new city');
+    assert.match(fresh.text(), /the city has to be built/);
+    assert.equal(fs.existsSync(file), true, 'it stays where it was laid');
+    fresh.leave();
+    await fresh.done;
+    worlds(path.join(dir, 'quarterlight.db'), 'Nina');
+    assert.equal(missingWorlds(dir, real), null);
+  });
+  test('the file with the worlds is gone: the newest good copy is offered. A torn one is called torn, and other files are nobody\'s business', async () => {
+    const dir = folder('lost');
+    worlds(path.join(dir, 'backups', 'daily-20261224-180000.db'), 'Marlow');
+    fs.writeFileSync(path.join(dir, 'notes.txt'), 'hello');
+    const other = new DatabaseSync(path.join(dir, 'music.db'));
+    other.exec('CREATE TABLE songs (id TEXT)');
+    other.close();
+    const s = stage('lost', { copies: real, bare: true, answers: ['y'] });
+    await until(() => s.opened.length, 5000, 'the start');
+    assert.match(s.text(), /not in .* any more, but copies of it are/);
+    assert.equal(host(dir), 'Marlow');
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['backups', 'music.db', 'notes.txt', 'ops', 'quarterlight.db']);
+    s.leave();
+    await s.done;
+    const torn = folder('torn');
+    worlds(path.join(torn, 'whole.db'), 'Marlow');
+    fs.writeFileSync(path.join(torn, 'quarterlight.db.db'), fs.readFileSync(path.join(torn, 'whole.db')).subarray(0, 5000));
+    fs.rmSync(path.join(torn, 'whole.db'));
+    const t = stage('torn', { copies: real, bare: true, answers: ['y'] });
+    assert.match((await t.done).message, /Nothing was started/, 'a Y says nothing here: there is nothing to go on with');
+    assert.match(t.text(), /lies there, but it cannot be used\. It is damaged/);
+    assert.equal(checkWorlds(folder('empty'), real).text, 'None yet. The first start builds the city.');
+  });
+});
+
 describe('falling over', () => {
   const copy = { file: 'daily-1.db', at: Date.now() - 3600000, kind: 'daily', label: '', bytes: 1 };
   async function fall(s, times) {
@@ -329,6 +416,23 @@ describe('falling over', () => {
     assert.match(own.text(), /another program is using the file/);
     own.leave();
     await own.done;
+  });
+  test('while it runs the window says that nothing can be saved, once, and that it works again; a hiccup is no news', async () => {
+    const s = stage('unsaved'), bad = (name, why = 'database is locked') => s.hears(`21:04:11  kernel    error  ${name} could not be saved, trying again every second: ${why} (server/kernel/db.js:81:15)`), fine = name => s.hears(`21:04:13  kernel    warn  ${name} is saved again, after 2 s`);
+    await until(() => s.opened.length, 5000, 'the start');
+    bad('Yard'); fine('Yard');
+    await sleep(250);
+    assert.doesNotMatch(s.text(), /cannot be saved|saved again/, 'a virus scanner that looked in for a moment');
+    bad('Yard'); bad('Warn error Quay');
+    await until(() => /cannot be saved right now: another program is using the file[\s\S]*Close that program[\s\S]*Leave this window open/.test(s.text()), 2000, 'the warning');
+    bad('Yard'); fine('Yard');
+    await sleep(250);
+    assert.doesNotMatch(s.text(), /saved again, with/, 'one world still waits');
+    fine('Warn error Quay');
+    assert.match(s.text(), /The worlds are saved again, with everything/);
+    assert.equal(s.text().match(/cannot be saved right now/g).length, 1);
+    s.leave();
+    assert.equal(await s.done, null);
   });
   test('another reason still ends the first start at once', async () => {
     const s = stage('no-start', { refuse: () => no('no such table: users') });

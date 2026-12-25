@@ -20,6 +20,12 @@ const CRASH_WINDOW_MS = 5 * 60000, CRASH_LIMIT = 3, CRASHES_KEPT = 20;
 const HELD_MS = 10000;                   // between two starts while the file with the worlds is held or the disk is full
 const OWNER_MS = 60000;                  // so long the server may take to warn people before the doors open for their first owner
 const SAVING_MS = 16000;                 // the server gives itself 15 s to save everything
+const TELL_MS = 3000;                    // a file that is held for less than this is a hiccup, and the window says nothing about it
+/** What stands in the way of saving, and what helps. */
+const HURDLE = {
+  full: ['the disk is full', 'Empty the recycle bin or delete something large.'],
+  locked: ['another program is using the file with the worlds', 'Close that program, a backup or a viewer perhaps.'],
+};
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
 /** Names and log lines come from outside: they must not steer the terminal. */
@@ -122,6 +128,11 @@ export async function checkPort(port, dataDir = null) {
     other ? `Close that program, or use another port: .\\START.bat --port ${other}` : 'Close that program, then start again.', { other });
 }
 
+/** Only trying shows it: Windows answers yes for a folder whose rights say no. */
+function mayWrite(dir) {
+  const probe = path.join(dir, `quarterlight-${process.pid}.try`);
+  try { fs.mkdirSync(probe); fs.rmdirSync(probe); return true; } catch { return false; }
+}
 /** root: the folder of Quarterlight. Whoever keeps the worlds somewhere else need not move it. */
 export function checkDisk(dir, root = null) {
   const full = path.resolve(dir), { root: drive } = path.parse(full), own = root !== null && !/^\.\.|:|^\\/.test(path.relative(root, full));
@@ -131,11 +142,12 @@ export function checkDisk(dir, root = null) {
     return bad('Disk', /^\w:/.test(drive) ? `There is no drive ${drive.slice(0, 2)}.` : `${drive} cannot be reached.`, 'Connect it and start again, or name another folder after --data.');
   }
   if (!fs.statSync(at).isDirectory()) return bad('Disk', `${at} is a file, not a folder.`, 'Name a folder after --data.');
-  let free;
-  try { const s = fs.statfsSync(at); free = s.bavail * s.bsize; fs.accessSync(at, fs.constants.W_OK); } catch {
+  let free = null;
+  try { const s = fs.statfsSync(at); free = s.bavail * s.bsize; } catch { /* the drive has gone this moment */ }
+  if (free !== null && free < DISK_BAD) return bad('Disk', `Only ${bytes(free)} are free on this disk. Worlds could not be saved.`, 'Empty the recycle bin or delete something large, then start again.');
+  if (free === null || !mayWrite(at)) {
     return bad('Disk', `Nothing can be saved in ${at}.`, own ? 'Move the Quarterlight folder to a place where you may write, such as your desktop.' : 'Name another folder after --data, one where you may write.');
   }
-  if (free < DISK_BAD) return bad('Disk', `Only ${bytes(free)} are free on this disk. Worlds could not be saved.`, 'Empty the recycle bin or delete something large, then start again.');
   if (free < DISK_LOW) return watch('Disk', `Only ${bytes(free)} are free on this disk.`, 'Make some room soon: worlds and their copies grow.');
   return good('Disk', `${bytes(free)} free.`);
 }
@@ -144,8 +156,34 @@ export const databaseOf = dataDir => path.join(dataDir, 'quarterlight.db');
 
 const sizeOf = file => { try { return fs.statSync(file).size; } catch { return 0; } };
 
+/**
+ * The file with the worlds is missing, but something that looks like them is there: a new city beside it, built without a word, would look as if everything were lost.
+ * laid: a file in the folder that was put back by hand and has another name. Windows hides ".db", so it is easily called quarterlight.db.db. Otherwise the newest good copy.
+ * -> { file, at, laid, ok, text } or null
+ */
+export function missingWorlds(dataDir, copies) {
+  if (fs.existsSync(databaseOf(dataDir))) return null;
+  const laid = [];
+  try {
+    for (const { name: file } of fs.readdirSync(dataDir, { withFileTypes: true }).filter(e => e.isFile() && /\.db$|^quarterlight$/i.test(e.name))) {
+      const { ok, text, damaged } = copies.checkDatabase(path.join(dataDir, file));
+      if (ok || damaged) laid.push({ file, at: fs.statSync(path.join(dataDir, file)).mtimeMs, laid: true, ok, text: plain(text).replace(/^This copy/, 'It') });          // anything else is some other database
+    }
+  } catch { /* there is no such folder yet, or it was taken away while we looked */ }
+  const newest = laid.filter(f => f.ok).sort((a, b) => b.at - a.at)[0], copy = newest ? null : newestGoodCopy(dataDir, copies);
+  return newest ?? (copy ? { file: copy.file, at: copy.at, laid: false, ok: true, text: '' } : laid[0] ?? null);
+}
+/** The same in words: { text, fix } */
+export const missingWords = (dataDir, m) => ({
+  text: !m.ok ? `There are no worlds in ${dataDir} yet. ${m.file} lies there, but it cannot be used. ${m.text}`
+    : m.laid ? `There are no worlds in ${dataDir} yet, but a copy of them lies there: ${m.file}, from ${moment(m.at)}.`
+      : `The file with your worlds is not in ${dataDir} any more, but copies of it are. The newest good one is from ${moment(m.at)}.`,
+  fix: m.ok ? 'Start Quarterlight: it asks whether to go on with that copy.' : 'Put another copy there, or start Quarterlight for a new city.',
+});
+
 export function checkWorlds(dataDir, copies) {
-  const file = databaseOf(dataDir);
+  const file = databaseOf(dataDir), missing = missingWorlds(dataDir, copies);
+  if (missing) { const { text, fix } = missingWords(dataDir, missing); return watch('Worlds', text, fix); }
   if (!fs.existsSync(file)) return good('Worlds', 'None yet. The first start builds the city.');
   const r = copies.checkDatabase(file);
   if (r.ok) return good('Worlds', `The file with all worlds is whole (${bytes(sizeOf(file) + sizeOf(`${file}-wal`))}).`);
@@ -264,7 +302,8 @@ export async function lastOneSaved(dataDir, say, limit = SAVING_MS) {
 export function createSupervisor(o) {
   const { dataDir, port, startServer, copies, say, ask, onUp = () => {}, timing = {} } = o;
   const desk = deskOf(dataDir), log = openLog(desk.log), started = Date.now(), crashes = [];
-  let server = null, gone = null, open = false, want = false, leaving = false, wake = () => {}, state = 'starting', beat = null, left, held = '', lost = '';
+  let server = null, gone = null, open = false, want = false, leaving = false, wake = () => {}, state = 'starting', beat = null, left, held = '', lost = '', telling = 0, told = false;
+  const unsaved = new Set();             // the names of worlds that cannot be saved right now
   const leave$ = new Promise(done => { left = done; });
 
   function write() {
@@ -273,9 +312,27 @@ export function createSupervisor(o) {
   const nap = ms => new Promise(done => { const t = setTimeout(done, ms); wake = () => { clearTimeout(t); done(); }; });
   const answer = question => (leaving ? Promise.resolve('') : Promise.race([ask(question), leave$.then(() => '')]));
 
+  /** The server tells its players. Whoever only sees the window has to hear of it as well: closing it now would lose what was built since. */
+  function saving(line) {
+    const [, name, works] = /(?:error|warn)\s+(.+?) (?:could not be saved, trying again|(is saved again), after)/.exec(plain(line)) ?? [];
+    if (!name) return;
+    if (!works) {
+      unsaved.add(name);
+      telling ||= setTimeout(() => {
+        const [why, fix] = HURDLE[heldBy(line)] ?? ['the server cannot write', `The last messages are in ${desk.log}`];
+        told = true;
+        say('', `The worlds cannot be saved right now: ${why}.`, fix, 'Leave this window open until it says that they are saved again. What was built since is only in the memory of the server.');
+      }, timing.tell ?? TELL_MS);
+    } else if (unsaved.delete(name) && !unsaved.size) {
+      if (told) say('', 'The worlds are saved again, with everything that was built meanwhile.');
+      calm();
+    }
+  }
+  function calm() { clearTimeout(telling); telling = 0; told = false; unsaved.clear(); }
   /** A line the server wrote about something that went wrong. */
   function heard(line) {
     log(line);
+    saving(line);
     if (!server && /could not be saved before the end:/.test(line)) lost = line;                       // server is empty: it is just being stopped, and this was its last try
   }
   /** Starts the server. When that fails, `gone` says why and the answer is false. */
@@ -300,17 +357,17 @@ export function createSupervisor(o) {
     const s = server;
     server = null;                       // from here on its end is wanted
     lost = '';
+    calm();
     if (s) await s.stop({ back });
     gone = null;
     if (!lost) return;
-    const why = { full: 'the disk is full', locked: 'another program holds the file with the worlds' }[heldBy(lost)] ?? `the last messages are in ${desk.log}`;
+    const why = HURDLE[heldBy(lost)]?.[0] ?? `the last messages are in ${desk.log}`;
     say('', `Not everything could be saved: ${why}.`, 'What was built since the last save is lost, unless a page that is still open can send it again.');
   }
   /** The worlds are fine, only nobody can write to them right now. Says once what to do and waits a moment before the next start. */
   async function holdOn(why) {
     if (held !== why) {
-      say('', why === 'full' ? 'Quarterlight cannot run: the disk is full.' : 'Quarterlight cannot run: another program is using the file with the worlds.',
-        why === 'full' ? 'Empty the recycle bin or delete something large.' : 'Close that program, a backup or a viewer perhaps.', 'Nothing is wrong with your worlds. I try again every ten seconds.');
+      say('', `Quarterlight cannot run: ${HURDLE[why][0]}.`, HURDLE[why][1], 'Nothing is wrong with your worlds. I try again every ten seconds.');
     }
     held = why;
     await nap(timing.held ?? HELD_MS);
@@ -318,13 +375,14 @@ export function createSupervisor(o) {
 
   /** Puts a copy in place and starts it. When it does not start, the state from before comes back. The server stands still when this is called. */
   async function goBack(file, wide) {
-    const swapped = copies.swapIn(dataDir, file);
+    const past = readJson(desk.past), swapped = copies.swapIn(dataDir, file);
     if (!swapped.ok) { await bring(wide); return { ok: false, text: plain(swapped.text) }; }
     if (await bring(wide)) return { ok: true, text: plain(swapped.text) || 'The copy is in place.' };
     const why = reasonOf(gone.tail) || 'it gives no reason';
     if (!swapped.kept) return { ok: false, text: `The copy is in place, but Quarterlight does not start with it: ${why}` };
     const undone = copies.swapIn(dataDir, swapped.kept);
     if (!undone.ok) return { ok: false, text: `That copy does not start, and the state from before could not be put back: ${plain(undone.text)} It is kept as ${swapped.kept} in ${desk.copies}.` };
+    try { if (past) writeJson(desk.past, past); else fs.rmSync(desk.past, { force: true }); } catch { /* a sentence at the sign-in too many */ }
     await bring(wide);
     return { ok: false, text: `That copy does not start (${why}). Everything is as it was before.` };
   }
@@ -369,6 +427,7 @@ export function createSupervisor(o) {
 
   /** The server fell over: once more, or, after the third time in five minutes, an honest stop. */
   async function recover() {
+    calm();
     const { code, tail } = gone, reason = reasonOf(tail), passing = code === 'start' || LAST_WORDS.test(reason) ? heldBy(reason) : '';
     if (passing) {                       // no fall: it would count against worlds that are whole, and three of them would end the evening
       log(`Quarterlight waits (${code}): ${reason}`);
