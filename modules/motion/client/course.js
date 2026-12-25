@@ -46,8 +46,8 @@ export function course(app, motion) {
   function point() {
     line?.();
     line = null;
-    const { run } = state, next = run && gateAt(run.course, run.gate + 1);
-    if (next) line = app.tryUse('shell')?.objective?.(innerWidth < NARROW ? /^.*?\.(?= |$)/.exec(FLIGHT[run.course].line)[0] : FLIGHT[run.course].line, { id: 'motion.run', priority: 40, sound: null, at: [next.x, next.y + Math.min(next.data.h * 0.5, 2.6), next.z], label: next.data.last ? 'Finish' : `Gate ${next.data.n}` }) ?? null;
+    const { run } = state, next = run && gateAt(run.course, run.gate + 1), says = next && (FLIGHT[run.course].at?.[run.gate] ?? FLIGHT[run.course].line);
+    if (next) line = app.tryUse('shell')?.objective?.(innerWidth < NARROW ? /^.*?\.(?= |$)/.exec(says)[0] : says, { id: 'motion.run', priority: 40, sound: null, at: [next.x, next.y + Math.min(next.data.h * 0.5, 2.6), next.z], label: next.data.last ? 'Finish' : `Gate ${next.data.n}` }) ?? null;
   }
 
   // ── what F5 must not forget ─────────────────────────────────────────────

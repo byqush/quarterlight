@@ -6,6 +6,7 @@ import { E, FLOOR, LANDING, N, S, W, cellsOf, drop, gates, hollow, ledge, stairs
 
 const X0 = 40, X1 = 103, Z0 = 72, Z1 = 135;                // the free space inside the shaft
 const SIZE = 160;
+const GLASS = [[63, 68], [76, 81]];                         // the two panes in the floor of the landing, from x to x
 
 /** How high a wall was built before the bricks ran out: steps of a few metres, as masons leave them. */
 function ragged(w, high, name) {
@@ -51,7 +52,7 @@ function yard(w) {
 
 // ── the shaft ───────────────────────────────────────────────────────────────
 function shaft(w) {
-  const b = cellsOf(w), red = b('brick-red'), soot = b('brick-soot'), pier = b('brick-brown'), band = b('concrete-warm');
+  const b = cellsOf(w), red = b('brick-red'), soot = b('brick-soot'), pier = b('brick-brown'), band = b('concrete-warm'), teal = b('neon-teal');
   w.box(X0, FLOOR - 1, Z0, X1, FLOOR - 1, Z1, b('terrazzo-night'));
   const column = (put, top) => {                           // put(depth, y0, y1, cell): one metre of wall, inside 0, outside 1
     put(0, FLOOR, top, red); put(1, FLOOR, top, soot);
@@ -75,6 +76,7 @@ function shaft(w) {
   }
   for (let y = 24; y < 100; y += 16) {
     w.box(X0 - 1, y, Z0, X0 - 1, y, Z1, band); w.box(X1 + 1, y, Z0, X1 + 1, y, Z1, band); w.box(X0, y, Z1 + 1, X1, y, Z1 + 1, band);
+    if (y < LANDING) for (let i = 4; i < 64; i += 8) for (const [x, z] of [[X0 - 1, Z0 + i], [X1 + 1, Z0 + i], [X0 + i, Z1 + 1]]) if (w.get(x, y, z)) w.set(x, y, z, teal);
     if (y < 44) w.box(X0, y, Z0 - 1, X1, y, Z0 - 1, band);
   }
   // corner piers of the open side
@@ -127,7 +129,12 @@ function landing(w) {
   w.cylinder(72, y, 126, 5, 1, b('tread-brass'), { hollow: 1 }); w.cylinder(72, y, 126, 3, 1, b('terrazzo-night'));
   w.box(X0, y - 1, 114, X1, y - 2, Z1, b('brick-brown')); w.box(X0, y - 1, 100, 46, y - 2, 113, b('brick-brown')); w.box(97, y - 1, 100, X1, y - 2, 113, b('brick-brown'));
   for (let x = 44; x <= 100; x += 8) for (let k = 0; k < 5; k++) if (x !== 84) w.box(x, y - 3 - k, 117 + k * 4, x + 1, y - 3 - k, Z1, b('concrete-warm'));
-  for (let x = 48; x <= 95; x += 6) w.set(x, y - 2, 114, b('lamp-sodium'));
+  // a floor of glass on both sides of the way to Drop: whoever comes in sees how deep it goes, and stands on it before anybody dares
+  for (const [a, c] of GLASS) {
+    w.box(a, y - 7, 115, c, y - 1, 122, 0); w.box(a - 1, y, 115, c + 1, y, 122, b('tread-brass')); w.box(a, y, 115, c, y, 121, b('glass')); w.box(a, y - 1, 114, c, y - 1, 114, b('circuit-ink'));
+  }
+  // the one light that leads somewhere: from the pad to the edge
+  for (let z = 118; z < 124; z += 2) w.box(71, y, z, 72, y, z, b('neon-teal'));
 
   // railings between the starts
   const fence = (x, z, yaw = 0) => w.prop('core:fence', x, top, z, { yaw });
@@ -144,12 +151,12 @@ function landing(w) {
   w.prop('core:spawn-pad', 72, top, 126);
   for (const x of [62, 82]) w.prop('core:bench', x, top, 134.6, { yaw: S });
   w.prop('core:vending', 57, top, 135.3, { yaw: S }); w.prop('core:clock', 88, top, 133.5, { yaw: S });
-  for (const x of [54, 66, 78, 90]) w.prop('core:lamp-globe', x, top, 118);
-  for (const z of [104, 112, 124]) w.prop('core:lamp-wall', X0, top + 3, z, { yaw: W });
-  for (const z of [100.6, 111, 124]) w.prop('core:lamp-wall', X1 + 1, top + 3, z, { yaw: E });
+  // little light up here, so that the light from below is seen: a lamp at each of the two far starts, and their names on the wall
+  w.prop('core:lamp-wall', X0, top + 3, 112, { yaw: W }); w.prop('core:lamp-wall', X1 + 1, top + 3, 111, { yaw: E });
+  for (const [course, x, z, yaw] of [['stairs', X0, 114, W], ['hollow', X1 + 1, 112.5, E]]) w.prop('core:neon', x, top + 5, z, { yaw, scale: 1.6, data: { text: FLIGHT[course].name.toUpperCase(), color: FLIGHT[course].color, border: false } });
   const note = (x, z, yaw, title, text) => w.prop('core:notice-board', x, top, z, { yaw, data: { title, text } });
-  note(67.4, 117, 0.25, 'Read this first', 'Four flights. The clock starts in the gate, not before.\nFall as often as you like. It costs time, nothing else.\nI. A.');
-  note(80, 117.2, -0.25, 'The wind', 'Down there in the corner a fan is still running.\nIt brings you back up here. Steer south at the top.\nI. A.');
+  note(60, 118, 0.3, 'Read this first', 'Four flights. The clock starts in the gate, not before.\nFall as often as you like. It costs time, nothing else.\nI. A.');
+  note(84, 118.4, -0.3, 'The wind', 'Down there in the corner a fan is still running.\nIt brings you back up here. Steer south at the top.\nI. A.');
 
   // where she worked: tools left as they were, something green against the brick
   for (const [x, z] of [[41.6, 121], [41.6, 129], [102.4, 122], [102.4, 131]]) w.prop('core:planter', x, top, z, { yaw: W });
@@ -157,16 +164,15 @@ function landing(w) {
   w.prop('core:telescope', 93.5, top, 116.4, { yaw: 0.4 });
   for (const [x, z] of [[97.6, 133.8], [99.2, 134.2]]) w.prop('core:barrel', x, top, z);
   w.prop('core:crate', 100.8, top, 133.4, { yaw: 0.7 });
-  for (let x = 48; x <= 94; x += 1) if (x < 70 || x > 73) w.set(x, y - 1, 114, b('bulbs'));
   // a table of records beside every start
   const table = (course, x, z, yaw) => w.prop('motion:records', x, top, z, { yaw, data: { course } });
-  table('stairs', 50.6, 116.2, 0.5); table('drop', 63.4, 116.4, 0.2); table('wires', 87, 116.6, -0.2); table('hollow', 99.4, 118.2, -0.5);
+  table('stairs', 50.6, 116.2, 0.5); table('drop', 56, 116.4, 0.35); table('wires', 87, 116.6, -0.2); table('hollow', 99.4, 118.2, -0.5);
 }
 
 /** The ground floor: where Drop and Wires end, and the wind that carries everybody back up. */
 function ground(w) {
   const b = cellsOf(w);
-  w.cylinder(72, FLOOR - 1, 104, 13, 1, b('tread-brass'), { hollow: 1 }); w.cylinder(72, FLOOR - 1, 104, 11, 1, b('terrazzo-teal')); w.cylinder(72, FLOOR - 1, 104, 4, 1, b('terrazzo-night'));
+  w.cylinder(72, FLOOR - 1, 104, 13, 1, b('tread-brass'), { hollow: 1 }); w.cylinder(72, FLOOR - 1, 104, 11, 1, b('terrazzo-teal')); w.cylinder(72, FLOOR - 1, 104, 4, 1, b('terrazzo-night')); w.cylinder(72, FLOOR - 1, 104, 8, 1, b('neon-teal'), { hollow: 1 });
   w.prop('motion:updraft', 80.5, FLOOR, 110.5, { scale: 1.6, data: { height: 58, power: 1.1, color: '#ffd27a' } });
   w.cylinder(80, FLOOR - 1, 110, 4, 1, b('tread-brass'));
   for (const [x, z] of [[50, 80], [94, 92], [50, 126], [66, 128]]) w.prop('core:lamp-globe', x, FLOOR, z);
@@ -175,7 +181,7 @@ function ground(w) {
 }
 
 export const provingStairs = {
-  id: 'motion:stairs', title: 'The Proving Stairs', version: 3, size: [5, 5, 5], hidden: true,
+  id: 'motion:stairs', title: 'The Proving Stairs', version: 4, size: [5, 5, 5], hidden: true,
   blurb: 'Four flights, four ways to move. The clock only knows your own best.',
   env: { time: 18.7, fogDensity: 0.0042, stars: 0.7, clouds: 0.45, wind: [0.5, 0.3] },
   rules: { build: 'none', glide: true, fly: false, maxPlayers: 40, voidY: -4 },

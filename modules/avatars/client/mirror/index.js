@@ -168,7 +168,7 @@ export function createMirror(app, parts) {
 
   // ── the panel ───────────────────────────────────────────────────────────
   const panel = app.ui.panel({
-    id: 'avatars', title: 'Wardrobe', icon: 'shirt', size: 'full', key: 'KeyK', menu: { label: 'Wardrobe', order: 20, group: 'play' }, bare: true,
+    id: 'avatars', title: 'Wardrobe', icon: 'shirt', size: 'full', key: 'KeyK', menu: { label: 'Wardrobe', order: 20, group: 'yours' }, bare: true,
     when: () => !!me(),
     /** K, the cross or a click beside it while something was changed: ask first, and stay where one is until there is an answer. */
     before: () => guard?.() !== false,

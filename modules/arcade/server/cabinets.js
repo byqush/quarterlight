@@ -10,7 +10,7 @@ import { MSG, PROP, SCHEMA, STATE } from '../shared/ids.js';
 import { gameOf } from '../shared/games/index.js';
 import { growth, sizeOf } from '../shared/defs/cabinets.js';
 import { HZ } from '../shared/sim.js';
-import { Referee } from './referee.js';
+import { REST_MS, Referee } from './referee.js';
 import { Match } from './cabinets/match.js';
 import { createRing } from './cabinets/ring.js';
 
@@ -203,8 +203,12 @@ export function create(arcade) {
 
   /** E at a machine. */
   function play(room, player, prop) {
-    const other = special.get(prop.type), d = openDesk(room, prop), ask = () => (other ? { ...other.ask(room, prop, player), ended: other.ended } : whatOf(prop));
-    if (sideOf(d, player.id) >= 0) finish(d, d.run.players.length === 2 ? sideOf(d, player.id) : -1);          // a page that has forgotten its run
+    let d = openDesk(room, prop);
+    const other = special.get(prop.type), ask = () => (other ? { ...other.ask(room, prop, player), ended: other.ended } : whatOf(prop));
+    if (sideOf(d, player.id) >= 0) {                              // a page that has forgotten its run. A run nobody began takes its desk along
+      finish(d, d.run.players.length === 2 ? sideOf(d, player.id) : -1);
+      d = openDesk(room, prop);
+    }
     if (d.run) {
       const first = room.players.get(d.run.players[0].id);
       if (!first || !fits(d, player)) return coin(d, player);
@@ -285,9 +289,11 @@ export function create(arcade) {
     const why = clock.take(now, upto, keys);
     if (why) k.fail(REFUSED[why]);
     room.send(MSG.live, { id, run, upto: clock.tape.frame, keys: keys.map(([frame, held]) => [0, frame, held]) }, { except: player.id, near: nearOf(d) });
-    if (clock.over) finish(d);
+    if (clock.over) finish(d); else if (clock.waited > REST_MS) finish(d, -1, enough(d.run, 'This run has waited for you for two minutes in all, and longer the machine does not wait. What you had counts.'));
     return {};
   });
+  /** A sentence for the result of a run that the house has ended, when there is something in it that counts. */
+  const enough = ({ clock, ended }, why) => (!ended && clock.counts && clock.state.score > 0 ? { why } : {});
   const nearOf = ({ prop }) => [prop.x, prop.y, prop.z, SEE];
   function tell(d, keys) {
     d.run.toldAt = k.now();
@@ -331,8 +337,8 @@ export function create(arcade) {
       const { run } = d;
       if (!room.props.get(d.prop.id)) { removed(room, d.prop); continue; }
       if (run) for (let side = run.players.length - 1; side >= 0 && d.run === run; side--) {
-        const p = room.players.get(run.players[side].id), two = run.players.length === 2;
-        if (!p || far(p, d.prop) > AWAY || (!run.waits && now - run.heard[side] > SILENT_MS) || (two && run.lost[side] && now - run.lost[side] > LOST_MS)) finish(d, two ? side : -1);
+        const p = room.players.get(run.players[side].id), two = run.players.length === 2, silent = !run.waits && now - run.heard[side] > SILENT_MS;
+        if (!p || far(p, d.prop) > AWAY || silent || (two && run.lost[side] && now - run.lost[side] > LOST_MS)) finish(d, two ? side : -1, silent && !two ? enough(run, `You were away for ${SILENT_MS / 1000} seconds, so the run ended there. What you had counts.`) : {});
       }
       if (deskOf(room, d.prop.id) !== d) continue;
       if (run?.waits && d.run === run) {                             // reading takes as long as it takes, unless somebody else waits for the machine
@@ -358,7 +364,7 @@ export function create(arcade) {
     }
   });
   k.bus.on('room:back', ({ room, player }) => {
-    for (const d of desksIn(room)) { const side = sideOf(d, player.id); if (side >= 0) d.run.lost[side] = 0; }
+    for (const d of desksIn(room)) { const side = sideOf(d, player.id); if (side >= 0) { d.run.lost[side] = 0; d.run.heard[side] = k.now(); } }       // the page needs a moment until it says how far it got
     lateNews(player);
   });
   k.bus.on('room:join', ({ player }) => lateNews(player));

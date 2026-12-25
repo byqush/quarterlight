@@ -16,7 +16,7 @@ so everything that can draw `user.avatar` shows the right clothes. Prices, owner
 - *Dyes*: colours are free, a finish (velvet, lacquer, chrome, neon glow) takes one pot. Both stay with the thing when it changes hands.
 - *24 emotes* in a wheel, four of them for two people. Those only start after the other person has said yes.
   Under a finger the key "Emotes" continues the touch keys of `shell`: on top of them upright, below them sideways. It is away while one drives or builds.
-- *Arrivals*: whoever comes, and whoever has just chosen a first look, is put together in front of a lit window; whoever leaves folds into a line of light.
+- *Arrivals*: whoever comes, and whoever has just chosen a first look, is put together in front of a lit window; whoever leaves folds into a line of light. While fewer than five real people are in a world, one line says who has come, with a mark on the compass for a minute, and, twelve seconds later so that F5 is no goodbye, who has left (`client/faces/news.js`).
 
 **A new wearable**: an entry in `shared/wearables.js` and a shape under the same id in `client/wear/`. The drawing tools are explained in `client/kernel/avatars-pieces.js`. Other modules register a shape with `app.avatars.piece(itemId, def)`.
 

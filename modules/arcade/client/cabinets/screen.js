@@ -2,6 +2,7 @@
 // the result, and stick and buttons on a phone. Only drawing and buttons; what they mean is decided in client/cabinets.js.
 import { STATE } from '../../shared/ids.js';
 import { GAMES } from '../../shared/games/index.js';
+import { GOALS, passes } from '../../shared/defs/goals.js';
 import { points } from '../lib.js';
 import { byTouch } from '../stick.js';
 import { rectFor } from './layout.js';
@@ -101,8 +102,8 @@ export function createScreen(arcade, stick, act) {
   }
   function next(r) {
     if (r.record) { const ida = idas(r.game); return `The top line of this machine is yours.${ida ? ` Ida still holds ${ida}.` : ''}`; }
-    if (r.next && r.next.score >= r.score && r.score > 0) return [h('b', null, points(r.next.score - r.score + 1)), ` more and you pass ${r.next.ida ? 'Ida' : r.next.initials}.`];
-    if (!(r.score > 0) && !r.sides) return 'Nothing this time. The next run is free as well.';
+    if (r.next && r.next.score >= r.score && r.score > 0) return [h('b', null, points(r.next.score - r.score + 1)), ` more and you pass ${passes(r.next)}`];
+    if (!(r.score > 0) && !r.sides) return GOALS[r.game]?.zero ?? '';
     return '';
   }
   /** r: arcade.result. */

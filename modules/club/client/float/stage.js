@@ -28,7 +28,7 @@ export function createStage(club, world, letters) {
   const kit = { THREE, uniforms: u };
   const floor = createFloor(kit), globe = createGlobe(kit), ring = createRing(kit), beams = createBeams({ ...kit, spots: floor.spots }), motes = createMotes(kit);
   const group = new THREE.Group(), crowd = createCrowd(club, group), along = createAlong(club, crowd);
-  const fittings = createFittings(club), dance = createDance(club, crowd.jumped), bodies = createBodies(club, world), lamps = new Soft();
+  const fittings = createFittings(club), dance = createDance(club, crowd.jumped, () => lit(false)), bodies = createBodies(club, world), lamps = new Soft();
   const parts = [floor, globe, ring, beams, motes];
   group.name = 'club.float';
   for (const p of parts) group.add(p.mesh);
@@ -103,13 +103,14 @@ export function createStage(club, world, letters) {
     floor.update(dt, flashes);
   }
 
+  /** Where a jump counts. once false: said again to somebody who jumps to the music beside the lit floor. */
+  function lit(once) { app.tryUse('shell')?.hint?.('club.dance', 'Step on the lit floor and press [[jump]] on the beat. Every good jump lights bulbs in the ring.', { once }); }
   /** One sentence at the moment it is useful, once in a lifetime. Out in the tunnel there is no floor yet, and nobody drifts. */
   function hint() {
     if (e.part === saidPart || Math.hypot(app.player.x - GLOBE.x, app.player.z - GLOBE.z) > HALL) return;
     saidPart = e.part;
-    const shell = app.tryUse('shell');
-    if (e.part === 'groove') shell?.hint?.('club.dance', 'Step on the lit floor and press [[jump]] on the beat. Every good jump lights bulbs in the ring.');
-    else if (e.part === 'float') shell?.hint?.('club.float', 'You drift where you look. Near a wall, the ring or the glass, [[jump]] pushes you off.');
+    if (e.part === 'groove') lit(true);
+    else if (e.part === 'float') app.tryUse('shell')?.hint?.('club.float', 'You drift where you look. Near a wall, the ring or the glass, [[jump]] pushes you off.');
   }
 
   return {

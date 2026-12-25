@@ -1,6 +1,7 @@
 // The tables: who stands where, of all time and today, how far it is to the next name, and three letters of one's own. The boards on the walls: scores/board.js. Owner: W16.4.
 import { MSG, TICKET } from '../shared/ids.js';
 import { GAMES, gameOf } from '../shared/games/index.js';
+import { passes } from '../shared/defs/goals.js';
 import { points } from './lib.js';
 import { createBoards } from './scores/board.js';
 import { letters } from './scores/letters.js';
@@ -58,7 +59,7 @@ export function create(arcade) {
       const { mine, next } = data;
       if (!mine) return [`You are not on this table yet. One run of ${game.title} is enough, and it costs nothing.`];
       if (mine.rank === 1) return ['The top line is yours. Until somebody comes along.'];
-      return next ? [h('b', null, points(next.score - mine.score + 1)), ` points more than your best and you pass ${next.ida ? 'Ida' : next.name}.`] : ['You share the top score. One point more and the top line is yours.'];
+      return next ? [h('b', null, points(next.score - mine.score + 1)), ` points more than your best and you pass ${passes(next, next.name)}`] : ['You share the top score. One point more and the top line is yours.'];
     }
     function count() {
       const n = app.store.get('items', []).reduce((sum, s) => sum + (s.item === TICKET ? s.qty : 0), 0);

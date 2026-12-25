@@ -8,6 +8,8 @@ import { BAR_MS, BEAT_MS, CYCLE_MS, PLAN } from '../shared/drop.js';
 import { EPOCH } from '../shared/beat.js';
 import { GLOBE } from '../shared/defs/float.js';
 import { createCrowd } from '../client/float/crowd.js';
+import { createAlong } from '../client/float/along.js';
+import { createDance } from '../client/float/dance.js';
 import { POSE_KIT } from '../../../client/kernel/avatars-emotes.js';
 
 const START = EPOCH + 100 * CYCLE_MS, PAIR = [6, 7];
@@ -28,7 +30,7 @@ function hall({ quality = 2, calm = false } = {}) {
   let ms = START;
   /** Lets time pass in pictures, with these people on the floor. */
   const pass = (to, people, power = 0) => { for (; ms < to; ms += 1000 / 60) crowd.update(1 / 60, ms, power, 0, 0, people, partners); };
-  return { crowd, partners, heard, pass, get ms() { return ms; }, set ms(v) { ms = v; } };
+  return { app, crowd, partners, heard, pass, get ms() { return ms; }, set ms(v) { ms = v; } };
 }
 const person = (x, z, y = GLOBE.floor) => ({ x, y, z });
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -105,6 +107,45 @@ test('a jump on the beat is answered by the two nearest on the next one, and the
   calm.pass(START + 4 * BEAT_MS, [me]);
   calm.crowd.jumped(me, on);
   assert.ok(calm.crowd.figures.every(f => f.me.hop < 0), 'with reduced motion nobody jumps');
+});
+
+test('whoever dances with somebody who goes to rest is done, and nothing is asked again', () => {
+  const { app, crowd, partners, pass } = hall(), asked = [], toasts = [], ned = crowd.figures[3];
+  let press = null;
+  Object.assign(app, { input: { move: { x: 0, z: 0 } }, interact: { add: o => { press = o.run; return () => {}; } }, net: { online: true, on: () => () => {}, request: async (type, d) => { asked.push(d.who); } } });
+  app.ui.toast = text => toasts.push(text);
+  pass(START + 3000, []);
+  const me = app.player = { ...person(ned.x + 1.2, ned.z), id: 'u1', me: true, yaw: Math.PI / 2, vx: 0, vy: 0, vz: 0, mode: 'walk', flags: 1, avatar: { play() {}, stop() {} }, extra: { 'club.along': 3 } };
+  app.players.get = () => me;
+  const along = createAlong({ app }, crowd);
+  along.update('groove', [me], 0.02);
+  press();
+  assert.equal(along.with, 3);
+  for (let t = 3000; t < 12000; t += 50) {
+    along.update('groove', [me], 0.05);
+    partners.clear(); for (const [who, m] of along.partners) partners.set(who, m);
+    pass(START + t + 50, [me]);
+    if (ned.me.act === 'walk') me.extra = {};                // the server has forgotten it
+  }
+  assert.equal(ned.who.name, 'Ned Quist');
+  assert.deepEqual([along.with, asked, toasts], [-1, [3, -1], []]);
+});
+
+test('two jumps to the music beside the lit floor, and it is said where they count', () => {
+  const player = { ...person(GLOBE.x - 2, GLOBE.z + GLOBE.disc + 0.1), vy: 0, grounded: true }, floor = { flare() {} };
+  let said = 0, now = START;
+  const dance = createDance({ app: { player, fx: { label() {} }, audio: { play() {} }, net: { request: async () => {} } }, now: () => now, flashes: () => false }, () => {}, () => said++);
+  const jump = danced => { player.grounded = true; player.vy = 0; dance.step(floor, danced); player.grounded = false; player.vy = 7; dance.step(floor, danced); };
+  jump(true); jump(false);
+  assert.equal(said, 0, 'one alone, or without music, is a jump and no try');
+  jump(true);
+  assert.equal(said, 1);
+  for (let i = 0; i < 20; i++) jump(true);
+  assert.equal(said, 1, 'whoever likes it there is left alone');
+  now += 60000; jump(true);
+  assert.equal(said, 2, 'and is told once more after a minute');
+  now += 60000; player.z = GLOBE.z; jump(true); jump(true);
+  assert.equal(said, 2, 'on the lit floor the tile answers');
 });
 
 test('the more real people, the fewer regulars, and a weak machine draws fewer', () => {

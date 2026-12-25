@@ -26,7 +26,7 @@ export function sticks(app, motion) {
     s.walked = p.mode === 'walk' && moving && !p.sprinting ? s.walked + past : 0;
     s.air = p.mode === 'glide' ? s.air + past : 0;
     const say = advice(s);
-    if (!say || told.has(say.id)) return;
+    if (!say || p.building || told.has(say.id)) return;
     told.add(say.id);
     motion.hint(say.id, say.text, { keys: say.keys, once: true });
   });

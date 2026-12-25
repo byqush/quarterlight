@@ -58,9 +58,11 @@ export function createHud(app, state, { again, quit }) {
     if (best) return `${clockText(before - ms)} faster than you ever were.`;
     return ms === before ? 'Exactly your best. Twice.' : `${clockText(ms - before)} behind your best, ${clockText(before)}.`;
   }
-  function toNext({ course, ms, medal }) {
+  /** The next better medal; with gold the next place on the table, and at the top of it the ghost. */
+  function toNext({ course, ms, medal, rank }) {
     const i = medal ? MEDALS.indexOf(medal) - 1 : 2;
-    return i < 0 ? '' : `${clockText(ms - TIMES[course][i])} to ${NAMES[MEDALS[i]].toLowerCase()}`;
+    if (i < 0) return rank > 1 ? `Next: place ${rank - 1}` : 'Next: your own ghost';
+    return `${clockText(ms - TIMES[course][i])} to ${NAMES[MEDALS[i]].toLowerCase()}`;
   }
   function result(d) {
     clear();
@@ -71,7 +73,7 @@ export function createHud(app, state, { again, quit }) {
       const el = h('div.motion-result', { role: 'status', style: { '--flight': FLIGHT[d.course].color } },
         medalIcon(d.medal, true),
         h('div.motion-result-main', null, h('span.motion-result-label', null, label), h('strong.motion-result-time', null, clockText(d.ms)), h('span.motion-result-line', null, verdict(d))),
-        h('div.motion-result-side', null, d.rank ? h('span', null, d.best ? '' : 'Your best: ', h('b', null, `Place ${d.rank}`), ' on the table') : null, h('span', null, next || 'Nothing left to win here'),
+        h('div.motion-result-side', null, d.rank ? h('span', null, d.best ? '' : 'Your best: ', h('b', null, `Place ${d.rank}`), ' on the table') : null, h('span', null, next),
           h('span', null, h('kbd', null, app.input.glyph('motion.again')), 'for another go')));       // on a phone the key itself is called Again
       layer.append(el);
       const timer = setTimeout(() => mine.go(), RESULT_MS);

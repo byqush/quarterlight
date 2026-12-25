@@ -28,21 +28,26 @@ export const courseFields = {
   }),
 };
 
-/** What the flights are called, in which light they stand, and what Ida wrote under the name. */
+const LIFT = 'Up now. Glide into the wind and it carries you.';
+/**
+ * What the flights are called, in which light they stand, and what Ida wrote under the name. at: what the line says instead behind these gates, because the way
+ * turns up there; these gates carry an arrow.
+ */
 export const FLIGHT = {
   stairs: { name: 'Stairs', color: '#ff7a3d', line: 'Up. On foot. The lift was never delivered.' },
-  drop: { name: 'Drop', color: '#6aa8ff', line: 'Down. Hold jump, and look where you want to land.' },
+  drop: { name: 'Drop', color: '#6aa8ff', line: 'Down. Hold jump, and look where you want to land.', at: { 4: LIFT, 7: LIFT } },
   wires: { name: 'Wires', color: '#ffd27a', line: 'Across. Whatever hangs, holds. I checked it twice.' },
   hollow: { name: 'Hollow', color: '#d58bff', line: 'Neither up nor down. The builders left the middle out.' },
 };
 
 /**
- * Milliseconds that still win a medal: [gold, silver, bronze]. Estimates, not yet measured with people: a body that only presses keys (test/flights.test.js) needs
- * 40 s for Stairs, 41 s for Drop, 33 s for Wires and 62 s, clumsily, for Hollow. Gold leaves a person about a third more than that.
+ * Milliseconds that still win a medal: [gold, silver, bronze]. Estimates, not yet measured with people, but for Drop: a body that only presses keys (test/flights.test.js) needs
+ * 40 s for Stairs, 41 s for Drop, 33 s for Wires and 62 s, clumsily, for Hollow. Gold leaves a person about a third more than that. Not on
+ * Drop, where falling is fast whatever one does: a first flight with bumps in it took 42.2 s, and gold is for a clean one.
  */
 export const TIMES = {
   stairs: [53000, 70000, 100000],
-  drop: [50000, 62000, 85000],
+  drop: [42000, 62000, 85000],
   wires: [44000, 58000, 85000],
   hollow: [62000, 80000, 110000],
 };

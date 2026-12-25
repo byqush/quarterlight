@@ -10,13 +10,15 @@ const COLOR = { perfect: '#ffd27a', good: '#38d6c4', close: '#8d8799' };
 const RATE = { perfect: 1.5, good: 1.125, close: 0.75 };
 const OTHERS_EVERY = 4;                                  // frames between two looks at the feet of the others
 
-const onDisc = (x, y, z) => Math.hypot(x - GLOBE.x, z - GLOBE.z) <= GLOBE.disc && y > GLOBE.floor - 0.5 && y < GLOBE.floor + 2.5;
+const BESIDE = 6, TRIES = 2, REST = 60000;               // metres around the lit floor where people dance too, jumps there that light nothing, after which it is said where they do, and ms until it is said again
 
-/** jumped(player, beat): somebody has hit a beat, for the regulars. */
-export function createDance(club, jumped = () => {}) {
+const onDisc = (x, y, z, more = 0) => Math.hypot(x - GLOBE.x, z - GLOBE.z) <= GLOBE.disc + more && y > GLOBE.floor - 0.5 && y < GLOBE.floor + 2.5;
+
+/** jumped(player, beat): somebody has hit a beat, for the regulars. beside(): this player jumps to the music, but next to the lit floor. */
+export function createDance(club, jumped = () => {}, beside = () => {}) {
   const { app } = club, hit = {}, at = [0, 0, 0], sound = { volume: 1, rate: 1 }, look = { color: '', ms: 700, rise: 0.7, size: 0.3 }, message = { beat: 0, off: 0 };
   const stood = new Map();                               // netId -> stood on the floor at the last look
-  let grounded = false, last = -1, frame = 0;
+  let grounded = false, last = -1, frame = 0, missed = 0, told = -Infinity;
 
   function leap(floor, danced) {
     const { player } = app, { beat, off } = nearestBeat(club.now(), BPM, undefined, hit), g = grade(off);
@@ -37,7 +39,9 @@ export function createDance(club, jumped = () => {}) {
     /** After the body has moved, 60 times a second. */
     step(floor, danced) {
       const { player } = app, now = player.grounded;
-      if (grounded && !now && player.vy > LEAP && onDisc(player.x, player.y, player.z)) leap(floor, danced);
+      if (grounded && !now && player.vy > LEAP) {
+        if (onDisc(player.x, player.y, player.z)) { missed = 0; leap(floor, danced); } else if (danced && onDisc(player.x, player.y, player.z, BESIDE) && ++missed >= TRIES && club.now() - told >= REST) { missed = 0; told = club.now(); beside(); }
+      }
       grounded = now;
     },
     /** Tiles flare under the others too, when their feet leave the floor near a beat. */
@@ -50,6 +54,6 @@ export function createDance(club, jumped = () => {}) {
         stood.set(p.netId, stands);
       }
     },
-    forget() { stood.clear(); grounded = false; last = -1; },
+    forget() { stood.clear(); grounded = false; last = -1; missed = 0; },
   };
 }

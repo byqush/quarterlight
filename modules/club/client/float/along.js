@@ -2,7 +2,7 @@
 // part of the dance. The server only passes on who dances with whom (extra 'club.along'); the steps every screen works out by itself. Nobody is ever held:
 // this never touches the movement.
 import { FLAGS } from '../../../../shared/constants.js';
-import { REACH, besideOf } from '../../shared/crowd.js';
+import { ALONG, REACH, besideOf } from '../../shared/crowd.js';
 import { ALONG_KEY, ALONG_WAY, MSG } from '../../shared/ids.js';
 
 const WALKS = 0.6;                                       // metres per second from which somebody walks and does not dance
@@ -86,8 +86,9 @@ export function createAlong(club, crowd) {
     update(now, people, dt) {
       part = now;
       if (mine >= 0) {
-        const f = crowd.figures[mine], { move } = input;
-        if (!danced(part) || !f.avatar || move.x || move.z || (player.mode !== 'walk' && player.mode !== 'air') || player.crouching || Math.hypot(player.x - f.x, player.z - f.z) > LEFT) end();
+        // Somebody who goes to their bench or takes a rest is done with the dance: asked again now, the server could only refuse.
+        const f = crowd.figures[mine], { move } = input, rests = !ALONG.has(f.me.act) && f.me.act !== 'hush';
+        if (!danced(part) || !f.avatar || rests || move.x || move.z || (player.mode !== 'walk' && player.mode !== 'air') || player.crouching || Math.hypot(player.x - f.x, player.z - f.z) > LEFT) end();
       }
       partners.clear();
       for (const m of middles) m.x = m.y = m.z = m.n = 0;

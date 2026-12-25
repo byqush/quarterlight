@@ -11,7 +11,7 @@ import { PAY, PRIZES, SHOP } from '../shared/defs/prizes.js';
 import { live } from '../server/scores.js';
 import { server, sleep } from '../../../tools/testkit.mjs';
 
-const DATA = path.resolve('.tmp/w16-4/data'), DAY = 86400000, PASSWORD = 'lanterns at noon';
+const DATA = path.resolve(`.tmp/w16-4/data-${process.pid}`), DAY = 86400000, PASSWORD = 'lanterns at noon';
 const IDA = gameOf('tram').ida;
 let s, k, ann, bob, room, heard, no = 5000;
 
@@ -53,8 +53,11 @@ test('a better run replaces the own line, a worse one does not', async () => {
   assert.deepEqual([first.best, first.counted, first.rank, first.record], [true, true, 2, false]);
   assert.deepEqual([worse.best, worse.mine, worse.counted], [false, 900, true]);
   assert.deepEqual([better.best, better.mine], [true, 1500]);
-  assert.equal(better.next.ida, true);
+  // The next goal is an early evening of Ida's, never one that is passed already, and her great line only when those are behind.
+  assert.deepEqual([first.next.score, worse.next.score, better.next.score], [1200, 1200, 3000]);
+  assert.match(better.next.label, /BRAKE/);
   const t = await tables(ann);
+  assert.deepEqual([t.next.score, t.next.ida], [3000, true]);
   assert.deepEqual(t.ever.map(e => [e.initials === 'IDA', e.score]), [[true, IDA], [false, 1500]]);
   assert.equal(t.today.length, 1);
   assert.deepEqual([lineOf(t.today, ann).score, t.mine.score, t.mineToday.score], [1500, 1500, 1500]);
@@ -71,7 +74,8 @@ test('arcade:score comes once for a run that counts, a record only above everybo
   assert.deepEqual(heard, [[700, false], [IDA, false], [IDA + 10, true], [IDA + 5, false]].map(([score, record]) => ({ userId: id(bob), cabinet: 'tram', score, record })));
   assert.deepEqual([top.rank, top.record, top.next], [1, true, null]);
   assert.deepEqual([still.counted, still.tickets], [false, 0]);
-  assert.match(still.why, /stood still/);
+  assert.match(still.why, /slower than the clock/);
+  assert.equal(still.next.score, IDA, 'five thousand is past all her early evenings');
   const told = await bob.next('arcade.record');
   assert.deepEqual([told.game, told.name, told.score, told.before.initials, told.before.score], ['tram', 'Bob', IDA + 10, 'IDA', IDA]);
   assert.deepEqual(room.state.get(STATE.tops).tram, { initials: k.users.get(id(bob)).initials, score: IDA + 10, ida: false });

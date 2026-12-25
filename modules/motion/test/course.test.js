@@ -54,6 +54,7 @@ test('medals, times and the packed way', () => {
     assert.ok(gold < silver && silver < bronze);
     assert.deepEqual([gold, gold + 1, silver, bronze, bronze + 1].map(ms => medalOf(id, ms)), ['gold', 'silver', 'silver', 'bronze', '']);
   }
+  assert.equal(medalOf('drop', 42200), 'silver', 'a first flight with bumps in it leaves something to win');
   assert.equal(clockText(61490), '1:01.49');
   assert.match(splitText(-1200), /^-1\.20/);
   const flat = [];

@@ -91,17 +91,57 @@ test('a machine waits: no clock runs before the first press, and a run nobody be
   assert.equal(runs.length, 1);
 });
 
+test('a run that waited while the page was out of sight counts, and whoever stays away gets what they had', { timeout: 60000 }, async t => {
+  const { people: [ann], id, state, runs, kernel } = await hall(t, ['Ann']), realNow = kernel.now, game = gameOf('tram');
+  let ahead = 0;
+  kernel.now = () => realNow() + ahead;
+  t.after(() => { kernel.now = realNow; });
+  async function run(pauses) {
+    const a = await begins(ann, id), tape = new Tape(game, a.seed, a.opts), over = ann.next('arcade.result', r => r.run === a.run, 20000);
+    let held = 0, sent = 0;
+    const plays = async () => {
+      for (const goal = tape.frame + 15 * 60; tape.frame < goal && !tape.over;) {
+        for (let i = 0; i < 60 && !tape.over; i++) { const keys = game.demo(tape.state, 0) | 0; if (keys !== held) { held = keys; tape.push(0, tape.frame, keys); } tape.step(); }
+        ahead += 1000;
+        const keys = tape.keys.slice(sent).map(([, f, m]) => [f, m]);
+        sent = tape.keys.length;
+        await ann.request('arcade.keys', { id, run: a.run, upto: tape.frame, keys });
+      }
+    };
+    await plays();
+    for (const ms of pauses) { ahead += ms; await sleep(400); if (state()?.phase === 'play' && !tape.over) await plays(); }
+    await ann.request('arcade.leave', { id });
+    return over;
+  }
+  const waited = await run([17000]);
+  assert.deepEqual([waited.counted, waited.why], [true, ''], `${waited.score} points`);
+  assert.equal(runs[0].counts, true);
+  const away = await run([21000]);
+  assert.ok(away.counted && away.score > 0);
+  assert.match(away.why, /away for 20 seconds.*What you had counts/);
+});
+
+test('whoever is asked twice by the same machine and leaves it, leaves it free', { timeout: 30000 }, async t => {
+  const { people: [ann, bob], id, state } = await hall(t, ['Ann', 'Bob']);
+  await ann.request('arcade.play', { id });
+  const b = await ann.request('arcade.play', { id });                                       // the page has forgotten the first answer
+  assert.equal((await ann.request('arcade.start', { id, run: b.run })).run, b.run, 'the second run is the one that is on');
+  await ann.request('arcade.leave', { id });
+  assert.equal(state(), null);
+  assert.equal((await bob.request('arcade.play', { id })).way, 'play');
+});
+
 test('Night Watch asks: who stands near may come with one key, is asked again after silence, and has peace after "Not now"', { timeout: 60000 }, async t => {
   const { people: [ann, bob, cat], id, state, of, stand, prop } = await hall(t, ['Ann', 'Bob', 'Cat'], 'watch');
   stand('Bob', 9); of('Cat').teleport(prop.x + Math.sin(prop.yaw) * 22, prop.y, prop.z + Math.cos(prop.yaw) * 22);
   const sit = async () => { ann.clear(); bob.clear(); const a = await ann.request('arcade.play', { id }); await sleep(120); return a; };
   await sit();
   const [card] = bob.got('arcade.ring');
-  assert.deepEqual([card.key, card.game, card.by, card.seconds], [id, 'watch', 'Ann', 8]);
+  assert.deepEqual([card.key, card.game, card.by, card.seconds], [id, 'watch', 'Ann', 20]);
   assert.equal(cat.got('arcade.ring').length, 0, 'nobody shouts through the whole hall');
   assert.deepEqual(state().asked, ['Bob'], 'and Ann sees who has been asked');
   await assert.rejects(cat.request('arcade.join', { id }), /run out/);
-  await until(() => state().asked.length === 0, 9500, 'the card has gone');
+  await until(() => state().asked.length === 0, 21500, 'the card has gone');
   await sleep(1700);
   await ann.request('arcade.leave', { id });
   await sit();

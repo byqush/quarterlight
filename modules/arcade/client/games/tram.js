@@ -4,7 +4,7 @@ import { TRAM } from '../../shared/games/tram.js';
 
 export const SOUNDS = {
   power: { notes: [[70, 60], [105, 90]], wave: 'sawtooth', slide: true, volume: 0.22 },
-  brake: { noise: 2600, ms: 160, volume: 0.2 },
+  brake: { noise: 2600, ms: 160, volume: 0.23 },
   bell: { notes: [[1320, 60], [1320, 110]], wave: 'triangle', volume: 0.4 },
   exact: { notes: [[660, 60], [880, 60], [1320, 140]], volume: 0.5, by: (points, times) => 1 + (times - 1) * 0.06 },
   good: { notes: [[660, 60], [880, 110]], volume: 0.45 },

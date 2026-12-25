@@ -5,6 +5,7 @@ import { FLIGHT, CLOTH, clockText } from '../../shared/defs/course.js';
 const IRON = '#23252f', BRASS = '#b98a45', ENAMEL = '#f5ecdd', INK = '#0d1020', TEAL = '#38d6c4', BULB = '#ffd27a';
 const NEARBY = 45;                       // metres in which sleeping gates can be seen by somebody who is not on their flight
 const BLINK = 3.2;                       // times a second
+const ARROW = [[0, 2.3], [1.15, 1.1], [0.42, 1.1], [0.42, 0], [-0.42, 0], [-0.42, 1.1], [-1.15, 1.1]];
 
 /** Places every `gap` metres along the inside of the opening: up the left post, over the beam, down the right one. */
 function bulbsAround(w, h, gap) {
@@ -42,12 +43,15 @@ export function gateModel(app, state) {
     shape.setAttribute('normal', shape.attributes.position.clone());
     shape.normalizeNormals();
     for (const [x, y] of bulbsAround(w, h, big ? 1 : 0.5)) for (const z of [-0.23, 0.23]) { const b = new THREE.Mesh(shape, m.asleep); b.position.set(x, y, z); bulbs.add(b); }
-    const lit = kit.join(bulbs).children[0];
-
     // the first and the last gate carry a name, those between a number, readable from both sides
     const words = n === 0 ? name.toUpperCase() : last ? 'FINISH' : String(n), wide = n === 0 || last, plateW = wide ? Math.min(w * 0.94, 4.6) : 1.5, plateH = wide ? 1.05 : 0.95, y = h + 0.5 + plateH / 2;
-    frame.add(kit.box(plateW, plateH, 0.26, kit.mat({ color: wide ? color : ENAMEL, rough: 0.2 }), [0, y, 0]), kit.box(plateW + 0.12, 0.07, 0.34, brass, [0, y + plateH / 2, 0]));
-    const faces = [];
+    frame.add(kit.box(plateW, plateH, 0.26, n === 0 ? kit.mat({ color, rough: 0.2, glow: color, glowPower: 0.55 }) : kit.mat({ color: wide ? color : ENAMEL, rough: 0.2 }), [0, y, 0]), kit.box(plateW + 0.12, 0.07, 0.34, brass, [0, y + plateH / 2, 0]));
+    if (FLIGHT[course].at?.[n]) {                           // from here the way goes up: an arrow over the number, burning like the bulbs
+      const arrow = new THREE.ExtrudeGeometry(new THREE.Shape(ARROW.map(([ax, ay]) => new THREE.Vector2(ax, ay))), { depth: 0.2, bevelEnabled: false }), mesh = new THREE.Mesh(arrow, m.asleep);
+      mesh.position.set(0, y + plateH / 2 + 0.25, -0.1);
+      bulbs.add(mesh);
+    }
+    const lit = kit.join(bulbs).children[0], faces = [];
     for (const s of [1, -1]) {
       const text = kit.sign(words, { color: INK, size: 0.6 }), [tw, th] = text.userData.size;
       text.scale.setScalar(Math.min(plateW * 0.92 / tw, plateH * 1.25 / th));

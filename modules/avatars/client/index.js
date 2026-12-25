@@ -5,6 +5,7 @@ import { createEmotes } from './emotes/index.js';
 import { createPortraits } from './faces/portraits.js';
 import { createPlates } from './faces/plates.js';
 import { createArrivals } from './faces/arrivals.js';
+import { createNews } from './faces/news.js';
 import { createDyes } from './dyes/index.js';
 import { createGear } from './gear/index.js';
 
@@ -20,6 +21,7 @@ export default {
     parts.mirror = createMirror(app, parts);
     parts.plates = createPlates(app, parts);
     parts.arrivals = createArrivals(app);
+    createNews(app);
 
     app.provide('avatars', {
       portrait: parts.portraits.portrait,            // (look, size, { name }) -> Promise<url>

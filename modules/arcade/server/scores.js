@@ -4,6 +4,7 @@
 // Ida is one line among them, never a user. The state arcade.lines { <game>: n } counts up whenever something on a table has changed: boards and open panels ask again.
 import { MSG, SCHEMA, STATE, boardOf } from '../shared/ids.js';
 import { GAMES, gameOf } from '../shared/games/index.js';
+import { stepAbove } from '../shared/defs/goals.js';
 import { createRuns } from './scores/runs.js';
 import { createTickets } from './scores/tickets.js';
 
@@ -11,7 +12,7 @@ const SHOWN = 10;                      // lines of a table
 const MOST = 1000;                     // lines read to find a place and the next name
 const CLOCK_MS = 5000;                 // between two looks whether a new day has begun
 const LINES = 'arcade.lines';
-const STOOD_STILL = 'This run stood still for more than 15 seconds, so it is not on the table.';
+const TOO_SLOW = 'This run was more than 15 seconds slower than the clock of the house, so it is not on the table.';
 
 /** What runs in this process at the moment; the tests settle runs through it that nobody has the time to play. */
 export const live = { scores: null, runs: null };
@@ -50,8 +51,12 @@ export function create(arcade) {
   const standsOn = userId => GAMES.filter(g => table(g.id).some(e => e.userId === userId)).map(g => g.id);
 
   // ── a run is over ───────────────────────────────────────────────────────
-  const above = (gameId, score, userId) => table(gameId).findLast(e => e.score > score && e.userId !== userId) ?? null;
   const placeOf = (gameId, userId) => table(gameId).find(e => e.userId === userId) ?? null;
+  /** The next goal: the line above this score, or an early score of Ida's when that is nearer and the player has never had as much. */
+  function above(gameId, score, userId) {
+    const line = table(gameId).findLast(e => e.score > score && e.userId !== userId) ?? null, step = stepAbove(gameId, Math.max(score, placeOf(gameId, userId)?.score ?? 0));
+    return step && (!line || step.score < line.score) ? step : line;
+  }
   const answer = (run, more) => {
     const mine = placeOf(run.game, run.userId);
     return { best: false, mine: mine?.score ?? 0, rank: mine?.rank ?? 0, record: false, tickets: 0, next: null, top: lines(run.game, 5), counted: false, why: '', ...more };
@@ -66,7 +71,7 @@ export function create(arcade) {
   function settle(run) {
     const game = gameOf(run.game), versus = run.mode === 'versus';
     if (!versus && !(run.score > 0)) return answer(run);
-    if (!run.counts) return answer(run, { why: STOOD_STILL, next: versus ? null : above(run.game, run.score, run.userId) });
+    if (!run.counts) return answer(run, { why: TOO_SLOW, next: versus ? null : above(run.game, run.score, run.userId) });
     const done = k.db.tx(() => {
       if (!runs.add({ run: run.run, userId: run.userId, game: run.game, score: run.score, board: !versus })) return null;
       if (versus) return { ...tickets.pay(run, game), best: false, record: false };

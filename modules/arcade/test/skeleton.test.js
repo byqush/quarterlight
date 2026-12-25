@@ -5,7 +5,9 @@ import { GAMES, gameOf } from '../shared/games/index.js';
 import { ALL_KEYS, HZ, KEY, copy, cos, sin } from '../shared/sim.js';
 import { Tape } from '../shared/tape.js';
 import { boardOf, DOUBLES } from '../shared/ids.js';
+import { GOALS, stepAbove } from '../shared/defs/goals.js';
 import { PAUSE_MS, Referee } from '../server/referee.js';
+import { rng } from '../../../shared/rng.js';
 import { server } from '../../../tools/testkit.mjs';
 import { demoRun, rulesOf } from './lab.mjs';
 
@@ -44,7 +46,54 @@ test('the past of a tape cannot be changed, nonsense is refused', () => {
   assert.equal(t.push(0, 19, 0), false); assert.equal(t.push(2, 40, 0), false); assert.equal(t.push(0, 40, ALL_KEYS + 1), false); assert.equal(t.push(0, 40.5, 0), false);
 });
 
-test('the referee: nobody is ahead of the clock, and a run that stood still does not count', () => {
+test('every game knows what to do differently after nothing, and has goals on the way to Ida that somebody new can reach', () => {
+  for (const { id, ida } of GAMES) {
+    const { zero, steps } = GOALS[id];
+    assert.ok(zero.length <= 110 && !/space|arrow|press|click|WASD|\bkey [A-Z]\b/i.test(zero), `${id}: "${zero}"`);
+    assert.ok(steps.length === 3 && steps[0][0] <= ida / 6, `${id}: ${steps[0][0]} on the first evening`);
+    steps.forEach(([score, , label], i) => {
+      assert.ok(score < (steps[i + 1]?.[0] ?? ida), `${id}: ${score} is on the way`);
+      assert.ok(label === label.toUpperCase() && label.split(' ').length <= 8, label);
+    });
+    assert.equal(stepAbove(id, 0).score, steps[0][0]);
+    assert.equal(stepAbove(id, steps[2][0]), null, 'then only the line itself is left');
+  }
+});
+
+test('somebody who sees everything a fifth of a second late and slips now and then passes Ida\'s first evening within three tries, more often than not', () => {
+  const LATE = 12, EVENINGS = 12;                                    // steps
+  /** The hands of the demo player, late, and now and then stuck for a moment. */
+  function clumsy(game, seed) {
+    const tape = new Tape(game, seed, { players: 1 }), meant = [], luck = rng(`clumsy ${game.id} ${seed}`);
+    let held = 0, stuck = 0;
+    while (!tape.over && tape.frame < 180 * HZ) {
+      meant.push(game.demo(tape.state, 0) | 0);
+      if (stuck > 0) stuck--; else if (luck() < 0.004) stuck = 20;
+      const keys = stuck ? held : meant[meant.length - 1 - LATE] ?? 0;
+      if (keys !== held) { held = keys; tape.push(0, tape.frame, keys); }
+      tape.step();
+    }
+    return tape.state.score;
+  }
+  for (const game of GAMES) {
+    let passed = 0;
+    for (let i = 0; i < EVENINGS; i++) if ([1, 2, 3].some(n => clumsy(game, i * 3 + n) > GOALS[game.id].steps[0][0])) passed++;
+    assert.ok(passed > EVENINGS / 2, `${game.id}: ${passed} of ${EVENINGS} evenings`);
+  }
+});
+
+test('the referee: a page that stood still has lost nothing, a page that is slow has', () => {
+  const waits = new Referee(gameOf('tram'), 5, { players: 1 }, 0), slow = new Referee(gameOf('tram'), 5, { players: 1 }, 0);
+  waits.take(1000, 60, []);
+  waits.take(19000, 72, []);
+  assert.ok(waits.counts && Math.abs(waits.waited - 17800) < 1, `${waits.waited} ms`);
+  waits.take(28000, 84, []);
+  assert.ok(waits.counts && waits.waited > PAUSE_MS, 'also when it happens twice');
+  for (let i = 1; i <= 40; i++) slow.take(i * 1000, i * 30, []);            // half as fast as the clock
+  assert.deepEqual([slow.counts, slow.waited], [false, 0]);
+});
+
+test('the referee: nobody is ahead of the clock, and a run that is much too slow does not count', () => {
   const r = new Referee(gameOf('tram'), 5, { players: 1 }, 1000);
   assert.equal(r.take(1000, 600, []), 'early');
   assert.equal(r.take(2000, 60, [[70, 16]]), 'keys');
@@ -52,7 +101,7 @@ test('the referee: nobody is ahead of the clock, and a run that stood still does
   assert.equal(r.take(2100, 30, []), 'late');
   assert.equal(r.take(60000, 60 + 11 * HZ, []), 'long');
   assert.ok(r.counts);
-  assert.equal(r.take(2000 + PAUSE_MS + 3000, 70, []), null);
+  for (let i = 1; i <= 12; i++) assert.equal(r.take(2100 + i * 1500, 60 + i, []), null);
   assert.equal(r.counts, false);
 });
 

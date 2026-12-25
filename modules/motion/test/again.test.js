@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Bus } from '../../../shared/bus.js';
 import { MSG } from '../shared/ids.js';
+import { FLIGHT } from '../shared/defs/course.js';
 import { course } from '../client/course.js';
+import { createTools } from '../client/tools.js';
 import { provingStairs } from '../server/world/stairs.js';
 import { GATES } from '../server/world/flights.js';
 
@@ -72,6 +74,30 @@ test('after F5 one hears that the flight is over, and the same key still starts 
   assert.ok(elsewhere.toasts.length === 0 && !elsewhere.key('motion.again').when(), 'another world knows nothing of it');
   third.app.bus.emit('world:leave', {}); third.enter();
   assert.equal(third.key('motion.again').when(), false, 'whoever left and comes back begins anew');
+});
+
+test('the line of Drop says "up" behind exactly those gates whose next one lies higher', () => {
+  const p = page(), said = [], list = GATES.drop;
+  p.app.tryUse = name => name === 'shell' ? { objective: text => { said.push(text); return noop; } } : null;
+  for (let gate = 0; gate < list.length - 1; gate++) {
+    p.hear(MSG.run, { course: 'drop', startedAt: 1, gate, of: list.length - 1, best: 0, splits: [], against: [] });
+    assert.equal(/^Up/.test(said.at(-1)), list[gate + 1].y > list[gate].y, `behind gate ${gate}: ${said.at(-1)}`);
+  }
+  assert.equal(said[4], FLIGHT.drop.at[4]);
+});
+
+test('whoever builds is told nothing about moving, and a sentence that waits goes away', () => {
+  const said = [], player = { building: false }, app = { player, url: noop, bus: { on: noop }, net: { on: noop }, physics: {}, avatars: { emote: noop }, tryUse: () => ({ hint: (id, text, o) => said.push(o) }) };
+  const { motion } = createTools(app, []);
+  motion.hint('line', 'Swing.');
+  assert.equal(said[0].still(), true);
+  player.building = true;
+  assert.equal(said[0].still(), false);
+  motion.hint('glide', 'Glide.', { once: true });
+  assert.equal(said.length, 1);
+  player.building = false;
+  motion.hint('stairs', 'Four gates.', { still: () => false });
+  assert.equal(said[1].still(), false, 'its own reason counts as well');
 });
 
 test('the board behind the start shows every flight', () => {

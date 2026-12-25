@@ -44,7 +44,7 @@ export function weight(app, motion) {
     here += dt;
     if ((wait -= dt) > 0) return;
     wait = LOOK;
-    const flying = player.mode === 'air' || player.mode === 'glide', early = !told && here > LEARN && player.mode === 'walk' && !ui.anyOpen();
+    const flying = player.mode === 'air' || player.mode === 'glide', early = !told && here > LEARN && player.mode === 'walk' && !player.building && !ui.anyOpen();       // whoever builds is told afterwards
     if (!(flying || early) || line.phase === 'held' || line.phase === 'out' || !may()) { show(false); return; }
     const near = line.inReach() && input.wins(ID);
     show(flying && near);

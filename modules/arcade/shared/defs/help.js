@@ -13,8 +13,8 @@ export const HELP = [
   {
     id: 'arcade:tables', title: 'Tables and three letters', group: 'Playing',
     body: 'Every game has two tables. One is of all time and keeps the best run of every player. The other is of today and is empty again at midnight.\n\n'
-      + 'Ida has a line on each table of all time. She has had years to practise. Whoever stands above her and everybody else holds the top line, and the whole room hears about it.\n\n'
-      + 'Read them on the lit boards in the hall: go up to one and press [[interact.use]]. There you also turn the wheels for your three letters, which stand beside all your scores. A run that stood still for more than 15 seconds in all does not count. Matches against a friend pay tickets, but stand on no table.',
+      + 'Ida has a line on each table of all time. She has had years to practise, but her first evenings were no better than anybody\'s: after a run you read which of those you pass next. Whoever stands above her and everybody else holds the top line, and the whole room hears about it.\n\n'
+      + 'Read them on the lit boards in the hall: go up to one and press [[interact.use]]. There you also turn the wheels for your three letters, which stand beside all your scores. When you look away from the page the run waits for you: 20 seconds at a time, two minutes in all. After that it ends, and what you had counts. Matches against a friend pay tickets, but stand on no table.',
   },
   {
     id: 'arcade:tickets', title: 'Tickets and prizes', group: 'Playing',

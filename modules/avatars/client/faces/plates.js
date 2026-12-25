@@ -54,6 +54,12 @@ export function spread(items, n = items.length) {
   }
 }
 
+/** A name ends before the column of buttons at the right of an upright phone. ends: pixels from the left that belong to names, wide: of the whole screen. Whoever stands beyond the screen has none. */
+export function keepLeft(plate, ends, wide) {
+  if (ends >= wide - 1) return;
+  if (plate.x > wide) plate.on = false; else plate.x = Math.min(plate.x, ends - plate.w / 2);
+}
+
 /** Which step of writing suits a distance; the step it has now stays until the distance is clearly another one. */
 export function stepAt(distance, now = -1) {
   let step = 0;
@@ -66,15 +72,17 @@ export function createPlates(app, parts) {
   const { engine, ui, bus, store } = app, { THREE, camera } = engine, { h, root } = ui;
   const tags = new Map(), friends = new Set(), plates = new Map(), free = [], byElement = new Map(), view = new THREE.Matrix4(), from = [0, 0, 0], dir = [0, 0, 0];
   const layer = h('div.layer.is-hud.avatars-faces-plates', { 'aria-hidden': 'true' });
-  let order = [], wait = 0, turn = 0, wide = innerWidth, high = innerHeight, ready = false, failed = 0, asleep = false;
+  let order = [], wait = 0, turn = 0, wide = innerWidth, high = innerHeight, ends = Infinity, ready = false, failed = 0, asleep = false;
 
   // ── one plate ─────────────────────────────────────────────────────────
   const watch = new ResizeObserver(list => {
     for (const e of list) {
       const plate = byElement.get(e.target), box = e.borderBoxSize?.[0];
       if (plate && box) { plate.w = box.inlineSize; plate.h = box.blockSize; }
+      if (e.target === layer && box?.inlineSize) ends = box.inlineSize;             // the style sheet leaves room for the dock
     }
   });
+  watch.observe(layer);
   function make() {
     const dot = h('i.avatars-faces-dot'), tag = h('span.avatars-faces-tag'), name = h('b.avatars-faces-name'), state = h('span.avatars-faces-state', null, h('i'), h('i'), h('i'));
     const el = h('div.avatars-faces-plate', null, dot, tag, name, state);
@@ -181,6 +189,7 @@ export function createPlates(app, parts) {
     plate.on = true;
     plate.x = (sx + 1) * wide / 2;
     plate.y = (1 - sy) * high / 2;
+    keepLeft(plate, ends, wide);
     const step = stepAt(p.distance, plate.step), flags = p.flags & DOING;
     if (step !== plate.step) { plate.step = step; plate.el.dataset.step = step; }
     if (flags !== plate.flags) {

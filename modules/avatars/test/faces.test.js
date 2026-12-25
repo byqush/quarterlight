@@ -2,7 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Shelf, fitAll, fitHead, takeNext } from '../client/faces/portraits.js';
-import { spread, stepAt } from '../client/faces/plates.js';
+import { keepLeft, spread, stepAt } from '../client/faces/plates.js';
+import { createNews } from '../client/faces/news.js';
+import { becomeOf } from '../client/mirror/editor.js';
+import { EYE_COLORS, SKINS, randomRecipe } from '../../../client/kernel/avatars-recipe.js';
 import * as THREE from 'three';
 import { createArrivals, createBudget, lengthOf, momentOf } from '../client/faces/arrivals.js';
 import { rng } from '../../../shared/rng.js';
@@ -108,6 +111,102 @@ test('names: the size of the writing does not flicker at a border', () => {
   assert.equal(stepAt(8.6, 1), 1);
   assert.equal(stepAt(10, 0), 1);
   assert.equal(stepAt(30, 0), 3);
+});
+
+test('names end before the dock of an upright phone, and nowhere else', () => {
+  const at = (x, ends) => { const plate = { x, w: 80, on: true }; keepLeft(plate, ends, 390); return [plate.x, plate.on]; };
+  assert.deepEqual(at(350, 310), [270, true], 'the name of whoever stands behind the buttons');
+  assert.deepEqual(at(120, 310), [120, true]);
+  assert.equal(at(420, 310)[1], false, 'nobody beyond the screen is written at its edge');
+  assert.deepEqual(at(420, 390), [420, true], 'on every other screen nothing changes');
+});
+
+/** A room without a browser for the lines about who comes and goes. at(seconds) lets time pass. */
+function porch({ busy = '', party = [], friends = [] } = {}) {
+  const heard = {}, said = [], marks = new Map(), all = [{ id: 'me', me: true, y: 0 }], frames = [], engine = { time: 0, onUpdate: fn => frames.push(fn) };
+  const state = { busy };
+  createNews({
+    engine, bus: { on: (name, fn) => { heard[name] = fn; } }, players: { all: () => all, get: id => all.find(p => p.id === id) ?? null }, store: { get: () => ({ name: 'Overglass' }) },
+    input: { device: 'keys', glyph: () => 'O' }, net: { request: async () => ({ party: { members: party.map(id => ({ id })) } }) },
+    ui: { root: { classList: { contains: () => false } }, occupied: (...but) => (but.includes(state.busy) ? '' : state.busy), toast: text => said.push(text) },
+    tryUse: name => (name === 'social' ? { inParty: () => party.length > 0, isFriend: id => friends.includes(id) } : { marker: m => { marks.set(m.id, m); return () => marks.delete(m.id); } }),
+  });
+  return {
+    said, marks, state,
+    async pass(seconds) { await null; await null; for (const end = engine.time + seconds; engine.time < end;) { engine.time += 0.25; for (const fn of frames) fn(0.25); } },
+    come(id, more = {}) { const p = { id, name: id, y: 0, ...more }; all.push(p); heard['player:join']({ player: p }); return p; },
+    go(id) { heard['player:leave']({ player: all.find(p => p.id === id) }); all.splice(all.findIndex(p => p.id === id), 1); },
+  };
+}
+
+test('news: whoever comes and goes is named once, with a mark on the compass for a minute', async () => {
+  const p = porch();
+  p.come('Bob');
+  await p.pass(3);
+  assert.deepEqual(p.said, ['Bob has come to Overglass. O shows who is here.']);
+  assert.deepEqual([...p.marks.values()].map(m => [m.label, m.world, m.at().id]), [['Bob', false, 'Bob']]);
+  await p.pass(62);
+  assert.equal(p.marks.size, 0);
+  p.go('Bob');
+  await p.pass(14);
+  assert.equal(p.said[1], 'Bob has left Overglass.');
+  p.come('Bob'); await p.pass(11);
+  assert.match(p.said[2] ?? '', /^Bob has come/, 'after "has left" nobody comes back in silence');
+  assert.equal(p.marks.size, 1);
+  p.go('Bob'); await p.pass(30); p.come('Bob'); await p.pass(30); p.go('Bob'); await p.pass(30);
+  assert.equal(p.said.length, 3, 'whoever keeps coming and going is not named each time');
+});
+
+test('news: whoever loads the page again has not left, and keeps the mark', async () => {
+  const p = porch();
+  p.come('Bob'); await p.pass(3);
+  p.go('Bob'); await p.pass(8);
+  assert.equal([...p.marks.values()][0].at(), null, 'nothing to point at in between');
+  p.come('Bob'); await p.pass(20);
+  assert.deepEqual([p.said.length, p.marks.size], [1, 1]);
+});
+
+test('news: one line in ten seconds, none in a crowd, none in a race, none for the party or somebody blocked', async () => {
+  const two = porch();
+  two.come('Bob'); two.come('Cat');
+  await two.pass(6);
+  assert.equal(two.said.length, 1);
+  await two.pass(10);
+  assert.equal(two.said.length, 2);
+  two.come('Dot'); two.come('Eve');                                      // the fifth
+  await two.pass(30);
+  assert.equal(two.said.length, 3, 'from five people on nobody is announced');
+
+  const race = porch({ busy: 'race' });
+  race.come('Bob'); await race.pass(20);
+  assert.equal(race.said.length, 0);
+  race.state.busy = 'build'; await race.pass(2);
+  assert.equal(race.said.length, 1, 'whoever builds hears of it');
+  const late = porch({ busy: 'fight' });
+  late.come('Bob'); await late.pass(70); late.state.busy = ''; await late.pass(5);
+  assert.equal(late.said.length, 0, 'after a minute it is no news');
+
+  const mates = porch({ party: ['Bob'] }), hidden = porch(), brief = porch(), friend = porch({ friends: ['Bob'] });
+  mates.come('Bob'); hidden.come('Bob').y = -100000; brief.come('Bob'); brief.go('Bob'); friend.come('Bob');
+  for (const x of [mates, hidden, brief, friend]) await x.pass(5);
+  assert.deepEqual([mates.said.length, hidden.said.length, brief.said.length], [0, 0, 0]);
+  assert.deepEqual([friend.said.length, friend.marks.size], [1, 0], 'a friend has a mark there already');
+});
+
+test('mirror: whoever becomes a person has hair and brows, and bald stays a choice', () => {
+  const avatars = { colors: { skin: SKINS, eyes: EYE_COLORS }, random: () => randomRecipe() };
+  for (let seed = 0, n = 0; n < 60; seed++) {
+    const from = randomRecipe(seed);
+    if (from.kind === 'human') continue;
+    n++;
+    const memory = {}, person = becomeOf(avatars, memory, from, 'human');
+    assert.ok(person.hair.style !== 'none' && person.face.brows !== 'none', `${from.kind} ${seed}`);
+    for (const { color } of [person.top, person.bottom]) assert.ok(Math.hypot(...[1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) - parseInt(person.skin.slice(i, i + 2), 16))) > 60, `${from.kind} ${seed}: ${person.skin} in ${color} looks undressed`);
+    assert.equal(becomeOf(avatars, memory, from, 'human').hair.style, person.hair.style, 'the picture on the button shows what the click brings');
+    assert.equal(becomeOf(avatars, memory, becomeOf(avatars, memory, person, from.kind), 'human').hair.style, person.hair.style);
+    const bald = { ...person, hair: { ...person.hair, style: 'none' } };
+    assert.equal(becomeOf(avatars, memory, becomeOf(avatars, memory, bald, 'cat'), 'human').hair.style, 'none', 'who took the hair off keeps it off');
+  }
 });
 
 test('arrivals: begin with nobody, end with the whole body, and the window is gone', () => {

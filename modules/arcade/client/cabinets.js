@@ -4,6 +4,7 @@
 import { CITY, MSG, PROP, STATE } from '../shared/ids.js';
 import { gameOf } from '../shared/games/index.js';
 import { CABINET, growth, sizeOf } from '../shared/defs/cabinets.js';
+import { passes } from '../shared/defs/goals.js';
 import { sound } from './games.js';
 import { pointOf, points } from './lib.js';
 import { createStick } from './stick.js';
@@ -222,7 +223,7 @@ export function create(arcade) {
     if (me?.run?.run === r.run) leave(true);
     silent.delete(r.run);
     const why = r.removed ? 'The machine was taken away. ' : '';
-    if (r.score > 0) toast(`${why}${titleOf(r.game)}: ${points(r.score)} points${r.record ? ', the top line of this machine' : r.next ? `. ${points(r.next.score - r.score + 1)} more and you pass ${r.next.ida ? 'Ida' : r.next.initials}` : r.best ? ', your best run' : ''}.${r.tickets && !app.tryUse('economy') ? ` +${r.tickets} ${r.tickets === 1 ? 'ticket' : 'tickets'}.` : ''}`, r.record ? 'good' : 'info', 6500);
+    if (r.score > 0) toast(`${why}${titleOf(r.game)}: ${points(r.score)} points${r.record ? ', the top line of this machine.' : r.next ? `. ${points(r.next.score - r.score + 1)} more and you pass ${passes(r.next)}` : r.best ? ', your best run.' : '.'}${r.tickets && !app.tryUse('economy') ? ` +${r.tickets} ${r.tickets === 1 ? 'ticket' : 'tickets'}.` : ''}`, r.record ? 'good' : 'info', 6500);
     else if (why) toast(why.trim(), 'warn');
     if (!r.removed && !r.line) afterwards(r);
   });

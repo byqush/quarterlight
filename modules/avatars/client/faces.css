@@ -1,6 +1,8 @@
 /* Styles of client/faces: the names above people. Class names start with avatars-faces. */
 
 .layer.is-hud.avatars-faces-plates { display: block; z-index: 0; padding: 0; overflow: hidden; contain: strict; text-shadow: none; }
+/* The column of buttons at the right of an upright phone is no place for a name. plates.js asks how wide this layer is and lets names end there. */
+@media (max-width: 760px) and (orientation: portrait) { #ui[data-device=touch] .avatars-faces-plates { right: calc(max(0.6rem, var(--safe-r)) + var(--dock)); } }
 #ui[data-mode=title] .avatars-faces-plates, #ui[data-mode=travel] .avatars-faces-plates, #ui[data-mode=photo] .avatars-faces-plates { visibility: hidden; }
 
 .avatars-faces-plate {

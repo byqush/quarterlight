@@ -22,7 +22,11 @@ Rules in `shared/games/<id>.js` (pure, 60 steps a second), pictures and sounds i
 
 The rules of a game stand on the glass until the first press; until then no clock runs, there is no seed, and nothing is counted (`arcade.start`). After "Again" they show for about one second, because somebody has just pressed. A run for two starts by the clock of the server, with a longer count when one of them has never played that game.
 
-Whoever begins at a machine for two asks their party and whoever stands near (`server/cabinets/ring.js`): one key, eight seconds. Alone one can begin all the same.
+A page out of sight stands still, and its run waits: 20 seconds at a time, two minutes in all. After that the house ends it, and what was reached counts (`server/referee.js`).
+
+What to aim for next stands in `shared/defs/goals.js`: three early scores of Ida's for every game, on the way to her line, and one sentence for whoever got nothing. The early scores are only ever `next`, never a line on a table.
+
+Whoever begins at a machine for two asks their party and whoever stands near (`server/cabinets/ring.js`): one key, twenty seconds. Alone one can begin all the same.
 
 ## Service `arcade`
 
@@ -37,7 +41,7 @@ Whoever begins at a machine for two asks their party and whoever stands near (`s
 
 | Event | |
 | --- | --- |
-| `arcade:score { userId, cabinet, score, record }` | once for every person and counted run, solo or together. `cabinet` is the game, for example `tram`. `record`: a new top line, above everybody and above Ida. Not for a match against a friend, not for a run that stood still |
+| `arcade:score { userId, cabinet, score, record }` | once for every person and counted run, solo or together. `cabinet` is the game, for example `tram`. `record`: a new top line, above everybody and above Ida. Not for a match against a friend, not for a run that was more than 15 seconds slower than the clock |
 | `arcade:run { userId, game, run, score, frames, counts, mode, won, partner, state, room, prop }` | for every run that has ended, counted or not |
 | `arcade:mended { userIds }` | the broken cabinet has been mended |
 
@@ -49,7 +53,7 @@ All names stand in `shared/ids.js`, all shapes in `docs/squads/L16.md`.
 | --- | --- |
 | `arcade.play`, `arcade.keys`, `arcade.leave`, `arcade.watch` | playing and watching at a cabinet. After a broken line a page asks `arcade.watch { id, run }` for its own run; when the server has none like it, the answer is `{ run: 0, was }` with `was: { score }` if the house has written it down and null if it is lost |
 | `arcade.mine` | what somebody has done at the broken cabinet |
-| `arcade.tables { game }` | `{ game, ever, today, mine, mineToday, next, tickets }`. `ever` and `today` are at most ten lines `{ rank, userId, name, initials, score, at, ida }`; `mine` and `mineToday` are the own line wherever it stands, or null; `next` is the line above the own best, or null. Ida has `ida: true` and no `userId` |
+| `arcade.tables { game }` | `{ game, ever, today, mine, mineToday, next, tickets }`. `ever` and `today` are at most ten lines `{ rank, userId, name, initials, score, at, ida }`; `mine` and `mineToday` are the own line wherever it stands, or null; `next` is the line above the own best, or an early score of Ida's when that is nearer (then with `when` and `label`), or null. Ida has `ida: true` and no `userId` |
 | from the server | `arcade.begin`, `arcade.live`, `arcade.result`, `arcade.next`, `arcade.record` |
 
 Room state: `arcade.cab.<prop id>` what goes on at a machine; `arcade.tops` the top line of every game; `arcade.lines { <game>: n }` counts up when something on the tables of a game has changed, so whoever shows them asks again; `arcade.broken`.

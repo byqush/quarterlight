@@ -118,6 +118,34 @@ export function createThumbs(app, host, after) {
   };
 }
 
+/** How far two colours '#rrggbb' lie apart: 0 to 441. */
+const farBetween = (a, b) => Math.hypot(...[1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)));
+/** The first skin of a person: the usual one, or, when that is nearly the colour of the trousers or the shirt and they would look undressed, the one that differs most. */
+function skinBeside({ top, bottom }, skins) {
+  const apart = s => Math.min(farBetween(s, top.color), farBetween(s, bottom.color));
+  return apart(skins[3]) > 90 ? skins[3] : [1, 3, 5, 7].map(i => skins[i]).reduce((a, b) => (apart(b) > apart(a) ? b : a));
+}
+
+/**
+ * The same look with another kind of body. Another body wants another kind of skin: each keeps its own in memory. Most bodies are dealt without hair, so whoever
+ * becomes a person gets some, and brows; bald is only who was a bald person before. memory.dealt is one stranger for as long as the mirror is open: the small
+ * picture shows what the click will bring.
+ */
+export function becomeOf({ colors, random }, memory, look, kind) {
+  memory[look.kind] = { skin: look.skin, eye: look.face.eyeColor, bald: look.hair.style === 'none' };
+  const known = memory[kind], skin = known?.skin ?? (kind === 'human' ? skinBeside(look, colors.skin) : COATS[kind]?.[0] ?? look.skin);
+  const eyeColor = known?.eye ?? (PEOPLE.has(kind) ? (PEOPLE.has(look.kind) ? look.face.eyeColor : colors.eyes[1]) : PEOPLE.has(look.kind) ? LIGHTS[0] : look.face.eyeColor);
+  const next = { ...look, kind, skin, face: { ...look.face, eyeColor } };
+  if (kind !== 'human' || known?.bald || look.hair.style !== 'none') return next;
+  const whole = l => l.kind === 'human' && l.hair.style !== 'none' && l.face.brows !== 'none';
+  let { dealt } = memory;
+  while (!dealt || !whole(dealt)) dealt = random();
+  memory.dealt = dealt;
+  next.hair = { ...look.hair, style: dealt.hair.style };
+  if (look.face.brows === 'none') next.face.brows = dealt.face.brows;
+  return next;
+}
+
 /**
  * One tab of plain parts. get() -> look, change(look, { focus, key, react }): key joins quick changes of one kind (dragging a colour) into one step.
  * memory: the colours each kind of body had last, kept by the caller, so that a look at the other kinds costs nothing.
@@ -166,13 +194,7 @@ export function createPlain(app, { tab, get, change, focus, thumbs, memory = {},
   const partColor = (part, key, label, view) => palette(label, COLORS, l => l[part][key], (l, hex) => ({ ...l, [part]: { ...l[part], [key]: hex } }), view);
 
   // ── the tabs ────────────────────────────────────────────────────────────
-  /** Another kind of body wants another kind of skin: each keeps its own. */
-  function become(look, kind) {
-    memory[look.kind] = { skin: look.skin, eye: look.face.eyeColor };
-    const known = memory[kind], skin = known?.skin ?? (kind === 'human' ? colors.skin[3] : COATS[kind]?.[0] ?? look.skin);
-    const eyeColor = known?.eye ?? (PEOPLE.has(kind) ? (PEOPLE.has(look.kind) ? look.face.eyeColor : colors.eyes[1]) : PEOPLE.has(look.kind) ? LIGHTS[0] : look.face.eyeColor);
-    return { ...look, kind, skin, face: { ...look.face, eyeColor } };
-  }
+  const become = (look, kind) => becomeOf(app.avatars, memory, look, kind);
   const KIND = { id: 'kind', title: 'Who', list: 'kind', view: 'full', shot: 'body', get: l => l.kind, set: become, put: become };
   const BUILD = { id: 'build', title: 'Build', list: 'build', view: 'full', shot: 'build', get: l => l.build, put: (l, build) => ({ ...l, build }) };
 

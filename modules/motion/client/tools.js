@@ -32,8 +32,10 @@ export function createTools(app, sheets) {
     calm: () => !!app.settings.get('camera.comfort') || app.ui.root.classList.contains('calm'),
     /** Shakes the gamepad, 0..1 each. Does nothing without one. */
     rumble(strong, weak, ms) { app.input.rumble?.(strong, weak, ms); },
-    /** One quiet sentence, once per player, when the shell is there. keys: [[action.id]] in the text. */
-    hint(id, text, opts) { app.tryUse('shell')?.hint(`motion.${id}`, text, opts); },
+    /** One quiet sentence, once per player, when the shell is there. keys: [[action.id]] in the text. All of them speak of moving: whoever builds has other things on their mind. */
+    hint(id, text, { still, ...opts } = {}) {
+      if (!app.player.building) app.tryUse('shell')?.hint(`motion.${id}`, text, { ...opts, still: () => !app.player.building && still?.() !== false });
+    },
     /** fn() runs once the services of all modules exist. */
     later: fn => later.push(fn),
   };
