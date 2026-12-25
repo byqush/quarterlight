@@ -94,15 +94,15 @@ Time by which pictures of more than 24 ms were too long, in the first three seco
 Memory, measured for the first time. What the page lays on the graphics card, at 1600x900 and quality 2: 149 MB at the title, 373 MB in the city, 277 MB in The Tuppenny, 454 MB in The Chutes. The largest pieces are the pictures of the blocks (88 MB) and the light of the
 world (90 MB in the city, 160 MB in the largest worlds). On a computer whose graphics chip has no memory of its own, the browser needs two to three gigabytes for one page in all, most of it in its process for graphics. Ten pages at once fill a machine with 32 GB.
 
-**Firefox** (162, on the same laptop, 1280x720). It draws what Edge draws. It was slow to start, because it cannot say whether a program is built, builds one after the other while the page stands still, and got
-the first answer of the server after nine hundred files. Measured while five other pages were drawing:
+**Firefox** (162, on the same laptop, 1280x720) draws what Edge draws, and a world, a race and the city run at 16.7 ms per picture. Only its start was slow: it cannot say whether a program is built, builds one after
+the other while the page stands still, and got the first answer of the server behind nine hundred files. Eight starts by turns, with four other pages drawing on the same machine:
 
 | | before | now |
 | --- | --- | --- |
-| The title stands after | 14 to 22 s | 1.5 to 3 s |
-| Longest standstill until then | 3.4 s | 1.6 s |
-| The city, a world of one's own, a race | 33 ms per picture | 16.7 ms, the slowest of a hundred 16.7 to 33 |
+| The title stands after | 4.0, 4.1, 4.3 and 7.7 s | 1.2, 1.4, 1.4 and 2.4 s |
+| PLAY to the city | 3.7 to 4.3 s, once 14 s | 3.2 to 4.4 s |
 
+While the title stands there, and for some seconds in the city, Firefox still stops now and then for half a second, once for each larger program. That is its driver, and nothing in the page can change it.
 Safari was not there to be tried.
 
 The six journeys: Newcomer, Friends, Maker, Player, Seeker (the whole Hunt in 491 s) and Trouble run from beginning to end.
