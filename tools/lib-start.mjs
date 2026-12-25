@@ -2,13 +2,14 @@
 // Written for a person, not for a developer: every message says what is happening or what to do next, and nothing is fetched,
 // brought back or moved to another port before that person has typed a letter. The parts are in lib-launch.mjs.
 import { spawn, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { addressesHere } from '../modules/ops/server/doors.js';
 import { deskOf } from '../modules/ops/server/files.js';
 import { addressOf } from '../modules/ops/shared/words.js';
 import { ROOT, help, isMain, parse, wantsHelp } from './lib-args.mjs';
-import { checkDisk, checkNode, checkParts, checkPort, checkWorlds, createSupervisor, elsewhere, hasOwner, lastOneSaved, networkKind, otherLauncher, otherWorlds, plain, terminalQr, whoAnswers } from './lib-launch.mjs';
+import { checkDisk, checkNode, checkParts, checkPort, checkWorlds, createSupervisor, databaseOf, elsewhere, hasOwner, lastOneSaved, networkKind, otherLauncher, otherWorlds, plain, terminalQr, whoAnswers } from './lib-launch.mjs';
 
 export { lanAddresses } from '../modules/ops/server/files.js';
 
@@ -166,7 +167,7 @@ export async function launch(argv, given = {}) {
       if (worlds.state === 'bad' && !await boss.offer([worlds.text])) stopWith('Nothing was started and nothing was changed.');
       const owned = opts.lan && await hasOwner(opts.data);
       if (opts.lan) deps.say(...MEANING, '');
-      if (!boss.running) deps.say('Starting. The first time, the city has to be built, which takes a little longer ...');
+      if (!boss.running) deps.say(existsSync(databaseOf(opts.data)) ? `Starting with your worlds in ${opts.data} ...` : 'Starting. The first time, the city has to be built, which takes a little longer ...');
       const end = await boss.run({ open: owned, want: opts.lan });
       if (end.text === 'stopped') stopWith('Quarterlight has stopped. Your worlds are saved up to that moment. Start it again to go on.');
       if (!end.ok) stopWith(`Quarterlight could not start: ${plain(end.text)}`, `The last messages are in ${deskOf(opts.data).log}`);

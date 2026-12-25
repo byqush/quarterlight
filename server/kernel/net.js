@@ -24,7 +24,7 @@ const FORGET_MS = 60000;                 // limits outlive a reconnect by this l
 const TAKEN_OVER = 'You opened Quarterlight in another tab, and there is only one of you.';
 const NEUTRAL = 'That did not work. Try again in a moment.';
 
-export const CLOSE = { REPLACED: 4000, KICKED: 4001, GOING_AWAY: 1001, POLICY: 1008, UNSAVED: 1011 };
+export const CLOSE = { REPLACED: 4000, KICKED: 4001, GOING_AWAY: 1001, POLICY: 1008, UNSAVED: 1011, RESTARTING: 1012 };
 
 /** Allows `count` uses at once and refills them over `seconds`. */
 export class Bucket {
@@ -366,11 +366,12 @@ export function createNet(kernel) {
     _setRoom(userId, room) { const line = lines.get(userId); if (line) line.room = room; },
     /** A handler returns this to have fn run right after its answer was sent. */
     _answerThen: (value, fn) => new Answer(value, fn),
-    async _close() {
+    /** back: somebody starts us again at once, so nobody has to go home. */
+    async _close({ back = false } = {}) {
       closing = true;
       clearInterval(beat);
-      // 1001 tells a page that everything was saved. After any other code it sends its last blocks once more when the server is back.
-      const code = kernel.rooms?._unsaved ? CLOSE.UNSAVED : CLOSE.GOING_AWAY;
+      // 1001 and 1012 tell a page that everything was saved. After any other code it sends its last blocks once more when the server is back.
+      const code = kernel.rooms?._unsaved ? CLOSE.UNSAVED : back ? CLOSE.RESTARTING : CLOSE.GOING_AWAY;
       const open = [...lines.values()].map(({ ws }) => new Promise(done => {
         if (ws.readyState === 3) { done(); return; }
         ws.once('close', done);

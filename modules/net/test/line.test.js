@@ -451,7 +451,7 @@ test('the server starts again: everybody goes on where they stood', async () => 
     await sleep(80);
     const code = ann._closed;
     await s.stop();
-    assert.equal(await code, 1001, 'the page can say that the house restarts');
+    assert.equal(await code, 1001, 'the page can say that the place has been closed');
 
     s = await server({ only: ONLY, data });
     ann.url = s.url;

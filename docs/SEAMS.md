@@ -7,7 +7,7 @@ everything else is looked up at call time.
 ## Server (`server/kernel/`)
 
 `server/main.js` reads flags (`--port 2525 --host 127.0.0.1 --data data --only core,race --open --quiet --dev`), calls `createKernel(opts)` from `index.js`, prints
-`READY http://127.0.0.1:<port>/` and stops cleanly on Ctrl+C, SIGTERM, or when its stdin closes while `--watch-parent` is set. `--port 0` picks a free port.
+`READY http://127.0.0.1:<port>/` and stops cleanly on Ctrl+C, SIGTERM, or when its stdin closes while `--watch-parent` is set. The word `back` on stdin before that means that it is started again at once: then the pages say "restarting" and not "closed". `--port 0` picks a free port.
 
 `export async function createKernel(opts) -> kernel` in `index.js`. opts: `port, host, dataDir, only, quiet, dev, modulesDir`. In this order:
 

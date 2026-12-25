@@ -78,15 +78,16 @@ export async function createKernel(opts = {}) {
       for (const t of timers) if (owner === undefined || t.owner === owner) { clearTimeout(t.handle); timers.delete(t); }
       for (const [name, s] of services) if (owner === undefined || s.owner === owner) services.delete(name);
     },
-    close: () => closing ??= close(),
+    /** opts.back: the server is started again at once, and the pages say so. */
+    close: opts => closing ??= close(opts),
   };
 
   /** Works at any moment, also after a start that failed halfway. One part that fails does not keep the others from saving. */
-  async function close() {
+  async function close(opts) {
     const steps = [
       () => { if (ready) kernel.db._playing(false); },      // a start that failed has waited long enough already
       () => kernel.bus.emit('server:stop', {}),
-      () => kernel.rooms?._close(), () => kernel.worlds?._close?.(), () => kernel.net?._close(), () => kernel.http?._close(), () => kernel.modules?._stop(),
+      () => kernel.rooms?._close(), () => kernel.worlds?._close?.(), () => kernel.net?._close(opts), () => kernel.http?._close(), () => kernel.modules?._stop(),
       () => kernel._release(), () => kernel.db?._close(),
     ];
     for (const step of steps) {

@@ -34,7 +34,7 @@ export function dropData(dir) {
 /**
  * Starts server/main.js and waits for its READY line.
  * opts: port, host, only (list of modules, the hub comes along), data (folder to keep), dev, quiet, file (another entry file), onLine(line, isError), timeout.
- * Returns { url, port, dataDir, child, exited, lines, tail(n), stop() }.
+ * Returns { url, port, dataDir, child, exited, lines, tail(n), stop({ back }) }. back: it is started again at once, and the pages say so.
  */
 export async function startServer(opts = {}) {
   const { host = '127.0.0.1', only = null, data = null, dev = false, quiet = false, file = SERVER_FILE, onLine = null, timeout = 60000 } = opts;
@@ -90,8 +90,8 @@ export async function startServer(opts = {}) {
 
   const tail = (n = 25) => lines.slice(-n).join('\n');
   let stopping = null;
-  const stop = () => stopping ??= (async () => {
-    child.stdin.end();                            // --watch-parent: a closed stdin means "save and leave"
+  const stop = ({ back = false } = {}) => stopping ??= (async () => {
+    child.stdin.end(back ? 'back\n' : '');       // --watch-parent: a closed stdin means "save and leave", the word before it that a new start follows
     const timer = setTimeout(killNow, STOP_MS);
     const how = await exited;
     clearTimeout(timer);

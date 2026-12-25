@@ -16,7 +16,7 @@ const HELP = `${NAME}
   --open                open the browser when ready
   --quiet               show only warnings and errors
   --dev                 show debug lines and full stack traces
-  --watch-parent        stop when the standard input closes (used by the tools)
+  --watch-parent        stop when the standard input closes (used by the tools; the word "back" before that says that a new start follows)
 `;
 
 function readFlags() {
@@ -49,16 +49,17 @@ for (const out of [process.stdout, process.stderr]) out.on('error', () => {});
 const flags = readFlags();
 if (flags.help) { process.stdout.write(HELP); process.exit(0); }
 
-let kernel = null, stopping = false;
-async function stop(code) {
+let kernel = null, stopping = false, lastWord = '';
+/** back: somebody starts us again at once. After a fault the launcher does. */
+async function stop(code, back = code !== 0) {
   if (stopping) process.exit(1);         // asked twice: leave now
   stopping = true;
   setTimeout(() => process.exit(1), STOP_LIMIT_MS).unref();
-  if (kernel) { kernel.log.info('saving and closing'); await kernel.close(); }
+  if (kernel) { kernel.log.info('saving and closing'); await kernel.close({ back }); }
   process.exit(code);
 }
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(signal, () => stop(0));
-if (flags['watch-parent']) process.stdin.on('end', () => stop(0)).on('error', () => stop(0)).resume();
+if (flags['watch-parent']) process.stdin.on('data', text => { lastWord = `${lastWord}${text}`.slice(-20); }).on('end', () => stop(0, /\bback\b/.test(lastWord))).on('error', () => stop(0));
 
 /** An error nobody caught. When it comes from a module, that module gets the blame and the platform keeps running. */
 function uncaught(err, fatal) {

@@ -1,5 +1,6 @@
 // The first minute: a dark arcade, one lit cabinet, PRESS START, a name, and the fall through the glass into the world.
 import { LIMITS } from '../../shared/constants.js';
+import { SIGN_IN } from './net.js';
 import { eyeButton } from './ui-dom.js';
 import { readLast, watchLast } from './ui-last.js';
 import { createStage } from './ui-title-stage.js';
@@ -50,6 +51,9 @@ export function createTitle(app) {
     const crt = h('div.crt', { hidden: true }), prompt = h('button.title-start', { onclick: start, data: { autofocus: '' } }, 'PRESS START');
     const corner = h('button.ghost.title-settings', { onclick: () => ui._settings.open() }, icon('sliders-horizontal'), 'Settings');
     let page = null, started = false, over = false, typed = '', held = null, asked = false, early = '';      // held: the name with a password somebody asked for, as the server tells it. asked: the way to "Sign in" led over that question. early: letters typed while the glass is still coming closer
+    /** Whoever comes from "You are signed out" finds the form open, with their name in it. */
+    let signIn = null;
+    try { signIn = known ? null : sessionStorage.getItem(SIGN_IN); sessionStorage.removeItem(SIGN_IN); } catch { /* no storage: PRESS START */ }
     root.classList.add('title');
     root.append(h('h1.sr-only', null, 'Quarterlight. What would you build?'), prompt, corner, crt);
 
@@ -63,6 +67,7 @@ export function createTitle(app) {
     app.engine.canvas.addEventListener('click', start);           // not pointerdown: the click after it would press what the glass shows by then
     root.addEventListener('escape', e => { if (over) return; e.preventDefault(); back(); });       // the last second of the fall belongs to the world already
     fit();
+    if (signIn) { typed = signIn; setTimeout(start, 350); }
 
     function start() {
       if (started || over) return;
@@ -71,7 +76,7 @@ export function createTitle(app) {
       prompt.hidden = true;
       if (app.settings.get('shell.flashes') !== false) stage.flash();
       stage.go('glass', 1.25);
-      setTimeout(() => { stage.idle(false); crt.hidden = false; show(known ? 'continue' : 'guest'); }, ui._calm() ? 60 : 720);
+      setTimeout(() => { stage.idle(false); crt.hidden = false; show(known ? 'continue' : signIn ? 'signin' : 'guest'); }, ui._calm() ? 60 : 720);
       crt.inert = !ui._calm();
       early = '';
       if (crt.inert) setTimeout(() => {

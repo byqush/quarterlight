@@ -298,7 +298,7 @@ const COMMANDS = {
   server: ['server restart | kill | stop | start', 'kill: like a power cut', async (p, [what], s) => {
     if (!s.server) throw new Error('this session uses the server of another one');
     const { port } = s.server;
-    if (what === 'kill') { s.server.child.kill('SIGKILL'); await s.server.exited; } else if (what !== 'start') await s.server.stop();
+    if (what === 'kill') { s.server.child.kill('SIGKILL'); await s.server.exited; } else if (what !== 'start') await s.server.stop({ back: what === 'restart' });
     if (what === 'stop' || what === 'kill') return 'the server is gone. Bring it back with: server start';
     s.server = await startServer({ port, only: s.opts.only, data: s.data });
     s.url = s.server.url;

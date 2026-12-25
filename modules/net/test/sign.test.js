@@ -107,3 +107,15 @@ test('the server is gone during the game, and one goes through a door after that
     for (const mode of ['play', 'build', 'watch', 'travel', 'play']) { store.set('mode', mode); assert.match(seen() ?? `nothing in the mode ${mode}`, /^The server is restarting\. /); }
   } finally { mock.timers.reset(); }
 });
+
+test('a place that was closed for tonight says so, and does not promise to be back in a moment', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { bus, seen } = page();
+    bus.emit('net:lost', { restart: true, closed: true });
+    for (const ms of [3000, 60000, 600000]) { mock.timers.tick(ms); assert.match(seen() ?? 'nothing', /^Quarterlight has been closed\. /); }
+    bus.emit('net:back', {});
+    mock.timers.tick(10);
+    assert.match(seen() ?? 'nothing', /^You are back/);
+  } finally { mock.timers.reset(); }
+});

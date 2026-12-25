@@ -10,7 +10,8 @@ const PROBE = 1500, GIVE_UP = 4000;                          // ms without any f
 const LOOK = 250;                  // ms between two looks at that
 const SEND_AGE = 5000;             // an unanswered message older than this is no longer worth delivering
 const QUEUE_MAX = 200;
-const RESTART = 1001, UNSAVED = 1011;      // close codes: the server stops and will be back. The second: it could not save everything
+const CLOSED = 1001, RESTART = 1012, UNSAVED = 1011;      // close codes: the server stops; it stops and is back at once; it could not save everything
+export const SIGN_IN = 'ql.signin';                        // the name whose form the title opens by itself after "You are signed out"
 // Block edits are kept until the server has answered them. After a break they are sent again and say what stood there when they were made, so that
 // the server can leave alone what somebody else has built there since. What does not make it is counted and said.
 const EDITS_MAX = 600, EDITS_BYTES = 16 * 1024 * 1024;       // more than this cannot wait
@@ -482,7 +483,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null, relo
     editTimer = 0;
     for (const e of edits) { e.at = 0; e.again = true; }
     const was = greeted;
-    if (was) goodbye = code === RESTART;
+    if (was) goodbye = code === RESTART || code === CLOSED;
     const stays = code === UNSAVED && unsaved.has(here()) && done.length > 0;
     greeted = settled = false;
     held = [];
@@ -490,7 +491,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null, relo
     if (was) {
       net.online = false;
       app.store.set('online', false);
-      if (!stopped) app.bus.emit('net:lost', { restart: code === RESTART || code === UNSAVED });
+      if (!stopped) app.bus.emit('net:lost', { restart: goodbye || code === UNSAVED, closed: code === CLOSED });
       if (!stopped && stays) app.ui?.toast('The server stopped before it could save. Leave this page open: it remembers your blocks and puts them back when the server runs again.', { kind: 'warn' });
     }
     if (!stopped) again();
@@ -647,7 +648,13 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null, relo
     stop();
     // final: sent away or signed out, so there is nothing here to go on with. Otherwise another tab has taken over, and this one may take it back.
     // Whoever is turned back before they are in any world comes from the title: a way back to it would lead in a circle.
-    if (d.ended) app._halt('YOU ARE SIGNED OUT', 'Your session on this server has ended. Sign in again to go on.', 'Sign in');
+    if (d.ended) {
+      const me = app.store.get('me');
+      app._halt('YOU ARE SIGNED OUT', 'Your session on this server has ended. Sign in again to go on.', 'Sign in', () => {
+        try { if (me && !me.guest) sessionStorage.setItem(SIGN_IN, me.name); } catch { /* then PRESS START and the way from there */ }
+        location.reload();
+      });
+    }
     else if (d.final && !inside) app._halt('THIS DOOR STAYS SHUT', `${d.reason || 'The server closed this connection.'}\nThere is no way on from this page. Whoever looks after this place can help.`, null);
     else if (d.final) app._halt('YOUR GAME ENDS HERE', d.reason || 'The server closed this connection.', 'Back to the title');
     else app._halt('THE GAME GOES ON WITHOUT THIS PAGE', d.reason || 'The server closed this connection.', 'Continue here');

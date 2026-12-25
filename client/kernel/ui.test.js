@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createHttp } from './http.js';
 import { createBanners, nextToast } from './ui-feedback.js';
 import { readLast, writeLast } from './ui-last.js';
-import { keyLines, touchLines } from './ui-overlays.js';
+import { helpPages, keyLines, searchPages, touchLines } from './ui-overlays.js';
 import { deviceOf, signOf } from './ui-signs.js';
 import { openBrowser } from '../../tools/lib-browser.mjs';
 import { server } from '../../tools/testkit.mjs';
@@ -201,4 +201,10 @@ test('from the title: a name with a password, CONTINUE to the same spot, a door 
     await browser?.close().catch(() => {});
     await s.stop();
   }
+});
+
+test('the handbook finds a page by a word that it is about without using it, before those that only mention it', () => {
+  const pages = helpPages([{ id: 't:doors', title: 'Doors', body: 'A backup of the key hangs beside the door.' }, { id: 't:copies', title: 'Copies of everything', body: 'The computer keeps the last days.', words: ['backup', 'restore'] }]);
+  assert.deepEqual(searchPages(pages, ['backup']).map(p => p.id), ['t:copies', 't:doors']);
+  assert.deepEqual(searchPages(pages, ['restore', 'days']).map(p => p.id), ['t:copies']); assert.deepEqual(searchPages(pages, ['gravity']), []);
 });

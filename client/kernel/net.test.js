@@ -79,6 +79,8 @@ test('once it saves again only the last ten seconds count, and after a proper go
     assert.deepEqual(p.told, [], 'nothing is missing');
     p.answer(); p.saving(false); p.build(3);
     assert.deepEqual((await p.again(1001, 'wednesday')).cells(), [], 'everything was saved');
+    p.saving(false); p.build(4);
+    assert.deepEqual((await p.again(1012, 'thursday')).cells(), [], 'and so it was before a restart');
     assert.deepEqual(p.told, []);
   } finally { back(); }
 });

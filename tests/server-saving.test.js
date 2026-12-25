@@ -111,12 +111,12 @@ test('trouble that comes and goes is told once, and another reason once more', (
 });
 
 test('a server that could not save says goodbye with another code, so pages send their last blocks again', async () => {
-  for (const broken of [false, true]) {
+  for (const [broken, back, code] of [[false, false, 1001], [false, true, 1012], [true, true, 1011]]) {
     const s = await start(), { people: [ann] } = await meeting(s), ended = new Promise(done => ann.ws.once('close', done));
-    const stop = async () => { assert.equal((await ann.edit([30, 20, 30, stone(s)])).ok, true); await s.kernel.close(); };
+    const stop = async () => { assert.equal((await ann.edit([30, 20, 30, stone(s)])).ok, true); await s.kernel.close({ back }); };
     try {
       if (broken) await unwritable(s, stop).catch(err => { if (!/not open/.test(err.message)) throw err; }); else await stop();
-      assert.equal(await ended, broken ? 1011 : 1001);
+      assert.equal(await ended, code, 'closed for good, back at once, or not everything saved');
     } finally { await s.stop(); }
   }
 });

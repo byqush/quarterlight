@@ -24,7 +24,7 @@ The design, the messages and the owners of all files, those of the kernel includ
 ## Events
 
 Server bus, from the kernel: `room:lost { room, player, until }`, `room:back { room, player }`, `player:refused { room, player, why, built }` (`built`: blocks had been put around them, and they were let out), `net:strike { user, why }`.
-Browser bus, from the kernel: `net:lost { restart }` (`restart`: the server said goodbye itself), `net:back`.
+Browser bus, from the kernel: `net:lost { restart, closed }` (`restart`: the server said goodbye itself; `closed`: and nobody starts it again right away), `net:back`.
 
 **Public fields of a player:** `extra.lost` (server time until which the place is kept), `extra.watched` (how many are watching), `extra.unwatched` (does not want to be watched).
 
@@ -54,7 +54,7 @@ A page may wish for a place (`at` in `travel` and `resume`). It gets it only whe
 `client/kernel/net.js` keeps every block edit until the server has answered it, however long that takes and also when the world has to be loaded anew. Then it is sent again, once.
 
 - **Theirs stays.** Each edit says what stood in its cells when it was made. When it comes late, `server/kernel/room-edits.js` leaves out the cells that hold something else by now.
-- **A server that is cut off** loses about its last second. `hello` carries `run`, another one after every start. If it changed without a goodbye (close code 1001), the page asks once more for the blocks and things
+- **A server that is cut off** loses about its last second. `hello` carries `run`, another one after every start. If it changed without a goodbye (close code 1001 or 1012), the page asks once more for the blocks and things
   that were answered in the last ten seconds, or since the server said that it cannot save (`world.saving`), and still stand as this person left them.
 - **What does not make it is said**, once and with its number: "3 blocks did not make it." and why. `net._missed` counts, `settleUp` speaks.
 - **What is too far away for a visitor** (240 m) waits in the page until they are within 140 m of it, and that is said once.

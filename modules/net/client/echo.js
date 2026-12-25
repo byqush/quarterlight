@@ -189,12 +189,14 @@ export function createSign(app, onBack) {
   app.ui.hud({ id: 'net.line-way', slot: 'top', order: 5, modes: ['travel'], mount(el) { places.way = el; move(); } });
   app.store.on('mode', () => { move(); trying?.(); });
 
-  app.bus.on('net:lost', ({ restart } = {}) => {
+  app.bus.on('net:lost', ({ restart, closed } = {}) => {
     clearTimeout(timer);
     trying = null;
     const show = () => {
       shown = true;
       if (app.tryUse('ops')?.shut?.()) { say('poor', 'The doors are closed', 'Leave this page open, and you come back by yourself when they open again.'); return; }
+      // Nobody should sit and wait for a place that has been closed for tonight. It says so once, and nothing gets worse from waiting.
+      if (closed) { say('fair', 'Quarterlight has been closed', 'Everything is saved. Come back when it is opened again. If you leave this page open, you come back by yourself.'); return; }
       const n = app.net._waiting?.() ?? 0, kept = n ? `Your place is kept, and your last ${n === 1 ? 'block' : `${n.toLocaleString('en-US')} blocks`} with it.` : 'Your place is kept.';
       say('fair', restart ? 'The server is restarting' : 'Connection lost', `${kept} You come back by yourself.`);
       timer = setTimeout(() => {

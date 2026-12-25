@@ -295,11 +295,12 @@ export function createSupervisor(o) {
       return false;
     }
   }
-  async function halt() {
+  /** back: it is started again at once. Otherwise the pages say that the place has been closed. */
+  async function halt(back = false) {
     const s = server;
     server = null;                       // from here on its end is wanted
     lost = '';
-    if (s) await s.stop();
+    if (s) await s.stop({ back });
     gone = null;
     if (!lost) return;
     const why = { full: 'the disk is full', locked: 'another program holds the file with the worlds' }[heldBy(lost)] ?? `the last messages are in ${desk.log}`;
@@ -332,7 +333,7 @@ export function createSupervisor(o) {
     const who = plain(wish.by) || 'Somebody', was = open;
     let done;
     say('', { restart: `${who} asked for a restart. Saving the worlds ...`, network: `${who} wants to ${wish.open ? 'open' : 'close'} the doors. Saving the worlds ...`, restore: `${who} wants to go back to an earlier copy. Saving the worlds ...` }[wish.do]);
-    await halt();
+    await halt(true);
     if (wish.do === 'restart') done = { ok: await bring(was), text: 'Quarterlight was restarted.' };
     else if (wish.do === 'restore') done = await goBack(wish.file, was);
     else if (wish.open && !await hasOwner(dataDir)) { done = { ok: false, text: 'The doors stay closed: nobody runs this place yet. Create an account on this computer first.' }; await bring(false); }
@@ -427,7 +428,7 @@ export function createSupervisor(o) {
             if (Date.now() - ownerAt < (timing.owner ?? OWNER_MS)) continue;
             want = false;
             say('', 'Somebody runs this server now. Opening the doors: the game pauses for a few seconds.');
-            await halt();
+            await halt(true);
             if (await bring(true)) onUp({ open, first: false, why: 'owner' });
           }
         }

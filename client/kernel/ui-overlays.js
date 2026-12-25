@@ -71,7 +71,7 @@ export function helpPages(defs, nameOf = lastWord) {
     if (!title || !blocks.length) continue;
     const group = (typeof d.group === 'string' && d.group.trim()) || 'More';
     if (!groups.has(group)) groups.set(group, []);
-    groups.get(group).push({ id: String(d.id), title, group, blocks, text: plain(d.body).replace(/\[\[\s*([\w.:-]+)\s*\]\]/g, (_, id) => nameOf(id)).replace(/\s+/g, ' ').trim() });
+    groups.get(group).push({ id: String(d.id), title, group, blocks, words: (Array.isArray(d.words) ? d.words : []).join(' '), text: plain(d.body).replace(/\[\[\s*([\w.:-]+)\s*\]\]/g, (_, id) => nameOf(id)).replace(/\s+/g, ' ').trim() });
   }
   return [...groups.values()].flat();
 }
@@ -79,10 +79,10 @@ export function helpPages(defs, nameOf = lastWord) {
 export const wordsOf = text => String(text ?? '').toLowerCase().split(/\s+/).filter(Boolean);
 const hasAll = (words, text) => { const low = text.toLowerCase(); return words.every(w => low.includes(w)); };
 
-/** Pages that contain every word, those with the words in the title first. */
+/** Pages that contain every word, those with the words in the title first. A page may name words that it is about without using them, `words: ['backup']`: they count like its title. */
 export function searchPages(pages, words) {
-  const inTitle = pages.filter(p => hasAll(words, p.title));
-  return [...inTitle, ...pages.filter(p => !inTitle.includes(p) && hasAll(words, `${p.title} ${p.group} ${p.text}`))];
+  const inTitle = pages.filter(p => hasAll(words, `${p.title} ${p.words}`));
+  return [...inTitle, ...pages.filter(p => !inTitle.includes(p) && hasAll(words, `${p.title} ${p.group} ${p.text} ${p.words}`))];
 }
 
 /** The sentence of a page in which the first word appears, or its beginning. */
@@ -244,6 +244,7 @@ export function createHelp(app, ui) {
       view.replaceChildren(words.length ? found(words) : tab === 'pages' ? handbook()
         : h('div', null, h('p.help-lead', null, 'Walk up to anything and look at it: if it can be used, a sign tells you how. If you get lost, the menu has a way home, and continuing is always free.'), drawKeys(keyGroups()), without()));
       view.scrollTop = 0;
+      view.querySelector('nav [aria-current=page]')?.scrollIntoView({ block: 'nearest' });       // opened at a page far down the list, one sees where it stands
     }
     draw();
     narrow.addEventListener('change', draw);
