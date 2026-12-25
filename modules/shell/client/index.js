@@ -18,7 +18,7 @@ const PARTS = {
 /** What the service answers when the part behind it is missing: nothing happens, and nothing breaks. */
 const nothing = () => () => {};
 const SETTINGS = 'worlds-keep';       // the panel in which a world gets another name, or is taken down
-const API = { objective: nothing, marker: nothing, hint: () => false, big() {}, count: () => Promise.resolve(), column: nothing, caption() {} };
+const API = { objective: nothing, marker: nothing, hint: () => false, big() {}, count: () => Promise.resolve(), column: nothing, caption() {}, learning: () => false };
 
 const running = [];
 
@@ -47,6 +47,8 @@ export default {
     });
     /** The newest world of one's own as { id, name }, or null: the menu has a button that leads there. */
     api.home = () => shell.tour?.home ?? null;
+    /** Are the first steps still being told? Then nobody else says what comes next. */
+    api.learning = () => shell.tour?.state === 'on';
     app.bus.on('panel:close', ({ id }) => {
       if (id === SETTINGS && shell.tour) app.net.request(MSG.first, {}).then(tour => { shell.tour.home = tour.home; }, () => { /* the next journey asks again */ });
     });

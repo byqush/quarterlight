@@ -39,11 +39,12 @@ export default {
       },
     },
     {
-      id: 'steps', title: 'Walks to the telescope and looks through',
+      id: 'steps', title: 'Picks up the telephone that rings, and looks through the telescope beside it',
       async run(j) {
+        await ann.do('until Ringing 9000', 'walk hunt:machine', 'wait 400', 'key e');
+        await j.expect('picking up the telephone is noted as a first step', () => tour(j).includes('use'));
         const { x, z } = await ann.where();
         await ann.do(`walk ${(x + 5).toFixed(1)} ${(z - 7).toFixed(1)}`, 'walk core:telescope', 'wait 400', 'key e');
-        await j.expect('looking through the telescope is noted as a first step', () => tour(j).includes('use'));
         await j.expect('walking is noted as well', () => tour(j).includes('walk'));
         await ann.do('wait 900');
         await ann.picture('telescope');

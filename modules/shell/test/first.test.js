@@ -31,12 +31,13 @@ async function onServer(fn, opts = {}) {
   try { return await fn(s); } finally { await s.stop(); }
 }
 
-/** Uses the nearest telescope of the terrace. */
-async function telescope(s, c) {
+/** Uses the nearest telescope of the terrace, as a page does it: it asks the server for the thing, and its guide says that something was used. silent: a page without a guide. */
+async function telescope(s, c, silent = false) {
   const room = s.kernel.rooms.ofUser(c.me.id), scope = room.props.all('core:telescope')[0];
   s.kernel.rooms.playerOf(c.me.id).teleport(scope.x + 1, scope.y, scope.z);
   await c.next('you.warp');
   await c.request('prop.use', { id: scope.id });
+  if (!silent) await say(c, 'use');
 }
 
 test('the steps are sound data', () => {
@@ -162,6 +163,16 @@ test('a thing that opens something in the browser counts as used, by the word of
   await ann.enter('overglass');
   assert.deepEqual((await say(ann, 'use')).done, ['use']);
   assert.equal(coins(s, ann), 0);
+}));
+
+test('a page with the guide in it decides what was used, because it knows what its sentence asked for; for any other the server does', () => onServer(async s => {
+  const ann = await s.client({ name: 'Ann' }), bob = await s.client({ name: 'Bob' });
+  for (const c of [ann, bob]) await c.enter('overglass');
+  await tour(ann, ['avatars']);
+  await telescope(s, ann, true);
+  assert.deepEqual((await tour(ann)).done, [], 'the telephone rings beside it, and nobody has picked up');
+  await telescope(s, bob, true);
+  assert.deepEqual((await tour(bob)).done, ['use']);
 }));
 
 test('no mark leads to the rooms of the Hunt or below the city, but whoever goes there has been through a door', () => onServer(async s => {

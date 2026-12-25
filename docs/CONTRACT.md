@@ -92,6 +92,19 @@ Ten others played it again. Company and clarity were the lowest scores this time
 7. **Somebody stands there already.** Whoever arrives, comes to a friend or leaves a game gets a free spot.
 8. **The first look says what a place is.** One lit thing within ten metres of where people arrive, and somebody who is already there.
 
+## What the last jury taught us
+
+Five more strangers, after all repairs. Everything got a little better, and clarity stayed last. What they wrote down:
+
+1. **A key does what the sentence on the screen asks for, or nothing.** While a sentence names a thing within reach, the prompt belongs to that thing: `app.interact.prefer(fn)`, which the guide of the shell uses. Only what the crosshair really lies on comes before it.
+2. **A step is done when the thing it asks for is done**, not something beside it. While the telephone rings, looking through the telescope is no answer to it.
+3. **A finger means what it has read.** A sign that changes in the last instant before a tap does not get the tap.
+4. **The mark says where it leads, and hangs before the entrance**, never on a door behind a wall. On the way there it does not change its mind.
+5. **One arrival, one message**, and one guide at a time: whoever has something to say about what comes next asks `app.tryUse('shell').learning()` first.
+6. **The browser's way back is Escape**, on every device. Nobody is thrown out of the city by a thumb at the edge of a phone.
+7. **Whoever plays without a mouse can turn as well**: the arrow keys, as long as no mouse has moved.
+8. **A place in a race or a round means something.** The drivers of the house wait for nobody after the first race, and nobody can hold up a game by standing still.
+
 ## Tools
 
 ```

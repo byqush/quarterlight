@@ -78,9 +78,11 @@ export function create(shell) {
   const did = step => app.net.request(MSG.did, { step }).then(hear, err => { if (!err.offline) app.log.warn(`"${step}" was not counted:`, err.message); });
   const turn = on => app.net.request(MSG.tour, { on }).then(hear);
   const panel = createPanel(shell, { guide, turn });
-  const using = watchUse(app, () => {
+  const using = watchUse(app, id => {
     visitFor = Infinity;
     if (!shell.tour || shell.tour.done.includes('use') || telling) return;
+    const calls = caller();                                  // the story of the city begins with that call: whoever looks through the telescope first is still sent to pick up
+    if (calls && id !== calls) return;
     telling = true;
     did('use').finally(() => { telling = false; });
   });
@@ -123,7 +125,7 @@ export function create(shell) {
   const due = id => id === 'walk' || read.has(id) || (evening().n[id] ?? 0) < TWICE;
 
   function tell(step, now, lamps) {
-    if (called()) { call = true; say(guide.turning(step, step.ring), { keys: step.keys, step: lamps }); return; }
+    if (called(now)) { call = true; say(guide.turning(step, step.ring), { keys: step.keys, step: lamps }); return; }
     const { text, short, label, keys, at, making } = guide.line(step, now, shell.tour.home);
     if (!making && !due(step.id)) { silence(); return; }
     const found = at && app.interact.current() && guide.distance() < AT_HAND;
@@ -182,16 +184,21 @@ export function create(shell) {
     if (shell.marked(PHONE.mark)) {
       rang ??= now;                                            // once for each arrival: a page that was read for a while does not make it a new call
       ringing = now;
-      return (now - rang < PHONE.rings && !called()) || (phone(PHONE.at) && !elsewhere());
+      return (now - rang < PHONE.rings && !called(now)) || (phone(PHONE.at) && !elsewhere());
     }
     if (now - ringing < PHONE.after) return true;              // picked up: the voice needs a moment to begin
     return now - arrived < PHONE.first && ringing < arrived && shell.tour.done.length <= PHONE.new && phone(PHONE.near);       // it needs a moment to ring for somebody new
   }
-  /** Does the machine that rings stand so close? */
-  const phone = metres => app.props.all(PHONE.prop).some(p => p.data?.trace === PHONE.trace && Math.hypot(p.x - app.player.x, p.y - app.player.y, p.z - app.player.z) < metres);
+  /** The machine that rings in this city, when it stands so close. */
+  const machine = metres => app.props.all(PHONE.prop).find(p => p.data?.trace === PHONE.trace && Math.hypot(p.x - app.player.x, p.y - app.player.y, p.z - app.player.z) < metres) ?? null;
+  const phone = metres => machine(metres) !== null;
+  /** The id of its prompt while it rings nearby: then the sentence, the key and the tick of the step are all about this one thing. */
+  const caller = () => { const m = shell.marked(PHONE.mark) ? machine(PHONE.near) : null; return m && `prop:${m.id}`; };
+  /** The sentence asks for one thing, so the key means that one while it is within reach. */
+  const wanted = () => (shell.tour?.state === 'on' ? caller() ?? (shown ? guide.thing() : null) : null);
 
-  /** It rings, and somebody who has not walked yet stands a few metres away: then the first sentence is the way to it, with the keys that walk. */
-  const called = () => shell.tour.state === 'on' && shell.tour.step === 'walk' && shell.marked(PHONE.mark) && phone(PHONE.near) && (!phone(PHONE.at) || elsewhere());
+  /** It rings, and a few metres away stands somebody who has not walked yet: then the first sentence is the way to it, with the keys that walk. Whoever can walk hears of it after letting it ring for a while. */
+  const called = now => shell.tour.state === 'on' && (shell.tour.step === 'walk' || (shell.tour.step === 'use' && rang !== null && now - rang >= PHONE.rings)) && !!caller() && (!phone(PHONE.at) || elsewhere());
 
   /** Beside the telephone stands a telescope: whoever has that at hand is not about to pick up. */
   function elsewhere() { const id = app.interact.current()?.id; return !!id && app.props.get(id.replace('prop:', ''))?.type !== PHONE.prop; }
@@ -203,7 +210,7 @@ export function create(shell) {
     const { tour } = shell;
     if (now < cheerEnds) return;
     closing = false;
-    if (call && !called()) { call = false; silence(); }      // whoever stands before it, or has picked it up, needs no more words about it
+    if (call && !called(now)) { call = false; silence(); }      // whoever stands before it, or has picked it up, needs no more words about it
     if (outspoken(now) && (!shown || cheers.length)) return;
     while (cheers.length && now - cheers[0].at > STALE_MS) cheers.shift();
     if (cheers.length) { cheer(stepOf(cheers.shift().id), now); return; }
@@ -279,6 +286,7 @@ export function create(shell) {
       app.bus.on('world:enter', arrive);
       app.bus.on('world:leave', silence);
       app.engine.onUpdate(tick, ORDER.UI);
+      app.interact.prefer?.(wanted);
     },
   };
 }

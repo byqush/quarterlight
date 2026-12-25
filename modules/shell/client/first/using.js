@@ -2,7 +2,7 @@
 // them open a panel in the browser. The common key counts only while its sign is on the screen, so a press of it is a use; a finger taps the sign itself.
 const KEY = 'interact.use', SIGN = '[data-hud="interact"]';
 
-/** fn() after every use of something that is no door. Call look() a few times a second; it remembers what the sign was about, for things that are gone once used. */
+/** fn(id) after every use of something that is no door, id is that of its prompt. Call look() a few times a second; it remembers what the sign was about, for things that are gone once used. */
 export function watchUse(app, fn) {
   let was = false, sign = null;
 
@@ -12,7 +12,7 @@ export function watchUse(app, fn) {
   }
   function used() {
     const id = app.interact.current()?.id ?? sign;
-    if (id && !isDoor(id)) fn();
+    if (id && !isDoor(id)) fn(id);
   }
   /** The moment the key goes down. A panel that opens lets go of all keys at once, so every place where that can happen looks before it does. */
   function key() {

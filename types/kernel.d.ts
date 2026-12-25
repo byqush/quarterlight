@@ -320,7 +320,7 @@ export interface App {
     picture(type: string): Promise<string>;         // the same picture without waiting for the graphics card: use it for lists
     outline(ids: string | string[] | null, color?: string): void; kit: PropKit;     // outline marks props as selected, null clears
   };
-  interact: { add(t: { id: string; at: XYZ | (() => XYZ | null); range?: number; label: string | (() => string); action?: string; enabled?: () => boolean; run(): void; priority?: number; box?: { c: XYZ; h: XYZ; yaw?: number } /* middle, half size and turn: what the line of sight has to meet. Without it a narrow post around at */ }): Off; current(): { id: string; label: string; at: XYZ } | null; };   // one shared E prompt for the whole platform
+  interact: { add(t: { id: string; at: XYZ | (() => XYZ | null); range?: number; label: string | (() => string); action?: string; enabled?: () => boolean; run(): void; priority?: number; box?: { c: XYZ; h: XYZ; yaw?: number } /* middle, half size and turn: what the line of sight has to meet. Without it a narrow post around at */ }): Off; prefer(fn: () => string | null): void /* the guide of the shell: the target its sentence asks for */; current(): { id: string; label: string; at: XYZ } | null; };   // one shared E prompt for the whole platform
   travel: { to(worldId: string, opts?: { instance?: string; at?: XYZ; yaw?: number; pitch?: number }): Promise<void>; home(): Promise<void>; busy: boolean; transition(t: { leave(info: any): Promise<void>; arrive(info: any): Promise<void> }): void; };   // hub slug is 'overglass'
   ui: Ui; audio: Audio;
 }

@@ -12,6 +12,8 @@ const HAND = 1.05, EXACT = 0.02;   // a point this close to the eye and exactly 
 const ON_IT = 0.2, STEADY = 0.1;   // missed by less it is what the crosshair lies on; what has the prompt already may be missed by that much more
 const AFAR = 1.5;                  // metres out of reach at which a thing under the crosshair still keeps the key from its neighbours: one more step, and not the clock instead of the chair
 const LOOKED_AT = 1000, SQUARELY = 200, ABOVE_ALL = 5000, FIRST_RANK = 10;      // from this priority on a target wins whatever one looks at: lifting a friend, the wires
+const WANTED = LOOKED_AT + SQUARELY - 1;          // what the sentence on the screen has just asked for: only a thing the crosshair really lies on comes before it, and nobody who strolls past does
+const REACTS = 400;                // ms after a change of the sign in which a finger still means the one it has read: nobody reads and taps faster
 const SMALL = 0.3;                 // half the size up to which a thing in front may be missed by a little and still is what one means: a coin, a label
 const THROUGH = 0.2, BODY = 0.6;   // metres the crosshair goes on behind the front of a box when there is nothing at that place of it; from the middle of a person to where it may rest on them
 const TALL = [0.12, 0.6, 0.12];    // half the size of a target that says nothing about it: about a person, seen from its point
@@ -56,7 +58,7 @@ export function createInteract(app) {
   const seen = [NaN, NaN, NaN];      // where the eye was at the last search
   const from = [0, 0, 0], sight = [0, 0, 0], pass = { miss: 0, depth: 0 };      // the line under the crosshair, beginning beside the head
   let rests = null;                  // metres along it to what the crosshair rests on, null: not asked yet in this search
-  let list = null, way = 0, last = 0, current = null, frame = 0, prompt = null, wasHeld = false, spent = 0;
+  let list = null, way = 0, last = 0, current = null, frame = 0, prompt = null, wasHeld = false, spent = 0, wanted = null, before = null, changed = 0;
 
   const nameOf = t => (typeof t.label === 'function' ? t.label() : t.label);
   function safely(t, what, fn) { try { return fn(); } catch (err) { app._report(t.owner, err, `interact "${t.id}" ${what}`); return null; } }
@@ -134,7 +136,7 @@ export function createInteract(app) {
   }
 
   function find() {
-    const { player } = app, eye = player.eye(), look = player.look();
+    const { player } = app, eye = player.eye(), look = player.look(), want = wanted?.() ?? null;
     let best = null, most = -Infinity, beyond = null, miss = 0, depth = 0;
     let met = null, metAt = Infinity;                            // the nearest one of a lower rank that the crosshair really lies on
     advance(eye);
@@ -157,6 +159,7 @@ export function createInteract(app) {
         if (s === null) continue;
         s += (t === current ? 0.25 : 0) + (t.priority >= FIRST_RANK ? ABOVE_ALL : 0);                 // a small bonus keeps the prompt from flickering
       }
+      if (t.id === want) s = Math.max(s, app.input.device === 'touch' ? WANTED + SQUARELY : WANTED);        // a finger has no crosshair to mean something else with
       if (s <= most && !meets) continue;
       if ((t.enabled && !safely(t, 'enabled', t.enabled)) || hidden(eye, at, d)) continue;
       if (meets) { met = t; metAt = along; aimMet[0] = at[0]; aimMet[1] = at[1]; aimMet[2] = at[2]; }
@@ -167,7 +170,7 @@ export function createInteract(app) {
       depth = along;
       aim[0] = at[0]; aim[1] = at[1]; aim[2] = at[2];
     }
-    if (met && best !== met && most < ABOVE_ALL / 2 && beside(best, miss, depth, metAt)) { best = met; for (let i = 0; i < 3; i++) aim[i] = aimMet[i]; }
+    if (met && best !== met && best.id !== want && most < ABOVE_ALL / 2 && beside(best, miss, depth, metAt)) { best = met; for (let i = 0; i < 3; i++) aim[i] = aimMet[i]; }
     return beyond && best && most < LOOKED_AT / 2 && nameOf(beyond) !== nameOf(best) ? null : best;
   }
 
@@ -181,12 +184,23 @@ export function createInteract(app) {
     safely(t, 'run', () => t.run());
   }
 
-  app.input.action('interact.use', { label: 'Use', group: 'Playing', keys: ['KeyE'], pad: 'X', when: () => !!current && !current.action }, { down: () => use() });
+  function reaches(t) {
+    const at = targets.get(t.id) === t && (typeof t.at === 'function' ? safely(t, 'position', t.at) : t.at), eye = app.player.eye();
+    return !!at && Math.hypot(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]) <= (t.range ?? RANGE);
+  }
+  /** A finger has no crosshair. When somebody strolls past and takes the sign from under it, the tap still goes to what the sign said a moment ago. */
+  function tapped() {
+    if (before && performance.now() - changed < REACTS && reaches(before)) current = before;
+    before = null;
+    use();
+  }
+
+  app.input.action('interact.use', { label: 'Use', group: 'Playing', keys: ['KeyE'], pad: 'X', when: () => !!current && !current.action }, { down: () => (app.input.device === 'touch' ? tapped() : use()) });
 
   app.engine.onUpdate(() => {
     if (frame++ % LOOK_EVERY === 0) {
       const next = open() && targets.size ? find() : null;
-      if (next !== current) { current = next; wasHeld = true; }                                  // a key that is already down does not count for the new target
+      if (next !== current) { before = next ? current : null; changed = performance.now(); current = next; wasHeld = true; }                                  // a key that is already down does not count for the new target
       prompt?.show(current);
     }
     // A target may listen to an action of its module instead of the common key.
@@ -197,7 +211,7 @@ export function createInteract(app) {
     }
   }, ORDER.UI);
 
-  app.ui.hud({ id: 'interact', slot: 'bottom', order: 0, mount(el) { prompt = createPrompt(app, el, nameOf, () => use()); return () => { prompt = null; }; } });
+  app.ui.hud({ id: 'interact', slot: 'bottom', order: 0, mount(el) { prompt = createPrompt(app, el, nameOf, tapped); return () => { prompt = null; }; } });
 
   return {
     /** t.box: { c, h, yaw } middle, half size and turn of the thing, for what is wider than a person. Without it the point `at` stands for something as tall as a body. */
@@ -208,6 +222,8 @@ export function createInteract(app) {
       list = null;
       return () => { if (targets.get(t.id) === own) { targets.delete(t.id); list = null; } if (current === own) { current = null; prompt?.show(null); } };
     },
+    /** fn() gives the id of the target a sentence on the screen is asking for, or null: within reach it has the prompt before its neighbours. One guide speaks at a time, so there is one. */
+    prefer(fn) { wanted = fn; },
     /** The target the prompt is showing, with the point it refers to. */
     current: () => (current ? { id: current.id, label: nameOf(current), at: aim.slice() } : null),
   };

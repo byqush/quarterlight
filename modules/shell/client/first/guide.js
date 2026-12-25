@@ -6,9 +6,11 @@ import { createSight } from './sight.js';
 const HUB = 'overglass';
 const LOOK_MS = 1000;             // between two searches for the nearest thing
 const LOYAL = 5;                  // metres another thing must be nearer before the mark jumps over to it
+const TRUE = 100;                 // the same for a door that was called by its name: on the way there the sentence does not change its mind, but whoever stands before the other house is not called away
 const STAIRS = 3;                 // a metre up or down counts as much as this many along the street
 const REACH = 90;                 // the same for a thing to use
 const CLOSE_BY = 30;              // for the walk: something farther away is no destination for the first steps
+const ENTRANCE = 6;               // metres before a house from which the way goes on inside
 const HIDDEN = 60;                // metres a door that cannot be seen from here counts as farther away
 const SHOWROOM = 1000;            // the same for a door into one of the empty samples: only when there is no other
 const QUIET = 400;                // and for every world of which nobody knows whether there is something to play in it
@@ -51,11 +53,11 @@ export function createGuide(shell) {
     return ownFound;
   }
 
-  /** more: metres that are added to the way for whatever makes this one the worse choice. */
-  function nearest(list, more = null) {
+  /** more: metres that are added to the way for whatever makes this one the worse choice. loyal: how much nearer another one must be than the one that is kept. */
+  function nearest(list, more = null, loyal = LOYAL) {
     let best = null, least = Infinity;
     for (const p of list) {
-      const d = far(p) - (target?.source === p ? LOYAL : 0) + (more ? more(p) : 0);
+      const d = far(p) - (target?.source === p ? loyal : 0) + (more ? more(p) : 0);
       if (d < least) { least = d; best = p; }
     }
     return best;
@@ -77,7 +79,7 @@ export function createGuide(shell) {
     if (step.id === 'use' || step.id === 'walk') return inSight(step, now);
     if (!step.prop) return null;
     const list = app.props.all().filter(p => fits(step, p));
-    return step.id === 'door' ? nearest(list, p => (p.data.world.startsWith('show:') ? SHOWROOM : PLAY[p.data.world] ?? QUIET) + (sight.seen(p, now, target?.source) ? 0 : HIDDEN)) : nearest(list);
+    return step.id === 'door' ? nearest(list, p => (p.data.world.startsWith('show:') ? SHOWROOM : PLAY[p.data.world]?.way ?? QUIET) + (sight.seen(p, now, target?.source) ? 0 : HIDDEN), place() ? TRUE : LOYAL) : nearest(list);
   }
 
   function find(step, now, home) {
@@ -92,13 +94,23 @@ export function createGuide(shell) {
     return mark && { source: mark, kind: 'mark', title: '', high: 2.4 };
   }
 
+  /** Where the mark hangs: over the thing. A door inside a house has its mark before the entrance until one can see it, otherwise one walks along a wall. */
+  function hangsAt({ source }, now) {
+    const marks = world()?.marks?.[place()?.front], way = m => Math.hypot(m.x - source.x, m.z - source.z);
+    const front = marks?.length && !sight.seen(source, now, source) ? marks.reduce((a, b) => (way(b) < way(a) ? b : a)) : null;
+    return front && far(front) > ENTRANCE ? front : source;
+  }
+
+  /** The house behind the door of the current step, by name. */
+  const place = () => (targetOf === 'door' && PLAY[target?.source.data?.world]) || null;
+
   function look(step, now, home) {
     if (targetOf === step.id && now - looked < LOOK_MS) return;
     if (targetOf !== step.id) target = null;
     looked = now;
     targetOf = step.id;
     target = find(step, now, home);
-    if (target) { const { x, y, z } = target.source; spot[0] = x; spot[1] = y + target.high; spot[2] = z; }
+    if (target) { const { x, y, z } = hangsAt(target, now); spot[0] = x; spot[1] = y + target.high; spot[2] = z; }
     setDesk(step);
   }
 
@@ -150,10 +162,11 @@ export function createGuide(shell) {
       return { text, short: text, label: '', keys: known(step.makingKeys.map(id => (bare && id === 'build.main' ? 'build.bare.main' : id))), at: null, making: true };
     }
     const homely = AT_HOME.includes(step.id), here = homely ? atHome() : !!target, door = homely && !here && !!target;
-    const text = turning(step, here ? step.say.replace('{thing}', target?.title.toLowerCase().replace(/^(?:the|an?) /, '') ?? '') : named(door ? step.door : step.away, home));
+    const house = here ? place() : null, words = house ? step.named.replace('{place}', house.name) : step.say;
+    const text = turning(step, here ? words.replace('{thing}', target?.title.toLowerCase().replace(/^(?:the|an?) /, '') ?? '') : named(door ? step.door : step.away, home));
     return {
       ...told(text, step.short ?? step.title, keysFor(step, here), homely && !here ? (home ? `Go to ${home.name}` : MENU.worlds) : step.menu),        // that button stands at the foot of the menu
-      label: door ? OWN_DOOR.label : step.label ?? target?.title ?? '', at: target && !building() ? at : null,        // nothing hangs before a wall somebody is working on
+      label: door ? OWN_DOOR.label : house?.name ?? step.label ?? target?.title ?? '', at: target && !building() ? at : null,        // nothing hangs before a wall somebody is working on
     };
   }
 
@@ -177,6 +190,8 @@ export function createGuide(shell) {
     /** Does a door of the ring that leads into a world of the player stand this close? The door under the coin is the one that is spoken of, but this one is theirs as well. */
     byRingDoor: metres => inCity() && shell.tour.lit.length > 0 && app.props.all('core:portal').some(p => shell.tour.lit.includes(p.data?.world) && Math.hypot(p.x - app.player.x, p.y - app.player.y, p.z - app.player.z) < metres),
     workshop: () => world()?.slug === WORKSHOP,
+    /** The id under which the thing of the step can be used, or null. A walk is about no thing. */
+    thing: () => (target?.kind === 'prop' && targetOf !== 'walk' ? `prop:${target.source.id}` : null),
     /** Metres to what the mark points at, Infinity when it points nowhere. */
     distance: () => (target ? Math.hypot(target.source.x - app.player.x, target.source.y - app.player.y, target.source.z - app.player.z) : Infinity),
     /** Another world, or nothing left to show. */

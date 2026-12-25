@@ -133,6 +133,27 @@ Safari was not there to be tried.
 
 The six journeys: Newcomer, Friends, Maker, Player, Seeker (the whole Hunt in 491 s) and Trouble run from beginning to end.
 
+### 2026-12-25, judges, round 3: five strangers, after the last repairs
+
+Five agents who had seen none of it, on a frozen copy from the afternoon of 25 December (commit 85362fa): somebody who only builds, three friends together, a newcomer with a keyboard, somebody with a phone and then a gamepad, somebody who only plays.
+68 minutes, 1,046 steps. 48 findings, sorted by the director this time and not by an editor.
+
+| Question | Round 0 | Round 1 | Round 2 | Round 3 | Judges | Why |
+| --- | --- | --- | --- | --- | --- | --- |
+| First impression | 8.75 | 9.1 | 8.9 | 9.2 | 1 | Title, name, mirror and the city lighting up take fifteen seconds. After the telephone the first minute goes slack. |
+| Beauty of the city and the worlds | 8.5 | 8.9 | 8.4 | 9 | 1 | The terrace, and a street of one's own at midnight. The rain at night is too bright. |
+| Trust | 6.7 | 8.5 | 8.5 | 9 | 1 | A lost line, a restart and F5 in the middle of a game cost nobody anything, each explained in one true sentence. One button looked ready and ignored the press. |
+| Joy of building | 7.7 | 8.6 | 8.0 | 9 | 2 | Hold, draw, higher, hollow, let go: the same idea works with mouse, thumbs, gamepad and keys. |
+| Company | 7.5 | 8.1 | 7.7 | 8.5 | 2 | A party takes one key on each side, and every door takes everybody along. Who plays in another world was not named. |
+| Things to do | | 8.5 | 8.3 | 8.5 | 3 | Race, club and the great evening are praised most. In one ready game a stubborn player could stop everything, and the Pit paid two coins a minute. |
+| Joy of moving | | 8.5 | 8.3 | 8.5 | 2 | Gliding and drifting. The camera is restless with one's back to a wall. |
+| Interface | 7.9 | 8.3 | 8.0 | 8.3 | 3 | One strong hand throughout. An upright phone broke the word Resume, and one arrival gave three messages. |
+| Clarity | 6.7 | 7.5 | 7.7 | 8.0 | 5 | One step at a time, help when it is needed. It loses points where one key has two meanings, and where two guides speak at once. |
+
+Originality was not asked again. Honestly: with one to five judges for a question, a step of 0.3 may be chance. What speaks for a real step is that all nine went up at once, and that nobody gave less than 8. Nothing kept anybody from going on.
+All findings but one were cured or answered afterwards, and nobody has scored that: see `docs/DIRECTOR.md`.
+Not played by anybody, in any round: a real phone, a real gamepad, voice by ear, open doors with a second computer, a week of running.
+
 ### 2026-12-25, judges, round 2: ten others play it again
 
 The same ten characters, played by agents who had seen none of it, on a frozen copy from the morning of 25 December (commit c27e17a), before the last repairs. 2.7 hours, 2,300 steps with real keys, mouse, touch and gamepad. 145 findings; an editor

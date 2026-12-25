@@ -34,7 +34,7 @@ function stage(t, { world = CITY, done = [], state = 'on', props = [], lit = [],
     store: { get: k => values[k] }, travel: { busy: false }, bus, log: { warn() {}, error() {} },
     engine: { get camera() { return out.lens && { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...out.lens, 1] } }; }, onUpdate(fn, order) { assert.equal(order, ORDER.UI); tick = fn; } },
     player: { x: 0, y: 0, z: 0, mode: 'walk', alive: true, eye: () => [app.player.x, app.player.y + 1.6, app.player.z] }, voxels: { world: { raycast: (o, d, max) => (walls(o, d, max) ? { t: 1 } : null) } }, fx: { burst() {} }, audio: { play() {} },
-    interact: { current: () => out.prompt, add: () => () => {} },
+    interact: { current: () => out.prompt, add: () => () => {}, prefer(fn) { out.wanted = fn; } },
     input: { get device() { return app.ui.root.dataset.device === 'pad' ? 'pad' : 'keys'; }, glyph: id => id, held: id => held.has(id), actions: () => [['panel.atlas', 'KeyM'], ['build.toggle', 'KeyB', 'RS'], ['panel.keep', 'KeyL'], ['panel.wardrobe', 'KeyK'], ['interact.use', 'KeyE', 'X']].map(([id, key, pad = null]) => ({ id, defaults: [key], pad })) },
     props: { all: type => (type ? props.filter(p => p.type === type) : props), get: id => props.find(p => p.id === id) }, reg: { props: { get: type => ({ title: 'Telescope', size: [1, 1, 1], use: type === 'core:telescope', tags: type === 'core:portal' ? ['door', 'portal'] : [] }) }, kind: () => ({ has: () => true }) },
     tryUse: name => (name === 'worlds' ? { page() {}, atlas() {}, create() {} } : name === 'build' ? { start() {} } : name === 'accounts' && pins ? {} : null),
@@ -325,7 +325,7 @@ test('the telephone rings first, and the guide waits, but not for ever', async t
   await w.wait(3000);
   assert.equal(w.line, null, 'to somebody who can walk the bell says enough');
   await w.wait(10000);
-  assert.equal(w.line.text, stepOf('use').away, 'but whoever lets it ring is not left alone');
+  assert.equal(w.line.text, stepOf('use').ring, 'but whoever lets it ring is not left alone');
 
   const p = stage(t, { props: [phone(2)] });
   await p.enter();
@@ -399,7 +399,7 @@ test('the praise for a thing waits until its page has been read', async t => {
 });
 
 test('a telephone that rings on is no new call after a page that was read, and does not swallow the praise', async t => {
-  const s = stage(t, { done: ['walk'], props: [thing('post', 4), phone(10)] });
+  const s = stage(t, { done: ['walk'], props: [thing('post', 4), phone(20)] });
   s.marks.add('hunt.ringing');
   await s.enter();
   await s.wait(14000);
@@ -412,17 +412,36 @@ test('a telephone that rings on is no new call after a page that was read, and d
   assert.equal(s.line?.text, stepOf('use').done);
 });
 
-test('beside the telephone the guide waits for a hand on it, not for a hand on the telescope', async t => {
+test('beside the telephone the guide waits for a hand on it, and a hand on the telescope is not the one it means', async t => {
   const s = stage(t, { done: ['walk'], props: [thing('scope', 1), phone(2)] });
   s.marks.add('hunt.ringing');
   s.prompt = { id: 'prop:tel' };
   await s.enter();
   await s.wait(20000);
-  assert.equal(s.line, null);
+  assert.equal(s.line, null, 'it is about to be picked up');
+  assert.equal(s.wanted(), 'prop:tel', 'and the key means it, whatever stands beside it');
   s.prompt = { id: 'prop:scope' };
   s.use();
   await s.wait(300);
-  assert.equal(s.line?.text, stepOf('use').done);
+  assert.deepEqual([s.tried(), s.line.text], [0, stepOf('use').ring], 'the story begins with that call');
+  s.prompt = { id: 'prop:tel' };
+  s.use();
+  s.marks.clear();
+  await s.wait(3000);
+  assert.deepEqual([s.tried(), s.line.text], [1, stepOf('use').done]);
+});
+
+test('the key means the thing the sentence asks for, and nothing as long as nothing is said', async t => {
+  const s = stage(t, { done: ['walk'], props: [thing('post', 4)] });
+  assert.equal(s.wanted(), null);
+  await s.enter();
+  assert.deepEqual([s.line.at()[0], s.wanted()], [4, 'prop:post']);
+  s.held = true;
+  await s.wait(300);
+  assert.equal(s.wanted(), null, 'a round has the word');
+  const w = stage(t, { props: [thing('post', 4)] });
+  await w.enter();
+  assert.equal(w.wanted(), null, 'a walk is about no thing');
 });
 
 test('the mark points at what can be seen and reached: not through a wall, not under a roof one does not stand under', async t => {
@@ -457,6 +476,25 @@ test('the first door has something behind it, can be seen, and no meter hangs on
   assert.equal(await at([lit, far, { id: 'm', type: 'folk:meter', x: 30, y: 0, z: 1 }]), 60);
   assert.equal(await at([lit, door('w_7', -50)], (o, d) => d[0] > 1), -50, 'one that can be seen');
   assert.equal(await at([lit], (o, d) => d[0] > 1), 30);
+});
+
+test('a door with a name behind it is called by it, and the mark hangs before the house until the door can be seen', async t => {
+  const city = { ...CITY, marks: { 'arcade-front': [{ x: 120, y: 0, z: 0 }, { x: 135, y: 0, z: 0 }] } }, s = stage(t, { world: city, done: ['walk', 'use', 'look'], props: [door('tuppenny', 150)], walls: (o, d) => d[0] > 20 });
+  await s.enter();
+  assert.deepEqual([s.line.text, s.line.label, s.line.at()[0]], [stepOf('door').named.replace('{place}', 'The Tuppenny'), 'The Tuppenny', 135], 'the one of them that is nearest to the door');
+  s.app.player.x = 131;
+  await s.wait(2000);
+  assert.equal(s.line.at()[0], 150, 'before the entrance the way goes on inside');
+  const two = stage(t, { world: { ...CITY, marks: {} }, done: ['walk', 'use', 'look'], props: [door('tuppenny', 150), { ...door('chutes', 190), z: 120 }] });
+  await two.enter();
+  for (const [x, z, name] of [[120, 60, 'The Tuppenny'], [190, 90, 'The Tuppenny'], [190, 118, 'The Chutes']]) {
+    Object.assign(two.app.player, { x, z });
+    await two.wait(3000);
+    assert.equal(two.line.label, name, `at ${x}, ${z}`);
+  }
+  const other = stage(t, { world: city, done: ['walk', 'use', 'look'], props: [door('w_9', 30)] });
+  await other.enter();
+  assert.deepEqual([other.line.text, other.line.label], [stepOf('door').say, 'A lit door'], 'the world of a stranger is one of many');
 });
 
 test('the first door leads to something to play, past the quiet ones, and those come before the empty samples', async t => {

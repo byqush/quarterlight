@@ -142,7 +142,8 @@ export function create(k) {
     return false;
   }
 
-  k.bus.on('prop:use', ({ prop, player }) => { if (!isDoor(prop.type)) reach(player.id, 'use'); });
+  // A browser with the guide in it tells by itself what was used, because it knows what its sentence asked for: while the telephone rings beside somebody, only that counts.
+  k.bus.on('prop:use', ({ prop, player }) => { if (!isDoor(prop.type) && !browsers.has(player.id)) reach(player.id, 'use'); });
   k.bus.on('user:update', ({ user, patch }) => { if (patch.avatar) reach(user.id, 'look'); });
   k.bus.on('room:join', ({ room, player }) => { if (room.world.slug !== HUB && !own(room.world, player.id)) reach(player.id, 'door'); });        // one's own world is no visit
   k.bus.on('world:create', ({ world }) => { if (world.ownerId) reach(world.ownerId, 'world'); });

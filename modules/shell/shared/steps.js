@@ -4,7 +4,7 @@
 //           everything else the server sees for itself. Of 'use' it sees only what is asked of it, and half of the things here open something in the browser
 //   title   the line in the panel            say   the sentence on the screen while it is the current step; {thing} is what the mark points at
 //   away    the same sentence when the thing it speaks of is not in this world       done   one dry word of praise
-//   ring    the sentence while the telephone on the terrace rings beside somebody who has not walked yet            turns   true: whoever has no mouse reads with it how one turns
+//   ring    the sentence while the telephone on the terrace rings beside somebody who has not walked yet, or who lets it ring            turns   true: whoever has no mouse reads with it how one turns
 //   keys    ids of input actions, 'walk' stands for the four walking keys            key    a key code: the action that lives there, whoever made it; null: no key but where the thing stands
 //           keys are shown where the thing stands, the action on key everywhere else
 //   mark    a mark of Overglass that shows the way                                   prop   a prop type that is better than the mark when it is there
@@ -15,6 +15,7 @@
 //   short   what is left of the sentence once it has been read and nothing in the world marks the place; without one it is the title
 //   menu    the entry of the menu that does the same, for hands whose device has no button for `key`: "Menu, then Wardrobe."
 //   door    the sentence in Overglass for a step that waits in the player's own world: the mark stands on the door that leads there. {home} is that world
+//   named   the sentence of a door that leads to a place with a name, {place}: the mark stands on one of many doors, so it says on which
 //   making  the sentence while the build tools are in the hand, and makingKeys what to press then
 
 export const STEPS = [
@@ -25,6 +26,7 @@ export const STEPS = [
   },
   {
     id: 'use', by: 'client', title: 'Try something', keys: ['interact.use'], mark: null,
+    ring: 'The telephone rings on. Go up to it and pick it up.',
     say: 'Go up to the {thing} and use it.', away: 'Find something to use. A sign shows what to press.', done: 'Most things here do something.',
   },
   {
@@ -34,7 +36,7 @@ export const STEPS = [
   },
   {
     id: 'door', by: 'server', title: 'Step through a door', keys: ['interact.use'], key: 'KeyM', menu: 'Atlas', short: 'Visit a world', label: 'A lit door', mark: 'portal', prop: 'core:portal',
-    say: 'Every lit door leads into somebody\'s world. Pick one.', away: 'Open the atlas and visit somebody\'s world.', done: 'That was a door. There are more.',
+    say: 'Every lit door leads into somebody\'s world. Pick one.', named: 'Every lit door leads into a world. Try {place} first.', away: 'Open the atlas and visit somebody\'s world.', done: 'That was a door. There are more.',
     act: { service: 'worlds', call: 'atlas', label: 'Open the atlas' },
   },
   {
@@ -81,10 +83,14 @@ export const HOMELESS = 'First you need a world of your own.';
 export const MENU = { worlds: 'Atlas', make: 'Make a world' };
 
 /**
- * The first lit door shows what this place can do: behind these there is something to play with one key, a few steps from where people arrive. The number is the metres
- * that are added to the way there. The two on the far side of the Glass come first, because the way to them leads through the city. Every other world has more, see client/first/guide.js.
+ * The first lit door shows what this place can do: behind these there is something to play with one key, a few steps from where people arrive. way: metres that are added
+ * to the way there. The two on the far side of the Glass come first, because the way to them leads through the city. Every other world has more, see client/first/guide.js.
+ * front: a mark of the city before the house, for a door that stands inside one.
  */
-export const PLAY = { tuppenny: 0, chutes: 0, breakers: 200, 'proving-stairs': 200 };
+export const PLAY = {
+  tuppenny: { way: 0, name: 'The Tuppenny', front: 'arcade-front' }, chutes: { way: 0, name: 'The Chutes', front: 'race-display' },
+  breakers: { way: 200, name: 'The Breakers' }, 'proving-stairs': { way: 200, name: 'The Proving Stairs' },
+};
 
 /** Worlds that belong to the Hunt and its journal, and the machine below the city: nobody is sent there for a first visit. Whoever finds them has been through a door all the same. */
 export const NO_FIRST_VISIT = ['repair-shop', 'shut-chute', 'unfinished', 'underglass'];
