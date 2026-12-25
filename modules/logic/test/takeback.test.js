@@ -2,13 +2,13 @@
 // and nobody is left inside a wall by one that comes or goes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gone } from '../client/kits.js';
+import { createKits, gone } from '../client/kits.js';
 import { createPlan, placePlan } from '../shared/kit.js';
 import { kitById } from '../shared/kits/index.js';
 import { stage } from './stage.js';
 
 const Y = 8, BOX = [[0, 0, 0], [128, 48, 128]];
-async function withStage(fn) { const st = await stage({ rules: { build: 'everyone' } }); try { await fn(st); } finally { await st.stop(); } }
+async function withStage(fn, opts = {}) { const st = await stage({ rules: { build: 'everyone' }, ...opts }); try { await fn(st); } finally { await st.stop(); } }
 /** Every block of the studio, to compare two moments. */
 function picture({ room: { voxels } }) {
   const [a, b] = BOX, out = new Uint16Array((b[0] - a[0]) * (b[1] - a[1]) * (b[2] - a[2]));
@@ -17,6 +17,7 @@ function picture({ room: { voxels } }) {
   return out;
 }
 const differ = (a, b) => a.reduce((n, cell, i) => n + (cell === b[i] ? 0 : 1), 0);
+const unkit = async c => { const { id, ...said } = await c.request('logic.unkit', {}); return said; };
 const there = (st, ids) => ids.filter(id => st.room.props.get(id)).length;
 async function guest(st, name, x, z) { const c = await st.s.client({ name }); await c.enter(st.world.slug); await st.walk(c, x, Y, z); return c; }
 /** The cells of a kit in the world: [x, y, z, cell]. */
@@ -30,7 +31,7 @@ test('what friends have built into a game since stays, and it is said how much',
   await ann.request('logic.kit', { kit: 'together', at, rot: 0 });
   const walls = all.filter(c => c[3] && c[3] !== old.get(c)).slice(0, 60), air = all.filter(c => !c[3] && !old.get(c)).slice(-20), mine = [...walls, ...air];
   st.room.edit(mine.flatMap(([x, y, z]) => [x, y, z, brick]));
-  assert.deepEqual(await ann.request('logic.unkit', {}), { name: 'Hand in Hand', kept: 80, over: 0, things: 0 });
+  assert.deepEqual(await unkit(ann), { name: 'Hand in Hand', kept: 80, over: 0, things: 0 });
   assert.ok(mine.every(([x, y, z]) => st.room.voxels.get(x, y, z) === brick), 'every brick is still there');
   assert.equal(differ(ground, picture(st)), 80, 'and nothing else is left of the game');
   assert.ok(st.room.props.get(bench.id));
@@ -42,10 +43,10 @@ test('two games over each other go in either order, and the ground is whole agai
   const ground = picture(st), bench = st.put('core:bench', 40, Y, 90);
   // Ann first, although Bob's lies over hers
   const a = await ann.request('logic.kit', { kit, at: low, rot: 0 }), b = await bob.request('logic.kit', { kit, at: high, rot: 0 });
-  assert.deepEqual(await ann.request('logic.unkit', {}), { name: 'Over the Roofs', kept: 0, over: 1, things: 0 });
+  assert.deepEqual(await unkit(ann), { name: 'Over the Roofs', kept: 0, over: 1, things: 0 });
   assert.equal(there(st, b.props), b.props.length, 'all machines of Bob');
   assert.equal(cellsOf(st, kit, high).filter(([x, y, z, cell]) => st.room.voxels.get(x, y, z) !== cell).length, 0, 'and all his blocks');
-  assert.deepEqual(await bob.request('logic.unkit', {}), { name: 'Over the Roofs', kept: 0, over: 0, things: 0 });
+  assert.deepEqual(await unkit(bob), { name: 'Over the Roofs', kept: 0, over: 0, things: 0 });
   assert.equal(there(st, a.props), 0, 'the game of Ann does not come back');
   assert.equal(differ(ground, picture(st)), 0);
   assert.ok(st.room.props.get(bench.id), 'what made room for both is back');
@@ -115,6 +116,54 @@ test('whoever stands in another copy of the world is let out as well', () => wit
   assert.ok(two.voxels.get(x, Y, z), 'the same blocks stand there');
   assert.ok(two.space.fits(body.x, body.y + 0.02, body.z), 'and Bob is not inside them');
 }));
+
+test('a game is taken back by its own name, whatever was put down after it, and one nobody remembers says so', () => withStage(async st => {
+  const { ann } = st;
+  await st.walk(ann, 60, Y, 64);
+  const put = (kit, x) => ann.request('logic.kit', { kit, at: [x, Y - 1, 100], rot: 0 }), a = await put('hold', 34), b = await put('hunt', 80);
+  assert.notEqual(a.id, b.id);
+  const d = await ann.request('logic.unkit', { id: a.id });
+  assert.deepEqual([d.id, d.name, there(st, a.props), there(st, b.props)], [a.id, 'Hold the Lamp', 0, b.props.length]);
+  assert.deepEqual(await ann.request('logic.unkit', { id: a.id }), { name: null });
+  assert.equal((await ann.request('logic.lastkit', {})).name, 'Stray Sparks');
+}));
+
+test('no game is put over the marquee, nor over the point where people arrive', () => withStage(async st => {
+  const { ann } = st, slot = st.put('worlds:slot', 40, Y, 90), before = st.room.props.all().length;
+  await st.walk(ann, 60, Y, 90);
+  const put = at => ann.request('logic.kit', { kit: 'hunt', at, rot: 0 });
+  await assert.rejects(put([40, Y - 1, 100]), /^Error: The marquee is in the way\. Put the game down a few steps to one side\.$/);
+  await assert.rejects(put([64, Y - 1, 70]), /People arrive exactly there/);
+  assert.equal(st.room.props.all().length, before, 'nothing was cleared away');
+  await put([90, Y - 1, 100]);
+  assert.ok(st.room.props.get(slot.id));
+}, { only: ['core', 'logic', 'worlds', 'accounts'] }));
+
+test('put down in the browser, a game is one step of the build mode, and gone from there when the panel takes it back', async () => {
+  let way = null, job = null, next = 1, gives = null;
+  const steps = [], sent = [], toasts = [], none = () => {};
+  const app = {
+    bus: { on: none, emit: none }, audio: { play: none }, fx: { burst: none }, input: { device: 'mouse' }, reg: null, ui: { banner: () => none, toast: t => toasts.push(t) },
+    net: { request: async (kind, d) => { sent.push([kind, d]); return kind === 'logic.kit' ? { id: `g${next++}`, name: 'Hold the Lamp', cleared: 0, what: [] } : gives ?? { id: d.id ?? `g${next - 1}`, name: 'Hold the Lamp', kept: 0, over: 0, things: 0 }; } },
+    tryUse: name => (name === 'build' ? { ways: (kind, w) => { way = w; return { push: (label, data) => steps.push([label, data]), drop: fits => { const i = steps.findIndex(([, d]) => fits(d)); if (i >= 0) steps.splice(i, 1); } }; } } : null),
+  };
+  const starts = [], kits = createKits({ ...app, reg: { blocks: { get: () => ({ num: 1 }) }, props: { has: () => true, get: () => ({ size: [1, 1, 1] }) }, kind: () => ({ get: () => ({ outs: { some: () => true }, ins: { some: () => true } }) }) } }, { start: d => { job = d; } }, fn => starts.push(fn));
+  for (const fn of starts) fn();
+  kits.carry('hold');
+  const at = { hit: { point: [10.5, 8, 10.5], normal: [0, 1, 0] }, rot: 1 };
+  await job.commit(at); await job.commit(at);
+  assert.deepEqual(steps.map(([label, d]) => [label, d.id, d.kit, d.rot]), [['Hold the Lamp', 'g1', 'hold', 1], ['Hold the Lamp', 'g2', 'hold', 1]]);
+  await kits.undo();
+  assert.deepEqual(steps.map(([, d]) => d.id), ['g1']);
+  const [, game] = steps[0];
+  assert.equal(await way.back(game), true);
+  assert.deepEqual(sent.at(-1), ['logic.unkit', { id: 'g1' }]);
+  await way.forth(game);
+  assert.deepEqual([sent.at(-1), game.id], [['logic.kit', { kit: 'hold', at: [10, 7, 10], rot: 1 }], 'g3'], 'brought back to the same place, under a new name');
+  gives = { name: null };
+  assert.equal(await way.back(game), false);
+  assert.match(toasts.at(-1), /^Hold the Lamp can no longer be taken back as a whole/);
+});
 
 test('the words afterwards are true', () => {
   assert.equal(gone('Street Sprint'), 'Street Sprint is gone again. The ground is as it was.');

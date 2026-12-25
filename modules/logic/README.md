@@ -30,6 +30,10 @@ A gadget of another module: `reg.kind('gadgets').add({ id, title, group, icon, b
 
 Whoever put a kit down can take it back for 15 minutes, the last one first, then the one before it. Only what the kit itself wrote and nobody has changed since goes back; the answer says how many blocks stay (`kept`), how many games that were put over it (`over`) and how many of its machines (`things`). When a game goes that lies under another one, the upper one takes over the memory of the ground, so that they can go in any order. The machines of a kit go with it, except those that somebody other than its owner has set or moved since. A wire alone does not keep one. All copies of a saved world share one memory of 24 games; the oldest is forgotten first, and all of it when the world closes. Whoever stood free and would be inside something, when a kit comes or goes, is lifted out and told.
 
+In build mode a game is one step among the others: `client/kits.js` pushes it into the history of `build` (`ways('logic.kit', { back, forth })` of that service), so Ctrl + Z takes the game back and not the wall before it. Every game has an `id` for that. Without `ways` only "Take back" in Machines and games knows the game.
+
+No kit goes over the marquee of the world or over the point where people arrive (`barred` in `shared/kit.js`): the ghost is rose there, and the server refuses it with the reason.
+
 ## Taking back a wire
 
 In build mode wires, settings and "Take it away" go through `things` of the service `build`, so Ctrl + Z takes them back like every other step. A new wire is checked by `logic.wire` with `ask: true` first and written down by the history after that. Without build mode the messages `logic.wire` and `logic.unwire` change the wires at once, and nothing takes them back.
@@ -38,9 +42,13 @@ A pulse into a level flips it. A gate wants to know more: each wire that brings 
 
 ## Company
 
-Whoever begins a game at its cabinet rings for company (`server/rules/ring.js`): people within 15 m and the party, wherever it is in this world, are asked for eight seconds and join with one key (`client/rules/ring.js`, on the card of `social`). Nobody is asked who is away, plays already, has blocked the caller or takes no invitations, and whoever said "Not now" is left alone by the same person for a minute. Whoever only let the card run out is asked again in the next round; after three such cards in a row the minute holds for them too, and from then on after every card without an answer, until they come to a game. Whoever was asked may join from afar and is brought to the cabinet.
+Whoever begins a game at its cabinet rings for company (`server/rules/ring.js`): people within 15 m and the party, wherever it is in this world, are asked for twenty seconds and join with one key (`client/rules/ring.js`, on the card of `social`, also above an open menu). When all have answered it starts at once; when only those who are in are ready, it waits eight seconds for the others. A question that ends without an answer says so, and what is still possible. A yes that comes too late counts for the next round, like that of anybody who comes to the cabinet while one is on, and nobody who has said yes is asked again. Nobody is asked who is away, plays already, has blocked the caller or takes no invitations, and whoever said "Not now" is left alone by the same person for a minute. Whoever only let the card run out is asked again in the next round; after three such cards in a row the minute holds for them too, and from then on after every card without an answer, until they come to a game. Whoever was asked may join from afar and is brought to the cabinet.
 
 A game waits until enough people are there. The setting `people` says how many; 0 means two for `together` and `teams` with a lobby, otherwise one. While it waits, a press on "ready" starts it with those who are there, unless `alone` is off. Reaching the goal while it waits counts too.
+
+When the countdown begins, whoever does not have the first goal of the game in view is turned towards it (`client/rules/look.js`).
+
+A round with a goal is about time for whoever reaches the goal, and about points for everybody else. Points stand below every time, on a second board `<board>.short` (`server/rules/best.js`). Until December 2026 such a round wrote the time limit down as a time when nobody reached the goal. Those lines cannot be told from true ones, so the list of a round with a goal began anew once.
 
 Whether a round has teams is settled at GO: a team pad that comes or goes while it runs changes nothing, one that comes or goes in the lobby gives everybody a side or takes it away. Whoever asks for the next round and is more than 40 m from the cabinet and 12 m from every part of the game when it begins is not put into it, and is told.
 
@@ -48,8 +56,8 @@ A round does not survive a restart of the server. Whoever was in it is told so w
 
 The input `win` of a cabinet ends a game `together` for everybody at once. The input `home` is a finish line for one person: the game ends when the last one has arrived, and from the first arrival on nobody joins any more.
 
-- Browser to server: `logic.join { id }`, `logic.decline { id }`, `logic.quit {}`, `logic.lastkit {} -> { name }`, `logic.kit { kit, at, rot }`, `logic.unkit {} -> { name, kept, over, things }`, and those of the wires in `server/wiring.js`.
-- Server to browser: `logic.ring { game, title, by, kind, waits, seconds }` or `{ game, off: true }`.
+- Browser to server: `logic.join { id }`, `logic.decline { id }`, `logic.quit {}`, `logic.lastkit {} -> { name }`, `logic.kit { kit, at, rot } -> { id, … }`, `logic.unkit { id? } -> { id, name, kept, over, things }` (an `id` nobody remembers any more: `{ name: null }`), and those of the wires in `server/wiring.js`.
+- Server to browser: `logic.ring { game, title, by, kind, waits, seconds }` or `{ game, off: true, why? }`.
 
 People who finish `together` are one line in the best list, with `ids` of everybody on it. People who are brought to the same point stand side by side (`server/spots.js`).
 

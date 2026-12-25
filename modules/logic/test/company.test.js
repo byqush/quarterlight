@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { sleep } from '../../../tools/testkit.mjs';
 import { headline } from '../client/rules/moments.js';
 import { offline } from '../client/rules/offline.js';
+import { ENDED, ring } from '../client/rules/ring.js';
 import { reachesInto } from '../shared/kit.js';
 import { names } from '../shared/names.js';
 import { stage, stagePlay } from './stage.js';
@@ -20,6 +21,8 @@ async function guest(st, name, x, z) {
   await st.walk(c, x, Y, z);
   return c;
 }
+/** The time of every open card is up. */
+const runOut = (st, cab) => { const { open } = st.room.data.logicHall.games.get(cab.id).ring; for (const id of open.keys()) open.set(id, 0); };
 const HAND = { title: 'HAND IN HAND', kind: 'together', lobby: 1 };
 
 test('a game for two waits, asks whoever is near or comes near, and begins with the second one', () => withStage(async st => {
@@ -29,7 +32,7 @@ test('a game for two waits, asks whoever is near or comes near, and begins with 
   await st.tick(3);
   await ann.request('logic.join', { id: cab.id });
   const card = await bob.next('logic.ring');
-  assert.deepEqual([card.by, card.title, card.kind, card.waits, card.seconds], ['Ann', 'HAND IN HAND', 'together', true, 8]);
+  assert.deepEqual([card.by, card.title, card.kind, card.waits, card.seconds], ['Ann', 'HAND IN HAND', 'together', true, 20]);
   await st.until(() => stateOf(st, cab)?.asked?.length === 1);
   await sleep(4500);                                               // longer than the seconds of the lobby and the countdown together
   let now = stateOf(st, cab);
@@ -73,9 +76,9 @@ test('a round with room for more lets those who were asked answer, and a "not no
   await ann.request('logic.join', { id: cab.id });
   assert.equal((await bob.next('logic.ring')).waits, false);
   await st.until(() => stateOf(st, cab)?.t0);
-  assert.ok(stateOf(st, cab).t0 - st.kernel.now() > 6500, 'the question stands for eight seconds');
+  assert.ok(stateOf(st, cab).t0 - st.kernel.now() > 18000, 'the question stands for twenty seconds');
   await ann.request('logic.join', { id: cab.id });                 // ready, but Bob has not answered
-  await st.tick(4);
+  await st.until(() => stateOf(st, cab).t0 - st.kernel.now() < 8000, 1000, 'whoever is ready waits no longer than eight');
   assert.ok(stateOf(st, cab).t0 - st.kernel.now() > 6000);
   await bob.request('logic.decline', { id: cab.id });
   await st.until(() => stateOf(st, cab).t0 - st.kernel.now() < 3300, 1000, 'the countdown');
@@ -95,7 +98,9 @@ test('whoever let the card run out is asked again in the next round, and after t
   await begin();
   await bob.next('logic.ring');
   await st.until(() => stateOf(st, cab)?.asked, 2000, 'the game to say whom it waits for');
-  await st.until(() => !stateOf(st, cab).asked, 10000, 'the card to run out');
+  runOut(st, cab);
+  await st.until(() => !stateOf(st, cab).asked, 2000, 'the card to run out');
+  assert.equal((await bob.next('logic.ring', d => d.off)).why, 'waits', 'and he reads that the game still needs somebody');
   await stop();
   const card = d => !d.off;                                        // a card that is taken back says so too
   for (const nth of ['second', 'third']) { await begin(); assert.equal((await bob.next('logic.ring', card)).by, 'Ann', `the ${nth} card`); await stop(); }
@@ -112,6 +117,72 @@ test('whoever let the card run out is asked again in the next round, and after t
   await begin();
   assert.equal((await bob.next('logic.ring', card)).by, 'Ann');
 }));
+
+test('whoever says yes too late is brought to the cabinet and plays the next round, and nobody who is in already is asked again', () => withStage(async st => {
+  const { ann } = st, bob = await guest(st, 'Bob', 62, 62), cid = await guest(st, 'Cid', 62, 60), cab = st.put('logic:game', 60, Y, 60, { data: { title: 'CHANGE', kind: 'round', lobby: 1 } }), off = c => c.next('logic.ring', d => d.off, 2000);
+  await st.walk(ann, 60, Y, 62);
+  await st.tick(3);
+  const game = st.room.data.logicHall.games.get(cab.id);
+  await ann.request('logic.join', { id: cab.id });
+  await bob.next('logic.ring');
+  await cid.next('logic.ring');
+  await st.walk(bob, 20, Y, 110);                                  // up on a roof, with the card in his hand
+  game.t0 = st.kernel.now();
+  await st.until(() => game.phase === 'on');
+  assert.deepEqual([(await off(bob)).why, (await off(cid)).why], ['begun', 'begun']);
+  await bob.request('logic.join', { id: cab.id });                 // the yes was on its way
+  assert.equal((await moment(bob, 'wait')).over, false);
+  const [b] = bodies(st, bob);
+  assert.ok(Math.hypot(b.x - cab.x, b.z - cab.z) < 4, 'at the cabinet');
+  await cid.request('logic.join', { id: cab.id });
+  await moment(cid, 'wait');
+  bob.clear(); cid.clear();
+  game.judge('stop'); game.endsAt = 0;
+  await st.until(() => game.phase === 'lobby');
+  assert.deepEqual([...game.players.values()].map(P => P.name), ['Bob', 'Cid']);
+  await assert.rejects(cid.next('logic.ring', d => !d.off, 300), 'he has said yes already');
+
+  // Dan has the card and walks up to the cabinet instead: it is taken away without a word. Eve has it when everybody leaves.
+  const dan = await guest(st, 'Dan', 64, 62), eve = await guest(st, 'Eve', 64, 60);
+  await bob.request('logic.quit', {}); await cid.request('logic.quit', {});
+  await st.until(() => game.phase === 'idle');
+  dan.clear(); eve.clear();
+  await ann.request('logic.join', { id: cab.id });
+  await dan.next('logic.ring', d => !d.off); await eve.next('logic.ring', d => !d.off);
+  await dan.request('prop.use', { id: cab.id, payload: null });
+  assert.equal((await off(dan)).why, undefined);
+  for (const c of [ann, dan]) await c.request('logic.quit', {});
+  assert.equal((await off(eve)).why, 'over');
+}));
+
+test('a card that runs out before the round begins does not say that it has begun', () => withStage(async st => {
+  const { ann } = st, bob = await guest(st, 'Bob', 62, 62), cab = st.put('logic:game', 60, Y, 60, { data: { title: 'SLOW', kind: 'round', lobby: 40 } });
+  await st.walk(ann, 60, Y, 62);
+  await st.tick(3);
+  await ann.request('logic.join', { id: cab.id });
+  await bob.next('logic.ring');
+  runOut(st, cab);
+  assert.equal((await bob.next('logic.ring', d => d.off)).why, 'soon');
+  assert.equal(stateOf(st, cab).phase, 'lobby');
+  await bob.request('logic.join', { id: cab.id });
+  await st.until(() => stateOf(st, cab).players.length === 2, 2000, 'Bob to be in this very round');
+}));
+
+test('a question that ends without an answer says what is still possible, one that was answered says nothing', () => {
+  const fns = {}, said = [], sent = [];
+  let card = null;
+  ring({ net: { on: (e, fn) => { fns[e] = fn; }, request: async kind => { sent.push(kind); } }, bus: { on() {} }, ui: { toast: t => said.push(t) }, tryUse: () => ({ ask: d => { card = d; return () => {}; } }) });
+  const ask = kind => fns['logic.ring']({ game: 'c', title: 'STRAY SPARKS', by: 'Ann', kind, waits: false, seconds: 20 }), off = why => fns['logic.ring']({ game: 'c', off: true, why });
+  ask('round');
+  assert.equal(card.urgent, true, 'seen above an open menu');
+  card.onGone(); off('begun');
+  assert.deepEqual(said.splice(0), ['STRAY SPARKS has begun without you. Take the next round at the cabinet.']);
+  ask('round'); card.onYes(); off();
+  ask('round'); card.onNo(); off('begun');
+  off('over');
+  assert.deepEqual([said, sent], [[], ['logic.join', 'logic.decline']]);
+  assert.match(ENDED.begun({ title: 'X', kind: 'together' }), /still join/, 'together one more is welcome');
+});
 
 test('the party is asked wherever it is in this world and brought to the cabinet; whoever has blocked is not asked', () => withStage(async st => {
   const { ann } = st, bob = await guest(st, 'Bob', 20, 20), cid = await guest(st, 'Cid', 63, 60);

@@ -3,6 +3,7 @@
 import { names } from '../../shared/names.js';
 import { TEAMS } from '../../shared/ports.js';
 import { BULB, ROSE, TEAL } from './parts.js';
+import { createLook } from './look.js';
 import { clock, nth, points, said, seconds } from './now.js';
 
 const COUNT_MS = 3000;
@@ -13,6 +14,9 @@ const LEFT = {
   away: 'You walked away while you waited, so you are not in the next round. Join again at the cabinet.', closed: 'The cabinet was taken away.', stop: 'The round was called off.', other: null, quit: null,
 };
 const LOST = { time: ['TIME IS UP', 'The clock was faster. Once more?'], lives: ['NO LIVES LEFT', 'Try again, with new lives.'], stop: ['STOPPED', 'The game was ended early.'] };
+
+/** The points of somebody, and where there is a goal, how far they came: 4 of 5 points. */
+export const amount = d => (d.goal ? `${d.points ?? 0} of ${points(d.goal)}` : points(d.points ?? 0));
 
 /** The big sign over the world: what it says about a result. */
 export function headline(d) {
@@ -26,14 +30,15 @@ export function headline(d) {
   if (d.mode === 'together') return d.won || (d.watching && d.names?.length) ? { title: d.names?.length > 1 ? 'ALL HOME' : 'HOME', sub: `${who || 'Everybody'} in ${clock(d.ms)}`, ...good } : { title: 'NOT THIS TIME', sub: (LOST[d.why] ?? LOST.stop)[1], tone: 'ash' };
   if (d.tie) return { title: 'A TIE', sub: who ? `${who} share first place` : 'Nobody was better', tone: d.won ? 'bulb' : 'ash' };
   if (d.winner) return { title: `${d.winner.toUpperCase()} WINS`, sub: d.won ? 'Your team' : d.watching ? '' : 'Your team came second', tone: d.won ? 'bulb' : 'ash' };
-  if (d.won) return { title: d.alone ? 'WELL DONE' : 'YOU WIN', sub: d.why === 'alone' ? 'The others have left' : d.unit === 'points' ? points(d.points) : clock(d.ms), ...good };
+  if (d.won) return { title: d.alone ? 'WELL DONE' : 'YOU WIN', sub: d.why === 'alone' ? 'The others have left' : d.unit === 'points' ? amount(d) : clock(d.ms), ...good };
   if (who) return { title: `${who.toUpperCase()} WINS`, sub: d.watching ? '' : `You came ${nth(d.place)}`, tone: 'ash' };
-  return { title: 'TIME IS UP', sub: d.points ? points(d.points) : 'No points this time', tone: 'ash' };
+  return { title: 'TIME IS UP', sub: d.points ? amount(d) : 'No points this time', tone: 'ash' };
 }
 
 export function createMoments(app, now) {
   const { h } = app.ui;
-  let part = null, tear = 0, counted = 0, big = null, offMark = null, marked = '';
+  const look = createLook(app, now);
+  let part = null, tear = 0, counted = 0, big = null, offMark = null, marked = '', late = false;      // late: joined a game that runs already, and its state is still on the way
   const here = (up = 1.6) => [app.player.x, app.player.y + up, app.player.z];
   const place = (id, up) => { const p = id && app.props.get(id); return p ? [p.x, p.y + up, p.z] : here(); };
   const sign = ({ title, sub, tone }, ms) => { const shell = app.tryUse('shell'); if (shell?.big) shell.big(title, sub, { tone, ms, sound: false }); else app.ui.banner(title, { sub, tone, ms }); };
@@ -53,6 +58,7 @@ export function createMoments(app, now) {
     if (!t0 || t0 === counted || t0 - t > COUNT_MS || t0 < t) return;
     counted = t0;
     closeTicket();
+    look();
     const shell = app.tryUse('shell');
     if (shell?.count) { shell.count(3, { until: t0 }); return; }
     const step = () => {
@@ -68,6 +74,7 @@ export function createMoments(app, now) {
 
   // ── the next gate, on the compass and in the world ──────────────────────
   now.on(() => {
+    if (late && now.mine.me) { late = false; if (now.mine.game.kind === 'together') look(); }
     const { me, game } = now.mine, id = me && (me.state === 'run' || me.state === 'ready') ? me.next[0] ?? '' : '', p = id && app.props.get(id);
     const label = !p ? '' : p.type === 'logic:finish' ? 'Finish' : p.type === 'logic:start' ? 'Start' : `Checkpoint ${Math.min(me.step + 1, game.of)}`, key = p ? `${id}:${label}` : '';
     if (key === marked) return;
@@ -80,22 +87,23 @@ export function createMoments(app, now) {
   function closeTicket() { clearTimeout(tear); part?.remove(); part = null; }
   function ticket(d) {
     closeTicket();
-    const time = d.unit === 'time', main = d.value ?? (time ? d.ms : d.points), me = now.myId, rows = d.rows ?? [], crew = d.mode === 'together' && d.won ? d.names ?? [] : [], versus = !d.alone && d.mode === 'round' && d.table?.length > 1;
+    const time = d.unit === 'time', me = now.myId, rows = d.rows ?? [], crew = d.mode === 'together' && d.won ? d.names ?? [] : [], versus = !d.alone && d.mode === 'round' && d.table?.length > 1;
     const stamp = d.won ? (d.tie ? 'SHARED' : d.best ? (d.rank === 1 && d.of > 1 ? 'FIRST PLACE' : 'NEW BEST') : d.mode === 'together' ? 'MADE IT' : 'WINNER') : '';
     const facts = [];
-    if (Number.isFinite(d.before) && !d.best) facts.push(`Your best is ${said(d.unit, d.before)}`);
+    if (Number.isFinite(d.before) && !d.best) facts.push(`Your best is ${said(d.beforeUnit ?? d.unit, d.before)}`);
     if (d.rank && d.of > 1) facts.push(`${nth(d.rank)} of ${d.of} on the list`);
     if (d.mode === 'together' && d.all) facts.push(`${points(d.all)} together`);
     const line = (key, name, value, mine) => h('li', { class: mine ? 'is-me' : '' }, h('span', null, key), h('b', null, name), h('em', null, value));
+    const worth = r => ((r.u ?? (d.goal ? 'time' : d.unit)) === 'time' ? clock(r.s) : r.u ? points(r.s) : String(r.s));
     const table = versus
       ? d.table.map((r, i) => line(d.teams ? TEAMS[r.team]?.name.slice(0, 1) ?? '' : String(1 + d.table.filter(x => x.points > r.points).length), r.name, String(r.points), r.id === me))
-      : rows.slice(0, 5).map((r, i) => line(String(i + 1), r.name, time ? clock(r.s) : String(r.s), r.ids ? r.ids.includes(me) : r.id === me));
+      : rows.slice(0, 5).map((r, i) => line(String(i + 1), r.name, worth(r), r.ids ? r.ids.includes(me) : r.id === me));
     part = app.ui.hud({
       id: 'logic.ticket', slot: 'right', order: 20,
       mount(root) {
         root.append(h('div.logic-slot', null, h('article.logic-ticket', { role: 'status', class: d.won ? 'is-won' : '' },
           h('header', null, d.title),
-          d.teams ? h('strong.logic-ticket-main', null, `${d.teams.a} : ${d.teams.b}`) : h('strong.logic-ticket-main', null, d.mode === 'round' && !time ? points(main ?? 0) : clock(main ?? d.ms)),
+          d.teams ? h('strong.logic-ticket-main', null, `${d.teams.a} : ${d.teams.b}`) : h(`strong.logic-ticket-main${d.goal && !time ? '.is-long' : ''}`, null, d.mode === 'round' && !time ? amount(d) : clock(d.value ?? d.ms)),
           crew.length > 1 ? h('strong.logic-ticket-crew', null, names(crew)) : null,
           stamp ? h('i.logic-ticket-stamp', null, stamp) : null,
           facts.map(t => h('p', null, t)),
@@ -111,6 +119,7 @@ export function createMoments(app, now) {
   const kinds = {
     go(d) {
       closeTicket();
+      late = !now.mine.me;
       if (now.mine.game?.kind === 'run' && d.at !== counted) { app.audio.play('count:go'); app.fx.label('GO', here(2), { color: TEAL, size: 0.6 }); }
       if (Number.isFinite(d.best) && now.mine.game?.kind === 'run') app.fx.label(`To beat: ${clock(d.best)}`, here(1.4), { ms: 1800, size: 0.3 });
     },
@@ -140,7 +149,7 @@ export function createMoments(app, now) {
     out() { app.audio.play('game:fail'); sign({ title: 'OUT', sub: 'You can watch the others', tone: 'rose' }, 2600); },
     home(d) { if (!d.left) return; app.audio.play('game:success'); app.ui.toast(`${d.name} is home. ${d.left} still to come.`, { kind: 'good' }); },         // the last one is on the big sign and on the ticket
     declined(d) { app.ui.toast(`${d.name} cannot come now.`); },
-    wait() { app.audio.play('ui:tab'); app.ui.toast('A round is on. You play in the next one.'); },
+    wait(d) { app.audio.play('ui:tab'); app.ui.toast(d.over ? 'You are in the next round.' : 'The round has begun. You are in the next one.'); },
     left(d) { closeTicket(); if (LEFT[d.why]) { app.audio.play('ui:error'); app.ui.toast(LEFT[d.why], { kind: 'warn' }); } else app.audio.play('relay:click'); },
     result(d) {
       sign(headline(d), 4200);
@@ -153,5 +162,5 @@ export function createMoments(app, now) {
     },
   };
   app.net.on('logic.moment', d => { if (Object.hasOwn(kinds, d.kind)) kinds[d.kind](d); });
-  app.bus.on('world:leave', () => { closeTicket(); number(null); offMark?.(); offMark = null; marked = ''; counted = 0; });
+  app.bus.on('world:leave', () => { closeTicket(); number(null); offMark?.(); offMark = null; marked = ''; counted = 0; late = false; });
 }

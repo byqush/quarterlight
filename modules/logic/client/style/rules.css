@@ -57,6 +57,7 @@
 @keyframes logic-print { from { transform: translateY(-101%); } to { transform: none; } }
 .logic-ticket header { font: 400 var(--t-md)/1.2 var(--font-sign); overflow-wrap: anywhere; }
 .logic-ticket-main { display: block; font: 400 3.4rem/1 var(--font-screen); }
+.logic-ticket-main.is-long { font-size: 2.3rem; text-wrap: balance; }
 .logic-ticket-crew { display: block; font: 600 var(--t-lg)/1.2 var(--font-ui); overflow-wrap: anywhere; }
 .logic-ticket-stamp { display: inline-block; margin: 0.15rem 0 0.35rem; padding: 0.1rem 0.6rem 0.15rem; border: 3px solid var(--rose-deep); border-radius: var(--corner); color: var(--rose-deep); font: 400 var(--t-lg)/1.2 var(--font-sign); transform: rotate(-4deg); }
 .logic-ticket p { margin: 0.1rem 0; font: 500 var(--t-md)/1.3 var(--font-ui); }
@@ -74,12 +75,14 @@
   .logic-game { width: 11rem; }
   .logic-game-clock { font-size: 2.1rem; }
   .logic-slot { width: 13.5rem; }
+  .logic-ticket-main.is-long { font-size: 1.75rem; }
 }
 /* beside the dock of a phone, or beside a docked panel, its column is narrower than the card, which then grows inwards and not under the edge */
 .hud-part:is([data-hud='logic.game'], [data-hud='logic.ticket']) { max-width: none; }
 @media (max-height: 520px) and (orientation: landscape) {
   .logic-game { width: 11rem; }
   .logic-slot { width: 13.5rem; }
+  .logic-ticket-main.is-long { font-size: 1.75rem; }
 }
 [data-screen=small] .logic-ticket ol, [data-screen=small] .logic-ticket h4 { display: none; }
 [data-screen=small] .logic-game-clock { font-size: 2rem; }

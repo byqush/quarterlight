@@ -63,7 +63,7 @@ export class Game {
   /** The cabinet was taken away, or it is another game now. */
   close(why) {
     this.shut = true;
-    this.ring.end();
+    this.ring.close();
     for (const P of [...this.players.values()]) { const player = this.live(P); if (player) this.leave(player, why); }
     this.players.clear(); this.watch.clear();
     this.room.state.del(`logic.game.${this.id}`);
@@ -200,6 +200,12 @@ export class Game {
   score(P, value, meta = null) {
     const { best } = this.hall, before = best.own(this.board, P.id), r = best.submit(this.board, P.id, value, meta);
     return { best: r.best, rank: r.rank, of: best.count(this.board), unit: this.unit, value, ...(before && { before: before.score }) };
+  }
+  /** The same for somebody who has not reached the goal: their points count, not the time. */
+  short(P) {
+    if (!(P.points > 0)) return { unit: 'points' };
+    const { best } = this.hall, { was, ...r } = best.short(this.board, P.id, P.points);
+    return { ...r, of: best.count(this.board), unit: 'points', value: P.points, ...(was && { before: was.score, beforeUnit: was.u }) };
   }
   /** Exactly one call for every winner of a game. */
   won(P) {

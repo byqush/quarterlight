@@ -1,12 +1,12 @@
 // Puts a ready-made game into a world in one stroke, and takes it away again if it was the wrong place.
-//   logic.kit { kit, at: [x, y, z], rot } -> { props, name, cleared, what }        logic.lastkit {} -> { name } of the game that would go next, or { name: null }
-//   logic.unkit {} -> { name, kept, over, things }     kept: blocks that somebody has changed since and that therefore stay, over: games that were put over it and stay,
+//   logic.kit { kit, at: [x, y, z], rot } -> { id, props, name, cleared, what }    logic.lastkit {} -> { name } of the game that would go next, or { name: null }
+//   logic.unkit { id? } -> { id, name, kept, over, things }     without an id the last one. With an id that nobody remembers any more: { name: null }. kept: blocks that somebody has changed since and that therefore stay, over: games that were put over it and stay,
 //                                                      things: machines of the game that somebody else has set or moved since, they stay too
 //
 // Taking back touches only what the game itself has written and nobody has changed since. Several games may lie over each other and go in any order:
 // when a lower one goes, the one above it takes over the memory of what was there before both.
 import { BODY, FLAGS, LIMITS } from '../../../shared/constants.js';
-import { createPlan, placePlan, reachesInto, wireUp } from '../shared/kit.js';
+import { barred, createPlan, placePlan, reachesInto, wireUp } from '../shared/kit.js';
 import { KITS, kitById } from '../shared/kits/index.js';
 import { LIMIT } from '../shared/ports.js';
 
@@ -27,7 +27,7 @@ export function createKits(k) {
     while (list.length && (k.now() - list[0].at > UNDO_MS || list.length > MOST)) list.shift();
     return list;
   }
-  const lastOf = ({ room, player }) => gamesIn(room).findLast(g => g.by === player.id) ?? null;
+  const lastOf = ({ room, player }, id = null) => gamesIn(room).findLast(g => g.by === player.id && (!id || g.id === id)) ?? null;
   k.bus.on('room:close', ({ room }) => {
     const others = k.rooms.byWorld(room.world.id).filter(r => r !== room);
     if (!room.saves || !others.length || others.some(r => r.key === room.key)) worlds.delete(placeOf(room));       // the same key again: the world was exchanged for an older one
@@ -75,9 +75,9 @@ export function createKits(k) {
   function stamp(room, kit, at, rot, by, save) {
     const plan = planOf(kit), placed = placePlan(plan, at, rot), { min, max } = placed, [sx, sy, sz] = room.voxels.size;
     if (min[0] < 0 || min[1] < 0 || min[2] < 0 || max[0] >= sx || max[1] >= sy || max[2] >= sz) k.fail('That does not fit here: the world ends too soon. Try it further in.');
-    const [px, py, pz] = room.world.spawn, box = { min, max }, defOf = p => k.reg.props.get(p.type);
+    const box = { min, max }, no = barred(box, room.world.spawn, room.props.all(), type => k.reg.props.get(type)?.size), defOf = p => k.reg.props.get(p.type);
     const within = p => { const def = defOf(p); return reachesInto(p, def?.size ?? [1, 1, 1], box, def?.mount === 'wall'); };
-    if (px >= min[0] && px <= max[0] + 1 && pz >= min[2] && pz <= max[2] + 1 && py > min[1] + 0.5 && py <= max[1] + 1) k.fail('People arrive exactly there. Leave the arrival point free.');
+    if (no) k.fail(no);
     const cells = [], cleared = room.props.all().filter(within).map(p => structuredClone(p));     // what stands in the way comes back with undo
     if (room.props.all().length - cleared.length + plan.props.length > LIMITS.propsPerWorld || (room.data.logic?.wires.size ?? 0) + plan.wires.length > LIMIT.wires) k.fail('This world is too full for a whole game. Take some things away first.');
     const size = min.map((v, a) => max[a] - v + 1), volume = size[0] * size[1] * size[2];
@@ -129,26 +129,27 @@ export function createKits(k) {
   }
 
   // ── messages ────────────────────────────────────────────────────────────
-  k.net.on('logic.kit', { schema: { kit: 'id', at: { list: 'int:-8..1024', min: 3, max: 3 }, rot: 'int:0..3' }, role: 'guest', rate: [6, 30], room: true }, (ctx, { kit: id, at, rot }) => {
-    const { room, player } = ctx, kit = kitById(id);
+  k.net.on('logic.kit', { schema: { kit: 'id', at: { list: 'int:-8..1024', min: 3, max: 3 }, rot: 'int:0..3' }, role: 'guest', rate: [6, 30], room: true }, (ctx, { kit: which, at, rot }) => {
+    const { room, player } = ctx, kit = kitById(which), id = k.uid('g');
     if (!kit) k.fail('There is no such game.');
     mayBuild(ctx);
     if (Math.hypot(player.x - at[0], player.y - at[1], player.z - at[2]) > REACH) k.fail('That is too far away. Go closer and put it down again.');
     const { what, ...game } = stamp(room, kit, at, rot, player.id, room.saves), list = gamesIn(room);
-    list.push({ ...game, by: player.id, title: kit.title, at: k.now() });
+    list.push({ ...game, id, by: player.id, title: kit.title, at: k.now() });
     worlds.set(placeOf(room), list);
     k.bus.emit('logic:kit', { room, userId: player.id, kit: kit.id });
-    return { props: game.ids, name: kit.title, cleared: game.cleared.length, what };
+    return { id, props: game.ids, name: kit.title, cleared: game.cleared.length, what };
   });
 
-  k.net.on('logic.unkit', { schema: {}, role: 'guest', rate: [6, 30], room: true }, ctx => {
-    const { room, player } = ctx, last = lastOf(ctx);
+  k.net.on('logic.unkit', { schema: { id: 'id?' }, role: 'guest', rate: [6, 30], room: true }, (ctx, { id }) => {
+    const { room, player } = ctx, last = lastOf(ctx, id);
+    if (!last && id) return { name: null };
     if (!last) k.fail('There is nothing to take back.');
     mayBuild(ctx);
     const list = gamesIn(room), i = list.indexOf(last);
     const stays = around(room, player.id, `${last.title} was taken away, and the ground came back where you stood.`, () => takeBack(room, last, list.slice(i + 1)));
     list.splice(i, 1);
-    return { name: last.title, ...stays };
+    return { id: last.id, name: last.title, ...stays };
   });
 
   k.net.on('logic.lastkit', { schema: {}, role: 'guest', rate: [20, 10], room: true }, ctx => ({ name: lastOf(ctx)?.title ?? null }));

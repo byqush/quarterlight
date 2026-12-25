@@ -1,6 +1,7 @@
 // The hall of one room: which games stand here, which gates, sparks and lists belong to which cabinet, and who passes through what.
 // Everything belongs to the nearest cabinet by itself, so nobody has to wire the obvious.
 import { beside } from '../spots.js';
+import { mainOf } from './best.js';
 import { Track, crossing, onward } from './gates.js';
 import { Round } from './round.js';
 import { Run } from './run.js';
@@ -72,7 +73,7 @@ export class Hall {
     game.g.show({ best: rows[0] ?? null, unit, starts: this.partsOf(game, 'logic:start').length > 0 });
     for (const g of this.partsOf(game, 'logic:board')) g.show({ title, unit, rows, cabinet: game.id });
   }
-  scored(board) { for (const game of this.games.values()) if (game.board === board) this.showBest(game); }
+  scored(board) { for (const game of this.games.values()) if (game.board === mainOf(board)) this.showBest(game); }
 
   // ── people ──────────────────────────────────────────────────────────────
   gameOf(player) { return this.games.get(player.data.logicGame?.cabinet) ?? null; }

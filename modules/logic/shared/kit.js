@@ -9,6 +9,7 @@ import { SHAPE, makeCell } from '../../../shared/cells.js';
 import { offsetTo } from './ports.js';
 
 const STEP = Math.PI / 2;
+const MARQUEE = 'worlds:slot';
 
 export function createPlan(kit, reg) {
   const [w, h, d] = kit.size, grid = new Map(), props = [], names = new Map(), wires = [];
@@ -90,6 +91,17 @@ export function reachesInto(p, size, { min, max }, wall = false) {
   const bx = (min[0] + max[0] + 1) / 2, bz = (min[2] + max[2] + 1) / 2, hx = (max[0] + 1 - min[0]) / 2 - touch, hz = (max[2] + 1 - min[2]) / 2 - touch, dx = px - bx, dz = pz - bz;
   if (Math.abs(dx) >= hx + Math.abs(c) * hw + Math.abs(s) * hd || Math.abs(dz) >= hz + Math.abs(s) * hw + Math.abs(c) * hd) return false;      // apart along the axes of the box
   return Math.abs(dx * c - dz * s) < hw + Math.abs(c) * hx + Math.abs(s) * hz && Math.abs(dx * s + dz * c) < hd + Math.abs(s) * hx + Math.abs(c) * hz;   // and along those of the thing
+}
+
+/**
+ * Why a whole game may not stand in this box, in words, or null: people arrive there, or the marquee of the world stands there. Without its marquee a world
+ * can take no coin and no heart, so it never makes room by itself, whoever built it. props: the things of the world, sizeOf(type).
+ */
+export function barred(box, spawn, props, sizeOf) {
+  const { min, max } = box, [x, y, z] = spawn, size = sizeOf(MARQUEE);
+  if (x >= min[0] && x <= max[0] + 1 && z >= min[2] && z <= max[2] + 1 && y > min[1] + 0.5 && y <= max[1] + 1) return 'People arrive exactly there. Leave the arrival point free.';
+  for (const p of props) if (p.type === MARQUEE && reachesInto(p, size ?? [1, 1, 1], box)) return 'The marquee is in the way. Put the game down a few steps to one side.';
+  return null;
 }
 
 /** Writes the wires of a plan into the data of its props, once they have ids. */

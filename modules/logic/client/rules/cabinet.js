@@ -1,7 +1,7 @@
 // The game cabinet and the best list: the two things that speak in words. Their pictures are painted again only when the words change.
 import { lightOf } from '../gadgets.js';
 import { ASH, BRASS, BULB, INK, INK_HI, PAPER, ROSE, TEAL, glass, line, paint, picture, plain, put, quad, shine } from './parts.js';
-import { clock, said } from './now.js';
+import { clock, points, said } from './now.js';
 
 const LOOK_MS = 0.2;                     // seconds between two looks at what the screen should say
 const READ = 26;                         // metres
@@ -81,7 +81,7 @@ function words(game, state, t, id) {
     return [[big, 90, BULB], ...(game.kind === 'together' ? [[game.goal ? `${game.total} OF ${game.goal}` : 'TOGETHER', 60]] : top.map(p => [`${p.name.toUpperCase()}  ${p.points ?? 0}`, 48]))];
   }
   const on = game?.players.filter(p => p.state === 'run').length ?? 0, prompt = [Math.floor(t / 700) % 3 ? "YOU'VE GOT NEXT" : ' ', 50, BULB];
-  if (best) return [['TO BEAT', 46], [said(unit, best.s).toUpperCase(), 94, PAPER], [best.name.toUpperCase(), 52], on ? [on === 1 ? '1 IS RUNNING' : `${on} ARE RUNNING`, 46] : prompt];
+  if (best) return [['TO BEAT', 46], [said(best.u ?? unit, best.s).toUpperCase(), 94, PAPER], [best.name.toUpperCase(), 52], on ? [on === 1 ? '1 IS RUNNING' : `${on} ARE RUNNING`, 46] : prompt];
   return [['NOBODY YET', 74], ['BE THE FIRST', 52], on ? [on === 1 ? '1 IS RUNNING' : `${on} ARE RUNNING`, 46] : prompt];
 }
 
@@ -155,7 +155,7 @@ function drawList(face, { title, unit, rows, cabinet: game }, me) {
     line(pen, (title ?? 'BEST LIST').toUpperCase(), w / 2, 106, 76, w - 110, BULB, { font: 'Bungee' });
     const name = 'Barlow';
     if (!game) { line(pen, 'Put a game cabinet near this list', w / 2, h * 0.52, 54, w - 100, PAPER, { font: name, weight: 600 }); line(pen, 'and its best results appear here.', w / 2, h * 0.6, 54, w - 100, PAPER, { font: name, weight: 600 }); return; }
-    line(pen, unit === 'time' ? 'FASTEST' : 'MOST POINTS', w / 2, 262, 76, w, PHOSPHOR);
+    line(pen, unit === 'time' && !rows?.[0]?.u ? 'FASTEST' : 'MOST POINTS', w / 2, 262, 76, w, PHOSPHOR);
     if (!rows?.length) { line(pen, 'Nobody yet.', w / 2, h * 0.5, 104, w - 100, PAPER, { font: name, weight: 700 }); line(pen, 'The first name could be yours.', w / 2, h * 0.61, 66, w - 70, '#c6bdb6', { font: name, weight: 600 }); return; }
     rows.forEach((r, i) => {
       const y = top + i * row + row / 2 - 8, tint = i === 0 ? BULB : PAPER;
@@ -163,7 +163,7 @@ function drawList(face, { title, unit, rows, cabinet: game }, me) {
       line(pen, String(i + 1), 74, y, 80, 60, i === 0 ? BULB : ASH);
       if (r.ids?.length > 1) line(pen, r.name, 128, y, 56, 342, tint, { font: name, weight: 600, align: 'left' });          // one line for all who arrived together
       else { line(pen, r.i, 128, y - 2, 98, 150, tint, { align: 'left' }); line(pen, r.name, 284, y, 46, 186, '#c6bdb6', { font: name, weight: 600, align: 'left' }); }
-      line(pen, unit === 'time' ? clock(r.s) : String(r.s), w - 48, y - 2, 92, 230, tint, { align: 'right' });
+      line(pen, r.u ? points(r.s) : unit === 'time' ? clock(r.s) : String(r.s), w - 48, y - 2, 92, 230, tint, { align: 'right' });
     });
   });
 }

@@ -16,7 +16,7 @@ export default {
     app.ui.occupies('round', () => Boolean(app.store.get('logic.game')));
     const placer = createPlacer(app, fn => later.push(fn));
     /** What every part gets: models of gadgets, carrying things, ready-made games, and later the view of the wires (wiring.on). later(fn) runs fn(app) once the services of all modules exist. */
-    const tools = { later: fn => later.push(fn), gadgets: createGadgets(app), placer, kits: createKits(app, placer), wiring: null };
+    const tools = { later: fn => later.push(fn), gadgets: createGadgets(app), placer, kits: createKits(app, placer, fn => later.push(fn)), wiring: null };
     circuits(app, tools);
     triggers(app, tools);
     answers(app, tools);

@@ -4,13 +4,13 @@ export const HELP = [
   {
     id: 'logic:play', title: 'Play a game', group: 'Playing',
     body: 'Where a cabinet glows, there is a game. Stand in front of it and press [[interact.use]] to join. A run needs no joining: walk under the start line and your clock is ticking.\n\n'
-      + '- Friends beside you and your party are asked to come along. One key, and they play too.\n- A game for two waits until somebody joins. No one there? [[logic.game.again]] starts it with you alone.\n- [[logic.game.again]] also says you are ready. In a run it puts you back at the start.\n- [[logic.game.leave]] leaves the game. Nobody minds.\n'
+      + '- Friends beside you and your party are asked to come along. One key, and they play too. Whoever comes while a round is on is in the next one.\n- A game for two waits until somebody joins. No one there? [[logic.game.again]] starts it with you alone.\n- [[logic.game.again]] also says you are ready. In a run it puts you back at the start.\n- [[logic.game.leave]] leaves the game. Nobody minds.\n'
       + '- If you fall, you stand at your last checkpoint again and the clock goes on.\n- The best results hang on the best list, for as long as the world stands.\n\n'
       + 'With two teams the cabinet puts you in one of them. Step on a team pad before the start to change sides.',
   },
   {
     id: 'logic:games', title: 'Make a game', group: 'Building',
-    body: 'Five games are ready to put down: a sprint, a run over the roofs, a hunt for sparks, a lamp to hold and a puzzle for two. Open Machines and games in the menu, choose one, look where it should stand and put it down there.\n\n'
+    body: 'Five games are ready to put down: a sprint, a run over the roofs, a hunt for sparks, a lamp to hold and a puzzle for two. Open Machines and games in the menu, choose one, look where it should stand and put it down there. Over the marquee none can stand.\n\n'
       + 'It is yours from then on. Move the checkpoints, build walls around it, give it a name at its cabinet. Not what you wanted? For 15 minutes, "Take back" in Machines and games takes it away again, and what stood there before returns. What somebody has built into it since stays.\n\n'
       + 'Your own from scratch: every game needs one cabinet, and the rest is up to you.\n\n'
       + '- A run: a start line, a finish line, and checkpoints in between.\n- A hunt: sparks to collect, and a time limit at the cabinet.\n- A contest: a hold point, two teams, and the points it takes to win.\n'

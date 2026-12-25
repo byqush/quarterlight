@@ -22,10 +22,11 @@
  *   out     {}                                        no lives left, you look on
  *   home    { name, left }                            together: somebody has reached the finish
  *   declined { name }                                 somebody who was asked cannot come now
- *   wait    {}                                        a round is on, you play in the next one
+ *   wait    { over }                                  a round is on, you play in the next one. over: its result is being read
  *   left    { why }                                   you are out of the game: quit, far, fly, other, closed, changed, stop. away: you had asked for the next round and walked off
- *   result  { title, mode, won, why, ms, unit, points, rows, value?, best?, before?, rank?, of?, names?, winner?, table?, teams?, tie?, alone?, place?, watching? }
- *           rows: the first places of the best list [{ id, name, i: initials, s: score, ids? }], ids: all who stand on this line together
+ *   result  { title, mode, won, why, ms, unit, points, rows, value?, best?, before?, beforeUnit?, rank?, of?, goal?, names?, winner?, table?, teams?, tie?, alone?, place?, watching? }
+ *           rows: the first places of the best list [{ id, name, i: initials, s: score, ids?, u? }], ids: all who stand on this line together, u: 'points' for somebody who
+ *           has not reached the goal of a round and so has no time. unit is that of the one who reads it: 'time' for whoever reached the goal, otherwise 'points' of `goal`
  */
 import { FLAGS } from '../../../shared/constants.js';
 import { createBest } from './rules/best.js';

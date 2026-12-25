@@ -9,6 +9,8 @@ import { Registries } from '../../../shared/registry.js';
 import { sleep } from '../../../tools/testkit.mjs';
 import core from '../../core/shared/index.js';
 import logic from '../shared/index.js';
+import { firstGoal, turnTo } from '../client/rules/look.js';
+import { headline } from '../client/rules/moments.js';
 import { crossing } from '../server/rules/gates.js';
 import { createPlan } from '../shared/kit.js';
 import race from '../shared/kits/race.js';
@@ -147,6 +149,69 @@ test('a round: lobby, sparks, a tie with two winners, late arrivals, leaving in 
   assert.deepEqual([last.why, last.won], ['alone', true]);
   assert.equal(won.length, 3);
 }));
+
+test('a round with a goal: whoever reached it has a time, whoever did not has points, and points never stand above a time', () => withStage(async st => {
+  const { ann } = st, bob = await second(st, 62, 62), title = 'SPARKS';
+  // what a server from before has written down: the time limit as a time
+  const cab = st.put('logic:game', 60, Y, 60, { data: { title, kind: 'round', seconds: 90, goal: 5, lobby: 0 } }), list = st.put('logic:board', 55, Y, 62);
+  await st.walk(ann, 60, Y, 62);
+  await st.tick(3);
+  const game = () => st.room.data.logicHall.games.get(cab.id), rows = () => st.shown(list).rows.map(r => [r.name, r.u ?? 'time', r.u ? r.s : r.s > 0]);
+  async function round(points, end) {
+    ann.clear(); bob.clear();
+    for (const c of [ann, bob]) await c.request('logic.join', { id: cab.id });
+    game().t0 = st.kernel.now();
+    await st.until(() => game().phase === 'on');
+    for (const [c, n] of [[bob, points[1]], [ann, points[0]]]) if (n) game().point(st.room.players.get(c.me.id), n);
+    end?.();
+    const both = [await moment(ann, 'result'), await moment(bob, 'result')];
+    game().endsAt = 0;
+    await st.until(() => game().phase === 'idle');
+    return both;
+  }
+  const [a, b] = await round([1, 4], () => game().judge('time'));
+  assert.deepEqual([b.won, b.unit, b.value, b.goal, b.best, b.rank], [true, 'points', 4, 5, true, 1]);
+  assert.deepEqual([a.won, a.unit, a.value, a.rank, a.of], [false, 'points', 1, 2, 2]);
+  assert.equal(headline(b).sub, '4 of 5 points');
+  await st.until(() => rows().length === 2);
+  assert.deepEqual(rows(), [['Bob', 'points', 4], ['Ann', 'points', 1]]);
+  assert.deepEqual([st.shown(cab).best.u, st.shown(cab).best.s], ['points', 4], 'the cabinet: to beat, 4 points');
+
+  const [first, lost] = await round([5, 3]);
+  assert.deepEqual([first.unit, first.rank, first.best, lost.unit, lost.value, lost.before, lost.best], ['time', 1, true, 'points', 3, 4, false]);
+  await st.until(() => rows()[0][0] === 'Ann');
+  assert.deepEqual(rows(), [['Ann', 'time', true], ['Bob', 'points', 4]]);
+
+  const [again] = await round([4, 0], () => game().judge('alone', game().players.get(ann.me.id)));
+  assert.deepEqual([again.won, again.unit, again.value, again.best, again.beforeUnit, again.before], [true, 'points', 4, false, 'time', first.value], 'the others left: no time that nobody can beat');
+  assert.deepEqual(rows(), [['Ann', 'time', true], ['Bob', 'points', 4]]);
+}));
+
+test('times that an older server wrote down for a round with a goal do not stand above a true one', () => withStage(async st => {
+  const { ann, kernel: k } = st, id = 'p_oldcabinet';
+  k.scores.define(`logic:${id}`, { title: 'OLD', order: 'low', format: 'time' });
+  k.scores.submit(`logic:${id}`, ann.me.id, 90000);
+  const { createBest } = await import('../server/rules/best.js');
+  const best = createBest({ ...k, store: { get: () => ({ unit: 'time', n: 0 }), set() {} }, scores: k.scores, users: k.users });
+  const board = best.board(st.room, id, { title: 'OLD', kind: 'round', goal: 5 });
+  assert.deepEqual([board, best.top(board)], [`logic:${id}.1`, []]);
+  assert.equal(best.board(st.room, id, { title: 'OLD', kind: 'run', goal: 0 }), `logic:${id}`, 'a run keeps what it had');
+}));
+
+test('whoever joins looks to where the game begins, unless it is in view', () => {
+  const me = { x: 0, y: 8, z: 0, yaw: 0, pitch: 0 }, thing = (type, x, z, data = {}) => ({ type, x, y: 8, z, data });
+  const all = list => type => list.filter(p => p.type === type), near = thing('logic:pickup', 0, 10, { points: 1 }), bad = thing('logic:pickup', 0, 2, { points: -1 }), far = thing('logic:pickup', 0, -30, { points: 1 }), finish = thing('logic:finish', 5, 0);
+  assert.equal(firstGoal(all([far, bad, near, finish]), me), near);
+  assert.equal(firstGoal(all([near, thing('logic:checkpoint', 9, 9, { n: 2 }), thing('logic:checkpoint', 1, 9, { n: 1 })]), me).data.n, 1);
+  assert.equal(firstGoal(all([finish]), me), finish);
+  assert.equal(firstGoal(all([]), me), null);
+  assert.equal(turnTo(me, far), null, 'straight ahead');
+  assert.ok(Math.abs(Math.abs(turnTo(me, near).yaw) - Math.PI) < 1e-6, 'right behind');
+  assert.equal(turnTo({ ...me, yaw: 3 }, near), null, 'the shorter way round');
+  const left = turnTo(me, { x: -10, y: 8, z: 0 });
+  assert.ok(Math.abs(left.yaw - Math.PI / 2) < 1e-6, 'a positive yaw turns left');
+  assert.ok(turnTo({ ...me, pitch: -1.2 }, far).pitch > 1, 'and up from the ground at the feet');
+});
 
 test('a team pad that comes or goes: whoever plays without teams goes on so, whoever waits gets a side, and there is always a result', () => withStage(async st => {
   const { ann } = st, bob = await second(st, 66, 62);
