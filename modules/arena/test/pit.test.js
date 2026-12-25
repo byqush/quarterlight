@@ -8,6 +8,7 @@ import { BOARD, EXTRA, MARK, MSG, PROP, STATE, TELL } from '../shared/ids.js';
 import { PIT, PIT_FLOOR } from '../shared/plan.js';
 import { ahead, inside } from '../shared/shapes.js';
 import { compose, crowd } from '../server/pit.js';
+import { createNight } from '../server/pit/night.js';
 import { inHole } from '../server/world/pit.js';
 import { until, yard } from './stage.js';
 
@@ -168,7 +169,7 @@ test('the lift asks: who stands near goes down with one key and gets no second m
     bob.clear(); cat.clear();
     await ann.request('prop.use', { id, payload: {} });
     const card = await bob.next(TELL.ask);
-    assert.deepEqual([card.by, card.seconds], ['Ann', 8]);
+    assert.deepEqual([card.by, card.seconds], ['Ann', 20]);
     await sleep(100);
     assert.equal(bob.got('notice').some(d => /goes down/.test(d.text)), false, 'the card says it');
     assert.equal(asks(cat), 0); assert.ok(cat.got('notice').some(d => /Ann goes down/.test(d.text)), 'she is far away and hears it as before');
@@ -191,6 +192,84 @@ test('the lift asks: who stands near goes down with one key and gets no second m
     await sleep(150);
     assert.equal(asks(bob), 0);
     assert.ok(c);
+    // Whoever takes the lever while the card is there has answered it as well.
+    c.teleport(top.x + 2, top.y, top.z + 3); cat.clear();
+    run().up(room.players.get(ann.me.id), 'left');
+    await until(() => run().phase === 'open');
+    await toLever(room, ann);
+    await ann.request('prop.use', { id, payload: {} });
+    await cat.next(TELL.ask);
+    assert.equal(run().asks.invited('pit', cat.me.id), true);
+    await cat.request(MSG.pit, { do: 'down' });
+    assert.equal(run().asks.invited('pit', cat.me.id), false);
+  } finally { await stop(); }
+});
+
+test('whoever stays on after a lit plate risks half of what they could have left with', { timeout: 60000 }, async () => {
+  const { s, room, arena, ann, bob, stop } = await yard({ only: ['core', 'arena', 'economy'] });
+  try {
+    const run = room.data.arenaPit, { wallet } = s.kernel, put = (c, take) => { run.visits.get(c.me.id).take = take; }, result = c => c.next(TELL.pit, d => d.what === 'result');
+    const clear = wave => { run.wave = wave; run.phase = 'wave'; run.queue.length = 0; for (const v of run.visits.values()) v.inWave = 1; run.clear(); };
+    const falls = c => run.up(room.players.get(c.me.id), 'out');
+    await ann.request(MSG.pit, { do: 'down' }); await bob.request(MSG.pit, { do: 'down' });
+    put(ann, 9); clear(2);
+    assert.equal(run.phase, 'rest'); assert.equal(run.visits.get(ann.me.id).plate, null, 'the plate has not been lit yet');
+    put(ann, 15); put(bob, 15); clear(3);
+    assert.equal(run.phase, 'plate');
+    put(ann, 30);                                                              // two waves farther, and out
+    const before = wallet.balance(ann.me.id);
+    falls(ann);
+    const lost = await result(ann);
+    assert.deepEqual([lost.take, lost.plate, lost.paid], [30, 15, 7]);
+    assert.equal(wallet.balance(ann.me.id) - before, 7, 'leaving at the plate would have been 15');
+    put(bob, 64); clear(6); put(bob, 90);
+    falls(bob);
+    assert.deepEqual([(await result(bob)).paid], [32]);
+  } finally { await stop(); }
+});
+
+test('who comes up from the Pit stands beside the others, not inside them', { timeout: 60000 }, async () => {
+  const { s, room, arena, ann, bob, stop } = await yard();
+  try {
+    const cat = await s.client({ name: 'Cat' }), dan = await s.client({ name: 'Dan' }), run = room.data.arenaPit, all = [ann, bob, cat, dan];
+    for (const c of [cat, dan]) await c.enter('breakers');
+    for (const c of all) await c.request(MSG.pit, { do: 'down' });
+    for (const c of all) run.up(room.players.get(c.me.id), 'left');
+    const at = all.map(c => room.players.get(c.me.id)), m = room.world.marks[MARK.pitOut][0];
+    for (const [i, p] of at.entries()) {
+      assert.ok(Math.hypot(p.x - m.x, p.z - m.z) < 4 && Math.abs(p.y - m.y) < 0.1, 'at the lift');
+      assert.ok(room.space.fits(p.x, p.y + 0.01, p.z), 'on free ground');
+      for (const o of at.slice(i + 1)) assert.ok(Math.hypot(p.x - o.x, p.z - o.z) >= 1.19, `${Math.hypot(p.x - o.x, p.z - o.z).toFixed(2)} m between two people`);
+    }
+    assert.ok(arena.fight.of(at[0]) === null);
+  } finally { await stop(); }
+});
+
+test('the board over the stairs knows the best of tonight, and forgets it by the next evening', { timeout: 60000 }, async () => {
+  let now = new Date(2026, 5, 1, 22).getTime();
+  const kept = new Map(), night = createNight({ now: () => now, store: { get: (o, key, or) => kept.get(key) ?? or, set: (o, key, v) => kept.set(key, v) } });
+  assert.equal(night.best(), null);
+  night.stood(['Ann', 'Bob'], 3); night.stood(['Cid'], 3); night.stood([], 9);
+  assert.deepEqual(night.best(), { names: ['Ann', 'Bob'], wave: 3 }, 'whoever was first keeps it');
+  now += 4 * 3600000;
+  assert.equal(night.best().wave, 3, 'two in the morning is still tonight');
+  night.stood(['Cid'], 4);
+  assert.deepEqual(night.best().names, ['Cid']);
+  now += 16 * 3600000;
+  assert.equal(night.best(), null);
+  const { room, ann, stop } = await yard();
+  try {
+    const run = room.data.arenaPit;
+    await ann.request(MSG.pit, { do: 'down' });
+    run.wave = 2; run.phase = 'wave'; run.queue.length = 0; run.visits.get(ann.me.id).inWave = 1;
+    run.clear();
+    run.show();
+    const { best } = room.state.get(STATE.pit);
+    assert.deepEqual([best.names.join(), best.wave], ['Ann', 2]);
+    run.up(room.players.get(ann.me.id), 'left');
+    await until(() => room.data.arenaPit.phase === 'open' && room.state.get(STATE.pit).best?.wave === 2);
+    room.data.arenaPit.night.best = () => null;                                // it is six in the morning, and nobody is down there
+    await until(() => room.state.get(STATE.pit).best === null, 3000);
   } finally { await stop(); }
 });
 

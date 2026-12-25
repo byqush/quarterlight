@@ -1,4 +1,4 @@
-// Who is asked to go down along with somebody: the party, and whoever stands near. One card, eight seconds, one key.
+// Who is asked to go down along with somebody: the party, and whoever stands near. One card, twenty seconds, one key.
 //
 //   ask(key, room, by, at, free) -> Set of user ids     key: what it is about. at: { x, y, z } where it began. free(player): may this one be asked right now?
 //   invited(key, id)   came(key, id)   no(key, id)   end(key): too late, or called off   step(now, room)
@@ -7,7 +7,7 @@
 // has a minute of peace from this person, and after three cards in a row without an answer silence is an answer too.
 import { FLAGS } from '../../../shared/constants.js';
 
-const RING_MS = 8000;
+const RING_MS = 20000;
 const NEAR = 15;                         // metres from where it began
 const LATE_MS = 1500;                    // a yes may still be on its way when the card has gone
 const REST_MS = 60000, SILENT = 3;

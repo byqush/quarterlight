@@ -1,6 +1,6 @@
 // The Ring and the Lot in the browser: signing up, stakes, score, watching, results. Owner: W15.4.
 // The server owns lists, stakes and points (server/rings.js). Here stand the panel at the post, the one question that is open at a time, and what one sees and hears of a match.
-// api: open(place) opens the list of 'ring' or 'lot'; asks() is true while a question of theirs stands at the top.
+// api: open(place) opens the list of 'ring' or 'lot'; asks() is true while a line of theirs stands at the top, asks(true) only while it is a question with a yes.
 import { MARK, MSG, STATE, TELL } from '../shared/ids.js';
 import { RULES, STAKES } from '../shared/defs/rings.js';
 import { clang, noise, tone } from './lib.js';
@@ -11,6 +11,7 @@ const ASK = 14;                            // metres round a post within which o
 const AGAIN = 25000;                       // ms after the end in which the key still means "once more"
 const SURE = 4000;                         // ms in which a second press gives the match up
 const CARD = 8000;                         // ms the result stays
+const SETTLE = 600;                        // ms after a card of somebody else has gone in which our keys count for nothing: they were meant for it
 const NAME = { ring: 'the Ring', lot: 'the Lot' }, PLACES = ['ring', 'lot'];
 const coins = n => `${n} coins`, forStake = n => (n ? `for ${n} coins` : 'without coins');
 
@@ -116,7 +117,7 @@ export function create(arena) {
       if (no === key) continue;
       const what = place === 'ring' ? '' : a.mode === 'lamp' ? ', three lamps' : ', lights out';
       return {
-        key, title: place === 'ring' ? 'THE RING' : 'THE LOT', text: `${a.name} waits${s.list.length > 1 ? ` with ${s.list.length - 1} more` : ''}. ${a.stake ? `${a.stake} coins each` : 'Without coins'}${what}.`,
+        key, join: true, title: place === 'ring' ? 'THE RING' : 'THE LOT', text: `${a.name} waits${s.list.length > 1 ? ` with ${s.list.length - 1} more` : ''}. ${a.stake ? `${a.stake} coins each` : 'Without coins'}${what}.`,
         sub: poor ? `${poor}${place !== 'ring' ? ' Wait for the next one.' : free ? '' : ' Offer less at the post.'}` : '',
         yes: poor ? (free ? ['Fight without coins', () => ask('sign', place, { stake: 0 })] : place === 'ring' ? ['Offer less', () => open(place)] : null) : [place === 'ring' ? `Fight ${forStake(a.stake)}` : `Join ${forStake(a.stake)}`, () => ask('sign', place, { stake: a.stake, ...(place === 'lot' ? { mode: a.mode } : {}) })],
         no: ['Not now', () => { no = key; }],
@@ -125,14 +126,18 @@ export function create(arena) {
     return null;
   }
   const el = {};
-  let q = null, drawn = '';
+  let q = null, drawn = '', cardAt = -Infinity;
+  /** A card at the edge of the screen listens to the same two keys. While it is there, ours are its own: the line shows none, and a question that is new waits until the card has been answered. */
+  const cardUp = () => { if (ui.root.querySelector('.social-ask')) cardAt = performance.now(); return performance.now() - cardAt < SETTLE; };
   const line = ui.hud({ id: 'arena.ring.ask', slot: 'top', order: 12, mount(root) { root.append(el.box = h('section.arena-ring-ask', { role: 'status' })); } });
   line.show(false);
   const answer = which => { const a = q?.[which]; if (!a) return; app.audio.play('ui:click'); a[1](); look(); };
-  const keyed = (id, [text], which) => h(`button.small${which === 'yes' ? '.good' : '.ghost'}`, { type: 'button', onclick: () => answer(which) }, h('kbd', null, input.glyph(id)), text);
+  const keyed = (id, [text], which) => h(`button.small${which === 'yes' ? '.good' : '.ghost'}`, { type: 'button', onclick: () => answer(which) }, cardUp() ? null : h('kbd', null, input.glyph(id)), text);
   function look() {
+    const busy = cardUp();
     q = question();
-    const left = q?.until ? clock(q.until - arena.now()) : '', stamp = q ? [q.key, q.text, q.sub, left, q.yes?.[0], input.glyph('arena.ring.yes')].join('|') : '';
+    if (q && busy && q.join && q.key !== drawn.split('|')[0]) q = null;
+    const left = q?.until ? clock(q.until - arena.now()) : '', stamp = q ? [q.key, q.text, q.sub, left, q.yes?.[0], busy || input.glyph('arena.ring.yes')].join('|') : '';
     if (stamp === drawn) return;
     const fresh = q && q.key !== drawn.split('|')[0];
     drawn = stamp;
@@ -144,7 +149,7 @@ export function create(arena) {
     if (fresh && q.yes) play('ask');
     if (fresh && q.yes && mine() && ui.anyOpen() && !panel.isOpen) ui.toast(q.text);          // behind an open panel nobody reads the line at the top
   }
-  const asked = which => () => !!q?.[which] && !ui.anyOpen();
+  const asked = which => () => !!q?.[which] && !ui.anyOpen() && !cardUp();
   input.action('arena.ring.yes', { label: 'Say yes in the Ring or the Lot', group: 'Fighting', keys: ['KeyY'], pad: 'Right', priority: -5, when: asked('yes'), touch: { label: 'Yes', order: 20 } }, { down: () => answer('yes') });
   input.action('arena.ring.no', { label: 'Say no in the Ring or the Lot', group: 'Fighting', keys: ['KeyN'], pad: 'Left', priority: -5, when: asked('no'), touch: { label: 'No', order: 21 } }, { down: () => answer('no') });
 
@@ -262,7 +267,7 @@ export function create(arena) {
   app.bus.on('world:enter', () => { for (const place of PLACES) before[place] = stateOf(place)?.match ?? null; barred = ''; learn().then(look); look(); });
   for (const key of ['me', 'coins']) app.store.on(key, () => { if (barred) learn(); });          // a password or enough coins, and the stakes are open
   app.bus.on('world:leave', () => { hold(false); card?.(); point(null); q = null; drawn = ''; no = ''; line.show(false); ui.root.classList.remove('arena-asks'); callHud.show(false); clearTimeout(callTimer); before.ring = before.lot = null; last.place = null; last.at = -Infinity; });
-  return { api: { open, /** Is a question open at the top? Then nothing else should be said. */ asks: () => !!q } };
+  return { api: { open, /** Is a question open at the top? Then nothing else should be said. */ asks: withYes => !!(withYes ? q?.yes : q) } };
 }
 
 function sounds(audio) {

@@ -4,6 +4,8 @@ import { PROP } from '../ids.js';
 
 /** The magnet crane over the heaps. Only the yard has one. */
 export const CRANE = 'arena:crane';
+/** What stands round the way from the door, client/yard/arrival.js: a crushed cabinet with a rose light over it, a broken meter, the board with the best of tonight. */
+export const WRECK = 'arena:wreck', HUSK = 'arena:husk', BEST = 'arena:best';
 
 const block = (num, name, title, color, color2, more) => ({ id: `arena:${name}`, num, title, category: 'Breaker yard', tags: ['yard', 'scrap', 'arena'], color, color2, ...more });
 const BALE = { pattern: 'rubble', scale: 1, rough: 0.55, metal: 0.35, sound: 'metal' };
@@ -19,6 +21,7 @@ export const BLOCKS = [
   block(932, 'line-ember', 'Floor line, ember', '#e0653a', '#8a3a22', { pattern: 'grain', rough: 0.6, glow: 0.25, sound: 'stone' }),
   block(933, 'line-teal', 'Floor line, teal', '#2fae9f', '#1c625c', { pattern: 'grain', rough: 0.6, glow: 0.25, sound: 'stone' }),
   block(934, 'flood', 'Floodlight', '#4a4236', '#ffc873', { pattern: 'lamp', rough: 0.3, glow: 2, light: [15, 11, 6], sound: 'glass' }),
+  block(935, 'strip-bulb', 'Floor light, yellow', '#ffb84a', '#4a3a22', { pattern: 'neon', rough: 0.4, glow: 1.3, light: [10, 7, 3], sound: 'glass' }),
 ];
 
 export const PROPS = [
@@ -34,6 +37,9 @@ export const PROPS = [
     ],
   },
   { id: CRANE, title: 'Magnet crane', category: 'Arena', tags: ['arena', 'crane'], hidden: true, size: [6, 18, 6], colliders: 'none', light: { rgb: [15, 9, 4], at: [0, 11, 0] } },
+  { id: WRECK, title: 'Crushed cabinet', category: 'Arena', tags: ['arena', 'scrap'], hidden: true, still: true, size: [2.4, 2.9, 1.6], colliders: [{ c: [0, 0.6, 0.05], h: [0.6, 0.6, 0.5] }], light: { rgb: [11, 2, 5], at: [0, 1.6, 0.7] }, data: { side: 'left' }, schema: { side: ['left', 'right'] } },
+  { id: HUSK, title: 'Broken meter', category: 'Arena', tags: ['arena', 'scrap'], hidden: true, still: true, size: [1, 1.1, 1], colliders: [{ c: [0, 0.45, 0], h: [0.35, 0.45, 0.3] }] },
+  { id: BEST, title: 'Best of tonight', category: 'Arena', tags: ['arena', 'board'], hidden: true, size: [12.3, 6.8, 0.5], colliders: [{ c: [-5.9, 2, -0.14], h: [0.12, 2, 0.12] }, { c: [5.9, 2, -0.14], h: [0.12, 2, 0.12] }], light: { rgb: [12, 9, 4], at: [0, 5.5, 0.9] } },
 ];
 
 export const HELP = [

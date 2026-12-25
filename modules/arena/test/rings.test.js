@@ -1,7 +1,7 @@
 // The Ring and the Lot: signing up, stakes, rounds, lamps, sides, and every way a match can end. Owner: W15.4.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD, EXTRA, MARK, MSG, STATE } from '../shared/ids.js';
+import { BOARD, EXTRA, MARK, MSG, STATE, TELL } from '../shared/ids.js';
 import { EARN_FIRST, EARN_NOT_TEXT } from '../../economy/shared/rules.js';
 import { HELP, LAMP, RULES } from '../shared/defs/rings.js';
 import { Lamps } from '../server/rings/lamps.js';
@@ -152,6 +152,31 @@ test('leaving gives the match away, watchers stay outside, a closing room gives 
     assert.deepEqual(coins().slice(2), [start[2] - 25, start[3] - 25]);
     room.close();
     assert.deepEqual(coins().slice(2), start.slice(2), 'everybody gets back what they put in');
+  } finally { await stop(); }
+});
+
+test('nothing takes one out of a match for coins but leaving it: neither the card of the Pit nor its lever', async () => {
+  const { k, room, arena, ann, bob, s, stop } = await yard();
+  try {
+    const [cleo] = await more(s, room, ['Cleo']), at = ring(room), coins = () => [ann, bob].map(c => k.wallet.balance(c.me.id)), post = room.world.marks[MARK.ringCorner][0];
+    for (const c of [ann, bob]) { k.wallet.grant(c.me.id, 100, 'for the test'); room.players.get(c.me.id).teleport(post.x + 1, post.y, post.z + 1); }
+    const start = coins();
+    room.players.get(cleo.me.id).teleport(post.x + 2, post.y, post.z + 1);
+    await ask(ann, 'sign', { stake: 25 });
+    const card = ann.next(TELL.ask);
+    await cleo.request(MSG.pit, { do: 'down' });
+    assert.equal((await card).by, 'Cleo');
+    await ask(bob, 'sign', { stake: 25 });
+    await until(() => at.match);
+    await refused(ann.request(MSG.pit, { do: 'along' }), /Finish this fight first/);
+    await refused(ann.request(MSG.pit, { do: 'down' }), /Finish this fight first/);
+    assert.equal(arena.fight.of(room.players.get(ann.me.id)).bout, at.match.bout);
+    assert.notEqual(at.match.phase, 'over');
+    assert.deepEqual(coins(), start.map(n => n - 25), 'both stakes are still at stake');
+    await ask(ann, 'leave');
+    await until(() => at.match?.phase === 'over');
+    await bob.request(MSG.pit, { do: 'down' });                                // decided: whoever still stands there may go
+    assert.equal(arena.fight.of(room.players.get(bob.me.id)).bout.kind, 'pit');
   } finally { await stop(); }
 });
 

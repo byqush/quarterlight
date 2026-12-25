@@ -50,6 +50,25 @@ test('F5 in the Ring: the clock waits, the same fighter goes on, and the seat is
   } finally { await stop(); }
 });
 
+test('what one reads after a match one was away from is what became of it', { timeout: 60000 }, async () => {
+  const { s, room, ann, bob, stop } = await yard(), { alone } = RULES;
+  try {
+    const { ring, lot } = room.data.arenaRings;
+    RULES.alone = 200;
+    await ask(ann, 'sign'); await sleep(500); await ask(ann, 'machine');
+    await until(() => ring.match);
+    ring.match.bout.leave(room.players.get(ann.me.id), 'line');
+    assert.match((await said(ann, /offline/)).text, /so the match was stopped\./);
+    const cat = await s.client({ name: 'Cat' });
+    await cat.enter('breakers');
+    for (const c of [bob, cat]) await ask(c, 'sign', { place: 'lot' });
+    for (const c of [bob, cat]) await ask(c, 'ready', { place: 'lot' });
+    await until(() => lot.match?.phase === 'play', 6000);
+    lot.match.bout.leave(room.players.get(bob.me.id), 'line');
+    assert.match((await said(bob, /offline/)).text, /so Cat has won the match\./);
+  } finally { RULES.alone = alone; await stop(); }
+});
+
 test('whoever travels away has left at once, and a name on the list survives a reload', { timeout: 60000 }, async () => {
   const { s, room, ann, bob, stop } = await yard();
   try {

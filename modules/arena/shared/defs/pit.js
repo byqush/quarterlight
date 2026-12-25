@@ -20,7 +20,7 @@ export const HELP = [
       + 'Every machine has one lit part. It turns amber, then rose, and a shape on the floor fills. When it is full the blow lands, so be somewhere else.\n\n'
       + '- Meter: walks up and hits.\n- Till: stays away and spits tokens. Keep moving sideways, then run at it.\n- Clamp: draws a line and charges along it. Afterwards it is spent for a moment.\n'
       + '- Stamp: hangs over you and drops. On the ground you can reach it. A shot brings it down too.\n- Turnstile: nothing gets through from the front. Go round it, or wait until it has swung.\n\n'
-      + 'Every machine that breaks puts coins into your take. After waves 3, 6 and 9 the plate in the middle is lit: stand on it for two seconds and you leave with everything. If your light goes out you are carried out with half.\n\n'
+      + 'Every machine that breaks puts coins into your take. After waves 3, 6 and 9 the plate in the middle is lit: stand on it for two seconds and you leave with everything. If your light goes out you are carried out with half of what you had at the last plate, or half of your take when none has been lit yet.\n\n'
       + '[[arena.skip]] says that the pause is long enough. When everybody has said so, the next wave comes.\n\n'
       + 'Wave 5 is the Magnet, wave 10 the Press. Whoever has cleared wave 5 may start at wave 6. Going down again is always free.',
   },

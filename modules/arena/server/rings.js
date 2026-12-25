@@ -21,6 +21,7 @@ import { BOARD, MARK, MSG, PROP, SCHEMA, STATE } from '../shared/ids.js';
 import { RULES, STAKES } from '../shared/defs/rings.js';
 import { DAY_MOST } from './pots.js';
 import { Match } from './rings/match.js';
+import { freeSpot } from './spot.js';
 
 const NEAR = 40;                           // metres round the post within which somebody is taken to be there
 const WAITS = 600000;                      // ms after which a name is taken off the list
@@ -197,7 +198,8 @@ class Place {
     const m = this.room.world.marks[this.place === 'ring' ? MARK.ringOut : MARK.lotOut][0], { fight } = this.arena;
     for (const p of this.room.players.values()) {
       if (match.bout.members.has(p.id) || !match.bout.has(p.x, p.y, p.z) || p._lostAt || fight.of(p) && fight.of(p).bout.kind !== 'court') continue;
-      p.teleport(m.x, m.y, m.z, m.data?.yaw ?? 0);
+      const { x, y, z } = freeSpot(this.room, m, new Set([p.id]));
+      p.teleport(x, y, z, m.data?.yaw ?? 0);
       p.send('notice', { text: 'They are fighting in there. Watch from the seats.', kind: 'warn' });
     }
   }
@@ -231,5 +233,7 @@ export function create(arena) {
     const kind = fight.target(ctx.room, data?.id)?.bout.kind;
     if (kind === 'ring' || kind === 'lot') k.fail('Nobody gets a shield from the crowd here. Keep your coins, and shout.');
   });
-  return { api: { of: ringsOf } };
+  /** Is this the bout of a match that is decided? Whoever still stands in it may go wherever they like. */
+  const over = bout => !!ringsOf(bout.room)?.all.some(p => p.match?.bout === bout && p.match.phase === 'over');
+  return { api: { of: ringsOf, over } };
 }

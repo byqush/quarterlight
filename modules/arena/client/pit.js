@@ -7,7 +7,10 @@ import { PIT, PIT_FLOOR } from '../shared/plan.js';
 const SEEN = 34;                           // metres from the middle within which somebody who only watches reads along
 const WARN_MS = 2200;                      // the lamps over the shutters come on so long before they open
 const CARD_MS = 1000;
-const NONE = { phase: 'open', wave: 0, until: 0, left: 0, total: 0, people: 0, ready: [], boss: null };
+const REST_MS = 900;                       // after the words of the buttons have changed a press counts for nothing: it was meant for the ones before
+const SETTLE = 600;                        // ms after a question of the Ring or the Lot in which no card comes: its keys are the same, and the last press was meant for that question
+const SOON_MS = 2500;                      // a card with less time than this left is not shown any more
+const NONE = { phase: 'open', wave: 0, until: 0, left: 0, total: 0, people: 0, ready: [], boss: null, best: null };
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const clamp01 = v => Math.min(1, Math.max(0, v));
 
@@ -53,7 +56,7 @@ export function create(arena) {
       write(skipWord, ready ? `Waiting, ${state.ready.length} of ${state.people} ready` : phase === 'plate' ? 'Stay, next wave now' : 'Next wave now');
     }
     more.hidden = !(mine && phase === 'plate');
-    if (!more.hidden) write(more, out ? 'Stay on it. You are about to go up.' : take ? `Stand on the lit plate to leave with all ${count(take, 'coin')}. If your light goes out, you keep half.` : 'Stand on the lit plate if you want to leave.');
+    if (!more.hidden) write(more, out ? 'Stay on it. You are about to go up.' : take ? `Stand on the lit plate to leave with all ${count(take, 'coin')}. If you stay and your light goes out, you keep ${Math.floor(take / 2)}.` : 'Stand on the lit plate if you want to leave.');
   }
   app.input.action('arena.skip', { label: 'The Pit: next wave now', group: 'Fighting', keys: ['KeyR'], pad: 'Y', priority: 15, when: () => on && !skip.hidden && !skip.disabled, touch: { label: 'Next', order: 5 } }, { down: () => send({ do: 'skip' }) });
 
@@ -71,6 +74,7 @@ export function create(arena) {
   function changed(next, quiet) {
     const old = state;
     state = next ?? NONE;
+    if (result && !quiet && !inPit()) follow();
     mark(state.phase === 'plate');
     if (state.phase !== 'plate' && out) rise(0);
     if (quiet || (old.phase === state.phase && old.wave === state.wave)) { draw(); return; }
@@ -121,6 +125,7 @@ export function create(arena) {
     if (is !== wasIn) moved(is);
     if ((tick += dt) < 0.2) return;
     tick = 0;
+    askNext();
     if (state.phase !== 'open' || on) draw();
   }, 720);
   app.bus.on('world:enter', () => { changed(app.store.get('state')?.[STATE.pit], true); });
@@ -132,22 +137,32 @@ export function create(arena) {
     if (d.paid === null) return d.take ? `You broke machines worth ${count(d.take, 'coin')}.` : '';
     if (d.capped) return `${count(d.paid, 'coin')} for you. The Pit pays again after midnight.`;
     if (!d.take) return '';
-    return d.how === 'walked' || d.how === 'won' || d.how === 'over' ? `${count(d.paid, 'coin')} for you, all of your take.` : `${count(d.paid, 'coin')} for you, half of your take of ${d.take}.`;
+    return d.how === 'walked' || d.how === 'won' || d.how === 'over' ? `${count(d.paid, 'coin')} for you, all of your take.`
+      : `${count(d.paid, 'coin')} for you, half of ${d.plate == null ? `your take of ${d.take}` : `the ${d.plate} you had at the last plate`}.`;
   }
   /** The one next thing. */
   function ahead(d) {
-    if (d.others) return `${d.others === 1 ? 'Somebody is' : `${d.others} people are`} still down there. The lift takes you back to them.`;
+    if (d.others) return `${d.others === 1 ? 'Somebody is' : `${d.others} people are`} down there. The lift takes you to them.`;
+    if (d.together) return 'All are up again. Go down together?';
     if (d.how === 'won') return 'Bring somebody next time. More people, more machines, and everybody has a take of their own.';
     if (d.late) return d.wave < 10 ? 'Wave 10 is the Press.' : 'The machines are already being put together again.';        // where one may begin stands on the button
     if (d.wave < 3) return 'After wave 3 the plate in the middle is lit. Then you may walk out with everything.';
     return 'Wave 5 is the Magnet.';
   }
-  const again = from => async () => { app.ui.closeAll(); await send(from ? { do: 'down', from } : { do: 'down' }); };
-  const card = app.ui.panel({ id: 'arena.pit', title: 'The Pit', icon: 'coins', size: 'sm', bare: true, mount(el) {
-    const d = result;
-    if (!d) return;
+  const again = from => async () => { if (performance.now() < restUntil) return; app.ui.closeAll(); await send(from ? { do: 'down', from } : { do: 'down' }); };
+  let body = null, restUntil = 0;
+  const card = app.ui.panel({ id: 'arena.pit', title: 'The Pit', icon: 'coins', size: 'sm', bare: true, mount(el) { if (result) { body = el; restUntil = 0; fill(); } return () => { body = null; }; } });
+  /** Friends may come up, or go down again, while somebody reads the card: it says what is true now. */
+  function follow() {
+    const n = state.phase === 'open' ? 0 : state.people, d = result;
+    if (n === d.others) return;
+    d.together = !n; d.others = n;
+    if (body) { restUntil = performance.now() + REST_MS; fill(); }
+  }
+  function fill() {
+    const d = result, held = body.contains(document.activeElement);
     const pays = money(d), row = (label, value, tone) => h('div', { class: tone ?? '' }, h('span', null, label), h('b', null, value));
-    el.append(h('div.arena-pit-card', { data: { how: d.how } },
+    body.replaceChildren(h('div.arena-pit-card', { data: { how: d.how } },
       h('div.arena-pit-head', null, h('span', null, 'CONTINUE?'), h('span', null, '0 COINS, ALWAYS')),
       h('div.arena-pit-body', null,
         h('h2', null, d.how === 'won' ? 'All ten waves' : d.wave ? `${count(d.wave, 'wave')} cleared` : 'No wave cleared yet'),
@@ -156,7 +171,8 @@ export function create(arena) {
         h('div.arena-pit-facts', null, row('Machines broken by you', String(d.broke)), row(d.record ? 'New best' : 'Your best', d.best ? `wave ${d.best}` : 'none yet', d.record ? 'is-record' : '')),
         h('p.arena-pit-next', null, icon('arrow-right', 20), h('span', null, ahead(d))),
         h('div.arena-pit-buttons', null, h('button.ghost', { onclick: () => app.ui.closeAll() }, 'Stay up'), d.late && !d.others ? h('button', { onclick: again(WAVES.late) }, `From wave ${WAVES.late}`) : null, h('button.primary', { onclick: again(), data: { autofocus: '' } }, d.others ? 'Back down' : d.late ? 'From wave 1' : 'Go down again')))));
-  } });
+    if (held) body.querySelector('.primary').focus();
+  }
   function show() {
     if (!result || arena.me().bout || !arena.inYard()) return;
     if (app.ui.root.classList.contains('has-banner') || app.ui.root.classList.contains('cinema') || app.ui.anyOpen()) { timer = setTimeout(show, 300); return; }
@@ -164,18 +180,34 @@ export function create(arena) {
   }
 
   // ── somebody goes down, and you? ────────────────────────────────────────
-  let asked = null;
-  const unask = () => { const off = asked; asked = null; off?.(); };
+  let asked = null, waits = null, ringAt = -Infinity;                             // waits: a card that has come while the Ring or the Lot asks something. Both listen to the same key, so the older question comes first
+  const unask = () => { const off = asked; asked = waits = null; off?.(); };
+  const fighting = () => { const me = arena.me(); return !!me.bout && me.kind !== 'court'; };
   app.net.on(TELL.ask, d => {
     unask();
-    if (d.off || inPit()) return;
-    const title = `${d.by} goes down into the Pit`, social = app.tryUse('social');
-    if (!social?.ask) { app.ui.toast(`${title}. The red lever takes you there too, at any time.`, { icon: 'swords', ms: d.seconds * 1000 }); return; }
-    asked = social.ask({
-      id: 'arena.pit.ask', icon: 'swords', tone: 'bulb', title, text: `Go down with ${d.by}?`, yes: 'Go down', no: 'Not now', seconds: d.seconds,
-      onYes() { asked = null; return send({ do: 'along' }); }, onNo() { asked = null; return send({ do: 'no' }, true); }, onGone() { asked = null; },
-    });
+    if (d.off || fighting() || app.ui.root.querySelector('.arena-pit-card, .arena-out')) return;          // the open card of the Pit says it already, and has the button for it
+    if (arena.rings?.asks?.(true)) waits = { by: d.by, until: performance.now() + d.seconds * 1000 }; else offer(d);
   });
+  function offer(d) {
+    const title = `${d.by} goes down into the Pit`, social = app.tryUse('social');
+    if (!social?.ask || d.seconds * 1000 < SOON_MS) { app.ui.toast(`${title}. The red lever takes you there too, at any time.`, { icon: 'swords', ms: 6000 }); return; }
+    asked = social.ask({
+      id: 'arena.pit.ask', icon: 'swords', tone: 'bulb', title, text: `Go down with ${d.by}?`, yes: 'Go down', no: 'Not now', seconds: d.seconds, urgent: true,
+      onYes() { asked = null; return send({ do: 'along' }); }, onNo() { asked = null; return send({ do: 'no' }, true); }, onGone() { asked = null; app.ui.toast(`${d.by} is down in the Pit. The red lever takes you there too, at any time.`, { icon: 'swords' }); },
+    });
+  }
+  /** A fight that has begun takes the question away; one that has waited comes when the other one is answered, or is only told when its time is nearly up. */
+  function askNext() {
+    if (!asked && !waits) return;
+    if (fighting()) { unask(); return; }
+    const left = waits ? waits.until - performance.now() : 0;
+    if (!waits) return;
+    if (arena.rings?.asks?.(true)) ringAt = performance.now();
+    if (left >= SOON_MS && performance.now() - ringAt < SETTLE) return;
+    const d = { by: waits.by, seconds: left / 1000 };
+    waits = null;
+    offer(d);
+  }
   app.bus.on('world:leave', unask);
 
   // ── the lift ────────────────────────────────────────────────────────────

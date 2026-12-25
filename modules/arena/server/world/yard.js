@@ -1,7 +1,7 @@
 // The yard: ground, heaps of pressed scrap all round, floodlights, the crane, the terrace where one arrives, the lit ways to the three places. Owner: W15.1.
 import { G, PIT, PLACE, SIZE, SPAWN, TERRACE } from '../../shared/plan.js';
 
-export const VERSION = 3;
+export const VERSION = 4;
 
 const [W, , D] = SIZE.map(n => n * 32);
 const STREET = [40, 44, 119, 124];        // the ground between the places, free of heaps
@@ -88,7 +88,12 @@ function terrace(w, b) {
   w.box(x0, TERRACE - 1, low, x1, TERRACE - 1, z1, deck);
   w.box(x0, TERRACE - 1, low, x1, TERRACE - 1, low, line);
   w.box(76, TERRACE - 1, low + 1, 83, TERRACE - 1, z1 - 2, b('tread'));                       // a smooth way from the door to the stairs
-  for (let i = 0; i < 6; i++) { const y = G + 2.5 - i * 0.5, z = low - 1 - i; w.box(72, G, z, 87, Math.floor(y) - 1, z, side); w.box(72, Math.floor(y), z, 87, Math.floor(y), z, b('tread', y % 1 ? 'cube' : 'slab')); }
+  for (const x of [76, 83]) w.box(x, TERRACE - 1, low + 1, x, TERRACE - 1, z1 - 2, b('arena:strip-bulb'));     // with a light on either side, all the way to the lift
+  for (let i = 0; i < 6; i++) { const y = G + 2.5 - i * 0.5, z = low - 1 - i; w.box(72, G, z, 87, Math.floor(y) - 1, z, side); const shape = y % 1 ? 'cube' : 'slab'; w.box(72, Math.floor(y), z, 87, Math.floor(y), z, b('tread', shape)); for (const x of [76, 83]) w.set(x, Math.floor(y), z, b('arena:strip-bulb', shape)); }
+  // What one sees first: low, so that it hides nothing of the boards, and beside the way, so that nobody walks into it
+  w.prop('arena:best', 80.5, TERRACE, low + 0.6);
+  for (const [x, s] of [[71.2, 'left'], [90.2, 'right']]) w.prop('arena:wreck', x, TERRACE, low + 1.9, { data: { side: s } });
+  w.prop('arena:husk', 75.2, TERRACE, low + 3.4, { yaw: 2.7 }); w.prop('arena:husk', 87.9, TERRACE, low + 2.2, { yaw: 3.5 });
   for (let x = x0 + 1; x < x1; x += 2) if (x < 71 || x > 87) w.prop('core:fence', x + 0.5, TERRACE, low + 0.3);
   for (const x of [x0 + 0.3, x1 + 0.7]) for (let z = low + 1; z < z1 - 1; z += 2) w.prop('core:fence', x, TERRACE, z + 0.5, { yaw: Math.PI / 2 });
   for (const x of [x0 + 1.6, x1 - 0.6]) w.prop('core:lamp-street', x, TERRACE, low + 1.8, { yaw: x < 80 ? 2.4 : -2.4 });      // in the corners: from the door nothing stands before a board
@@ -109,7 +114,7 @@ function ways(w, b) {
     }
   };
   const lamp = (x, z) => w.prop('core:lamp-low', x, G, z);
-  line('bulb', [[76, 125], [76, PLACE.pit[3] + 1]]); line('bulb', [[83, 125], [83, PLACE.pit[3] + 1]]);
+  for (const x of [76, 83]) w.box(x, G - 1, PLACE.pit[3] + 1, x, G - 1, 125, b('arena:strip-bulb'));
   line('ember', [[74, 125], [74, 121], [51, 121], [51, 77], [49, 77]]);
   line('teal', [[85, 125], [85, 121], [108, 121], [108, 80], [110, 80]]);
   for (const z of [109, 116]) { lamp(75, z); lamp(84.9, z); }

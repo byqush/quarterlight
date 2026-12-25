@@ -10,7 +10,8 @@ Every part has `create(arena) -> { api?, start? }`, called by `index.js` of its 
 | `pots` | stakes, and coins of the crowd | `pots.js` | in `fight.js` |
 | `news` | how a fight ended, for whoever was not there to hear it | `news.js` | notices |
 | `arms`, `shots` | what the hands do, the rack, the dummies | `arms.js`, `shots.js` | the same |
-| `foes`, `pit` | machines, and waves of them | `foes.js`, `pit.js` | the same |
+| `foes`, `pit` | machines, and waves of them | `foes.js`, `pit.js`, `pit/night.js` (the best of tonight) | the same |
+| the yard | boards, crane, and what one sees first from the door | `world/yard.js` | `yard.js`, `yard/arrival.js` |
 | `rings` | the Ring and the Lot | `rings.js` | `rings.js` |
 | `bosses`, `kit` | the Magnet, the Press, things for builders | `bosses.js`, `kit.js` | the same |
 | `street` | the door in Overglass, and the board on the pavement before the gate | `street.js` | - |
@@ -33,7 +34,13 @@ Every part has `create(arena) -> { api?, start? }`, called by `index.js` of its 
 
 **A call through the yard:** `arena.fight.call(room, player, text)` tells everybody who is free that something has begun which they can join. The Pit, the Ring, the Lot and the Press use it.
 
-**Come along:** whoever pulls the lever of the Pit asks the party and whoever stands near (`server/ring.js`, `arena.ask`): one key, eight seconds. Who was asked does not get the call as well.
+**Come along:** whoever pulls the lever of the Pit asks the party and whoever stands near (`server/ring.js`, `arena.ask`): one key, twenty seconds. Whoever has the card of their last visit open reads it there instead. Who was asked does not get the call as well.
+
+**Out of the Pit:** walking out over a lit plate pays the whole take. Whoever is carried out gets half of what they had when the plate was lit last, before the first plate half of the take. So staying after wave 3 costs something when it goes wrong.
+
+**One fight at a time:** whoever is in a match of the Ring or the Lot cannot go down into the Pit before it is decided, neither by its lever nor by a card. Two questions never listen to the same key: the younger one waits.
+
+**A place of one's own:** `freeSpot(room, mark)` in `server/spot.js` gives the nearest free place beside a mark, 1.2 m from everybody. Whoever comes out of a fight is put there.
 
 **A reload is no defeat:** a seat in a fight is kept for 15 seconds after a page has gone or a connection has broken, and the same person gets the same fighter back. Whoever travels away has left at once. A fight the server could not finish is told to everybody who was in it, as soon as they are back.
 
@@ -51,6 +58,7 @@ All of them can be changed in the settings, group "Fighting".
 |---|---|---|---|
 | `arena.strike`: strike or throw, held for the heavy one | left mouse button | RT | Strike |
 | `arena.guard`: shield | right mouse button | LT | Shield |
+| `arena.bare.strike`, `arena.bare.guard`: the same without a mouse. Signs name them until a mouse has moved, after that whatever struck last decides (`arena.arms.sign`) | [, ] | - | - |
 | `arena.swap`: the other arm | Q | Y | Swap |
 | `arena.first`, `arena.second`: one of the two arms | 1, 2 | - | - |
 | `arena.skip`: next wave now | R | Y | Next |

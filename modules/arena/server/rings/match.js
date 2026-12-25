@@ -8,6 +8,7 @@ import { RULES } from '../../shared/defs/rings.js';
 import { G, airOf } from '../../shared/plan.js';
 import { FOES } from '../../shared/foes.js';
 import { LOT_FIELD } from '../world/rings.js';
+import { freeSpot } from '../spot.js';
 import { Lamps } from './lamps.js';
 
 const SIDES = [SIDE.ember, SIDE.teal], other = side => (side === SIDE.ember ? SIDE.teal : SIDE.ember);
@@ -161,11 +162,11 @@ export class Match {
     this.tell('Nobody is ahead. The next point wins.');
   }
   lieUntil(f, at) { f.until = at; f.player.extra({ [EXTRA.until]: at }); }
-  /** Back at the own end of the yard, on the spot farthest from everybody who is waiting for that. */
+  /** Back at the own end of the yard, on the spot farthest from everybody who is waiting for that, and not on the feet of a friend. */
   comeBack(f) {
     const foes = [...this.on(other(f.side)), ...this.bout.foes];
     let best = null, far = -1;
-    for (const m of this.spots(f.side)) { let d = 1e6; for (const o of foes) d = Math.min(d, Math.hypot(o.x - m.x, o.z - m.z)); if (d > far) { far = d; best = m; } }
+    for (const m of this.spots(f.side)) { let d = 1e6; for (const o of foes) d = Math.min(d, Math.hypot(o.x - m.x, o.z - m.z)); if (this.on(f.side).some(o => o !== f && o.state === 'up' && Math.hypot(o.x - m.x, o.z - m.z) < 1)) d /= 100; if (d > far) { far = d; best = m; } }
     this.arena.fight.up(f, FULL);
     this.put(f, best);
     this.even(f);
@@ -205,7 +206,7 @@ export class Match {
     if (this.room.closed || why === 'over') { this.cut(f); this.cancel(); return; }
     const { name, side } = f, { news } = this.arena, stays = this.stake ? ` Your ${this.stake} coins stay in it.` : '';
     news.ends(f.id);
-    news.tell(f.id, why === 'line' ? `You were offline for more than ${RULES.lost / 1000} seconds, ${this.duel && !this.machine ? `so ${this.nameOf(other(side))} has won the match` : 'so the match went on without you'}.${stays}` : `You are out of the match.${stays}`, 'warn');
+    news.tell(f.id, why === 'line' ? `You were offline for more than ${RULES.lost / 1000} seconds, ${this.machine ? 'so the match was stopped' : this.on(side).length ? 'so the match went on without you' : this.on(other(side)).length ? `so ${this.nameOf(other(side))} has won the match` : 'so the match is over'}.${stays}` : `You are out of the match.${stays}`, 'warn');
     if (this.machine) { this.finish(null, 'left'); return; }
     if (this.on(side).length) { this.tell(why === 'line' ? `${name} did not come back online. The match goes on.` : `${name} has left. The match goes on.`); this.level(); return; }
     this.gone = name;
@@ -285,7 +286,8 @@ export class Match {
     this.done = true;
     const people = this.members.filter(f => !f.absent).map(f => f.player), m = this.marks(this.duel ? MARK.ringOut : MARK.lotOut)[0];
     this.bout.close();
-    people.forEach((p, i) => p.teleport(m.x, m.y, m.z + (i - (people.length - 1) / 2) * 1.3, m.data?.yaw ?? 0));
+    const waiting = new Set(people.map(p => p.id));                          // they still stand where they fought
+    for (const p of people) { const { x, y, z } = freeSpot(this.room, m, waiting); waiting.delete(p.id); p.teleport(x, y, z, m.data?.yaw ?? 0); }
   }
   /** The server stops in the middle of it: they read it when they are back. */
   cut(f) { const { news } = this.arena; news.ends(f.id); if (this.room.closed) news.later(f.id, news.stopped(this.asNews(f.side))); }

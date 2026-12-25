@@ -226,7 +226,7 @@ export function create(arena) {
     wasIn = on;
     if (!on) return;
     const team = me.side === SIDE.ember ? 'You fight for ember. ' : me.side === SIDE.teal ? 'You fight for teal. ' : '';
-    app.tryUse('shell')?.hint?.(team ? `arena.post.${me.side}` : 'arena.post', `${team}[[arena.strike]] strikes. A lit shape on the floor shows where a blow lands. Leave the light to stop.`, { once: !team });
+    app.tryUse('shell')?.hint?.(team ? `arena.post.${me.side}` : 'arena.post', `${team}[[${arena.arms?.sign?.('arena.strike') ?? 'arena.strike'}]] strikes. A lit shape on the floor shows where a blow lands. Leave the light to stop.`, { once: !team });
   }, 706);
   return {};
 }

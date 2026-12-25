@@ -2,6 +2,7 @@
 import { PROP } from '../shared/ids.js';
 import { CRANE } from '../shared/defs/yard.js';
 import { clang, noise, tone } from './lib.js';
+import { arrival } from './yard/arrival.js';
 
 const INK = '#141020', FACE = [4, 2.4];                       // metres of a board, without its feet
 const PX = 256;                                               // canvas pixels per metre
@@ -87,6 +88,8 @@ export function create(arena) {
     g.add(plane);
     return g;
   } });
+
+  arrival(arena);
 
   // ── the crane ───────────────────────────────────────────────────────────
   // It picks a bale from one heap and drops it on the other, for ever. Everything follows from the server time, so everybody sees the same bale fall.

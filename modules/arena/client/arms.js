@@ -2,6 +2,7 @@
 //
 //   arena.arms.ready()      can we strike now?           arena.arms.felt(id)     did we just show a hit on this one ourselves? Then its sound has been heard
 //   arena.arms.kick(...)    see arms/rack.js             arena.arms.muzzle(id)   see arms/moves.js
+//   arena.arms.sign(action) the action whose key a sign has to name: for somebody without a mouse the second one
 // Press: the arm is drawn back at once. Let go before HOLD: the light blow lands `at` ms after the PRESS. Hold on: it glows, clicks, and letting go is the heavy one.
 import { ARMS, DUMMY, FIRST, HOLD, KIT, REEL, SWAP, WIND, fan, muzzle, throwAt } from '../shared/arms.js';
 import { EXTRA, MSG, RES, TELL } from '../shared/ids.js';
@@ -19,6 +20,7 @@ const FELT = 800, HEARD = 50;             // ms our own hit counts as shown; met
 const FAR = 70;                           // metres to which one aims
 const HELP = { touch: 7, pad: 5, keys: 0 };                    // degrees the aim leans towards somebody, by what one plays with
 const ARC = 18;                           // dots of the way a bulb will take
+const BARE = { 'arena.strike': 'arena.bare.strike', 'arena.guard': 'arena.bare.guard' };       // the same without a mouse, on the keys that building has for it
 
 export function create(arena) {
   const { app } = arena, { THREE, scene, camera } = app.engine, { h } = app.ui, models = createModels(app), moves = createMoves(arena, models), rack = createRack(arena, models);
@@ -26,7 +28,7 @@ export function create(arena) {
 
   const mine = { arm: null, guard: null };                    // what we do before the server has said so
   const next = {}, felt = new Map();
-  let draw = null, blow = null, queued = 0, reel = 0, combo = 0, comboAt = 0, shieldKey = false, armSaid = 0, wasBout = null;
+  let draw = null, blow = null, queued = 0, reel = 0, combo = 0, comboAt = 0, shieldKey = false, alone = false, armSaid = 0, wasBout = null;
 
   const ready = () => { const me = arena.me(); return !!me.bout && me.state === 'up' && app.store.get('mode') === 'play' && app.player.mode !== 'seat'; };
   const kit = () => { const k = arena.me().view?.extra?.[KIT]; return Array.isArray(k) ? k : [FIRST.melee, FIRST.shot, FIRST.shield]; };
@@ -171,8 +173,13 @@ export function create(arena) {
   const other = () => { const [melee, shot] = kit(); return inHand().kind === 'shot' ? melee : shot; };
 
   const act = (id, d, on) => app.input.action(id, { group: 'Fighting', when: ready, priority: 10, ...d }, on);
-  act('arena.strike', { label: 'Strike', keys: ['Mouse0'], pad: 'RT', touch: { label: 'Strike', order: 1 } }, { down: press, up: release });
-  act('arena.guard', { label: 'Shield', keys: ['Mouse2'], pad: 'LT', touch: { label: 'Shield', order: 2 } }, { down: () => { shieldKey = true; raise(); }, up: () => { shieldKey = false; lower(); } });
+  const hand = keys => ({ down: () => { alone = keys; press(); }, up: release }), arm = keys => ({ down: () => { alone = keys; shieldKey = true; raise(); }, up: () => { shieldKey = false; lower(); } });
+  act('arena.strike', { label: 'Strike', keys: ['Mouse0'], pad: 'RT', touch: { label: 'Strike', order: 1 } }, hand(false));
+  act('arena.guard', { label: 'Shield', keys: ['Mouse2'], pad: 'LT', touch: { label: 'Shield', order: 2 } }, arm(false));
+  act('arena.bare.strike', { label: 'Strike without a mouse', keys: ['BracketLeft'] }, hand(true));
+  act('arena.bare.guard', { label: 'Shield without a mouse', keys: ['BracketRight'] }, arm(true));
+  /** Until a mouse has moved there may be none. After that, whatever struck last decides. */
+  const sign = id => (BARE[id] && app.input.device === 'keys' && (alone || !app.input.mouse) ? BARE[id] : id);
   act('arena.swap', { label: 'Swap arms', keys: ['KeyQ'], pad: 'Y', touch: { label: 'Swap', order: 3 } }, { down: () => take(other()) });
   act('arena.first', { label: 'Take the arm to strike with', keys: ['Digit1'] }, { down: () => take(kit()[0]) });
   act('arena.second', { label: 'Take the arm to throw with', keys: ['Digit2'] }, { down: () => take(kit()[1]) });
@@ -216,7 +223,7 @@ export function create(arena) {
       const id = carried[i];
       if (id !== s.id && ARMS[id]) { s.id = id; s.pic.replaceChildren(rack.picture(id, 64, 42)); s.el.title = ARMS[id].title; }
       // The arm one does not hold shows the key that brings it; the one in the hand shows what it does
-      const glyph = app.input.glyph(i === 2 ? s.action : id === arm.id ? 'arena.strike' : app.input.device === 'keys' ? s.action : 'arena.swap');
+      const glyph = app.input.glyph(i === 2 ? sign(s.action) : id === arm.id ? sign('arena.strike') : app.input.device === 'keys' ? s.action : 'arena.swap');
       if (glyph !== s.glyph) s.key.textContent = s.glyph = glyph;
       const active = i === 2 ? !!mine.guard : id === arm.id, left = i === 2 ? 0 : Math.max(0, Math.min(1, ((next[id] ?? 0) - now) / ARMS[id].light.wait)), wait = Math.round(left * 40) / 40;
       s.el.classList.toggle('is-on', active); s.el.classList.toggle('is-full', full && active && i < 2);
@@ -240,8 +247,8 @@ export function create(arena) {
   function teach() {
     const shell = app.tryUse('shell'), still = () => arena.me().state === 'up';                    // whoever lies there has other worries
     if (!still()) return;
-    shell?.hint?.('arena.arms.strike', '[[arena.strike]] to hit. Hold it for a heavy blow.', { once: true, still });
-    shell?.hint?.('arena.arms.guard', '[[arena.guard]] stops what comes from the front.', { once: true, still });
+    shell?.hint?.('arena.arms.strike', `[[${sign('arena.strike')}]] to hit. Hold it for a heavy blow.`, { once: true, still });
+    shell?.hint?.('arena.arms.guard', `[[${sign('arena.guard')}]] stops what comes from the front.`, { once: true, still });
     shell?.hint?.('arena.arms.swap', '[[arena.swap]] to throw instead.', { once: true, still });
   }
 
@@ -263,5 +270,5 @@ export function create(arena) {
   app.engine.onUpdate(() => { const now = performance.now(); screen(now, !!arena.me().bout && arena.me().state === 'up'); arc(now); }, 615);
   app.bus.on('world:leave', () => { draw = blow = null; queued = 0; shieldKey = false; mine.arm = mine.guard = null; felt.clear(); app.player.tune('arena.guard', null); });
 
-  return { api: { ready, felt: id => performance.now() - (felt.get(id) ?? -Infinity) < FELT, kick: rack.kick, muzzle: moves.muzzle, targets } };
+  return { api: { ready, felt: id => performance.now() - (felt.get(id) ?? -Infinity) < FELT, kick: rack.kick, muzzle: moves.muzzle, targets, sign } };
 }

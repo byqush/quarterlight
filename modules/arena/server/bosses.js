@@ -17,6 +17,7 @@ import { ahead, towards, turn } from '../shared/shapes.js';
 import { HALL } from './world/press.js';
 import { magnet } from './bosses/magnet.js';
 import { press } from './bosses/press.js';
+import { freeSpot } from './spot.js';
 
 const MINDS = { magnet, press };
 const THINK_MS = 300;                     // while nobody stands, how often it looks up
@@ -224,7 +225,8 @@ class Hall {
     if (!run) { this.start(); arena.fight.call(this.room, player, `${player.name} has rung for the Press. The bell of the hall takes you in as well.`); }
     const now = this.run, n = now.bout.members.size, x = HALL.x + ((n % 4) - 1.5) * 3, z = HALL.in + (n >> 2) * 2;
     if (arena.fight.of(player)?.bout === now.bout) return { in: true };
-    now.bout.join(player, { at: [x, G, z, 0] });
+    const at = freeSpot(this.room, { x, y: G, z }, new Set([player.id]));
+    now.bout.join(player, { at: [at.x, G, at.z, 0] });
     arena.news.begins(player.id, { kind: 'press' });
     if (!now.names.has(player.id)) now.names.set(player.id, { name: player.name, timed: now.boss.boss.phase < LATE, dealt: 0 });       // whoever comes back keeps what they did
     this.tell('fight');
@@ -246,7 +248,9 @@ class Hall {
   }
   outside(player) {
     const m = this.room.world.marks[MARK.bell]?.[0];
-    if (m) player.teleport(m.x + 2, G, m.z + 2.5, 0); else player.respawn('fight');
+    if (!m) { player.respawn('fight'); return; }
+    const at = freeSpot(this.room, { x: m.x + 2, y: G, z: m.z + 2.5 }, new Set([player.id]));
+    player.teleport(at.x, G, at.z, 0);
   }
   lost(run) { run.over = true; this.end(run, 'lost'); }
   /** It counts for everybody who stands there and for everybody who hit it, also when their light went out a second before the end. */
