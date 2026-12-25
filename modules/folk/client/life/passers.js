@@ -1,11 +1,13 @@
 // Passers-by: people of the city without a name, on their way from door to door. No plate, so nobody takes them for a player, and no grey, so nobody takes them
 // for a Collector. Where they walk follows from the clock of the server; how they look and make room is in terrace/. In a world of one's own a brass plate makes a
-// street. The scenes in which people stay somewhere are terrace/plays.js and terrace/town.js, what a stranger says is terrace/words.js.
+// street. The scenes in which people stay somewhere are terrace/plays.js and terrace/town.js, those in the hall and the yards next door terrace/nextdoor.js, what a
+// stranger says is terrace/words.js.
 import { PROP } from '../../shared/ids.js';
 import { VISITS, WAYS } from '../../shared/defs/life.js';
 import { THING } from '../terrace/bodies.js';
 import { ACCENTS } from '../terrace/looks.js';
 import * as moves from '../terrace/moves.js';
+import { createNextDoor } from '../terrace/nextdoor.js';
 import { createPlays } from '../terrace/plays.js';
 import { along, createStage, measured, yawTo } from '../terrace/stage.js';
 import { createTown } from '../terrace/town.js';
@@ -33,7 +35,7 @@ export function partyOf(chance, id, turn) {
 
 export function createPassers(life) {
   const { folk, app, homes, ground, chance, every, walkers, far, level, now } = life, stage = createStage(life), scene = { ...life, stage, visits: null };
-  const plays = createPlays(scene), town = createTown(scene), words = createWords(scene);
+  const plays = createPlays(scene), town = createTown(scene), nextDoor = createNextDoor(scene), words = createWords(scene);
   let source = null, visits = null, city = [], people = [], turn = 0;
 
   const party = (id, way, i, n) => ({ id: `${id}.${i}`, way, offset: i / n + chance(i, id) * 0.25, side: (chance(id, i, 3) - 0.5) * 1.1, pace: 1.05 + chance(id, i) * 0.35, d: 0, at: { x: 0, y: 0, z: 0, here: 0 } });
@@ -139,15 +141,15 @@ export function createPassers(life) {
       gather(dt);
       const t = now();
       stage.begin(dt, t);
-      if (folk.inCity()) { plays.show(t, level()); town.show(t, level()); }
+      if (folk.inCity()) { plays.show(t, level()); town.show(t, level()); } else nextDoor.show(t, dt, level());
       for (const p of people) if (far(p.way.p[0][0], p.way.p[0][1], p.way.p[0][2]) < SEEN + p.way.len) walk(p, t);      // far away nobody sees who walks there: only the clock goes on
       words.update(dt);
       stage.end();
     },
-    leave() { source = visits = null; scene.visits = null; city = []; people = []; stage.clear(); town.clear(); words.clear(); },
+    leave() { source = visits = null; scene.visits = null; city = []; people = []; stage.clear(); town.clear(); nextDoor.clear(); words.clear(); },
     count: () => stage.bodies.count(),
-    where: () => ({ passers: people.map(p => ({ x: p.at.x, y: p.at.y, z: p.at.z, here: p.at.here, mood: 'walks' })) }),
-    stage, words,
+    where: () => ({ passers: people.map(p => ({ x: p.at.x, y: p.at.y, z: p.at.z, here: p.at.here, mood: 'walks' })), nextDoor: nextDoor.crew(), drawn: stage.drawn() }),
+    stage, words, nextDoor,
   };
 }
 

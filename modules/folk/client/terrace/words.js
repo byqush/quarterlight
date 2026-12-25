@@ -52,6 +52,19 @@ export const LINES = [
   { part: 'tram', text: 'Stay on past Breakers Road. That is where it goes up.' },                                                                                           // hub/shared/tram.js
   { part: 'hurry', text: 'Later. I am late.' },
   { part: 'cart', text: 'Not open yet. I am only taking it for a walk.' },
+  // ── next door: they speak of the place they are in, and of nothing else (house) ──
+  { house: true, part: 'hall-play', text: 'Do you want this one? Take it. I can lose just as well over there.' },                                                                 // client/terrace/nextdoor.js
+  { house: true, part: 'hall-play', text: 'Ida left a line on every machine in here. I come to look at the gap.' },                                                           // arcade/README.md, tables
+  { house: true, part: 'hall-watch', text: 'Nobody has asked me to help. I am helping.' },
+  { house: true, part: 'hall-wait', text: 'That is my coin on the glass. It means I have got next. You go first, the coin has time.' },                                        // docs/BIBLE.md
+  { house: true, part: 'hall-bench', text: 'From here you hear all eight games at once, and lose none of them.' },                                                             // arcade/shared/games
+  { house: true, part: 'chutes-kerb', text: 'Three laps, and every one of them comes past down there. I have never blinked at the right moment.' },                          // race/shared/ids.js, site.js
+  { house: true, part: 'chutes-kerb', text: 'The carts are free. Sit down in one and it is yours until you get out.' },                                                    // race/shared/ids.js, CART
+  { house: true, part: 'chutes-rail', text: 'When one comes by, we shout. They cannot hear it. We shout all the same.' },
+  { house: true, part: 'chutes-rail', text: 'The long road is one mile. It rolls up behind you, so there is no use in looking back.' },                                        // race/README.md
+  { house: true, part: 'pit-edge', text: 'Up here nobody can hurt you. Down there everything tries. I like it up here.' },                                                   // arena/client/yard
+  { house: true, part: 'pit-edge', text: 'They jump out of the walls. There are four shutters. Never stand before one.' },                                                    // arena/server/world/pit.js
+  { house: true, part: 'pit-terrace', text: 'I only came to see the crane. It is a good crane.' },                                                                            // arena/server/world/yard.js
 ];
 export const ENOUGH = 'That is all I know. Ask the next one, they know something else.';
 
@@ -65,8 +78,8 @@ export const LAST_OF_ALL = -140;
 
 /** The next line for this player from somebody who does `part`: what fits them first, then what has not been heard for longest. heard: text -> number of the hearing. */
 export function pickLine(part, heard, chance) {
-  const age = l => heard.get(l.text) ?? 0, fresh = LINES.filter(l => l.part === part && !heard.has(l.text));
-  const list = fresh.length ? fresh : LINES.filter(l => !l.part), least = Math.min(...list.map(age));
+  const age = l => heard.get(l.text) ?? 0, own = LINES.filter(l => l.part === part), fresh = own.filter(l => !heard.has(l.text));
+  const list = fresh.length ? fresh : own[0]?.house ? own : LINES.filter(l => !l.part), least = Math.min(...list.map(age));
   const pool = list.filter(l => age(l) === least);
   return pool[Math.floor(chance * pool.length)];
 }

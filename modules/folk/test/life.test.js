@@ -154,7 +154,7 @@ test('whoever walks steps aside for somebody in the way, and for nobody else', (
 });
 
 test('what strangers say: short, dry, no key, no shouting, and every place that is named exists', () => {
-  assert.ok(STRANGERS.length >= 28 && STRANGERS.length <= 48, `${STRANGERS.length} lines`);
+  assert.ok(STRANGERS.length >= 28 && STRANGERS.length <= 60, `${STRANGERS.length} lines`);
   assert.equal(new Set(STRANGERS.map(l => l.text)).size, STRANGERS.length);
   for (const { text, mark, name } of [...STRANGERS, { text: ENOUGH }]) {
     assert.ok(text.length <= 118, text);

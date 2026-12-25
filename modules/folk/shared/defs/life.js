@@ -60,6 +60,8 @@ export const HELP = [
 
 **Passers-by** have no names over their heads. They live here, somewhere behind the doors. Go up to one and press [[interact.use]]: most of them know something useful about the place, and some of them show you where it is. They make room when you come, and when many visitors are about there are fewer of them.
 
+Some of them spend the evening next door: at the machines of The Tuppenny, at the edge of the yard of The Chutes, and above the Pit of The Breakers. A machine where one of them plays is yours as soon as you walk up to it.
+
 All of it can live in your own world, too: look for *Pigeons*, *Cat with a cushion*, *Moths*, *Passers-by* and *Grain box* among the things to place.
 
 - Moths circle the nearest lamp within four metres. Without one they circle their jar.

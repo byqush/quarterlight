@@ -1,31 +1,37 @@
 // What people without a name are drawn with: one drawing for those near by, a plainer one for those far away, and one for the things they carry. That is at
 // most three draw calls for everybody. Every joint is turned on the graphics chip from the numbers of a POSE (moves.js), every coat, hat and bag comes from a
-// LOOK (looks.js). They have a face and no name: whoever has a name is a player or somebody of the city with a plate.
+// LOOK (looks.js), and what is sewn on them and what is in a face is painted (paint.js). They have no name: whoever has one is a player or somebody of the city with a plate.
+import { PAINT, RADIUS } from './paint.js';
+
 const TAU = Math.PI * 2;
 const NEAR = 24;                              // metres from the camera within which somebody has a face
 const MOST = { near: 20, far: 20, things: 14 };
+const AFTER = 50;                             // place in the order of drawing: after everything solid, before the sky (10000)
 export const HIP = 0.86, SHOULDER = 1.31, NECK = 1.4;
 const KNEE = 0.45, ELBOW = 1.05, SIDE = 0.215;          // metres above the ground, and from the middle to a shoulder
 
 /** What somebody wears or carries: one bit each. AIR: the feet are off the ground, so there is no shadow under them. */
 export const WEAR = { hat: 1, cap: 2, long: 4, bun: 8, beard: 16, coat: 32, skirt: 64, satchel: 128, pack: 256, basket: 512, scarf: 1024, bald: 2048, air: 4096 };
 /** Things, by number. */
-export const THING = { umbrella: 1, cart: 2, wing: 3, crate: 4, ladder: 5, bowl: 6, kite: 7, pot: 8 };
+export const THING = { umbrella: 1, cart: 2, wing: 3, crate: 4, ladder: 5, bowl: 6, kite: 7, pot: 8, coin: 9 };
 
 // Joints: 0 body, 1 3 right leg and shin, 2 4 left, 5 7 right arm and forearm, 6 8 left, 9 head, 10 hem of a coat, 11 shadow
 const BODY = 0, THIGH = 1, SHIN = 3, ARM = 5, FOREARM = 7, HEAD = 9, HEM = 10, SHADE = 11;
 // Colours: skin, coat, legs, hair, what goes with it, shoes, dark, and the crown of the head: hair, or a cap
-const SKIN = 0, COAT = 1, LEGS = 2, HAIR = 3, ACCENT = 4, SHOES = 5, DARK = 6, CROWN = 7, STRAW = 8;
+const SKIN = 0, COAT = 1, LEGS = 2, HAIR = 3, ACCENT = 4, SHOES = 5, DARK = 6, CROWN = 7, STRAW = 8, TRIM = 9;
 
-// Whoever stands or walks right before the lens thins out, as players do (client/kernel/camera-fade.js), instead of filling the picture with the back of a head.
+// Whoever stands or walks right before the lens thins out, as players do and nearly as late (client/kernel/camera-fade.js), instead of filling the picture with the back of a
+// head. Whoever one talks to with one's own eyes stands a little more than a metre away, and has a whole face.
 const CLEAR = /* glsl */`float clear() {
   vec3 at = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   at.y = clamp(cameraPosition.y, at.y + 0.3, at.y + 1.7);
-  return smoothstep(0.6, 1.6, distance(at, cameraPosition));
+  return smoothstep(0.5, 1.1, distance(at, cameraPosition));
 }`;
 const DECLARE = /* glsl */`
-attribute vec4 aPart, aLegs, aArms, aBend, aMore, aPaint;
+attribute vec4 aPart, aLegs, aArms, aBend, aMore, aPaint, aDress;
 varying float vHere;
+varying vec3 vAt, vTrim, vShirt;
+varying vec4 vKind, vBag;
 vec2 turned(vec2 p, float a) { float s = sin(a), c = cos(a); return vec2(p.x * c - p.y * s, p.x * s + p.y * c); }
 void swing(inout vec3 p, inout vec3 n, float y, float a) { p.yz = turned(p.yz - vec2(y, 0.0), a) + vec2(y, 0.0); n.yz = turned(n.yz, a); }
 bool wears(float bit) { return mod(floor(aMore.z / bit), 2.0) > 0.5; }
@@ -53,15 +59,19 @@ const MOVE = /* glsl */`
   } else if (joint > 9.5 && joint < 10.5) {
     float low = clamp((${HIP.toFixed(2)} - transformed.y) * 2.4, 0.0, 1.0);
     if (wears(${WEAR.skirt.toFixed(1)})) transformed.xz *= 1.0 + low * 0.3; else if (!wears(${WEAR.coat.toFixed(1)})) transformed.y = max(transformed.y, 0.74);
-    swing(transformed, objectNormal, ${HIP.toFixed(2)}, clamp(mix(aLegs.y, aLegs.x, smoothstep(-0.13, 0.13, position.x)), -0.9, 1.45) * 0.72 * low);
+    float leg = clamp(mix(aLegs.y, aLegs.x, smoothstep(-0.13, 0.13, position.x)), -0.9, 1.45);
+    swing(transformed, objectNormal, ${HIP.toFixed(2)}, leg * mix(0.72, 1.0, smoothstep(1.0, 1.4, leg)) * low);                    // over the knees of whoever sits
   }
   if (joint < 0.5 || joint > 4.5 && joint < 9.5) swing(transformed, objectNormal, ${HIP.toFixed(2)}, -aMore.x);
-  if (joint > 10.5) vHere *= wears(${WEAR.air.toFixed(1)}) ? 0.0 : aPart.w; else transformed.y -= aMore.w;
+  if (joint > 10.5) { vHere *= wears(${WEAR.air.toFixed(1)}) ? 0.0 : 1.0; transformed.y += 0.0006 * distance(cameraPosition, instanceMatrix[3].xyz); } else transformed.y -= aMore.w;
   if (option > 0.5 && !wears(option) || option < -0.5 && wears(-option)) transformed = vec3(0.0, 1.0, 0.0);`;
 const TINT = /* glsl */`{ float s = aPart.y;
-      vTint.rgb *= s < 0.5 ? paint(aPaint.x) : s < 1.5 ? instanceColor : s < 2.5 ? paint(aPaint.y) : s < 3.5 ? paint(aPaint.z) : s < 4.5 ? paint(aPaint.w) : s < 5.5 ? vec3(0.045, 0.03, 0.03) : s < 6.5 ? vec3(0.008, 0.006, 0.012)
-        : s < 7.5 ? (wears(${WEAR.cap.toFixed(1)}) ? paint(aPaint.w) : paint(aPaint.z)) : vec3(0.42, 0.25, 0.1);
-      if (joint < 10.5) vTint.rgb *= aPart.w; }`;
+      vTint.rgb *= s < 0.5 ? paint(aPaint.x) : s < 1.5 ? instanceColor : s < 2.5 ? paint(aPaint.y) : s < 3.5 ? paint(aPaint.z) : s < 4.5 ? paint(aPaint.w) : s < 5.5 ? paint(aDress.z) : s < 6.5 ? vec3(0.008, 0.006, 0.012)
+        : s < 7.5 ? (wears(${WEAR.cap.toFixed(1)}) ? paint(aPaint.w) : paint(aPaint.z)) : s < 8.5 ? vec3(0.42, 0.25, 0.1) : paint(aDress.x);
+      vTint.rgb *= aPart.w;
+      vAt = position; vTrim = paint(aDress.x); vShirt = paint(aDress.y);
+      vKind = vec4(joint, s > 6.5 && s < 7.5 && !wears(${WEAR.cap.toFixed(1)}) ? 3.0 : s, aDress.w, wears(${WEAR.coat.toFixed(1)}) || wears(${WEAR.skirt.toFixed(1)}) ? 0.42 : 0.74);
+      vBag = vec4(paint(aPaint.w), wears(${WEAR.satchel.toFixed(1)}) ? 1.0 : wears(${WEAR.pack.toFixed(1)}) ? 2.0 : 0.0); }`;
 
 const THING_DECLARE = /* glsl */`
 attribute vec4 aPart;
@@ -75,23 +85,23 @@ const THING_MOVE = /* glsl */`
   if (aPart.x > 2.5 && aPart.x < 3.5) { transformed.x *= max(0.06, aPose.z); transformed.y -= (1.0 - aPose.z) * 0.5; }`;
 const THING_TINT = 'vTint.rgb *= mix(vec3(aPart.y, aPart.z, aPart.w) * vec3(aPart.y, aPart.z, aPart.w), instanceColor * aPart.z, step(1.5, aPart.y));';
 
-const SHAPE = 'vec3 transformed = position, objectNormal = normal;', COLOUR = 'vTint.rgb *= instanceColor;', BASE = 'vec4 base = vec4(uColor, uOpacity);';
+const SHAPE = 'vec3 transformed = position, objectNormal = normal;', COLOUR = 'vTint.rgb *= instanceColor;', BASE = 'vec4 base = vec4(uColor, uOpacity);', CUT = 'if (base.a < uCut) discard;';
 /** The places in the shader of the kernel's material where ours goes in. The test looks whether they are still there. */
-export const SEAMS = { vertex: ['void main() {', SHAPE, COLOUR], fragment: ['void main() {', BASE] };
+export const SEAMS = { vertex: ['void main() {', SHAPE, COLOUR], fragment: ['void main() {', BASE, CUT] };
 // The same dots leave everywhere in the picture, so somebody who goes through a door thins out instead of turning into glass.
-const THIN = /* glsl */`if (vHere < 0.999 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= vHere) discard;\n  ${BASE}`;
+const THIN = /* glsl */`if (!SPOT && vHere < 0.999 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= vHere) discard;\n  ${BASE}`;
 
 // ── shapes ────────────────────────────────────────────────────────────────
 /** Joins [geometry, place, turn, size, the four numbers every point of it carries] into one drawing. */
 function join(THREE, parts) {
   const position = [], normal = [], part = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3();
-  for (const { g, at, rot, size, tag, soft } of parts) {
+  for (const { g, at, rot, size, tag } of parts) {
     const one = g.index ? g.toNonIndexed() : g.clone();
     one.applyMatrix4(m.compose(v.set(...at), q.setFromEuler(e.set(...(rot ?? [0, 0, 0]))), s.set(...(size ?? [1, 1, 1]))));
     const p = one.attributes.position.array, n = one.attributes.normal.array;
     for (let i = 0; i < p.length; i += 3) {
       position.push(p[i], p[i + 1], p[i + 2]); normal.push(n[i], n[i + 1], n[i + 2]);
-      part.push(tag[0], tag[1], tag[2], soft ? soft(p[i], p[i + 1], p[i + 2]) : tag[3]);
+      part.push(...tag);
     }
     g.dispose(); one.dispose();
   }
@@ -103,7 +113,7 @@ function join(THREE, parts) {
 /** Somebody who stands upright and looks along -Z. fine: with a face, rounder. Every triangle is paid for by thirty people at once, so nothing is rounder than one sees. */
 function person(THREE, fine) {
   const list = [], n = fine ? 7 : 4;
-  const put = (g, at, [joint, slot, option = 0, shade = 1], rot, size, soft) => list.push({ g, at, rot, size, tag: [joint, slot, option, shade], soft });
+  const put = (g, at, [joint, slot, option = 0, shade = 1], rot, size) => list.push({ g, at, rot, size, tag: [joint, slot, option, shade] });
   const tube = (r0, r1, h, seg = n) => new THREE.CylinderGeometry(r0, r1, h, seg, 1, true);
   const ball = (r, a, b, ...cut) => new THREE.SphereGeometry(r, a, b, ...cut);
   const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
@@ -117,14 +127,12 @@ function person(THREE, fine) {
     put(tube(0.057, 0.047, 0.25), [s * 0.246, 0.94, 0], [FOREARM + k, COAT, 0, 0.96]);
     put(fine ? ball(0.052, 6, 3) : ball(0.055, 4, 2), [s * 0.248, 0.79, -0.005], [FOREARM + k, SKIN], null, [0.85, 1.15, 1]);
     if (fine) {
-      put(ball(0.021, 6, 3), [s * 0.066, 1.575, -0.171], [HEAD, DARK], null, [0.85, 1.35, 0.5]);
       put(ball(0.036, 4, 2), [s * 0.185, 1.555, 0.005], [HEAD, SKIN, 0, 0.92], null, [0.45, 1, 0.8]);
-      put(new THREE.PlaneGeometry(0.05, 0.013), [s * 0.067, 1.632, -0.1815], [HEAD, HAIR], [0, Math.PI, s * -0.12]);
     }
   }
   const waist = [[0.17, 0.75], [0.198, 0.86], [0.18, 1.0], [0.207, 1.18], [0.196, 1.3], [0.115, 1.385], [0.075, 1.41]];
   put(turned(fine ? waist : [waist[0], waist[2], waist[4], waist[6]], fine ? 9 : 6), [0, 0, 0], [BODY, COAT], null, [1.08, 1, 0.8]);
-  if (fine) put(tube(0.068, 0.072, 0.12, 6), [0, 1.42, 0.005], [BODY, SKIN, 0, 0.88]);
+  if (fine) { put(tube(0.068, 0.072, 0.12, 6), [0, 1.42, 0.005], [BODY, SKIN, 0, 0.82]); put(tube(0.088, 0.122, 0.06, 9), [0, 1.398, 0.004], [BODY, TRIM], [-0.12, 0, 0]); }      // the neck, and a collar round it
   put(turned([[0.205, 0.9], [0.222, 0.72], [0.25, 0.42]].reverse(), fine ? 9 : 6), [0, 0, 0], [HEM, COAT, 0, 0.93], null, [1.08, 1, 0.86]);
   put(ball(0.186, fine ? 11 : 7, fine ? 7 : 4), [0, 1.565, 0], [HEAD, SKIN], null, [1, 1.1, 0.98]);
   // the crown: hair for some, a knitted cap for others
@@ -139,16 +147,14 @@ function person(THREE, fine) {
   put(new THREE.CylinderGeometry(lid, rim, 0.17, sides, 1, true), [0, 1.755, 0.02], [HEAD, ACCENT, WEAR.hat, 1.05], [0.08, 0, 0]); put(new THREE.CircleGeometry(lid, sides), [0, 1.84, 0.027], [HEAD, ACCENT, WEAR.hat, 1.05], [0.08 - Math.PI / 2, 0, 0]);
   if (fine) {
     put(ball(0.026, 4, 2), [0, 1.53, -0.185], [HEAD, SKIN, 0, 0.94]);
-    put(new THREE.TorusGeometry(0.042, 0.007, 3, 5, Math.PI), [0, 1.497, -0.176], [HEAD, DARK, -WEAR.beard], [-0.15, 0, Math.PI]);
     put(new THREE.TorusGeometry(0.1, 0.012, 3, 5, Math.PI), [0.25, 0.67, 0], [FOREARM, STRAW, WEAR.basket, 0.8], [0, Math.PI / 2, 0]);
     put(box(0.075, 0.3, 0.03), [0.07, 1.21, -0.172], [BODY, ACCENT, WEAR.scarf, 0.92], [0.1, 0, 0.05]);
   }
   put(turned(fine ? [[0.11, 1.33], [0.15, 1.37], [0.13, 1.43], [0.08, 1.44]] : [[0.14, 1.34], [0.1, 1.45]], fine ? 8 : 5), [0, 0, 0], [BODY, ACCENT, WEAR.scarf]);
   put(box(0.1, 0.22, 0.28), [0.265, 0.83, 0.03], [BODY, ACCENT, WEAR.satchel, 0.85]);
-  if (fine) put(box(0.035, 0.72, 0.36), [0.01, 1.1, 0], [BODY, ACCENT, WEAR.satchel, 0.7], [0, 0, -0.62]);
   put(box(0.29, 0.36, 0.15), [0, 1.13, 0.22], [BODY, ACCENT, WEAR.pack, 0.9]);
   put(tube(0.14, 0.11, 0.15, fine ? 8 : 4), [0.25, 0.6, 0], [FOREARM, STRAW, WEAR.basket], null, [1, 1, 1.25]); put(new THREE.CircleGeometry(0.13, fine ? 8 : 4), [0.25, 0.65, 0], [FOREARM, STRAW, WEAR.basket, 0.6], [-Math.PI / 2, 0, 0], [1, 1.25, 1]);
-  put(new THREE.CircleGeometry(0.36, fine ? 10 : 6), [0, 0.018, 0], [SHADE, DARK], [-Math.PI / 2, 0, 0], null, (x, y, z) => Math.max(0, 0.72 * (1 - Math.hypot(x, z) / 0.36)));
+  put(new THREE.CircleGeometry(RADIUS * 1.05, fine ? 10 : 6), [0, 0.012, 0], [SHADE, DARK], [-Math.PI / 2, 0, 0]);
   return join(THREE, list);
 }
 
@@ -192,6 +198,8 @@ function things(THREE) {
   put(THING.pot, box(1.0, 0.82, 0.5), [0, 0.41, 0], '#a8432f'); put(THING.pot, box(1.1, 0.06, 0.6), [0, 0.85, 0], '#d8b27a');
   for (let i = 0; i < 5; i++) put(THING.pot, sheet(0.2, 0.26), [(i - 2) * 0.2, 0.72, -0.275], i % 2 ? '#f5ecdd' : '#d9483b', [0.08, 0, 0]);
   put(THING.pot, cup(0.215, 0.18, 0.3), [-0.22, 1.02, 0], '#6d5a4a'); put(THING.pot, disc(0.2), [-0.22, 1.14, 0], '#e8a33d', [flat, 0, 0]); put(THING.pot, cup(0.105, 0.07, 0.2, 6), [0.28, 0.98, 0.02], '#f5ecdd');
+  // the coin of whoever has got next: it leans on the glass of a machine
+  put(THING.coin, disc(0.036, 9), [0, 0, 0], '#ffc24d'); put(THING.coin, disc(0.022, 7), [0, 0, 0.004], '#b9781f');
   // a paper pinwheel on a stick for whoever is small and runs
   put(THING.kite, rod(0.013, 0.5), [0, 0.25, 0], '#f5ecdd');
   for (let i = 0; i < 4; i++) put(THING.kite, new THREE.CircleGeometry(0.17, 3, i * TAU / 4, TAU / 6), [0, 0.5, -0.02], i % 2 ? '#ffd27a' : '#ff4f7b');
@@ -218,7 +226,7 @@ export function createBodies(app) {
   const lights = new Map();
   let owner = '';
 
-  function drawing(name, most, shape, names, [declare, move, colour]) {
+  function drawing(name, most, shape, names, [declare, move, colour, more, paint]) {
     let mesh = null, n = 0, fresh = false;
     const own = {}, keys = new Array(most);
     function make() {
@@ -226,9 +234,13 @@ export function createBodies(app) {
       for (const key of names) { own[key] = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); own[key].setUsage(THREE.DynamicDrawUsage); geometry.setAttribute(key, own[key]); }
       if (SEAMS.vertex.every(s => mat.vertexShader.includes(s)) && SEAMS.fragment.every(s => mat.fragmentShader.includes(s))) {
         mat.vertexShader = mat.vertexShader.replace('void main() {', () => declare).replace(SHAPE, () => `${SHAPE}${move}`).replace(COLOUR, () => colour);
-        mat.fragmentShader = mat.fragmentShader.replace('void main() {', 'varying float vHere;\nvoid main() {').replace(BASE, () => THIN);
+        mat.fragmentShader = mat.fragmentShader.replace('void main() {', () => `varying float vHere;\n${more}\nvoid main() {`).replace(BASE, () => THIN).replace(CUT, () => `${paint}\n  ${CUT}`);
       } else app.log.warn('The material of the kernel has changed: people without a name stand still and have one colour');
+      if (paint) {                                                            // the spot under the feet is mixed into the ground, the rest covers it: all in one call, after the ground has been drawn
+        mat.blending = THREE.CustomBlending; mat.blendSrc = THREE.SrcAlphaFactor; mat.blendDst = THREE.OneMinusSrcAlphaFactor; mat.blendSrcAlpha = THREE.ZeroFactor; mat.blendDstAlpha = THREE.OneFactor;
+      }
       mesh = new THREE.InstancedMesh(geometry, mat, most);
+      if (paint) mesh.renderOrder = AFTER;
       mesh.name = `folk.${name}`;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.setColorAt(0, tint.set('#ffffff'));
@@ -277,8 +289,8 @@ export function createBodies(app) {
     };
   }
 
-  const people = ['aLegs', 'aArms', 'aBend', 'aMore', 'aPaint'], shader = [DECLARE, MOVE, TINT];
-  const near = drawing('near', MOST.near, T => person(T, true), people, shader), far = drawing('far', MOST.far, T => person(T, false), people, shader), loose = drawing('things', MOST.things, things, ['aPose'], [THING_DECLARE, THING_MOVE, THING_TINT]);
+  const people = ['aLegs', 'aArms', 'aBend', 'aMore', 'aPaint', 'aDress'], shader = [DECLARE, MOVE, TINT, PAINT.declare, PAINT.main];
+  const near = drawing('near', MOST.near, T => person(T, true), people, shader), far = drawing('far', MOST.far, T => person(T, false), people, shader), loose = drawing('things', MOST.things, things, ['aPose'], [THING_DECLARE, THING_MOVE, THING_TINT, '#define SPOT false', '']);
   const all = [near, far, loose];
 
   return {
@@ -296,12 +308,13 @@ export function createBodies(app) {
       let to = d < NEAR ? near : far, i = to.next(look.coat, id);
       if (i < 0 && to === near) { to = far; i = to.next(look.coat, id); }
       if (i < 0) return;
-      const o = i * 4, { aLegs, aArms, aBend, aMore, aPaint } = to.own, a = aLegs.array, b = aArms.array, c = aBend.array, m = aMore.array, q = aPaint.array;
+      const o = i * 4, { aLegs, aArms, aBend, aMore, aPaint, aDress } = to.own, a = aLegs.array, b = aArms.array, c = aBend.array, m = aMore.array, q = aPaint.array;
       a[o] = pose.hipR; a[o + 1] = pose.hipL; a[o + 2] = pose.kneeR; a[o + 3] = pose.kneeL;
       b[o] = pose.armR; b[o + 1] = pose.armL; b[o + 2] = pose.outR; b[o + 3] = pose.outL;
       c[o] = pose.elbowR; c[o + 1] = pose.elbowL; c[o + 2] = pose.head; c[o + 3] = pose.nod;
       m[o] = pose.lean; m[o + 1] = p.here; m[o + 2] = look.wear + (pose.air ? WEAR.air : 0); m[o + 3] = pose.low;
       q[o] = look.paint[0]; q[o + 1] = look.paint[1]; q[o + 2] = look.paint[2]; q[o + 3] = look.paint[3];
+      aDress.array[o] = look.dress[0]; aDress.array[o + 1] = look.dress[1]; aDress.array[o + 2] = look.dress[2]; aDress.array[o + 3] = look.style;
     },
     /** A thing for this frame; one that is carried comes right after whoever carries it. open: 0 to 1, for a wing. */
     thing(no, x, y, z, yaw, color, here = 1, open = 1, tip = 0, bank = 0) {

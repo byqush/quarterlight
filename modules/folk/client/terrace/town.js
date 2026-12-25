@@ -50,12 +50,12 @@ export function createTown(scene) {
   function wayTo(name, x, z, v = STROLL) { const w = scene.visits?.[name]; return w ? (w.len + Math.hypot(x - w.p.at(-1)[0], z - w.p.at(-1)[2])) / v : 0; }
 
   /** Somebody who takes a place for a while, and the next one after them: calls act(id, look, k, u) while they are there. */
-  function shift(id, name, t, long, x, y, z, act, only = null) {
+  function shift(id, name, t, long, x, y, z, act, place, only = null) {
     const inn = wayTo(name, x, z), k0 = Math.floor(t / long);
     for (let k = k0 - 1; k <= k0 + 1; k++) {
       const start = k * long, end = start + long - (inn ? 6 : 0);
       if (t < start - inn || t >= end + inn) continue;
-      const { id: who, look, own } = stage.cast(id, k, only);
+      const { id: who, look, own } = stage.cast(id, inn || !scene.visits ? k : 0, only, place);      // without a way nobody can come to relieve them. While the server still looks for the ways it is already the one who will be there: nobody changes their coat when they are found
       if (t < start) { if (start - t < inn) come(who, look, name, x, y, z, (t - start + inn) * STROLL, STROLL); } else if (t < end) act(who, look, own); else if (t - end < inn) come(who, look, name, x, y, z, (t - end) * STROLL, STROLL, true);
     }
   }
@@ -76,7 +76,7 @@ export function createTown(scene) {
         if (own > 0.6) { pose.armL = 0.45; pose.armR = 0.45; pose.elbowL = pose.elbowR = 1.7; pose.outL = pose.outR = -0.45; }
         moves.clap(pose, t + own, ends * (own < 0.2 ? 0.7 : 1));
         show(who, look, x, band.y, z, yaw, 'busker');
-      }, i === 1 ? 'child' : null);
+      }, i, i === 1 ? 'child' : null);
     });
   }
 
@@ -90,7 +90,7 @@ export function createTown(scene) {
       // Number n gets their bowl at the beginning of turn n + 1. Before that they stand in the queue, afterwards beside it, eating.
       const u = t - n * TURN;
       if (u < -(QUEUE - 1) * TURN - arrive || u > TURN + EATS + leave) continue;
-      const { id: who, look } = stage.cast('noodles', n), place = -Math.floor(u / TURN), first = -(QUEUE - 1) * TURN;
+      const { id: who, look } = stage.cast('noodles', n, null, n & 3), place = -Math.floor(u / TURN), first = -(QUEUE - 1) * TURN;
       const px = X(1.25, -0.95 - Math.max(0, place) * 0.98), pz = Z(1.25, -0.95 - Math.max(0, place) * 0.98), ex = X(n % 2 ? 1.1 : 2.35, n % 2 ? 3.7 : 2.0), ez = Z(n % 2 ? 1.1 : 2.35, n % 2 ? 3.7 : 2.0);      // so that nobody walks through the other one, coming or going
       if (u < first) {
         const lx = X(1.25, -0.95 - (QUEUE - 1) * 0.98), lz = Z(1.25, -0.95 - (QUEUE - 1) * 0.98), inn = wayTo('queue', lx, lz);
@@ -128,7 +128,7 @@ export function createTown(scene) {
         moves.play(pose, t + i * 9, mine ? during(u, 1.8, 3.4, 0.5) : 0);
         pose.lean -= joy * (mine ? 0.42 : 0.1); pose.nod -= joy * (mine ? 0.75 : -0.15); if (mine) { pose.outR += joy * 2.2; pose.outL += joy * 2.2; pose.elbowR -= joy * 0.3; }
         show(who, look, sx, glass.y, sz, yaw + (i ? 0 : Math.PI), 'board', { seated: true });
-      });
+      }, i);
     }
   }
 
@@ -138,12 +138,12 @@ export function createTown(scene) {
     if (!glass) return;
     const a = LAMP.deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), x = glass.x + c * (LAMP.r + 0.98), z = glass.z + s * (LAMP.r + 0.98), yaw = yawTo(x, z, glass.x, glass.z);
     if (!seen(x, z)) return;
-    const hour = Math.floor(t / 1800), up = 2.06, back = 0.98 - up * 0.266 + 0.1;
+    const up = 2.06, back = 0.98 - up * 0.266 + 0.1;
     if (stage.distance(x, glass.y, z) !== Infinity) stage.bodies.thing(THING.ladder, x, glass.y, z, yaw, '#ffffff');
     moves.mend(pose, t);
     const rest = during(t % 19, 13, 17);
     pose.armR -= rest * 1.7; pose.nod += rest * 1.0; pose.head = rest * 0.9;
-    const one = stage.cast('mends', hour, 'slim'), two = stage.cast('holds', hour, 'round');
+    const one = stage.cast('mends', 0, 'slim', 1), two = stage.cast('holds', 0, 'round', 3);          // always these two: nobody comes to relieve them, so nobody may change on the ladder
     show(one.id, one.look, glass.x + c * (LAMP.r + back + 0.16), glass.y + up, glass.z + s * (LAMP.r + back + 0.16), yaw, 'ladder', { mute: true });
     moves.steady(pose, t);
     show(two.id, two.look, glass.x + c * (LAMP.r + 1.62), glass.y, glass.z + s * (LAMP.r + 1.62), yaw, 'ladder');
@@ -155,7 +155,7 @@ export function createTown(scene) {
   function crewOf(no, stop, left) {
     const key = no * 4 + stop;
     let c = crews.get(key);
-    if (c?.left !== left) crews.set(key, c = { left, who: [0, 1, 2].map(i => { const id = `tram.${no}.${left}.${i}`; return chance(left, i, 'rides') < (i === 2 ? 0.75 : 0.6) ? { id, look: stage.look(id) } : null; }) });
+    if (c?.left !== left) crews.set(key, c = { left, who: [0, 1, 2].map(i => { const id = `tram.${no}.${left}.${i}`; return chance(left, i, 'rides') < (i === 2 ? 0.75 : 0.6) ? { id, look: stage.look(id, null, null, i + 1) } : null; }) });
     return c.who;
   }
   /** Two who wait and one who runs, for every car at every stop: tau is the time since that car left, less than 0 before. */

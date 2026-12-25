@@ -8,6 +8,11 @@ export const smooth = k => { const t = k < 0 ? 0 : k > 1 ? 1 : k; return t * t *
 export const during = (t, a, b, s = 0.35) => smooth((t - a) / s) * smooth((b - t) / s);
 const STRIDE = 4.1;                           // radians of the step for every metre
 
+/** From one pose into the next: k of what is in p, the rest of what it was before. */
+export function mix(p, was, k) {
+  for (const key in was) if (key !== 'air') p[key] = was[key] + (p[key] - was[key]) * k;
+}
+
 /** Standing with nothing to do: breathing, the weight from one leg to the other, a look around. */
 export function stand(p, t) {
   const sway = sin(t * 0.55) * 0.5 + sin(t * 0.23 + 1.3) * 0.5;
@@ -68,6 +73,24 @@ export function play(p, t, turn) {
 
 /** Both hands on the bar of a cart. */
 export function push(p) { p.armR = p.armL = 0.72; p.elbowR = p.elbowL = 0.62; p.outR = p.outL = 0; p.lean += 0.12; }
+
+/** At a machine: the left hand on the stick, the right one on the button, and all of it goes with the game. */
+export function gamble(p, t) {
+  const pull = sin(t * 2.3) * 0.5 + sin(t * 3.7 + 1) * 0.5, tap = max(0, sin(t * 11)) * (sin(t * 0.9) > -0.2 ? 1 : 0);
+  stand(p, t);
+  p.armL = 0.6 + pull * 0.05; p.elbowL = 1.05 - pull * 0.05; p.outL = -0.1 + pull * 0.07; p.armR = 0.6 - tap * 0.05; p.elbowR = 1.0 + tap * 0.12; p.outR = -0.08;
+  p.head = pull * 0.06; p.nod = 0.24 + sin(t * 0.7) * 0.03; p.lean = 0.13 + sin(t * 0.6) * 0.03; p.hipR = 0.12; p.hipL = -0.1; p.kneeR = 0.16;
+}
+
+/** Both arms up in the air, k: how much. */
+export function hurray(p, t, k) {
+  const shake = sin(t * 13) * 0.1;
+  p.armR += (0.25 - p.armR) * k; p.armL += (0.25 - p.armL) * k; p.outR += (2.65 + shake - p.outR) * k; p.outL += (2.65 - shake - p.outL) * k;
+  p.elbowR += (0.2 - p.elbowR) * k; p.elbowL += (0.2 - p.elbowL) * k; p.nod += (-0.2 - p.nod) * k; p.lean += (-0.03 - p.lean) * k;
+}
+
+/** Arms folded before the chest. */
+export function fold(p) { p.armR = 0.42; p.armL = 0.36; p.elbowR = 1.42; p.elbowL = 1.48; p.outR = p.outL = -0.62; }
 
 /** An umbrella in the right hand. */
 export function shelter(p) { p.armR = 0.3; p.elbowR = 1.75; p.outR = -0.02; }

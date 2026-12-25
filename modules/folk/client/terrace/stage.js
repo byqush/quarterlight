@@ -2,14 +2,15 @@
 // does not look, and one of them at a time can be spoken to. A scene says where somebody should be; this file says how that looks beside real people.
 import { createBodies } from './bodies.js';
 import { chance, lookOf } from './looks.js';
-import { createPose, during, lookAt, wave } from './moves.js';
+import { createPose, during, lookAt, mix, smooth, wave } from './moves.js';
 
 const TAU = Math.PI * 2;
-const SEEN = 95, CLOSE = 0.9;                 // metres from the camera
+const SEEN = 95;                              // metres from the camera
 const ROOM = 0.95, AHEAD = 2.6, PLACE = 0.72; // metres: kept beside whoever walks past, from where on they step aside, kept around somebody who stands
 const NOTICE = 4.4, FORGET = 8, GLANCE = 2.6; // metres at which somebody is looked at, and at which they are new again; seconds a look lasts
 const REACH = 2.7;                            // metres from which a stranger can be spoken to
 const HAIL = 1.5, FULL_HANDS = 1.5;            // seconds a hand is up for whoever said hello; an elbow bent more than this holds something
+const CHANGE = 0.35;                          // seconds from one way of holding oneself to the next
 const WALL_MS = 120, LOST_MS = 8000;          // between two looks for a wall at the elbow; after this long out of sight a memory is dropped
 
 export const yawTo = (ax, az, bx, bz) => Math.atan2(ax - bx, az - bz);
@@ -44,8 +45,16 @@ export function createStage({ app, walkers, ground }) {
 
   function memory(id) {
     let m = memories.get(id);
-    if (!m) memories.set(id, m = { id, ox: 0, oz: 0, wx: 0, wz: 0, care: 0, nod: -9, hail: -9, known: false, looked: 0, seen: 0, yaw: NaN, part: '', x: 0, y: 0, z: 0, look: null });
+    if (!m) memories.set(id, m = { id, ox: 0, oz: 0, wx: 0, wz: 0, care: 0, nod: -9, hail: -9, known: false, looked: 0, seen: 0, yaw: NaN, part: '', x: 0, y: 0, z: 0, look: null, does: '', since: -9, now: createPose(), was: createPose() });
     return m;
+  }
+
+  /** Nobody's arms are somewhere else from one picture to the next: whoever begins something else (does, a word) still has a little of what was before in the first moments of it. */
+  function change(m, does, fresh) {
+    if (m.does !== does || fresh) { m.since = fresh ? -9 : now / 1000; m.does = does; Object.assign(m.was, m.now); }
+    const k = (now / 1000 - m.since) / CHANGE;
+    if (k < 1) mix(pose, m.was, smooth(k));
+    Object.assign(m.now, pose);
   }
 
   /** Where to, so that nobody walks through anybody: writes the wish into m.wx, m.wz. */
@@ -70,16 +79,16 @@ export function createStage({ app, walkers, ground }) {
   }
 
   return {
-    pose, eye, bodies, look: (seed, only, beside) => lookOf(seed, bodies.paint, only, beside),
+    pose, eye, bodies, look: (seed, only, beside, place) => lookOf(seed, bodies.paint, only, beside, place),
     /**
      * Number n of those who take turns in a part: { id, look, own }. Drawn once: this is asked in every frame for everybody. part: a word that is not put together anew
-     * each time; own: a number from 0 to 1 that is theirs; beside: the id of whom they are with.
+     * each time; own: a number from 0 to 1 that is theirs; place: which of the places beside each other they take, so that no two neighbours wear the same (looks.js).
      */
-    cast(part, n, only = null, beside = null) {
+    cast(part, n, only = null, place = null, beside = null) {
       let list = casts.get(part);
       if (!list) casts.set(part, list = []);
       const at = n & 15;
-      if (list[at]?.n !== n) { const id = `${part}.${n}`; list[at] = { n, id, look: lookOf(id, bodies.paint, only, beside), own: chance(id, 'own') }; }
+      if (list[at]?.n !== n) { const id = `${part}.${n}`; list[at] = { n, id, look: lookOf(id, bodies.paint, only, beside, place), own: chance(id, 'own') }; }
       return list[at];
     },
     begin(dt, ms) {
@@ -109,10 +118,9 @@ export function createStage({ app, walkers, ground }) {
       const d = this.distance(x, y, z);
       if (d === Infinity || !bodies.free(d)) return null;
       const m = memory(id), fresh = now - m.seen > 700;
-      if (d < CLOSE + 0.8) there *= Math.max(0, d - CLOSE) / 0.8;                          // nobody fills the picture with a hat
-      if (there <= 0) return null;
       const moves = dx !== 0 || dz !== 0, near = pose.air ? null : room(m, x, y, z, dx, dz, moves && !seat);
       if (fresh) { m.ox = m.wx; m.oz = m.wz; m.yaw = yaw; m.fade = 1; }
+      change(m, moves ? 'walks' : part, fresh);
       m.seen = now; m.look = look; m.part = part;
       if (seat) { m.fade += (m.wx || m.wz ? -step : step) / 0.5; m.fade = Math.max(0, Math.min(1, m.fade)); there = Math.min(there, m.fade); m.ox = m.oz = 0; }
       if (m === spoken && near && !moves && !seat) yaw = yawTo(x, z, near.x, near.z);
@@ -141,6 +149,8 @@ export function createStage({ app, walkers, ground }) {
     /** Remembers who speaks, so that their words can follow them; null when they have gone. */
     speak(m) { spoken = m; spokenHere = true; m.known = true; m.care = 1; m.nod = m.hail = now / 1000; },      // a face and a hand at once
     speaker: () => spoken,
+    /** For tests: everybody in the picture just now. */
+    drawn: () => [...memories.values()].filter(m => m.seen === now).map(m => ({ id: m.id, coat: m.look.coat, x: m.x, y: m.y, z: m.z })),
     clear() { memories.clear(); casts.clear(); spoken = target = null; bodies.begin(); bodies.end(); },
   };
 }
