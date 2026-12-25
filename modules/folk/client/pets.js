@@ -62,7 +62,12 @@ export function create(folk) {
   app.net.on('avatars.still', ({ user }) => follow.copy(user, ''));
 
   // ── lost things ─────────────────────────────────────────────────────────
+  let evening = false;                        // Every lamp at once: the lost thing waits until it is over
   function drop() { scent = null; unmark?.(); unmark = null; }
+  function sign() {
+    unmark?.(); unmark = null;
+    if (scent && !evening) unmark = app.tryUse('shell')?.marker?.({ id: 'folk.scent', at: [lost.x, lost.y + 0.9, lost.z], label: 'Something lost', kind: 'lost' }) ?? null;
+  }
   folk.hear('scent', d => {
     const again = scent && d.id === scent.id;
     if (!d.id) { drop(); return; }
@@ -70,16 +75,16 @@ export function create(folk) {
     drop();
     scent = d; lost.x = d.x; lost.y = d.y; lost.z = d.z;
     glint = 0;
-    unmark = app.tryUse('shell')?.marker?.({ id: 'folk.scent', at: [d.x, d.y + 0.9, d.z], label: 'Something lost', kind: 'lost' }) ?? null;
+    sign();
     const f = follow.alarm(meId());
     if (f) play('folk:pet-alarm', f);
-    app.tryUse('shell')?.hint?.('folk.scent', `${f?.name ?? 'Your companion'} smells something that somebody has lost. Follow it and pick the thing up.`, { ms: 9000 });
+    if (!evening) app.tryUse('shell')?.hint?.('folk.scent', `${f?.name ?? 'Your companion'} smells something that somebody has lost. Follow it and pick the thing up.`, { ms: 9000 });
   });
   const place = [0, 0, 0];
   app.interact.add({
     id: 'folk.scent', range: TAKE + 0.6, priority: 3, label: 'Pick up the lost thing',
     at() { if (!scent) return null; place[0] = lost.x; place[1] = lost.y + 0.35; place[2] = lost.z; return place; },
-    enabled: () => Boolean(scent) && !taking && Math.hypot(player.x - lost.x, player.z - lost.z) < TAKE,
+    enabled: () => Boolean(scent) && !taking && !evening && Math.hypot(player.x - lost.x, player.z - lost.z) < TAKE,
     async run() {
       if (!scent || taking) return;
       taking = true;
@@ -140,7 +145,7 @@ export function create(folk) {
   const over = [0, 0, 0];
   function point() {
     unseek?.(); unseek = null;
-    if (!seek || !folk.inCity()) return;
+    if (!seek || !folk.inCity() || evening) return;
     const { owner } = seek;
     unseek = app.tryUse('shell')?.marker?.({
       id: 'folk.owner', label: personOf(owner).name, kind: 'lost',
@@ -152,6 +157,7 @@ export function create(folk) {
   app.bus.on('world:enter', () => point());
   app.bus.on('world:leave', () => { drop(); unseek = null; });                    // the shell clears its marks by itself, the server sends the scent again if it still lies there
   app.engine.onUpdate(dt => {
+    if (folk.evening() !== evening) { evening = !evening; sign(); point(); }
     if (!scent) return;
     if (folk.now() > scent.until) { drop(); return; }
     if ((glint -= dt) > 0) return;

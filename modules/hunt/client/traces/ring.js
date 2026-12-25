@@ -21,8 +21,8 @@ export function createRing(hunt, voice) {
 
   const now = () => performance.now();
   const heard = () => hunt.page === null || hunt.page.traces.some(t => t.id === 'first');     // before the first page nobody knows: silence
-  /** Nothing else has the screen or the ear of the player. */
-  const free = () => app.store.get('mode') === 'play' && !app.travel.busy && !app.ui.anyOpen() && !app.ui.root.classList.contains('has-banner') && !app.ui.root.classList.contains('cinema') && !voice.speaking;
+  /** Nothing else has the screen or the ear of the player. folk-evening: every lamp in the city is at stake (modules/folk). */
+  const free = () => !app.ui.root.classList.contains('folk-evening') && app.store.get('mode') === 'play' && !app.travel.busy && !app.ui.anyOpen() && !app.ui.root.classList.contains('has-banner') && !app.ui.root.classList.contains('cinema') && !voice.speaking;
   const machine = () => app.props.all(PROP.machine).find(p => p.data.trace === 'first') ?? null;
 
   // ── the bell ────────────────────────────────────────────────────────────

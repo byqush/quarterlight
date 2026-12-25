@@ -78,7 +78,7 @@ export const FIRST = {
   door: 9000,                                 // ms: a new door needs a moment to get its place in the ring
   away: 120000,                               // ms: so long the hood waits for somebody who has gone, then Odile Wick takes it
   again: 600000,                              // ms: after a restart, or when the city was empty, it hangs there again, if one is back within this time
-  alone: 180000,                              // ms: so long nothing else begins by itself beside it. Whoever leaves the hood hanging does not hold up the whole city
+  alone: 480000,                              // ms: so long at most nothing else begins by itself beside it. It ends sooner, with the last bolt or when they have left the city. Whoever leaves the hood hanging does not hold up the whole city
 };
 /** Where he steps aside when the hood hangs, and looks on: beside the meter, never between it and whoever works. */
 const ASIDE = [4.6, 0, 1.1];

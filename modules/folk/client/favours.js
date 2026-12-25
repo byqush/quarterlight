@@ -11,7 +11,7 @@ import { createPanel } from './favours/panel.js';
 const NEXT = 'folk.next', DONE_MS = 9000;     // how long the moment after a favour stays
 const LOOK_MS = 700;                          // between two looks at what the player is doing, and at which bench is the nearest
 const PERSON_UP = 2.3, THING_UP = 2.2, DOOR_UP = 4.2, METER_UP = 3.3;        // metres above the feet at which a mark points
-const TRACKED = 'folk.tracked', WANTED = 'folk.wanted';      // names in the session storage: F5 keeps both
+const TRACKED = 'folk.tracked', WANTED = 'folk.wanted', CHOSEN = 'folk.chosen';      // names in the session storage: F5 keeps them
 
 const kept = { get: key => { try { return sessionStorage.getItem(key); } catch { return null; } }, set(key, v) { try { if (v) sessionStorage.setItem(key, v); else sessionStorage.removeItem(key); } catch { /* a browser without storage forgets it, nothing worse */ } } };
 
@@ -19,7 +19,9 @@ export function create(folk) {
   const { app } = folk, { h, icon } = app.ui, nameOf = id => folk.street?.named?.(id)?.name ?? personOf(id)?.name ?? folk.figures?.get(id)?.name ?? 'Somebody';
   let list = { open: [], today: 0, most: 0 }, heard = false, box = null, hud = null, small = false, form = '';
   let tracked = kept.get(TRACKED), wanted = kept.get(WANTED);       // the favour whose place is marked, and the person who has something to ask next
-  let marks = [], moment = null;
+  let chosen = Boolean(kept.get(CHOSEN));     // did the player ask for that person? Then only a talk or another choice takes the mark away, and no suggestion does
+  let marks = [], moment = null, evening = false;
+  const waiting = [];                         // what was done while every lamp was at stake
 
   const cardOf = id => list.open.find(c => c.id === id) ?? null;
   const current = () => cardOf(tracked) ?? list.open.at(-1) ?? null;
@@ -63,19 +65,25 @@ export function create(folk) {
     for (const off of marks) off();
     marks = [];
     const put = app.tryUse('shell')?.marker;
-    if (!put) return;
+    if (!put || evening) return;
     placesOf(current()).forEach(({ at, label }, i) => marks.push(put({ id: i ? `folk.favour.${i}` : 'folk.favour', at, label, kind: 'favour' })));
     if (wanted && folk.inCity()) marks.push(put({ id: NEXT, at: overPerson(wanted), label: nameOf(wanted), kind: marks.length ? 'place' : 'favour' }));
   }
   function track(id) { tracked = id; kept.set(TRACKED, id); draw(); }
-  function want(id) { wanted = id; kept.set(WANTED, id); remark(); }
+  /** by: true when the player has asked for them. A suggestion never takes the place of somebody who was chosen. */
+  function want(id, by = false) {
+    if (id && !by && chosen && wanted) return;
+    wanted = id; chosen = Boolean(id) && by;
+    kept.set(WANTED, id); kept.set(CHOSEN, chosen ? '1' : null);
+    remark();
+  }
 
   /** Shows the way to a favour or a person, from anywhere: outside the city that begins with the way home. */
   async function show({ favour = null, who = null }) {
     app.ui.closeAll();
     const card = favour && cardOf(favour), home = card?.where?.home;
     if (card) track(card.id);
-    if (who) want(who);
+    if (who) want(who, true);
     if (home) { if (app.store.get('world')?.id !== home.id) await go(() => app.travel.to(home.id)); return; }
     if ((who || card?.where) && !folk.inCity()) await go(() => app.travel.home());
   }
@@ -95,16 +103,17 @@ export function create(folk) {
       on && !small ? carried(c) ?? h('p', null, c.where?.home && app.store.get('world')?.id !== c.where.home.id ? `${c.hint} Yours is called ${c.where.home.name}.` : c.hint) : null);
   }
   function draw() {
+    evening = folk.evening();
     remark();
     panel.refresh();
     if (!box) return;
-    const now = current(), text = JSON.stringify([list.open, now?.id, small, app.store.get('world')?.id]);
+    const now = current(), text = JSON.stringify([list.open, now?.id, small, evening, app.store.get('world')?.id]);
     if (text === form) return;
     form = text;
     box.classList.toggle('is-small', small);
     const shown = small ? list.open.filter(c => c === now) : [now, ...list.open.filter(c => c !== now)].filter(Boolean);
     box.replaceChildren(h('h3', null, 'Favours'), h('ul', null, ...shown.map(c => row(c, c === now))));
-    hud.show(list.open.length > 0);
+    hud.show(list.open.length > 0 && !evening);
   }
   function flash() { box?.classList.remove('is-new'); if (box && !folk.calm()) { void box.offsetWidth; box.classList.add('is-new'); } }
 
@@ -113,7 +122,7 @@ export function create(folk) {
     const further = next.open.find(c => c.n > (before.open.find(o => o.id === c.id)?.n ?? c.n));
     list = { ...next, people: next.people ?? list.people };
     heard = true;
-    if (fresh) { tracked = fresh.id; kept.set(TRACKED, tracked); if (wanted === fresh.who) { wanted = null; kept.set(WANTED, null); } app.audio.play('folk:promise'); }
+    if (fresh) { tracked = fresh.id; kept.set(TRACKED, tracked); if (wanted === fresh.who) want(null); app.audio.play('folk:promise'); }
     else if (further) { tracked = further.id; kept.set(TRACKED, tracked); app.audio.play('folk:step'); }
     draw();
     if (fresh || further) flash();
@@ -131,6 +140,7 @@ export function create(folk) {
   }
   /** One sign in the line of signs over the world: thanks, coins, one next thing. It waits while somebody still reads or talks. */
   function celebrate(d) {
+    if (folk.evening()) { waiting.push(d); return; }
     app.ui.banner(({ layer, end }) => {
       const face = h('span.folk-face'), [title, words] = nextWords(d.next), key = h('kbd', { 'aria-hidden': 'true', hidden: true });
       const label = folk.inCity() || (d.next.kind === 'open' && d.next.where?.home) ? 'Show me' : 'Take me there', button = h('button.primary', { onclick: () => leave(true) }, key, label);
@@ -178,8 +188,9 @@ export function create(folk) {
   const idle = createIdle(folk, { get: () => list, nameOf, take: async id => { const next = await folk.try('take', { id }); if (next) hear(next); return Boolean(next); } });
 
   const look = every(LOOK_MS, () => {
-    const now = busy();
-    if (now !== small) { small = now; draw(); }
+    const now = busy(), dark = folk.evening();
+    if (now !== small || dark !== evening) { small = now; evening = dark; draw(); }
+    if (!evening) for (const d of waiting.splice(0)) celebrate(d);
     if (wanted && folk.talk?.with?.() === wanted) want(null);               // they are talking: the mark has done its work
   });
 

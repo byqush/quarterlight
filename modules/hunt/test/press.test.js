@@ -28,17 +28,17 @@ test('Escape puts a note away, and only the next one goes on to the menu', t => 
 
 test('the journal never opens by itself: the coin is lit with its key beside it until somebody opens it, and the next thing is said when nobody is busy', t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
-  let now = 1000, busy = 'reading', news = null, turn = null;
+  let now = 1000, busy = 'reading', news = null, turn = null, learning = false;
   t.mock.method(performance, 'now', () => now);
   const wait = ms => { for (let i = 0; i < ms; i += 400) { now += 400; t.mock.timers.tick(400); } };
-  const kept = new Map(), bus = {}, said = [], opened = [], made = [];
+  const kept = new Map(), bus = {}, said = [], marks = [], opened = [], made = [];
   globalThis.localStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, v) => kept.set(key, v) };
   t.after(() => { delete globalThis.localStorage; });
   const h = (sel, props, ...kids) => { const on = new Set(), el = { sel, hidden: !!props?.hidden, kids, onclick: props?.onclick, get firstChild() { return el.kids[0]; }, append(...k) { el.kids.push(...k); }, replaceChildren(...k) { el.kids = k; }, classList: { add: c => on.add(c), remove: c => on.delete(c), toggle: (c, yes) => (yes ? on.add(c) : on.delete(c)), contains: c => on.has(c) } }; made.push(el); return el; };
   const app = {
     travel: { busy: false }, player: { grounded: true, vx: 0, vz: 0 },
     ui: { h, root: { dataset: {}, classList: { contains: () => false } }, anyOpen: () => false, hud: ({ mount }) => { mount(h('div')); return { show() {} }; }, occupied: () => busy, _sign: () => ({ cap: 'J' }) },
-    input: { device: 'keys' }, store: { get: key => (key === 'mode' ? 'play' : { id: 'ann' }) }, bus: { on: (e, fn) => { bus[e] = fn; } }, tryUse: () => ({ objective: text => { said.push(text); return () => {}; } }),
+    input: { device: 'keys' }, store: { get: key => (key === 'mode' ? 'play' : key === 'world' ? { slug: 'overglass' } : { id: 'ann' }) }, bus: { on: (e, fn) => { bus[e] = fn; } }, tryUse: () => ({ learning: () => learning, objective: (text, o) => { said.push(text); if (o.at) marks.push(o.label); return () => {}; } }),
   };
   const hunt = { app, page: null, onPage: fn => { turn = page => { hunt.page = page; fn(page); }; }, onNews: fn => { news = fn; }, journal: page => opened.push(page) };
   createPanes(hunt);
@@ -49,7 +49,7 @@ test('the journal never opens by itself: the coin is lit with its key beside it 
   assert.deepEqual([opened, said, lit()], [[], [], [true, true]], 'somebody reads: nothing is said over it');
   assert.equal(key.kids.at(-1).kids[0], 'J');
   busy = ''; wait(800);
-  assert.deepEqual([opened, said, lit()], [[], ['Below the terrace.'], [true, true]]);
+  assert.deepEqual([opened, said, lit()], [[], ['Below the terrace. More in the Journal:'], [true, true]]);
   wait(60000);
   assert.deepEqual([opened, lit()], [[], [true, true]], 'and it stays lit');
   bus['panel:open']({ id: 'hunt.journal' });
@@ -57,6 +57,16 @@ test('the journal never opens by itself: the coin is lit with its key beside it 
   bus['panel:close']({ id: 'hunt.journal' });
   turn(hunt.page); assert.deepEqual(lit(), [false, false], 'what was read stays read');
   turn({ ...hunt.page, traces: [...hunt.page.traces, { id: 'coat' }] }); assert.deepEqual(lit(), [true, true]);
+
+  // One guide at a time: during the first steps the lit coin has to do, and the line comes when they are over, once, with its mark
+  learning = true; said.length = marks.length = 0;
+  hunt.page.next.go = { world: 'overglass', point: [1, 2, 3], label: 'The Repair Shop' };
+  news({ kind: 'clue', id: 'coat' }); wait(60000);
+  assert.deepEqual([said, lit()], [[], [true, true]]);
+  busy = 'panel'; learning = false; wait(20000);
+  assert.deepEqual(said, [], 'nor over a panel');
+  busy = ''; wait(60000);
+  assert.deepEqual([said, marks], [['Below the terrace. More in the Journal:'], ['The Repair Shop']]);
 });
 
 test('another tape during her last one: what waited for its end goes on, and only a tape that was heard to its end counts as told', async t => {

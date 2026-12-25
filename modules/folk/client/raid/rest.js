@@ -1,6 +1,6 @@
 // One key means one thing at one spot. The key that loosens the bolts and pulls the cord also leads through the door beside them, so after something has succeeded it rests
 // for a moment before it means the next thing, and while it rests it has no sign either. No picture and no request here, so the tests can ask it. Owner: L19.
-import { sees } from '../../shared/raid.js';
+import { REACH, sees } from '../../shared/raid.js';
 
 const NEAR = 4.5;                             // metres: a door takes the key from 3.4, and whoever has gone farther away wants something else
 /** ms. hold: so long nothing at all takes the key; until: after that the next bolt or bag may have it, but nothing else. */
@@ -45,4 +45,13 @@ export function chances(men, mx, mz, r, x, z) {
     if (!seen) out.cord = true; else if (!leg.busy) out.bolts = false;
   }
   return out;
+}
+
+const GUARD = 6;                              // metres round a meter in which a man with a bag guards it
+/** What the line of a raid says to somebody at x, z. at: the meter near by, or null. It never asks for a bolt the key does not reach from there: then it says where to stand. */
+export function advice(men, at, x, z) {
+  const list = [...men], can = at && chances(list, at[0], at[2], GUARD, x, z), close = at && Math.hypot(at[0] - x, at[2] - z) < REACH.bolt;
+  if (can && !list.some(({ leg, figure: { pose: p } }) => leg.bag && Math.hypot(p.x - at[0], p.z - at[2]) < GUARD)) return close ? 'Nobody guards this meter any more. Loosen its bolts.' : 'Nobody guards this meter any more. Go up to it, beside the door.';
+  if (can?.bolts && can.cord) return close ? 'He is looking away. Pull the cord of his bag, or loosen the bolts.' : 'He is looking away. Go up to him from behind and pull the cord of his bag.';
+  return 'When he turns to the meter, pull the cord of his bag from behind. Then loosen the bolts.';
 }

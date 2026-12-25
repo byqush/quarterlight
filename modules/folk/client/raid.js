@@ -10,10 +10,11 @@ import { createGreat } from './great/index.js';
 import { createAsh } from './grey/ash.js';
 import { createFirstVisit } from './grey/first.js';
 import { every } from './lib.js';
+import { createHooded } from './raid/hooded.js';
 import { createLetter } from './raid/letter.js';
 import { createMeter } from './raid/meter.js';
 import { createNeedle } from './raid/needle.js';
-import { chances, createRest } from './raid/rest.js';
+import { advice, createRest } from './raid/rest.js';
 import { createStrip } from './raid/strip.js';
 
 const NEAR = 48;                              // metres from a door or a man of the raid within which the sentence is shown
@@ -60,13 +61,15 @@ export function create(folk) {
   const { app } = folk, meter = createMeter(folk), needle = createNeedle(folk), strip = createStrip(folk);
   const meters = new Map(), men = new Map(), marks = new Map(), pops = [];      // meters: prop id -> { id, prop, left, at, doorAt }; pops: bulbs that will catch
   const focus = { kind: '', id: null, man: null }, spot = [0, 0, 0], rest = createRest();
-  const ash = createAsh(folk), first = createFirstVisit(folk, { meters, men }), great = createGreat(folk, { men });
+  const ash = createAsh(folk), first = createFirstVisit(folk, { meters, men }), great = createGreat(folk, { men }), hooded = createHooded(folk, { meters, visit: () => first.visit() });
   /** Are men out whose bags one may pull? */
   const out = () => raid?.phase === 'on' || great.out();
-  let raid = null, here = false, entered = 0, busy = 0, still = 0, nextOff = null, nextUntil = 0, paid = null, ended = '', cut = false;      // still: for so many pictures the key has no sign. cut: the line is gone, or the room is being compared after that
+  let raid = null, here = false, entered = 0, busy = 0, still = 0, nextOff = null, nextUntil = 0, paid = null, ended = '', cut = false, aside = false, rang = false;      // still: for so many pictures the key has no sign. cut: the line is gone, or the room is being compared after that
 
   sounds(app.audio);
   createLetter(folk);
+  /** One thing at a time: whoever has a visit of their own learns at that door what a meter is. A raid beside it has no strip, no line, no marks and no end for them until it is over. Another matter is whoever has rung for it, or lends a hand in it. */
+  const rests = () => !great.on() && !rang && (first.called() || Boolean(first.visit()?.mine)) && !raid?.helpers.some(p => p.id === me());
   const shell = () => app.tryUse('shell'), me = () => app.store.get('me')?.id ?? null, now = () => folk.now();
   const doorAt = p => app.props.all('core:portal').find(d => Math.hypot(d.x - p.x, d.z - p.z) < 0.5) ?? null;
   const far = (x, z) => Math.hypot(app.player.x - x, app.player.z - z);
@@ -83,16 +86,17 @@ export function create(folk) {
     marks.get(prop.id)?.();
     if (prop.data.post) return;                                            // at a cable of the great evening there is no door, and the whole city is dark
     dim(m);
+    hooded.look();
     ash.hood(prop.id, [prop.x, prop.y, prop.z], api.fresh());
     if (api.fresh()) app.audio.play('folk:hood', { at: [prop.x, prop.y + 4, prop.z] });
     if (prop.data.first && prop.data.first === me()) return;               // a first visit leads there by itself, and one mark is enough
     const at = [m.at[0], prop.y + 2.5, m.at[2]];                          // over the meter, not over the door: whoever walks towards it must not end up in the doorway
-    marks.set(prop.id, shell()?.marker?.({ id: `folk.meter:${prop.id}`, at: () => ((raid?.phase === 'on' || far(prop.x, prop.z) < 60) && !great.on() && !(prop.data.first && first.called()) ? at : null), label: 'Meter', kind: 'danger' }));
+    marks.set(prop.id, shell()?.marker?.({ id: `folk.meter:${prop.id}`, at: () => ((raid?.phase === 'on' || far(prop.x, prop.z) < 60) && !great.on() && !aside && !(prop.data.first && first.called()) ? at : null), label: 'Meter', kind: 'danger' }));
   }
   function fall(prop) {
     const m = meters.get(prop.id);
     if (!m) return;
-    meters.delete(prop.id);
+    meters.delete(prop.id); hooded.look();
     marks.get(prop.id)?.(); marks.delete(prop.id);
     if (focus.id === prop.id) focus.kind = '';
     if (needle.id === prop.id) needle.show(null);
@@ -121,7 +125,7 @@ export function create(folk) {
   function setMan(no, leg) {
     const man = men.get(no);
     if (leg?.busy && !great.on()) ash.man(no, leg.p.at(-1)); else ash.drop(no, false);    // where he works, the colour goes first
-    if (!leg) { if (man) { man.off?.(); man.figure.remove(); men.delete(no); if (focus.id === no) focus.kind = ''; } return; }
+    if (!leg) { if (man) { man.off?.(); man.figure.remove(); men.delete(no); if (focus.id === no) focus.kind = ''; hooded.look(); } return; }      // the last one may take the clock of this file with him, so the doors are asked here
     if (man) {
       const { figure } = man, had = man.leg.bag;
       man.leg = leg;
@@ -138,7 +142,7 @@ export function create(folk) {
     // his own cross only while no hood marks the same place
     made.off = shell()?.marker?.({
       id: `folk.man:${no}`, label: `No. ${no}`, kind: 'danger',
-      at: () => { const p = made.figure.pose; if (!made.leg.bag || raid?.phase !== 'on') return null; for (const m of meters.values()) if (Math.hypot(m.at[0] - p.x, m.at[2] - p.z) < 5) return null; made.at[0] = p.x; made.at[1] = p.y + 2.5; made.at[2] = p.z; return made.at; },
+      at: () => { const p = made.figure.pose; if (!made.leg.bag || raid?.phase !== 'on' || aside) return null; for (const m of meters.values()) if (Math.hypot(m.at[0] - p.x, m.at[2] - p.z) < 5) return null; made.at[0] = p.x; made.at[1] = p.y + 2.5; made.at[2] = p.z; return made.at; },
     });
     men.set(no, made);
   }
@@ -154,6 +158,7 @@ export function create(folk) {
     // He may walk off in the moment of the press, and then the door behind him must not get it
     if (focus.kind === 'bag' || focus.kind === 'talk') rest.had(focus.kind === 'bag', now(), player.x, player.z, focus.id);
     else if (!focus.kind && resting && (rest.kind !== 'gone' || rest.cord || left(rest.no))) set('rest', null);
+    else if (!focus.kind && hooded.faced()) set('rest', null);              // one looks at the meter from beside its door: a few steps more, and the key has its bolts
     needle.show(focus.kind === 'meter' ? meters.get(focus.id) : null);
   });
   /** Is he on his way, or without a bag by now? Whoever only stood before him and turns away has a free key. */
@@ -170,7 +175,7 @@ export function create(folk) {
       const watched = focus.kind === 'talk' && !focus.man.leg.busy;
       let near = Infinity;
       if (!watched) for (const m of meters.values()) {
-        const d = atMeter(m.at, player.x, player.z, fx, fz, m.first);
+        const d = atMeter(m.at, player.x, player.z, fx, fz, m.first || raid?.phase === 'on' || great.out());      // as far as the sentence of a raid promises it, whichever way one looks
         if (d < near && Math.abs(m.prop.y - player.y) < 3) { near = d; set('meter', m.id); }
       }
     }
@@ -178,12 +183,10 @@ export function create(folk) {
       const p = man.figure.pose, dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz);
       if (man.leg.bag && p.there && d < Math.min(best, WIDE.bag) && Math.abs(p.y - player.y) < 2 && (dx * fx + dz * fz) / (d || 1) > WIDE.look && !sees(man.leg.yaw, p.x, p.z, player.x, player.z)) { best = d; set('bag', man.no, man); }
     }
-    if (!focus.kind || focus.kind === 'meter') for (const man of men.values()) {      // a first visit: he has no bag, but one can ask him what he wants. Beside the meter only by looking at him
+    if (!focus.kind) for (const man of men.values()) {                       // a first visit: he has no bag, but one can ask him what he wants. Within reach of the meter the line asks for its bolts, and so does the key
       if (!man.leg.first) continue;
-      const p = man.figure.pose, dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz), ahead = (dx * fx + dz * fz) / (d || 1), m = focus.kind === 'meter' ? meters.get(focus.id) : null;
-      if (d > REACH.bag || Math.abs(p.y - player.y) > 2 || ahead < (m ? 0.9 : 0.6)) continue;
-      const to = m ? far(m.at[0], m.at[2]) : 0;                             // right at the meter the key stays with it
-      if (!m || (to > 1.6 && ahead > ((m.at[0] - player.x) * fx + (m.at[2] - player.z) * fz) / to + 0.1)) set('why', man.no, man);
+      const p = man.figure.pose, dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz);
+      if (d <= REACH.bag && Math.abs(p.y - player.y) <= 2 && (dx * fx + dz * fz) / (d || 1) >= 0.6) set('why', man.no, man);
     }
   }
   /** A resting key has no sign. It stays away a few pictures longer, because the kernel looks only at every fourth what comes next, and until then the sign would be empty. */
@@ -225,11 +228,12 @@ export function create(folk) {
   });
 
   // The kernel looks only at every fourth picture whose the key is. Whoever presses in between still had the door: somebody beside the one with the last bolt.
-  app.input.action('folk.rest', { label: 'Nothing, while the key rests', group: 'Playing', keys: ['KeyE'], pad: 'X', hidden: true, priority: 5, when: () => still > 0 && app.interact.current()?.id !== 'folk:raid' }, {});
+  app.input.action('folk.rest', { label: 'Nothing, while the key rests', group: 'Playing', keys: ['KeyE'], pad: 'X', hidden: true, priority: 5, when: () => (still > 0 && app.interact.current()?.id !== 'folk:raid') || hooded.covers(app.interact.current()?.id) }, {});
 
   // ── what happens ────────────────────────────────────────────────────────
   const HEAR = {
     ring({ by }) {
+      rang ||= by === app.store.get('me')?.name;
       const bell = app.props.all(PROP.bell)[0];
       app.audio.play('folk:bell', bell ? { at: [bell.x, bell.y, bell.z] } : {});
       if (bell && far(bell.x, bell.z) < 30) shell()?.caption?.('Thank you for ringing. Somebody will be with you, and with your doors, at once.', { who: 'Amalgamated Amusements', ms: 5200 });
@@ -283,6 +287,7 @@ export function create(folk) {
   /** The end is shown once, with what one has earned: the pay may arrive a moment before or after the state. */
   function finish() {
     if (!raid || !['won', 'gone'].includes(raid.phase)) return;
+    if (aside) { ended = raid.id; return; }
     const won = raid.phase === 'won', mine = raid.helpers.find(p => p.id === me()), helped = raid.helpers.filter(p => p.bolts + p.bags + p.looks > 0).map(p => p.name);
     if (won && ended !== raid.id && raid.at > entered) {
       app.audio.play('folk:lit');
@@ -294,7 +299,7 @@ export function create(folk) {
     const got = paid && mine ? [paid.coins && `${paid.coins} coins`, paid.bolts && `${paid.bolts} brass bolt${paid.bolts > 1 ? 's' : ''} to keep`].filter(Boolean).join(' and ') : '', then = mine ? whatNext(won) : { text: won ? null : whatNext(false).text };
     strip.end({ won, head: won ? 'The doors are lit' : 'They have gone home', by: helped.length ? (won ? `Relit by ${names(helped)}.` : `${names(helped)} stood up to them.`) : 'Nobody was there to stop them.', mine: did ? `You: ${did}.${got ? ` ${got[0].toUpperCase()}${got.slice(1)}.` : ''}` : '', count: great.missing(), then: great.near() ? null : then.text });
     nextOff?.(); nextOff = null;
-    if (then.at) { nextOff = shell()?.marker?.({ id: 'folk.next', at: then.at, label: then.label, kind: 'goal' }) ?? null; nextUntil = now() + NEXT_MS; }
+    if (then.at) { nextOff = shell()?.marker?.({ id: 'folk.wren', at: then.at, label: then.label, kind: 'goal' }) ?? null; nextUntil = now() + NEXT_MS; }
   }
 
   /** What to do now, for whoever is near. */
@@ -311,24 +316,28 @@ export function create(folk) {
     if (!meters.size) return 'Follow them. They stop at the nearest lit doors.';
     let mine = null, d = 9;
     for (const m of meters.values()) { const l = far(m.at[0], m.at[2]); if (l < d) { d = l; mine = m; } }
-    if (mine && ![...men.values()].some(man => man.leg.bag && Math.hypot(man.figure.pose.x - mine.at[0], man.figure.pose.z - mine.at[2]) < 6)) return 'Nobody guards this meter any more. Loosen its bolts.';
-    const can = mine && chances(men.values(), mine.at[0], mine.at[2], 6, app.player.x, app.player.z);
-    if (can?.bolts && can.cord) return 'He is looking away. Pull the cord of his bag, or loosen the bolts.';
-    return 'When he turns to the meter, pull the cord of his bag from behind. Then loosen the bolts.';
+    return advice(men.values(), mine?.at ?? null, app.player.x, app.player.z);
   }
 
   function know(value) {
     const before = raid;
     raid = value;
-    if (!raid) { if (before) { strip.hide(); paid = null; } return; }
+    if (!raid) { rang = false; if (before) { strip.hide(); paid = null; } return; }
     if (before?.id !== raid.id) paid = null;
+    aside = rests();
     if (raid.phase === 'warn' && before?.id !== raid.id) app.audio.play('folk:office');
-    if (raid.phase === 'won' || raid.phase === 'gone') finish(); else strip.run(raid, meters.size);
+    if (raid.phase === 'won' || raid.phase === 'gone') finish(); else if (!aside) strip.run(raid, meters.size);
   }
 
   // ── all the time ────────────────────────────────────────────────────────
   const slow = every(400, () => {
-    if (raid?.phase === 'warn' || raid?.phase === 'on') strip.say(sentence());
+    hooded.look();
+    const was = aside;
+    aside = rests();
+    if (raid?.phase === 'warn' || raid?.phase === 'on') {
+      if (aside !== was) { if (aside) strip.hide(); else strip.run(raid, meters.size); }
+      strip.say(aside ? null : sentence());
+    }
     else if (raid && now() > raid.until && ended === raid.id) strip.hide();
     if (nextOff && now() > nextUntil) { nextOff(); nextOff = null; }
     if (nextOff) { const w = folk.mark(WREN); if (w && far(w.x, w.z) < 6) { nextOff(); nextOff = null; } }
@@ -343,7 +352,7 @@ export function create(folk) {
   app.engine.onUpdate(dt => {
     if (here) first.update(dt);
     if (!here || (!raid && !meters.size && !men.size && !pops.length && !nextOff && !focus.kind && !still)) return;
-    look(dt); quiet(); slow(dt);
+    look(dt); quiet(); slow(dt); hooded.update(dt);
     needle.update();
     strip.tick(raid?.until ?? 0, now());
     while (pops.length && now() >= pops[0].t) pop(pops.shift());
@@ -369,10 +378,10 @@ export function create(folk) {
     shell()?.marker?.({ id: 'folk.office', at: () => (raid || first.called() || great.near() || great.on() || far(office.x, office.z) < 9 ? null : sign), label: 'Amalgam office', kind: 'place', range: 70 });
   });
   app.bus.on('world:leave', () => {
-    here = false; raid = null; paid = null; nextOff = null;
+    here = false; raid = null; paid = null; aside = rang = false; nextOff = null;
     for (const man of men.values()) man.figure.remove();
     men.clear(); meters.clear(); marks.clear(); pops.length = 0; focus.kind = ''; rest.clear(); still = Math.min(still, 1); quiet();
-    needle.show(null); strip.hide(); meter.clear(); ash.clear(); first.leave(); great.leave();
+    needle.show(null); strip.hide(); meter.clear(); ash.clear(); hooded.clear(); first.leave(); great.leave();
   });
 
   const api = {

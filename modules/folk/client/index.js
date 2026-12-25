@@ -19,6 +19,7 @@ export default {
     await styles;
     app.ui.occupies('raid', () => app.ui.root.classList.contains('folk-called'));
     const folk = this.folk = createTools(app);
+    app.ui.occupies('evening', () => folk.evening());                       // the first steps are read beside a raid, but not beside this
     names.forEach((name, i) => {
       try {
         if (files[i].status === 'rejected') throw files[i].reason;

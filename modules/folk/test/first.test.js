@@ -298,7 +298,10 @@ for (const what of ['visit', 'evening']) test(`a hood that nobody takes off hold
     const on = () => Boolean(what === 'evening' ? x.c().great : x.c().course);
     await sleep(7000);
     assert.equal(on(), false, 'she has her first minutes to herself');
-    x.first(ann).at -= 180000;
+    x.first(ann).at -= 420000;
+    await sleep(3000);
+    assert.equal(on(), false, 'and also the eighth: whoever has just learned what a meter is reads slowly');
+    x.first(ann).at -= FIRST.alone - 420000;
     await until(`the ${what} begins`, on, 12000);
     assert.ok(x.first(ann).m, 'and hers hangs on');
   } finally { SPAN.auto = auto; await x.s.stop(); }

@@ -38,7 +38,7 @@ export const PROPS = [
 export const HELP = [
   {
     id: 'folk:raid', title: 'Collectors', group: 'The city',
-    body: `Amalgamated Amusements wants a meter on every door. Now and then its Collectors walk out of the office and hang one on a lit doorway, with a grey hood over the marquee. Around it the street turns to ash. The doorway keeps working.
+    body: `Amalgamated Amusements wants a meter on every door. Now and then its Collectors walk out of the office and hang one on a lit doorway, with a grey hood over the marquee. Around it the street turns to ash. You can still walk in, but the key at that door belongs to the meter.
 
 Whoever has just lit their first marquee gets a small visit of their own, once: one Collector, one meter, two bolts and no hurry. Friends may help.
 

@@ -27,6 +27,8 @@ export function createTools(app) {
     calm: () => app.ui.root.classList.contains('calm'),
     /** false: light must stay steady. Fade instead of flash. */
     flashes: () => app.settings.get('shell.flashes') !== false,
+    /** Is Every lamp at once going on? Then no favour, no lost thing and none of their marks is shown. */
+    evening() { return Boolean(this.raid?.great?.on?.()); },
     /** Server time in ms, the clock of every walk. */
     now: () => app.net.now(),
     ask: (name, data = {}) => app.net.request(MSG[name], data),

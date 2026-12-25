@@ -1,6 +1,6 @@
 // The first visit as the player it is for lives through it: this file waits until nobody else speaks, then tells the server that the Collector may come, and from
 // there on says one thing at a time: who calls, what to do now, what one got, where there is more. The server decides everything else (server/raid/first.js).
-// Whoever shall keep quiet meanwhile can ask for the class `folk-called` on the root of the interface.
+// Whoever shall keep quiet meanwhile can ask for the class `folk-called` on the root of the interface, and for `folk-evening` during Every lamp at once.
 import { FIRST, REACH } from '../../shared/raid.js';
 import { every } from '../lib.js';
 
@@ -10,6 +10,7 @@ const STILL_MS = 3000, LATEST_MS = 90000;     // somebody who never stands still
 const ASK_MS = 3000, NEWS_MS = 3000;
 const CALL_MS = 5200, PAID_MS = 5500, NEXT_MS = 13500, NEXT_FOR = 16000;      // how long the call is read; after the win: the street alone, then the pay, then one thing more
 const AT_METER = 7, HELP = 30;                // metres
+const ALWAYS = [0, 0.1];                      // near by a mark fades by itself; with this it does not
 const CALLED = 'folk-called', PRIORITY = 25;
 const SIGNS = '.has-banner, .cinema, .hidden-hud, .worlds-igniting, .is-racing, .arena-fights, .arena-asks';
 const WORDS = '.toast, .shell-slip, .social-ask, .shell-hint, .shell-cap:not(.is-sound)';
@@ -21,6 +22,7 @@ export function createFirstVisit(folk, { meters, men }) {
   const { app } = folk, { root } = app.ui, shell = () => app.tryUse('shell'), me = () => app.store.get('me')?.id ?? null, t = () => performance.now();
   let due = false, news = null, entered = 0, quietFrom = 0, stillFrom = 0, stoodStill = false, line = '', asking = false, nextAsk = 0, kept = false;
   let off = null, said = '', from = 0;        // the sentence that stands there, and from when on one may
+  let unmark = null, marked = '';             // the one mark of the lesson
   const later = [];                           // [{ at, run }] what comes after the win
 
   // ── is it quiet? ────────────────────────────────────────────────────────
@@ -77,24 +79,34 @@ export function createFirstVisit(folk, { meters, men }) {
       const door = doorOf(man), hood = [...meters.values()].find(m => m.prop.data.first === man.leg.first) ?? null;
       if (!door || (!hood && man.hung)) continue;                            // it is over, he walks home
       if (hood) man.hung = true;
-      const v = { door, hood, name: man.leg.name, mine: man.leg.first === me() };
+      const v = { door, hood, man, name: man.leg.name, mine: man.leg.first === me() };
       if (v.mine) return v;
       if (hood && far(door.x, door.z) < HELP) near = v;
     }
     return near;
   }
+  /** It hangs over the door he comes to, then over the meter. always: also for whoever stands before it. */
+  function mark(at, label = '', always = false) {
+    const key = at ? `${label}${at}${always}` : '';
+    if (key === marked) return;
+    marked = key; unmark?.(); unmark = null;
+    if (at) unmark = shell()?.marker?.({ id: 'folk.first', at, label, kind: 'goal', ...(always && { near: ALWAYS }) }) ?? null;
+  }
   function guide() {
     const near = visit(), v = near?.mine || !later.length ? near : null, called = Boolean(v?.mine) || later.length > 0 || Boolean(folk.raid?.great?.on());      // whoever has just won is left in peace, also when the hood of somebody else hangs next door
     if (root.classList.contains(CALLED) !== called) root.classList.toggle(CALLED, called);
+    if (!v?.mine) mark(null);
+    else if (t() < from) { /* somebody is calling */ } else if (!v.hood) mark([v.door.x, v.door.y + 5.9, v.door.z], 'Collector');
+    else mark([v.hood.at[0], v.door.y + 2.5, v.hood.at[2]], 'Your meter', v.hood.left === v.hood.of);      // until the first bolt is out nobody has to ask which thing it is
     if (!v) { if (!later.length) say(''); return; }
     if (t() < from) return;
-    // the sign says what waits there, not the name of the world: their own door under the coin carries that name too, and stands beside this one
-    const { door, hood, name } = v, to = hood ? { at: [hood.at[0], door.y + 2.5, hood.at[2]], label: 'Meter' } : { at: [door.x, door.y + 5.9, door.z], label: 'Collector' };
-    if (!hood) { if (v.mine) say(`A Collector is coming for the door of ${name}. Go and see what he wants there.`, to); }
+    // the mark says what waits there, not the name of the world: their own door under the coin carries that name too, and stands beside this one
+    const { hood, name } = v;
+    if (!hood) { if (v.mine) say(`A Collector is coming for the door of ${name}. Go and see what he wants there.`); }
     else if (!v.mine) say(`A Collector has put out the sign of ${name}. Lend a hand with the bolts of the meter.`);
-    else if (far(hood.at[0], hood.at[2]) > AT_METER) say(`He has put out the sign of ${name}. Go there and take his meter off.`, to);
+    else if (far(hood.at[0], hood.at[2]) > AT_METER) say(`He has put out the sign of ${name}. Follow the mark and take his meter off.`);
     else if (hood.left < 2) say('One bolt left.', { sound: null });
-    else if (far(hood.at[0], hood.at[2]) > REACH.bolt) say('His meter stands beside the door. Two bolts hold it: go up to it.', to);
+    else if (far(hood.at[0], hood.at[2]) > REACH.bolt) say('His meter stands beside the door. Two bolts hold it: go up to it.');
     else say('Two bolts hold the meter. Press while the needle is in the light, and one jumps out.');           // no key here: the dial shows it, and so does the prompt
   }
 
@@ -140,7 +152,9 @@ export function createFirstVisit(folk, { meters, men }) {
   return {
     update: look,
     enter() { entered = quietFrom = stillFrom = t(); stoodStill = false; if (folk.inCity()) ask(false); },
-    leave() { due = false; news = null; later.length = 0; off = null; said = ''; from = 0; root.classList.remove(CALLED); },
+    leave() { due = false; news = null; later.length = 0; off = unmark = null; said = marked = ''; from = 0; root.classList.remove(CALLED); },
+    /** The visit that concerns this player, { door, hood, man, name, mine }, or null. */
+    visit,
     /** Is the visit of this player going on? */
     called: () => root.classList.contains(CALLED),
     /** For tests: what is known, and how long nobody has spoken. */

@@ -112,7 +112,7 @@ test('the telephone rings three rounds, then it is quiet, and rings at once for 
   t.mock.timers.enable({ apis: ['setTimeout'] });
   performance.now = () => clock;
   t.after(() => { performance.now = real; });
-  const player = { x: 9, y: 0, z: 0 }, none = { contains: () => false };
+  const player = { x: 9, y: 0, z: 0 }, none = { evening: false, contains(name) { return name === 'folk-evening' && this.evening; } };
   const app = {
     player, store: { get: () => 'play' }, travel: {}, ui: { anyOpen: () => false, root: { classList: none } }, bus: { on() {} }, settings: { get: () => 'speech' },
     engine: { onUpdate(fn) { frame = fn; } }, props: { all: () => [{ x: 0, y: 0, z: 0, data: { trace: 'first' } }] }, audio: { play: id => { if (id === 'hunt:ring') rings++; } },
@@ -131,6 +131,12 @@ test('the telephone rings three rounds, then it is quiet, and rings at once for 
   go(100); assert.equal(rings, after, 'and has their peace again beside it');
   player.x = 9; go(100);
   assert.ok(rings > after, 'after three minutes it tries once more');
+  none.evening = true; go(1);
+  const dark = rings;
+  go(200);
+  assert.deepEqual([rings, marks], [dark, 0], 'while every lamp in the city is at stake it neither rings nor has a mark');
+  none.evening = false; go(10);
+  assert.equal(marks, 1);
 });
 
 test('every world of the house that has one gets exactly one, on ground where one can stand', async () => {

@@ -2,9 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { create as createRaid } from '../client/raid.js';
-import { REST, chances, createRest } from '../client/raid/rest.js';
+import { createHooded } from '../client/raid/hooded.js';
+import { REST, advice, chances, createRest } from '../client/raid/rest.js';
 import { createWords } from '../client/terrace/words.js';
 import { minutes } from '../server/common.js';
+import { REACH, atMeter } from '../shared/raid.js';
 
 test('after the last bolt the door has no key for three seconds, for whoever stands there, and only there', () => {
   const rest = createRest();
@@ -74,6 +76,81 @@ test('what one is told at a meter is what can be done from where one stands', ()
   assert.deepEqual(at([man(0, { busy: true })], ...GLASS), [true, true, false], 'he works and would see a hand on his bag');
   assert.deepEqual(at([man(out), man(0, { busy: true })], ...OUTSIDE), [true, false, true], 'one of two is enough to stop a hand');
   for (const nobody of [[], [man(out, {}, false)], [man(out, { bag: false })]]) assert.deepEqual(at(nobody, ...OUTSIDE), [false, true, false], 'on his way, or without a bag, he guards nothing');
+});
+
+test('the line of a raid asks for a bolt only from where the key has it, and otherwise says where to go', () => {
+  const at = [0, 1.3, 0], away = [{ leg: { bag: true, yaw: 0, busy: true }, figure: { pose: { x: 0, z: 1, there: true } } }];
+  for (const men of [[], away]) for (const d of [1, 2.5, 3.1, 3.3, 5, 8]) for (const [fx, fz] of [[0, -1], [1, 0], [0, 1]]) {
+    const text = advice(new Set(men).values(), at, 0, d), bolts = /oosen (its|the) bolts/.test(text), has = atMeter(at, 0, d, fx, fz, true) < REACH.bolt;
+    assert.equal(bolts, has, `${d} m: ${text}`);
+  }
+  assert.match(advice([], null, 0, 0), /^When he turns/, 'no meter near by');
+});
+
+test('at the door under a hood the key turns to the meter, one rank above "Step through"; in a lesson at both doors of the player; and it ends with the hood', () => {
+  const targets = new Map(), door = { id: 'ring', type: 'core:portal', x: 0, y: 0, z: 0, yaw: 0 }, other = { id: 'other', type: 'core:portal', x: 30, y: 0, z: 0, yaw: 0 }, own = { id: 'own', type: 'hub:own-door', x: 10, y: 0, z: 0, yaw: 0 };
+  const player = { yaw: Math.PI, pitch: 0, eye: () => [10, 1.6, 3], look() { const yaw = this.yaw + 0.4; return [-Math.sin(yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(yaw) * Math.cos(this.pitch)]; } };      // over the shoulder, with something near under the crosshair, look() is not where the picture looks
+  const app = { player, reg: { props: { get: () => ({ size: [3.8, 5.3, 1.4], range: 3.4 }) } }, props: { all: type => [door, other, own].filter(p => p.type === type) }, interact: { add(t) { targets.set(t.id, t); return () => targets.delete(t.id); } } };
+  const meters = new Map(), man = { figure: { pose: { x: 10, y: 0, z: 20 } } }, hood = { at: [2.4, 1.3, 0.62], prop: { x: 0, z: 0, data: {} } };
+  let visit = null;
+  const hooded = createHooded({ app, calm: () => true }, { meters, visit: () => visit }), names = () => [...targets.keys()].sort();
+  hooded.look();
+  assert.deepEqual(names(), []);
+  visit = { mine: true, door, hood: null, man };
+  hooded.look();
+  assert.deepEqual(names(), ['folk:hood:own', 'folk:hood:ring']);
+  const mine = targets.get('folk:hood:own');
+  assert.equal(mine.label(), 'Turn to the Collector');
+  assert.ok(mine.priority >= 1 && mine.range >= 3.4 + 3.8 * 0.4, 'whatever the door reaches is covered');
+  visit.hood = hood; meters.set('m', hood); hooded.look();
+  assert.equal(mine.label(), 'Turn to the meter');
+  assert.deepEqual([hooded.covers('prop:own'), hooded.covers('prop:ring'), hooded.covers('prop:other'), hooded.covers(undefined)], [true, true, false, false]);
+  assert.equal(hooded.faced(), false);
+  mine.run(); hooded.update(0.016);
+  assert.ok((Math.sin(player.yaw) * 7.6 + Math.cos(player.yaw) * 2.38) / Math.hypot(7.6, 2.38) > 0.999, 'they look at the meter');
+  assert.equal(hooded.faced(), true, 'and a second press has nothing to do');
+  visit = null; hooded.look();
+  assert.deepEqual(names(), ['folk:hood:ring'], 'a hood without a lesson covers its own door alone');
+  meters.clear(); hooded.look();
+  assert.deepEqual(names(), []);
+});
+
+test('beside the lesson of a player a raid has no strip, no line and no marks for them, except for whoever has rung for it or lends a hand, and the doors are free when he is gone', t => {
+  const on = new Map(), updates = [], shown = {}, lines = new Map(), marks = new Map(), targets = new Map(), classes = new Set(), net = {};
+  let ms = 1e6;
+  t.mock.method(performance, 'now', () => ms);
+  const door = { id: 'ring', type: 'core:portal', x: 0, y: 0, z: 0, yaw: 0 }, own = { id: 'own', type: 'hub:own-door', x: 9, y: 0, z: 0, yaw: 0 }, shell = {
+    marker(m) { marks.set(m.id, m); return () => marks.delete(m.id); }, objective(text, { id }) { lines.set(id, text); return () => { if (lines.get(id) === text) lines.delete(id); }; }, caption() {},
+  };
+  const app = loose({
+    player: { x: 0, y: 0, z: 20, yaw: 0, vx: 0, vz: 0, mode: 'walk', building: false, eye: () => [0, 1.6, 20], look: () => [0, 0, -1] }, tryUse: name => (name === 'shell' ? shell : null), travel: { busy: false }, store: { get: (key, other) => (key === 'me' ? { id: 'ann', name: 'Ann' } : key === 'state' ? {} : other) },
+    bus: { on(name, fn) { on.set(name, [...(on.get(name) ?? []), fn]); return () => {}; }, emit() {} }, engine: loose({ onUpdate(fn) { updates.push(fn); return () => {}; } }), net: loose({ on(name, fn) { net[name] = fn; } }), reg: { props: { get: () => ({ size: [3.8, 5.3, 1.4], range: 3.4 }) } },
+    props: loose({ all: type => [door, own].filter(p => p.type === type), get: id => [door, own].find(p => p.id === id) ?? null }), interact: { add(one) { targets.set(one.id, one); return () => targets.delete(one.id); }, current: () => null }, input: { action: () => () => {}, glyph: () => 'E' },
+    ui: loose({ hud: d => { d.mount(nothing); return { show(yes) { shown[d.id] = yes; } }; }, root: { append() {}, matches: () => false, querySelector: () => null, querySelectorAll: () => [], classList: { toggle: (name, yes) => classes[yes ? 'add' : 'delete'](name), remove: name => classes.delete(name), add: name => classes.add(name), contains: name => classes.has(name) } } }),
+  });
+  const pose = { x: 0, y: 0, z: 12, there: true }, figures = { add: () => ({ pose, go() {}, play() {}, remove() {} }) };
+  createRaid({ app, figures, now: () => ms, calm: () => true, flashes: () => false, inCity: () => true, mark: () => null, ask: async () => ({}), try: async () => ({}) });
+  const say = (name, d) => { for (const fn of on.get(name)) fn(d); }, state = (key, value) => say('state', { key, value }), wait = t => { for (const end = ms + t; ms < end;) { ms += 16; for (const fn of updates) fn(0.016); } };
+  const raid = (id, helpers = []) => ({ id, phase: 'on', at: ms, until: ms + 300000, meters: {}, doors: [{ id: 'x', done: false }], men: 2, bags: 2, helpers }), voices = () => [shown['folk.raid'] === true, lines.has('folk.raid'), Boolean(marks.get('folk.man:2')?.at())], hoods = () => [...targets.keys()].filter(id => id.startsWith('folk:hood')).length;
+  const lesson = { first: 'ann', door: 'ring', name: 'Late Light', p: [[0, 0, 12]], bag: false }, other = { p: [[0, 0, 12]], bag: true };
+  say('world:enter', {}); state('folk.c.1', lesson); state('folk.c.2', other); wait(600);
+  assert.equal(hoods(), 2);
+  state('folk.raid', raid('a')); wait(1000);
+  assert.deepEqual(voices(), [false, false, false], 'somebody else has rung, or eight minutes are over');
+  assert.ok(lines.has('folk.first'), 'and the lesson goes on');
+  state('folk.raid', raid('a', [{ id: 'ann', name: 'Ann', bolts: 1, bags: 0, looks: 0 }])); wait(1000);
+  assert.deepEqual(voices(), [true, true, true], 'she lends a hand');
+  state('folk.raid', null); wait(500);
+  net['folk.raid']({ what: 'ring', by: 'Ann' }); state('folk.raid', raid('b')); wait(1000);
+  assert.deepEqual(voices(), [true, true, true], 'she has rung herself');
+  state('folk.raid', null); wait(500); state('folk.raid', raid('c')); wait(1000);
+  assert.deepEqual(voices(), [false, false, false]);
+  state('folk.c.1', null); wait(1000);
+  assert.deepEqual([voices(), hoods()], [[true, true, true], 0], 'the lesson is over, and the raid is hers as well');
+  state('folk.raid', null); state('folk.c.2', null); wait(600); state('folk.c.1', lesson); wait(600);
+  assert.equal(hoods(), 2);
+  state('folk.c.1', null); wait(600);
+  assert.equal(hoods(), 0, 'nobody is there any more, and "Step through" has its doors back');
 });
 
 test('whoever is asked answers, also when they turn to go in the moment of the press, and also when their words cannot be seen', () => {

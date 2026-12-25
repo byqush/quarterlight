@@ -5,6 +5,7 @@ import { GREAT, GUEST, LANTERN, NIGHT, PRESS, SHOW, SPAN, STANDS, glow, script, 
 import { ORDER } from '../../../../shared/constants.js';
 import { personOf } from '../../shared/people.js';
 import { every } from '../lib.js';
+import { REACH } from '../../shared/raid.js';
 import { chances } from '../raid/rest.js';
 import { createHud } from './hud.js';
 import { createNight } from './night.js';
@@ -168,6 +169,7 @@ export function createGreat(folk, { men }) {
     if (!left) return ' ';
     if (s && far(s.x, s.z) < 9) {                                            // what can be done from where one stands, and nothing else
       const can = chances(men.values(), s.x, s.z, 7, app.player.x, app.player.z);
+      if (can.bolts && far(s.x, s.z) > REACH.bolt) return can.cord ? 'He is looking away. Pull his cord, or go up to the cable.' : 'Go up to the cable and loosen the bolts.';
       return !can.bolts ? 'Pull the cord of his bag from behind.' : can.cord ? 'He is looking away. Loosen the bolts, or pull his cord.' : 'Loosen the bolts. Press while the needle is in the light.';
     }
     return left === 3 ? 'Three cables hold the Great Meter. Take the first one off.' : left === 2 ? 'One third of the city burns again. Two cables still hold.' : 'One cable still holds.';
@@ -234,6 +236,7 @@ export function createGreat(folk, { men }) {
   function know(value) {
     const before = state;
     state = value;
+    root.classList.toggle('folk-evening', Boolean(state));
     if (state && before?.id !== state.id) done.clear();
     if (state) {
       if (glass) prepare();
