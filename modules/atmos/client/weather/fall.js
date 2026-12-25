@@ -61,6 +61,9 @@ void main() {
   float wide = uSize[box] * (0.75 + 0.5 * mine), least = dist * uPixel * 0.62;
   float thin = min(wide / least, 1.0);                                   // never thinner than a pixel: fainter instead
   wide = max(wide, least);
+#if LOOK == 0
+  wide = min(wide, max(least * 2.4, 0.0036));                            // nor a bar across the picture: a drop close to the eye is a thin line too
+#endif
 #if LOOK == 0 || LOOK == 2
   vec3 along = uFlight[box];
   float pace = length(along);
@@ -80,7 +83,7 @@ void main() {
   float toSun = pow(max(dot(ray, uSunDir), 0.0), 3.5);
   vec3 haze = mix(uFogColor, uFogSun, toSun);
 #if LOOK == 0
-  vec3 c = uSkyLight * 0.75 + haze * 0.75 + lamp * 1.5 + uSunColor * toSun * 0.35;       // water shows the sky behind you and every lamp
+  vec3 c = uSkyLight * 0.75 + haze * 0.75 + lamp * 0.95 / (1.0 + 0.9 * max(lamp.r, max(lamp.g, lamp.b))) + uSunColor * toSun * 0.35;       // water shows the sky behind you and every lamp, but it is no lamp itself
 #elif LOOK == 1
   vec3 c = (uSkyLight * 0.95 + uGroundLight * 0.4 + uSunColor * 0.25 + lamp) * 0.92;
 #elif LOOK == 2
