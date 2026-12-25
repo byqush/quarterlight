@@ -294,3 +294,40 @@ the director looks at it and saves a version in git.
   - Whoever came down into the Pit in the last second of a wave with a plate could lose all of what they earned after it instead of half.
   - A changed page could play the arcade in slow motion, as long as it spoke only every two seconds. A rest is known now by going on where it stopped, and a run has eight of them.
 - Left on purpose: Escape with a frame of Select in the hand opens the menu. The browser takes that key to free the mouse, so the hold is gone anyway; the right mouse button and Ctrl+D put the frame away.
+
+### The last look (2026-12-25, from commit 0f7624b)
+
+- Three agents looked at the finished state once more, each in a way nobody had before (`docs/organisation/last-look.js`, 40 minutes): a host who knows only the README and the guide and does everything in them, down to five killed servers, a lost computer and a
+  held database; an evening for two on two live pages with every line on both screens written down; and a reader of everything that had changed in the last two days. Twelve findings, all reproduced, none about something that is missing.
+- What they confirmed: nothing was lost in any fall, copy, rewind or new version; presents, races, stakes and the Pit pay once; friends, parties and calls find each other from the first mirror on.
+- All twelve are cured, each with a test that fails without the cure:
+  - *Party.* Whoever sets out for another world while the card of a journey runs stays there. A fight and a running game keep people as a race does: `core.busy` answers for all four in one place. Whoever is writing gets twenty seconds instead of six.
+  - *The card that cannot wait* lay on MAKE IT. Counted in all 51 panels at five sizes, the lower right is the worst place there is: the main button of nine panels. It stands at the lower left now, on a phone at the top, also over a dialog, and messages make room for it.
+  - *The coin.* A rider is taken along however late the owner reaches the city, and the name goes up once more for them.
+  - *A yes from a cart* leaves the cart behind. Before, the cart pulled its driver back and the round threw them out.
+  - *The Pit* pays quietly when somebody has gone, and says one thing instead of two.
+  - *A raid* does not speak into the lesson that is still running, and *praise* is said once instead of standing over the next voice.
+  - *A copy put back by hand* may have any name. Windows hides `.db`, so the guide itself led to `quarterlight.db.db` and to an empty new city without a word. The launcher sees such a file now, asks, and goes on with it; the guide has no renaming in it any more.
+  - *Whoever is newer than the copy* reads to which moment everything went back, on the open page and at the sign-in, instead of "your session is over" and "wrong password".
+  - *The window* says when worlds cannot be saved and when they are saved again. A folder one may not write in is found by trying, not by asking Windows, which says yes.
+  - *The page People* follows when somebody has just been let build.
+- Refused: nothing.
+
+## What is left, and what nobody could try
+
+Not tried by anybody, so nobody can say that it works:
+
+- A human being. Everybody who built, played and judged this was an agent in a browser: they measure what a person does, but whether an evening is fun only people can say.
+- `START-LAN.bat` and everything else that opens the doors. Opening a computer to the network is not for an agent to decide. The server, the addresses, the code and the countdown behind it are tested with doors that only pretend to open.
+- A second real computer, a real phone, a Mac, Safari, a real gamepad, two real microphones, and sound by ear. Phone and gamepad were played in a browser that behaves like one.
+- A week of running, a disk that is really full, and more than eight in one place who all play. Forty simulated ones that walk and build are fine.
+
+Known, and left as it is:
+
+- The browser: a tab needs two to three gigabytes. The hall of the Repair Shop draws up to 398 of 450 calls. The very first arrival loses about 300 milliseconds in pieces, and Firefox stops now and then for half a second when a new material appears.
+- Alone: up to a minute goes by before the first Collector, and a great evening takes four to five minutes.
+- Upright phone: a hint can lie under Emotes, a piece that is being carried has three rows of buttons, and "Again" stays large in the cart.
+- Race and flight: near Fen E does not give the race up. The race card stays eleven seconds for a pedal that is never let go. A flight on The Proving Stairs does not hold a party back. A forged run that starts like a cart and keeps the boost speed still counts.
+- Games: in a fight the first answer can take up to twenty seconds of the keys from the next question. The question at a machine for two leaves without a word. Best lists of games with a goal began anew once.
+- Building: a piece can float half a metre above ground that is half a block high. Escape with a frame of Select in the hand opens the menu, because the browser takes that key.
+- After a crash people may be announced once more, and whoever leaves a hood hanging holds back the raids that come by themselves for up to eight minutes.
