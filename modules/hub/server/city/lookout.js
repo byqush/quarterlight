@@ -1,8 +1,9 @@
 // Where people arrive: a terrace sixteen metres above the plaza, on the axis of the coin, with a stair on either side.
 import { SHAPE } from '../../../../shared/cells.js';
+import { garden } from './garden.js';
 import { C, G } from './ground.js';
 
-export const VERSION = 2;
+export const VERSION = 3;
 export const TOP = G + 16;
 export const AREA = { x0: 276, x1: 320, z0: 158, z1: 225 };        // columns that belong to the terrace
 const X0 = 282, Z0 = 170, Z1 = 213, X1 = 316;
@@ -39,6 +40,7 @@ export function lookout(w) {
   p('core:notice-board', X0 + 10, mid - 12, { yaw: west + 0.5, data: { title: 'WELCOME', text: 'This is Overglass. Down there is the Glass, and that is Ida\'s coin.\nThe doors around it lead into worlds people built.' } });
   p('core:arch', X1 - 8, mid, { yaw: west, data: { text: 'OVERGLASS' } });
   p('core:fountain', X1 - 4.5, mid, { scale: 0.8 });
+  garden(w, TOP, { x1: X1, z0: 161, z1: 222 });
   w.spawn(X0 + 3.2, TOP + 0.2, mid, Math.PI / 2);
 }
 

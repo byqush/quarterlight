@@ -59,6 +59,7 @@
 /* the round buttons under the thumb make room for the camera */
 .atmos-photo-on .touch-key { translate: -18rem 0; }
 .atmos-photo-on:has(.atmos-photo.is-folded) .touch-key { translate: -10.6rem 0; }
+.atmos-photo-on .touch-key.is-use { visibility: hidden; }       /* it would use what the body stands at, unseen */
 
 @media (max-height: 480px) {
   .atmos-photo { width: calc(16rem + var(--safe-r)); }
@@ -77,4 +78,5 @@
   .atmos-photo:not(.is-folded) .atmos-photo-thumb { width: 4.6rem; }
   .atmos-photo-hint { max-width: none; right: var(--s4); bottom: auto; top: calc(var(--s4) + var(--safe-t)); }
   .atmos-photo-on:has(.atmos-photo:not(.is-folded)) .touch-key { translate: 0 -46vh; }
+  .atmos-photo-on:has(.atmos-photo.is-folded) .touch-key { translate: 0 -7.5rem; }       /* upright there is no room beside the camera: "Down" lay half outside of the picture */
 }

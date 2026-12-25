@@ -75,12 +75,20 @@ export function noticeBoard(kit, data = {}) {
   p.box(1.94, 1.46, 0.07, '#4a3024', [0, 1.25, 0]);
   for (const y of [0.5, 2]) p.box(1.96, 0.09, 0.12, wood, [0, y, 0]);
   for (const side of [-1, 1]) p.box(2.24, 0.035, 0.3, '#7a2f3f', [0, 2.13, side * 0.12], { rot: [side * 0.42, 0, 0] });
-  p.box(1.72, 1.29, 0.012, '#efe4cf', [0, 1.25, 0.041]);
-  p.box(1.72, 0.27, 0.008, '#b5324f', [0, 1.76, 0.048]);
-  const title = lettering(kit, (data.title ?? '').toUpperCase(), 1.6, 0.25, [0, 1.76, 0.056], { color: '#f5ecdd', glow: 0 }, 40);
-  const text = lettering(kit, wrapText(data.text ?? '').join('\n'), 1.66, 0.96, [0, 1.12, 0.052], { color: '#241a38', font: 'barlow', glow: 0 }, 1000);
-  for (const x of [-0.8, 0.8]) p.ball(0.022, '#ff7a3d', [x, 1.84, 0.05], { detail: [6, 5] });
-  return p.build(...title, ...text);
+  // The same sheet hangs on both sides: people come from both. The same words share one surface, so the back costs no draw call.
+  const title = (data.title ?? '').toUpperCase(), text = wrapText(data.text ?? '').join('\n'), words = [];
+  for (const side of [1, -1]) {
+    p.box(1.72, 1.29, 0.012, '#efe4cf', [0, 1.25, side * 0.041]);
+    p.box(1.72, 0.27, 0.008, '#b5324f', [0, 1.76, side * 0.048]);
+    for (const x of [-0.8, 0.8]) p.ball(0.022, '#ff7a3d', [x, 1.84, side * 0.05], { detail: [6, 5] });
+    const sheet = [
+      ...lettering(kit, title, 1.6, 0.25, [0, 1.76, side * 0.056], { color: '#f5ecdd', glow: 0 }, 40),
+      ...lettering(kit, text, 1.66, 0.96, [0, 1.12, side * 0.052], { color: '#241a38', font: 'barlow', glow: 0 }, 1000),
+    ];
+    if (side < 0) for (const line of sheet) line.rotation.y = Math.PI;
+    words.push(...sheet);
+  }
+  return p.build(...words);
 }
 
 // ── arch ──────────────────────────────────────────────────────────────────

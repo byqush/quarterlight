@@ -153,7 +153,7 @@ export function createFirstLight(app) {
     if (i >= 0) mine.splice(i, 1)[0].off();
   }
 
-  app.input.action(KEY, { label: 'Set a spark', group: 'First Light', keys: ['KeyQ'], pad: 'RT', when: () => here && app.store.get('mode') === 'play' }, { down: set });
+  app.input.action(KEY, { label: 'Set a spark', group: 'First Light', keys: ['KeyQ'], pad: 'RT', touch: { label: 'Spark', order: 2 }, when: () => here && app.store.get('mode') === 'play' }, { down: set });
 
   // ── the bulbs at the edge of the screen ─────────────────────────────────
   function mount(el) {
@@ -170,7 +170,7 @@ export function createFirstLight(app) {
     const state = app.store.get('state') ?? {}, names = state[STATE.streets] ?? [], lamps = state[LAMPS] ?? [], dawn = !!state[STATE.dawn];
     view.bulbs.forEach((b, i) => b.classList.toggle('is-lit', i < sparks));
     view.key.textContent = app.input.glyph(KEY) || 'Q';
-    view.key.hidden = dawn;
+    view.key.hidden = dawn || app.input.device === 'touch';                    // a finger has its own round button, or taps this card
     view.verb.textContent = dawn ? 'All awake' : sparks > 0 ? 'Set a spark' : 'Take one back';
     view.button.setAttribute('aria-label', `${view.verb.textContent}. ${sparks} of ${FIRST_LIGHT.sparks} sparks in your hand`);
     view.pips.forEach((p, i) => {

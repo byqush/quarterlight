@@ -7,6 +7,12 @@ const M = 192, RAD = Math.PI / 180, G = 40;
 const IRON = '#3d4a58', BRASS = '#d8a44c', INK = '#241a38', CREAM = '#f0dfbe', TEAL = '#1f7a72', WARM = '*#ffcf8a';
 const LOW = 0.02;                               // metres of lift up to which a car still stands on its rails
 const PIECE = 3;                                // degrees of one piece of rail and cable
+/**
+ * What is round on the ground, [from, to, r0, r1, color], from and to in degrees: blocks can only draw a circle as a saw. The rim of the Glass lies over the teeth of the pane, the thin
+ * line and the two kerbs lie flat on the pavement beside theirs (server/city/ground.js leaves those cells plain). The outer kerb stops at the avenues and at the canal.
+ */
+const STONE = '#8f8a86', DULL = '#74603f';
+const EDGES = [[0, 360, 29.3, 30.9, DULL], [0, 360, 36.3, 36.7, DULL], [0, 360, 43.4, 44.1, STONE], ...[[7.6, 82.4], [97.6, 167.6], [192.4, 262.4], [277.6, 352.4]].map(arc => [...arc, 57.7, 58.95, STONE])];
 const UP = new THREE.Vector3(0, 1, 0);
 
 const at = (deg, r, y) => new THREE.Vector3(M + Math.cos(deg * RAD) * r, y, M + Math.sin(deg * RAD) * r);
@@ -55,6 +61,14 @@ export function createLine(app) {
     m.t(points, 0.035, '#15131d', a.x, 0, a.z, 3);
     for (let k = 0; k < 2; k++) { const d = deg + (k + 0.5) * PIECE / 2; if (lit(d)) { const p = at(d, RING, RAIL_Y + liftAt(d) + CABLE - 0.13); m.b(0.09, 0.13, 0.09, WARM, p.x, p.y, p.z); } }
     add(m, still, [here.x, here.y, here.z]);
+  }
+  for (const [from, to, r0, r1, color] of EDGES) {
+    const n = Math.round((to - from) / PIECE), step = (to - from) / n;
+    for (let i = 0; i < n; i++) {
+      const m = begin(), deg = from + (i + 0.5) * step, p = at(deg, (r0 + r1) / 2, G + 0.006);
+      m.b(r1 - r0, 0.024, 2 * r1 * Math.sin(step / 2 * RAD) + 0.01, color, p.x, p.y, p.z, [0, -deg * RAD, 0]);
+      add(m, still, [p.x, G + 1, p.z]);
+    }
   }
   for (const { deg, x, z, top } of MASTS) {
     const m = begin();

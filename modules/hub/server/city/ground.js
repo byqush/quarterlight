@@ -1,7 +1,7 @@
 // The ground of the city: the Glass in the middle, the promenade around it, the ring street and four avenues.
 import { SHAPE } from '../../../../shared/cells.js';
 
-export const VERSION = 3;
+export const VERSION = 4;
 export const G = 40;                 // feet stand here on every pavement
 export const C = 191.5;              // the centre of the city in cells: the border between cells 191 and 192
 export const GLASS = 30;             // radius of the pane
@@ -12,7 +12,7 @@ export const AVENUE = 6;             // half width of the carriageway of an aven
 export function ground(w) {
   const b = (id, shape = 0, rot = 0, flip = false) => w.block(id.includes(':') ? id : `core:${id}`, shape, rot, flip), [sx, , sz] = w.size;
   const c = {
-    stone: b('stone'), sub: b('concrete-dark'), pane: b('hub:pane'), brass: b('tread-brass'), night: b('terrazzo-night'), cream: b('terrazzo'), rose: b('terrazzo-rose'), kerb: b('kerb'),
+    stone: b('stone'), sub: b('concrete-dark'), pane: b('hub:pane'), night: b('terrazzo-night'), rose: b('terrazzo-rose'), kerb: b('kerb'),
     road: b('hub:asphalt-wet', SHAPE.SLAB), line: b('hub:line-wet', SHAPE.SLAB), walk: b('paving'), quay: b('hub:quay'), dark: b('paving-dark'), grate: b('grate'),
   };
   w.box(0, 33, 0, sx - 1, G - 4, sz - 1, c.stone);            // nothing below: nobody can get there, and an empty chunk costs nothing
@@ -24,22 +24,20 @@ export function ground(w) {
 function surface(c, dx, dz, x, z) {
   const r = Math.hypot(dx, dz), a = Math.atan2(dz, dx);
   if (r < GLASS) return c.pane;
-  if (r < GLASS + 1.6) return c.brass;
-  if (r < STREET[0] - 1) {
+  if (r < STREET[0]) {                                        // the brass rim, the thin line and the kerbs are curved, and blocks are not: client/life/line.js draws them
     const spoke = Math.abs(((a / (Math.PI / 12)) % 1 + 1) % 1 - 0.5) * r * (Math.PI / 12);
-    if (r > 36 && r < 37.2) return c.brass;
     if (r < 36) return ((a / (Math.PI / 12)) % 2 + 2) % 2 < 1 ? c.night : c.dark;
     return spoke > r * (Math.PI / 24) - 0.8 ? c.rose : c.night;
   }
   const ax = Math.abs(dx), az = Math.abs(dz), lane = Math.min(ax, az), far = Math.max(ax, az);
-  if (r < STREET[0]) return c.kerb;
   if (r < STREET[1]) {
     if (lane < 4.6 && r > STREET[0] + 2 && r < STREET[1] - 2) return Math.floor(lane) % 2 ? c.road : c.line;      // crossings lead to the four avenues
-    return c.road;                                             // its marks are curved, and blocks are not: client/life/line.js draws them
+    return c.road;                                             // its marks are in line.js too
   }
   if (dx < -STREET[1] + 1 && az < AVENUE + 6) return az < AVENUE + 1 ? c.kerb : (x + Math.floor(z / 2)) % 11 ? c.walk : c.quay;      // in the west no carriageway but the canal (canal.js)
   if (far > STREET[1] - 2 && lane < AVENUE) return lane < 0.6 && Math.floor(far / 3) % 2 ? c.line : c.road;
-  if (r < STREET[1] + 1 || (far > STREET[1] && lane < AVENUE + 1)) return c.kerb;
+  if (far > STREET[1] && lane < AVENUE + 1) return c.kerb;
+  if (r < STREET[1] + 1.2) return c.dark;                      // the teeth of the pavement are as dark as the road; the pale kerb behind them is round (line.js)
   if (lane < AVENUE + 6) return c.walk;
   return (x * 7 + z * 13) % 97 === 0 ? c.grate : r < 96 ? c.walk : c.dark;
 }

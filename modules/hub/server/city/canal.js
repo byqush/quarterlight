@@ -7,7 +7,7 @@ import { SHAPE } from '../../../../shared/cells.js';
 import { G } from './ground.js';
 import { PLOTS } from './plots.js';
 
-export const VERSION = 2;
+export const VERSION = 3;
 
 const [X0, N, X1, S] = PLOTS.CANAL;                      // 2, 186, 131, 197
 const PATH = G - 3;                                      // feet on the towpath; the water stands a hand's breadth below
@@ -57,7 +57,7 @@ function walls(w, b, random) {
       w.box(x, PATH, wall, x, PATH + 1, wall, 0);                         // a niche in the wall
       w.box(x, PATH, wall + out, x, PATH + 1, wall + out, b('brick-soot'));
       w.set(x, PATH + 1, wall, b('lamp-sodium', SHAPE.SLAB, 0, true));
-      if (random.chance(0.4)) w.set(x + 3, PATH, wall, b('ivy'));
+      if (random.chance(0.4)) [2, 3, 1].forEach((long, i) => w.box(x + 2 + i, G - long, wall, x + 2 + i, G - 1, wall, b('ivy')));      // three strands from the coping down, in the wall: the towpath is narrow
     }
   }
 }
@@ -121,6 +121,7 @@ function boat(w, b, { x, z, length, hull, band, cabin, bow }) {
   w.box(x, PATH, z, end, PATH, z + 2, b(band, SHAPE.SLAB)); w.box(x + 1, PATH, z + 1, end - 1, PATH, z + 1, 0);
   w.box(tip, PATH - 2, z, tip, PATH, z + 2, b('hub:canal')); w.box(tip, PATH, z, tip, PATH, z + 2, 0);
   w.box(tip, PATH - 2, z + 1, tip, PATH, z + 1, b(hull)); w.set(tip, PATH + 1, z + 1, b('lamp-sodium', SHAPE.POST));
+  w.set(tip, PATH, z, b(hull, SHAPE.CORNER, bow > 0 ? 3 : 0)); w.set(tip, PATH, z + 2, b(hull, SHAPE.CORNER, bow > 0 ? 2 : 1));      // the bow falls away to both sides
   const [a, c] = along(1, 4);
   w.box(a, PATH, z, c, PATH + 1, z + 2, b(cabin)); w.box(a, PATH + 2, z, c, PATH + 2, z + 2, b('roof-plum', SHAPE.SLAB));
   for (const q of [z, z + 2]) w.box(a + 1, PATH + 1, q, c - 1, PATH + 1, q, b('window-warm'));

@@ -173,6 +173,7 @@ button.round:focus-visible { outline-offset: 6px; border-radius: 50%; }
 .player-more[aria-expanded=true] > .icon:last-child { transform: rotate(180deg); }
 .player-rest { margin-left: var(--s3); border-left: 1px solid var(--line-hi); }
 .player-rest[hidden] { display: none; }
+@media (max-width: 480px) { .panel-head h2 { font-size: 1.2rem; } .panel-tools:not(:empty) { min-width: 2.75rem; } }                 /* the title makes room for the question mark beside it */
 @media (max-width: 480px) { #panel-player .panel-head h2 { font-size: 1.15rem; white-space: normal; text-wrap: balance; } }          /* a long name goes on below instead of ending in dots */
 .initials { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 3.4rem; height: 2.4rem; padding: 0 0.5rem; border-radius: var(--corner); background: var(--well); border: 2px solid var(--tone, var(--ash)); font: 400 1.6rem/1 var(--font-screen); color: var(--paper); }
 

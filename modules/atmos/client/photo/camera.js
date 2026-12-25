@@ -12,6 +12,7 @@ const TAP = { ms: 260, px: 10 };             // a finger that comes and goes lik
 const JUMP = 1.5;                            // metres in one frame that no platform goes: somebody has moved us
 const PATIENCE = 3;                          // seconds a body may take to find the ground under its feet
 const HEART = 1.3;                           // metres above the feet from where the leash is measured
+const SKIN = 0.5;                            // metres from the middle line of a body to where a lens is outside of it
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -87,6 +88,12 @@ export function glide(world, at, dx, dy, dz) {
     if (stuck || free(world, at.x, at.y + dy / steps, at.z)) at.y += dy / steps;
     if (stuck || free(world, at.x, at.y, at.z + dz / steps)) at.z += dz / steps;
   }
+}
+
+/** Is the lens inside of this body? p: its feet, tall: its height. From in there one sees the back of the own face and nothing else. */
+export function within(p, tall, at) {
+  const y = clamp(at.y, p.y + 0.25, p.y + Math.max(0.3, tall - 0.12));
+  return Math.hypot(at.x - p.x, at.y - y, at.z - p.z) < SKIN;
 }
 
 /** Takes the camera and the body until end(). moved(): the body was taken somewhere else. stirred(): the picture has changed. */

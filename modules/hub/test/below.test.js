@@ -10,6 +10,7 @@ import { WorldBuilder } from '../../../server/kernel/builder.js';
 import coreShared from '../../core/shared/index.js';
 import hubShared from '../shared/index.js';
 import worlds from '../server/worlds.js';
+import { createClear } from '../client/below/clear.js';
 import { COINS, MARK, coinsIn } from '../server/below/places.js';
 import { railsOf, ridesOf } from '../shared/defs/below.js';
 import { EVENT, MSG, PROP, STATE } from '../shared/ids.js';
@@ -49,6 +50,17 @@ function reach(w, from, steps = 4e6) {
 }
 let walked = null;
 const onFoot = () => (walked ??= reach(city(), [192, 40, 262]));
+
+test('the brass of a chute gives way to the lens of whoever stands behind his own figure, and to nobody else', () => {
+  class Vector4 { set(...v) { this.v = v; } }
+  const app = { engine: { THREE: { Vector4 }, camera: { position: { x: 210, y: 42, z: 216 } } }, camera: { mode: 'third' }, player: { x: 210, y: 40, z: 212, avatar: { height: 1.7 } } };
+  const gap = createClear(app), shader = 'varying vec3 vWorld;\nvoid main() {\n  gl_FragColor = vec4(1.0);\n}', brass = gap.teach({ fragmentShader: shader, uniforms: {} }), sees = () => { gap.look(); return brass.uniforms.uFigure.value.v[3]; };
+  assert.match(brass.fragmentShader, /void main\(\) \{\s+float keep = hubClear\(\);\s+if \(keep [^\n]*discard;/);
+  assert.equal(sees(), 1.7);
+  app.camera.mode = 'first'; assert.equal(sees(), 0, 'in the first person there is no figure to see');
+  app.camera.mode = 'third'; app.engine.camera.position.x = 260; assert.equal(sees(), 0, 'a lens far away does not look at it');
+  assert.throws(() => gap.teach({ fragmentShader: 'void main() {}', uniforms: {} }), /shader/);
+});
 
 test('from the south avenue one walks up THE WAY UP, over at least five more roofs, and into a chute', () => {
   const w = city(), foot = onFoot(), coin = id => w.marks[MARK].find(m => m.data.id === id);

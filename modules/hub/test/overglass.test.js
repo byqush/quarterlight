@@ -60,6 +60,19 @@ test('the service tunnel is open from the pit to the alley behind the terrace', 
   }
 });
 
+test('whoever turns round on the arrival pad sees that somebody lives there, and every way stays open', () => {
+  const T = 56, pad = w.marks.lookout[0], behind = type => w.props.filter(p => p.type === type && p.y >= T && p.y < T + 3 && p.x > pad.x + 8 && Math.abs(p.z - pad.z) < 12);
+  for (const [type, n] of [['core:bench', 2], ['core:tree-cherry', 2], ['core:lamp-low', 4], ['hub:goods', 3], ['hub:door', 1]]) assert.ok(behind(type).length >= n, `${behind(type).length} ${type} behind the pad`);
+  assert.equal(behind('hub:door')[0].data.card, true, 'the stall is shut for tonight and says so');
+  // two abreast from the pad to the arch, to the door of the stall, to MAKE A WORLD and to the mirror
+  const open = (x, z) => { for (const y of [T, T + 1]) assert.equal(w.get(Math.floor(x), y, Math.floor(z)), 0, `a block in the way at ${x.toFixed(1)}, ${z.toFixed(1)}`); };
+  const walk = (...points) => points.slice(1).forEach(([bx, bz], i) => { const [ax, az] = points[i], n = Math.ceil(Math.hypot(bx - ax, bz - az) * 2); for (let k = 0; k <= n; k++) for (const o of [-0.7, 0.7]) open(ax + (bx - ax) * k / n, az + (bz - az) * k / n + o); });
+  const make = w.marks['create-door'][0], mirror = w.marks.mirror[0];
+  walk([pad.x, pad.z], [308, pad.z], [312.5, 195.2]);
+  walk([pad.x, pad.z], [296, make.z + 2], [make.x, make.z]);
+  walk([pad.x, pad.z], [296, mirror.z - 3], [mirror.x, mirror.z]);
+});
+
 let s;
 before(async () => { s = await server({ only: ['core', 'hub'] }); });
 after(() => s?.stop());

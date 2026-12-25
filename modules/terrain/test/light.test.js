@@ -237,6 +237,18 @@ describe('the rules of First Light', () => {
     for (const [n, list] of streets().entries()) assert.ok(list.length >= 7 && list.every(l => l && room().voxels.get(l.x, l.y, l.z) !== 0), STREETS[n].name);
   });
 
+  test('one window is lit from the start: high in the clock tower, at the end of the first look, and no lamp has to wake it', () => {
+    const r = room(), num = s.kernel.reg.blocks.get('terrain:window-lit').num, [sx, sy, sz] = r.world.spawn, found = [];
+    for (let y = 26; y < 90; y++) for (let z = 118; z < 140; z++) for (let x = 118; x < 140; x++) if ((r.voxels.get(x, y, z) & 1023) === num) found.push([x, y, z]);
+    assert.equal(found.length, 3);
+    for (const [x, y, z] of found) {
+      assert.ok(Math.abs(x + 0.5 - sx) < 1 && y > 44 && z < sz, `${x}, ${y}, ${z}`);
+      for (let k = z + 1; k < sz - 6; k++) assert.equal(r.voxels.get(x, Math.round(y + (sy + 2 - y) * (k - z) / (sz - z)), k), 0, `something hides it at ${k}`);
+    }
+    const cells = r.world.marks._clock[0].data.steps.flat();
+    for (let i = 0; i < cells.length; i += 4) assert.ok(!found.some(([x, y, z]) => x === cells[i] && y === cells[i + 1] && z === cells[i + 2]), 'the clock would put it to sleep afterwards');
+  });
+
   test('sparks out of reach, inside walls, in mid-air, through walls, without stock and too fast are refused', async () => {
     const r = room(), ask = (x, y, z) => ann.request(MSG.set, { x, y, z });
     await put(ann, 128.5, 24, 147.5);

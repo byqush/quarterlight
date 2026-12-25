@@ -3,13 +3,13 @@
 import { Frame, SHAPE } from './frame.js';
 import { C, G } from './ground.js';
 
-export const VERSION = 2;
+export const VERSION = 3;
 
 const WALLS = ['tower-ink', 'tower-plum', 'tower-slate', 'tower-umber'];
 const SUN = [-0.88, -0.475];                         // where the sun sets, seen from the middle (engine-env.js)
 const CROWNS = ['neon-ember', 'neon-rose', 'neon-teal', 'neon-bulb', 'neon-sky'];
 
-/** One storey pattern all around a box: strips of windows between piers, lit in runs like real offices. */
+/** One storey pattern all around a box: windows between piers, lit in runs like real offices. pier 3: one narrow window beside the other, 4: groups of three, 5: one ribbon around the house. */
 function skin(w, random, x0, z0, x1, z1, y0, y1, wall, { pier, storey, lit }) {
   const panes = [w.block('hub:pane-warm'), w.block('hub:pane-cool'), w.block('hub:pane-dark')], c = w.block(`hub:${wall}`);
   w.box(x0, y0, z0, x1, y1, z1, c);
@@ -17,8 +17,8 @@ function skin(w, random, x0, z0, x1, z1, y0, y1, wall, { pier, storey, lit }) {
   for (const [x, z, dx, dz, n] of sides) for (let y = y0 + 1; y + storey - 2 < y1; y += storey) {
     let run = 0, pane = panes[2];
     for (let i = 1; i < n; i++) {
-      if (i % pier === 0) continue;
-      if (run-- <= 0) { run = random.int(1, 5); const r = random(); pane = r < lit ? panes[0] : r < lit + 0.07 ? panes[1] : panes[2]; }
+      if (i % pier && run-- <= 0) { run = random.int(1, 5); const r = random(); pane = r < lit ? panes[0] : r < lit + 0.07 ? panes[1] : panes[2]; }
+      if (pier === 3 ? i % 2 === 0 : pier === 4 && i % 4 === 0) continue;
       w.box(x + dx * i, y, z + dz * i, x + dx * i, y + storey - 2, z + dz * i, pane);
     }
   }

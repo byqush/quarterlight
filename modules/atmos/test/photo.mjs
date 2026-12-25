@@ -102,6 +102,19 @@ try {
     await key('Escape');
     await settled(before, 'the keyboard');
 
+    // in the first person the camera comes out of the own head: the figure stays away until the eye has left it
+    const figure = () => app(app => app.player.avatar.object.visible);
+    await key('v');
+    await wait(900);
+    await start();
+    assert.equal(await figure(), false, 'P does not open inside the own head');
+    await key('s', 1200);
+    assert.equal(await figure(), true, 'from outside one sees oneself');
+    await key('p');
+    await wait(400);
+    await key('v');
+    await settled(before, 'the first person');
+
     // being moved and hurt
     await start();
     await app(app => app.bus.emit('player:hurt', { amount: 1 }));

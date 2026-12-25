@@ -3,6 +3,7 @@
 import { STATE } from '../../shared/ids.js';
 import { railsOf } from '../../shared/defs/below.js';
 import { ORDER } from '../../../../shared/constants.js';
+import { createClear } from './clear.js';
 
 const PROFILE = [[-0.8, 0.46], [-0.7, 0.14], [-0.4, -0.03], [0, -0.07], [0.4, -0.03], [0.7, 0.14], [0.8, 0.46], [0.9, 0.46], [0.8, 0.06], [0.46, -0.18], [0, -0.24], [-0.46, -0.18], [-0.8, 0.06], [-0.9, 0.46], [-0.8, 0.46]];
 const BRASS = '#c98a2e', DARK = '#7a4a26', LIT = '#ffd27a', EMBER = '#ff7a3d';
@@ -28,7 +29,7 @@ function pathOf(points) {
 }
 
 export function createCoinway({ app, calm }) {
-  const { THREE, scene } = app.engine, { kit } = app.props, stage = new THREE.Group(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(), v3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), at = {}, near = {}, out = [0, 0, 0, 1];
+  const { THREE, scene } = app.engine, { kit } = app.props, stage = new THREE.Group(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(), v3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), at = {}, near = {}, out = [0, 0, 0, 1], gap = createClear(app);
   let lines = [], rails = [], metal = null, bulbs = null, coins = null, rings = [], cursor = 0, dirty = false, run = null, loop = null, heardAt = 0, sparkAt = 0;
   stage.name = 'hub.coinway';
   scene.add(stage);
@@ -75,7 +76,7 @@ export function createCoinway({ app, calm }) {
       if (!m.vertexShader.includes(from)) throw new Error(`the shader of the engine has changed: "${from}" is gone`);
       m.vertexShader = m.vertexShader.replace(from, () => to);
     }
-    return m;
+    return gap.teach(m);
   }
 
   function build(list) {
@@ -114,7 +115,7 @@ export function createCoinway({ app, calm }) {
   function mint() {
     const disc = kit.lathe([[0, -0.03], [0.2, -0.03], [0.2, -0.045], [0.26, -0.045], [0.26, 0.045], [0.2, 0.045], [0.2, 0.03], [0, 0.03]], null).geometry, g = disc.clone();
     g.setAttribute('instanceLight', new THREE.InstancedBufferAttribute(new Float32Array(COINS * 4).map((_, i) => [0.7, 0.5, 0.25, 0.6][i % 4]), 4));
-    coins = new THREE.InstancedMesh(g, kit.mat({ own: true, color: '#ffc24d', metal: 0.7, rough: 0.25, glow: '#ffb03a', glowPower: 0.35, name: 'hub-coins' }), COINS);
+    coins = new THREE.InstancedMesh(g, gap.teach(kit.mat({ own: true, color: '#ffc24d', metal: 0.7, rough: 0.25, glow: '#ffb03a', glowPower: 0.35, name: 'hub-coins' })), COINS);
     coins.frustumCulled = false;
     coins.count = 0;
     stage.add(coins);
@@ -191,5 +192,5 @@ export function createCoinway({ app, calm }) {
   });
   app.store.on('state', state => { const value = state?.[STATE.rush]; if (value) start(value); });
 
-  app.engine.onUpdate(() => { if (!metal) return; measure(); if (run) pour(app.net.now()); }, ORDER.FX);
+  app.engine.onUpdate(() => { if (!metal) return; gap.look(); measure(); if (run) pour(app.net.now()); }, ORDER.FX);
 }

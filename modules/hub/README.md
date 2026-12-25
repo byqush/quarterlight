@@ -12,6 +12,7 @@ Design, owners, build order, marks, budget: `docs/squads/L12.md`.
 ## What a player finds here
 
 - **The arrival**: on the first visit the light runs from the horizon to the pad, with the own name on the great sign. Any key, button or tap makes it short. `client/voice/arrival.js`.
+- **Behind the arrival pad** (`server/city/garden.js`): two beds with cherries and benches, a hedge with lamps, and on the axis of the arch the stall DAWN TEA, shut for tonight, under a window like the one of the coin. The ways to MAKE A WORLD and to the mirror stay open; `test/overglass.test.js` walks them.
 - **The city speaks**: great sign, screens, two paper tapes. Only what really happened, only public worlds. Kept over a restart. `server/voice/`, `client/voice/`.
 - **Doors**: twelve lit worlds around the Glass (`server/ring.js`), and right under the coin `hub:own-door`, on which everybody reads their own world; without one it opens the world maker.
 - **The fingerpost** `hub:fingerpost`, right of the view of the coin: seven boards for the Tuppenny, the Breakers, First Light, the Chutes, the Proving Stairs, the Float and the Repair Shop, each on the side of its stairs. Used, it hangs a mark over the door that was chosen until one stands there. The list is `WAYS` in `shared/defs/post.js`, the only place to change it; `client/post.js` draws it. A world of the house that gets a door in the city (`PLACES` in `server/doors.js`) needs a board too; a test says so.
@@ -22,7 +23,7 @@ Design, owners, build order, marks, budget: `docs/squads/L12.md`.
 - **Painted walls** `hub:mural` (`client/doors/mural.js`): a poster for each of the five shops on every bare side wall.
 - **Goods, front doors, steam**: `client/life/`, welded into two shapes per eighth of the city. What lies in windows is drawn in `goods.js`, what stands in rooms in `fittings.js`; what moves in rooms is `client/life/rooms.js`.
 - **Front doors that stay shut** answer a knock with one line, never the same twice in a row; the first of a visit says which doors do open. Under the marquee of a cabinet house that carries the name of a game, the answer is where the game stands, and the mark of the fingerpost hangs there, unless somebody already follows another one. All words are in `shared/knock.js`; `client/life/knock.js` is one target for all doors, with the lowest priority there is.
-- **Roofs and the coinway**: THE WAY UP on the corner of the south avenue, 14 linked roofs, two brass chutes that carry people (`server/city/roofs.js`, `coinway.js`).
+- **Roofs and the coinway**: THE WAY UP on the corner of the south avenue, 14 linked roofs, two brass chutes that carry people (`server/city/roofs.js`, `coinway.js`). Their brass gives way in front of the lens and between the lens and the own figure (`client/below/clear.js`).
 - **Loose change**: twelve coins, each hint leads to the next. Places and hints stay on the server (`server/below/places.js`); a browser hears of a coin within 14 m. 15 coins each, 250 for the last, once per person, and the badge `hub:all-twelve`.
 - **Underglass**: hatch at the foot of the great shaft, lifts, carrying wheels, the lever. It lets the coins run for a minute and rests for three.
 
@@ -41,11 +42,12 @@ All modules on, quality 2, 1600x900, one person. The time is that of this module
 
 | | Draw calls | Triangles | JavaScript per frame |
 | --- | --- | --- | --- |
-| Arrival view from the terrace | 240 | 579,000 | 0.15 ms, 0.19 at most |
+| Arrival view from the terrace | 251 to 262 | 635,000 to 657,000 | 0.18 ms, one sample |
+| Turned round on the arrival pad | 119 | 273,000 | 0.11 ms, one sample |
 | Ring street | 137 | 372,000 | 0.13 ms, 0.16 at most |
 | Terrace while the coins run | 245 | 607,000 | 0.37 ms, 0.47 at most |
 
-The numbers of the arrival view move by about 25,000 triangles with whoever walks and rides by: compare several samples. Rooms and foyers cost nothing from there: goods are drawn within 46 m, machines within 130 m, and a sign within a house needs `inside: true` in its data, or it is drawn from everywhere.
+The last two rows are older than the garden behind the pad and the windows of the towers. The numbers of the arrival view move by about 25,000 triangles with whoever walks and rides by: compare several samples. Rooms and foyers cost nothing from there: goods are drawn within 46 m, machines within 130 m, and a sign within a house needs `inside: true` in its data, or it is drawn from everywhere.
 
 On the server the module does nothing per tick: it answers events and has three slow timers (coins near by, doors, tables). Look again with `tools/drive.mjs` and `js JSON.stringify(app.engine.stats())`.
 

@@ -5,7 +5,7 @@ import { DEFAULT_ENV } from '../../../shared/constants.js';
 import { server } from '../../../tools/testkit.mjs';
 import { SKIES } from '../shared/skies.js';
 import { hourAt, presetOf, timeFor, windOf, windTo } from '../client/sky/editor.js';
-import { free, glide } from '../client/photo/camera.js';
+import { free, glide, within } from '../client/photo/camera.js';
 import { FILMS, blurAt, filmOf, reachOf } from '../client/photo/films.js';
 import { fileName, hourPatch } from '../client/photo/index.js';
 import { millimetres } from '../client/photo/panel.js';
@@ -107,6 +107,14 @@ test('the clock of a picture', () => {
   assert.equal(hourPatch(env, 12).horizon, DEFAULT_ENV.horizon, 'noon looks like noon');
   assert.deepEqual(hourPatch({ ...env, time: 23.8 }, 0.2), { time: 0.2, cycle: 0 }, 'over midnight');
   assert.equal(hourPatch({ ...env, cycle: 24 }, env.time).horizon, DEFAULT_ENV.horizon);
+});
+
+test('a camera taken out in the first person knows that it is in the own head, and when it has left it', () => {
+  const me = { x: 10, y: 40, z: 10 }, at = (x, y, z) => ({ x, y, z });
+  assert.ok(within(me, 1.75, at(10, 41.6, 10)), 'at the eyes');
+  assert.ok(within(me, 1.75, at(10.3, 41.65, 10.2)), 'before the face');
+  assert.ok(within(me, 1.75, at(10, 40.9, 10)), 'in the chest');
+  assert.ok(!within(me, 1.75, at(10, 41.6, 10.8)) && !within(me, 1.75, at(10, 42.6, 10)) && !within(me, 1.75, at(10, 42.2, 14)), 'an arm away, over the hat, behind the shoulder');
 });
 
 test('names of files', () => {

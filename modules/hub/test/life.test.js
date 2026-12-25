@@ -19,7 +19,7 @@ const reg = new Registries();
 blocks(reg); coreShared(reg); hubShared(reg); worlds(reg);
 const def = reg.templates.get('hub:overglass'), w = new WorldBuilder({ reg, size: def.size, seed: 5, name: 'Overglass' });
 def.generate(w);
-const G = 40, M = 192, RAD = Math.PI / 180, START = 1767225600000 + 5e9;
+const G = 40, TOP = 56, M = 192, RAD = Math.PI / 180, START = 1767225600000 + 5e9;
 const named = i => w.props.filter(p => p.type === i), doors = named('hub:door'), goods = named('hub:goods'), signs = named('hub:sign').filter(p => p.y < G + 7);
 /** The block at u along a front and v into the house, seen from a prop that hangs on it. */
 const behind = (p, u, y, v) => w.get(Math.floor(p.x + Math.cos(p.yaw) * u - Math.sin(p.yaw) * v), Math.floor(y), Math.floor(p.z - Math.sin(p.yaw) * u - Math.cos(p.yaw) * v));
@@ -168,10 +168,10 @@ test('a closed front door is one of 1.1 by 2.2 m, and a wall stands behind it', 
   const closed = doors.filter(d => !d.data.open);
   assert.ok(closed.length >= 10);
   for (const d of closed) {
-    assert.equal(d.scale, 1); assert.equal(d.y, G);
+    assert.equal(d.scale, 1); assert.ok(d.y === G || d.y === TOP, `a door at ${d.y}`);
     for (const u of [-0.5, 0.5]) {
-      for (const y of [0, 1, 2]) assert.notEqual(behind(d, u, G + y, 0.5), 0, `one could walk through the door at ${d.x}, ${d.z}`);
-      for (const y of [0, 1, 2]) assert.equal(behind(d, u, G + y, -0.5), 0, `something stands before the door at ${d.x}, ${d.z}`);
+      for (const y of [0, 1, 2]) assert.notEqual(behind(d, u, d.y + y, 0.5), 0, `one could walk through the door at ${d.x}, ${d.z}`);
+      for (const y of [0, 1, 2]) assert.equal(behind(d, u, d.y + y, -0.5), 0, `something stands before the door at ${d.x}, ${d.z}`);
     }
   }
 });
@@ -187,6 +187,16 @@ test('no furniture stands within the free space of a mark or in the way of the t
     for (const m of marks) if (Math.abs(m.y - p.y) < 3) assert.ok(clear([m], p.x, p.z, r), `${p.type} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)} stands in ${m.name}`);
   }
   assert.ok(n > 60, `${n} pieces of furniture`);
+});
+
+test('no tree and no lamp stands right in front of a name', () => {
+  const posts = w.props.filter(p => /^core:(tree-|lamp-street)/.test(p.type) && p.y === G), names = named('hub:sign').filter(p => p.y > G + 3.5 && p.y < G + 12 && !p.data.inside), hidden = [];
+  assert.ok(names.length > 25 && posts.length > 90, `${names.length} names, ${posts.length} posts`);
+  for (const s of names) for (const p of posts) {
+    const dx = p.x - s.x, dz = p.z - s.z, out = dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw), along = dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw);
+    if (out > 0.3 && out < 13.5 && Math.abs(along) < 2.2 * s.scale) hidden.push(`${s.data.text}: ${p.type}, ${out.toFixed(1)} m before it`);
+  }
+  assert.deepEqual(hidden, []);
 });
 
 // ── two people in one car ─────────────────────────────────────────────────

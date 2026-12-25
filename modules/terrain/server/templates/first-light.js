@@ -282,7 +282,12 @@ function clock(city) {
     }
     // nine minutes to nine: the hands stand still until somebody wakes them
     for (let k = 0; k <= 5; k++) for (const [turn, long] of [[Math.PI * 2 * 0.85, 5], [Math.PI * 2 * (8.85 / 12), 3]]) if (k <= long) put(Math.round(Math.sin(turn) * k), mid + Math.round(Math.cos(turn) * k), 2, k === 0 ? brass : ink);
-    for (let v = y0 + 13; v < y0 + 32; v++) for (const u of [-4, 0, 4]) if ((v - y0 - 13) % 5 < 3) { put(u, v, 0, dark); note(...at(u, v, 0), 1); }
+    for (let v = y0 + 13; v < y0 + 32; v++) for (const u of [-4, 0, 4]) if ((v - y0 - 13) % 5 < 3) {
+      // One window in the tower never went out. It stands at the end of the first look, over Latch Street, and wakes nobody.
+      const up = at === sides[0] && u === 0 && v >= y0 + 23 && v < y0 + 26;
+      put(u, v, 0, up ? w.block('terrain:window-lit') : dark);
+      if (!up) note(...at(u, v, 0), 1);
+    }
     for (const u of [-5, -4, 4, 5]) for (const v of [y0 + 4, y0 + 5, y0 + 6]) { put(u, v, 1, dark); note(...at(u, v, 1), 1); }
     for (let u = -7; u <= 7; u += 2) { put(u, y0 + 34, 2, dial); note(...at(u, y0 + 34, 2), 0); }
     for (let u = -2; u <= 2; u++) for (const v of [y0, y0 + 1]) put(u, v, 2, 0);          // the plinth opens for the door
@@ -398,9 +403,9 @@ function deadTree(w, b, random, x, y, z) {
   for (let k = 0; k < 4; k++) { const a = random() * 6.28, r = random.int(1, 3); w.line([x, y + high - k % 2, z], [x + Math.cos(a) * r, y + high + random.int(0, 2), z + Math.sin(a) * r], 0, log); }
 }
 
-/** The night, and what the sky turns to when the city is awake: the last quarter of daylight. */
+/** The night, and what the sky turns to when the city is awake: the last quarter of daylight. Low over the roofs the night is a cold blue, so that whoever arrives sees a city and not nothing; the streets stay dark. */
 export const NIGHT = {
-  time: 0.6, cycle: 0, zenith: '#03050f', horizon: '#141a38', ground: '#06070f', sun: '#8fa4e8', sunPower: 0.55, ambient: 0.32, fog: '#0d132b', fogDensity: 0.0062,
+  time: 0.6, cycle: 0, zenith: '#101e50', horizon: '#7090d0', ground: '#06070f', sun: '#8fa4e8', sunPower: 0.55, ambient: 0.18, fog: '#060a18', fogDensity: 0.0062,
   stars: 1.5, clouds: 0.1, weather: 'clear', wind: [0.3, 0.1], bloom: 1.15, music: 'music:memory', ambience: 'wind',
 };
 export const DUSK = {
@@ -409,7 +414,7 @@ export const DUSK = {
 };
 
 export const firstLight = {
-  id: TEMPLATE.firstLight, title: FIRST_LIGHT.name, version: 3, size: FIRST_LIGHT.size, hidden: true,
+  id: TEMPLATE.firstLight, title: FIRST_LIGHT.name, version: 4, size: FIRST_LIGHT.size, hidden: true,
   blurb: 'A dark city, nine streets of sleeping lamps, and three sparks in your hand.',
   system: { slug: FIRST_LIGHT.slug, name: FIRST_LIGHT.name },
   env: NIGHT,

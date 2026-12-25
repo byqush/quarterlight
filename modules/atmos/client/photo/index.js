@@ -2,7 +2,7 @@
 import { DEFAULT_ENV, ORDER } from '../../../../shared/constants.js';
 import { LAYER } from '../../shared/messages.js';
 import { FILMS, createFilms } from './films.js';
-import { LENS, createEye, handsOn } from './camera.js';
+import { LENS, createEye, handsOn, within } from './camera.js';
 import { FOCUS, createPanel, createSheet } from './panel.js';
 
 const ACTION = 'atmos.photo', MODE = 'photo';
@@ -178,6 +178,7 @@ export function setupPhoto(app, a) {
     const { player } = app, leave = [], start = { fov: clamp(engine.camera.fov, LENS.min, LENS.max), roll: 0, blur: 0, focus: 6, light: 0, film: 'none', me: true, names: false, thirds: false, hour: null };
     const lens = { ...start }, mine = now = { lens, busy: false, panel: null, sheet: null, does: null, stopExposing: null };
     let sky = null, fresh = true, looked = -Infinity, unseen = null;
+    const inMe = () => within(player, player.avatar?.height ?? 1.8, engine.camera.position);
 
     try {
       const eye = createEye(app, a, { moved: () => end('Somebody moved you, so the camera is put away.'), stirred: () => { fresh = true; } });
@@ -220,15 +221,20 @@ export function setupPhoto(app, a) {
       leave.push(takeKeys(), handsOn(engine.canvas, { turn: eye.turn, tap: does.sharpen, wheel: does.zoom }));
 
       leave.push(engine.onUpdate(dt => {
-        const figure = app.player.avatar, t = performance.now();
-        if (!lens.me && figure?.object.visible) { figure.visible(false); unseen = figure; }        // the camera shows it whenever it is outside of the head
-        if (lens.me && unseen) { unseen.visible(true); unseen = null; }
+        const figure = app.player.avatar, t = performance.now(), seen = lens.me && !inMe();         // through the own eyes one goes on seeing what one saw, until the eye has left the head
+        if (!seen && figure?.object.visible) { figure.visible(false); unseen = figure; }           // the camera shows it whenever it is outside of the head
+        if (seen && unseen) { unseen.visible(true); unseen = null; }
         if (fresh && !panel.folded && t - looked > STRIP_MS) { fresh = false; looked = t; films.strip(); }
         panel.hold();
         sheet.draw(dt);
         if (!app.player.alive || app.player.mode === 'down') end();
       }, ORDER.LATE));
-      leave.push(() => { if (unseen) { unseen.visible(true); unseen = null; } });
+      leave.push(() => {
+        const figure = unseen;
+        unseen = null;
+        // Still in the head: whoever looks through the own eyes stays in there, and only a change of the view in this very moment brings the figure back.
+        if (figure && inMe()) setTimeout(() => { if (now === null && app.camera.mode === 'third' && app.player.avatar === figure) figure.visible(true); }, 600); else figure?.visible(true);
+      });
       mine.leave = leave;
     } catch (err) {
       now = null;
