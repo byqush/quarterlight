@@ -141,9 +141,10 @@ export function setupIgnite(app, c) {
 
   c.on('ignited', news => {
     if (!inHub() || !news?.card?.id) return;
-    if ([mine?.id, owed.get()?.id].includes(news.card.id) && news.by?.id === app.store.get('me')?.id) { celebrate(news).catch(err => app.log.warn('After the coin:', err.message)); return; }
+    const own = news.by?.id === app.store.get('me')?.id;
+    if (own && [mine?.id, owed.get()?.id].includes(news.card.id)) { celebrate(news).catch(err => app.log.warn('After the coin:', err.message)); return; }
     sky.rise(news);
-    ui.toast(`${news.by?.name ?? 'Somebody'} lit a new world: ${news.card.name}. Look up.`, { kind: 'coin', ms: 7000 });
+    if (!own) ui.toast(`${news.by?.name ?? 'Somebody'} lit a new world: ${news.card.name}. Look up.`, { kind: 'coin', ms: 7000 });
   });
   app.bus.on('world:enter', async ({ world }) => {
     if (world.slug !== HUB) return;

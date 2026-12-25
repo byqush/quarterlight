@@ -4,9 +4,10 @@
 import { HUB, TELL } from '../shared/messages.js';
 
 const RIDE_MS = 60000;              // the ceremony, the way and a slow computer: after that a party asks as it does at every door
+const OFFER_MS = 26000;             // so long the page of somebody who is busy may ask whether they come along (WAY_S in client/ignite/index.js)
 
 export function createCompany(k, w) {
-  const rides = new Map();          // user id -> { worldId, by, until }: the party of whoever dropped the coin, still in that world
+  const rides = new Map();          // user id -> { worldId, by, until, told }: the party of whoever dropped the coin, still in that world. told: they have been fetched
   const social = () => k.tryUse('social'), inHub = id => k.rooms.ofUser(id)?.world.slug === HUB;
 
   function rideOf(userId) {
@@ -27,6 +28,7 @@ export function createCompany(k, w) {
     if (!hub) k.fail('The city is closed right now.');
     const host = lit && lit.by !== user.id && social()?.shows?.(user.id, lit.by) !== false ? k.rooms.playerOf(lit.by) : null;
     const room = host?.room.world.id === hub.id && !host.room.members ? host.room : null, at = room && w.spotBeside(room, host);
+    rides.delete(user.id);                                                        // also when the way is barred: then the party asks again at the next door
     await k.rooms.send(user.id, hub.id, { ...(room && { instance: room.instance }), ...(at && { at }) });
     return {};
   });
@@ -42,9 +44,18 @@ export function createCompany(k, w) {
         p.send(TELL.lit, { ...news, along });
       }
     },
-    /** The owner stands in the city now. */
-    arrived(world, userId) {
-      for (const [id, ride] of rides) if (ride.by === userId && ride.worldId === world.id && rideOf(id)) k.net.toUser(id, TELL.ride, { card: w.card(world), by: { id: userId, name: k.users.get(userId)?.name ?? 'Somebody' } });
+    /** The owner stands in the city now, however long the way took: whoever rides with them is fetched, once. -> Map of world id -> Set of those people */
+    arrived(userId) {
+      const all = new Map(), by = { id: userId, name: k.users.get(userId)?.name ?? 'Somebody' };
+      for (const [id, ride] of rides) {
+        const world = ride.by === userId && !ride.told && rideOf(id) ? k.worlds.get(ride.worldId) : null;
+        if (!world) continue;
+        ride.told = true;
+        ride.until = Math.min(ride.until, k.now() + OFFER_MS);
+        k.net.toUser(id, TELL.ride, { card: w.card(world), by });
+        all.set(world.id, (all.get(world.id) ?? new Set()).add(id));
+      }
+      return all;
     },
     /** Does the coin take this person to that world already? Then their party need not ask. */
     rides: (userId, worldId) => !!rideOf(userId) && k.worlds.bySlug(HUB)?.id === worldId,

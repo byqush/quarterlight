@@ -6,7 +6,7 @@ import { createCompany } from './company.js';
 const PRICE = 1;
 const STATE = 'worlds.lit';        // room state: null while dark, else { by, name, at }
 const ARRIVE_MS = 4500;            // the one who dropped the coin needs this long to land before the name rises
-const WAIT_MS = 26000;             // if they never come to the city, it rises without them
+export const TIME = { wait: 26000 };        // ms: if they never come to the city, it rises without them
 const LATE_MS = 4000;              // whoever comes to the city a moment after the others sees the name go up as well
 const DOORS_MS = 400;              // the ring clears doors it does not know whenever a world changes; nobody should see one go dark
 
@@ -241,7 +241,9 @@ export function createIgnite(k, w) {
   });
 
   // ── the name over the city ────────────────────────────────────────────
-  let up = [];                     // the names that go up right now
+  let up = [];                     // the names that go up right now: [{ news, to }]. to: a Set of the people who see it, or null for everybody
+  const rises = (world, by, delay) => ({ card: w.card(world), by: { id: by, name: k.users.get(by)?.name ?? 'Somebody' }, at: Math.round(k.now() + delay) });
+  const push = (news, to = null) => { up = [...up.filter(n => n.news.at + LATE_MS > k.now()), { news, to }]; };
   function announce(worldId, delay) {
     const wait = waiting.get(worldId);
     if (!wait) return;
@@ -249,18 +251,22 @@ export function createIgnite(k, w) {
     wait.off();
     const world = k.worlds.get(worldId), lit = w.life.lit(worldId);
     if (!world || !lit || world.visibility !== 'public') return;
-    const news = { card: w.card(world), by: { id: lit.by, name: k.users.get(lit.by)?.name ?? 'Somebody' }, at: Math.round(k.now() + delay) };
+    const news = rises(world, lit.by, delay);
     for (const room of hubRooms()) room.send(TELL.ignited, news);
-    up = [...up.filter(n => n.at + LATE_MS > k.now()), news];
+    push(news);
   }
   k.bus.on('room:join', ({ room, player }) => {
     if (room.world.slug !== HUB) return;
-    for (const news of up) if (news.at + LATE_MS > k.now() && news.by.id !== player.id) room.after(50, () => player.send(TELL.ignited, news));
+    const late = new Map();        // world id -> what goes up for them: once each, the one that was sent last
+    for (const { news, to } of up) if (news.at + LATE_MS > k.now() && news.by.id !== player.id && to?.has(player.id) !== false) late.set(news.card.id, news);
+    for (const news of late.values()) room.after(50, () => player.send(TELL.ignited, news));
     // One moment later: whoever joins must have been told about the room before the news arrives. The latest coin goes first.
-    for (const [id, wait] of [...waiting].reverse()) if (wait.by === player.id) {
-      room.after(50, () => announce(id, ARRIVE_MS));
-      const world = k.worlds.get(id);
-      if (world) company.arrived(world, player.id);
+    for (const [id, wait] of [...waiting].reverse()) if (wait.by === player.id) room.after(50, () => announce(id, ARRIVE_MS));
+    // Whoever loaded their page anew in the middle of it comes when the name has gone up already. Their party was promised to see it, so it goes up once more, for them alone.
+    for (const [id, party] of company.arrived(player.id)) if (!waiting.has(id) && w.life.lit(id) && k.worlds.get(id).visibility === 'public') {
+      const news = rises(k.worlds.get(id), player.id, ARRIVE_MS);
+      push(news, party);
+      room.after(50, () => player.send(TELL.ignited, news));
     }
   });
 
@@ -294,7 +300,7 @@ export function createIgnite(k, w) {
     const by = { id: me.id, name: me.name };
     for (const room of k.rooms.byWorld(world.id)) room.state.set(STATE, litState(world));
     company.lit(world, me, { card: w.card(world), by });
-    waiting.set(world.id, { by: me.id, off: k.after(WAIT_MS, () => announce(world.id, 600)) });
+    waiting.set(world.id, { by: me.id, off: k.after(TIME.wait, () => announce(world.id, 600)) });
     if (k.rooms.ofUser(me.id)?.world.slug === HUB) announce(world.id, 1200);
     try { k.tryUse('atmos')?.spectacle?.('ignite', { color: '#ffd27a', name: world.name }); } catch (err) { k.log.warn('The sky did not answer the coin:', err); }
     return { card: w.card(world, me), again, house };
