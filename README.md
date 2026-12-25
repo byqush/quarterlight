@@ -5,6 +5,10 @@
 A universe of worlds, made by whoever walks up to it. It runs on your computer and in your browser: you arrive in the city of Overglass, become somebody, make a world, and build in it
 together with friends, block by block. There is no account with any company, nothing to pay, and nothing leaves your network.
 
+![The first evening: the title, the mirror, the city, a world of one's own, its first block, and the coin that lights it](docs/pictures/first-evening.jpg)
+
+![Things to do: a race in The Chutes, the Pit in The Breakers, a machine in The Tuppenny, the wardrobe](docs/pictures/places.jpg)
+
 ## Play
 
 1. Double-click **`START.bat`**. A window says what it is doing, and the browser opens.
