@@ -60,6 +60,32 @@ Independent agents that did not build the thing play it and look at it. Same que
 
 (newest first)
 
+### 2026-12-25, after the last repairs, measured by the director on a quiet machine
+
+| Overglass, 1600x900 | median ms | 95th percentile | JavaScript | graphics chip | draw calls | triangles |
+| --- | --- | --- | --- | --- | --- | --- |
+| quality 1, ahead | 8.8 | 10.0 | 3.3 | 5.7 | 242 | 581,000 |
+| quality 2, ahead | 8.5 | 10.7 | 3.4 | 6.0 | 246 | 646,000 |
+| quality 2, left | 11.3 | 12.1 | 3.1 | 6.9 | 179 | 439,000 |
+| quality 2, behind | 9.1 | 10.1 | 2.7 | 5.2 | 112 | 285,000 |
+| quality 2, right | 10.8 | 12.0 | 2.9 | 6.9 | 143 | 388,000 |
+| quality 2, above | 7.7 | 8.8 | 3.3 | 5.2 | 218 | 605,000 |
+| quality 3, ahead | 8.8 | 9.6 | 3.7 | 5.8 | 371 | 1,051,000 |
+
+The garden behind the arrival pad, the people with real clothes and the round rim of the Glass cost half a millisecond to one and a half, depending on where one looks. The budget is 16.6. The last row was measured in a picture in which the shadows of
+the whole city were drawn anew, which happens now and then and is why it has more calls than usual.
+
+| Measure | Result | Target |
+| --- | --- | --- |
+| Server tick, 40 bots, 95th percentile | 0.76 ms | 8 ms |
+| Traffic to one client | 14.9 kB/s | 60 kB/s |
+| To the title / PRESS START to the city / into a new world | 1.7 / 3.9 / 2.5 s | 6 s each |
+| Block placed: to me / to a friend, median | 17.3 / 15.2 ms | 50 / 150 ms |
+| Page memory after ten world changes | 1.03 times | 1.3 times |
+| Blocks lost: server stopped / killed | 0 of 60 / 5 of 60, the oldest 0.4 s old | 0 / the last 2 s |
+
+One squad had seen single steps of the server of 29 to 139 ms in The Breakers while eight others were at work on the same machine. Alone, with all modules and two people fighting in the Pit for two and a half minutes, no step took more than 4.2 ms.
+
 ### 2026-12-25, after "Alone is not empty" (21 modules), measured by the director on a quiet machine
 
 | Overglass, 1600x900 | median ms | 95th percentile | JavaScript | graphics chip | draw calls | triangles |

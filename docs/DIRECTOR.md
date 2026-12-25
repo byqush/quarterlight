@@ -247,3 +247,24 @@ the director looks at it and saves a version in git.
   - A real person who comes in is worth one line and a mark on the compass, whatever else is going on in the city.
   - Clubs, races and favours name the kind of their marks, so that a mark says what it is before one gets there.
 - The first start of the round filled the memory again (eight squads, each with a server and a browser). The tools for playing look now whether the machine has room for one more page before they open it, and say so when it has none.
+
+### The last round, result (2026-12-25, commits e491f02 to b99af81)
+
+- 30 agents, 3.2 hours, no failure. 121 findings were worked on and looked at a second time by somebody who had not cured them: 98 held as handed in, 23 only after the checker had mended them. On the way the checkers repaired 88 more things. What they
+  found shows why nobody checks their own work: a cure for badges had taken honest work away from whoever flattens ground first; "Bob has left" was said at every F5 of Bob; an invitation that ran out said the game had begun when it had not; the first
+  goal of three arcade games was still out of reach for clumsy hands.
+- What an evening notices most:
+  - What a host says to everybody hangs on a sign with their name, and the place can be closed for the night with a warning.
+  - Friends stand beside each other. One yes to somebody in a party brings there and into the party. The page Here says who is in other worlds.
+  - A freed door rests for three seconds, and the key that opens the last bolt throws nobody through it.
+  - In a race a held pedal is third and gets no medal. The result card says one thing, and speaks of Fen when somebody stopped for her.
+  - The first block sits on the ground, a copy goes into a wall, a flower no longer catches the block, and a ready game is one step back.
+  - The atlas answers a word. A world of one's own has a picture with its marquee burning, and a celebration that broke off is told again.
+  - Behind the arrival pad there is a garden. People without a name wear clothes that go together, play at the machines and step aside.
+- The director put in what the squads asked of each other, and beside that:
+  - The menu has five groups with names one can remember: Go, Yours, Create, People, System. It follows while it is open, for example when somebody has just become the host.
+  - Invitations stand for twenty seconds everywhere, and none disappears without a word.
+  - The settings of a world follow when it changes hands. A spectator reads whose points stand on the ticket. On a narrow phone titles are whole.
+- A sceptic read the kernel of the last two days and found seven faults, all cured with a test. One of them: a name with a 1 in it could be read as somebody else's.
+- Slow steps of the server that one squad had seen in The Breakers came from the crowded machine: alone no step took more than 4.2 ms.
+- Refused or left: a bank of machines nobody plays at in The Tuppenny when five real people are there; the half-metre kerb of the ring stays a step; violet stays the colour of the forecourt of The Chutes at dusk.
