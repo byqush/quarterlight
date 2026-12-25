@@ -52,6 +52,24 @@ test('a sign that is still read keeps its place, and one that was forgotten does
   assert.deepEqual([...classes], [], 'whose turn is over cannot take it back');
 });
 
+test('whoever hung a sign can take it down, while it waits and while it hangs, and the next one follows', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const hung = [], { Node: node, document: page } = globalThis, root = { dataset: {}, className: '', querySelector: () => null, classList: { toggle() {} } };
+  t.after(() => Object.assign(globalThis, { Node: node, document: page }));
+  globalThis.Node = class { classList = { add() {} }; style = { setProperty() {} }; words = []; setAttribute() {} append(...kids) { this.words.push(...kids.flatMap(k => k.words ?? k)); } remove() { const i = hung.indexOf(this); if (i >= 0) hung.splice(i, 1); } };
+  globalThis.document = { createElement: () => new Node(), createTextNode: text => text };
+  const banner = createBanners({ append: el => hung.push(el) }, root), signs = () => hung.map(el => el.words.join(' ')), [first, second] = ['One', 'Two', 'Three'].map(name => banner(name, { sub: 'here' }));
+  assert.deepEqual(signs(), ['One here']);
+  second();
+  first();
+  assert.deepEqual(signs(), ['Three here'], 'the second never hung');
+  first();
+  t.mock.timers.tick(3799);
+  assert.deepEqual(signs(), ['Three here'], 'the timers of the first are gone with it, and taking it down twice takes down no other');
+  t.mock.timers.tick(400);
+  assert.deepEqual(signs(), []);
+});
+
 test('bad news goes first, everything else in its order', () => {
   const list = [{ kind: 'info', n: 1 }, { kind: 'good', n: 2 }, { kind: 'bad', n: 3 }, { kind: 'bad', n: 4 }], order = [];
   while (list.length) order.push(nextToast(list).n);

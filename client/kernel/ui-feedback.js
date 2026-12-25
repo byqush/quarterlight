@@ -104,7 +104,7 @@ export function createToasts(lane, room = () => MAX_TOASTS) {
  * Signs over the world, one at a time. banner(title, opts) shows a lit marquee across the top of the screen.
  * banner(run), with a function instead of a title, lets another sign wait in the same line, so that two never cover each other: when it is its turn,
  * run({ layer, end, hold }) draws into layer and calls end() when it is over. hold() says that it still stands there and is read: without that a turn ends after
- * STAGE_LIMIT, and the next sign would lie on it. The answer is a function that gives the turn up, before or while it is used.
+ * STAGE_LIMIT, and the next sign would lie on it. The answer to both is a function that takes the sign away, while it waits or while it hangs.
  */
 export function createBanners(layer, root) {
   const queue = [];
@@ -138,14 +138,16 @@ export function createBanners(layer, root) {
     const el = h('div.banner', { class: `tone-${tone}`, role: 'status', style: { '--chars': String(Math.max(8, [...title].length)) } },
       h('i.bulbs.chase', { 'aria-hidden': 'true' }), h('div.banner-face', null, h('strong.banner-title', null, title), sub ? h('span.banner-sub', null, sub) : null), h('i.bulbs.chase', { 'aria-hidden': 'true' }));
     place.append(el);
-    setTimeout(() => el.classList.add('is-leaving'), ms);
-    setTimeout(() => { el.remove(); end(); }, ms + 320);
+    const timers = [setTimeout(() => el.classList.add('is-leaving'), ms), setTimeout(() => { el.remove(); end(); }, ms + 320)];
+    return () => { timers.forEach(clearTimeout); el.remove(); };
   }
 
   return function banner(title, { sub = '', tone = 'bulb', ms = 3800 } = {}) {
     if (typeof title === 'function') return stage(title);
     const b = { title: String(title), sub: String(sub ?? ''), tone: TONES.includes(tone) ? tone : 'bulb', ms: Math.min(STAGE_LIMIT - 1000, Math.max(800, Number(ms) || 3800)) };
-    stage(turn => show(b, turn));
+    let down = null;
+    const off = stage(turn => { down = show(b, turn); });
+    return () => { down?.(); off(); };
   };
 }
 
