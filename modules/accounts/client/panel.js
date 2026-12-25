@@ -47,7 +47,7 @@ export function createPanel(a) {
     return () => { leave(); show = null; };
   }
 
-  const panel = app.ui.panel({ id: 'accounts.you', title: 'You', icon: 'id-card', size: 'lg', menu: { label: 'You and your account', order: 10, group: 'me' }, mount });
+  const panel = app.ui.panel({ id: 'accounts.you', title: 'You', icon: 'id-card', size: 'lg', menu: { label: 'You and your account', order: 10, group: 'yours' }, mount });
 
   return {
     tab(t) {

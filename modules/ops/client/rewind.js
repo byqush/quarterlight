@@ -227,7 +227,7 @@ export function createRewind(ops) {
     return () => { gone = true; clearTimeout(timer); maps.clear(); };
   }
 
-  const panel = ui.panel({ id: 'ops.rewind', title: 'Rewind', icon: 'cassette-tape', size: 'lg', menu: { label: 'Rewind this world', order: 21, group: 'play' }, when: mayHere, mount });
+  const panel = ui.panel({ id: 'ops.rewind', title: 'Rewind', icon: 'cassette-tape', size: 'lg', menu: { label: 'Rewind this world', order: 40, group: 'create' }, when: mayHere, mount });
   return { /** Opens the tape of a world: whoever manages it may look, also from elsewhere. */ rewind(worldId) { panel.open({ world: worldId ?? here()?.id }); } };
 }
 

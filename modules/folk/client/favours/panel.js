@@ -6,7 +6,7 @@ export function createPanel(folk, favours) {
   let body = null;
 
   const panel = app.ui.panel({
-    id: 'folk.favours', title: 'Favours', icon: 'heart-handshake', size: 'lg', menu: { label: 'Favours', order: 30, group: 'play' },
+    id: 'folk.favours', title: 'Favours', icon: 'heart-handshake', size: 'lg', menu: { label: 'Favours', order: 30, group: 'yours' },
     mount(el) { body = el; draw(); favours.refresh(); return () => { body = null; }; },
   });
 

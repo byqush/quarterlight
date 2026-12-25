@@ -66,7 +66,7 @@ export function createCopies({ app }) {
   }
 
   const panel = app.ui.panel({
-    id: 'net.copies', title: 'Rooms of this world', icon: 'layers', size: 'sm', key: 'KeyU', menu: { label: 'Rooms of this world', order: 60, group: 'World' },      // on a phone the title takes two lines, see together.css
+    id: 'net.copies', title: 'Rooms of this world', icon: 'layers', size: 'sm', key: 'KeyU', menu: { label: 'Rooms of this world', order: 70, group: 'people' },      // on a phone the title takes two lines, see together.css
     when: () => Boolean(app.store.get('world')),
     mount(el) {
       let drawn = '', open = true;

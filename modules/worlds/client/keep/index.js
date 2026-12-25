@@ -161,7 +161,7 @@ export function setupKeep(app, c) {
 
   const panel = ui.panel({
     id: 'worlds-keep', title: 'World settings', icon: 'sliders-horizontal', size: 'lg', side: 'right', key: 'KeyL',
-    menu: { label: 'World settings', order: 20, group: 'play' }, when: keeper, mount,
+    menu: { label: 'World settings', order: 20, group: 'create' }, when: keeper, mount,
   });
   app.input.action('worlds.keep-other', { label: 'World settings', group: 'Panels', keys: ['KeyL'], hidden: true, when: () => !keeper() && !!store.get('world') },
     { down: () => ui.toast(whose(store.get('world')), { icon: 'sliders-horizontal' }) });

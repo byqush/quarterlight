@@ -254,7 +254,7 @@ export function create(eco) {
     return () => { view.last = items().at(-1)?.id ?? null; off(); clearInterval(spell); closeMoney?.(); side.drop(); };
   }
 
-  const panel = app.ui.panel({ id: 'economy.bag', title: 'Bag', icon: 'backpack', size: 'lg', key: 'KeyI', menu: { label: 'Bag', order: 20 }, when: () => app.store.get('mode') !== 'title', mount });
+  const panel = app.ui.panel({ id: 'economy.bag', title: 'Bag', icon: 'backpack', size: 'lg', key: 'KeyI', menu: { label: 'Bag', order: 21, group: 'yours' }, when: () => app.store.get('mode') !== 'title', mount });
   let pocket = null;
   try { pocket = createPocket(eco); } catch (err) { app.log.error('the pocket could not be sewn in', err); }        // the bag works without it
   return { open: stackId => panel.open(typeof stackId === 'string' ? { stack: stackId } : undefined), pocket };

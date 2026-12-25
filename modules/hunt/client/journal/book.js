@@ -105,7 +105,7 @@ export function createBook(hunt, { place }) {
   }
 
   const panel = app.ui.panel({
-    id: 'hunt.journal', title: 'Journal', icon: 'book-open', size: 'lg', key: 'KeyJ', menu: { label: 'Journal', order: 15, group: 'play' },
+    id: 'hunt.journal', title: 'Journal', icon: 'book-open', size: 'lg', key: 'KeyJ', menu: { label: 'Journal', order: 15, group: 'yours' },
     mount(el, data) {
       if (FILL[data]) tab = data;
       if (hunt.page?.traces.length === 1) open.add(hunt.page.traces[0].id);      // the first one lies open

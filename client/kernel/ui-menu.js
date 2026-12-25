@@ -5,7 +5,7 @@ import { deviceOf, signOf } from './ui-signs.js';
 import { passes } from './interact.js';
 
 const HOME = 'overglass';
-const GROUPS = [['play', 'Play'], ['create', 'Create'], ['people', 'People'], ['me', 'Me'], ['world', 'World'], ['system', 'System']];
+const GROUPS = [['play', 'Go'], ['yours', 'Yours'], ['create', 'Create'], ['people', 'People'], ['system', 'System']];
 const MANY = 14;                // entries from which the cabinet gets wider and stands in three columns
 const LOW = 40;                 // fewer lines of text than this fit on the screen, because it is small or the text is big: the list needs the room of the sign
 const fits = name => name.length <= 16 && name.split(' ').every(word => word.length <= 8);        // on two lines under a round button of a phone
