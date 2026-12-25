@@ -20,7 +20,7 @@ The organisation: one director, 20 leads (L01 to L20), 100 workers (W01.1 to W20
 | Alone is not empty | L14, L17, L19, L12, L05, L11 and others: nine new things, and the repairs from round 1; each step checked by a second agent | done 2026-12-25, 2,300 tests |
 | Readers of the new code | six readers, six opponents | done 2026-12-25: 28 findings, all held, all cured |
 | Judges, round 2, and the last repairs | ten strangers and an editor; fifteen repairers with disjoint files and fifteen checkers | done 2026-12-25: 121 points cured, 2,477 tests in 254 files, all six journeys complete |
-| Judges, round 3 | five strangers on the finished state, and a sceptic for the last server code | |
+| Judges, round 3, and a small last round | five strangers on the finished state, a sceptic for the last server code; five repairers and five checkers | done 2026-12-25: all nine questions went up, 47 of 48 findings and three faults of the server cured |
 | Final check | clean install, launcher, guide, results | |
 
 Each wave: a lead plans and writes the skeleton, five workers build in parallel on disjoint files, the lead integrates and polishes, a wave integrator checks everything together,
@@ -271,3 +271,26 @@ the director looks at it and saves a version in git.
 - A sceptic read the kernel of the last two days and found seven faults, all cured with a test. One of them: a name with a 1 in it could be read as somebody else's.
 - Slow steps of the server that one squad had seen in The Breakers came from the crowded machine: alone no step took more than 4.2 ms.
 - Refused or left: a bank of machines nobody plays at in The Tuppenny when five real people are there; the half-metre kerb of the ring stays a step; violet stays the colour of the forecourt of The Chutes at dusk.
+
+### The third jury, a sceptic, and the last small round (started 2026-12-25, from commit 85362fa)
+
+- Five strangers, 68 minutes, 48 findings, sorted by the director. The scores are in `docs/BENCHMARKS.md`: all nine questions went up, and nobody gave less than 8. What they found was no longer that something is missing, but that two things speak at
+  once or one key means two things.
+- What they taught the platform stands in `docs/CONTRACT.md`, "What the last jury taught us". The short form: while a sentence asks for something, the key does that; a place says what it is worth; one event is one message; nothing covers an offer that runs out.
+- Eleven findings the director cured alone, because they lie in the kernel and in the first steps. The others went to five squads with files of their own, each checked by somebody else (`.tmp/round6-run.js`): ready games among friends;
+  the Collectors and the Hunt; friends and the coin; the race, the flights and the connection; the Pit and the arcade.
+- Ten agents, 85 minutes, no failure. Again no package was whole before somebody else had looked at it. Two cures helped only half: the mark in the shaft was right, but a simulated pilot who follows nothing else fell twelve times, and flies through at the
+  first try now that it stands where the wind is widest; the Pit went easy on a newcomer on the very first visit only, and the first defeat put three machines in front of them again. Two cures had made something else worse: an offer covered Mute, Block and Report
+  on a phone, and a bell rung during a lesson brought every voice back at once. All four are mended.
+- What an evening notices most:
+  - At a door under a hood the key turns to the meter instead of carrying one off, and no raid begins in the middle of a newcomer's lesson.
+  - A swipe back on a phone goes back one page of the menu. Before, it threw the whole game away.
+  - In a race nobody waits for whoever has driven here before, so a place says something. The card can be closed with a key, and the same race is one key away for as long as one sits in the cart.
+  - The Pit pays four coins for every wave cleared, whatever happens after, and a newcomer meets the first machines one by one.
+  - Up to five people in a world are all asked when somebody starts a game there, and Hold the Lamp throws out whoever only blocks it.
+  - Whoever comes to the server is named once to everybody in other worlds, and the party goes along when somebody lights a world.
+- A sceptic read the server code of the last days, ran 25 simulated evenings with 111,000 messages and tried to cheat. Nobody was locked out, paid twice or robbed. Three real faults, all cured with a test that fails without the cure:
+  - An honest race with a line that stood still for three seconds in the middle counted as a forged one: no time, no medal, no coins. The silence shows only in the first report after it, but it belongs to every gate in the queue.
+  - Whoever came down into the Pit in the last second of a wave with a plate could lose all of what they earned after it instead of half.
+  - A changed page could play the arcade in slow motion, as long as it spoke only every two seconds. A rest is known now by going on where it stopped, and a run has eight of them.
+- Left on purpose: Escape with a frame of Select in the hand opens the menu. The browser takes that key to free the mouse, so the hold is gone anyway; the right mouse button and Ctrl+D put the frame away.
