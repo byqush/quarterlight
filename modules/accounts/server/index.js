@@ -39,6 +39,7 @@ export default {
     k.provide('accounts', {
       award: (userId, badgeId) => a.badges.award(userId, badgeId),
       badges: userId => a.data.badges.of(userId),
+      shaping: userId => a.badges.shaping(userId),          // whoever moves earth with a tool places no blocks
       clean,
       muted: userId => a.safety.muted(userId),
       blocked: (x, y) => a.privacy.blocked(x, y),           // whoever blocks a moderator still reads what that moderator says in the room

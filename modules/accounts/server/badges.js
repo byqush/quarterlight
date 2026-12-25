@@ -243,6 +243,8 @@ export function createBadges(a) {
 
   return {
     award,
+    /** Has this person a tool in the hand that moves earth? What it moves is no block somebody has placed. */
+    shaping: userId => shaping.has(userId),
     /** For cards: the badges somebody wears, at most three, and how many there are. A secret one keeps its secret. */
     shown: userId => ({
       pins: pins(userId).map(id => (secrets.has(id) ? { ...pick(secrets.get(id), ['id', 'icon', 'tone', 'group', 'shape']), ...VEILED } : wire(defs.get(id)))),

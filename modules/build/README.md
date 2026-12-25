@@ -89,7 +89,7 @@ Without `y` it stands on the ground of its new place; at `joint` a small light s
 
 `stamp(room, blueprintId, [x, y, z], { rot = 0, mirror = '', by = null })` puts a blueprint down, lowest corner first, and returns `{ blocks, things }`: how much really changed.
 
-Bus: `build:first { userId, worldId }` once in the life of an account, `build:blueprint { userId, id }`, `build:raised { room, blueprintId, userIds }`.
+Bus: `build:first { userId, worldId }` once in the life of an account, for a block that was laid (not for digging and not for earthworks), `build:blueprint { userId, id }`, `build:raised { room, blueprintId, userIds }`.
 
 Prop: `build:cornerstone` with `{ title, names, more, blocks, at }`. It cannot be placed by hand.
 

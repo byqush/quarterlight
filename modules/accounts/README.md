@@ -19,7 +19,7 @@ Accounts made over the network never get the role by themselves; the server wind
 
 ## Service `accounts`
 
-**Server:** `award(userId, badgeId)` true when new, `badges(userId)` -> `[{ id, at }]`, `clean(text, { strict })` -> `{ text, ok, reason }` for every text others can read,
+**Server:** `award(userId, badgeId)` true when new, `badges(userId)` -> `[{ id, at }]`, `shaping(userId)` true while a tool for earthworks is in the hand (what it moves is no block somebody has placed), `clean(text, { strict })` -> `{ text, ok, reason }` for every text others can read,
 `muted(userId)` -> false or `{ until, reason, say }` (`say` is a finished sentence for that person), `allows(to, what, from)` with `whisper`, `invite`, `trade` or `where`,
 `blocked(a, b)` either way. `blocked` is false when the blocked person is staff, so that they can do their work; whispers and letters between the two are stopped by `allows`.
 
