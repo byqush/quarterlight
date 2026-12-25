@@ -10,6 +10,7 @@ const HOME = 'overglass';
 const FALL = 1.05;                // seconds from the form to the inside of the glass
 const LAMPS = [0.1, 0.45];         // seconds after the form: the shaft begins to shine, and is all there is. The room goes dark as soon as the server answers, and nobody shall look at black
 const TUNNEL = 2.2;               // shortest time in the shaft, so that it is a journey and not a flicker
+const LIT = 6000;                 // ms after which the modules no longer wait for the light in the room
 const FIRST = ['Copper', 'Velvet', 'Paper', 'Midnight', 'Lucky', 'Amber', 'Static', 'Tin', 'Quiet', 'Rainy', 'Loose', 'Second', 'Late', 'Brass', 'Tilted', 'Sunday'];
 const FONTS = ['20px Bungee', '20px VT323', '500 16px Barlow'], FONTS_LATE = 2500;       // ms after which the title stands there in whatever letters there are
 const LAST = ['Fox', 'Moth', 'Lantern', 'Comet', 'Otter', 'Kite', 'Button', 'Relay', 'Sparrow', 'Marble', 'Umbrella', 'Biscuit', 'Heron', 'Pocket', 'Whistle', 'Magpie'];
@@ -18,7 +19,8 @@ const tidy = name => String(name).normalize('NFC').replace(/\s+/g, ' ').trim();
 
 export function createTitle(app) {
   const { ui } = app, { h, icon } = ui, last = id => readLast(window.localStorage, id);
-  let toCity = false;               // the second choice under CONTINUE
+  let toCity = false, lit = null;   // toCity: the second choice under CONTINUE. lit: the room is in the picture
+  const light = new Promise(done => { lit = done; });
   // The room is made here, long before it is seen: its shaders are built and the letters come while the scripts of the modules are still on their way.
   const stage = app.params.auto ? null : createStage(app);
   const letters = Promise.race([Promise.all(FONTS.map(f => document.fonts.load(f, 'Aığ'))), new Promise(done => setTimeout(done, FONTS_LATE))]).catch(() => {});
@@ -35,7 +37,8 @@ export function createTitle(app) {
     await letters;
     const calmSky = app.engine.env.override('title', { fogDensity: 0, stars: 0, clouds: 0, weather: 'clear', bloom: 1.15 }, { priority: 1000, fade: 0 });
     const warp = createWarp();
-    stage.open().then(() => app.engine._later([...app.engine.scene.children, ...samples(app.engine)]));       // now nobody is in a hurry: what the world will need is built
+    setTimeout(lit, LIT);
+    stage.open().then(() => { lit(); app.engine._later([...app.engine.scene.children, ...samples(app.engine)]); });       // now nobody is in a hurry: what the world will need is built
     const me = await new Promise(resolve => ui.screen('title', el => mount(el, stage, boot?.me ?? null, resolve)));
     app.store.set('me', me);
     leave(stage, me, calmSky, warp);
@@ -265,5 +268,5 @@ export function createTitle(app) {
     app.log.info(`Hello, ${me.name}.`);
   }
 
-  return { _run: run, _goal: goal };
+  return { _run: run, _goal: goal, _lit: () => light };
 }

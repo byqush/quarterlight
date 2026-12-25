@@ -91,6 +91,14 @@ function halt(title, text, label = 'Try again', run = () => location.reload()) {
   if (label) button.focus();
 }
 
+/** Firefox builds one program at a time while the page stands still. With nine hundred files coming in beside that, its title stood two seconds later. */
+const TITLE_FIRST = /Firefox\//.test(navigator.userAgent);
+/** From here on the files of the modules may come, see page() in server/kernel/http-files.js. */
+function nameFiles() {
+  const rest = document.getElementById('modules');
+  if (rest) document.head.append(rest.content);
+}
+
 /** Notes when a step of the start began, for tools/bench.mjs --why. */
 const mark = name => performance.mark(`ql:${name}`);
 
@@ -130,8 +138,7 @@ export async function createApp() {
   const files = await Promise.allSettled(PARTS.map(([, load]) => load()));
   try { (await fill).default(app.reg); } catch (err) { broken.push(['blocks.js', err]); }
 
-  const rest = document.getElementById('modules');
-  if (rest) document.head.append(rest.content);               // now the files of the modules may come, see page() in server/kernel/http-files.js
+  if (!TITLE_FIRST || app.params.auto) nameFiles();
   mark('building the kernel');
   PARTS.forEach(([name, , create, optional], i) => {
     if (name === 'title' && app.params.auto) optional = true;
@@ -185,6 +192,7 @@ async function boot(app, broken) {
     // The title needs nothing of the modules, so it does not wait for them: they come while somebody reads it and types a name.
     const signedIn = app.params.auto ? null : signIn(app, hello);
     signedIn?.catch(() => {});                                // the await below hears of it; until then it must not count as nobody's mistake
+    if (TITLE_FIRST && signedIn) { next('lighting the title'); await Promise.race([app.title._lit(), signedIn]); nameFiles(); }
     next('loading the modules');
     await app.modules._load(hello.modules);
     app.blockInfo = buildBlockInfo(app.reg);

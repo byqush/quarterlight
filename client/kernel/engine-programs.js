@@ -13,6 +13,34 @@ const AT_ONCE = 6;                      // programs being built while later() st
 const MEET = 4;                         // programs met per picture. The first one waits until the card has caught up, the others then cost next to nothing
 const LOOK_AGAIN = 10;                  // ms between two questions whether everything is built
 const PATIENCE = 10000;                 // ms: after that a program is waited for in the old way, or a thing might stay out of sight for good
+const BUILT = 0x91B1;                   // COMPLETION_STATUS_KHR
+
+/**
+ * Firefox cannot be asked whether a program is built (it has no KHR_parallel_shader_compile). three.js then takes every program for ready at once, and the
+ * page stands still until everything that was ordered is done. But there the card does one thing after the other, so a fence behind the order answers the
+ * same question, and asking it costs nothing. From here on nobody has to know the difference, but for one thing: such a card builds one program at a
+ * time, and whoever asks for the mistakes in one waits for all that were ordered after it. True when this was needed.
+ */
+export function askByFence(gl) {
+  if (gl.getExtension('KHR_parallel_shader_compile')) return false;
+  const { getExtension, linkProgram, getProgramParameter } = gl, fences = new WeakMap();
+  gl.getExtension = name => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: BUILT } : getExtension.call(gl, name));
+  gl.linkProgram = p => {
+    linkProgram.call(gl, p);
+    fences.set(p, gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
+    gl.flush();
+  };
+  gl.getProgramParameter = (p, what) => {
+    if (what !== BUILT) return getProgramParameter.call(gl, p, what);
+    const fence = fences.get(p);
+    if (!fence || gl.isContextLost()) return true;
+    if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+    fences.delete(p);
+    gl.deleteSync(fence);
+    return true;
+  };
+  return true;
+}
 
 /**
  * Deleting a program that is still being built makes the browser write "glGetProgramiv: Program object expected" into the console, because it asks
@@ -73,7 +101,7 @@ export function createGuard(renderer, { lost, shadows, clock = () => performance
   return paint => {
     if (seen !== renderer.info.programs) { dark.clear(); listen(); }
     if (dark.size) {
-      for (const p of dark) if (p.isReady()) dark.delete(p);
+      for (const p of dark) if (!p.program || p.isReady()) dark.delete(p);        // without one: its thing has gone, and nobody will ever hear that it is ready
       if (!dark.size) shadows();
     }
     on = true;
@@ -99,9 +127,9 @@ const bodiesOf = thing => ({
   traverseVisible() {},                 // here three.js would look for lamps that the thing brings along: all light comes from the scene around it
 });
 
-/** scene and camera: those of the world. shadows: draws the map of shadows anew. */
-export function createPrograms({ renderer, scene, camera, report, shadows = () => {} }) {
-  const met = new WeakSet();            // programs whose first use is behind us
+/** scene and camera: those of the world. single: this card builds one program at a time, see askByFence. shadows: draws the map of shadows anew. */
+export function createPrograms({ renderer, scene, camera, report, single = false, shadows = () => {} }) {
+  const met = new WeakSet(), atOnce = single ? 1 : AT_ONCE;      // met: programs whose first use is behind us
   let waiting = [];
   const lost = () => renderer.getContext().isContextLost(), world = createGuard(renderer, { lost, shadows });
   const missing = () => renderer.info.programs.filter(p => !p.isReady()).length;
@@ -140,7 +168,7 @@ export function createPrograms({ renderer, scene, camera, report, shadows = () =
     frame() {
       if (lost()) return;
       meet();
-      if (!waiting.length || missing() >= AT_ONCE) return;
+      if (!waiting.length || missing() >= atOnce) return;
       const next = waiting.shift();
       try { order(typeof next === 'function' ? next() : next); } catch (err) { report('kernel', err, 'ordering shaders'); }
     },

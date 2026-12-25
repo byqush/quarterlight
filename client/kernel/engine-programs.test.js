@@ -2,7 +2,7 @@
 //   node tools/test.mjs client/kernel/engine-programs.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGuard, createPrograms, deletePatiently } from './engine-programs.js';
+import { askByFence, createGuard, createPrograms, deletePatiently } from './engine-programs.js';
 import { openBrowser } from '../../tools/lib-browser.mjs';
 import { server } from '../../tools/testkit.mjs';
 
@@ -25,6 +25,36 @@ test('a program that is still being built is deleted later, none is deleted twic
   await tick(250);
   gl.deleteProgram(slow);
   assert.deepEqual(gone, ['done', 'slow']);
+});
+
+test('a card that cannot say whether a program is built is asked by a fence behind the order', () => {
+  const BUILT = 0x91B1, said = [], gone = [];
+  let lost = false, nr = 0;
+  const gl = {
+    SYNC_GPU_COMMANDS_COMPLETE: 1, SYNC_STATUS: 2, SIGNALED: 3, LINK_STATUS: 4, getExtension: name => (name === 'WEBGL_multi_draw' ? 'something else' : null), isContextLost: () => lost,
+    linkProgram: p => said.push(`link ${p.name}`), fenceSync: () => { said.push('fence'); return { nr: ++nr, done: false }; }, flush: () => said.push('flush'), deleteSync: f => gone.push(f.nr),
+    getSyncParameter: (f, what) => { assert.equal(what, 2); f.asked = true; fences.add(f); return f.done ? 3 : 5; }, getProgramParameter: (p, what) => { assert.notEqual(what, BUILT, 'this card does not know the question'); return `${p.name} ${what}`; },
+  }, fences = new Set();
+  assert.equal(askByFence(gl), true);
+  assert.equal(gl.getExtension('WEBGL_multi_draw'), 'something else');
+  const { COMPLETION_STATUS_KHR: question } = gl.getExtension('KHR_parallel_shader_compile'), lamp = { name: 'lamp' }, door = { name: 'door' };
+  assert.equal(question, BUILT, 'the number three.js asks with');
+  gl.linkProgram(lamp);
+  assert.deepEqual(said, ['link lamp', 'fence', 'flush'], 'the fence stands behind the order, and both are on their way');
+  assert.equal(gl.getProgramParameter(lamp, BUILT), false);
+  assert.equal(gl.getProgramParameter(lamp, 4), 'lamp 4', 'every other question goes to the card');
+  for (const f of fences) f.done = true;
+  assert.equal(gl.getProgramParameter(lamp, BUILT), true);
+  fences.clear();
+  assert.equal(gl.getProgramParameter(lamp, BUILT), true);
+  assert.deepEqual([gone, fences.size], [[1], 0], 'once built, always built: the fence is given back and never asked again');
+  gl.linkProgram(door);
+  lost = true;
+  assert.equal(gl.getProgramParameter(door, BUILT), true, 'a lost card builds nothing any more, and nobody shall wait for it');
+  // A card that can be asked is left alone.
+  const link = () => {}, able = { getExtension: () => ({ COMPLETION_STATUS_KHR: BUILT }), linkProgram: link };
+  assert.equal(askByFence(able), false);
+  assert.equal(able.linkProgram, link);
 });
 
 /** A renderer whose card finishes a program when it is told to. */
@@ -62,6 +92,17 @@ test('later() keeps the number of programs being built small, and only a few tha
   assert.ok(all.every(p => p.met === 1));
 });
 
+test('a card that builds one program at a time gets one at a time, and is asked about each before the next is ordered', () => {
+  const renderer = fakeRenderer(), all = renderer.info.programs, programs = createPrograms({ renderer, scene: null, camera: null, single: true, report: assert.fail });
+  programs.later(Array.from({ length: 5 }, () => thing()));
+  for (let i = 1; i <= 5; i++) {
+    for (let n = 0; n < 3; n++) programs.frame();
+    assert.equal(all.length, i);
+    assert.deepEqual(all.map(p => p.met), [...Array(i - 1).fill(1), 0], 'whoever asks about one waits for all that were ordered after it');
+    all[i - 1].ready = true;
+  }
+});
+
 test('order() says when a thing can be drawn, built() waits for the thing and what joined it but for nothing else, and a body without corners gets no program', async () => {
   const renderer = fakeRenderer(), programs = createPrograms({ renderer, scene: null, camera: null, report: assert.fail });
   programs.order(thing(false));
@@ -96,7 +137,7 @@ test('a thing whose program is still being built is left out of the picture, and
   let now = 0, anew = 0, lost = false;
   const drawn = [], renderer = { info: { programs: [] }, renderBufferDirect(eye, around, geometry, material) { material.program.getUniforms(); drawn.push(material.name); } };
   const guard = createGuard(renderer, { lost: () => lost, shadows: () => { anew++; }, clock: () => now });
-  const born = name => { const p = { ready: false, isReady: () => p.ready, getUniforms: () => 'its variables' }; renderer.info.programs.push(p); return { name, program: p }; };
+  const born = name => { const p = { ready: false, program: {}, isReady: () => p.ready, getUniforms: () => 'its variables' }; renderer.info.programs.push(p); return { name, program: p }; };
   const picture = (...list) => { drawn.length = 0; guard(() => { for (const [m, around] of list) renderer.renderBufferDirect(null, around, null, m, null, null); }); return [...drawn]; };
   const pet = born('pet'), wheel = born('wheel'), scene = {};
   wheel.program.ready = true;
@@ -114,6 +155,15 @@ test('a thing whose program is still being built is left out of the picture, and
   assert.deepEqual(picture([cat, scene]), ['cat']);
   picture([cat, scene]);
   assert.equal(anew, 1, 'once');
+  // A thing that goes away before its program was ready takes the program with it. Nobody waits for that one.
+  const bird = born('bird'), hen = born('hen');
+  picture([bird, null], [hen, null]);
+  bird.program.program = undefined; bird.program.isReady = () => null;
+  picture();
+  assert.equal(anew, 1);
+  hen.program.ready = true;
+  picture();
+  assert.equal(anew, 2, 'the shadow of the hen is not forgotten over the bird');
 
   // A program that is never done would keep its thing out of sight for good, and a card that was lost answers nothing.
   const late = born('late'), blind = born('blind');

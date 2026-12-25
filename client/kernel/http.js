@@ -17,7 +17,7 @@ export function createHttp(app, fetcher = (...a) => fetch(...a)) {
     let res;
     try {
       res = await fetcher(path, {
-        method, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT),
+        method, credentials: 'same-origin', signal: AbortSignal.timeout(TIMEOUT),
         headers: body === undefined ? { accept: 'application/json' } : { accept: 'application/json', 'content-type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
       });

@@ -2,7 +2,7 @@
 // and offers app.engine as described in types/kernel.d.ts.
 import * as THREE from 'three';
 import { createLoop } from './engine-loop.js';
-import { createPrograms, deletePatiently } from './engine-programs.js';
+import { askByFence, createPrograms, deletePatiently } from './engine-programs.js';
 import { createEnv } from './engine-env.js';
 import { createSky, makeNoiseTexture } from './engine-sky.js';
 import { createShadow } from './engine-shadow.js';
@@ -36,6 +36,7 @@ function findCanvas() {
 export function createEngine(app) {
   const params = app.params ?? {}, canvas = findCanvas();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, depth: false, stencil: false, powerPreference: 'high-performance' });
+  const single = askByFence(renderer.getContext());                // before three.js orders its first program, because then it looks how one asks
   deletePatiently(renderer.getContext());
   // Copying a texture (the shadow map, every picture), three.js asks the card for these five as long as nobody has set them, and the first picture of a world would wait for the answers.
   for (const name of ['ROW_LENGTH', 'IMAGE_HEIGHT', 'SKIP_PIXELS', 'SKIP_ROWS', 'SKIP_IMAGES']) renderer.state.pixelStorei(renderer.getContext()[`UNPACK_${name}`], 0);
@@ -52,7 +53,7 @@ export function createEngine(app) {
   const ownerNow = () => app.owner ?? 'kernel', report = (owner, err, where) => app._report(owner, err, where);
   const loop = createLoop({ owner: ownerNow, report });
   const env = createEnv({ now: () => app.net?.now() ?? Date.now(), still: params.still === true });
-  const programs = createPrograms({ renderer, scene, camera, report, shadows: () => shadow.touch() });
+  const programs = createPrograms({ renderer, scene, camera, report, single, shadows: () => shadow.touch() });
   const noise = makeNoiseTexture(), sky = createSky({ scene, noise, uniforms }), shadow = createShadow({ renderer, scene, uniforms, clock: () => time });
   const screen = createScreen(renderer, programs), post = createPost({ renderer, draw: screen, world: programs.world, scene, camera, noise, uniforms, report, owner: ownerNow });
   const stats = createStats(), timer = createGpuTimer(renderer.getContext()), look = {};
