@@ -5,6 +5,7 @@
 //   { event, who(p, k), key, mark(p, userId) }               counts different things: people, worlds, places
 //   { event, who(p, k), key, best(p) }                       keeps the highest value
 //
+// arriving: earned by coming in, so nobody was away although the world is not open yet.
 // who gives a user id, a list of them, or nothing. Which badges a counter leads to stands in their definitions (key and goal).
 // Blocks and things are not here: they come so often that badges.js collects them first.
 
@@ -40,8 +41,8 @@ export function watchOwners(k) {
 
 export const RULES = [
   // ── people ──
-  { event: 'user:signup', who: p => p.user.id, badge: 'accounts:own-name' },
-  { event: 'user:claim', who: p => p.user.id, badge: 'accounts:own-name' },
+  { event: 'user:signup', who: p => p.user.id, badge: 'accounts:own-name', arriving: true },
+  { event: 'user:claim', who: p => p.user.id, badge: 'accounts:own-name', arriving: true },
   { event: 'user:update', who: p => p.user.id, when: p => Boolean(p.patch.bio), badge: 'accounts:introduced' },
   { event: 'avatars:chosen', who: p => p.userId, badge: 'accounts:look' },
   { event: 'accounts:met', who: p => [p.a, p.b], key: 'met', mark: (p, me) => (me === p.a ? p.b : p.a) },
@@ -82,7 +83,8 @@ export const RULES = [
   { event: 'race:mile', who: p => p.userId, badge: 'accounts:mile' },
   { event: 'arcade:score', who: p => p.userId, key: 'cabinets', mark: p => p.cabinet },
   { event: 'arcade:score', who: p => p.userId, when: p => Boolean(p.record), badge: 'accounts:record' },
-  { event: 'combat:kill', who: p => idOf(p.by), when: p => idOf(p.target) !== idOf(p.by), badge: 'accounts:duel' },
+  { event: 'combat:wave', who: p => idsOf(p.players), badge: 'accounts:duel' },                      // the first cleared wave. A single machine is no fight won
+  { event: 'combat:kill', who: p => idOf(p.by), when: p => p.kind === 'player' && idOf(p.target) !== idOf(p.by), badge: 'accounts:duel' },
   { event: 'combat:wave', who: p => idsOf(p.players), when: p => p.wave >= WAVE, badge: 'accounts:wave' },
   { event: 'motion:course', who: p => p.userId, when: p => Boolean(p.medal), badge: 'accounts:course' },
 

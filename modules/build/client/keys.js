@@ -2,6 +2,8 @@
 //
 // Names: turn, turnBack, tip, shape, shapeBack, copy, cut, paste, all, remove, up, down, left, right, further, closer, extra.
 
+import { hands } from './hands.js';
+
 const BUILDING = [
   // name, label, keys, pad
   ['turn', 'Turn', ['KeyR'], 'Right'], ['turnBack', 'Turn the other way', ['Shift+KeyR']], ['tip', 'Upside down', ['KeyT']],
@@ -13,6 +15,14 @@ const BUILDING = [
 
 /** What the buttons of a gamepad do while LB is held: name, button. The bar shows them, see place/signs.js. The last two only while the tool has a size, core.sizes(). */
 export const LAYER = [['shelf', 'Y'], ['tool', 'X'], ['undo', 'B'], ['redo', 'A'], ['extra', 'Up'], ['smaller', 'Left'], ['larger', 'Right']];
+/**
+ * The mouse without a mouse. Actions of their own, not a second key of the others: so the settings, the handbook and the signs of the bar can name them, and
+ * place/signs.js shows these to whoever builds with the keyboard alone. name, label, keys: the second one lies between the numbers that turn the view.
+ */
+export const BARE = [
+  ['main', 'Place without a mouse', ['BracketLeft', 'Numpad5']], ['alt', 'Take away without a mouse', ['BracketRight', 'Numpad0']], ['pick', 'Take one like it without a mouse', ['Backslash']],
+  ['prev', 'Higher without a mouse', ['Equal', 'NumpadAdd']], ['next', 'Lower without a mouse', ['Minus', 'NumpadSubtract']],
+];
 const GROW_WAIT = 380, GROW_MS = 90;   // held longer than the first, the size goes on changing, once every so many ms
 const TAP_MS = 400;                    // LB held longer than this was held to look at the signs, not to change the slot
 
@@ -22,19 +32,27 @@ export function bindKeys(app, core) {
 
   input.action('build.toggle', { label: 'Build', group, keys: ['KeyB'], pad: 'RS' }, { down: () => core.toggle() });
 
+  // The kernel turns a tap into a click at the crosshair. Here a finger means the place it touches: client/thumbs/fingers.js.
   for (const [button, label, keys, pad] of [['main', 'Place', ['Mouse0'], 'RT'], ['alt', 'Take away', ['Mouse2'], 'LT'], ['pick', 'Take one like what you look at', ['Mouse1'], 'Y']]) {
     input.action(`build.${button}`, { label, group, keys, pad, when }, {
-      down: e => core.pointer({ button, down: true, ...mods(e) }), up: e => core.pointer({ button, down: false, ...mods(e) }),
+      down: e => { if (e?.pointerType === 'touch') return; if (e?.type === 'mousedown') hands.mouse(); core.pointer({ button, down: true, ...mods(e) }); }, up: e => core.pointer({ button, down: false, ...mods(e) }),
     });
   }
-  input.action('build.next', { label: 'Next in the bar', group, keys: ['WheelDown'], pad: 'RB', when }, { down: e => core.wheel(1, mods(e)) });
+  for (const [name, label, keys] of BARE) {
+    const turn = name === 'prev' ? -1 : name === 'next' ? 1 : 0;
+    input.action(`build.bare.${name}`, { label, group, keys, when }, {
+      down: e => { hands.keys(); if (turn) core.wheel(turn, mods(e)); else core.pointer({ button: name, down: true, ...mods(e) }); },
+      up: e => { if (!turn) core.pointer({ button: name, down: false, ...mods(e) }); },
+    });
+  }
+  input.action('build.next', { label: 'Next in the bar', group, keys: ['WheelDown'], pad: 'RB', when }, { down: e => { if (e?.type === 'wheel') hands.mouse(); core.wheel(1, mods(e)); } });
   // On a gamepad LB is two things: a tap goes back in the bar, and while it is held the four buttons mean something else (LAYER below).
   let layer = false, used = false, since = 0;
   input.action('build.prev', { label: 'Previous in the bar', group, keys: ['WheelUp'], pad: 'LB', when }, {
-    down(e) { if (e?.type === 'pad') { layer = true; used = false; since = performance.now(); } else core.wheel(-1, mods(e)); },
+    down(e) { if (e?.type === 'pad') { layer = true; used = false; since = performance.now(); return; } if (e?.type === 'wheel') hands.mouse(); core.wheel(-1, mods(e)); },
     up(e) { if (layer && !used && e?.type !== 'released' && performance.now() - since < TAP_MS) core.wheel(-1, mods(e)); layer = false; },
   });
-  for (let i = 0; i < 9; i++) input.action(`build.slot${i + 1}`, { label: `Slot ${i + 1}`, group, keys: [`Digit${i + 1}`], when, hidden: i > 0 }, { down: () => core.setSlot(i) });
+  for (let i = 0; i < 9; i++) input.action(`build.slot${i + 1}`, { label: `Slot ${i + 1}`, group, keys: [`Digit${i + 1}`], when, hidden: i > 0 }, { down: () => core.chooseSlot(i) });
 
   input.action('build.tool', { label: 'Next tool', group, keys: ['KeyZ'], when }, { down: () => core.nextTool(1) });
   input.action('build.toolBack', { label: 'Previous tool', group, keys: ['Shift+KeyZ'], when }, { down: () => core.nextTool(-1) });

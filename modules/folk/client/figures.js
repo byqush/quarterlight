@@ -16,6 +16,7 @@ const TURN = 7;                               // how fast a body turns
 export function create(folk) {
   const { app } = folk, { THREE, scene, camera } = app.engine, all = new Map(), group = new THREE.Group(), eye = new THREE.Vector3(), plates = createPlates(folk);
   let far = null, order = [], dressed = false, count = 0;
+  const voices = [];                          // people without a body of ours who say something: a bubble and nothing else
   group.name = 'folk';
   scene.add(group);
 
@@ -61,7 +62,8 @@ export function create(folk) {
       else if (!want && f.avatar && now > f.idle) { f.avatar.dispose(); f.avatar = null; }
       if (f.close) notice(f, people, now);
     }
-    plates.choose(order, people);
+    for (const v of voices) v.d = Math.hypot(v.pose.x - eye.x, v.pose.y + 1.2 - eye.y, v.pose.z - eye.z);
+    plates.choose(voices.length ? [...order, ...voices] : order, people);
   });
 
   function turnTo(f, goal, dt) {
@@ -90,8 +92,10 @@ export function create(folk) {
   }
 
   app.engine.onUpdate(dt => {
-    if (!all.size) { if (count) { count = 0; far.count(0); } return; }
+    if (!all.size && count) { count = 0; far.count(0); }
+    if (!all.size && !voices.some(v => v.said)) return;
     const now = folk.now();
+    for (const v of voices) if (v.said && now > v.saidUntil) v.hush();
     camera.updateMatrixWorld();
     eye.setFromMatrixPosition(camera.matrixWorld);
     let n = 0;
@@ -139,6 +143,17 @@ export function create(folk) {
       all.set(f.id, f);
       dressed = false;
       return f;
+    },
+    /** Somebody without a name and without a body of ours speaks: { pose (theirs to move), say(text, ms), tall(k), hush() }. */
+    voice() {
+      const pose = { x: 0, y: -1e5, z: 0 }, sign = plates.make({ name: '', kind: 'stranger' }), v = {
+        id: `voice.${voices.length}`, kind: 'stranger', pose, look: { tall: 1 }, sign, close: false, avatar: null, d: 1e9, said: '', saidUntil: 0, loud: false,
+        tall(k) { v.look.tall = k; },
+        say(text, ms = 4200) { v.said = text; v.saidUntil = folk.now() + ms; sign.text.textContent = text; sign.looked = false; choose(1); },
+        hush() { v.said = ''; v.saidUntil = 0; v.loud = false; plates.choose([...order, ...voices], app.players.all()); },
+      };
+      voices.push(v);
+      return v;
     },
     get: id => all.get(id) ?? null,
     all: () => [...all.values()],

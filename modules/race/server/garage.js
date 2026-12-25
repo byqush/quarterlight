@@ -49,8 +49,10 @@ export function create(race) {
   });
 
   // ── what is earned ──────────────────────────────────────────────────────
+  /** Hands over what is earned by these things. Answers the parts that are new to them. */
+  const give = (userId, by) => (by.length ? k.db.tx(() => PARTS.filter(part => by.includes(part.by) && add(userId, part.id))) : []);
   function earned(userId, by) {
-    const fresh = PARTS.filter(part => by.includes(part.by) && add(userId, part.id)).map(part => part.title);
+    const fresh = give(userId, by).map(part => part.title);
     if (fresh.length) k.net.toUser(userId, 'notice', { text: `New in the garage, and yours: ${fresh.join(' and ')}. The turntable stands behind the yard.`, kind: 'good' });
   }
   k.bus.on('race:finish', ({ userId, track, ms, place, count }) => {
@@ -119,5 +121,5 @@ export function create(race) {
     put(PROP.display, room.world.marks['race-display']?.[0], {});
   });
 
-  return { api: { lookOf: mine, plain: () => ({ ...PLAIN }) } };
+  return { api: { lookOf: mine, owned, give, plain: () => ({ ...PLAIN }) } };
 }

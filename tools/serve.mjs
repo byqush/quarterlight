@@ -29,4 +29,4 @@ await main('node tools/serve.mjs --port 9101 --only core,race', SPEC, async opts
   if (asked) return 0;
   console.error(`The server stopped by itself (exit ${code}).`);
   return 1;
-});
+}, { words: false });

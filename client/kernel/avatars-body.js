@@ -171,10 +171,11 @@ const TROUSERS = {                                                         // he
   shorts: { to: 0.5, low: 0.032, high: 0.012 }, skirt: null, dungarees: { to: 0.085, low: 0.026, high: 0.012 }, joggers: { to: 0.12, low: 0.026, high: 0.014, gather: true },
 };
 
-export function legs(m, r, b, { skin = r.skin } = {}) {
+/** long: the way a long coat hangs (its skin function), when one is worn over all this: then everything lies closer and moves with it, or it would come through. */
+export function legs(m, r, b, { skin = r.skin, long = null } = {}) {
   const { style, color, color2 } = r.bottom, cloth = { rough: 0.9 }, k = b.limb, shaft = r.shoes.shaft ?? { boots: 0.225, hightops: 0.14 }[r.shoes.style] ?? 0;
   const tucked = shaft && TROUSERS[style] && TROUSERS[style].low < 0.03 && TROUSERS[style].to < shaft;            // narrow trousers go into tall shoes
-  const cut = tucked ? { ...TROUSERS[style], to: shaft, low: 0, gather: false } : TROUSERS[style];
+  const cut = TROUSERS[style] && { ...TROUSERS[style], ...(tucked ? { to: shaft, low: 0, gather: false } : null), ...(long ? { high: -0.016 } : null) };
   const R = y => readAt(LEG_R, y)[0] * mix(1, k, 0.85);
   m.paint(style === 'skirt' ? darker(color, 0.3) : color, cloth).loft(torsoRings(b, 0.74, style === 'dungarees' ? 0.93 : 0.9, style === 'dungarees' ? 0.027 : 0.003), { seg: 12, n: 2.4, cap: 'bottom', skin: torsoSkin });
   m.both(side => {
@@ -192,24 +193,29 @@ export function legs(m, r, b, { skin = r.skin } = {}) {
     m.loft(rings, { seg: 8, n: 2.1, cap: 'none', skin: legSkin(side) });
     if (style === 'cargo') m.bone(side > 0 ? B.legR : B.legL).paint(darker(color, 0.16), cloth).block([x + R(0.6) + 0.014, 0.53, 0], [0.032, 0.12, 0.1], 0.014);
   });
-  if (style === 'skirt') skirt(m, b, color, color2);
-  if (style === 'dungarees' && r.outer.style !== 'poncho') bib(m, b, color, color2);
+  if (style === 'skirt') skirt(m, b, color, color2, long);
+  if (style === 'dungarees' && r.outer.style !== 'poncho') bib(m, b, color, color2, long);
 }
 
 export const skirtSkin = (x, y) => [B.hips, x > 0 ? B.legR : B.legL, ramp(0.8, 0.5, y) * 0.75 * ramp(0, 0.09, Math.abs(x))];
-function skirt(m, b, color, color2) {
+function skirt(m, b, color, color2, long) {
   const [x0, f0, b0] = torsoAt(b, 0.885), thigh = b.hip + 0.088 * mix(1, b.limb, 0.85);
+  if (long) {
+    const hang = (y, e) => [y, ...torsoAt(b, 0.87).map(v => v + 0.004 + (0.86 - y) * 0.15), e];
+    m.paint(color, { rough: 0.9 }).loft([hang(0.5, { ao: 0.9 }), hang(0.525, { c: color2 }), hang(0.545, { c: color }), hang(0.66), hang(0.79), [0.9, x0 + 0.004, f0 + 0.004, b0 + 0.004]], { seg: 18, n: 2.4, cap: 'none', skin: long });
+    return;
+  }
   m.paint(color, { rough: 0.9 }).loft([
     [0.5, thigh + 0.05, 0.185, 0.2, { ao: 0.9 }], [0.525, thigh + 0.049, 0.184, 0.198, { c: color2 }], [0.545, thigh + 0.046, 0.181, 0.195, { c: color }], [0.66, 0.212 * mix(1, b.seat, 0.6), 0.172, 0.182],
     [0.79, 0.178 * b.seat, 0.13 * b.seat, 0.14 * b.seat], [0.845, ...torsoAt(b, 0.845).map(v => v + 0.007)], [0.9, x0 + 0.004, f0 + 0.004, b0 + 0.004],
   ], { seg: 18, n: 2.1, cap: 'none', wave: [9, 0.035], skin: skirtSkin });
 }
-function bib(m, b, color, color2) {
+function bib(m, b, color, color2, long) {
   const front = y => -torsoAt(b, y)[1] - 0.017, rows = [0.88, 0.98, 1.08, 1.17];
-  m.paint(color, { rough: 0.9 }).tube(rows.map(y => [0, y, front(y)]), [[0.13, 0.012], [0.112, 0.012], [0.102, 0.012], [0.096, 0.012]], { seg: 6, side: [0, 0, 1], skin: torsoSkin });
+  m.paint(color, { rough: 0.9 }).tube(rows.map(y => [0, y, front(y)]), (long ? [0.082, 0.082, 0.082, 0.082] : [0.13, 0.112, 0.102, 0.096]).map(w => [w, 0.012]), { seg: 6, side: [0, 0, 1], skin: torsoSkin });
   m.bone(B.chest).both(() => {
-    m.paint(color, { rough: 0.9 }).tube([[0.082, 1.15, front(1.15) - 0.004], [0.1, 1.26, -0.092], [0.1, 1.292, 0.01], [0.075, 1.24, 0.128], [0.03, 1.02, 0.128]], Array(5).fill([0.018, 0.008]), { seg: 4, out: [0.05, 1.1, 0] });
-    m.paint(color2, { rough: 0.3, metal: 0.7 }).disc([0.082, 1.15, front(1.15) - 0.012], 0.015, 0.008, { seg: 6 });
+    m.paint(color, { rough: 0.9 }).tube([[0.082, 1.15, front(1.15) - 0.004], [0.1, 1.26, -0.092], [0.1, 1.292, 0.01], ...(long ? [] : [[0.075, 1.24, 0.128], [0.03, 1.02, 0.128]])], Array(long ? 3 : 5).fill([0.018, 0.008]), { seg: 4, out: [0.05, 1.1, 0] });
+    if (!long) m.paint(color2, { rough: 0.3, metal: 0.7 }).disc([0.082, 1.15, front(1.15) - 0.012], 0.015, 0.008, { seg: 6 });
   });
 }
 

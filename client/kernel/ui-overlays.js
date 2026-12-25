@@ -2,13 +2,14 @@
 import { h, icon } from './ui-dom.js';
 import { keyLabel } from './player-keys.js';
 import { padName } from './ui-settings.js';
+import { deviceOf, signOf } from './ui-signs.js';
 
 const GRAPH = 120;             // frames shown in the little curve
 const WALK = ['forward', 'left', 'back', 'right'], LOOK = ['look.up', 'look.left', 'look.down', 'look.right'];
 const ROW_OF_KEYS = 3;         // so many actions that differ in nothing but a number are one line
 const FIRST_GROUP = 'Start here';
 const LAST_KEYS = ['Panels', 'Interface'];
-const TOUCH_NAMES = { jump: 'Jump', crouch: 'Down', 'interact.use': 'Use', walk: 'the left thumb', view: 'View', 'shell.people': 'People' };
+const EVERYDAY = new Set(['Moving', 'Panels', 'Interface', 'People', 'Pictures']);        // groups that are there whatever one is doing
 const NARROW = '(max-width: 760px)';
 const PARTS = { engine: 'Drawing', kernel: 'Everything else' };
 const DEVICE_LOOK = 400;       // ms between two looks at what the player holds in the hands
@@ -131,7 +132,32 @@ export function keyLines(actions, pad = false) {
     home.get(a.group).push(line);
   }
   groups.get('Playing').push(['Menu, or one step back', [pad ? 'Menu' : 'Esc']]);
-  return [...groups, ...late].filter(([, lines]) => lines.length);
+  const now = busyWith(actions), all = [...groups, ...late].filter(([, lines]) => lines.length);
+  return [...all.filter(([name]) => now.has(name)), ...all.filter(([name]) => !now.has(name))];
+}
+
+/** The groups that belong to what the player is doing right now, such as building or driving: more than half of their keys work at this moment. */
+export function busyWith(actions) {
+  const count = new Map();
+  for (const a of actions) {
+    if (a.hidden || EVERYDAY.has(a.group)) continue;
+    const [works, all] = count.get(a.group) ?? [0, 0];
+    count.set(a.group, [works + (a.usable ? 1 : 0), all + 1]);
+  }
+  return new Set([...count].filter(([, [works, all]]) => works > all / 2).map(([name]) => name));
+}
+
+/**
+ * The same for thumbs: the gestures, then every button that is on the glass. round: the words on the round buttons that are there, dock: [{ name, label }],
+ * more: [[what it does, its picture]] of the buttons with a picture that the modules put there.
+ */
+export function touchLines(actions, { round = [], dock = [], more = [], building = false } = {}) {
+  const what = { Jump: 'Jump, hold to glide', Use: 'Use what you look at', Down: 'Sink, or let go' };
+  const gestures = [['Walk', ['Drag on the left']], ['Run', ['Drag further up']], ['Look around', ['Drag on the right']]];
+  if (building) gestures.push(['Place, or pick', ['Tap']]);
+  const does = word => { const of = actions.filter(a => a.touch?.label === word); return (of.find(a => a.usable) ?? of[0])?.label ?? what[word] ?? word; };
+  const buttons = [...new Set(round)].map(word => [what[word] ?? does(word), [word]]);
+  return [['With your thumbs', gestures], ['Buttons on the screen', [...buttons, ...more.map(([name, sign]) => [name, [sign]]), ...dock.map(k => [k.name, [k.label]])]]].filter(([, lines]) => lines.length);
 }
 
 // ── F1 ────────────────────────────────────────────────────────────────────
@@ -139,24 +165,31 @@ export function keyLines(actions, pad = false) {
 export function createHelp(app, ui) {
   let tab = 'keys', pageId = null;                      // stay where you left them
 
-  const onTouch = () => ui.root.dataset.device === 'touch' || (!ui.root.dataset.device && app.input.device === 'touch');
+  const onTouch = () => deviceOf(app) === 'touch';
   const kbd = text => h('kbd', null, text);
 
   /** The keys of the walking directions, or the stick. */
   const walkKeys = () => (app.input.device === 'pad' ? ['Left stick'] : WALK.map(id => app.input.glyph(id)).filter(Boolean));
 
-  /** A key inside a sentence. On a touch screen letters mean nothing, so the name of the action stands there. */
+  /** A key inside a sentence, or the way there. What this device cannot do at all is called by its name. */
   function keyInText(id) {
-    if (onTouch() && TOUCH_NAMES[id]) return h('b', null, TOUCH_NAMES[id]);
-    if (id === 'walk') return walkKeys().map((k, i) => [i ? ' ' : null, kbd(k)]);
-    const action = app.input.actions().find(a => a.id === id), glyph = action && !onTouch() ? (app.input.device === 'pad' && pressOf(action, true)) || app.input.glyph(id) : '';
-    return glyph ? kbd(glyph) : h('b', null, action?.label.split(',')[0] ?? lastWord(id));
+    if (id === 'walk') return onTouch() ? h('b', null, 'the left thumb') : walkKeys().map((k, i) => [i ? ' ' : null, kbd(k)]);
+    const sign = signOf(app, id);
+    return sign?.cap ? kbd(sign.cap) : h('b', null, sign?.word ?? sign?.way ?? nameOf(id));
+  }
+  const nameOf = id => app.input.actions().find(a => a.id === id)?.label.split(',')[0] ?? lastWord(id);
+
+  /** What a phone shows at this moment. It is read from the glass itself, so that no button is forgotten, whoever put it there. */
+  function onGlass() {
+    const round = [...ui.root.querySelectorAll('.touch-key')].filter(b => getComputedStyle(b).display !== 'none').map(b => b.textContent);
+    const more = [...ui.root.querySelectorAll('.layer.is-hud button[aria-label]:not(.shell-dock-key)')].filter(b => b.offsetWidth && b.querySelector('.icon')).map(b => [b.getAttribute('aria-label'), b.querySelector('.icon').cloneNode(true)]);
+    return { round, more, dock: ui._dock(), building: app.store.get('mode') === 'build' };
   }
   const inline = parts => parts.map(p => (typeof p === 'string' ? p : keyInText(p.key)));
 
   /** [group, [[label, [keys]]]], only what has a key. */
   function keyGroups() {
-    if (onTouch()) return [['With your thumbs', [['Walk', ['Drag on the left']], ['Run', ['Drag further up']], ['Look around', ['Drag on the right']], ['Jump, hold to glide', ['Jump']], ['Place, or pick', ['Tap']]]]];       // letters would only confuse; with a keyboard the device changes, and the list with it
+    if (onTouch()) return touchLines(app.input.actions(), onGlass());       // letters would only confuse; with a keyboard the device changes, and the list with it
     return keyLines(app.input.actions(), app.input.device === 'pad');
   }
   /** Actions no button has been found for: with a gamepad in the hands one should know that there is more. */
@@ -172,8 +205,8 @@ export function createHelp(app, ui) {
       : h('p', { style: 'margin-bottom:var(--s4)' }, inline(b.parts)))));
 
   function mount(el, data) {
-    const pages = helpPages(app.reg.kind('help').all(), id => app.input.glyph(id) || lastWord(id)), narrow = matchMedia(NARROW), find = id => pages.find(p => p.id === id) ?? null;
-    let reading = false, device = app.input.device;      // reading: on a narrow window either the list or one page is shown
+    const pages = helpPages(app.reg.kind('help').all(), id => { const sign = signOf(app, id); return sign?.cap ?? sign?.word ?? sign?.way ?? nameOf(id); }), narrow = matchMedia(NARROW), find = id => pages.find(p => p.id === id) ?? null;
+    let reading = false, device = deviceOf(app);      // reading: on a narrow window either the list or one page is shown
     if (find(data?.page)) { tab = 'pages'; pageId = data.page; reading = true; }
     else if (data?.tab === 'keys' || data?.tab === 'pages') { tab = data.tab; }
     if (!pages.length) tab = 'keys';
@@ -197,7 +230,7 @@ export function createHelp(app, ui) {
     }
 
     function found(words) {
-      const keys = keyGroups().map(([title, lines]) => [title, lines.filter(([label, glyphs]) => hasAll(words, `${label} ${title} ${glyphs.join(' ')}`))]).filter(([, lines]) => lines.length);
+      const keys = keyGroups().map(([title, lines]) => [title, lines.filter(([label, glyphs]) => hasAll(words, `${label} ${title} ${glyphs.filter(g => typeof g === 'string').join(' ')}`))]).filter(([, lines]) => lines.length);
       const hits = searchPages(pages, words);
       if (!keys.length && !hits.length) return h('div.empty', null, icon('search'), h('p', null, `There is nothing about "${search.value.trim()}" here. Try a shorter word.`));
       return h('div', null, hits.length ? h('section', { style: 'margin-bottom:var(--s5)' }, h('h3.label', { style: 'margin-bottom:var(--s2)' }, 'Pages'), h('div.list', null, hits.map(p => pageButton(p, excerpt(p.text, words))))) : null,
@@ -214,7 +247,7 @@ export function createHelp(app, ui) {
     }
     draw();
     narrow.addEventListener('change', draw);
-    const watch = setInterval(() => { if (app.input.device !== device) { device = app.input.device; if (!view.contains(document.activeElement)) draw(); } }, DEVICE_LOOK);
+    const watch = setInterval(() => { if (deviceOf(app) !== device) { device = deviceOf(app); if (!view.contains(document.activeElement)) draw(); } }, DEVICE_LOOK);
     return () => { clearInterval(watch); narrow.removeEventListener('change', draw); };
   }
 

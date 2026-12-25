@@ -1,7 +1,7 @@
 // The broken line, and the one door that says no. A short break changes nothing: the kernel keeps what was built and sends it again.
 // But while the sign that the line broke is on the screen nobody builds, and trying says so. When the world has to be loaded anew
 // afterwards, the builder goes on with the same tool, the same slot, the same selection and everything that could be taken back.
-// After F5 building goes on with the same tool; the slots are kept by shelf/keep.js, and the history ends with the page.
+// After F5 building goes on with the same tool; the slots are kept by shelf/keep.js, and the last steps by company/remember.js.
 const SIGN_MS = 700;                   // modules/net/client/echo.js and client/kernel/ui-hud.js show their sign after this time
 const AGAIN_MS = 2500;                 // a held brush asks many times a second and is told once
 const BACK = 'ql.build.back';          // where somebody was building when this page was closed, for this tab only

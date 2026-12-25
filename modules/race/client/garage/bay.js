@@ -14,7 +14,7 @@ const THUMB = [104, 78];
 
 export function createBay(race, garage) {
   const { app } = race, { ui } = app, { h, icon } = ui, { THREE } = app.engine;
-  const panel = ui.panel({ id: 'race.garage', title: 'Your cart', icon: 'wrench', side: 'right', size: 'md', menu: { label: 'Your cart', order: 24, group: 'play' }, when: () => race.inChutes(), mount });
+  const panel = ui.panel({ id: 'race.garage', title: 'Your cart', icon: 'wrench', side: 'right', size: 'md', menu: { label: 'Your cart', order: 24, group: 'play' }, when: () => race.inChutes() && !race.run, mount });
   let tried = null, redraw = null, timer = 0;          // tried: only while the panel is open
 
   const shown = () => tried ?? garage.mine.look, bayProp = () => app.props.all(PROP.bay)[0] ?? null;
@@ -206,7 +206,7 @@ export function createBay(race, garage) {
         }), h('button.wide', { type: 'button', onclick: () => set(Object.fromEntries(lacking.map(p => [p.kind, garage.mine.look[p.kind]])), 'race:garage-fit') }, icon('undo-2', 18), 'Put it back'));
       } else {
         const next = race.drive.active ? 'Back to the wheel' : 'Take it for a drive';
-        foot.replaceChildren(h('p.race-bay-note.is-good', null, icon('check', 18), note || 'All of this is yours, and saved.'), race.drive.active || (prop && Math.hypot(app.player.x - prop.x, app.player.z - prop.z) < 7) ? h('button.primary.big.wide', { type: 'button', onclick: drive }, icon('play', 18), next) : null);
+        foot.replaceChildren(...[h('p.race-bay-note.is-good', null, icon('check', 18), note || 'All of this is yours, and saved.'), race.drive.active || (prop && Math.hypot(app.player.x - prop.x, app.player.z - prop.z) < 7) ? h('button.primary.big.wide', { type: 'button', onclick: drive }, icon('play', 18), next) : null].filter(Boolean));
       }
       if (focus && !foot.contains(document.activeElement)) foot.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
     }

@@ -4,7 +4,7 @@ import { TONE } from '../shared/ids.js';
 
 const SIZE = 0.058;                    // size of a handle per metre of distance
 const NEAR = 0.35, FAR = 3.2;          // limits of that size in metres
-const EASY = 0.34;                     // how far beside it, in its own size, one may point
+const EASY = 0.34, THUMB = 0.8;         // how far beside it, in its own size, one may point: with the crosshair, and with a finger
 
 export const AXIS_TONE = { x: TONE.rose, y: TONE.teal, z: TONE.sky };
 
@@ -75,13 +75,13 @@ export function createHandles(app, aim) {
 
     update() {
       if (!list.length) return;
-      let best = EASY;
+      let best = aim.ray ? THUMB : EASY;
       const before = over;
       if (!drag) over = null;
       for (const h of list) {
         const far = Math.hypot(camera.position.x - h.at[0], camera.position.y - h.at[1], camera.position.z - h.at[2]);
         h.size = Math.min(FAR, Math.max(NEAR, far * SIZE * 1.6));
-        if (!drag) { const d = miss(h); if (d < best) { best = d; over = h; } }
+        if (!drag && !aim.idle) { const d = miss(h); if (d < best) { best = d; over = h; } }
       }
       if (over && over !== before) app.audio.play('ui:hover');
       if (drag) {

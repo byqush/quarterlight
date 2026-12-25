@@ -1,19 +1,19 @@
 // The brush: hold and paint with blocks. Four ways (add, carve, paint, replace), three forms, any size up to LIMIT.brush.
 // One stroke, from pressing to letting go, is one step of the history.
 import { SHAPE_NAMES } from '../../../../shared/cells.js';
-import { FAR, LIMIT } from '../../shared/ids.js';
+import { FAR, LIMIT, TONE } from '../../shared/ids.js';
 import { clipBox } from '../../shared/volume.js';
 import { bodiesNow, bodyIn } from '../bodies.js';
 import { FORMS, MODES, bare, brushCells, brushOffsets, cast, createMemory, createPath } from './stroke.js';
 
 const FLUSH_MS = 50;                      // twenty messages a second leave room for everything else
-const GHOST = 'build:brush';
+const GHOST = 'build:brush', ONE = 'brush:one';
 const LOOK_MS = [40, 90];                 // how often the preview is made anew at most: small and large brushes
 const SOUND_MS = 130;                     // a stroke is one long sound, not twenty short ones a second
 const LINGER_MS = 130;
 
 export function createBrush(app, core, { redraw }) {
-  const { aim } = core;
+  const { aim } = core, one = { min: [0, 0, 0], max: [0, 0, 0] };
   let mode = 0, form = 0, size = 2, stroke = null, seen = '', seenAt = 0, lingers = 0;
 
   const way = () => MODES[mode].id;
@@ -30,9 +30,16 @@ export function createBrush(app, core, { redraw }) {
   }
 
   // ── the preview ───────────────────────────────────────────────────────
-  function wipe() { if (seen) { seen = ''; app.voxels.ghost(GHOST, null); } }
+  function wipe() { if (seen) { seen = ''; app.voxels.ghost(GHOST, null); core.frames.set(ONE, null); } }
+  /** A brush of one block is as hard to see as a single block, so it gets the same frame of light as the tool Blocks. */
+  function outline(c, what) {
+    if (size) { core.frames.set(ONE, null); return; }
+    for (let i = 0; i < 3; i++) { one.min[i] = c[i]; one.max[i] = c[i] + 1; }
+    core.frames.set(ONE, one, { color: what === 'carve' ? TONE.rose : TONE.bulb, exact: true, width: 0.8 });
+  }
 
   function preview() {
+    if (aim.idle) { wipe(); return; }
     const now = performance.now();
     if (lingers) { if (now < lingers) return; lingers = 0; seen = '-'; }
     const { world, info } = app.voxels, what = way(), hit = cast(world, info.solid, aim.origin, aim.dir, LIMIT.reach);
@@ -41,6 +48,7 @@ export function createBrush(app, core, { redraw }) {
     const wish = `${c}|${what}|${form}|${size}|${cell}|${axis}`;
     if (wish === seen ? now - seenAt < 400 : now - seenAt < LOOK_MS[size > 5 ? 1 : 0]) return;
     seen = wish; seenAt = now;
+    outline(c, what);
     let cells = spread(c, brushOffsets(FORMS[form].id, size, axis), cell, []);
     if (core.symmetry) cells = core.symmetry(cells);
     cells = brushCells(cells, what, { world, info, from, blocked: blocker() });
@@ -130,8 +138,8 @@ export function createBrush(app, core, { redraw }) {
   }
 
   const def = {
-    id: 'brush', title: 'Brush', icon: 'paintbrush', order: 20, takes: 'block',
-    exit() { finish(); wipe(); app.voxels.ghost(GHOST, null); lingers = 0; },
+    id: 'brush', title: 'Brush', icon: 'paintbrush', order: 20, takes: 'block', through: true, glass: { hold: 'draw', tells: () => 'Tap for one dab. Hold, then drag, to paint.' },
+    exit() { finish(); wipe(); app.voxels.ghost(GHOST, null); core.frames.set(ONE, null); lingers = 0; },
     frame() { if (stroke) follow(); else preview(); },
     pointer(e) {
       if (e.button === 'pick') { if (e.down && !stroke && core.pick?.()) app.audio.play('ui:tab'); return; }
@@ -147,7 +155,7 @@ export function createBrush(app, core, { redraw }) {
     hud() {
       if (stroke) return [{ keys: [], text: 'Let go when it is done', press: `build.${stroke.button}` }, { keys: [stroke.button === 'main' ? 'build.alt' : 'build.main'], text: 'Take it back' }];
       const now = [{ keys: ['build.main'], text: `${MODES[mode].title}, hold for more` }, { keys: ['build.alt'], text: way() === 'carve' ? 'Add' : 'Carve' }];
-      if (app.input.device === 'touch') return now;          // the plate has a button for everything below, and a second row of hints would lie over the picture
+      if (core.glass) return now;          // the plate has a button for everything below, and a second row of hints would lie over the picture
       return [...now, { keys: ['Shift', 'Wheel'], text: 'Size' }, { keys: ['build.extra'], text: `Next: ${MODES[(mode + 1) % MODES.length].title}` }, { keys: ['build.shape'], text: 'Next shape' }];
     },
   };

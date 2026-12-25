@@ -3,7 +3,7 @@ import { Mesh, rgb, blend, darker, lighter } from './avatars-mesh.js';
 import { skeleton } from './avatars-rig.js';
 import { BUILDS, SLEEVES, head, torso, arms, legs, shoes } from './avatars-body.js';
 import { hair, beard, hat, hatCovers } from './avatars-hair.js';
-import { outer, glasses, OUTER_SLEEVES } from './avatars-gear.js';
+import { outer, glasses, coatSkin, OUTER_SLEEVES } from './avatars-gear.js';
 import { back } from './avatars-back.js';
 import { catParts, robot, astronaut, golem, lantern, FACE_AT } from './avatars-kinds.js';
 import { PARTS, normalizeRecipe } from './avatars-recipe.js';
@@ -95,7 +95,7 @@ function person(m, r, b, by, tone) {
   tone(over ? 'outer' : 'top');
   arms(m, b, r.skin, over || sleeve ? { ...(over ?? sleeve), color: c, trim, ...flat } : null, by.hands?.glove === undefined ? null : { color: by.hands.c[by.hands.glove], tone: finishOf(r.worn.hands.f) });
   tone('bottom');
-  legs(m, r, under);
+  legs(m, r, under, { long: r.outer.style === 'coat' ? coatSkin : null });
   tone('shoes');
   shoes(m, r, b);
   m.tone = null;

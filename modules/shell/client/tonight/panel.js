@@ -3,34 +3,24 @@ import { FULL, RING, fieldOf, firstWords, quartersLine } from '../../shared/toni
 import { createCard } from './card.js';
 
 const TURN_MS = 170;               // half of the way round
-const FIRST_MS = 650;              // when the card comes by itself, keys that were meant for the world press nothing
-const BITES_MS = 420, BITE_EVERY = 260;
 
-/** parts: card() what the server says, goal, away() puts it away, closed(first) the panel went */
+/** parts: card() what the server says, goal, away() puts it away, closed() the panel went */
 export function createPanel(shell, { card, goal, away, closed }) {
-  const { app } = shell, { h, icon } = app.ui;
+  const { app, memory } = shell, { h, icon } = app.ui;
   let body = null, turned = false, first = false, paper = null, tall = 0, timers = [];
 
   const panel = app.ui.panel({
     id: 'shell.tonight', title: 'Tonight', icon: 'ticket', size: 'lg', menu: { label: 'Tonight', order: 5, group: 'play' },
     when: () => card().fields.length > 0 && (card().shown || (shell.tour && shell.tour.state !== 'on')),
-    mount(el, data) {
-      body = el; turned = false; first = !!data?.first;
+    mount(el) {
+      body = el; turned = false; first = !memory.get('tonight.read');
+      memory.set('tonight.read', true);
       el.classList.add('shell-tonight');
-      draw(first ? [] : card().done);
-      if (first) come();
-      return () => { const was = first; for (const t of timers) clearTimeout(t); timers = []; el.classList.remove('shell-tonight'); body = paper = null; first = false; closed(was); };
+      draw();
+      return () => { for (const t of timers) clearTimeout(t); timers = []; el.classList.remove('shell-tonight'); body = paper = null; first = false; closed(); };
     },
   });
   const later = (ms, fn) => timers.push(setTimeout(fn, ms));
-
-  /** The first time: what somebody has done already is punched before their eyes, and the buttons wait a moment for a hand that was still walking. */
-  function come() {
-    body.inert = true;
-    app.audio.play('shell:card');
-    later(FIRST_MS, () => { body.inert = false; body.querySelector('[data-autofocus]')?.focus({ focusVisible: app.input.device !== 'mouse' }); });
-    card().done.forEach((id, i) => later(BITES_MS + i * BITE_EVERY, () => paper?.punch(id)));
-  }
 
   function wayTo(id) {
     if (id === RING) return null;
@@ -61,10 +51,10 @@ export function createPanel(shell, { card, goal, away, closed }) {
     return h('div.shell-first-glass.screen', { role: 'status' }, h('span', null, done.length === fields.length ? 'FULL. NOTHING LEFT TO PUNCH.' : `${done.length} OF ${fields.length} PUNCHED`), h('span', null, paid ? 'PAID OUT' : `◎ ${FULL.coins} FOR A FULL CARD`));
   }
 
-  function draw(holes = card().done) {
+  function draw() {
     if (!body) return;
-    const { fields, away: gone, quarters, paid } = card(), wear = paid && typeof app.tryUse('avatars')?.wardrobe === 'function';
-    if (!turned) paper = createCard(shell, { fields, done: holes, action: wayTo });
+    const { fields, done, away: gone, quarters, paid } = card(), wear = paid && typeof app.tryUse('avatars')?.wardrobe === 'function';
+    if (!turned) paper = createCard(shell, { fields, done, action: wayTo });
     body.replaceChildren(status(), ...(first ? [h('p.shell-tonight-words', null, firstWords(fields.length))] : []),
       h('div.shell-tonight-table', null, turned ? back() : paper.el),
       h('div.foot.shell-tonight-foot', null,
@@ -74,13 +64,13 @@ export function createPanel(shell, { card, goal, away, closed }) {
   }
 
   return {
-    open: () => panel.open({ first: true }),
+    open: () => panel.open(),
     get isOpen() { return body !== null; },
     /** News from the server. While somebody reads the card, a new hole is punched before their eyes. */
     refresh(fresh) {
       if (!body) return;
       if (fresh.length && paper && !turned) { for (const id of fresh) paper.punch(id); body.querySelector('.shell-first-glass').replaceWith(status()); return; }
-      if (!first) draw();
+      draw();
     },
   };
 }

@@ -1,6 +1,294 @@
 {
  "runs": [
   {
+   "at": "2026-12-25T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "load": 0.09,
+    "browsers": 0,
+    "busy": false,
+    "why": null
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "friends",
+   "title": "2. Two friends",
+   "state": "passed",
+   "clean": true,
+   "ms": 55077,
+   "steps": [
+    {
+     "id": "meet",
+     "title": "Two strangers meet and become friends",
+     "state": "passed",
+     "ms": 15505,
+     "proofs": [
+      "Ann and Bob are written down as friends"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/001-a-question.jpg",
+       "label": "Bob: a question"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "talk",
+     "title": "One speaks, the other hears it",
+     "state": "passed",
+     "ms": 1548,
+     "proofs": [
+      "the server passes the words on to everybody near, under the name of Ann"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/002-heard.jpg",
+       "label": "Bob: heard"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "party",
+     "title": "They travel as a party",
+     "state": "passed",
+     "ms": 13838,
+     "proofs": [
+      "both are counted as visitors of the Model Room, and only Ann opened the door"
+     ],
+     "marks": {
+      "until the other one follows": 5504
+     },
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/003-travelled-together.jpg",
+       "label": "Bob: travelled together"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "trust",
+     "title": "One makes a world and lets the other build there",
+     "state": "passed",
+     "ms": 11984,
+     "proofs": [
+      "Two Hammers belongs to Ann",
+      "Bob is a builder of Two Hammers",
+      "Bob is counted as a visitor of Two Hammers"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/004-made-a-builder.jpg",
+       "label": "Ann: made a builder"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "build",
+     "title": "Both build at the same time",
+     "state": "passed",
+     "ms": 7134,
+     "proofs": [
+      "the block of Ann at 61 8 61 is saved",
+      "the block of Ann at 63 8 59 is saved",
+      "the block of Ann at 60 8 63 is saved",
+      "the block of Bob at 66 8 60 is saved"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/005-building-together.jpg",
+       "label": "Bob: building together"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "undo",
+     "title": "Undo spares the work of the friend",
+     "state": "passed",
+     "ms": 5068,
+     "proofs": [
+      "now a block of Bob is saved where one of Ann was, at 63 8 59",
+      "the two blocks that were still hers are gone",
+      "both blocks of Bob still stand"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/006-after-undo.jpg",
+       "label": "Ann: after undo"
+      }
+     ],
+     "troubles": []
+    }
+   ]
+  },
+  {
+   "at": "2026-12-25T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "load": 0.93,
+    "browsers": 3,
+    "busy": true,
+    "why": "93% of the processor was at work for others, 3 other browsers were drawing"
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "friends",
+   "title": "2. Two friends",
+   "state": "passed",
+   "clean": true,
+   "ms": 59531,
+   "steps": [
+    {
+     "id": "meet",
+     "title": "Two strangers meet and become friends",
+     "state": "passed",
+     "ms": 19645,
+     "proofs": [
+      "Ann and Bob are written down as friends"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/001-a-question.jpg",
+       "label": "Bob: a question"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "talk",
+     "title": "One speaks, the other hears it",
+     "state": "passed",
+     "ms": 1587,
+     "proofs": [
+      "the server passes the words on to everybody near, under the name of Ann"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/002-heard.jpg",
+       "label": "Bob: heard"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "party",
+     "title": "They travel as a party",
+     "state": "passed",
+     "ms": 13921,
+     "proofs": [
+      "both are counted as visitors of the Model Room, and only Ann opened the door"
+     ],
+     "marks": {
+      "until the other one follows": 5103
+     },
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/003-travelled-together.jpg",
+       "label": "Bob: travelled together"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "trust",
+     "title": "One makes a world and lets the other build there",
+     "state": "passed",
+     "ms": 12009,
+     "proofs": [
+      "Two Hammers belongs to Ann",
+      "Bob is a builder of Two Hammers",
+      "Bob is counted as a visitor of Two Hammers"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/004-made-a-builder.jpg",
+       "label": "Ann: made a builder"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "build",
+     "title": "Both build at the same time",
+     "state": "passed",
+     "ms": 7255,
+     "proofs": [
+      "the block of Ann at 61 8 61 is saved",
+      "the block of Ann at 63 8 59 is saved",
+      "the block of Ann at 60 8 63 is saved",
+      "the block of Bob at 66 8 60 is saved"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/005-building-together.jpg",
+       "label": "Bob: building together"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "undo",
+     "title": "Undo spares the work of the friend",
+     "state": "passed",
+     "ms": 5114,
+     "proofs": [
+      "now a block of Bob is saved where one of Ann was, at 63 8 59",
+      "the two blocks that were still hers are gone",
+      "both blocks of Bob still stand"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/006-after-undo.jpg",
+       "label": "Ann: after undo"
+      }
+     ],
+     "troubles": []
+    }
+   ]
+  },
+  {
    "at": "2026-12-24T12:00:00.000Z",
    "machine": {
     "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",

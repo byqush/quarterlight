@@ -150,6 +150,11 @@ export function eyes({ pad }) {
     const p = window.app.player, dx = at[0] - p.x, dy = at[1] - p.y, dz = at[2] - p.z;
     return { right: Math.round(-wrap(Math.atan2(-dx, -dz) - p.yaw) * 180 / Math.PI), far: Math.hypot(dx, dz), up: dy };
   };
+  /** How far the crosshair lies beside a point, in degrees to the right and up. Over the shoulder the picture is not taken from the eyes. */
+  D.beside = at => {
+    const e = window.app.engine.camera.matrixWorld.elements, dx = at[0] - e[12], dy = at[1] - e[13], dz = at[2] - e[14], up = (y, x, z) => Math.atan2(y, Math.hypot(x, z));
+    return { right: -wrap(Math.atan2(-dx, -dz) - Math.atan2(e[8], e[10])) * 180 / Math.PI, up: (up(dy, dx, dz) - up(-e[9], e[8], e[10])) * 180 / Math.PI };
+  };
   D.things = radius => {
     const app = window.app, out = [];
     for (const p of app.players.all()) if (!p.me) out.push({ what: `player ${p.name}`, name: p.name, at: [p.x, p.y, p.z] });

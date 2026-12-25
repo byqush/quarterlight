@@ -42,7 +42,7 @@ export function create(hunt) {
       first: city[MARK.first] ? MARK.first : 'lookout',
       folk: friends.here(),
       friend: alone ? friends.best(userId) : null,
-      others: alone ? gift.others(userId) : 0,
+      others: alone ? gift.others(userId) : undefined,
       world: made ? { slug: made.slug, name: made.name } : null,
     });
     return { ...next, go: place(next.go, state.started ? null : ringing()) };

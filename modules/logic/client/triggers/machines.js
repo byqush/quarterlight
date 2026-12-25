@@ -5,7 +5,7 @@ import { chimeSound } from './sounds.js';
 
 const CHIME_WORDS = { bell: 'BELL', buzzer: 'BUZZER', win: 'FANFARE', fail: 'OH NO', coin: 'COIN', horn: 'HORN', cheer: 'CHEER', tick: 'RELAY' };
 
-export function machines(app, model) {
+export function machines(app, model, steady) {
   const { audio, voxels } = app;
 
   // ── signal lamp ─────────────────────────────────────────────────────────
@@ -30,14 +30,16 @@ export function machines(app, model) {
       const u = b.userData, was = u.on;
       u.on = on;
       shine(u.globe, on ? 2.1 : 0.03);
-      if (first) u.hood.position.y = 0.36 + (on ? LIFT : 0); else if (on !== was) audio.play(on ? 'logic:lamp-on' : 'logic:lamp-off', { at: pointOf(prop, [0, 0.5, 0]) });
-      burn(b, prop);
+      if (first) { u.hood.position.y = 0.36 + (on ? LIFT : 0); if (prop) steady.forget(prop.id); burn(b, prop); return; }
+      if (on === was) return;
+      audio.play(on ? 'logic:lamp-on' : 'logic:lamp-off', { at: pointOf(prop, [0, 0.5, 0]) });
+      steady.flip(prop.id, on, () => burn(b, prop));
     },
     update(b, prop, state, dt) {
       const { hood, on } = b.userData, y = 0.36 + (on ? LIFT : 0);
       if (hood.position.y !== y) hood.position.y = Math.abs(hood.position.y - y) < 0.001 ? y : ease(hood.position.y, y, 18, dt);
     },
-    dispose(b, prop) { voxels.emitter(lampId(prop), null); },
+    dispose(b, prop) { steady.forget(prop.id); voxels.emitter(lampId(prop), null); },
   });
 
   // ── chime ───────────────────────────────────────────────────────────────

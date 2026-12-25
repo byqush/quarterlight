@@ -9,14 +9,14 @@ import { rectFor } from './layout.js';
 const SHARP = 1280;                                  // real pixels of the glass at most, across
 const NOTE = 44;                                     // pixels a line under the glass needs
 
-/** act: { leave(), again(), pressed() } */
+/** act: { leave(), again(), begin(), closed() } */
 export function createScreen(arcade, stick, act) {
   const { app } = arcade, { h, icon } = app.ui;
   let s = null;                                      // { el, glass, canvas, g, card, over, note, thumbs, touch, layout, game, rect, view }
 
   function open(layout, game) {
     close();
-    const canvas = h('canvas', { 'aria-hidden': 'true' }), card = h('div.arcade-card', { role: 'status' }), over = h('div.arcade-over', { hidden: true }), note = h('p.arcade-note', { role: 'status' });
+    const canvas = h('canvas', { 'aria-hidden': 'true' }), card = h('div.arcade-card', { role: 'status', onclick: () => { if (s?.view === 'rule') act.begin(); } }), over = h('div.arcade-over', { hidden: true }), note = h('p.arcade-note', { role: 'status' });
     const glass = h('div.arcade-glass', { 'aria-label': game.title, 'data-legend': 'off' }, canvas, h('i.arcade-lines-over', { 'aria-hidden': 'true' }), card, over), away = h('button.arcade-away', { tabindex: '-1', type: 'button', 'aria-label': 'Leave the machine', onclick: () => act.leave() });
     s = { el: null, glass, canvas, g: canvas.getContext('2d', { alpha: false }), card, over, note, away, left: h('div.arcade-left'), right: h('div.arcade-right'), touch: null, layout, game, rect: null, vw: 0, vh: 0, view: '' };
     app.ui.screen('arcade', el => {
@@ -52,6 +52,7 @@ export function createScreen(arcade, stick, act) {
     if (!fresh) return;
     s.el.classList.toggle('is-touch', touch);
     s.away.replaceChildren(...(touch ? [icon('x')] : [h('kbd', null, app.input.device === 'pad' ? 'Menu' : 'Esc'), 'Leave']));
+    if (s.view === 'rule') s.ruled?.();
     s.left.replaceChildren(); s.right.replaceChildren();
     if (touch) { const { left, right } = stick.thumbs(s.game, s.el); if (left) s.left.append(left); s.right.append(...right); }
   }
@@ -68,8 +69,12 @@ export function createScreen(arcade, stick, act) {
 
   /** The keys of this game. On a phone they are written on the buttons themselves. */
   const keys = () => (s.touch ? null : h('ul.arcade-keys', null, stick.signs(s.game).map(k => h('li', null, k.signs.map(t => h('kbd', null, t)), h('span', null, k.words)))));
-  /** The rule stands there for a moment, with the keys of this game. */
-  function rule(words = '') { show('rule', h('h2', null, s.game.title), h('p', null, s.game.line), words ? h('p.arcade-news', null, words) : null, keys()); }
+  /** The rule stands there until somebody presses, with the keys of this game. A click or a finger anywhere on it begins as well. what: 'begin', 'go on', or '' when it begins by itself in a moment, because somebody has just pressed "Again". */
+  function rule(words = '', what = 'begin') {
+    const press = s.touch ? [`Tap to ${what}`] : ['Press ', h('kbd', null, app.input.glyph('arcade.a')), ` to ${what}`];
+    show('rule', h('h2', null, s.game.title), h('p', null, s.game.line), words ? h('p.arcade-news', null, words) : null, keys(), what ? h('button.arcade-again', { type: 'button', tabindex: '-1' }, press) : null);
+    s.ruled = () => rule(words, what);
+  }
   let counted = null;
   /** Two begin together. Whoever was playing already hears who comes; whoever comes has not seen the keys yet. */
   function count(n, players, side, words = '') {

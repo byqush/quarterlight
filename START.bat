@@ -13,8 +13,9 @@ if errorlevel 1 goto missing
 call node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>22||a===22&&b>=16?0:1)"
 if errorlevel 1 goto old
 node --disable-warning=ExperimentalWarning tools\lib-start.mjs %*
-if errorlevel 1 pause
-exit /b
+if not errorlevel 1 exit /b 0
+pause
+exit /b 1
 
 :incomplete
 echo.

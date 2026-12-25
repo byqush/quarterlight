@@ -4,7 +4,7 @@
 // tools around it are finished: they are simply very large. From the arrival one looks north over the whole run, down to the dark marquee.
 import { THING } from '../../shared/defs/craft.js';
 import { SLUG } from '../../shared/ids.js';
-import { BUFFERS, DIRS, GAPS, HOME, LAMPS, SIZE, WAY, EAST, gapOver, wayAt } from './plan.js';
+import { BUFFERS, DIRS, GAPS, HOME, LAMPS, SIZE, WAY, EAST, SOUTH, WEST, gapOver, wayAt } from './plan.js';
 
 const LAND = { x0: 20, x1: 104, z0: 27, z1: 125 }, BENCH = 5;       // the board the landscape stands on, and the level of the bench
 const HARBOUR = { x0: 24, x1: 68, z0: 61, z1: 69 }, WATER = 7;
@@ -44,7 +44,7 @@ function ground(w, x, z) {
   return y;
 }
 
-/** Two ravines, sawn right through the wood. One can walk out of both. */
+/** Two ravines, sawn right through the wood. One can walk out of both, the long way round; the short way are the rungs. */
 function sawn(x, z, y) {
   if (x >= 56 && x <= 60 && z >= 86 && z <= 107) return Math.min(y, z > 98 ? 20 : 20 + Math.max(0, 90 - z));
   if (x >= 78 && z >= 94 && z <= 103) return Math.min(y, 15 + Math.max(0, x - 85));
@@ -247,6 +247,15 @@ function stairs(w, at) {
   }
 }
 
+/** Rungs out of the two cuts and out of the harbour, each up to the place where that gap is worked on. They stand beside the frames, so no coin meets them. */
+export const RUNGS = [{ x: 56, z: 94, wall: WEST }, { x: 56, z: 95, wall: WEST }, { x: 78, z: 102, wall: WEST }, { x: 78, z: 103, wall: WEST }, { x: 56, z: 69, wall: SOUTH }, { x: 57, z: 69, wall: SOUTH }];
+function rungs(w, at) {
+  for (const { x, z, wall } of RUNGS) {
+    const [dx, dz] = DIRS[wall];
+    w.box(x, at(x, z), z, x, at(x + dx, z + dz) - 1, z, w.block('core:rungs', 'panel', (wall + 2) % 4));
+  }
+}
+
 function things(w, at) {
   const put = (type, x, z, yaw = 0, data = {}, y = at(Math.floor(x), Math.floor(z))) => w.prop(type, x, y, z, { yaw, data });
   const W = -Math.PI / 2, N = Math.PI;
@@ -272,7 +281,7 @@ function things(w, at) {
 }
 
 export const unfinished = {
-  id: 'hunt:unfinished', title: 'The Unfinished World', version: 3, size: SIZE, hidden: true,
+  id: 'hunt:unfinished', title: 'The Unfinished World', version: 4, size: SIZE, hidden: true,
   blurb: 'She left it like this on purpose.',
   system: { slug: SLUG.unfinished, name: 'The Unfinished World', visibility: 'unlisted' },
   env: { time: 17.9, clouds: 0.25, fogDensity: 0.0022, stars: 0.35 }, rules: { build: 'everyone' },
@@ -285,6 +294,7 @@ export const unfinished = {
     gates(w);
     stairs(w, at);
     books(w);
+    rungs(w, at);
     things(w, at);
     w.spawn(50.2, TOP.y, 111, 0);
     w.mark('home', HOME.x + 5.5, HOME.y, HOME.z + 3.5, { yaw: 0 });

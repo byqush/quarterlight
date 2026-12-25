@@ -177,6 +177,8 @@ export function nowPage({ ops, go }, el) {
   const sayIt = h('button', { type: 'submit', disabled: true }, icon('megaphone', 18), 'Say it');
   const say = h('form.ops-console-act', { onsubmit: e => { e.preventDefault(); if (line.value.trim()) speak(); } }, h('label.field-label', { for: line.id }, 'Say to everybody'), h('div.row', null, h('div.grow', null, line), sayIt),
     h('p.field-help', null, 'It goes to everybody at once, in every world.'));
+  const dark = h('button', { onclick: () => act(app, dark, async () => { const { text } = await app.net.request(MSG.great, {}); ui.toast(text, { kind: 'good', icon: 'lamp' }); }) }, icon('lamp', 18), 'Begin the evening');
+  const evening = h('div.ops-console-act', { role: 'group', 'aria-label': 'Every lamp at once' }, h('span.field-label', null, 'Every lamp at once'), h('div.row', null, dark), h('p.field-help', null, 'The evening everybody wins together. It takes four to eight minutes, also alone.'));
   const again = h('button.danger', { onclick: restart, disabled: true, 'aria-describedby': 'ops-console-why' }, icon('rotate-ccw', 18), 'Restart'), stay = h('button.good', { onclick: keep, hidden: true }, icon('undo-2', 18), 'Take it back');
   const why = h('p.field-help', { id: 'ops-console-why' }, 'Asking whether START.bat is there.');
   const power = h('div.ops-console-act', { role: 'group', 'aria-label': 'Restart' }, h('span.field-label', null, 'The whole server'), h('div.row', null, again, stay), why);
@@ -184,7 +186,7 @@ export function nowPage({ ops, go }, el) {
   el.classList.add('ops-console-now');
   el.append(verdict.bar, h('div.ops-console-tiles', null, Object.values(tiles).map(t => t.box)),
     h('div.ops-console-middle', null, chart.el, h('section.ops-console-where', null, h('h4', null, 'Where they are ', roomCount), rooms)),
-    numbers, h('div.ops-console-acts', null, say, power));
+    numbers, h('div.ops-console-acts', null, say, evening, power));
 
   async function speak() {
     let heard = 0;
@@ -246,7 +248,7 @@ export function nowPage({ ops, go }, el) {
     const list = seen.now?.rooms ?? null;
     put(roomCount, list?.length ? String(list.length) : '');
     swap(rooms, JSON.stringify(list), ...(!list ? [h('li.dim', null, 'Unknown: the server did not say.')] : !list.length ? [h('li.dim', null, 'No world is open.')] : list.map(r =>
-      h('li', { class: r.players ? '' : 'is-empty' }, icon('globe', 16), h('span.grow.truncate', { title: r.name }, r.name, r.instance === 'main' ? null : h('span.dim', null, ' another copy')), h('span.num', null, r.players ? many(r.players, 'person', 'people') : 'empty')))));
+      h('li', { class: r.players ? '' : 'is-empty' }, icon('globe', 16), h('span.grow.truncate', { title: r.name }, r.name, r.instance === 'main' ? null : h('span.dim', null, ' another room')), h('span.num', null, r.players ? many(r.players, 'person', 'people') : 'empty')))));
   }
 
   function showNumbers() {
@@ -343,7 +345,8 @@ function createChart(app) {
 export function troublePage({ ops }, el) {
   const { app } = ops, { ui } = app, { h, icon } = ui;
   const verdict = verdictBar(ui, () => {}), list = h('ul.ops-console-troubles'), book = h('section.ops-console-book'), at = h('span.dim'), pre = h('pre', { tabindex: '0', 'aria-label': 'The last lines of the log' }), silence = h('p.sub', { hidden: true });
-  book.append(h('h4', null, 'What the server wrote down ', at), silence, pre);
+  const notes = h('p.sub', { hidden: true }, 'Lines marked warn are notes, most of them about speed. The server went on by itself. If one needs something from you, it says so.');
+  book.append(h('h4', null, 'What the server wrote down ', at), silence, notes, pre);
   el.classList.add('ops-console-trouble');
   el.append(verdict.bar, list, book);
 
@@ -376,6 +379,7 @@ export function troublePage({ ops }, el) {
     swap(list, JSON.stringify([d, now?.launcher ?? null, lines.length > 0]), ...rows(d, now?.launcher, lines.length > 0));
     const low = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 30, text = lines.join('\n');
     silence.hidden = lines.length > 0;
+    notes.hidden = !lines.some(l => /\bwarn\b/.test(l));
     pre.hidden = !lines.length;
     put(silence, !log ? 'The log could not be read.' : now?.launcher === false ? 'There is no log: START.bat keeps it, and the server was started without it. Look into the window in which it runs.' : wrong ? 'The log is empty.' : 'Not a line. The server had nothing to complain about.');
     put(at, log?.at && lines.length ? `last line ${when(log.at)}` : '');

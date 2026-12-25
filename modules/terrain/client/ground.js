@@ -10,6 +10,7 @@ const TICK_MS = 100, HOLD_MS = 240;       // between two pushes while the button
 const SOUND_MS = 210;
 const SEEK = 60;                          // metres up and down in which the ground of a place is looked for
 const TONE = { bulb: '#ffd27a', teal: '#38d6c4', rose: '#ff4f7b' };
+const FAR = 'Look down at the ground close to you.';       // the same words as in every other build tool
 // first: how much a click does. pace: how much a second of holding does. steps: dabs between two pushes when the hand is quick.
 const WAYS = [
   { id: 'paint', title: 'Paint', icon: 'paint-roller', label: 'Painting the ground', first: 1, pace: 1, steps: 12, mix: 'The ground takes the colour of the block in your hand. Walls and floors do not.' },
@@ -76,13 +77,16 @@ function createTool(app, build, shape) {
     return null;
   }
 
+  /** Why a click did nothing, in the place and with the sound of all build tools. */
+  const say = text => { if (build.say) build.say(text); else { app.ui.toast(text, { kind: 'warn' }); audio.play('ui:error', { volume: 0.5 }); } };
+
   // ── a stroke ──────────────────────────────────────────────────────────
   function press() {
     const w = WAYS[way], block = w.id === 'paint' ? dye() : null;
     if (w.id === 'paint' && !block) { app.ui.toast('Take a block into your hand first. The ground gets its colour.', { kind: 'warn' }); return; }
     if (block && !usable(block)) { app.ui.toast(`Nobody can paint with ${named(block)}. Take something solid.`, { kind: 'warn' }); return; }
     const at = look();
-    if (!at) { app.ui.toast('That is too far away. Look down at the ground close to you.', { kind: 'warn' }); audio.play('ui:error', { volume: 0.5 }); return; }
+    if (!at) { say(FAR); return; }
     const t = performance.now();
     stroke = { way: w, block, world: world(), at, last: at, fields: [], entry: null, changed: 0, from: t, pushed: t, saidAt: 0, seed: (Math.random() * 0xffffffff) >>> 0 };
     push([at], w.first);
@@ -165,7 +169,7 @@ function createTool(app, build, shape) {
   /** The ground one looks at becomes the paint. */
   function pick() {
     const at = look(), def = at && app.voxels.info.defs[cellNum(world().get(at[0], at[1] - 1, at[2]))];
-    if (!def) return;
+    if (!def) { say(FAR); return; }
     own = def;
     audio.play('ui:tab');
     redraw();
@@ -177,7 +181,7 @@ function createTool(app, build, shape) {
   const tone = () => { const def = way === 0 ? dye() : null; return way === 2 ? TONE.teal : def && usable(def) ? def.color : way === 0 ? TONE.rose : TONE.bulb; };
 
   const def = {
-    id: 'ground', title: 'Ground', icon: 'shovel', order: 110, takes: 'block',
+    id: 'ground', title: 'Ground', icon: 'shovel', order: 110, takes: 'block', through: true,
     exit() { finish(); ring.hide(); },
     frame() {
       if (stroke) follow();
@@ -187,7 +191,8 @@ function createTool(app, build, shape) {
     pointer(e) {
       if (e.button === 'pick' || (e.button === 'alt' && !stroke && way === 0)) { if (e.down && !stroke) pick(); return; }
       if (e.button === 'main') { if (!e.down) finish(); else if (!stroke) press(); return; }
-      if (e.down && stroke) { if (finish()) app.input.press('build.undo'); }                 // the other button changes your mind
+      if (!e.down) return;
+      if (stroke) { if (finish()) app.input.press('build.undo'); } else say(`${WAYS[way].title} goes one way only. Take a step back instead.`);                 // the other button changes your mind
     },
     wheel(step, e) { if (!e.shift) return false; resize(size - step); return true; },
     key(name, down) { if (name !== 'extra') return false; if (down) setWay((way + 1) % WAYS.length); return true; },

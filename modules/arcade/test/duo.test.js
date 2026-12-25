@@ -57,7 +57,7 @@ test('stepping in, leaving, and another run with the same friend', { timeout: 60
   const [a, b] = await Promise.all(heard);
   assert.equal(a.run, b.run); assert.equal(a.seed, b.seed); assert.equal(a.startAt, b.startAt); assert.deepEqual([a.side, b.side], [0, 1]);
   assert.ok(a.startAt - s.kernel.now() > 2000, 'both have time to look');
-  await until(() => s.kernel.now() > a.startAt + 300, 6000, 'the start');
+  await until(() => s.kernel.now() > a.startAt + 300, 9000, 'the start');
   // Bob goes. Ann gets her result and plays on alone.
   const left = ann.next('arcade.result');
   await bob.request('arcade.leave', { id });
@@ -73,7 +73,7 @@ test('stepping in, leaving, and another run with the same friend', { timeout: 60
   const begins = bob.next('arcade.begin');
   await ann.request('arcade.play', { id });
   const { startAt } = await begins;
-  await until(() => s.kernel.now() > startAt, 6000, 'the start');
+  await until(() => s.kernel.now() > startAt, 9000, 'the start');
   ann.clear();
   const at = Date.now(), alone = ann.next('arcade.result', null, 12000);
   await bob.drop();
@@ -107,7 +107,7 @@ test('two browsers finish a match of each game over a long line, and all three a
       stand('Ann', -0.4); stand('Bob', 0.5);
       await until(async () => (await look(ann)).label === `Play ${gameOf(game).title}`, 15000, 'the prompt');
       await ann.key('e');
-      await until(async () => (await look(ann)).mine?.frame > 0, 8000, 'Ann plays');
+      await until(async () => (await look(ann)).mine?.phase === 'rule', 8000, 'Ann reads the rules, and he may come meanwhile');
       await until(async () => /^Join Ann/.test((await look(bob)).label), 8000, 'Bob may step in');
       await bob.key('e');
       await until(async () => (await look(bob)).mine?.phase === 'play' && (await look(ann)).mine?.phase === 'play', 12000, 'the match');

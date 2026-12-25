@@ -1,14 +1,34 @@
-// How it went: time, place, medal, the difference to one's own best, how the others did, and one next thing. It stands in the line of signs over the world, so nothing covers it. Owner: W14.4.
+// How it went: time, place, medal, the difference to one's own best, the bend in which most was lost, how the others did, and one next thing. It stands in the line of signs over the world, so nothing covers it.
+// A race that ended without a finish has the same card. Owner: W14.4.
 import { RULES, STATE } from '../../shared/ids.js';
 import { clock } from '../../shared/track.js';
-import { MEDAL_NAMES, nextOf, placeText, verdict } from '../../shared/defs/control.js';
+import { MEDAL_NAMES, lostText, nextOf, placeText, verdict } from '../../shared/defs/control.js';
+import { DRIVERS, driverOf } from '../../shared/defs/drivers.js';
 import { TITLES } from '../../shared/defs/tracks.js';
 
-const STAYS = 20000;                         // ms, longer while somebody points at it or the others are still out there
+const STAYS = 20000;                         // ms, longer while somebody points at it, and after a finish while the others are still out there
 
 export const medalIcon = (h, medal, big = false) => h('span', { class: `race-medal is-${medal || 'none'}${big ? ' is-big' : ''}`, 'aria-hidden': 'true' }, h('i'));
 
-export function createResult(race, { follow }) {
+/** What the card says about a race without a finish: why -> [in large letters, the sentence below, or a function of the state of the race, and beside the button]. */
+const ENDED = {
+  time: ['TIME IS UP', state => (state?.racers?.some(r => r.ms && !r.house) ? `Once the first one has finished, the others have ${RULES.after / 1000} seconds.` : `A race ends after ${RULES.longest / 60000} minutes.`), 'The road is free again. Take it at your own pace.'],
+  quit: ['GIVEN UP', 'This try does not count.', 'You stand before the start again.'],
+  gone: ['OFFLINE', 'Your race ended while you were offline. It does not count.', 'You stand before the start again.'],
+};
+/** The place in the table of all times, which has nothing to do with the place in this race: no driver of the house stands in it. */
+export const everText = d => (d.best ? (d.rank === 1 ? 'Best time in the table' : `${placeText(d.rank)} best time in the table`) : `Your best is ${d.rank === 1 ? 'first' : placeText(d.rank)} in the table`);
+
+/** Ahead of drivers of the house for the first time, what that is worth, and how many are left. beat: [id]. */
+export function beatText(beat, left = 0) {
+  const all = DRIVERS.filter(d => beat?.includes(d.id));
+  if (!all.length) return '';
+  const names = all.map(d => d.name), last = names.pop();
+  return `Ahead of ${names.length ? `${names.join(', ')} and ` : ''}${last} for the first time. ${all.length > 1 ? 'Their horns are' : 'That horn is'} yours now, in the garage. ${left ? `${['', 'One', 'Two', 'Three', 'Four'][left]} to go.` : 'You have all five.'}`;
+}
+
+/** follow(id, track): the next thing was chosen. stay(next, track): the card has gone without that. */
+export function createResult(race, { follow, stay }) {
   const { app } = race, { ui } = app, { h, icon } = ui;
   let sign = null;                           // { gone, close, redraw, next }: waiting in line or on the screen
 
@@ -17,33 +37,36 @@ export function createResult(race, { follow }) {
     const me = app.store.get('me')?.id, list = [...(state?.racers ?? [])];
     const order = r => (r.ms || (r.out ? Infinity : 1e12));
     list.sort((a, b) => order(a) - order(b));
-    return list.map(r => h('li', { class: r.id === me ? 'is-me' : '' }, h('span.race-end-n', null, r.ms ? String(r.place || '') : ''), h('i.race-end-dot', { style: { background: r.color }, 'aria-hidden': 'true' }), h('b', null, r.id === me ? 'You' : r.name),
+    return list.map(r => h('li', { class: r.id === me ? 'is-me' : '' }, h('span.race-end-n', null, r.ms ? String(r.place || '') : ''), h('i.race-end-dot', { style: { background: r.color }, 'aria-hidden': 'true' }), h('b', null, r.id === me ? 'You' : r.name, r.house ? h('small', null, driverOf(r.id)?.trade ?? '') : null),
       h('span.race-end-t', { class: r.ms ? '' : 'is-word' }, r.ms ? clock(r.id === me && d ? d.ms : r.ms) : WORDS[r.out] ?? 'on the road')));
   }
 
-  /** d: RESULT, or { race, track, late: true } for somebody whom the time has run out for. */
-  function show(d) {
+  /** d: RESULT, or { race, track, ended } for a race without a finish, see ENDED. */
+  /** pause: ms until the card is seen. The place in the line of signs is taken at once, or a badge would come first. */
+  function show(d, pause = 0) {
     clear();
-    const track = race.track(d.track), next = d.late ? { id: 'again', label: 'Again', text: 'The road is free again. Take it at your own pace.' } : nextOf(d, track?.medals ?? null);
+    const track = race.track(d.track), cut = ENDED[d.ended], next = cut ? { id: 'again', label: 'Again', text: cut[2] } : nextOf(d, track?.medals ?? null);
     const mine = sign = { gone: false, close: null, redraw: null, next };
     let state = race.raceOf(d.race);
-    ui.banner(({ layer, end }) => {
-      if (mine.gone) { end(); return; }
-      const title = track?.title ?? TITLES[d.track] ?? 'The race', key = h('kbd', { 'aria-hidden': 'true' }), list = h('ol.race-end-list'), many = () => (state?.racers?.length ?? 1) > 1;
+    ui.banner(turn => { if (pause) setTimeout(put, pause, turn); else put(turn); });
+    function put({ layer, end, hold }) {
+      if (mine.gone) { end(); if (pause) stay(next, d.track); return; }        // whoever opens something in that moment wants to go on, and finds the way back in the small line
+      const title = track?.title ?? TITLES[d.track] ?? 'The race', key = h('kbd', { 'aria-hidden': 'true' }), lost = cut ? '' : beatText(d.beat, d.left) || lostText(d.lost), list = h('ol.race-end-list'), many = () => (state?.racers?.length ?? 1) > 1;
       const go = h('button.primary', { type: 'button', onclick: () => leave(true) }, key, next.label), shut = h('button.ghost.race-end-shut', { type: 'button', 'aria-label': 'Close', onclick: () => leave(false) }, icon('x', 18));
-      const place = d.late ? null : h('p.race-end-place', null, d.count > 1 ? [h('b', null, placeText(d.place)), ` of ${d.count}`] : d.medal ? h('b', null, MEDAL_NAMES[d.medal]) : null);
+      const place = cut ? null : h('p.race-end-place', null, d.count > 1 ? [h('b', null, placeText(d.place)), ` of ${d.count}`] : d.medal ? h('b', null, MEDAL_NAMES[d.medal]) : null);
       const el = h('section.race-end', { role: 'status', 'aria-label': `Result of ${title}`, class: d.medal ? `is-${d.medal}` : '' },
         h('header.race-end-head', null, h('span', null, title), d.coins ? h('strong.race-end-coins', { 'aria-label': `${d.coins} coins` }, h('span.coins', { 'aria-hidden': 'true' }), `+${d.coins}`) : null, shut),
-        h('div.race-end-main', null, d.late ? null : medalIcon(h, d.medal, true),
-          h('div.race-end-time', null, h('strong', null, d.late ? 'TIME IS UP' : clock(d.ms)), h('p', null, d.late ? (state?.racers?.some(r => r.ms) ? `Once the first one has finished, the others have ${RULES.after / 1000} seconds.` : `A race ends after ${RULES.longest / 60000} minutes.`) : verdict(d))),
-          h('div.race-end-side', null, place, d.rank ? h('p', null, d.best ? `${placeText(d.rank)} on the table` : `Your best is ${placeText(d.rank)} on the table`) : null)),
+        h('div.race-end-main', null, cut ? null : medalIcon(h, d.medal, true),
+          h('div.race-end-time', null, h('strong', null, cut ? cut[0] : clock(d.ms)), h('p', null, cut ? (typeof cut[1] === 'function' ? cut[1](state) : cut[1]) : verdict(d)), lost ? h('p.race-end-lost', null, lost) : null),
+          h('div.race-end-side', null, place, d.rank ? h('p', null, everText(d), state?.racers?.some(r => r.house) ? ' of people' : '') : null)),       // or third of four and the best time ever contradict each other
         list,
         h('footer.race-end-next', null, h('p.grow', null, next.text), go));
-      const draw = () => { list.hidden = !many(); if (many()) list.replaceChildren(...rows(state, d)); };
+      const draw = () => { list.hidden = !many(); list.classList.toggle('is-few', (state?.racers?.length ?? 0) <= 4); if (many()) list.replaceChildren(...rows(state, d)); };
       let left = STAYS, last = performance.now(), over = false;
       const tick = setInterval(() => {
         const now = performance.now(), wins = app.input.wins('race.next');
-        if (!el.matches(':hover, :focus-within') && !(state?.phase === 'run' && many())) left -= now - last;
+        hold();                              // it may stand there for a minute, while the others are still on the road
+        if (!el.matches(':hover, :focus-within') && (cut || !(state?.phase === 'run' && many()))) left -= now - last;      // whoever is out of it does not wait for the others
         last = now;
         key.hidden = !wins || app.input.device === 'touch';
         if (wins) key.textContent = app.input.glyph('race.next');
@@ -56,20 +79,20 @@ export function createResult(race, { follow }) {
         if (sign === mine) sign = null;
         el.classList.add('is-leaving');
         setTimeout(() => { el.remove(); end(); }, 240);
-        if (yes) follow(next.id, d.track);
+        if (yes) follow(next.id, d.track); else stay(next, d.track);
       }
       mine.close = leave;
       mine.redraw = s => { if (s) state = s; draw(); };
       draw();
       layer.append(el);
-    });
+    }
   }
   function clear() { const s = sign; sign = null; if (s) { s.gone = true; s.close?.(false); } }
 
   app.bus.on('state', ({ key, value }) => { if (sign?.redraw && value && STATE.isRace(key)) { const s = sign; if (value.id === raceId) s.redraw(value); } });
   let raceId = '';
   return {
-    show(d) { raceId = d.race; show(d); },
+    show(d, pause) { raceId = d.race; show(d, pause); },
     clear,
     get open() { return !!sign?.close; },
     /** The key for the next thing. */

@@ -47,8 +47,8 @@ export function field(f, change = () => {}) {
   const el = f.type === 'textarea'
     ? h('textarea', { id, maxlength: f.max, value: f.value ?? '', oninput: () => { change(el.value); count(); } })
     : h('input', { id, type: f.type === 'password' ? 'password' : 'text', maxlength: f.max, placeholder: f.placeholder, autocomplete: f.autocomplete ?? 'off', spellcheck: 'false', value: f.value ?? '', oninput: () => { change(el.value); count(); } });
-  const counter = f.max && f.type !== 'password' && f.max >= 60 ? h('span.field-count.num') : null;
-  const count = () => { if (counter) counter.textContent = `${el.value.length} / ${f.max}`; };
+  const counter = f.max && f.type !== 'password' ? h('span.field-count.num', f.max < 60 ? { role: 'status' } : null) : null;       // a short field counts only when it takes no more
+  const count = () => { if (counter) counter.textContent = f.max >= 60 ? `${el.value.length} / ${f.max}` : el.value.length >= f.max ? `${f.max} of ${f.max} letters` : ''; };
   count();
   return { el: box(h('div.row.spread', null, label(), counter), f.type === 'password' ? h('div.field-line', null, el, eyeButton(el, 20)) : el), read: () => el.value, input: el };
 }

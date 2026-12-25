@@ -1,13 +1,13 @@
 // The run of one's own, as the player's side of the wire. Two kinds with the same handle:
 //
-//   { run, game, side, two, startAt, state, over, frame, begin(at), fixed(), update(now), live(d), resync(), quiet(on), stop() }
+//   { run, game, side, two, startAt, state, over, frame, begun, go(at), fixed(), update(now), live(d), resync(), quiet(on), stop() }
 //
-// createSolo: the tape is wound here, sixty steps a second, and the server hears about five times a second which keys were held.
+// createSolo: nothing moves before go(), the first press: only then the server deals the run out and its clock begins. The tape is wound here, sixty steps a second, and the server hears about five times a second which keys were held.
 // createDuo:  the clock of the server counts. One tape is the truth, fed only by the server; what is shown is a fork of it, wound on to now with one's own keys
 //             that are still on the way and the last keys of the friend. When something came out differently, a new fork takes over.
 //
 // host: { app, keys() the keys held now, heard(ev) what happened in a step that was never shown before, lost(words) the run cannot go on,
-//         unknown(was) the server does not have this run any more; was: { score } when it has written it down, else null }
+//         unknown(was) the server does not have this run any more; was: { score } when it has written it down, else null, unbegun() the same, but nobody had begun it yet, unheard() the first press did not get through }
 import { MSG } from '../../shared/ids.js';
 import { HZ } from '../../shared/sim.js';
 import { Tape } from '../../shared/tape.js';
@@ -18,8 +18,25 @@ const BLIND = 3 * HZ;                                // frames a match is guesse
 const PULSE_MS = 1000;                               // a sign of life in a match
 
 export function createSolo(host, id, a, game) {
-  const { app } = host, tape = new Tape(game, a.seed, a.opts);
+  const { app } = host;
+  let tape = new Tape(game, 0, a.opts), begun = false, dealt = false;        // until it is dealt out, the first picture of the game stands behind the rules
   let held = 0, told = 0, sent = 0, readyAt = Infinity, paused = false, stopped = false, asking = false;
+
+  /** The first press. at: the first step is taken then, in the time of performance.now(), or as soon as the answer is here. */
+  async function deal(at) {
+    if (dealt) return;
+    dealt = true;
+    try {
+      const { seed } = await app.net.request(MSG.start, { id, run: a.run });
+      if (stopped) return;
+      tape = new Tape(game, seed, a.opts);
+      begun = true; readyAt = Math.max(at, performance.now());
+    } catch (err) {
+      dealt = paused = false;                                                // without a line the rules stay, and the next press asks again
+      if (stopped) return;
+      if (err.offline || !app.net.online) host.unheard(); else host.unbegun();
+    }
+  }
 
   /** Everything the server has not heard yet, in pieces it accepts. */
   function say() {
@@ -41,7 +58,8 @@ export function createSolo(host, id, a, game) {
     try { now = await app.net.request(MSG.watch, { id, run: a.run }); } catch { /* the next return of the line asks again */ }
     asking = false;
     if (stopped || !now) return;
-    if (now.run !== a.run) { host.unknown(now.was ?? null); return; }
+    if (now.run !== a.run) { if (begun) host.unknown(now.was ?? null); else host.unbegun(); return; }
+    if (!begun) return;
     told = now.upto;
     sent = tape.keys.findIndex(([, frame]) => frame >= told);
     if (sent < 0) sent = tape.keys.length;
@@ -51,8 +69,9 @@ export function createSolo(host, id, a, game) {
   return {
     run: a.run, game, side: 0, two: false, startAt: a.startAt, players: a.players,
     get state() { return tape.state; }, get over() { return tape.over; }, get frame() { return tape.frame; },
-    /** The first step is taken at this moment, in the time of performance.now(). */
-    begin(at) { readyAt = at; },
+    get begun() { return begun; },
+    /** Somebody has pressed: begin, or go on after a break. */
+    go(at) { if (!begun) deal(at); else if (paused) { paused = false; readyAt = at + 400; } },
     get waiting() { return tape.frame === 0 || paused || performance.now() < readyAt; },
     fixed() {
       if (stopped || paused || tape.over || performance.now() < readyAt) return;
@@ -64,8 +83,8 @@ export function createSolo(host, id, a, game) {
     },
     update() {}, live() {},
     resync,
-    /** A hidden page stands still. It says how far it was, and goes on after a moment to look. */
-    quiet(on) { paused = on; if (on) say(); else readyAt = performance.now() + 1200; },
+    /** A hidden page stands still and says how far it was. It goes on with the next press, not by itself. */
+    quiet(on) { if (on && dealt) { paused = true; if (begun) say(); } },             // dealt: also when the answer to the first press is still on its way
     stop() { if (!tape.over) say(); stopped = true; },
   };
 }
@@ -111,7 +130,7 @@ export function createDuo(host, id, a, game) {
     run: a.run, game, side: a.side, two: true, startAt: a.startAt, players: a.players,
     /** After the end it is the truth that stands on the glass. */
     get state() { return done || truth.over ? truth.state : guess.state; }, get over() { return truth.over; }, get frame() { return truth.over ? truth.frame : guess.frame; },
-    begin() {},
+    begun: true, go() {},
     get waiting() { return app.net.now() < a.startAt; },
     fixed() {},
     update() {

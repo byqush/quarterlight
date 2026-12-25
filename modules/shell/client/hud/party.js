@@ -2,12 +2,15 @@
 // The module social keeps the parties and draws no frames of its own; it leaves that to the shell (see its client/party.js).
 import { HUD } from '../../shared/ids.js';
 
+const ON_THE_WAY = 15000;          // ms after somebody has left this room in which nobody asks where they are: they stand between two worlds, and the server still says the old one
+const TRIP = 40000;                // ms a party may need from "Following Mia" until the last one stands in the new world
 const ROOMY = 4;                   // more people than this get flatter frames, so that the corner stays a corner
 
 export function createParty(shell) {
   const { app } = shell, { h, icon } = app.ui, [slot, order] = HUD.party;
   const frames = new Map();        // user id -> frame
-  let party = null;
+  const gone = new Map();          // user id -> when they went out of this room
+  let party = null, timer = 0, trip = -Infinity;       // trip: when the leader last took us along
 
   const box = h('div.shell-party', { role: 'list', 'aria-label': 'Your party' });
   const part = app.ui.hud({ id: 'shell.party', slot, order, mount(el) { el.append(box); } });
@@ -24,8 +27,9 @@ export function createParty(shell) {
   function whereOf(m) {
     if (!m.online) return 'offline';
     if (app.players.get(m.id)) return '';
+    if (performance.now() - (gone.get(m.id) ?? -Infinity) < ON_THE_WAY && (!m.world || m.world.id === app.store.get('world')?.id)) return 'on the way';
     if (!m.world) return 'somewhere private';
-    return m.world.id === app.store.get('world')?.id ? 'another copy of this world' : m.world.name;
+    return m.world.id === app.store.get('world')?.id ? 'another room of this world' : m.world.name;
   }
 
   function health(f, id) {
@@ -64,9 +68,25 @@ export function createParty(shell) {
     });
   }
 
-  for (const evt of ['player:join', 'world:enter']) app.bus.on(evt, () => { if (party) draw(); });
-  // The news comes just before the figure goes, so look again a moment later.
-  app.bus.on('player:leave', ({ player }) => { if (frames.has(player.id)) queueMicrotask(draw); });
+  function left(id, now) {
+    gone.set(id, now);
+    clearTimeout(timer);
+    timer = setTimeout(draw, ON_THE_WAY + 50);
+  }
+  app.net.on('social.party.move', d => { trip = d.off ? -Infinity : performance.now(); });
+  app.bus.on('world:enter', () => {
+    const now = performance.now(), together = now - trip < TRIP;       // we go one after the other: whoever is not here yet is still on the way
+    gone.clear();
+    if (together) for (const id of frames.keys()) if (!app.players.get(id)) left(id, now);
+    if (party) draw();
+  });
+  app.bus.on('player:join', ({ player }) => { gone.delete(player?.id); if (party) draw(); });
+  // The news comes just before the figure goes, so look again a moment later. And once more when nobody can still be on the way.
+  app.bus.on('player:leave', ({ player }) => {
+    if (!frames.has(player.id)) return;
+    left(player.id, performance.now());
+    queueMicrotask(draw);
+  });
   app.bus.on('player:update', ({ player, patch }) => { const f = patch.extra && frames.get(player.id); if (f) health(f, player.id); });
 
   return { set(next) { party = next; draw(); } };

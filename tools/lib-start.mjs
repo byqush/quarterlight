@@ -7,21 +7,22 @@ import readline from 'node:readline';
 import { addressesHere } from '../modules/ops/server/doors.js';
 import { deskOf } from '../modules/ops/server/files.js';
 import { addressOf } from '../modules/ops/shared/words.js';
-import { ROOT, isMain, parse } from './lib-args.mjs';
-import { checkDisk, checkNode, checkParts, checkPort, checkWorlds, createSupervisor, hasOwner, lastOneSaved, networkKind, otherLauncher, plain, terminalQr, whoAnswers } from './lib-launch.mjs';
+import { ROOT, help, isMain, parse, wantsHelp } from './lib-args.mjs';
+import { checkDisk, checkNode, checkParts, checkPort, checkWorlds, createSupervisor, elsewhere, hasOwner, lastOneSaved, networkKind, otherLauncher, otherWorlds, plain, terminalQr, whoAnswers } from './lib-launch.mjs';
 
 export { lanAddresses } from '../modules/ops/server/files.js';
 
 const SPEC = {
-  lan: ['flag', false, 'let other computers on the network in'],
-  port: ['number', 2525, 'port'],
-  data: ['text', path.join(ROOT, 'data'), 'where the worlds are kept'],
+  port: ['port', 2525, 'another port, for example --port 2626'],
+  data: ['folder', path.join(ROOT, 'data'), 'keep the worlds in this folder, for example --data D:\\worlds'],
   noOpen: ['flag', false, 'do not open the browser'],
+  lan: ['flag', false, 'let everybody in your network in, as START-LAN.bat does'],
 };
+const USAGE = 'START.bat starts Quarterlight on this computer and opens it in the browser. A double-click is enough.\nIn a terminal you can add:';
 
-const say = (...lines) => console.log(lines.map(l => (l ? `  ${l}` : '')).join('\n'));
+export const say = (...lines) => console.log(lines.map(l => (l ? `  ${l}` : '')).join('\n'));
 const stopWith = (...lines) => { throw Object.assign(new Error(lines.join('\n')), { friendly: true }); };
-const yes = text => /^y(es)?$/i.test(text.trim());
+export const yes = text => /^y(es)?$/i.test(text.trim());
 
 function openBrowser(url) {
   const child = spawn('cmd', ['/c', 'start', '', url], { stdio: 'ignore', windowsHide: true, detached: true });
@@ -30,7 +31,7 @@ function openBrowser(url) {
 }
 
 /** One typed line per question. What is typed while nobody asked counts for nothing, and a closed keyboard says no. */
-function createAsk() {
+export function createAsk() {
   let rl = null, waiting = null, closed = false;
   return {
     ask(question) {
@@ -57,7 +58,7 @@ const real = {
   root: ROOT, say, openBrowser, fetchParts,
   startServer: async opts => (await import('./lib-server.mjs')).startServer(opts),
   copies: () => import('../modules/ops/server/copies.js'),
-  addresses: addressesHere, networkKind,
+  addresses: addressesHere, networkKind, otherWorlds,
   onReady() {},                          // for tests: gets { leave, boss }
 };
 
@@ -94,7 +95,7 @@ async function prepare(opts, deps, ask) {
     if (!await deps.fetchParts() || checkParts(deps.root).state === 'bad') stopWith('That did not work. Check the internet connection and start again.');
     deps.say('');
   } else need(parts);
-  need(checkDisk(opts.data));
+  need(checkDisk(opts.data, deps.root));
 }
 
 async function choosePort(opts, deps, ask) {
@@ -117,7 +118,9 @@ async function joinRunning(opts, deps, port, open) {
 
 /** Everything a double-click does. Returns when Quarterlight has ended; throws a sentence when it could not do its work. */
 export async function launch(argv, given = {}) {
-  const deps = { ...real, ...given }, opts = parse(argv, SPEC), keyboard = given.ask ? { ask: given.ask, end() {} } : createAsk(), { ask } = keyboard;
+  const deps = { ...real, ...given };
+  if (wantsHelp(argv)) { deps.say('', ...help(USAGE, SPEC).split('\n')); return; }
+  const opts = parse(argv, SPEC, { words: false }), keyboard = given.ask ? { ask: given.ask, end() {} } : createAsk(), { ask } = keyboard;
   opts.data = path.resolve(opts.data);
   try {
     await prepare(opts, deps, ask);
@@ -130,7 +133,13 @@ export async function launch(argv, given = {}) {
       return;
     }
     if (!await lastOneSaved(opts.data, deps.say)) stopWith('The last session does not come to an end. Restart the computer, then start again. Your worlds are saved.');
-    if (await whoAnswers(opts.port) === 'ours') { await joinRunning(opts, deps, opts.port, false); return; }
+    if (await whoAnswers(opts.port) === 'ours') {
+      // After a move or an update the old folder may still be running. Its worlds look the same, so nobody would notice that they go on building in the old place.
+      const others = await deps.otherWorlds(opts.port, opts.data);
+      if (others) { const { text, fix } = elsewhere(opts.port, others); stopWith(text, fix); }
+      await joinRunning(opts, deps, opts.port, false);
+      return;
+    }
 
     const port = await choosePort(opts, deps, ask), copies = await deps.copies(), home = `http://127.0.0.1:${port}/`;
     const boss = createSupervisor({ dataDir: opts.data, port, copies, startServer: deps.startServer, say: deps.say, ask, timing: deps.timing, onUp });

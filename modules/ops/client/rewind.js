@@ -6,9 +6,17 @@ import { helpButton, local, many, when } from './lib.js';
 const NOW = 'now';
 const WAIT_MS = 90;                      // the slider rests this long before a picture is fetched
 const LONG_MS = 180000;                  // a very large world may take a while
+const ASK_MS = 700;                      // so often a page that missed the answer asks whether the tape still runs
 const KINDS = { start: 'How it all began', built: 'While people were building', before: 'Kept before the tape ran back', now: 'As it stands now' };
 
 const names = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
+const few = list => names(list.length > 4 ? [...list.slice(0, 3), `${list.length - 3} others`] : list);
+/** What a moment is good for: who began to build right after it says more than anything else. */
+export function meaning(m) {
+  const kind = KINDS[m.kind] ?? '';
+  if (!m.guests?.length) return kind;
+  return m.kind === 'before' ? `${kind}, and before ${few(m.guests)} began to build` : `Before ${few(m.guests)} began to build`;
+}
 const big = s => s[0].toUpperCase() + s.slice(1);
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
@@ -90,11 +98,11 @@ export function createRewind(ops) {
       if (gone) return;
       if (!tape.moments.length) { say('cassette-tape', 'Nothing is on the tape yet. It starts by itself with the first block somebody places in this world.', null); return; }
       list = [...tape.moments].reverse();
-      list.push({ id: NOW, kind: NOW, at: net.now(), by: [], cells: 0, things: 0 });
+      list.push({ id: NOW, kind: NOW, at: net.now(), by: tape.since.by, guests: [], cells: tape.since.cells, things: 0 });
       maps.clear();
       const last = list.length - 1;
       slider.max = last;
-      ticks.replaceChildren(...list.map((m, i) => h('i', { class: `is-${m.kind}`, style: { left: `${i / last * 100}%` } })));
+      ticks.replaceChildren(...list.map((m, i) => h('i', { class: `is-${m.kind}${m.guests?.length ? ' is-guest' : ''}`, style: { left: `${i / last * 100}%` } })));
       if (!el.contains(frame)) {
         const [nx, , nz] = tape.world.size;
         frame.style.setProperty('--shape', `${nx} / ${nz}`);
@@ -114,16 +122,16 @@ export function createRewind(ops) {
       const m = list[at], now = m.kind === NOW, time = when(local(app, m.at)), cut = time.lastIndexOf(', ');
       slider.value = at;
       slider.style.setProperty('--fill', `${at / Math.max(1, list.length - 1) * 100}%`);
-      slider.setAttribute('aria-valuetext', now ? 'Now' : `${time}. ${KINDS[m.kind]}`);
+      slider.setAttribute('aria-valuetext', now ? 'Now' : `${time}. ${meaning(m)}`);
       prev.disabled = at === 0; next.disabled = at === list.length - 1;
       day.textContent = now ? 'Right' : big(time.slice(0, cut));
       clock.textContent = now ? 'now' : time.slice(cut + 2);
-      kind.textContent = now ? (tape.recording ? 'The tape is running: somebody is building.' : KINDS.now) : KINDS[m.kind] ?? '';
+      kind.textContent = now ? (tape.recording ? 'The tape is running: somebody is building.' : KINDS.now) : meaning(m);
       const stat = (n, one, more) => h('div.stat', null, h('b', null, n.toLocaleString('en-US')), h('span', null, n === 1 ? one : more));
       facts.replaceChildren(...(now || m.kind === 'start' || !(m.cells || m.things) ? [] : [stat(m.cells, 'block changed', 'blocks changed'), stat(m.things, 'thing changed', 'things changed')]));
-      who.textContent = m.by.length ? `Built by ${names(m.by)}` : now ? `${many(list.length - 1, 'moment')} on the tape. It goes back to ${when(local(app, list[0].at))}.` : m.kind === 'start' ? '' : m.cells || m.things ? 'Whoever built this has no account here any more' : '';
+      who.textContent = now ? `${many(list.length - 1, 'moment')} on the tape. It goes back to ${when(local(app, list[0].at))}.` : m.by.length ? `Built by ${names(m.by)}` : m.left && (m.cells || m.things) ? 'Whoever built this has no account here any more' : '';
       run.disabled = now;
-      hint.textContent = now ? 'Slide back to see the world as it was.' : 'Everybody inside watches the blocks run back.';
+      hint.textContent = now ? `Slide back to see the world as it was.${list.some(x => x.guests.length) ? ' Red marks: right before somebody new began to build.' : ''}` : 'Everybody inside watches the blocks run back.';
       clearTimeout(timer);
       if (maps.has(m.id)) draw(); else { veil.hidden = false; timer = setTimeout(fetchMap, at_once ? 0 : WAIT_MS); }
     }
@@ -162,18 +170,37 @@ export function createRewind(ops) {
     }
 
     async function play() {
-      const m = list[at], time = when(local(app, m.at)), later = list.slice(at + 1, -1), cells = later.reduce((n, x) => n + x.cells, 0), by = [...new Set(later.flatMap(x => x.by))], { name } = tape.world;
+      const m = list[at], time = when(local(app, m.at)), later = list.slice(at + 1), cells = later.reduce((n, x) => n + x.cells, 0), by = [...new Set(later.flatMap(x => x.by))], { name } = tape.world;
+      const there = m.kind === 'start' ? 'the beginning' : m.guests.length ? `${time}, before ${few(m.guests)} began to build` : time;
       const lost = cells ? `About ${many(cells, 'block change')}${by.length ? ` by ${names(by)}` : ''} will be undone, and things stand where they stood.` : 'Blocks and things go back to where they stood.';
-      if (!await ui.confirm(`Run ${name} back to ${m.kind === 'start' ? 'the beginning' : time}?\n${lost}\nHow it is now goes on the tape first, so you can run it forward again.`, { yes: 'Run it back', no: 'Not now' }) || gone) return;
-      const inside = here()?.id === id;
+      if (!await ui.confirm(`Run ${name} back to ${there}?\n${lost}\nHow it is now goes on the tape first, so you can run it forward again.`, { yes: 'Run it back', no: 'Not now' }) || gone) return;
+      const inside = here()?.id === id, known = tape;
       app.audio.play('tape:click');
       if (inside) ui.closeAll(); else { run.disabled = true; hint.textContent = 'The tape is running.'; }
       try {
-        const done = await net.request(MSG.rewind, { world: id, moment: m.id }, { timeout: LONG_MS });
+        const done = await net.request(MSG.rewind, { world: id, moment: m.id }, { timeout: LONG_MS }).catch(err => { if (!err.offline) throw err; return askAgain(m, known); });
         const moved = [done.cells && many(done.cells, 'block'), done.things && many(done.things, 'thing')].filter(Boolean);
-        ui.toast(`${name} stands as it did ${m.kind === 'start' ? 'in the beginning' : `${time}`}. ${moved.length ? `${moved.join(' and ')} ran back.` : 'Nothing had to move.'}`, { kind: 'good', icon: 'rewind', ms: 7000 });
+        const said = `${name} stands as it did ${m.kind === 'start' ? 'in the beginning' : time}. `;
+        if (done.unsaved) ui.toast(`${said}But the server cannot save it yet and keeps trying. Leave it running until it can.`, { kind: 'warn', icon: 'triangle-alert', ms: 12000 });
+        else ui.toast(`${said}${moved.length ? `${moved.join(' and ')} ran back.` : 'Nothing had to move.'}`, { kind: 'good', icon: 'rewind', ms: 7000 });
       } catch (err) { ui.toast(err.message, { kind: 'bad', icon: 'triangle-alert' }); }
       if (!gone && !inside) load(m.id);
+    }
+
+    /** The connection broke before the answer came. The tape runs on without us, so we ask how it went as soon as we are back. */
+    async function askAgain(m, known) {
+      ui.toast('The connection broke, but the tape runs on without you. You will hear how it went.', { kind: 'warn', icon: 'cassette-tape', ms: 7000 });
+      let now = null;
+      while (!now) {
+        await new Promise(done => { const off = app.bus.on('net:back', () => { off(); done(); }); });
+        try {
+          while ((now = await net.request(MSG.tape, { world: id })).run?.state === 'running') await new Promise(done => setTimeout(done, ASK_MS));
+        } catch (err) { if (!err.offline) throw err; now = null; }
+      }
+      const { run } = now, [newest] = now.moments;
+      if (run && run.moment === m.id && run.at !== known.run?.at) { if (run.state === 'done') return run; throw new Error(run.why || 'The tape stopped halfway. Run it back once more.'); }
+      // The server knows of no run: it was started anew meanwhile, or never heard the question.
+      throw new Error(newest?.kind === 'before' && !known.moments.some(x => x.id === newest.id) ? 'The server stopped while the tape ran, perhaps halfway. Run it back once more.' : 'The tape did not run. Try again.');
     }
 
     say('cassette-tape', 'Winding the tape.', null);

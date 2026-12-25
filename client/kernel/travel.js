@@ -13,7 +13,9 @@ const REQUEST_LIMIT = 45000;       // a world that nobody visited yet may have t
 const GROUND_LIMIT = 15000;        // after this long we land anyway: a slow computer beats a locked door
 const PROPS_LIMIT = 4000;
 const SHADERS_LIMIT = 5000;          // ms a slow graphics driver may take before we go in anyway
+const REHEARSAL_LIMIT = 1500;        // ms the graphics card may take for the first pictures behind the curtain
 const LEAVE_LIMIT = 5000;
+const TICK = 250;                  // ms between two looks at the time that is left
 const NEAR = 40;                   // metres around the arrival point that must be drawn
 const VISITED = 'ql.visited';
 const REST = 700;                  // ms without a line until the body stands still; a shorter break is nobody's business
@@ -23,6 +25,13 @@ const FEW = 3000;                  // so many different cells of a chunk are exc
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 /** Resolves true when the promise is done in time, false when it is late or fails. */
 const within = (promise, ms) => Promise.race([Promise.resolve(promise).then(() => true, () => false), sleep(ms).then(() => false)]);
+
+/** True when the journey ends in time. Only time with a connection counts: without one the page goes on trying, and the sign at the top says so. */
+export function arrives(landing, online, limit = REQUEST_LIMIT) {
+  let timer = 0, left = limit;
+  const late = new Promise(done => { timer = setInterval(() => { if (online() && (left -= TICK) <= 0) done(false); }, TICK); });
+  return Promise.race([landing.then(() => true), late]).finally(() => clearInterval(timer));
+}
 
 /** True the first time this player sees this world in this browser. */
 export function firstVisit(storage, userId, worldId) {
@@ -152,10 +161,10 @@ export function createTravel(app) {
       try { await net.request('travel', ask, { timeout: REQUEST_LIMIT, direct: true }); } catch (err) {
         // The line dropped after the question was asked. _resume asks again, and tells us when that is refused.
         if (!err.offline) throw err;
-        await Promise.race([mine.landing, sleep(REQUEST_LIMIT).then(() => { throw err; })]);
+        if (!(await arrives(mine.landing, () => net.online))) throw err;
         if (!arrivedAt(worldId)) throw mine.failed ?? err;
       }
-      if (!(await Promise.race([mine.landing.then(() => true), sleep(REQUEST_LIMIT).then(() => false)]))) throw new Error('That world did not open in time. Try again in a moment.');
+      if (!(await arrives(mine.landing, () => net.online))) throw new Error('That world did not open in time. Try again in a moment.');
       if (mine.failed) throw mine.failed;                                // the line broke on the way, and that door is shut now
     } catch (err) {
       await covered;
@@ -254,6 +263,8 @@ export function createTravel(app) {
     // not one after the other in the first picture.
     await within(shaders(), SHADERS_LIMIT);
     if (landing !== run || travel.busy) return;                 // we were sent on meanwhile: the picture stays covered for the next arrival
+    await within(app.engine._rehearse(), REHEARSAL_LIMIT);
+    if (landing !== run || travel.busy) return;
     await show(info);
     let frames = 0;
     const off = app.engine.onUpdate(() => {

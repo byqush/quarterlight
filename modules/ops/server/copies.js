@@ -17,6 +17,7 @@ const KINDS = Object.keys(KEEP);
 const SIDES = ['-wal', '-shm', '-journal'];                // what SQLite keeps beside a database that is in use
 const HEAD = 'SQLite format 3\0';
 const NEEDED = ['migrations', 'users', 'worlds'];          // without these it is some other database
+const RUBBLE = 'Was damaged, kept all the same';           // the name of a damaged database that was put aside
 const PATIENCE_MS = 3000;                                  // Windows holds on to a file for a moment after its program has ended
 
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -53,7 +54,7 @@ export function newName(dataDir, kind, at = Date.now()) {
 }
 
 const noteOf = file => `${file.slice(0, -3)}.json`;
-/** Writes the note beside a copy: { at, label, worlds, people }. */
+/** Writes the note beside a copy: { at, label, worlds, people, damaged? }. */
 export const writeNote = (dataDir, file, note) => writeJson(noteOf(path.join(deskOf(dataDir).copies, file)), { v: 1, ...note });
 
 function describe(dir, file) {
@@ -62,10 +63,16 @@ function describe(dir, file) {
   const note = readJson(noteOf(path.join(dir, file))) ?? {}, kind = KINDS.find(k => file.startsWith(`${k}-`)) ?? 'hand';
   const count = v => (Number.isInteger(v) && v >= 0 ? v : null);
   // Somebody may have put a file here by hand: then its own date is all we know.
-  return { file, at: Number.isFinite(note.at) ? note.at : Math.round(stat.mtimeMs), bytes: stat.size, kind, label: typeof note.label === 'string' ? note.label.slice(0, 60) : '', worlds: count(note.worlds), people: count(note.people) };
+  return { file, at: Number.isFinite(note.at) ? note.at : Math.round(stat.mtimeMs), bytes: stat.size, kind, label: typeof note.label === 'string' ? note.label.slice(0, 60) : '', worlds: count(note.worlds), people: count(note.people),
+    damaged: note.damaged === true || (kind === 'before' && note.label === RUBBLE) };
+}
+/** Remembers that somebody looked into this copy and found it damaged. */
+export function markDamaged(dataDir, file) {
+  const { at, label, worlds, people } = describe(deskOf(dataDir).copies, file);
+  writeNote(dataDir, file, { at, label, worlds, people, damaged: true });
 }
 
-/** The copies in <data>/backups, newest first: [{ file, at, bytes, kind, label, worlds, people }]. worlds and people are null when nobody counted. */
+/** The copies in <data>/backups, newest first: [{ file, at, bytes, kind, label, worlds, people, damaged }]. worlds and people are null when nobody counted. damaged: as far as anybody has looked. */
 export function listCopies(dataDir) {
   try {
     const dir = deskOf(dataDir).copies, out = [];
@@ -87,11 +94,11 @@ export function dropCopy(dataDir, file) {
   return true;
 }
 
-/** Lets go of the oldest copies of each kind. spare: names that must stay. Returns what was deleted. */
+/** Lets go of the oldest copies of each kind. Damaged ones are counted apart, so they never push out a good one. spare: names that must stay. Returns what was deleted. */
 export function prune(dataDir, spare = []) {
   const all = listCopies(dataDir), gone = [];
-  for (const kind of KINDS) {
-    for (const { file } of all.filter(c => c.kind === kind).slice(KEEP[kind])) {
+  for (const kind of KINDS) for (const damaged of [false, true]) {
+    for (const { file } of all.filter(c => c.kind === kind && c.damaged === damaged).slice(KEEP[kind])) {
       if (spare.includes(file)) continue;
       try { if (dropCopy(dataDir, file)) gone.push(file); } catch { /* the next time */ }
     }
@@ -108,15 +115,15 @@ export const liveBytes = dataDir => ['', ...SIDES].reduce((n, side) => n + sizeO
 
 // ── is it whole? ────────────────────────────────────────────────────────────
 
-/** Is this database file whole? Never throws and changes nothing. -> { ok, text } */
+/** Is this database file whole? Never throws and changes nothing. -> { ok, text }, with damaged: true when it is beyond help and not only out of reach */
 export function checkDatabase(file) {
-  const no = text => ({ ok: false, text });
+  const no = text => ({ ok: false, text }), damaged = text => ({ ok: false, text, damaged: true });
   let db = null, sides = [];
   try {
     if (typeof file !== 'string' || !fs.existsSync(file)) return no('This copy is not there any more.');
     const fd = fs.openSync(file, 'r'), head = Buffer.alloc(16);
     try { fs.readSync(fd, head, 0, 16, 0); } finally { fs.closeSync(fd); }
-    if (head.toString('latin1') !== HEAD) return no('This copy is damaged: it does not begin like a database.');
+    if (head.toString('latin1') !== HEAD) return damaged('This copy is damaged: it does not begin like a database.');
     // Reading a database that was in use makes two helper files. Beside a copy they are litter; beside the live database they are not ours.
     if (path.basename(path.dirname(file)) === 'backups') sides = SIDES.map(s => file + s).filter(f => !fs.existsSync(f));
     // Nobody has it open when nothing stands beside it: read like that, it leaves no traces either.
@@ -125,12 +132,12 @@ export function checkDatabase(file) {
     db = new DatabaseSync(at, { readOnly: true });
     db.exec('PRAGMA busy_timeout = 2000');
     const [first] = db.prepare('PRAGMA integrity_check(1)').all().map(r => r.integrity_check);
-    if (first !== 'ok') return no('This copy is damaged: parts of it cannot be read.');
+    if (first !== 'ok') return damaged('This copy is damaged: parts of it cannot be read.');
     const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(r => r.name));
     if (!NEEDED.every(t => tables.has(t))) return no('This is not a Quarterlight database.');
     return { ok: true, text: 'This copy is whole.' };
   } catch (err) {
-    return no(/malformed|not a database|corrupt/i.test(err.message) ? 'This copy is damaged and cannot be read.' : `This copy cannot be opened: ${err.message}.`);
+    return /malformed|not a database|corrupt/i.test(err.message) ? damaged('This copy is damaged and cannot be read.') : no(`This copy cannot be opened: ${err.message}.`);
   } finally {
     try { db?.close(); } catch { /* it never opened */ }
     for (const f of sides) try { fs.rmSync(f, { force: true }); } catch { /* nothing depends on it */ }
@@ -163,7 +170,7 @@ function keepPresent(dataDir, live, whole) {
     if (sizeOf(`${to}.part`) !== sizeOf(live)) throw new Error('the present state could not be copied completely');
     patient(() => fs.renameSync(`${to}.part`, to));
   }
-  try { writeNote(dataDir, name, { at, label: whole ? 'Before going back' : 'Was damaged, kept all the same', worlds: null, people: null }); } catch { /* the name says enough */ }
+  try { writeNote(dataDir, name, { at, label: whole ? 'Before going back' : RUBBLE, worlds: null, people: null, damaged: !whole }); } catch { /* the name says enough */ }
   return name;
 }
 
@@ -197,6 +204,7 @@ export function swapIn(dataDir, file) {
         if (/locked|busy/i.test(err.message)) { removeWith(ready); return no('The database is still in use. Is the server still running?'); }
         whole = false;                                     // that may be the very reason for going back
       }
+      whole &&= !checkDatabase(live).damaged;                    // a hole in the middle does not show before somebody reads there
       kept = keepPresent(dataDir, live, whole);
       // Old helper files beside a new database would be read into it.
       for (const side of SIDES) patient(() => fs.rmSync(live + side, { force: true }));

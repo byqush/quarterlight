@@ -12,9 +12,10 @@ import { defineSounds } from './journal/sounds.js';
 export function create(hunt) {
   const { app } = hunt;
   defineSounds(app);
-  createBook(hunt, { place: createPlace(hunt) });
+  const place = createPlace(hunt);
+  createBook(hunt, { place });
   const panes = createPanes(hunt);
-  createGift(hunt);
+  createGift(hunt, { place });
   createScene(hunt, { after: () => panes.remind() });
   createBoard(hunt);
   return { start() { app.tryUse('economy')?.look?.(SETTING, kit => settingModel(kit)); } };

@@ -95,7 +95,7 @@ export const COURSE_HELP = [
       + '- Hollow: weightless, through the round shaft beside the stairs.\n\n'
       + 'The clock starts in the first gate and stops in the last. In between take them in order: the mark with the metres always hangs in the next one. Whoever falls stands in the last gate again, and the clock goes on. Flying ends a run.\n\n'
       + `Bronze, silver and gold are fixed times. On each flight your first bronze pays ${PRIZES.bronze} coins, silver ${PRIZES.silver} and gold ${PRIZES.gold}. From your second run on, your ghost runs with you: a pale figure, on your best run. Nobody else ever sees it.\n\n`
-      + '[[motion.again]] starts the flight again, [[motion.quit]] ends the run. The wind in the corner of the ground floor carries you back up to the landing.',
+      + '[[motion.again]] starts the flight again, also after you have stopped or finished, as long as you are near it. [[motion.quit]] ends the run. The wind in the corner of the ground floor carries you back up to the landing.',
   },
   {
     id: 'motion:trampoline', title: 'Trampolines', group: 'Moving',

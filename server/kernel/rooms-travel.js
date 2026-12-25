@@ -93,7 +93,7 @@ export function createTravel(kernel, r) {
     }
     // Whoever is in one copy and wishes for another one that is full stays, instead of arriving anew where they are.
     const here = r.where.get(user.id), wished = instance && OPEN.test(instance) ? rooms.get(`${world.id}:${instance}`) : null;
-    if (wished && here && here !== wished && here.world.id === world.id && !hasSpace(wished, user)) fail('That copy is full by now. You stay where you are.');
+    if (wished && here && here !== wished && here.world.id === world.id && !hasSpace(wished, user)) fail('That room is full by now. You stay where you are.');
     const token = begin(user.id);
     let room;
     try { room = await pick(world, user, instance); } catch (err) { drop(user.id, token); throw err; }

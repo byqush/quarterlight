@@ -2,13 +2,14 @@
 // One rule stands above everything else here: a world that is not public is shown to its owner and its builders and to nobody else, not even as a number.
 //
 // A light of the sky is a small record; whatever is false, empty or zero is left out:
-//   { id, name, by, owner, glow, lit, people, friends: [name], mine, builds (one is a builder there), house, hub,
+//   { id, name, by, owner, glow, lit, people, friends: [name], mine, builds (one is a builder there), house, hub, slug (only a place named in shared/house.js),
 //     closed: 'private' | 'unlisted' (only where one owns or builds) }
+import { fits, houseOf, means } from '../shared/house.js';
 import { HUB, MOST } from '../shared/messages.js';
-import { stageOf } from '../shared/stage.js';
 
 const SKY_FRESH = 3000;                                        // ms the common part of the sky is good for
 const NAMES = 3;                                               // friends named with a light, the rest is a number on the page
+const ASIDE = new Set('a an and any are can do find for get go how i in is lets me my of on play please show some take the there to want we what whats where wheres with'.split(' '));      // "where is the race" looks for the race
 
 export function createAtlas(k, w) {
   let open = null, common = null, commonAt = 0;                // open: every public world. common: their lights, the same for everybody
@@ -23,7 +24,7 @@ export function createAtlas(k, w) {
   const mayGo = (world, user) => k.worlds.role(user.id, world.id) !== 'banned';
   /** Worlds of others in which this person is a builder. */
   const buildsAt = userId => k.db.all("SELECT world_id FROM world_members WHERE user_id = ? AND role = 'editor'", userId).map(r => k.worlds.get(r.world_id)).filter(x => x?.ownerId && x.ownerId !== userId);
-  const tagsOf = world => stageOf(world.template)?.tags ?? world.tags;
+  const tagsOf = world => houseOf(world)?.tags ?? world.tags;
 
   // ── lists ───────────────────────────────────────────────────────────────
   /** What a tab holds, in the order that is natural for it. */
@@ -43,25 +44,48 @@ export function createAtlas(k, w) {
   }
   const NATURAL = { bright: 'glow', new: 'new', mine: 'new', house: 'glow' };               // friends and liked bring their own order
   const later = (a, b) => b.created - a.created || (a.id < b.id ? -1 : 1);
+  const burns = world => !world.ownerId || !!w.life.lit(world.id);
   const ORDER = {
-    glow: (a, b) => b.glow - a.glow || b.visits - a.visits || later(a, b),
+    glow: (a, b) => b.glow - a.glow || burns(b) - burns(a) || b.visits - a.visits || later(a, b),                                      // a dark sign is not brighter than a lit one nobody has visited yet
     new: later,
     likes: (a, b) => w.life.likes(b.id) - w.life.likes(a.id) || later(a, b),
     visits: (a, b) => b.visits - a.visits || later(a, b),
     name: (a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base', numeric: true }) || later(a, b),
   };
 
+  /** The words that count in what somebody typed: without the marks around them, and without the small ones as long as another is left. */
+  function wordsIn(search) {
+    const typed = search.toLowerCase().split(/\s+/).filter(Boolean).map(word => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '') || word), telling = typed.filter(word => !ASIDE.has(word.replace(/['’]/g, '')));
+    return telling.length ? telling : typed;
+  }
+  /**
+   * What comes before everything else when nobody asked for an order, as a number, small first: the places of the house whose word was typed, the best fitting one
+   * before the others, then a world that is called exactly this; without a search the five halls on the first shelf, and all places on their own.
+   */
+  function lead(world, tab, words, whole) {
+    const place = houseOf(world);
+    if (words.length) {
+      const best = place ? Math.min(...words.map(word => fits(place, word)).filter(n => n >= 0)) : Infinity;
+      return best < Infinity ? best + place.rank / 100 : world.name.toLowerCase() === whole ? 1000 : Infinity;
+    }
+    return place && (tab === 'house' || (tab === 'bright' && place.hall)) ? place.rank : Infinity;
+  }
+
   w.on('list', { rate: [40, 10] }, (ctx, { tab, search = '', tag, sort, offset = 0, limit = MOST.page }) => {
-    const words = search.toLowerCase().split(/\s+/).filter(Boolean), wanted = tag?.toLowerCase(), order = ORDER[sort ?? NATURAL[tab]];
+    const words = wordsIn(search), wanted = tag?.toLowerCase(), order = ORDER[sort ?? NATURAL[tab]];
     let found = shelf(tab, ctx.user);
     if (wanted) found = found.filter(x => tagsOf(x).includes(wanted));
     if (words.length) {
       found = found.filter(x => {
-        const text = `${x.name} ${x.blurb} ${x.ownerName} ${tagsOf(x).join(' ')}`.toLowerCase();
-        return words.every(word => text.includes(word));
+        const text = `${x.name} ${x.blurb} ${x.ownerName} ${tagsOf(x).join(' ')}`.toLowerCase(), place = houseOf(x);
+        return words.every(word => text.includes(word) || (place && means(place, word)));
       });
     }
     if (order) found.sort(order);
+    if (!sort) {
+      const whole = search.trim().toLowerCase(), first = new Map(found.map(x => [x, lead(x, tab, words, whole)]));
+      found.sort((a, b) => (first.get(a) === first.get(b) ? 0 : first.get(a) - first.get(b)));
+    }
     if (tab === 'mine' && !sort) found.sort((a, b) => (b.ownerId === ctx.user.id) - (a.ownerId === ctx.user.id));      // one's own come first
     return { cards: found.slice(offset, offset + limit).map(x => w.card(x, ctx.user)), total: found.length };
   });
@@ -73,6 +97,7 @@ export function createAtlas(k, w) {
     if (!world.ownerId || w.life.lit(world.id)) light.lit = true;
     if (people) light.people = people;
     if (world.slug === HUB) light.hub = true;
+    else if (houseOf(world)) light.slug = world.slug;
     return light;
   }
   /** People by world, counted once for all lights. */

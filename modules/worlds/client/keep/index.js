@@ -13,6 +13,7 @@ import { peopleTab } from './people.js';
 import { statesTab, visitorsTab } from './history.js';
 import { invitesTab, setupInvites } from './invites.js';
 import { setupAsks } from './asks.js';
+import { addressFor, createDoor } from './address.js';
 
 const TABS = [
   { id: 'world', title: 'World', icon: 'orbit', draw: worldTab },
@@ -28,6 +29,7 @@ const LIVE = new Set(['people', 'invites']);                 // tabs that follow
 
 export function setupKeep(app, c) {
   const { ui, store } = app, { h, icon } = ui;
+  const door = createDoor(app);
   let last = 'world';                                        // the tab somebody looked at last opens first
   const drafts = new Map();                                  // world id -> what was typed there and not saved
 
@@ -113,7 +115,8 @@ export function setupKeep(app, c) {
     async function load() {
       const turn = ++asked;
       try {
-        const d = await c.ask('keep', { world: ref });
+        const [d, way] = await Promise.all([c.ask('keep', { world: ref }), door()]);
+        d.door = way;
         if (closed || turn !== asked) return;
         if (!s.d && drafts.has(d.card.id)) {
           s.draft = drafts.get(d.card.id);
@@ -161,6 +164,8 @@ export function setupKeep(app, c) {
     ...setupAsks(app, c, question), question,
     /** Opens the settings of a world, without an id those of this one. */
     settings: (worldId, tab) => panel.open({ world: worldId ?? store.get('world')?.id, tab }),
+    /** The address of a world for somebody who shall come: promise of { url, note }, see address.js. */
+    address: async card => addressFor(card.slug, await door(), location),
     /** Opens the place where an invitation code is typed. */
     code,
   };

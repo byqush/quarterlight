@@ -33,6 +33,8 @@
 .is-strip > .race-show-time { margin: 0; padding: 0 0.4rem; }
 .is-strip > .race-show-split { height: auto; padding: 0 0.4rem; }
 .is-strip > .race-show-split:not(.is-on) { display: none; }
+/* A name of a road is longer than a phone is wide once a bend stands beside it, so it makes room for as long as that. */
+.is-strip.is-once:has(> .race-show-split.is-on) > header { display: none; }
 .is-strip > .race-show-way { grid-column: 1 / -1; grid-row: 2; margin: 0.25rem 0.2rem 0; }
 .is-strip > .race-show-best { display: none; }
 
@@ -48,6 +50,9 @@
 .is-half .race-show-charge { stroke: var(--bulb); }
 .is-full .race-show-charge { stroke: var(--bulb-hot); stroke-width: 6; }
 .is-pushed .race-show-speed { stroke: var(--bulb); stroke-width: 9; }
+/* a wall takes the speed */
+.is-rubbed .race-show-speed { stroke: var(--rose); stroke-width: 9; }
+.is-rubbed.race-show-gauge > strong { color: var(--rose-hi); }
 .race-show-gauge > strong { position: absolute; left: 0; right: 0; top: 2.35rem; font: 400 2.5rem/1 var(--font-sign); color: var(--paper); font-variant-numeric: tabular-nums; }
 .is-pushed.race-show-gauge > strong { color: var(--bulb); }
 .race-show-gauge > span { position: absolute; left: 0; right: 0; top: 4.95rem; font: 700 var(--t-md)/1 var(--font-ui); color: var(--paper); }

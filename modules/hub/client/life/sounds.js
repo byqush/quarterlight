@@ -1,4 +1,4 @@
-// The voices of the ring line, made on the spot: a bell of two strokes when it leaves, brakes and one stroke when it arrives, wheels on the rail, a bench.
+// The voices of the ring line, made on the spot: a bell of two strokes when it leaves, brakes and one stroke when it arrives, wheels on the rail, a bench. And knuckles on a door.
 
 function envelope(ctx, out, at, { gain, a = 0.004, d }) {
   const g = ctx.createGain();
@@ -42,6 +42,9 @@ export function sounds(app) {
     hiss(ctx, out, at, { f: 2600, to: 900, q: 3, gain: 0.2, a: 0.05, d: 0.4 });
     hiss(ctx, out, at + 0.34, { f: 3600, to: 1400, q: 0.6, gain: 0.26, a: 0.03, d: 0.5 });
     bell(ctx, out, at + 0.42, 784, 0.32);
+  } });
+  say('hub:knock', { volume: 0.55, seconds: 0.7, near: 2, far: 16, jitter: 0.04, caption: 'a knock on a door', make(ctx, out, at) {
+    for (const [k, gain] of [[0, 0.42], [0.17, 0.36], [0.36, 0.44]]) { tone(ctx, out, at + k, { f: 210, to: 120, gain, d: 0.08, a: 0.002, type: 'triangle' }); hiss(ctx, out, at + k, { f: 1100, to: 600, q: 0.9, gain: gain * 0.5, a: 0.001, d: 0.03 }); }
   } });
   say('hub:tram-seat', { volume: 0.5, seconds: 0.3, near: 2, far: 14, jitter: 0.05, make(ctx, out, at) { tone(ctx, out, at, { f: 150, to: 90, gain: 0.4, d: 0.09, type: 'triangle' }); hiss(ctx, out, at + 0.02, { f: 900, to: 500, q: 0.8, gain: 0.2, d: 0.12 }); } });
   say('hub:tram-roll', { volume: 0.5, seconds: 4, near: 5, far: 48, loop: true, caption: 'a tram rolls by', make(ctx, out, at) {

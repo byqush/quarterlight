@@ -10,6 +10,8 @@ export function setupWish(app, c) {
   return {
     /** Opens the world maker. opts: { template, seed, name }, all optional. */
     create: opts => maker.open(opts),
+    /** Somebody does not want to go to their new world now: where it is, and no more about it. */
+    later: maker.later,
     /** Puts the guest book of a world into an element. Returns the clean-up. */
     book,
   };

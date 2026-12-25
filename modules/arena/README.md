@@ -8,6 +8,7 @@ Every part has `create(arena) -> { api?, start? }`, called by `index.js` of its 
 |---|---|---|---|
 | `fight` | health, shield, lying down, being lifted, what ended it | `fight.js` | `fight.js`, `signs.js`, `yard.js` |
 | `pots` | stakes, and coins of the crowd | `pots.js` | in `fight.js` |
+| `news` | how a fight ended, for whoever was not there to hear it | `news.js` | notices |
 | `arms`, `shots` | what the hands do, the rack, the dummies | `arms.js`, `shots.js` | the same |
 | `foes`, `pit` | machines, and waves of them | `foes.js`, `pit.js` | the same |
 | `rings` | the Ring and the Lot | `rings.js` | `rings.js` |
@@ -31,6 +32,10 @@ Every part has `create(arena) -> { api?, start? }`, called by `index.js` of its 
 **Names shared by the parts but not in `shared/ids.js`:** `WIND` (an arm is drawn back), `KIT` (the three arms of a person) and `DUMMY` in `shared/arms.js`.
 
 **A call through the yard:** `arena.fight.call(room, player, text)` tells everybody who is free that something has begun which they can join. The Pit, the Ring, the Lot and the Press use it.
+
+**Come along:** whoever pulls the lever of the Pit asks the party and whoever stands near (`server/ring.js`, `arena.ask`): one key, eight seconds. Who was asked does not get the call as well.
+
+**A reload is no defeat:** a seat in a fight is kept for 15 seconds after a page has gone or a connection has broken, and the same person gets the same fighter back. Whoever travels away has left at once. A fight the server could not finish is told to everybody who was in it, as soon as they are back.
 
 **While somebody fights** the objective line of `shell` is taken (`arena.fight`, priority 38, in the Ring `arena.ring`, 40), so the guide waits. It is given back when the fight is over. Meanwhile `#ui` has the class `arena-fights`, and `arena-asks` while a question of the Ring or the Lot can be answered: whoever wants to show something of their own waits for both.
 

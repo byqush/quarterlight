@@ -95,6 +95,7 @@ input.worlds-keep-type::placeholder { color: var(--phosphor-dim); opacity: 0.55;
 .worlds-call-face { flex: none; width: 5.4rem; }
 .worlds-call-face > i { display: block; aspect-ratio: 16 / 9; border-radius: var(--corner); }
 .worlds-call-face .worlds-picture { width: 100%; }
+.worlds-call-count { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.9rem; height: 2.9rem; border-radius: var(--corner); background: var(--glass); box-shadow: inset 0 0 0 1px var(--phosphor-dim); font: 400 2.5rem/1 var(--font-screen); color: var(--phosphor); }      /* the clock of a party that moves on */
 .worlds-call { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 0.7rem; flex: none; width: min(20rem, 60vw); padding: 0.8rem 0.9rem 1rem; background: var(--ink); border: 1px solid var(--line); border-left: 3px solid var(--ember); border-radius: var(--corner); box-shadow: var(--lift); text-align: left; text-shadow: none; animation: worlds-call-in 240ms var(--ease); }
 .worlds-call > .row:first-child { align-items: flex-start; }
 .worlds-call strong { display: block; font-size: var(--t-lg); line-height: 1.25; overflow-wrap: anywhere; }

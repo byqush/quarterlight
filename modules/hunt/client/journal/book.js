@@ -17,9 +17,10 @@ export function createBook(hunt, { place }) {
 
   // ── left page ───────────────────────────────────────────────────────────
   function left(page) {
-    const { text, go, trial } = page.next, people = app.tryUse('social')?.people;
+    // The list of who is here is worth opening only when somebody is on it.
+    const { text, go, people: others } = page.next, people = app.players.all().some(p => !p.me) && app.tryUse('social')?.people;
     const button = go ? h('button.primary.big', { data: { keep: 'go', autofocus: '' }, onclick: () => place.go(go) }, icon(place.here(go) ? 'map-pin' : 'footprints'), place.here(go) ? 'Show me the way' : 'Take me there')
-      : trial === 'fourth' && people ? h('button.big', { data: { keep: 'go', autofocus: '' }, onclick: () => people('here') }, icon('users'), 'Who is here') : null;
+      : others && people ? h('button.big', { data: { keep: 'go', autofocus: '' }, onclick: () => people('here') }, icon('users'), 'Who is here') : null;
     return h('section.hunt-journal-page.is-left', { 'aria-label': 'What comes next' },
       h('div.hunt-journal-coin', null, coinDrawing(h, page.quarters.map(q => q.id), { size: 200 })),
       h('div.hunt-journal-next', null, tape('Next', 'h3'), h('p.hunt-journal-text', null, text || 'The journal could not be read just now. Close it and open it again.'),
@@ -74,7 +75,7 @@ export function createBook(hunt, { place }) {
   }
   function traces(page) {
     return [page.of > page.traces.length ? h('p.hunt-journal-count', null, `${page.traces.length} of ${page.of} found.`) : h('p.hunt-journal-count', null, `All ${page.of} found.`),
-      h('ul.hunt-journal-list', null, [...page.traces].reverse().map(trace))];
+      h('ul.hunt-journal-list', null, [...page.traces, page.finale?.tape].filter(Boolean).reverse().map(trace))];
   }
 
   // ── the whole book ──────────────────────────────────────────────────────

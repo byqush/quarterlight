@@ -24,7 +24,7 @@ export const PROP = {
 };
 
 /** Marks of Overglass that belong to this squad, and those we ask others for: then a fallback is used while they are missing. */
-export const MARK = { board: 'board', plaque: 'coin-plaque', shop: 'repair-door', first: 'ida-first', chute: 'hunt-chute' };
+export const MARK = { board: 'board', plaque: 'coin-plaque', shop: 'repair-door', front: 'repair-front', first: 'ida-first', chute: 'hunt-chute' };
 
 /** Client to server unless it says otherwise. Every request is answered, errors are sentences. */
 export const MSG = {

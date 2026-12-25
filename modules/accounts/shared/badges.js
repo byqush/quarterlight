@@ -13,6 +13,9 @@ export const GROUPS = [
   { id: 'city', title: 'The city' },
 ];
 
+/** Earned while somebody arrives, by typing a name or choosing a look. Nobody has achieved anything yet, or seen the city. */
+export const AT_THE_DOOR = new Set(['accounts:own-name', 'accounts:look', 'accounts:introduced']);
+
 /** One edit of blocks, however large, counts as this many at most. The texts below say so too. */
 export const MOST_PER_EDIT = 200;
 
@@ -94,8 +97,8 @@ const play = [
   { id: 'accounts:cabinet-1', title: 'One Coin In', blurb: 'Play a cabinet to the end.', icon: 'joystick', tone: 'sky', shape: 1, key: 'cabinets', goal: 1, needs: 'arcade' },
   { id: 'accounts:cabinet-5', title: 'Down the Whole Row', blurb: 'Play 5 different cabinets to the end.', icon: 'gamepad', tone: 'sky', shape: 1, key: 'cabinets', goal: 5, needs: 'arcade' },
   { id: 'accounts:record', title: 'Three Letters on Top', blurb: 'Set a record on a cabinet.', icon: 'chart-no-axes-column-increasing', tone: 'bulb', shape: 1, needs: 'arcade' },
-  { id: 'accounts:duel', title: 'Nothing Personal', blurb: 'Win a fight in The Breakers.', icon: 'swords', tone: 'rose', shape: 0, needs: 'arena' },
-  { id: 'accounts:wave', title: 'Hold the Yard', blurb: 'Reach the tenth wave in The Breakers.', icon: 'shield', tone: 'rose', shape: 0, needs: 'arena' },
+  { id: 'accounts:duel', title: 'Nothing Personal', blurb: 'Clear a wave in The Breakers, or knock out another player there.', icon: 'swords', tone: 'rose', shape: 0, needs: 'arena' },
+  { id: 'accounts:wave', title: 'Hold the Yard', blurb: 'Clear the tenth wave in The Breakers.', icon: 'shield', tone: 'rose', shape: 0, needs: 'arena' },
   { id: 'accounts:course', title: 'Mind the Step', blurb: 'Finish a movement course with a medal.', icon: 'mountain', tone: 'teal', shape: 2, needs: 'motion' },
 ];
 

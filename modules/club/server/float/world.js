@@ -79,7 +79,7 @@ function corridor(w, b) {
 }
 
 export const float = {
-  id: 'club:float', title: 'The Float', version: 3, size: [4, 4, 4], hidden: true,
+  id: 'club:float', title: 'The Float', version: 4, size: [4, 4, 4], hidden: true,
   blurb: 'A dance floor inside a globe. Every two minutes gravity lets go.',
   system: { slug: 'float', name: 'The Float' },
   env: { time: 22, stars: 1.4, clouds: 0, wind: [0, 0], fogDensity: 0.0012, fog: '#0d1020', ambient: 0.42, sunPower: 0, bloom: 1, music: 'club:float' },
@@ -97,10 +97,10 @@ export const float = {
     w.box(X - 6, FLOOR, 46, X + 5, FLOOR, 46, b('club:stage', 'slab'));
     w.prop('club:deck', deck.x, deck.y, deck.z);
 
-    for (let i = 0; i < 8; i++) {                                      // on the ring, and on the cables it hangs on
+    for (let i = 0; i < 8; i++) {                                      // under the ring, between two bulbs and never in front of the letters, and on the cables it hangs on
       const deg = (i + 0.5) * 45, { ring, crown } = GLOBE, way = 0.44, r = ring.r + ((crown.r + crown.to) / 2 - ring.r) * way, y = ring.y + ring.h / 2 + (crown.y - 1 - ring.y - ring.h / 2) * way;
-      const [sx, sz] = around(deg, ring.r - 0.62), [px, pz] = around(deg, r);
-      w.prop('club:float-spot', sx, ring.y - 0.1, sz, { yaw: inwards(deg) }); w.prop('club:float-pendant', px, y, pz);
+      const [sx, sz] = around(deg, ring.r), [px, pz] = around(deg, r);
+      w.prop('club:float-spot', sx, ring.y - ring.h / 2 - 0.36, sz, { yaw: inwards(deg) }); w.prop('club:float-pendant', px, y, pz);
     }
     for (const deg of BENCHES) { const [x, z] = around(deg, 28.6); w.prop('core:bench', x, FLOOR, z, { yaw: inwards(deg), data: { color: '#7a2440' } }); }
     const label = (text, x, y, z, yaw, scale = 1) => w.prop('club:label', x, y, z, { yaw, scale, data: { text } }), east = X + TUNNEL.half - 0.02, west = X - TUNNEL.half + 0.02;

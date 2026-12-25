@@ -59,7 +59,10 @@ test('the letter for this moment lies on top, and what he always thinks about li
   assert.deepEqual(pile({ rung: true, held: true, hoods: true }), ['held', 'coins', 'minute'], 'one letter about one visit');
   assert.deepEqual(pile({ hoods: true }), ['hoods', 'bell', 'coins', 'minute']);
   for (const own of ['hooded', 'freed']) assert.deepEqual(pile({ own, hoods: true, rung: true }), [own, 'hoods', 'coins', 'minute'], 'the own door comes first');
-  const used = new Set([...pile({ own: 'hooded', held: true }), ...pile({ own: 'freed', hoods: true })]);
+  assert.deepEqual(pile({ rung: true, held: true, great: 'soon' }), ['larger', 'held', 'coins', 'minute'], 'a few doors before the great evening');
+  assert.deepEqual(pile({ rung: true, great: 'now' }), ['lights', 'coins', 'minute']);
+  assert.deepEqual(pile({ rung: true, great: 'once' }), ['coins', 'minute', 'lights']);
+  const used = new Set([...pile({ own: 'hooded', held: true, great: 'soon' }), ...pile({ own: 'freed', hoods: true, great: 'now' })]);
   assert.deepEqual([...used].sort(), Object.keys(LETTERS).sort(), 'every letter lies there at some time');
 });
 

@@ -14,6 +14,8 @@ const NEAR = 5.5, FAR = 17, BEST = 8.5;
 const IDEAL = 0.52;                // radians beside the way people look when they arrive: in the picture, not in the way
 const UNEVEN = 0.55;               // the feet of the posts reach this deep into the ground
 const EYE = 1.6;
+const PROP_WEIGHT = 3;             // a thing says as much about where somebody built as so many blocks
+const MOST_COLUMNS = 80;
 
 /**
  * Free, flat ground a few metres from the arrival point, in view of it. All in metres of the world.
@@ -83,6 +85,42 @@ export function findSpot(voxels, spawn, props = [], sizeOf = () => null) {
   return best;
 }
 
+// ── in front of what was built ────────────────────────────────────────────
+// Built things are counted in columns of 8 by 8 metres: [x, z, n, lowest, highest], x and z in columns.
+const COLUMN = 8, FEW = 12;        // fewer blocks than this are no place to arrive at
+const CLOSE = 14;                  // metres: so near the arrival point it is seen from there anyway
+const STEPS = [4, 6, 8, 11];       // metres between its edge and the feet
+
+/**
+ * A place to stand and look at what was built, on the side people come from, or null when that is close to the arrival point, or nowhere is room.
+ * columns: see above, roomAt(x, y, z) -> [x, y, z] or null: Room.roomAt. -> { at: [x, y, z, yaw], far } in metres of the world.
+ */
+export function findView(voxels, spawn, columns, roomAt) {
+  let most = 0, group = [];
+  for (const [cx, cz] of columns) {
+    const near = columns.filter(c => Math.abs(c[0] - cx) <= 1 && Math.abs(c[1] - cz) <= 1), n = near.reduce((sum, c) => sum + c[2], 0);
+    if (n > most) { most = n; group = near; }
+  }
+  if (most < FEW) return null;
+  let x = 0, z = 0, lo = Infinity, hi = -Infinity;
+  for (const [cx, cz, n, y0, y1] of group) { x += (cx + 0.5) * COLUMN * n / most; z += (cz + 0.5) * COLUMN * n / most; lo = Math.min(lo, y0); hi = Math.max(hi, y1); }
+  const half = Math.min(12, COLUMN / 2 * Math.sqrt(group.length)), dx = spawn[0] - x, dz = spawn[2] - z, far = Math.hypot(dx, dz), front = Math.atan2(dx, dz), eyeTo = Math.min(hi, lo + 3) + 0.5;
+  if (far - half < CLOSE) return null;
+  const { liquid } = voxels.info;
+  for (let i = 0; i < 16; i++) for (const step of STEPS) {
+    const a = front + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8, d = half + step, px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+    if (px < 2 || pz < 2 || px > voxels.size[0] - 2 || pz > voxels.size[2] - 2) continue;
+    const top = Math.min(voxels.size[1] - 0.1, hi + 8), hit = voxels.raycast([px, top, pz], [0, -1, 0], top - lo + 10);
+    if (!hit || hit.t === 0) continue;
+    const y = top - hit.t, stand = roomAt(px, y, pz);
+    if (!stand || Math.abs(stand[1] - y) > 0.6 || liquid[voxels.get(px, y + 0.1, pz) & 1023]) continue;
+    const eye = [px, stand[1] + EYE, pz], way = [x - px, eyeTo - eye[1], z - pz], clear = voxels.raycast(eye, way, Math.hypot(...way));
+    if (clear && clear.t < d - half - 1) continue;                                   // something else stands before it
+    return { at: [stand[0], stand[1], stand[2], a], far: Math.round(far) };
+  }
+  return null;
+}
+
 export function createIgnite(k, w) {
   const waiting = new Map();       // world id -> { by, off }: lit, and the city does not know it yet
   const sizeOf = type => k.reg.props.get(type)?.size ?? null;
@@ -105,6 +143,38 @@ export function createIgnite(k, w) {
     if (!room.world.ownerId) return;
     room.state.set(STATE, litState(room.world));
     try { putSlot(room); } catch (err) { k.log.warn(`The marquee of ${room.world.name} could not be placed:`, err); }     // a full world, for example
+  });
+
+  // ── what was built, and where ─────────────────────────────────────────
+  // Counted only while the marquee is dark: afterwards the owner is asked once whether people shall arrive there.
+  const works = new Map();         // world id -> Map 'x z' -> column, see findView
+  const saved = id => new Map(k.store.get(`world:${id}`, 'works', []).map(c => [`${c[0]} ${c[1]}`, c]));
+  function count(columns, x, y, z, n) {
+    const cx = Math.floor(x / COLUMN), cz = Math.floor(z / COLUMN), key = `${cx} ${cz}`, c = columns.get(key);
+    if (c) { c[2] = Math.max(0, c[2] + n); if (n > 0) { c[3] = Math.min(c[3], y); c[4] = Math.max(c[4], y); } } else if (n > 0) columns.set(key, [cx, cz, n, y, y]);
+  }
+  k.bus.on('edit', ({ room, userId, cells }) => {
+    const { world } = room;
+    if (!userId || !world.ownerId || world.system || w.life.lit(world.id)) return;
+    let columns = works.get(world.id);
+    if (!columns) works.set(world.id, columns = saved(world.id));
+    for (let i = 0; i < cells.length; i += 4) count(columns, cells[i], cells[i + 1], cells[i + 2], cells[i + 3] ? 1 : -1);
+  });
+  k.bus.on('room:close', ({ room: { world } }) => {
+    const columns = works.get(world.id);
+    if (!columns || !k.worlds.get(world.id)) return;
+    works.delete(world.id);
+    k.store.set(`world:${world.id}`, 'works', [...columns.values()].filter(c => c[2]).sort((a, b) => b[2] - a[2]).slice(0, MOST_COLUMNS));
+  });
+  k.bus.on('world:remove', ({ world }) => works.delete(world.id));
+
+  w.on('arrive', { rate: [10, 60] }, async ({ user }, { world: ref, move }) => {
+    const world = w.own(ref, user), room = await k.rooms.open(world.id), columns = new Map([...works.get(world.id) ?? saved(world.id)].map(([key, c]) => [key, [...c]]));
+    for (const p of room.props.all()) if (p.by && k.users.get(p.by)) count(columns, p.x, p.y, p.z, PROP_WEIGHT);
+    const view = findView(room.voxels, world.spawn, [...columns.values()].filter(c => c[2]), (x, y, z) => room.roomAt(x, y, z, 1));
+    if (!view) { if (move) k.fail('There is no free ground in front of what you built. In the settings of your world you can choose the place yourself.'); return { far: 0 }; }
+    if (move) k.worlds.update(world.id, { spawn: view.at.map(n => Math.round(n * 100) / 100) });
+    return { far: view.far };
   });
 
   // ── the name over the city ────────────────────────────────────────────

@@ -67,13 +67,20 @@ export const turnsAfter = (turns, mirror, step) => (turns + (mirror ? -step : st
  */
 export function holdAt(size, at, normal, lift, world, eye = null) {
   if (size.some((v, i) => v > world[i])) return null;
-  const away = eye && normal[1] !== 0 && Math.max(size[0], size[2]) > SMALL ? ahead(size, at, eye) : null;
+  const away = eye && normal[1] !== 0 && isLarge(size) ? ahead(size, at, eye) : null;
   return size.map((n, i) => {
     const v = away && i !== 1 ? away[i] : normal[i] > 0 || (i === 1 && normal[1] === 0) ? at[i] : normal[i] < 0 ? at[i] - n + 1 : at[i] - (n >> 1);
     return Math.max(0, Math.min(world[i] - n, v + (i === 1 ? lift : 0)));
   });
 }
-const SMALL = 4, STAND = 2.5;            // up to this many metres it hangs around the crosshair; larger things keep this distance to the feet
+const SMALL = 4;                         // up to this many metres it hangs around the crosshair
+/** How far something large stays from the feet: at arm's length one sees a cottage, but of a lighthouse only a wall around oneself. */
+const standOff = ([w, h, d]) => Math.max(2.5, Math.max(w, d) * 0.45, h * 0.22);
+
+/** Would whoever stands here, { x, y, z }, be inside of it or have it right before the nose? */
+export const swallows = (at, size, eye, room = 1) => eye.x > at[0] - room && eye.x < at[0] + size[0] + room && eye.z > at[2] - room && eye.z < at[2] + size[2] + room && eye.y < at[1] + size[1] && eye.y + 2 > at[1];
+/** Is this so large that it stands behind the crosshair instead of around it? */
+export const isLarge = size => Math.max(size[0], size[2]) > SMALL;
 
 /**
  * A house does not hang around the crosshair but behind it: the crosshair rests on its near edge, so whoever puts it down stands in front of it.
@@ -83,8 +90,8 @@ function ahead(size, at, { x, z, dir }) {
   const long = Math.hypot(dir[0], dir[2]);
   if (long < 1e-3) return null;                                       // straight down: there is no way ahead
   const dx = dir[0] / long, dz = dir[2] / long, half = Math.min(Math.abs(dx) > 1e-6 ? size[0] / 2 / Math.abs(dx) : Infinity, Math.abs(dz) > 1e-6 ? size[2] / 2 / Math.abs(dz) : Infinity);
-  // From the near side of the cell in the crosshair, but never closer to the feet than STAND.
-  const px = at[0] + 0.5 - dx / 2, pz = at[2] + 0.5 - dz / 2, more = Math.max(0, STAND - ((px - x) * dx + (pz - z) * dz));
+  // From the near side of the cell in the crosshair, but never closer to the feet than its size asks for.
+  const px = at[0] + 0.5 - dx / 2, pz = at[2] + 0.5 - dz / 2, more = Math.max(0, standOff(size) - ((px - x) * dx + (pz - z) * dz));
   const low = (p, d, n) => Math.ceil(p + d * (more + half) - n / 2 - 0.5 - 1e-6);
   return [low(px, dx, size[0]), 0, low(pz, dz, size[2])];
 }

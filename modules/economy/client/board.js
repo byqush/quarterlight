@@ -72,7 +72,7 @@ export function create(eco) {
     const rest = createRest(() => foot());       // shown: an offer has been under the big button already, so another one that comes by itself lets it rest
 
     const search = h('input', { type: 'search', placeholder: 'Search the board', 'aria-label': 'Search the board', maxlength: 40, value: view.search, oninput() { view.search = search.value; later(SEARCH_MS, true); } });
-    const kind = h('select', { 'aria-label': 'Kind', value: view.kind, onchange() { view.kind = kind.value; load(true); } }, h('option', { value: '' }, 'Everything'), Object.entries(KINDS).map(([id, label]) => h('option', { value: id }, label)));
+    const kind = h('select', { 'aria-label': 'Kind', value: view.kind, onchange() { view.kind = kind.value; load(true); } }, h('option', { value: '' }, 'Everything'), Object.entries(KINDS).filter(([id]) => id !== 'present').map(([id, label]) => h('option', { value: id }, label)));
     const sort = h('select', { 'aria-label': 'Order', value: view.sort, onchange() { view.sort = sort.value; load(true); } }, SORTS.map(([id, label]) => h('option', { value: id }, label)));
     const grid = h('div.economy-tiles.economy-board-grid', { role: 'group', 'aria-label': 'Offers' }), nothing = h('div.economy-board-nothing', { hidden: true });
     const back = h('button.small', { onclick: () => turn(-PAGE) }, icon('chevron-left', 18), 'Back'), on = h('button.small', { onclick: () => turn(PAGE) }, 'More', icon('chevron-right', 18)), where = h('span.sub.num', { role: 'status' });

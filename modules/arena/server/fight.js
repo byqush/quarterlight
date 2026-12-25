@@ -1,7 +1,8 @@
 // The rules of a fight: who fights whom, health, blows, going down and being lifted. Owner: W15.1. The members named here are frozen, everybody builds on them.
 //
 // A Bout is one fight in a room: the people in it, the machines in it, and what shall happen to them. Nobody outside a bout can hurt or be hurt.
-//   fight.open(room, { id, kind, area, auto, side, most, mend, on }) -> Bout
+//   fight.open(room, { id, kind, area, auto, side, most, mend, hold, on }) -> Bout
+//     hold  whoever loads the page anew, or closes it, keeps the place for HOLD ms, as after a broken line. Until they are back nothing hurts them
 //     area  { x, y, z, w, h, d, round } middle of the floor and full size; round: a circle w wide. auto: whoever steps into the area is in, whoever leaves it is out
 //     idle  fn(player) -> true for whoever stands in the area for another reason and is left alone: not taken in, and let go again while they stand
 //     side  a string, or fn(player) -> string: friends have the same side. most: people. mend: false = nobody heals by waiting
@@ -17,7 +18,7 @@
 //   fight.hurt(target, amount, { by, kind, name, word, push: [x, y, z], from: [x, y, z], at }) -> { res, dealt }    word: one sentence of advice for the card that names what ended it
 //   fight.heal(target, n)   fight.shield(target, n)   fight.up(fighter, hp)   fight.hostile(a, b)
 //   fight.reaches(a, b, { reach, wide, dir, seen }) -> could a have hit b, who was drawn `seen` ms in the past, looking along dir?
-//   fight.call(room, player, text)   tells everybody else in the room who is free that something has begun which they can join
+//   fight.call(room, player, text, asked)   tells everybody else in the room who is free that something has begun which they can join. asked: ids of those who know it already
 //   fight.before(fn(target, blow))   may change blow.amount, blow.push and blow.res before it lands: shields
 // While the line of a person is broken nothing hurts them (45 s in one fight at most) and the time they lie there stands still. In a fight nobody glides or throws the coin line.
 // A Target has { id, bout, side, kind, hp, max, sh, r, h, state, x, y, z, foe, name, at(msAgo), eye() }. A Fighter is a Target with { player }.
@@ -32,6 +33,7 @@ const LOOK_MS = 200;                      // how often areas and long things are
 const NOBODY = { push: null };
 const SPARED = 45000;                     // ms in one fight during which a broken line protects: long enough for every accident, too short for a trick
 const GROUNDED = ['glide', 'hook'];
+const HOLD = 15000;                       // ms a page may take to load anew: as long as a match waits for a broken line (RULES.lost)
 
 /** Something that can be hit. */
 class Target {
@@ -48,7 +50,10 @@ class Fighter extends Target {
     super(bout, { id: player.id, side, kind: 'player', name: player.name, r: 0.35, h: 1.8, hp: FULL });
     this.player = player; this.hp = hp; this.foe = false; this.lift = null; this.until = 0; this.told = -1;
     this.away = 0; this.spared = SPARED;  // when the line broke, and how long that may still protect
+    this.absent = 0;                      // when the page was closed: `player` is the body that has gone, until a new one comes
   }
+  /** To another place; a body that has gone only remembers it. */
+  put(x, y, z, yaw) { if (this.absent) Object.assign(this.player, { x, y, z, yaw }); else this.player.teleport(x, y, z, yaw); }
   get x() { return this.player.x; }
   get y() { return this.player.y; }
   get z() { return this.player.z; }
@@ -111,9 +116,12 @@ class Bout {
     this.members.delete(player.id);
     f.state = 'gone';
     if (player.data.arena === f) player.data.arena = null;
-    player.extra(Object.fromEntries(Object.values(EXTRA).map(key => [key, null])));
-    player.send(TELL.bout, { id: null, why });
-    this.fight.ground(player, false);
+    if (f.absent) this.fight.absent.delete(player.id);
+    else {
+      player.extra(Object.fromEntries(Object.values(EXTRA).map(key => [key, null])));
+      player.send(TELL.bout, { id: null, why });
+      this.fight.ground(player, false);
+    }
     this.call('leave', f, why);
     if (!this.closed) this.fight.rethink(this);
   }
@@ -167,7 +175,9 @@ class Bout {
   tick(dt, now, slow) {
     for (const t of this.foes) { if (t.ent.gone) this.drop(t); else t.remember(); }
     for (const f of this.members.values()) this.fight.look(f, dt, now, slow);
-    if (!slow || !this.def.area) return;
+    if (!slow) return;
+    for (const f of [...this.members.values()]) if (f.absent && now - f.absent > HOLD) this.leave(f.player, 'line');
+    if (!this.def.area) return;
     for (const f of [...this.members.values()]) if (!this.has(f.x, f.y, f.z, 1.5)) { if (this.on.outside) this.call('outside', f); else this.leave(f.player, 'outside'); }
     const { idle } = this.def;
     if (idle) for (const f of [...this.members.values()]) if (f.state === 'up' && idle(f.player)) this.leave(f.player, 'busy');
@@ -181,7 +191,7 @@ class Bout {
 export function create(arena) {
   const { k } = arena, hooks = [];
   const fight = {
-    k, bouts: new Map(), foes: new Map(),
+    k, bouts: new Map(), foes: new Map(), absent: new Map(),      // absent: user id -> Fighter whose page was closed
     of: player => (player?.data.arena?.state && player.data.arena.state !== 'gone' ? player.data.arena : null),
     target(room, id) { const p = room.players.get(id); return p ? fight.of(p) : fight.foes.get(id)?.bout.room === room ? fight.foes.get(id) : null; },
     before(fn) { hooks.push(fn); },
@@ -221,7 +231,7 @@ export function create(arena) {
     heal(t, n) { if (!t || t.state !== 'up') return; t.hp = Math.min(t.max, t.hp + n); if (!t.foe) fight.tell(t); },
     shield(t, n) { if (!t || t.state === 'gone') return; t.sh = Math.min(FULL, t.sh + n); if (!t.foe) fight.tell(t, true); },
     /** Something begins that others can join: everybody in the room who is free hears about it, and about the one thing that takes them there too. */
-    call(room, but, text) { for (const p of room.players.values()) if (p !== but && (!fight.of(p) || fight.of(p).bout.kind === 'court')) p.send('notice', { text, kind: 'info' }); },
+    call(room, but, text, asked = null) { for (const p of room.players.values()) if (p !== but && !asked?.has(p.id) && (!fight.of(p) || fight.of(p).bout.kind === 'court')) p.send('notice', { text, kind: 'info' }); },
     /** Public numbers of a person: only when they changed for the eye. */
     tell(f, now = false) {
       const hp = Math.ceil(f.hp), sh = Math.ceil(f.sh);
@@ -312,11 +322,30 @@ export function create(arena) {
     });
   });
   k.bus.on('room:close', ({ room }) => { for (const bout of [...fight.bouts.get(room) ?? []]) bout.close(); fight.bouts.delete(room); });
-  k.bus.on('room:leave', ({ player }) => fight.of(player)?.bout.leave(player, 'gone'));
 
-  // ── a broken line is nobody's fault ─────────────────────────────────────
+  // ── a broken line is nobody's fault, and neither is a page that is loaded anew ──
+  k.bus.on('room:leave', ({ room, player, reason }) => {
+    const f = fight.of(player);
+    if (!f) return;
+    if (reason !== 'left' || !f.bout.def.hold || room.closed) { f.bout.leave(player, reason === 'lost' ? 'line' : 'gone'); return; }
+    f.absent = f.now; f.away ||= f.now;
+    fight.absent.set(f.id, f);
+  });
+  k.bus.on('room:join', ({ room, player }) => {
+    const f = fight.absent.get(player.id), old = f?.player;
+    if (!f) return;
+    if (f.bout.room !== room) { f.bout.leave(old, 'gone'); return; }
+    fight.absent.delete(player.id);
+    f.player = player; f.absent = 0;
+    player.data.arena = f;
+    player.extra(Object.fromEntries(Object.entries(old._extra).filter(([key]) => key === EXTRA.hp || key.startsWith('arena.'))));
+    fight.ground(player, true);
+    player.teleport(old.x, old.y, old.z, old.yaw);
+    resume(player);
+  });
   k.bus.on('room:lost', ({ player }) => { const f = fight.of(player); if (f) f.away = f.now; });
-  k.bus.on('room:back', ({ player }) => {
+  k.bus.on('room:back', ({ player }) => resume(player));
+  function resume(player) {
     const f = fight.of(player);
     if (!f) return;
     const gone = f.away ? f.now - f.away : 0;
@@ -325,7 +354,7 @@ export function create(arena) {
     f.away = 0;
     if (f.spared) f.safeUntil = Math.max(f.safeUntil, f.now + TIME.safe);
     player.send(TELL.bout, { id: f.bout.id, kind: f.bout.kind, side: f.side });          // the page may have forgotten which kind of fight this is
-  });
+  }
 
   // ── helping somebody up ─────────────────────────────────────────────────
   k.net.on(MSG.lift, { schema: SCHEMA.lift, rate: [20, 5], room: true }, ({ player }, { id, on }) => {

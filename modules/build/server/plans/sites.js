@@ -4,12 +4,11 @@
 import { LIMITS, roleAtLeast } from '../../../../shared/constants.js';
 import { MSG, LIMIT } from '../../shared/ids.js';
 import { clipCells, clipProps, countCells, mirrorClip, packClip, turnClip, unpackClip } from '../../shared/clip.js';
-import { LEAD_MS, POUR_MS, Progress, REACH, gapTo, packBits, pourSize, timeline } from '../../shared/raising.js';
+import { LEAD_MS, POUR_MS, Progress, REACH, gapTo, packBits, pourSize, standsIn, timeline } from '../../shared/raising.js';
 
 const LAG_REACH = 2.5;                   // the body may be a little farther than the server thinks
 const TELL_MS = 200;                     // news about one site are sent at most this often
 const NAMES = 24, SHOWN = 8;             // names on a stone, and on the plate while people pour
-const SHOULDER = 0.8, HEAD = 1.8;        // no block closes around a body: half its width and half a block, and its height
 const STONE = { away: 1.3, width: 1.5, height: 1.45, up: 3, down: 8 };
 const SIDES = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
@@ -209,8 +208,7 @@ export function createSites(k, library) {
     if (gapTo(site.at, site.clip.size, player.x, player.y, player.z) > REACH + LAG_REACH) k.fail('That is too far away. Come closer to the light.');
     player.data.buildPouredAt = now;
     const people = [...room.players.values()].filter(p => gapTo(site.at, site.clip.size, p.x, p.y, p.z) < 1);
-    const inside = (p, x, y, z) => Math.abs(p.x - x - 0.5) < SHOULDER && Math.abs(p.z - z - 0.5) < SHOULDER && y + 0.98 > p.y && y < p.y + HEAD;
-    const cells = progress.next(pourSize(progress.total), d.at, (x, y, z) => !people.some(p => inside(p, x, y, z))), before = progress.left;
+    const cells = progress.next(pourSize(progress.total), d.at, (x, y, z) => !people.some(p => standsIn(p, x, y, z))), before = progress.left;
     // It is built with the right of whoever called for it, or of the one who pours. Both may have lost it since, and then it rests.
     const may = who => Boolean(who) && k.worlds.can(who, room.world, 'build', { room, cells });
     if (!may(k.users.get(site.byId)) && !may(user)) k.fail(site.byId === user.id ? 'This Raising rests: you started it, and you may not build here now. Ask the owner of the world, or call it off.' : `This Raising rests: ${site.byName} started it and may not build here now. ${site.byName} or the owner of the world can call it off.`);

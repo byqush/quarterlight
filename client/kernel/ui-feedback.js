@@ -103,7 +103,8 @@ export function createToasts(lane, room = () => MAX_TOASTS) {
 /**
  * Signs over the world, one at a time. banner(title, opts) shows a lit marquee across the top of the screen.
  * banner(run), with a function instead of a title, lets another sign wait in the same line, so that two never cover each other: when it is its turn,
- * run({ layer, end }) draws into layer and calls end() when it is over. The answer is a function that gives the turn up, before or while it is used.
+ * run({ layer, end, hold }) draws into layer and calls end() when it is over. hold() says that it still stands there and is read: without that a turn ends after
+ * STAGE_LIMIT, and the next sign would lie on it. The answer is a function that gives the turn up, before or while it is used.
  */
 export function createBanners(layer, root) {
   const queue = [];
@@ -118,8 +119,9 @@ export function createBanners(layer, root) {
     if (!now) return;
     const turn = now;
     turn.end = () => { if (now === turn) next(); };
-    timer = setTimeout(turn.end, STAGE_LIMIT);                      // whoever forgets to leave is not waited for
-    try { turn.run({ layer, end: turn.end }); } catch (err) { console.error('[ui] A sign could not be shown', err); turn.end(); }
+    const hold = () => { if (now === turn) { clearTimeout(timer); timer = setTimeout(turn.end, STAGE_LIMIT); } };                      // whoever forgets to leave is not waited for
+    hold();
+    try { turn.run({ layer, end: turn.end, hold }); } catch (err) { console.error('[ui] A sign could not be shown', err); turn.end(); }
   }
 
   function stage(run) {

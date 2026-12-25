@@ -36,15 +36,14 @@ test('worlds: a closed door', async t => {
     assert.equal(where(dan), where(ann), 'who was not named stays');
   });
 
-  await t.test('a builder whose role was taken away can be sent home, a builder cannot', async () => {
+  await t.test('a builder cannot be sent home, and goes by themselves when the role is taken away', async () => {
     await ann.request('worlds.role', { world: id, who: 'Bea', role: 'editor' });
     assert.deepEqual(await here(), [['Dan', true, false]]);
     await refused(home(ann, bea), /at any time/);
-    await ann.request('worlds.role', { world: id, who: 'Bea', role: 'visitor' });
-    assert.deepEqual(await here(), [['Bea', true, false], ['Dan', true, false]]);
     const gone = arrives(bea);
-    await home(ann, bea);
+    await ann.request('worlds.role', { world: id, who: 'Bea', role: 'visitor' });
     await gone;
+    assert.deepEqual(await here(), [['Dan', true, false]], 'who was called in is still welcome');
   });
 
   await t.test('whose line is broken goes as soon as it is back', async () => {

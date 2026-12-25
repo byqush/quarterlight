@@ -1,7 +1,10 @@
-// The little that animals and passers-by need from a server: the grain box, what stands in the city, and which doors lead to which. Owner: W19.4.
+// The little that animals and passers-by need from a server: the grain box, what stands in the city, which doors lead to which, and the word for the jump
+// from the terrace (terrace/cues.js). Owner: W19.4.
 // Nothing here ever says where a bird or a passer-by is. Every browser works that out from the clock.
 import { PROP } from '../shared/ids.js';
-import { WAYS } from '../shared/defs/life.js';
+import { VISITS, WAYS, TRAM } from '../shared/defs/life.js';
+import { createCues } from './terrace/cues.js';
+import { placesOf } from './terrace/places.js';
 
 const AGAIN_MS = 1500;                        // between two handfuls that everybody is told about
 const DOOR = 'hub:door', REACH = 128;          // the door leaves of the city, and metres from its middle that count
@@ -9,6 +12,7 @@ const DOORS = 40, MOST = 20;                  // doors and ways that are kept
 const NEAR = 24, FAR = 74, APART = 9;         // metres between the two ends of a way, and between two doors
 const LONGEST = 1.7;                          // a way with more detour than this is left alone
 const LATER = 9000, PAUSE = 400;              // ms: whoever has just arrived has better things to wait for, and the people of the city ask for their ways first
+const KEPT = 'ways', FORM = 3;               // the ways of last time, so that the streets are not empty while they are looked for again; FORM: raised when the places change
 
 /** Doors people can come out of, as [x, y, z, yaw] of the step before them, the nearest to the middle of the city first: that is where people stand and look. */
 export function doorsOf(room) {
@@ -33,6 +37,12 @@ export function pairs(doors) {
   return out;
 }
 
+/** The door from which somebody comes to a place: not the next one, so that they are seen on their way, and not one from the other side of the city. */
+export function doorTo(doors, to, used = new Map(), off = null) {
+  const beyond = d => !off || (d[0] - to[0]) * (to[0] - off.x) + (d[2] - to[2]) * (to[2] - off.z) > 0;
+  return doors.filter(d => flat(d, to) >= 8 && flat(d, to) <= FAR && beyond(d)).sort((a, b) => flat(a, to) + (used.get(a) ?? 0) * 14 - flat(b, to) - (used.get(b) ?? 0) * 14)[0] ?? null;
+}
+
 export function create(folk) {
   const { k } = folk, thrown = new Map(), busy = new WeakSet();              // thrown: prop id -> when everybody was last told
 
@@ -46,24 +56,48 @@ export function create(folk) {
   });
   k.bus.on('room:close', ({ room }) => { for (const p of room.props.all(PROP.grain)) thrown.delete(p.id); });
 
+  const watch = createCues(folk), told = (room, key, value) => { if (!room.closed && JSON.stringify(room.state.get(key) ?? null) !== JSON.stringify(value)) room.state.set(key, value); };
+
+  /** From door to place through all its points, or null. */
+  async function visit(room, from, points) {
+    const out = [from.slice(0, 3)];
+    for (const to of points) {
+      const p = await folk.street?.route?.(room, out.at(-1), to);
+      if (!p || p.length < 2) return null;
+      out.push(...p.slice(1));
+    }
+    return out;
+  }
+
   /** Which doors lead to which. Asked once per room, when the first player is there; the answer lies in the state of the room for every browser. */
   async function survey(room) {
     if (busy.has(room)) return;
     busy.add(room);
-    const breath = ms => new Promise(done => k.after(ms, done));
+    const breath = ms => new Promise(done => k.after(ms, done)), doors = doorsOf(room), kept = k.store.get('global', KEPT, null), same = kept?.form === FORM && JSON.stringify(kept.doors) === JSON.stringify(doors);
+    if (same) { told(room, WAYS, { doors, ways: kept.ways }); told(room, VISITS, kept.visits); }
     await breath(LATER);
     if (room.closed) return;
-    const doors = doorsOf(room);
-    const ways = [];
+    const ways = [], visits = {}, used = new Map();
     for (const [a, b] of pairs(doors)) {
       if (ways.length >= MOST || room.closed) break;
       await breath(PAUSE);
       const p = await folk.street?.route?.(room, a.slice(0, 3), b.slice(0, 3));
       if (!p || p.length < 2 || lengthOf(p) > flat(a, b) * LONGEST + 12) continue;
       ways.push({ p });
-      if (!room.closed && (ways.length === 4 || ways.length % 5 === 0)) room.state.set(WAYS, { doors, ways: [...ways] });
+      if (!same && !room.closed && (ways.length === 4 || ways.length % 5 === 0)) room.state.set(WAYS, { doors, ways: [...ways] });
     }
-    if (!room.closed) room.state.set(WAYS, { doors, ways });
+    for (const { name, points, off } of placesOf(room.world, folk.mark, TRAM)) {
+      if (room.closed) return;
+      const door = doorTo(doors, points[0], used, off);
+      if (!door) continue;
+      await breath(PAUSE);
+      const p = await visit(room, door, points);
+      if (p) { visits[name] = p; used.set(door, (used.get(door) ?? 0) + 1); }
+    }
+    if (room.closed) return;
+    told(room, WAYS, { doors, ways });
+    told(room, VISITS, visits);
+    k.store.set('global', KEPT, { form: FORM, doors, ways, visits });
   }
 
   /** A free place on the ground near a point, or the point itself. */
@@ -88,7 +122,7 @@ export function create(folk) {
     }
   }
 
-  k.bus.on('room:open', ({ room }) => { if (folk.isCity(room)) furnish(room); });
+  k.bus.on('room:open', ({ room }) => { if (folk.isCity(room)) { furnish(room); watch(room); } });
   k.bus.on('room:join', ({ room }) => { if (folk.isCity(room)) survey(room).catch(err => k.log.error('The passers-by found no ways', err)); });
 
   return { survey };

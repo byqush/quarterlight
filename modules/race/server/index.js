@@ -26,6 +26,8 @@ export default {
       vehicle: (room, type, at, owner = null) => race.carts.vehicle(room, type, at, owner),
       /** The house tracks: [{ id, title, length, laps, medals }]. */
       tracks: () => race.houseTracks(),
+      /** Stands on the grid or drives right now. */
+      busy: userId => race.control?.races?.busy(userId) === true,
     });
   },
   /** Everything of every module is registered now, services exist. */

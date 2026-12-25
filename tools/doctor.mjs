@@ -9,8 +9,8 @@ import { ROOT, isMain, main } from './lib-args.mjs';
 import { checkDisk, checkNode, checkParts, checkPort, checkWorlds, databaseOf, hasOwner, moment, networkKind, newestGoodCopy, otherLauncher, plain, reasonOf } from './lib-launch.mjs';
 
 const SPEC = {
-  port: ['number', 2525, 'the port to look at'],
-  data: ['text', path.join(ROOT, 'data'), 'where the worlds are kept'],
+  port: ['port', 2525, 'the port to look at'],
+  data: ['folder', path.join(ROOT, 'data'), 'where the worlds are kept'],
   json: ['flag', false, 'print the findings as JSON'],
 };
 const WORD = { good: 'good ', watch: 'watch', bad: 'BAD  ' };
@@ -33,8 +33,8 @@ function checkCopies(dataDir, copies) {
   return newest ? line('Copies', 'good', `The newest good copy is from ${moment(newest.at)}.`) : line('Copies', 'watch', 'There is no copy of your worlds yet.', 'Play for a while: Quarterlight makes copies by itself while it runs.');
 }
 
-async function checkNetwork(port, dataDir) {
-  const [found, kind, owned] = await Promise.all([addressesHere(), networkKind(), hasOwner(dataDir)]);
+async function checkNetwork(port, owned) {
+  const [found, kind] = await Promise.all([addressesHere(), networkKind()]);
   if (!found.length) return line('Friends', 'watch', 'This computer is not in a home network right now, so friends could not reach it. Playing alone works.', 'Connect it to your Wi-Fi or router.');
   if (kind === 'public') return line('Friends', 'watch', 'Windows treats this network as a public one, so its firewall will probably keep friends out.', 'If this is your home: Settings, Network & internet, the properties of your connection, "Private network".');
   return line('Friends', 'good', `With START-LAN.bat they would open ${addressOf(found[0], port)}${owned ? '' : ' as soon as somebody has made an account on this computer'}.`);
@@ -42,12 +42,18 @@ async function checkNetwork(port, dataDir) {
 
 /** All findings. The steps that need the newer Node are left out when it is too old. */
 export async function examine({ root = ROOT, port, data }) {
-  const dataDir = path.resolve(data), node = checkNode(), found = [node, checkParts(root), await checkPort(port), checkDisk(dataDir)];
+  const dataDir = path.resolve(data), at = otherLauncher(dataDir)?.port ?? port;            // when it runs, only the port it runs on matters
+  const node = checkNode(), found = [node, checkParts(root), await checkPort(at, dataDir), checkDisk(dataDir, root)];
   if (node.state === 'good') {
     const copies = await import('../modules/ops/server/copies.js');
     found.push(checkWorlds(dataDir, copies), checkCopies(dataDir, copies));
   }
-  found.push(checkSession(dataDir), await checkNetwork(port, dataDir));
+  const owned = await hasOwner(dataDir);
+  if (owned) {
+    const own = path.resolve(dataDir) === path.join(ROOT, 'data');             // whoever keeps the worlds elsewhere has to say so there, too
+    found.push(line('Password', 'good', `Forgotten yours? Close Quarterlight, then type here: node tools/password.mjs${own ? '' : ` --data "${dataDir}"`}`));
+  }
+  found.push(checkSession(dataDir), await checkNetwork(at, owned));
   return found.map(({ title, state, text, fix }) => ({ title, state, text: plain(text), fix: plain(fix) }));
 }
 
@@ -67,5 +73,5 @@ if (isMain(import.meta.url)) {
     const found = await examine(opts);
     console.log(opts.json ? JSON.stringify(found, null, 2) : report(found, process.stdout.isTTY));
     return found.some(f => f.state === 'bad') ? 1 : 0;
-  });
+  }, { words: false });
 }

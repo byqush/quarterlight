@@ -4,10 +4,12 @@ import * as THREE from 'three';
 import { ORDER } from '../../shared/constants.js';
 import { createBoom } from './camera-boom.js';
 import { createFade } from './camera-fade.js';
+import { OVER, createRoom, frame, inFront, tilt } from './camera-room.js';
 
 /**
  * Where the camera stands in every way of moving, all of it decided here. back: metres behind the head, side: metres beside it at most,
  * up: metres above the eyes, fov: degrees added to the player's own field of view, floor: there is ground close below, see HIGH.
+ * An upright picture and a wall at the back change it, see camera-room.js.
  */
 export const VIEWS = {
   walk: { back: 2.7, side: 1, up: 0.14, fov: 0, floor: true }, air: { back: 2.9, side: 1, up: 0.18, fov: 0, floor: true }, slide: { back: 2.9, side: 1, up: 0.42, fov: 3, floor: true },
@@ -15,12 +17,12 @@ export const VIEWS = {
   glide: { back: 4.9, side: 1.5, up: 0.85, fov: 4 }, grind: { back: 3.6, side: 1.25, up: 0.4, fov: 4 }, hook: { back: 4.2, side: 1.4, up: 0.35, fov: 4 },
   zero: { back: 3.8, side: 1.3, up: 0.25, fov: 0 }, seat: { back: 3.4, side: 0.8, up: 0.4, fov: 0, floor: true }, down: { back: 3.4, side: 0.7, up: 1, fov: 0 },
 };
-const THIRD = 0.33;                               // the figure stands this far from the middle of the picture, as a part of half its width
 // Looking up from the ground: behind the body there is no room below, the arm would lie on the floor and look along the own legs. From the first angle to the
 // second (radians) the lens comes up beside the head instead, that far behind it and at least that far to the side.
 const HIGH = { from: 0.6, to: 1.1, back: 0.6, side: 0.95 };
 const AIM = 80;
 const HOLD = 320;                                 // ms after which a held key changes the shoulder and not the view
+const FACES = 6;                                  // frames between two looks at who stands right in front
 const LEAN = 0.8;                                 // how much of the lean of the body the camera takes over
 const SIDES = { left: -1, middle: 0, right: 1 };
 const SKIP_KEYS = new Set(['Space', 'Enter', 'NumpadEnter', 'KeyE', 'Escape']);
@@ -45,8 +47,8 @@ export function createCamera(app) {
   const { engine, input, settings, physics } = app, eye3d = engine.camera;
   const pose = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 72 }, turn = new THREE.Euler(0, 0, 0, 'YXZ');
   const forward = new THREE.Vector3(), aim = { x: 0, y: 0, z: 0 }, layers = [];
-  const boom = createBoom(), fade = createFade(app), from = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, stand: 1.6, height: 1.8 }, want = { up: 0, side: 0, back: 0 };
-  let mode = 'third', chosen = 1, pressedAt = 0, stray = 0, moreFov = 0, bob = 0, dip = 0, dipSpeed = 0, roll = 0, wide = 0, lastYaw = 0, cuts = 0, shown = null, figure = null, flight = null;
+  const boom = createBoom(), fade = createFade(app), room = createRoom(), from = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, stand: 1.6, height: 1.8 }, want = { up: 0, side: 0, back: 0 };
+  let mode = 'third', chosen = 1, pressedAt = 0, stray = 0, moreFov = 0, bob = 0, dip = 0, dipSpeed = 0, roll = 0, wide = 0, lastYaw = 0, cuts = 0, shown = null, figure = null, flight = null, faced = false, looks = 0;
   const quake = { amount: 0, ms: 1, at: -1e9 }, kick = { add: 0, ms: 1, at: -1e9 };
 
   settings.define('camera.view', { label: 'View', group: 'Camera', type: 'choice', default: 'third', options: [{ value: 'third', label: 'Over the shoulder' }, { value: 'first', label: 'Through my eyes' }] });
@@ -78,11 +80,12 @@ export function createCamera(app) {
     return { k, body };
   }
 
-  /** Metres the shoulder is away, so that the figure stands in the left or right third of any picture, also of an upright one. */
-  function shoulder(view) {
-    if (!chosen) return 0;
-    const half = Math.tan(settings.get('camera.fov') * Math.PI / 360) * eye3d.aspect;
-    return chosen * Math.min(view.side, THIRD * half * view.back);
+  /** Whether a person or a machine stands right in front of us. Only somebody in the picture makes it look down; then it stays so for those beside it too, or a fight would be a seesaw. */
+  function facing(p) {
+    const wide = room.over > 0 ? Infinity : Math.tan(settings.get('camera.fov') * Math.PI / 360) * eye3d.aspect;
+    for (const q of app.players?.all() ?? []) if (!q.me && inFront(p, q.x, q.y, q.z, wide)) return true;
+    for (const e of app.ents?.all() ?? []) if (!e.mine && e.object && inFront(p, e.x, e.y, e.z, wide)) return true;
+    return false;
   }
 
   function base(dt) {
@@ -91,18 +94,30 @@ export function createCamera(app) {
     physics.colliders.seek(app.net.now());
     if (cut) { cuts = p._cuts; roll = dip = dipSpeed = wide = 0; }
 
+    // The box around the lens holds the corners of the near plane, so no wall is ever cut open.
+    const near = clamp(eye3d.near * Math.hypot(1, Math.tan(pose.fov * Math.PI / 360) * Math.hypot(1, eye3d.aspect)) + 0.02, 0.19, 0.29);
+    from.x = p.x; from.y = p.y; from.z = p.z; from.yaw = p.yaw; from.stand = p._eyeHeight; from.height = body.height;
+    want.up = want.side = want.back = 0;
+    let down = 0;
+    if (third) {
+      const free = !!view.floor && p.mode !== 'seat' && app.store.get('mode') === 'play';
+      if (cut || looks++ % FACES === 0) faced = free && facing(p);
+      frame(want, view, eye3d.aspect, settings.get('camera.fov'), 1);
+      room.step(physics._space, from, want, near, chosen, free, faced, dt, cut);
+      want.side *= room.shoulder;
+      want.up += OVER.up * room.over;
+      down = tilt(room.over, p.pitch) * k;
+      lookUp(want, view, p.pitch, room.shoulder);
+    }
+
     let shake = 0;
     if (now - quake.at < quake.ms) shake = quake.amount * (1 - (now - quake.at) / quake.ms) ** 1.5 * k;
     const s = now / 1000;
-    turn.set(clamp(p.pitch + dip * 0.12 * k + wave(s, 31) * shake * 0.05, -1.57, 1.57), p.yaw + wave(s + 9, 27) * shake * 0.05, roll * k + wave(s + 4, 23) * shake * 0.05);
+    turn.set(clamp(p.pitch - down + dip * 0.12 * k + wave(s, 31) * shake * 0.05, -1.57, 1.57), p.yaw + wave(s + 9, 27) * shake * 0.05, roll * k + wave(s + 4, 23) * shake * 0.05);
     pose.q.setFromEuler(turn);
     forward.set(0, 0, -1).applyQuaternion(pose.q);
 
-    // The box around the lens holds the corners of the near plane, so no wall is ever cut open.
-    const near = clamp(eye3d.near * Math.hypot(1, Math.tan(pose.fov * Math.PI / 360) * Math.hypot(1, eye3d.aspect)) + 0.02, 0.19, 0.29);
-    from.x = p.x; from.y = p.y; from.z = p.z; from.yaw = turn.y; from.pitch = turn.x; from.stand = p._eyeHeight; from.height = body.height;
-    want.up = third ? view.up : 0; want.side = third ? shoulder(view) : 0; want.back = third ? view.back : 0;
-    if (third) lookUp(want, view, p.pitch, chosen);
+    from.yaw = turn.y; from.pitch = turn.x;
     const inHead = 1 - clamp(Math.hypot(boom.back, boom.side) / 1.2, 0, 1), step = p.feel.phase * Math.PI * 2, nod = bob * k * inHead;
     boom.step(physics._space, from, want, near, (Math.abs(Math.cos(step)) - 0.6) * 0.045 * nod + dip * k * (0.35 + 0.65 * inHead), dt, cut);
     const across = Math.sin(step) * 0.022 * nod;
@@ -225,7 +240,7 @@ export function createCamera(app) {
 
   // ── the keys ──────────────────────────────────────────────────────────
   function swap() {
-    settings.set('camera.shoulder', chosen > 0 ? 'left' : 'right');
+    if (room.crossed) room.insist(); else settings.set('camera.shoulder', chosen > 0 ? 'left' : 'right');
     app.audio?.play('ui:tab', { volume: 0.35 });
   }
   input.action('view', { label: 'Change the view, hold for the other shoulder', group: 'Moving', keys: ['KeyV'], pad: 'Down' }, {

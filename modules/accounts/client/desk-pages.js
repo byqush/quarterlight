@@ -16,6 +16,7 @@ const EFFECT = {
 };
 const ACT = {
   warn: 'warned', mute: 'muted', kick: 'sent out', ban: 'banned', lift: 'lifted a mute or ban of', settle: 'settled a report about', hide: 'took out of the atlas:', show: 'put back into the atlas:', role: 'changed the role of',
+  password: 'set a new password for', back: 'went back to an earlier copy of everything',
 };
 const ROLES = [['user', 'Player'], ['mod', 'Moderator'], ['admin', 'Admin']];
 const BADGE = { mod: 'Moderator', admin: 'Admin', guest: 'Guest' };
@@ -266,7 +267,7 @@ export function logPage(d, el) {
   const { a } = d, { parts, app } = a, { h, icon } = app.ui;
   const body = h('tbody'), older = h('button', { hidden: true, onclick: () => more() }, 'Older'), empty = h('div.empty', { hidden: true }, icon('scroll-text'), h('p', null, 'Nothing has happened yet.'));
   let last, first = 0;
-  el.append(h('div.accounts-desk-wide', { tabindex: '0', 'aria-label': 'Log' }, h('p.sub.accounts-desk-lead', null, 'Everything staff have done, for ever. Nobody can change or delete a line. Only what would tell you of a report about yourself is left out.'),
+  el.append(h('div.accounts-desk-wide', { tabindex: '0', 'aria-label': 'Log' }, h('p.sub.accounts-desk-lead', null, 'Everything staff have done. Nobody can change or delete a line; only going back to an earlier copy takes the later ones away, and then the log says so. What would tell you of a report about yourself is left out.'),
     h('table.table.accounts-desk-table.is-log', null, h('thead', null, h('tr', null, ['When', 'Who did what', 'Detail'].map(t => h('th', null, t)))), body), empty, h('div.accounts-desk-actions', null, older)));
 
   const row = e => h('tr', null, h('td.num', { title: parts.ago(e.at) }, stamp(e.at)),

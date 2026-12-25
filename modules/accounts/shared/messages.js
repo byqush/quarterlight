@@ -44,6 +44,7 @@ export const ASK = {
   'accounts.report': { schema: { kind: ['user', 'world'], id: 'id', reason: REPORT_REASONS.map(r => r.id), text: `text:0..${REPORT_TEXT}?` }, rate: [5, 60] },
   'accounts.readers': { schema: { kind: ['user', 'world'], id: 'id' }, rate: [20, 10] },          // before the form opens: could anybody read this report?
   'accounts.host': { schema: {}, rate: [5, 10] },                                                // the card "You look after this place now" was read
+  'accounts.way': { schema: { kind: ['password', 'code'] }, rate: [5, 10] },                     // the question about the way back was asked, whatever the answer
   'accounts.desk': { schema: { state: { opt: ['open', 'done'] } }, role: 'mod', rate: [30, 10] },
   'accounts.find': { schema: { text: 'string:0..40' }, role: 'mod', rate: [30, 10] },
   'accounts.person': { schema: { id: 'id' }, role: 'mod', rate: [30, 10] },
@@ -64,11 +65,12 @@ export const ASK = {
 
 /** Server to browser. */
 export const TELL = {
-  badge: 'accounts.badge',         // { def, at, count, away }          a badge was earned, away = while its owner was not here; def is complete, also for secret ones
+  badge: 'accounts.badge',         // { def, at, count, away }          a badge was earned, away = while its owner was not here, and not just coming in; def is complete, also for secret ones
   progress: 'accounts.progress',   // { progress: { key: n } }          counters of badges, only what changed
   muted: 'accounts.muted',         // { id, until, reason } or { until: null, reason: null } when it is over; until 0 = until it is lifted
   warned: 'accounts.warned',       // { id, reason, at }                the browser shows each id once
   news: 'accounts.news',           // { open, added }                   to staff: how many reports are waiting, never counting those about themselves; added = the same, but one says more now
   host: 'accounts.host',           // { now }                           you look after this place; now = it began this very moment. Comes until it was read
+  way: 'accounts.way',             // { kind, world }                   time to ask once about the way back: 'password' to a guest with a world, 'code' to an account without a recovery code
   blocked: 'accounts.blocked',     // { ids }                           your own list, after signing in and after every change
 };

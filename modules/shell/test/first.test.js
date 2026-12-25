@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { server, sleep } from '../../../tools/testkit.mjs';
 import { MSG, TOLD } from '../shared/ids.js';
-import { OWN_DOOR, PRIZE, STEPS, VISIT, VISIT_BOOK, nextStep, offered } from '../shared/steps.js';
+import { NO_FIRST_VISIT, OWN_DOOR, PRIZE, STEPS, VISIT, VISIT_BOOK, VISIT_SHOP, WORKSHOP, nextStep, offered } from '../shared/steps.js';
 
 const ALL = STEPS.map(s => s.id), PLAIN = ['walk', 'use', 'door'];
 const TMP = path.resolve(import.meta.dirname, '../../../.tmp/W18.2');
@@ -43,6 +43,9 @@ test('the steps are sound data', () => {
   assert.deepEqual(ALL, ['walk', 'use', 'look', 'door', 'world', 'block', 'coin']);
   for (const s of STEPS) for (const key of ['title', 'say', 'away', 'done']) assert.ok(s[key]?.length > 3 && s[key].length < 80, `${s.id}.${key}`);
   for (const s of [VISIT, VISIT_BOOK, OWN_DOOR]) for (const key of ['title', 'say', 'away']) assert.ok(s[key]?.length > 3 && s[key].length < 80, `${s.id}.${key}`);
+  assert.ok(VISIT_SHOP.away.length < 80 && NO_FIRST_VISIT.includes(WORKSHOP), 'nobody is sent there, and whoever comes all the same is told what it is');
+  for (const s of STEPS.filter(s => s.door)) for (const key of ['away', 'door']) assert.ok(s[key].includes('{home}') && !/go home/i.test(s[key]), `${s.id}.${key}: the button Go home leads to the city`);
+  for (const s of STEPS) assert.ok(!['KeyK', 'KeyL', 'KeyM'].includes(s.key) || s.menu, `${s.id}: a gamepad has no button for this, so the way through the menu is named`);
   const door = STEPS.find(s => s.id === 'door');
   assert.notEqual(door.away, door.say, 'where no door stands, nobody may be sent to one');
   assert.deepEqual(offered(() => false).map(s => s.id), PLAIN);
@@ -90,7 +93,7 @@ test('the own door is shown until somebody stood in front of it, also after the 
   const mine = await createWorld(s, ann);
   const dark = await tour(ann);
   assert.deepEqual([dark.lit, dark.seen, dark.liked], [[], false, false]);
-  assert.deepEqual(new Set(dark.novisit), new Set(['overglass', hub.id, mine.id]), 'doors that do not count as a visit');
+  for (const id of ['overglass', hub.id, mine.id]) assert.ok(dark.novisit.includes(id), 'doors that do not count as a visit');
   await s.kernel.worlds.update(mine.id, { visibility: 'public' });
   assert.deepEqual((await tour(ann)).lit, [mine.id]);
   s.kernel.bus.emit('worlds:like', { worldId: 'w_other', userId: ann.me.id });
@@ -108,7 +111,9 @@ test('without the other squads three steps remain, each by its real event, and t
   const ann = await s.client({ name: 'Ann' }), toured = [];
   s.kernel.bus.on('shell:toured', e => toured.push(e.userId));
   await ann.enter('overglass');
-  assert.deepEqual(await tour(ann, []), { state: 'on', done: [], step: 'walk', steps: PLAIN, home: null, paid: false, liked: false, seen: false, lit: [], novisit: ['overglass', s.kernel.worlds.bySlug('overglass').id] });
+  const { novisit, ...plain } = await tour(ann, []);
+  assert.deepEqual(plain, { state: 'on', done: [], step: 'walk', steps: PLAIN, home: null, paid: false, liked: false, seen: false, lit: [] });
+  assert.ok(novisit.includes('overglass'));
 
   assert.equal((await ann.request(MSG.did, { step: 'walk' })).step, 'use');
   await telescope(s, ann);
@@ -139,6 +144,22 @@ test('a door is not something to try, and arriving in Overglass is no door', () 
   const room = s.kernel.rooms.ofUser(ann.me.id), door = room.props.all('core:portal').find(p => p.data.world);
   s.kernel.bus.emit('prop:use', { room, prop: door, player: s.kernel.rooms.playerOf(ann.me.id) });
   assert.deepEqual((await tour(ann)).done, []);
+}));
+
+test('a thing that opens something in the browser counts as used, by the word of the browser, which earns nothing', () => onServer(async s => {
+  const ann = await s.client({ name: 'Ann' });
+  await ann.enter('overglass');
+  assert.deepEqual((await say(ann, 'use')).done, ['use']);
+  assert.equal(coins(s, ann), 0);
+}));
+
+test('no mark leads to the rooms of the Hunt or below the city, but whoever goes there has been through a door', () => onServer(async s => {
+  assert.ok(NO_FIRST_VISIT.includes('repair-shop'));
+  const ann = await s.client({ name: 'Ann' }), shop = NO_FIRST_VISIT.map(slug => s.kernel.worlds.bySlug(slug)).find(Boolean);       // whichever runs beside the core
+  await ann.enter('overglass');
+  for (const ref of [shop.slug, shop.id]) assert.ok((await tour(ann)).novisit.includes(ref), 'a door may carry the address or the id');
+  await ann.enter(shop.id);
+  assert.ok((await tour(ann)).done.includes('door'));
 }));
 
 test('all seven steps by their real events', () => onServer(async s => {
@@ -214,7 +235,7 @@ test('skipping is respected, steps still count, and taking up again goes on wher
 test('a browser cannot claim what it did not do', () => onServer(async s => {
   const ann = await s.client({ name: 'Ann' });
   await ann.enter('overglass');
-  for (const step of ['coin', 'world', 'use', 'nonsense']) await assert.rejects(ann.request(MSG.did, { step }), /counted when it really happens/);
+  for (const step of ['coin', 'world', 'door', 'block', 'look', 'nonsense']) await assert.rejects(ann.request(MSG.did, { step }), /counted when it really happens/);
   await assert.rejects(ann.request(MSG.did, { step: { a: 1 } }));
   await assert.rejects(ann.request(MSG.tour, { on: 'yes' }));
   await assert.rejects(ann.request(MSG.first, { has: 'worlds' }));

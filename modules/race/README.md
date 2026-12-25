@@ -6,10 +6,12 @@ needs a push. Builders get the same roads for their own worlds. Why it is as it 
 
 ## What a player can do
 
-- **Drive**: hold the drift in a bend, let go when the sparks are white, and it shoves. Lit pads, a pedal pressed exactly on GO and the wake of somebody in front push as well. All carts drive exactly alike.
+- **Drive**: hold the drift in a bend, let go when the sparks are white, and it shoves. Lit pads, a pedal pressed exactly on GO and the wake of somebody in front push as well. A wall takes most of the speed for as long as one leans on it, so a held pedal alone wins no silver. All carts drive exactly alike.
+- **Learn the road**: every bend that matters has a name, painted on the road a second before it. Some pads lie beside the middle, where the good line runs. Between a clean first evening and somebody who drifts every bend lie nine seconds on the Mile and twelve on Small Change, and gold asks for the drift. On the first run the panel with the clock says the name as the bend begins; once there is a best run it says at the end of each bend what it has cost ("Spoon +0.41"), and below that how one stands over all. The card at the end says where most was lost: "Most lost in the Spoon: 1.4 s.", against the own best run, or against the medal above when there is none.
 - **Race**: use a sign; in a cart it is enough to roll past it slowly. Everybody within 60 m, everybody in this world who sits in a cart, and the whole party, in any world, get a card and join with one key. A "Not now" is a no to that one race. Up to eight. Alone it starts after 4.5 seconds.
-- **Come back for more**: medals, best times beside the signs, the own ghost from the second race on, coins, and one next thing after every race.
-- **Stop for Fen**, 806 m down the Mile. Whoever gives cart 13 a push gets a way that others do not have, and hears on it why she drives there every night. She knows who comes back, and says something else then.
+- **Somebody to beat**: with fewer than four people on the grid of a house track, drivers of the house fill it up to four carts: Merrin Slate, Tuck Amory, Bo Larkin, Sable Quill and Pim Okoro, each with a cart and a temper. They drive near one's own level: one a little faster, one about equal, one a little slower. A person who joins takes the place of one of them until 0.35 seconds before GO. Whoever starts a race can send them home on the grid, and that is remembered. Coming in ahead of one of them for the first time is worth the horn of that cart; the page of the best times shows whose one has.
+- **Come back for more**: medals, best times beside the signs, the own ghost from the second race on, coins, and one next thing after every race. A race that ends early (given up, out of time, offline, page loaded anew) says so on the same card, and one stands before its start again. The way back in stays as a small line for as long as one is near that start.
+- **Stop for Fen**, 764 m down the Mile. Whoever gives cart 13 a push gets a way that others do not have, and hears on it why she drives there every night. She knows who comes back, and says something else then.
 - **Dress the cart** at the turntable in the garage: six shapes, colours, number, trails and horns. Some are free, some cost coins, some are earned.
 - **Build a track** in one's own world from the shelf Racing: straight, bend, ramp, loop, jump, booster, start arch, checkpoint, cart stand. The pieces click together, the arch says what is missing.
 
@@ -20,12 +22,18 @@ needs a push. Builders get the same roads for their own worlds. Why it is as it 
 | Part | Server | Browser | Shared |
 | --- | --- | --- | --- |
 | Driving | `carts.js`: seats, placing, what movement is believed | `drive.js`, `drive/`: input, bodies, camera, marks and sparks | `drive.js` one step of a cart, `defs/drive.js` its numbers |
-| The Mile and the land | `mile.js`: who has helped, and whom Fen knows; `world/chutes.js` | `mile.js`, `mile/`: unrolling road, obstacles, Fen, scenery; `strip.js` the paint of a road | `defs/tracks.js` both tracks, `defs/fen.js` what Fen says |
+| The Mile and the land | `mile.js`: who has helped, and whom Fen knows; `world/chutes.js` | `mile.js`, `mile/`: unrolling road, obstacles, Fen, scenery, loose boards; `strip.js` the paint of a road, names too | `defs/tracks.js` both tracks, their bends and names, `defs/fen.js` what Fen says |
 | Garage | `garage.js`, `world/garage.js` | `garage.js`, `garage/` | `defs/carts.js` parts and prices |
-| Race control | `control.js`, `control/races.js`, `control/ghosts.js` | `control.js`, `control/` | `defs/control.js` pay, medals, what comes next |
+| Race control | `control.js`, `control/races.js`, `control/starts.js` where one stands after a race that ended early, `control/ghosts.js` | `control.js`, `control/` | `defs/control.js` pay, medals, what comes next, `places.js` where most was lost, `defs/pace.js` what a medal takes in every bend |
+| Drivers of the house | `control/drivers.js` who stands on the grid, who makes room, what they say; `control/driver.js` one at the wheel; `control/pace.js` how quick they are tonight | `drive/crew.js` figures, plates and words | `defs/drivers.js` who they are, `pilot.js` hands and eyes, `obstacles.js` what moves on the Mile |
 | Builders' kit, HUD, sound | `kit.js` | `kit.js`, `kit/`, `show.js`, `show/` | `defs/kit.js` pieces, joints, circuits |
 
 - `shared/ribbon.js` the shape of a road: `Ribbon` (a middle line with width, bank and curled edges) and `Road` (where am I on it). `shared/track.js` gates, laps, order, medals. All of it runs in Node.
+- The drivers of the house are carts without an owner and with `state.house` (`'house:<id>'`), moved by the server with `shared/drive.js` like everybody else's. They live in `g.house` and never in `g.racers`, so whatever counts people counts only people. A race has two places: `place` and `count` among everybody on the road (sign over the road, card), `among` and `people` among people only (bus, scores, coins). `RULES.full` is the number of carts they fill up to; tests about people set it to 0.
+- A driver has a time to finish in and a plan of who is where when. Ahead of it they need less pedal, behind it they drive as well as they can; more speed than a person nobody has. The time comes from the best and the last time of the person beside them (`castOf`), and follows a little how that person is doing until three quarters of the way (`followed`). The slow one of them waits for whoever hits everything on the first evening, so nobody drives alone; the other two do not, and a held pedal wins nothing, not even after a very slow evening.
+- What a driver says stands over their plate. When they have just been overtaken, or are too near to be seen, the words come in at the lower edge of the picture with their name (`drive/crew.js`); on a phone the thumbs are there, so it stays quiet.
+- A name owns the road until the next one, and a gate stands where it begins, so the splits of a run are enough to say where it was slow.
+- Small Change has a second way that no help page and no card speaks of: the branch `over` in `defs/tracks.js`, behind loose boards after the Purse. It saves about half a second a lap for whoever hits its pad and costs as much when they do not. Its mouth is the ten metres of edge (x 362 to 352) that people who only want the road do not touch, not even when they slide out of the Purse: `test/keys.js` shows it, so ask it before moving anything there. For the server it is a fork like any other. Whoever takes it for the first time reads one line (`race.found`). Please leave it out of everything a player reads.
 - `shared/ids.js` every name, message, schema and number of a race, but for the one question about Fen, `race.fen`, which is in `shared/defs/fen.js`. `shared/site.js` who stands where in The Chutes.
 - Fen speaks while people drive: at most a dozen words at a time, each line for as long as it takes to read it (`readMs`), and all of them before the finish. The test counts.
 - The world is built again when `VERSION` in `server/world/chutes.js` or `server/world/garage.js` goes up.
@@ -37,25 +45,26 @@ hangs in the air or comes before GO. Its speed limit lies a little above the fas
 
 ## Services
 
-- Server `race`: `vehicle(room, type, at, owner)` puts a cart into any world (`type`: `'cart'` or a shape such as `'tub'`), `tracks()` lists the house tracks as `{ id, title, length, laps, medals }`.
+- Server `race`: `vehicle(room, type, at, owner)` puts a cart into any world (`type`: `'cart'` or a shape such as `'tub'`), `tracks()` lists the house tracks as `{ id, title, length, laps, medals }`, `busy(userId)` says whether somebody is in a race now.
 
 ## Events
 
-- Server: `race:finish { userId, track, ms, place, count }` for everybody who crosses the line, `race:mile { userId, ms, place, helped, stops }` for the Mile in addition. On roads of builders only from 200 m on. `stops`: how often somebody stood still after GO.
+- Server: `race:finish { userId, track, ms, place, count }` for every person who crosses the line (place and count are among people, drivers of the house are not in it), `race:mile { userId, ms, place, helped, stops }` for the Mile in addition. On roads of builders only from 200 m on. `stops`: how often somebody stood still after GO.
+- Inside the module, server: `run:fork { room, player, run, branch }` when somebody has taken a branch.
 - While one waits on the grid or drives, `#ui` has the class `is-racing` and the objective line of `shell` is taken (`race.edge`, priority 38): the upper edge belongs to the race.
-- Browser: `race:seat { on }`, `race:run { run, why }`, `race:done RESULT`, `race:push { why, seconds }`, `race:bump { kind, hard }`, `race:layout {}`. `race:probe` fills the object it is given with what tests want to know.
+- Browser: `race:seat { on }`, `race:run { run, why, track }`, `race:done RESULT`, `race:push { why, seconds }`, `race:bump { kind, hard }`, `race:layout {}`. `race:probe` fills the object it is given with what tests want to know.
 
 ## Saved
 
-Scores `race:change` and `race:mile` (ms, `meta { place, count, medal }`). In the store of the module: under `user:<id>` the keys `look`, `parts`, `run:<track>`, `way:<track>` (the ghost), `medal:<track>:<medal>` and `fen` (how often somebody has driven behind her down the service chute); under `world:<id>` the keys `times:<track>`.
+Scores `race:change` and `race:mile` (ms, `meta { place, count, medal }`). In the store of the module: under `user:<id>` the keys `look`, `parts` (whoever has the part `horn:<id>` of a driver of the house has beaten them), `alone` (races without them), `last:<track>` (the last time, for their pace), `run:<track>`, `way:<track>` (the ghost), `medal:<track>:<medal>`, `found:<branch>` and `fen` (how often somebody has driven behind her down the service chute), and from the grid to the end of a race `racing` (`{ world, track, slot }`: whoever comes back with it was cut off); under `world:<id>` the keys `times:<track>`; under `global` the keys `layout:<track>`, the road the times were driven on. When a house track has changed, its times move to the board `race:<track>:until-<ms>` at the next start: nobody loses them, and none of them stands on the table as if driven on the new road. Whoever has such a time reads on the card and on the page of best times where it went. Ghosts of the old road are not shown any more. Medals stay won.
 
 ## Coins
 
-Coming in 10 (Small Change) or 12 (the Mile), 5 for each of up to three people beaten, at most 150 a day through `economy.reward`. Medals once: gold 40, silver 25, bronze 15, and a better one brings the lesser ones with it.
+Coming in 10 (Small Change) or 12 (the Mile), 5 for each of up to three people beaten (nothing for drivers of the house), at most 150 a day through `economy.reward`. Medals once: gold 40, silver 25, bronze 15, and a better one brings the lesser ones with it.
 
 ## Keys
 
-W A S D or the stick drive, hold Space (RB) to drift, R (Y) back onto the road, E (X) get out, Q horn. Y answers a card, says "ready" on the grid and does the next thing after a race.
+W A S D or the stick drive, hold Space (RB) to drift, R (Y) back onto the road, E (X) get out, Q horn. N on the grid sends the drivers of the house home or asks them back. Y answers a card, says "ready" on the grid and does the next thing after a race, on its card or in the small line. In a race E asks once more before it gives up.
 
 ## Settings it listens to
 
@@ -67,5 +76,5 @@ W A S D or the stick drive, hold Space (RB) to drift, R (Y) back onto the road, 
     node tools/check.mjs race
     node tools/drive.mjs open me --as Ann --world chutes --only core,race,shell
 
-`test/pilot.js` drives any track in Node with the real step. The medals are set from it: after a change to `shared/drive.js`, `defs/drive.js` or `defs/tracks.js` run `drive.test.js` and `mile.test.js`.
+`test/crew.js` drives whole races of a person against the drivers of the house in Node; after a change to the step, the roads or the medals run `drivers.test.js` as well. `test/pilot.js` drives any track in Node with the real step, `test/keys.js` does it with keys that are full on or off and hands that are late. The medals are set from it: after a change to `shared/drive.js`, `defs/drive.js` or `defs/tracks.js` run `drive.test.js`, `mile.test.js` and `places.test.js`. The last one also prints the lines for `defs/pace.js` when they are not true any more.
 How a script plays each part and where the proof lies: `docs/squads/L14.md` and `W14.1.md` to `W14.5.md`.

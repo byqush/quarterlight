@@ -45,6 +45,10 @@
 .worlds-atlas-tools { display: grid; grid-template-columns: minmax(0, 1fr) 11rem 12rem; grid-auto-flow: column; grid-auto-columns: auto; gap: var(--s3); }
 .worlds-atlas-tools > button { margin-bottom: 0; }
 .worlds-atlas-status { min-height: 1.45em; margin: var(--s3) 0 var(--s2); font-size: var(--t-sm); }
+.worlds-atlas-status:empty { min-height: 0; margin: var(--s4) 0 0; }
+.worlds-atlas-part { grid-column: 1 / -1; display: flex; align-items: baseline; gap: var(--s3); margin: 0 0 -0.35rem; font-size: var(--t-lg); font-weight: 600; }
+.worlds-atlas-part:not(:first-child) { margin-top: var(--s2); }
+.worlds-atlas-part > .dim { font-size: var(--t-sm); font-weight: 400; }
 .worlds-atlas-cards { --card: 15rem; }
 .worlds-atlas-cards[aria-busy=true] { opacity: 0.6; }
 .worlds-atlas-cards > .empty { grid-column: 1 / -1; }
@@ -54,6 +58,12 @@
 .worlds-atlas-shot { position: relative; display: block; }
 .worlds-atlas-shot > .worlds-picture { border-radius: 0; }
 .worlds-atlas-badges { position: absolute; left: 0.5rem; right: 0.5rem; bottom: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+/* what one does there, like a plate screwed onto the picture */
+.worlds-atlas-does { display: inline-block; padding: 0 0.5rem 0.08rem; border-radius: var(--corner); background: var(--bulb); color: var(--ink); font: 700 var(--t-md)/1.4 var(--font-tight); letter-spacing: 0.02em; }
+.worlds-atlas-shot > .worlds-atlas-does { position: absolute; left: 0.5rem; top: 0.5rem; }
+.worlds-atlas-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--t-sm); line-height: 1.35; color: var(--paper); overflow-wrap: anywhere; }
+.worlds-pick .worlds-atlas-about { display: none; }
+.worlds-atlas-card > .worlds-atlas-line { margin-top: auto; padding-top: 0.15rem; }
 .worlds-atlas-line { display: flex; justify-content: space-between; gap: var(--s3); min-width: 0; }
 .worlds-atlas-counts { display: inline-flex; gap: 0.7rem; flex: none; }
 .worlds-atlas-counts > span { display: inline-flex; align-items: center; gap: 0.25rem; }
@@ -81,6 +91,8 @@
 button.worlds-page-link { min-height: 1.9rem; margin: 0; padding: 0 0.35rem; color: var(--sky); font-weight: 600; }
 button.worlds-page-link.is-quiet { margin-left: 0.3rem; font-size: var(--t-sm); font-weight: 500; }
 .worlds-page-blurb { font-size: var(--t-lg); line-height: 1.4; overflow-wrap: anywhere; text-wrap: pretty; }
+.worlds-page-blurb > .worlds-atlas-does { margin-right: 0.35rem; }
+.worlds-page-blurb.is-second { font-size: inherit; color: var(--paper-dim); }
 .worlds-page-deeds { display: flex; gap: var(--s3); width: 100%; margin-top: var(--s1); }
 .worlds-page-go { flex: 1 1 auto; }
 .worlds-page-coin { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s3); width: 100%; padding: var(--s4); background: var(--dusk); border-left: 3px solid var(--bulb); border-radius: var(--corner); }

@@ -7,6 +7,8 @@ import { nameOf, pairs, sentence, tryPort } from './words.js';
 const first = (ports, n = 3) => (ports.length > n + 1 ? `${ports.slice(0, n).map(p => p.label).join(', ')} and ${ports.length - n} more` : ports.map(p => p.label).join(', '));
 
 const INSTEAD = 'Connected. Something else instead?';
+/** Stands where the deed of a click would, without a key: there is nothing to click yet. */
+export const SEEK = 'Look at a machine or a lamp';
 
 export function createBar(app, now) {
   const { ui, input, bus } = app, { h, icon } = ui;
@@ -15,11 +17,20 @@ export function createBar(app, now) {
 
   const hint = (id, text, run) => h('button.logic-hint', { tabindex: '-1', onclick: run }, capOf(app, id), h('span', null, text));
 
+  /** What a click would do right now, or null. "Connect it" stands only where something would be connected. */
+  function deed() {
+    const { machine: m, source } = now.view;
+    if (!m) return null;
+    if (!source) return m.def.outs.length || m.def.ins.length ? 'Start a wire' : null;
+    if (m.id === source.id) return 'Put it back';
+    return pairs(source.machine.def, m.def, source.port).length ? 'Connect it' : null;
+  }
+
   function hints() {
-    const { view } = now, { machine, wire, source } = view, list = [];
-    if (source) list.push(hint('logic.connect', machine && machine.id !== source.id ? 'Connect it' : 'Choose a machine', now.click), hint('logic.drop', 'Let go', now.release));
+    const { view } = now, { machine, wire, source } = view, list = [], main = deed();
+    if (main) list.push(hint('logic.connect', main, now.click)); else if (source) list.push(h('span.logic-seek', null, SEEK));
+    if (source) list.push(hint('logic.drop', 'Let go', now.release));
     else if (machine) {
-      list.push(hint('logic.connect', 'Start a wire', now.click));
       if (tryPort(machine.def)) list.push(hint('logic.try', 'Try it', now.tryIt));
     } else if (wire) list.push(hint('logic.cut', 'Cut', now.cut), hint('logic.try', 'Try it', now.tryIt));
     list.push(hint('logic.shelf', 'Machines and games', now.shelf), hint('logic.wires', 'Done', now.leave));
@@ -28,8 +39,10 @@ export function createBar(app, now) {
 
   /** Two lines under the crosshair: what this is, and what a click would mean. */
   function words() {
-    const { view } = now, { machine: m, wire: w, source } = view;
+    const { view } = now, { machine: m, wire: w, source, thing } = view;
     if (now.choice) return null;                                   // the list of ways stands there
+    const other = !m && thing && app.reg.props.get(thing.type);
+    if (other) return ['unplug', other.title, other.light ? 'No switch on it' : 'No wire fits', 'is-wrong'];
     if (source && m && m.id !== source.id) {
       const [p] = pairs(source.machine.def, m.def, source.port);
       if (!p) return ['unplug', nameOf(m.prop, m.def), 'Does not fit this wire', 'is-wrong'];
@@ -76,8 +89,8 @@ export function createBar(app, now) {
     if (!label || !box) return;
     const { view, choice } = now, open = now.on && !now.carrying && !ui.anyOpen();
     const next = {
-      open, own: now.own, machine: open ? view.machine : null, wire: open ? view.wire : null, source: open ? view.source : null, choice: open ? choice : null, made: open ? choice?.made : null,
-      count: open ? view.machines.length : 0, wires: open ? view.wires.size : 0, device: input.device, small: small(),
+      open, own: now.own, machine: open ? view.machine : null, wire: open ? view.wire : null, source: open ? view.source : null, thing: open ? view.thing : null, choice: open ? choice : null, made: open ? choice?.made : null,
+      count: open ? view.count : 0, wires: open ? view.wires.size : 0, device: input.device, small: small(),
     };
     if (Object.keys(next).every(k => next[k] === seen[k])) return;
     seen = next;
@@ -102,5 +115,5 @@ export function createBar(app, now) {
   for (const e of ['panel:open', 'panel:close']) bus.on(e, render);
   let was = false;
   app.engine.onUpdate(() => { if (!now.on) { was = false; return; } if (now.carrying !== was || input.device !== seen.device) { was = now.carrying; render(); } });
-  return { render, entries };
+  return { render, entries, deed };
 }

@@ -1,6 +1,7 @@
 // A building thinks in its own terms: u runs along the front from left to right as you look at it, v goes into the house, y is up.
 // dir says where the front looks, in the order of block rotations: 0 +Z, 1 +X, 2 -Z, 3 -X.
 import { SHAPE } from '../../../../shared/cells.js';
+import { G } from './ground.js';
 
 const RIGHT = [[1, 0], [0, -1], [-1, 0], [0, 1]], INTO = [[0, -1], [-1, 0], [0, 1], [1, 0]];
 
@@ -23,6 +24,11 @@ export class Frame {
   prop(type, u, y, v, { yaw = 0, ...opts } = {}) {
     const cx = this.x + 0.5 - this.rx * 0.5 - this.vx * 0.5, cz = this.z + 0.5 - this.rz * 0.5 - this.vz * 0.5;
     this.w.prop(type, cx + this.rx * u + this.vx * v, y, cz + this.rz * u + this.vz * v, { yaw: yaw + this.dir * Math.PI / 2, ...opts });
+  }
+  /** A mark in the same terms. Its yaw is that of a prop which faces whoever comes in from the street; turned: of one that looks into the house. up: metres above the street. */
+  mark(name, u, v, data = {}, turned = false, up = 0) {
+    const cx = this.x + 0.5 - this.rx * 0.5 - this.vx * 0.5, cz = this.z + 0.5 - this.rz * 0.5 - this.vz * 0.5;
+    this.w.mark(name, cx + this.rx * u + this.vx * v, G + up, cz + this.rz * u + this.vz * v, { yaw: this.dir * Math.PI / 2 + (turned ? Math.PI : 0), ...data });
   }
   text(s, u, y, v, c, opts) { const [x, z] = this.at(u, v); return this.w.text(s, x, y, z, c, { dir: this.dir, ...opts }); }
 }

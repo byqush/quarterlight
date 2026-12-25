@@ -1,6 +1,6 @@
 // The machines in the browser: walking up, playing alone or with a friend, the coin on the glass, watching. Owner: W16.1.
 // The parts: cabinets/model.js the body, glass.js what idle and busy machines show, runs.js one's own run, screen.js what lies over the picture, layout.js where,
-// rules.js how long the rule stands there.
+// ring.js the question to come along. A machine waits for its player: the rule stands there until the first press, and only then a run begins.
 import { CITY, MSG, PROP, STATE } from '../shared/ids.js';
 import { gameOf } from '../shared/games/index.js';
 import { CABINET, growth, sizeOf } from '../shared/defs/cabinets.js';
@@ -10,12 +10,13 @@ import { createStick } from './stick.js';
 import { createModel } from './cabinets/model.js';
 import { createGlasses } from './cabinets/glass.js';
 import { createScreen } from './cabinets/screen.js';
-import { createRules } from './cabinets/rules.js';
+import { createRing } from './cabinets/ring.js';
 import { createDuo, createSolo } from './cabinets/runs.js';
 import { FOV, eyeFor, layoutOf } from './cabinets/layout.js';
 
 const GLIDE_MS = 480;                  // the way to the glass
 const DEAF_MS = 500;                   // after a run, so that the last press of it does not begin the next one
+const AGAIN_MS = 950;                  // the rule once more, as a glance, after somebody has pressed "Again"
 const OVER_MS = 650;                   // the last picture of a run stands alone for so long
 const COUNT_MS = 4000;                 // the house has this long to count before we say that we wait
 const LATE_MS = 5000;                  // a run the server does not know any more: so long its result may still be on the way
@@ -30,10 +31,11 @@ export const probe = { api: null };
 export function create(arcade) {
   const { app } = arcade, { THREE } = app.engine;
   /** { prop, id, layout, side, run, view, phase: 'glide' | 'rule' | 'count' | 'play' | 'counting' | 'wait' | 'result', at, result, off: [] } */
-  let me = null, asking = null, news = '';
-  const model = createModel(app), glasses = createGlasses(arcade), rules = createRules(app), prompts = new Map(), silent = new Set();
+  let me = null, asking = null, news = '', pressed = false;             // pressed: the run that comes was asked for with a press at the glass
+  const model = createModel(app), glasses = createGlasses(arcade), prompts = new Map(), silent = new Set();
   const stick = createStick(app, () => me !== null, bit => { if (bit === 16 && me?.phase === 'result' && performance.now() - me.at > DEAF_MS) again(); });
-  const screen = createScreen(arcade, stick, { leave: () => leave(), again: () => { if (me?.phase === 'result') again(); }, closed: () => leave() });
+  const screen = createScreen(arcade, stick, { leave: () => leave(), again: () => { if (me?.phase === 'result') again(); }, begin: () => { if (me?.phase === 'rule' && me.settled) me.run.go(performance.now()); }, closed: () => leave() });
+  createRing(app, { join: id => { const prop = app.props.get(id); return prop ? sit(prop, MSG.join) : null; }, free: () => !me && !asking });
   const stateOf = id => app.store.get('state')?.[STATE.cabinet(id)] ?? null;
   const myId = () => app.store.get('me')?.id;
   const ask = (type, id) => app.net.request(type, { id });
@@ -114,11 +116,11 @@ export function create(arcade) {
   }
 
   // ── a run begins ────────────────────────────────────────────────────────
-  async function sit(prop) {
+  async function sit(prop, how = MSG.play) {
     if (asking || (me && me.id !== prop.id)) return;
     const mine = asking = { id: prop.id };
     try {
-      const a = await ask(MSG.play, prop.id);
+      const a = await ask(how, prop.id);
       if (asking !== mine) return;
       if (!app.props.get(prop.id)) { ask(MSG.leave, prop.id).catch(() => {}); return; }
       if (a.way === 'play') begin(prop, a);
@@ -128,7 +130,7 @@ export function create(arcade) {
       if (asking === mine) { if (me?.phase === 'asking') leave(); toast(err.message, 'warn'); }
     } finally { if (asking === mine) asking = null; }
   }
-  function again() { const { prop } = me; me.phase = 'asking'; sit(prop).finally(() => { if (me?.phase === 'asking') me.phase = 'result'; }); }
+  function again() { const { prop } = me; me.phase = 'asking'; pressed = true; sit(prop).finally(() => { pressed = false; if (me?.phase === 'asking') me.phase = 'result'; }); }
   function waitFor() {
     const name = me.result?.partner ?? 'your friend';
     me.phase = 'wait';
@@ -159,6 +161,13 @@ export function create(arcade) {
       if (!me || me.phase === 'result') return;
       me.phase = 'counting'; me.at = performance.now(); me.unknown = { was };
     },
+    /** The press did not reach the server, so the rules wait for the next one. */
+    unheard() { if (me?.phase === 'rule') screen.rule(me.words); },
+    /** The server has forgotten that somebody reads the rules here. Nothing is lost by that: it is asked for another run, and the rules stay. */
+    unbegun() {
+      if (me?.phase !== 'rule') return;
+      me.phase = 'asking'; sit(me.prop);
+    },
   };
   /** No result has come. What the house has written down counts, everything else is lost, and either is said. */
   function noResult({ unknown: { was }, run }) {
@@ -175,14 +184,17 @@ export function create(arcade) {
     s.run = (players.length === 2 ? createDuo : createSolo)(host, prop.id, a, game);
     s.players = players;
     s.view = { t: 0, big: true, side: a.side, players, calm: arcade.calm(), flashes: arcade.flashes(), fx: {} };
-    s.phase = players.length === 2 ? 'count' : 'rule';
+    s.phase = s.run.two ? 'count' : 'rule';
     s.at = now;
     stick.clear();
-    if (players.length === 1) { s.run.begin(Math.max(s.cameAt + GLIDE_MS, now) + rules.time(game.id) - (now - s.cameAt < GLIDE_MS ? GLIDE_MS * 0.5 : 300)); screen.rule(news || (game.players === 1 && s.run.state?.line !== 0 ? 'Three lamps are your three tries.' : '')); } else screen.count(3, players, a.side, news);
-    news = '';
+    const goes = pressed && !s.run.two && !document.hidden;
+    s.words = news || (game.players === 1 && s.run.state?.line !== 0 ? 'Three lamps are your three tries.' : '');
+    if (s.run.two) screen.count(Math.ceil((a.startAt - app.net.now()) / 1000), players, a.side, news); else screen.rule(s.words, goes ? '' : 'begin');
+    if (goes) s.run.go(now + AGAIN_MS);
+    news = ''; pressed = false;
     glasses.own({ id: prop.id, game, state: () => s.run.state, view: { ...s.view, big: false, fx: {} }, painted: true });
     paint(s);
-    if (me === s && s.hidden) s.run.quiet(true);
+    meanwhile(stateOf(prop.id));
   }
 
   app.net.on(MSG.begin, a => {
@@ -193,7 +205,14 @@ export function create(arcade) {
 
   // ── a run ends ──────────────────────────────────────────────────────────
   app.net.on(MSG.result, r => {
-    if (r.joined) { news = r.score > 0 ? `${r.joined} steps in. Your ${points(r.score)} points count.` : `${r.joined} steps in.`; return; }
+    if (r.unbegun && !r.joined) {                                     // the rules stood there and nobody pressed: there is no score to show
+      const mine = me?.run?.run === r.run;
+      silent.delete(r.run);
+      if (mine && (r.why || r.removed)) leave(true);
+      if (r.why || r.removed) toast(r.why ?? 'The machine was taken away.', 'warn', 6500);
+      return;
+    }
+    if (r.joined) { news = r.unbegun ? '' : r.score > 0 ? `${r.joined} steps in. Your ${points(r.score)} points count.` : `${r.joined} steps in.`; return; }
     if (me?.run?.run === r.run && !r.removed) {
       me.run.settle?.();
       me.result = r;
@@ -210,6 +229,7 @@ export function create(arcade) {
   function showResult(s) {
     s.phase = 'result'; s.at = performance.now();
     screen.result(s.result, s);
+    if (!app.net.online) screen.note('You are offline.');            // it has been counted, so nothing about that is open any more
     app.audio.play(s.result.record ? 'coin:many' : 'relay:click', { volume: 0.5 });
   }
 
@@ -228,9 +248,9 @@ export function create(arcade) {
     if (there && !s.settled) { s.settled = true; glasses.own({ id: s.id, game: run?.game, state: () => run?.state, view: s.view, painted: false }); }
     if (!run) return;
     if (s.phase === 'count' || (s.phase === 'play' && run.two)) run.update();
-    if (s.phase === 'count') { const left = run.startAt - app.net.now(); if (left > 0) screen.count(Math.min(3, Math.ceil(left / 1000)), s.players, s.side); else s.phase = 'play'; }
-    if (s.phase === 'rule' && stick.eager(run.game, there)) run.begin(now);           // whoever has read it, or knows it, does not wait for the others who read
-    if (s.phase === 'rule' && !run.waiting) { s.phase = 'play'; rules.seen(run.game.id); }
+    if (s.phase === 'count') { const left = run.startAt - app.net.now(); if (left > 0) screen.count(Math.ceil(left / 1000), s.players, s.side); else s.phase = 'play'; }
+    if (s.phase === 'rule' && stick.eager(run.game, there)) run.go(now);              // nothing begins by itself, and whoever knows the rule need not wait
+    if (s.phase === 'rule' && !run.waiting) s.phase = 'play';
     if (s.phase === 'play') { screen.play(); if (run.over) { s.phase = 'counting'; s.at = now; } }
     if (s.phase === 'counting' && s.unknown && !s.result && app.net.online && now - s.at > LATE_MS) { noResult(s); return; }
     if (s.phase === 'counting') { if (s.result && now >= s.shownAt) showResult(s); else if (!s.result && now - s.at > COUNT_MS && screen.view !== 'wait') screen.wait(app.net.online ? 'The house is counting.' : 'You are offline. The house counts as soon as you are back.'); }
@@ -300,10 +320,11 @@ export function create(arcade) {
       app.fx.burst('sparks', pointOf(prop, [0.28, 1.04, 0.3]), { color: '#ffd27a', count: 8, scale: 0.4 });
     }
   }
-  /** While I stand at the glass: somebody puts a coin there, or begins after me. */
+  /** While I stand at the glass: somebody puts a coin there, is asked to come along, or begins after me. */
   function meanwhile(st) {
-    const id = myId(), names = (st?.next ?? []).filter(p => p.id !== id).map(p => p.name);
-    screen.note(names.length ? `${names[0]}'s coin is on the glass${names.length > 1 ? `, and ${names.length - 1} more` : ''}` : '', names.length);
+    const id = myId(), names = (st?.next ?? []).filter(p => p.id !== id).map(p => p.name), asked = st?.asked ?? [];
+    screen.note(names.length ? `${names[0]}'s coin is on the glass${names.length > 1 ? `, and ${names.length - 1} more` : ''}`
+      : asked.length ? `${asked.length > 2 ? `${asked.length} people are` : `${asked.join(' and ')} ${asked.length > 1 ? 'are' : 'is'}`} asked to join` : '', names.length);
     if (me.phase === 'result' && st?.phase === 'play' && !st.players.some(p => p.id === id)) {
       const who = st.players[0].name;
       leave(true);
@@ -371,14 +392,15 @@ export function create(arcade) {
     if (me?.id === prop.id) { const { phase } = me; leave(true); if (phase === 'result') toast('The machine was taken away.', 'warn'); }
   });
   app.bus.on('state', onState);
-  app.bus.on('net:lost', () => { if (!me) return; me.unknown = null; screen.note(`You are offline.${me.phase === 'result' ? '' : ' If you are back soon, this run still counts.'}`); });      // the next return asks again
+  app.bus.on('net:lost', () => { if (!me) return; me.unknown = null; screen.note(`You are offline.${me.phase === 'result' ? '' : me.run?.begun ? ' If you are back soon, this run still counts.' : ' The rules wait until you are back.'}`); });      // the next return asks again
   app.bus.on('net:back', () => { glasses.again(); if (me) { meanwhile(stateOf(me.id)); if (me?.phase !== 'result') me?.run?.resync(); } });
   document.addEventListener('visibilitychange', () => {
     const { hidden } = document;
     if (!me?.run) return;
-    me.hidden = hidden;
     stick.clear();
-    if (me.phase === 'rule' || me.phase === 'play') { me.run.quiet(hidden); if (!hidden && !me.run.two) { me.phase = 'rule'; screen.rule('The run goes on.'); } }
+    if (me.phase !== 'rule' && me.phase !== 'play') return;
+    me.run.quiet(hidden);
+    if (!hidden && me.run.begun && !me.run.two) { me.phase = 'rule'; screen.rule('Your run has waited for you.', 'go on'); }
   });
 
   // ── the machine ─────────────────────────────────────────────────────────

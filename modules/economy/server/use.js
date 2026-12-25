@@ -37,11 +37,17 @@ export function createUse(k, goods) {
     if (own.spend && !goods.spend(stack, out.how)) k.fail('You do not have that any more.');
     forgetOld(now);
     ready.set(key, now + wait);
-    const use = { id: k.uid('u'), by: player.id, item: def.id, no: stack.meta?.no ?? null, x: player.x, y: player.y, z: player.z, yaw: player.yaw, t: now, ms, data: out.data ?? null };
-    if (ms) { going(room); of(room).going.push(use); }          // a city that never closes must not collect the effects of weeks
-    room.send(TELL.used, use);
+    const use = show(room, { by: player.id, item: def.id, no: stack.meta?.no ?? null, x: player.x, y: player.y, z: player.z, yaw: player.yaw, t: now, ms, data: out.data ?? null });
     return { wait, use: use.id };
   });
+
+  /** Shows an effect to everybody in the room, and to those who come in while it lasts. */
+  function show(room, { by, item, no = null, x, y, z, yaw, t = k.now(), ms, data = null }) {
+    const use = { id: k.uid('u'), by, item, no, x, y, z, yaw, t, ms, data };
+    if (ms) { going(room); of(room).going.push(use); }          // a city that never closes must not collect the effects of weeks
+    room.send(TELL.used, use);
+    return use;
+  }
 
   /** Effects that still last, newest last. */
   function going(room) {
@@ -60,5 +66,5 @@ export function createUse(k, goods) {
   k.net.on('economy.equip', { schema: ASK['economy.equip'], rate: [20, 5] }, ({ user }, { stack }) => { k.inventory.equip(user.id, stack); return {}; });
   k.net.on('economy.unequip', { schema: ASK['economy.unequip'], rate: [20, 5] }, ({ user }, { slot }) => { k.inventory.unequip(user.id, slot); return {}; });
 
-  return { usable, quiet, going, end };
+  return { usable, quiet, show, going, end };
 }

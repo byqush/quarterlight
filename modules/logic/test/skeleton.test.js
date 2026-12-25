@@ -62,7 +62,7 @@ test('what is no wire is not there, and no machine of any module takes it', asyn
     const { reg } = s.kernel, machines = reg.kind('gadgets').all().filter(g => reg.props.has(g.id));
     assert.ok(machines.some(g => !g.id.startsWith('logic:')), 'there are machines of other modules');
     for (const { id, outs } of machines) {
-      const { schema, data } = reg.props.get(id);
+      const { schema = {}, data } = reg.props.get(id);          // a lamp of another module may have no data at all
       if (!outs.length && !schema.wires) {          // no wire leaves it, so it has none, whatever somebody sends
         const r = check(schema, { ...data, wires: 5 });
         assert.ok(!r.ok || !('wires' in r.value), `${id} has no place for wires`);

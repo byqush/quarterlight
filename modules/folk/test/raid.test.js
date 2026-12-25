@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { BOLT, MSG, PROP, STATE } from '../shared/ids.js';
-import { BOLTS, REACH, TIME, field, hits, manAt, meterAt, needle, sees, swing } from '../shared/raid.js';
+import { BOLTS, REACH, TIME, atMeter, field, hits, manAt, meterAt, needle, sees, swing } from '../shared/raid.js';
 import { server, sleep } from '../../../tools/testkit.mjs';
 
 // The same rules at a quicker pace. The server under test runs in this process and reads the same object.
@@ -49,6 +49,23 @@ test('a Collector sees what is before him and nothing behind him', () => {
   assert.equal(sees(0, 0, 0, 0, 2), false);
   assert.equal(sees(0, 0, 0, 2, 0.2), false);
   assert.equal(sees(Math.PI, 0, 0, 0.5, 2), true);
+});
+
+test('a meter stands beside the door: every look beside it is for the bolts, and no step to the side leads into the doorway', () => {
+  const OPENING = 1.18, BODY = 0.3, SILL = 0.32, STEP = 1;                  // half the opening of core:portal, half a body, how deep the threshold takes one, one step in metres
+  for (const yaw of [0, 0.7, 2.6, -1.8]) {
+    const at = meterAt({ x: 10, y: 0, z: 20, yaw }), c = Math.cos(yaw), s = Math.sin(yaw), local = (x, z) => [(x - 10) * c - (z - 20) * s, (x - 10) * s + (z - 20) * c];
+    assert.ok(local(at[0], at[2])[0] - OPENING >= 1.2, 'the dial is 1.2 m from the opening');
+    for (let a = 0; a < 6.28; a += 0.2) for (const d of [0.3, 1, 1.9]) for (let look = 0; look < 6.28; look += 0.3) assert.equal(atMeter(at, at[0] + Math.sin(a) * d, at[2] + Math.cos(a) * d, Math.sin(look), Math.cos(look)) < REACH.work, true);
+    // right before the meter, where one ends who walks up to it: a step in any direction
+    for (let side = -0.6; side <= 0.6; side += 0.2) for (let a = 0; a < 6.28; a += 0.2) {
+      const [mx] = local(at[0], at[2]), x = mx + side + Math.sin(a) * STEP, z = 1 + Math.cos(a) * STEP;
+      assert.ok(Math.abs(z) > SILL || Math.abs(x) > OPENING - BODY, `${side.toFixed(1)} ${a.toFixed(1)}`);
+    }
+  }
+  const at = meterAt({ x: 0, y: 0, z: 0, yaw: 0 });
+  assert.equal(atMeter(at, at[0], at[2] + 2.8, 0, 1), Infinity, 'from farther away one has to look at it');
+  assert.ok(atMeter(at, at[0], at[2] + 2.8, 0, -1) < REACH.bolt);
 });
 
 test('one player rings, beats two Collectors, is paid once, and the bell rests', async () => {
@@ -284,6 +301,35 @@ test('a bolt is paid once: by the lost raid it came out in, or with the last one
     assert.deepEqual((await news).by, ['Ann']);
     assert.deepEqual(paid('A door is lit again'), [left * 6]);
   } finally { TIME.on = on; await x.s.stop(); }
+});
+
+test('the door of a meter takes nobody whose hands are on it, and everybody else', async () => {
+  const x = await city(), was = TIME.work;
+  try {
+    const { ann, room, c } = x, me = x.me('Ann');
+    toOffice(room, me);
+    await x.ring(ann);
+    const m = await until('a hood', () => [...c.meters.values()][0]), door = m.place, enter = who => who.request('prop.use', { id: door.id });
+    c.course.end();
+    await until('they are home', () => !c.course);
+    const at = p => p.teleport(door.x + Math.sin(door.yaw) * 0.9 + Math.cos(door.yaw) * 0.8, door.y, door.z + Math.cos(door.yaw) * 0.9 - Math.sin(door.yaw) * 0.8);
+    at(me);
+    await press(ann, m).catch(() => null);
+    await assert.rejects(enter(ann), /door waits while you work/);
+    c.hands.clear();
+    await assert.rejects(ann.request(MSG.bolt, { meter: m.id, at: Date.now() - TIME.late - 500 }), /too late/);
+    await assert.rejects(enter(ann), /door waits while you work/, 'a press that a slow line has spoiled counts as well');
+    const bob = await x.s.client({ name: 'Bob' });
+    await bob.enter('overglass');
+    at(x.me('Bob'));
+    assert.ok((await enter(bob)).world, 'a friend who only wants to go in');
+    TIME.work = 0;
+    assert.ok((await enter(ann)).world, 'and Ann as soon as she has let go');
+    TIME.work = 60000;
+    await loosen(ann, me, m);
+    at(me);
+    assert.ok((await enter(ann)).world, 'without a meter it is a door like all others');
+  } finally { TIME.work = was; await x.s.stop(); }
 });
 
 test('an empty city sends them home', async () => {

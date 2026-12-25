@@ -135,12 +135,12 @@ test('between two stops the chain holds whoever walks or jumps towards the side,
 
 // ── shops, doors, furniture ───────────────────────────────────────────────
 
-test('every open shop has its name, three goods of its own on a lit counter and an open door', () => {
+test('every shop on the ring has its name and three goods of its own on a lit counter; its door stands open to a room or has a card on it', () => {
   assert.equal(SHOPS.length, 22);
-  const open = doors.filter(d => d.data.open), kinds = new Set(SHOPS.flatMap(s => s[2].goods)), lamp = new Set(['core:lamp-warm'].map(id => reg.blocks.get(id).num));
+  const ring = doors.filter(d => (d.data.open || d.data.card) && Math.min(Math.abs(d.x - M), Math.abs(d.z - M)) > 14 && Math.hypot(d.x - M, d.z - M) < 115), kinds = new Set(SHOPS.flatMap(s => s[2].goods)), lamp = new Set(['core:lamp-warm'].map(id => reg.blocks.get(id).num));
   assert.equal(kinds.size, 66, 'no two shops sell the same');
   let known = 0;
-  for (const d of open) {
+  for (const d of ring) {
     const near = p => Math.abs(p.yaw - d.yaw) < 0.01 && Math.hypot(p.x - d.x, p.z - d.z) < 10.5;
     const sign = signs.filter(near).sort((a, b) => Math.hypot(a.x - d.x, a.z - d.z) - Math.hypot(b.x - d.x, b.z - d.z))[0];
     assert.ok(sign, `no name over the door at ${d.x}, ${d.z}`);
@@ -148,18 +148,20 @@ test('every open shop has its name, three goods of its own on a lit counter and 
     if (!shop) { assert.equal(sign.data.text, 'OPEN LATE'); continue; }
     known++;
     for (const kind of shop[2].goods) {
-      const g = goods.find(p => p.data.kind === kind && p.scale !== 0.8 && near(p)) ?? goods.find(p => p.data.kind === kind && near(p));
-      assert.ok(g, `${shop[0]} has no ${kind}`);
+      const front = p => Math.abs((p.x - d.x) * Math.sin(d.yaw) + (p.z - d.z) * Math.cos(d.yaw)) < 1.2, g = goods.find(p => p.data.kind === kind && near(p) && front(p));
+      assert.ok(g, `${shop[0]} has no ${kind} in its window`);
       assert.notEqual(behind(g, 0, G + 0.5, 0.05), 0, `${kind} floats`);
-      assert.notEqual(behind(g, 0, G + 1.5, 1.2), 0, `nothing dark behind ${kind}`);
-      assert.ok([-1, 0, 1].some(u => lamp.has(behind(g, u, G + 3.5, 0.05) & 1023)), `no lamp over ${kind}`);
+      if (d.data.card) assert.notEqual(behind(g, 0, G + 1.5, 1.2), 0, `nothing dark behind ${kind}`);
+      else assert.equal(behind(g, 0, G + 1.5, 1.2), 0, `one cannot see into the room past ${kind}`);
+      assert.ok([-1, 0, 1].some(u => lamp.has(behind(g, u, G + (d.data.card ? 3.5 : 4.5), 0.05) & 1023)), `no lamp over ${kind}`);
     }
     // nothing hangs in front of the letters
     for (const u of [-1.5, 0, 1.5]) for (const y of [G + 4, G + 5]) for (const v of [-0.5, -1.5]) assert.equal(behind(sign, u, y, v), 0, `something covers ${shop[0]}`);
+    if (d.data.card) continue;
     // the way in is free: two blocks wide, two and more high, and it leads to a room
     for (const u of [-0.5, 0.5]) for (const y of [0, 1, 2]) for (const v of [0.5, 1.5, 2.5, 3.5]) assert.equal(behind(d, u, G + y, v), 0, `the door of ${shop[0]} is blocked at ${u}, ${y}, ${v}`);
   }
-  assert.ok(known >= 14, `${known} open shops with a name`);
+  assert.ok(known >= 14, `${known} shops with a name`);
 });
 
 test('a closed front door is one of 1.1 by 2.2 m, and a wall stands behind it', () => {

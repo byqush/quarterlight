@@ -34,6 +34,7 @@ function defineSounds(app) {
   define('swing', 0.6, 0.5, 'something swings past', (ctx, out, at) => rush(ctx, out, at, { f: 240, to: 520, long: 0.55, gain: 0.5, q: 1.6, attack: 0.18 }), { jitter: 0.05 });
   define('punch', 0.7, 0.8, 'the ticket punch', (ctx, out, at) => { tone(ctx, out, at, { f: 120, to: 42, long: 0.4, gain: 0.7, type: 'sine' }); rush(ctx, out, at, { f: 2600, to: 500, long: 0.12, gain: 0.5 }); tone(ctx, out, at, { f: 340, to: 300, long: 0.3, gain: 0.12, type: 'square', wait: 0.02 }); }, { jitter: 0.03 });
   define('hit', 0.9, 0.8, 'that was a hit', (ctx, out, at) => { tone(ctx, out, at, { f: 180, to: 60, long: 0.3, gain: 0.6 }); for (const [f, wait] of [[880, 0.03], [660, 0.11], [495, 0.2], [390, 0.3]]) tone(ctx, out, at, { f, to: f * 0.96, long: 0.22, gain: 0.16, type: 'square', wait }); });
+  define('flaps', 0.6, 0.6, 'loose boards', (ctx, out, at) => { for (let i = 0; i < 6; i++) rush(ctx, out, at, { f: 900 + i * 130, to: 300, long: 0.09, gain: 0.5, wait: i * 0.045 }); });
   define('fen', 0.3, 0.4, '', (ctx, out, at) => { tone(ctx, out, at, { f: 440, to: 520, long: 0.1, gain: 0.2 }); tone(ctx, out, at, { f: 620, to: 590, long: 0.14, gain: 0.18, wait: 0.09 }); });
   define('start', 1.8, 0.8, 'an engine starts', (ctx, out, at) => {
     for (const wait of [0, 0.16, 0.32]) tone(ctx, out, at, { f: 70, to: 95, long: 0.13, gain: 0.4, type: 'sawtooth', wait });

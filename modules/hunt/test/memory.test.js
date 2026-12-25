@@ -5,9 +5,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { server, sleep } from '../../../tools/testkit.mjs';
-import { CORNER, FLOOR, MEMORY, ROOMS, X0, inBox } from '../shared/defs/memory.js';
+import { CORNER, FLOOR, MEMORY, PROPS, REACH, ROOMS, X0, inBox } from '../shared/defs/memory.js';
 import { MSG, SLUG } from '../shared/ids.js';
 import { SOLUTION, THINGS } from '../server/memory/answers.js';
+import { AWARD_MS } from '../server/memory/evening.js';
+import { HOME } from '../server/memory/lines.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ONLY = { only: ['core', 'hunt'] };
 const middle = ({ box: [x0, z0, x1, z1] }) => [(x0 + x1) / 2, 8, (z0 + z1) / 2];
@@ -37,6 +39,13 @@ async function set(s, name, client, key, want) {
 async function pull(s, name, client) {
   return use(s, name, client, 'hunt:switch');
 }
+
+test('in the last room everything reaches equally far, and far enough: the chair one looks at is never out of reach while the clock behind it is not', () => {
+  const touched = [...new Set(Object.values(THINGS).map(t => t.type)), 'hunt:switch'];
+  for (const type of touched) assert.equal(PROPS.find(p => p.id === type).range, REACH, type);
+  const [x0, , x1] = CORNER.box;
+  assert.ok(REACH > (x1 - x0) / 2, 'more than half the width of the room');
+});
 
 test('the shutter knows who has been in all four rooms', async () => {
   const s = await server(ONLY);
@@ -104,10 +113,11 @@ test('a wrong try is kind, the third names one thing, tries need time, and what 
     await bob.enter(SLUG.shop, { instance: 'main' });
     assert.deepEqual(api.quarters(id(s, 'Bob')), ['memory']);
     assert.deepEqual(api.quarters(id(s, 'Ann')), [], 'first the lamps, then the quarter');
-    await until(() => api.quarters(id(s, 'Ann')).includes('memory'), 12000);
+    assert.ok(AWARD_MS >= 3400 + 1600 + HOME.length * 55 + 6000, 'she has spoken, and six seconds were free, before anything is awarded');
+    await until(() => api.quarters(id(s, 'Ann')).includes('memory'), 20000);
     assert.equal(room.props.all('hunt:left-quarter').length, 1);
     // Cleo helped, but does not know her yet. When she does, it is hers
-    assert.match((await cleo.next(MEMORY.told, null, 12000)).text, /Your own quarter waits/);
+    assert.match((await cleo.next(MEMORY.told, null, 20000)).text, /Your own quarter waits/);
     assert.deepEqual(api.quarters(id(s, 'Cleo')), []);
     await visit(s, 'Cleo', cleo, ROOMS.slice(1));
     player(s, 'Cleo').teleport(...middle(CORNER), 0);
@@ -193,7 +203,7 @@ test('whoever had a part in it gets the quarter, also when they were out or had 
     for (const key of ['chair', 'lamp', 'coin']) await set(s, 'Bob', c.Bob, key, SOLUTION[key]);
     c.Cleo.clear();
     await pull(s, 'Bob', c.Bob);
-    await until(() => has('Bob') && has('Ann') && has('Dan'), 12000);
+    await until(() => has('Bob') && has('Ann') && has('Dan'), 20000);
     assert.match((await c.Dan.next(MEMORY.told, null, 6000)).text, /Bob pulled the switch.*yours too/);
     assert.match((await c.Cleo.next(MEMORY.told, null, 6000)).text, /Your own quarter waits/);
     assert.equal(has('Cleo'), false);
@@ -233,7 +243,7 @@ test('a quarter the file refuses is tried again, and whoever has closed the page
     let refused = 0;
     db.run = (sql, ...args) => { if (sql.startsWith('INSERT INTO hunt_quarters') && !refused++) throw Object.assign(new Error('database is locked'), { errcode: 5 }); return run(sql, ...args); };
     await pull(s, 'Ann', ann);
-    await until(() => has('Ann') && has('Bob'), 20000);
+    await until(() => has('Ann') && has('Bob'), 28000);
     assert.ok(refused > 1);
     await sleep(3000);                                               // the sentence was sent, and nobody was there
     const back = await s.client({ name: 'Bob', cookie: bob.cookie });

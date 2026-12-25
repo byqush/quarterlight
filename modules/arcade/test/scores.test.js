@@ -162,7 +162,7 @@ test('a real run at a real machine ends up on the table', async () => {
   const cab = room.props.all(PROP.cabinet).find(p => p.data.game === 'wires'), game = gameOf('wires'), realNow = k.now;
   player(bob).teleport(cab.x + Math.sin(cab.yaw), cab.y + 0.05, cab.z + Math.cos(cab.yaw));
   heard.length = 0;
-  const begun = await bob.request('arcade.play', { id: cab.id }), tape = new Tape(game, begun.seed, begun.opts), done = bob.next('arcade.result', null, 20000);
+  const asked = await bob.request('arcade.play', { id: cab.id }), begun = { ...asked, ...await bob.request('arcade.start', { id: cab.id, run: asked.run }) }, tape = new Tape(game, begun.seed, begun.opts), done = bob.next('arcade.result', null, 20000);
   let ahead = 0, held = 0;
   k.now = () => realNow() + ahead;
   try {

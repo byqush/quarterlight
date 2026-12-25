@@ -66,6 +66,11 @@ function defineSounds({ audio }) {
     air(ctx, out, at, 2, { f: 1250, q: 7, gain: 0.9, beat: 17, deep: 0.35 }); air(ctx, out, at, 2, { f: 1870, q: 11, gain: 0.7, beat: 23, deep: 0.4 }); air(ctx, out, at, 2, { f: 420, q: 0.8, gain: 0.22 });
     hum(ctx, out, at, 2, { f: 930, type: 'triangle', gain: 0.05, beat: 13, deep: 0.8 });
   });
+  // Enamel along a steel rail: a rough grind below, two thin squeals above.
+  loop('wall', 0.5, (ctx, out, at) => {
+    air(ctx, out, at, 2, { f: 260, q: 1.1, gain: 0.8, beat: 21, deep: 0.5 }); air(ctx, out, at, 2, { f: 2350, q: 9, gain: 0.55, beat: 13, deep: 0.45 }); air(ctx, out, at, 2, { f: 3420, q: 14, gain: 0.35, beat: 9, deep: 0.6 });
+    hum(ctx, out, at, 2, { f: 118, gain: 0.1, beat: 21, deep: 0.8 });
+  }, { caption: 'the side scrapes along the wall' });
   loop('wind', 0.4, (ctx, out, at) => { air(ctx, out, at, 2, { f: 480, q: 0.7, gain: 0.6, beat: 1.5, deep: 0.3 }); air(ctx, out, at, 2, { f: 1500, q: 0.9, gain: 0.16, beat: 2.5, deep: 0.5 }); });
 
   once('boost', 0.95, 0.7, 'a push', (ctx, out, at) => {
@@ -113,6 +118,7 @@ export function createSound(race) {
     rushing += (clamp(part - 0.45, 0, 1.2) * (flying ? 1 : 0.75) - rushing) * soft;
     keep('race:motor', power, pitch, dt);
     keep('race:tyres', slide, (cart.on === 'road' ? 0.92 : 0.6) + clamp(part, 0, 1.3) * 0.22 + (cart.drift ? cart.charge * 0.12 : 0), dt);
+    keep('race:wall', cart.rub, 0.75 + clamp(part, 0, 1.3) * 0.35, dt);
     keep('race:wind', rushing, 0.8 + part * 0.35, dt);
   }
 
@@ -121,7 +127,7 @@ export function createSound(race) {
     const p = app.player;
     near.length = 0;
     for (const ent of app.ents.all(CART)) {
-      if (!ent.owner || ent.id === race.drive.id) continue;
+      if (!ent.owner && !ent.state.house || ent.id === race.drive.id) continue;
       const d = Math.hypot(ent.x - p.x, ent.y - p.y, ent.z - p.z);
       if (d < HEARD) near.push({ ent, d });
     }

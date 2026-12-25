@@ -8,9 +8,9 @@ export const HELP = [
       + '[[ui.perf]] shows how good your connection is.',
   },
   {
-    id: 'net:copies', title: 'Copies of a world', group: 'Playing',
-    body: 'When a world is full, a second copy of it opens, then a third. They share the same blocks, but people only meet inside one copy.\n\n'
-      + 'The panel World copies, [[panel.net.copies]], shows how many people are in each, and where your friends are. One press takes you over.',
+    id: 'net:copies', title: 'Rooms of a world', group: 'Playing',
+    body: 'When a world is full, a second room of it opens, then a third. It is the same world with the same blocks in each, but people only meet inside one room.\n\n'
+      + 'The panel Rooms of this world, [[panel.net.copies]], shows how many people are in each, and where your friends are. One press takes you over.',
   },
   {
     id: 'net:watch', title: 'Watching somebody', group: 'People',

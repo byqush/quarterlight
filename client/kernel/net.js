@@ -137,12 +137,12 @@ const blocks = (n, one = 'One block') => (n === 1 ? one : `${n.toLocaleString('e
 const pack = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 4096) s += String.fromCharCode(...bytes.subarray(i, i + 4096)); return btoa(s); };
 const unpack = text => Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer;
 
-export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {}) {
+export function createNet(app, { Socket = globalThis.WebSocket, url = null, reload = () => location.reload() } = {}) {
   const listeners = new Map(), binaries = new Map(), pending = new Map();
   const clock = new Clock(), meter = createMeter();
   const silence = new Silence();
   let ws = null, tries = 0, retryTimer = 0, beatTimer = 0, helloTimer = 0, lookTimer = 0, nextId = 1;
-  let greeted = false, settled = false, stopped = false;      // greeted: hello arrived; settled: our place in the world is back too
+  let greeted = false, settled = false, stopped = false, resting = false;      // greeted: hello arrived; settled: our place in the world is back too; resting: another tab plays on, and this one could take over again
   let first = null;                                           // promise pieces of the first connection
   let queue = [], held = [], hold = HOLD.NONE;
   let edits = [], editBytes = 0, editTimer = 0;               // { op, buf, was, at, again, tries, far } in the order they were made; at: when it was sent, 0 while it waits; again: after a break; far: until we are close
@@ -180,7 +180,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
   }
 
   function send(type, data) {
-    if (stopped) return;
+    if (stopped || resting) return;
     const text = JSON.stringify({ t: type, d: data ?? {} });
     if (open() && settled) put(text, type); else push(text, SEND_AGE);
   }
@@ -188,6 +188,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
   /** direct skips the wait for our place in the world; only travel and the clock need that. */
   function request(type, data, { timeout = REQUEST_TIMEOUT, direct = false } = {}) {
     if (stopped) return Promise.reject(new Error('This page is no longer connected. Reload it to continue.'));
+    if (resting) return Promise.reject(Object.assign(new Error('The game goes on in another tab.'), { offline: true }));
     return new Promise((resolve, reject) => {
       const id = nextId++, text = JSON.stringify({ t: type, d: data ?? {}, r: id });
       const timer = setTimeout(() => {
@@ -334,7 +335,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
   }
   /** The page is about to be loaded again: what waits goes with it. */
   function pagehide() {
-    const world = app.store.get('world'), all = new Map(shelf), safe = new Map(parted), mine = stopped ? [] : [...(net.online || goodbye ? [] : app.voxels?._revive?.(bundled(done)) ?? []), ...edits];
+    const world = app.store.get('world'), all = new Map(shelf), safe = new Map(parted), mine = stopped ? [] : [...(net.online || goodbye || resting ? [] : app.voxels?._revive?.(bundled(done)) ?? []), ...edits];
     if (world && mine.length) all.set(world.id, { name: world.name, list: mine });
     if (world && net.online && unsaved.has(world.id) && done.length) safe.set(world.id, { name: world.name, list: done });
     if (!all.size && !safe.size) return;
@@ -457,7 +458,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
   function dial() {
     clearTimeout(retryTimer);
     retryTimer = 0;
-    if (stopped || ws) return;
+    if (stopped || resting || ws) return;
     let line;
     try { line = new Socket(address()); } catch (err) { app.log.warn('The socket could not be opened', err); again(); return; }
     ws = line;
@@ -496,6 +497,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
   }
 
   function again() {
+    if (resting) return;
     const wait = RETRY[Math.min(tries, RETRY.length - 1)];
     tries++;
     if (tries % 4 === 0) checkSession();
@@ -520,6 +522,9 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
   async function onHello(d) {
     greeted = true;
     clearTimeout(helloTimer);
+    // Somebody else has signed in with this browser meanwhile. The world on the screen is not theirs.
+    const known = app.store.get('me')?.id;
+    if (!first && known && d.me && d.me.id !== known) { stop(); reload(); return; }
     if (Number.isFinite(d.now)) clock.guess(d.now);
     if (d.me) app.store.set('me', d.me);
     if (d.coins !== undefined) app.store.set('coins', d.coins);
@@ -551,6 +556,28 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
     cut = false;
     if (risky) app.ui?.toast(`The server stopped before it could save. ${blocksToo ? 'Your blocks go back in now, but things that were set up and what others built' : 'What was built here in the last minutes'} may be missing. Have a look around.`, { kind: 'warn' });
     tellShelf();
+  }
+
+  /**
+   * Another tab plays on. This page lets go of the line but keeps everything it has, so that one press takes the game back as after a broken line: the same world, the same spot, no title.
+   * _halted is set before app._halt sees it, because it would close the sound of the page for good.
+   */
+  function rest(reason) {
+    resting = true;
+    clearTimeout(retryTimer);
+    retryTimer = 0;
+    if (ws) down(ws);
+    app._halted = true;
+    app.audio?.ctx?.suspend?.().catch(() => {});
+    app._halt('THE GAME GOES ON WITHOUT THIS PAGE', reason || 'The server closed this connection.', 'Continue here', () => {
+      document.getElementById('ql-halt')?.remove();
+      document.getElementById('ui')?.removeAttribute('inert');
+      app._halted = resting = false;
+      app.ui?._panels?.().find(p => p.id === 'menu')?.close();                    // it opened when this tab lost the mouse, and would lie over the game
+      app.audio?.ctx?.resume?.().catch(() => {});
+      tries = 0;
+      dial();
+    });
   }
 
   function stop() {
@@ -616,6 +643,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null } = {
   net.on('world.saving', saving);
   net.on('kicked', d => {
     const inside = !!here();
+    if (inside && !first && !d.ended && !d.final) { rest(d.reason); return; }
     stop();
     // final: sent away or signed out, so there is nothing here to go on with. Otherwise another tab has taken over, and this one may take it back.
     // Whoever is turned back before they are in any world comes from the title: a way back to it would lead in a circle.

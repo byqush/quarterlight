@@ -3,8 +3,10 @@
 //
 //   const list = createList(app, c, el, { state, tabs, choose(card), change(state), make });     state: { tab, search, tag, sort }, kept by the caller
 //                                                                                      make: a button to make a world of one's own beside the filters
+//                                                                                      guide: the first shelf opens with the places where there is something to do
 //   list.show(patch)     another tab, tag, search or order
 //   list.stop()
+import { houseOf } from '../../shared/house.js';
 import { SORTS, TAGS } from '../../shared/messages.js';
 
 const PAGE = 24, PAUSE = 260;                          // cards at a time; ms after the last letter before the server is asked
@@ -18,31 +20,33 @@ const NOTHING = {
   liked: ['heart', 'Worlds you give a heart to are kept here. The heart is on the page of every world.'],
   house: ['house', 'The house has nothing open right now.'],
 };
+export const OFFLINE = 'You are offline. The worlds come back with the connection.';
 export const number = n => Number(n || 0).toLocaleString('en-GB');
 export const count = (n, one, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;
 /** card: a card of a world or a light of the sky. */
 export const madeBy = card => (card.house ? 'Built by the house' : card.mine ? 'Yours' : `${card.by ? `by ${card.by}` : 'by somebody who left'}${card.builds || card.role === 'editor' ? ', you build here' : ''}`);
 
-/** A card in a list. */
+/** A card in a list. A world of the house says in one word and one line what one does there, any other one what its wright wrote about it. */
 export function cardOf(app, c, card, choose) {
-  const { h, icon } = app.ui, closed = card.visibility !== 'public';
+  const { h, icon } = app.ui, closed = card.visibility !== 'public', place = houseOf(card), line = place?.line ?? card.blurb;
   const here = card.friends.length ? h('span.badge.good', null, icon('users-round', 13), card.friends.length === 1 ? `${card.friends[0]} is there` : `${card.friends.length} friends there`)
     : card.people ? h('span.badge.good', null, count(card.people, 'person', 'people'), ' there') : null;
   return h('button.card.worlds-atlas-card', { data: { world: card.id }, onclick: () => choose(card) },
-    h('span.worlds-atlas-shot', null, c.picture(card), h('span.worlds-atlas-badges', null, here,
+    h('span.worlds-atlas-shot', null, c.picture(card), place ? h('span.worlds-atlas-does', null, place.does) : null, h('span.worlds-atlas-badges', null, here,
       closed ? h('span.badge.warn', null, icon(card.visibility === 'private' ? 'lock' : 'link', 13), card.visibility === 'private' ? 'Private' : 'Unlisted') : null,
       card.lit ? null : h('span.badge', null, 'Not lit yet'))),
     h('span.card-title.truncate', null, card.name),
+    line ? h('span.worlds-atlas-about', null, line) : null,
     h('span.card-meta.worlds-atlas-line', null, h('span.truncate', { class: card.mine ? 'is-mine' : card.house ? 'is-house' : '' }, madeBy(card)),
       h('span.worlds-atlas-counts.num', null, h('span', { title: 'Visits', 'aria-label': count(card.visits, 'visit') }, icon('footprints', 14), number(card.visits)), h('span', { title: 'Hearts', 'aria-label': count(card.likes, 'heart') }, icon('heart', 14), number(card.likes)))));
 }
 
-export function createList(app, c, el, { state, tabs, choose, change = () => {}, autofocus = false, make = false }) {
+export function createList(app, c, el, { state, tabs, choose, change = () => {}, autofocus = false, make = false, guide = false }) {
   const { h, icon } = app.ui, cards = new Map();
-  let asked = 0, total = 0, timer = 0, stopped = false;
+  let asked = 0, total = 0, timer = 0, stopped = false, waiting = false, halls = 0;        // waiting: for the connection. halls: how many cards stand under "Something to do"
 
   const pages = tabs.length > 1 ? h('div.tabs.worlds-atlas-tabs', { role: 'tablist', 'aria-label': 'Which worlds' }, tabs.map(id => h('button', { role: 'tab', data: { tab: id }, onclick: () => show({ tab: id }) }, TAB_WORDS[id]))) : null;
-  const search = h('input', { type: 'search', placeholder: 'World, builder or word', 'aria-label': 'Search worlds', maxlength: 60, spellcheck: 'false', autocomplete: 'off', value: state.search ?? '', oninput: () => {
+  const search = h('input', { type: 'search', placeholder: 'A name, or a word like race or club', 'aria-label': 'Search worlds', maxlength: 60, spellcheck: 'false', autocomplete: 'off', value: state.search ?? '', oninput: () => {
     clearTimeout(timer);
     timer = setTimeout(() => show({ search: search.value }), PAUSE);
   }, onkeydown: e => { if (e.key === 'Enter') { clearTimeout(timer); show({ search: search.value }); } } });
@@ -66,39 +70,54 @@ export function createList(app, c, el, { state, tabs, choose, change = () => {},
   function nothing() {
     const narrowed = state.search?.trim() || state.tag;
     const [name, text] = narrowed ? ['search-x', state.tag && !state.search?.trim() ? `No world here carries the word "${state.tag}".` : `Nothing here matches "${state.search.trim()}"${state.tag ? ` and carries the word "${state.tag}"` : ''}.`] : NOTHING[state.tab];
-    const way = narrowed ? h('button', { onclick: () => { search.value = ''; show({ search: '', tag: null }); } }, 'Show all')
+    const wider = narrowed && state.tab !== 'bright' && tabs.includes('bright');                    // the race is not among my own worlds, but it is there
+    const all = narrowed ? h('button', { onclick: () => { search.value = ''; show({ search: '', tag: null }); } }, 'Show all') : null;
+    const way = narrowed ? (wider ? h('div.row.wrap.gap-s', null, h('button.primary', { onclick: () => show({ tab: 'bright' }) }, icon('search', 18), 'Look in all worlds'), all) : all)
       : ['mine', 'new'].includes(state.tab) ? h('button.primary', { onclick: () => c.parts.wish.create() }, icon('plus', 18), 'Make a world') : null;
     return h('div.empty', null, icon(name), h('p', null, text), way);
   }
 
+  /** Instead of cards, when they cannot be had. */
+  function none(...what) {
+    grid.removeAttribute('aria-busy');
+    cards.clear(); foot.replaceChildren(); status.textContent = '';
+    grid.replaceChildren(h('div.empty', null, ...what));
+  }
+  /** A question asked now would wait in silence until the server is back. So this is said at once, and asked then. */
+  function offline() { waiting = true; none(icon('unplug'), h('p', { role: 'status' }, OFFLINE)); }
+
   async function load(more = false) {
-    const turn = ++asked, offset = more ? cards.size : 0;
+    const turn = ++asked, offset = more ? cards.size : 0, plain = state.tab === 'bright' && !state.search?.trim() && !state.tag && !state.sort;
+    if (!app.net.online) { if (more) c.say({ message: OFFLINE }); else offline(); return; }
+    waiting = false;
     grid.setAttribute('aria-busy', 'true');
+    const sort = state.sort ?? (plain && !guide ? 'glow' : null);                  // who chooses a world for something else wants no guide
     let answer;
     try {
-      answer = await c.ask('list', { tab: state.tab, offset, limit: PAGE, ...(state.search?.trim() && { search: state.search.trim() }), ...(state.tag && { tag: state.tag }), ...(state.sort && { sort: state.sort }) });
+      answer = await c.ask('list', { tab: state.tab, offset, limit: PAGE, ...(state.search?.trim() && { search: state.search.trim() }), ...(state.tag && { tag: state.tag }), ...(sort && { sort }) });
     } catch (err) {
       if (stopped || turn !== asked) return;
-      grid.removeAttribute('aria-busy');
-      if (more) { c.say(err); return; }
-      cards.clear(); foot.replaceChildren(); status.textContent = '';
-      grid.replaceChildren(h('div.empty', null, icon('unplug'), h('p', null, err.message), h('button', { onclick: () => load() }, 'Try again')));
+      if (more) { grid.removeAttribute('aria-busy'); c.say(err); return; }
+      if (err.offline || !app.net.online) { offline(); return; }
+      none(icon('unplug'), h('p', null, err.message), h('button', { onclick: () => load() }, 'Try again'));
       return;
     }
     if (stopped || turn !== asked) return;                                 // somebody typed on in the meantime
     grid.removeAttribute('aria-busy');
-    if (!more) { cards.clear(); grid.replaceChildren(); }
+    if (!more) { cards.clear(); grid.replaceChildren(); halls = guide && plain ? answer.cards.filter(card => houseOf(card)?.hall).length : 0; }
     total = answer.total;
     let first = null;
     for (const card of answer.cards) {
       if (cards.has(card.id)) continue;                                    // the order may have changed between two pages
       const node = cardOf(app, c, card, choose);
+      if (halls && !cards.size) grid.append(h('h3.worlds-atlas-part', null, 'Something to do'));
+      if (halls && cards.size === halls) grid.append(h('h3.worlds-atlas-part', null, 'More worlds, the brightest first', h('span.dim.num', null, count(total - halls, 'world'))));
       cards.set(card.id, node);
       grid.append(node);
       first ??= node;
     }
     if (!cards.size) grid.append(nothing());
-    status.textContent = total ? count(total, 'world') : '';
+    status.textContent = total && !halls ? count(total, 'world') : '';
     const had = foot.contains(document.activeElement);
     foot.replaceChildren(...(answer.cards.length && cards.size < total ? [h('span.dim.num', null, `${number(cards.size)} of ${number(total)}`), h('button', { onclick: () => load(true) }, 'Show more')] : []));
     if (more && had) first?.focus();
@@ -125,7 +144,9 @@ export function createList(app, c, el, { state, tabs, choose, change = () => {},
   });
   const gone = app.bus.on('panel:close', ({ id }) => { if (id === 'worlds-keep' || id === 'worlds-page') { const top = el.closest('.panel-body')?.scrollTop; if (state.tab === 'mine') load().then(() => { if (top) el.closest('.panel-body')?.scrollTo(0, top); }); } });
 
+  const back = app.bus.on('net:back', () => { if (waiting) load(); });
+
   paint();
   load();
-  return { show, reload: () => load(), search, stop() { stopped = true; clearTimeout(timer); off(); gone(); } };
+  return { show, reload: () => load(), search, stop() { stopped = true; clearTimeout(timer); off(); gone(); back(); } };
 }

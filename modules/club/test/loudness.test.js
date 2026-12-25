@@ -8,6 +8,7 @@ import { judge, kindOf, lab } from './lab.mjs';
 const EXCEPT = {
   'economy:dawn': { seconds: [10, 18], why: 'a whole sunrise, slowly rising, once per use of a rare artifact' },
   'worlds:stage-projector': { seconds: [1.5, 12], why: 'a film projector on the stage of the create door: its two seconds are the film running through it' },
+  'folk:great-light': { seconds: [12, 16], why: 'the chord that opens while every lamp of the city catches: once in an evening, and as long as the light needs to the farthest tower' },
   'atmos:swell': { seconds: [8, 12], why: 'the sky over every world sings while somebody finds a quarter: rare, and as long as the show' },
 };
 

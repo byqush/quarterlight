@@ -28,6 +28,8 @@ export function createGlasses(arcade) {
   }
 
   const stateOf = id => app.store.get('state')?.[STATE.cabinet(id)] ?? null;
+  /** Somebody plays there. While the rules are being read the machine goes on playing by itself, as before. */
+  const runs = id => { const st = stateOf(id); return st?.phase === 'play' && !st.waits; };
   const viewOf = (rec, big = false) => ({ t: engine.time, big, side: -1, players: [], calm: arcade.calm(), flashes: arcade.flashes(), fx: rec.fx });
 
   // ── one glass ───────────────────────────────────────────────────────────
@@ -160,7 +162,7 @@ export function createGlasses(arcade) {
     for (const rec of recs.values()) {
       const dx = rec.prop.x - eye.x, dy = rec.prop.y + 1.3 - eye.y, dz = rec.prop.z - eye.z;
       rec.d = Math.hypot(dx, dy, dz);
-      const busy = stateOf(rec.id)?.phase === 'play', before = -(dx * e[8] + dy * e[9] + dz * e[10]) > 0.2 * rec.d, faces = -(dx * Math.sin(rec.prop.yaw) + dz * Math.cos(rec.prop.yaw)) > 0;
+      const busy = runs(rec.id), before = -(dx * e[8] + dy * e[9] + dz * e[10]) > 0.2 * rec.d, faces = -(dx * Math.sin(rec.prop.yaw) + dz * Math.cos(rec.prop.yaw)) > 0;
       rec.rank = rec.paint || rec.dirty ? -50 : busy ? rec.d - 9 : rec.d;
       if (rec.id === own?.id) { if (rec.live) rec.live = null; if (own.painted) list.push(rec); continue; }
       if (rec.live && (rec.d > WATCH + 3 || (rec.live.endAt && now - rec.live.endAt > REST_MS))) { rec.live = null; if (rec.game) idle(rec); }
@@ -172,7 +174,7 @@ export function createGlasses(arcade) {
     for (const rec of moving) {
       if (rec.id === own?.id) continue;
       if (rec.live && (!soundNear || rec.d < soundNear.d)) soundNear = rec;
-      if (!rec.live && stateOf(rec.id)?.phase === 'play' && now > (rec.askAgain ?? 0)) follow(rec);
+      if (!rec.live && runs(rec.id) && now > (rec.askAgain ?? 0)) follow(rec);
     }
     for (const rec of recs.values()) if (rec.live && !moving.includes(rec)) rec.live = null;        // a tape nobody looks at is not wound
   }
@@ -244,7 +246,7 @@ export function createGlasses(arcade) {
     if (key === STATE.tops) { queue.length = 0; queue.push(...recs.values()); return; }
     if (!key.startsWith('arcade.cab.')) return;
     const rec = recs.get(key.slice(11));
-    if (rec) { news(rec); if (stateOf(rec.id)?.phase === 'play') chosenAt = Math.min(chosenAt, performance.now() - CHOOSE_MS + 60); }
+    if (rec) { news(rec); if (runs(rec.id)) chosenAt = Math.min(chosenAt, performance.now() - CHOOSE_MS + 60); }
   }
 
   return {

@@ -121,6 +121,9 @@ test('a restart changes nothing: counter, memory, a waiting delay, a lamp that a
     const counter = st.put('logic:counter', 50, 8, 50, { data: { target: 9 } }), memory = st.put('logic:memory', 52, 8, 50), delay = st.put('logic:delay', 54, 8, 50, { data: { seconds: 1.5 } });
     const button = st.put('logic:button', 56, 8, 50), lamp = st.put('logic:lamp', 58, 8, 50), after = st.put('logic:counter', 54, 8, 54), marks = st.put('logic:counter', 52, 8, 54), nowhere = st.put('logic:gate', 60, 8, 50);
     st.wire(button, 'pressed', lamp, 'light'); st.wire(button, 'pressed', counter, 'add'); st.wire(delay, 'out', after, 'add'); st.wire(memory, 'state', marks, 'add');
+    // of the lamps of the shelf one is lit by now, the other waits for a press
+    const street = st.put('core:lamp-street', 62, 8, 54), other = st.put('logic:button', 64, 8, 50), waits = st.put('core:lamp-street', 66, 8, 54);
+    st.wire(button, 'pressed', street, 'light'); st.wire(other, 'pressed', waits, 'light');
     // a wire that leads nowhere is forgotten when the world opens
     st.room.props.update(nowhere.id, { data: { wires: [{ o: 'out', to: 'p-gone', i: 'in', at: [1, 0, 0] }] } });
     const { feed } = st.kernel.use('logic');
@@ -128,7 +131,7 @@ test('a restart changes nothing: counter, memory, a waiting delay, a lamp that a
     feed(st.room, memory.id, 'on');
     feed(st.room, delay.id, 'in');
     assert.equal(st.shown(counter).n, 5); assert.equal(st.shown(lamp).on, true); assert.equal(st.shown(marks).n, 1);
-    ids = Object.fromEntries(Object.entries({ counter, memory, delay, lamp, after, marks, nowhere }).map(([k, p]) => [k, p.id]));
+    ids = Object.fromEntries(Object.entries({ counter, memory, delay, lamp, after, marks, nowhere, street, waits }).map(([k, p]) => [k, p.id]));
     slug = st.world.slug;
     await st.stop();
 
@@ -137,6 +140,7 @@ test('a restart changes nothing: counter, memory, a waiting delay, a lamp that a
     assert.equal(shown(ids.counter).n, 5, 'the counter');
     assert.equal(shown(ids.memory).on, true, 'the memory');
     assert.equal(shown(ids.lamp).on, true, 'the lamp');
+    assert.deepEqual([!!shown(ids.street).off, shown(ids.waits).off], [false, true], 'and those of the street');
     assert.equal(shown(ids.marks).n, 1, 'coming back is not an event: nothing was counted twice');
     assert.deepEqual(room.props.get(ids.nowhere).data.wires, []);
     await st.until(() => shown(ids.after).n === 1, 3000, 'the signal that was waiting when the server stopped');

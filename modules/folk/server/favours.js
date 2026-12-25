@@ -25,15 +25,19 @@ export function create(folk) {
   }
   const save = (userId, s) => { folk.remember(userId, 'favours', s); push(userId); };       // inside a transaction, too: the list is read again when it is sent
 
-  const cardOf = f => ({ id: f.id, who: f.who, title: f.title, ask: f.ask, hint: f.hint, goal: f.goal, coins: f.coins ?? 0, thing: f.thing ?? null });
+  /** The newest world of a player: { id, name }, or undefined. */
+  const worldOf = userId => k.worlds.list({ owner: userId, sort: 'new', limit: 1 })[0];
+  /** Whoever has a world is asked for it by its name. */
+  function askOf(userId, f) { const own = f.own && worldOf(userId); return own ? f.own.replace('{world}', () => own.name) : f.ask; }
+  const cardOf = (userId, f) => ({ id: f.id, who: f.who, title: f.title, ask: askOf(userId, f), hint: f.hint, goal: f.goal, coins: f.coins ?? 0, thing: f.thing ?? null });
   /** WHERE: { person }, { mark }, { prop } the nearest of a type, or { home: { id, name } } the newest world of the player. */
   function whereOf(userId, f, o) {
     if (f.carry) return o.to.length ? { person: o.to[0] } : null;
     if (!f.home) return f.where ?? null;
-    const [home] = k.worlds.list({ owner: userId, sort: 'new', limit: 1 });
+    const home = worldOf(userId);
     return home ? { home: { id: home.id, name: home.name } } : { mark: 'create-door' };
   }
-  const openCard = (userId, o) => { const f = kinds().get(o.id); return { ...cardOf(f), n: o.n, to: o.to, where: whereOf(userId, f, o) }; };
+  const openCard = (userId, o) => { const f = kinds().get(o.id); return { ...cardOf(userId, f), n: o.n, to: o.to, where: whereOf(userId, f, o) }; };
   function list(userId, s = load(userId)) {
     return { open: s.open.map(o => openCard(userId, o)), today: s.today, most: PAID_A_DAY };
   }
@@ -56,6 +60,7 @@ export function create(folk) {
     if (f.needs?.some(id => !folk.has(id))) return false;
     if (f.props?.some(type => !k.reg.props.has(type))) return false;
     if (f.able && !f.able(userId)) return false;
+    if (f.first && worldOf(userId)) return false;
     if (f.where?.world && !k.worlds.bySlug(f.where.world)) return false;
     if (f.key === 'buy') return k.wallet.balance(userId) >= CHEAPEST;
     if (f.key === 'visit' || f.key === 'signed') return doors(userId).length >= f.goal;
@@ -69,7 +74,7 @@ export function create(folk) {
     const own = kinds().where(f => f.who === personId);
     if (own.some(f => s.done[f.id] === s.day)) return null;              // one a day from each
     const can = own.filter(f => able(userId, f, s)), never = can.filter(f => !s.done[f.id]), fresh = never.length ? never : can, easy = Object.keys(s.done).length ? [] : fresh.filter(f => !f.hard), pool = easy.length ? easy : fresh;
-    return pool.length ? cardOf(pool[hash(userId, personId, s.day) % pool.length]) : null;
+    return pool.length ? cardOf(userId, pool[hash(userId, personId, s.day) % pool.length]) : null;
   }
 
   function targets(userId, f) {

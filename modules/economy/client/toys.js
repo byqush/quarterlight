@@ -441,7 +441,7 @@ export function create(eco) {
     return { out, tip, burn(k) { const left = COAT * (1 - k) + 0.02, low = STICK - 0.06 - COAT; coat.scale.y = left; coat.position.y = low + left / 2; tip.position.y = low + left; } };
   }
   const right = new THREE.Vector3(), front = new THREE.Vector3(), tipAt = new THREE.Vector3();
-  toy('sparkler', u => {
+  function sparkler(u) {
     const long = u.ms / 1000, stick = sparklerStick(), hand = carry(u.by, stick.out, 'R'), light = lamps(u.id), pen = [0, 0, 0], tint = ['#ffc861', '#ff8f6a', '#8fd9ff', '#ff9ad5'][u.data.seed % 4], fizz = audio.loop('economy:fizz', { at: [u.x, u.y + 1, u.z], volume: 0 });
     let since = 0, glowed = 1, drawn = false, own = false;
     const quiet = () => { fizz.set({ volume: 0 }); light.end(); drawn = false; };
@@ -467,7 +467,9 @@ export function create(eco) {
       },
       end() { fizz.stop(250); light.end(); hand.end(); },
     };
-  });
+  }
+  toy('sparkler', sparkler);
+  toy('last-sparkler', sparkler);                // the one out of a present
 
   // ── pocket horn, confetti ───────────────────────────────────────────────
   toy('pocket-horn', u => {
@@ -537,6 +539,7 @@ export function create(eco) {
   });
 
   return {
+    toy, cue, carry,                             // for the presents, whose things are let off the same way
     /** For tests: what is still there. */
     stats: () => ({ live: live.size, hands: hands.size, lanterns: flock.list.length, flock: flock.meshes.length }),
   };

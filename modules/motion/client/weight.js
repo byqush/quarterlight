@@ -9,7 +9,7 @@ import { defineSounds } from './weight/sounds.js';
 
 const ID = 'motion.hook';
 const LOOK = 0.15;                       // seconds between two looks whether the coin would hold
-const LEARN = 20;                        // seconds of play in a world before somebody is told about the line
+const LEARN = 20, ROOF = 16;             // seconds of play in a world before somebody is told about the line, and metres above the head that have to be free then
 
 export function weight(app, motion) {
   const { input, store, player, ui } = app;
@@ -36,6 +36,7 @@ export function weight(app, motion) {
   ui.root.append(mark);
   let wait = 0, here = 0, shown = false, told = false;
   const show = on => { if (on !== shown) { shown = on; mark.classList.toggle('is-on', on); } };
+  const roofed = () => !!app.voxels.world.raycast([player.x, player.y + 1.7, player.z], [0, 1, 0], ROOF);      // in a room the sentence would speak of the ceiling
   app.bus.on('world:enter', () => { here = 0; });
   app.bus.on('world:leave', () => show(false));
 
@@ -47,6 +48,6 @@ export function weight(app, motion) {
     if (!(flying || early) || line.phase === 'held' || line.phase === 'out' || !may()) { show(false); return; }
     const near = line.inReach() && input.wins(ID);
     show(flying && near);
-    if (near && early) { told = true; motion.hint('line', 'Something high up? Hold [[motion.hook]] and swing from it.'); }
+    if (near && early && !roofed()) { told = true; motion.hint('line', 'Something high up? Hold [[motion.hook]] and swing from it.'); }
   }, ORDER.UI);
 }

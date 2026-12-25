@@ -2,6 +2,7 @@
 //   panel.js     the shelf (Q)          pictures.js, shapes.js   its pictures             keep.js   slots, favourites and what was used last, per person
 //   things.js    the tool "Things"      spot.js                  where a thing stands     form.js, fields.js   changing a thing
 import { cellNum, cellShape } from '../../../../shared/cells.js';
+import { FAR } from '../../shared/ids.js';
 import { createForm } from './form.js';
 import { createKeep } from './keep.js';
 import { createShelf } from './panel.js';
@@ -52,9 +53,10 @@ export function create(app, core) {
   /** The eyedropper, shared with the other tools: takes what the crosshair rests on into the hand. True when there was something. */
   core.pick = () => {
     const { aim } = core;
-    if (aim.kind === 'prop' && !aim.plant) return things.take(aim.prop);
+    const thing = aim.kind === 'prop' && !aim.plant ? aim.prop : aim.seen();
+    if (thing) return things.take(thing);
     const cell = aim.plant?.value ?? (aim.kind === 'block' ? aim.value : 0), def = cell ? app.voxels.info.defs[cellNum(cell)] : null;
-    if (!def) return false;
+    if (!def) { core.say(aim.kind === 'none' || aim.kind === 'air' ? FAR.take : 'There is no block.'); return false; }
     if (def.hidden) { app.ui.toast('Nobody can build with this block. Choose another one.', { kind: 'info' }); return false; }
     const i = core.slots().findIndex(s => s?.kind === 'block' && s.id === def.id);
     if (i >= 0) core.setSlot(i); else core.putSlot(core.slot, { kind: 'block', id: def.id });

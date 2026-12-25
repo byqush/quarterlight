@@ -52,9 +52,9 @@ export function createEngine(app) {
   const ownerNow = () => app.owner ?? 'kernel', report = (owner, err, where) => app._report(owner, err, where);
   const loop = createLoop({ owner: ownerNow, report });
   const env = createEnv({ now: () => app.net?.now() ?? Date.now(), still: params.still === true });
-  const programs = createPrograms({ renderer, scene, camera, report });
+  const programs = createPrograms({ renderer, scene, camera, report, shadows: () => shadow.touch() });
   const noise = makeNoiseTexture(), sky = createSky({ scene, noise, uniforms }), shadow = createShadow({ renderer, scene, uniforms, clock: () => time });
-  const screen = createScreen(renderer, programs), post = createPost({ renderer, draw: screen, scene, camera, noise, uniforms, report, owner: ownerNow });
+  const screen = createScreen(renderer, programs), post = createPost({ renderer, draw: screen, world: programs.world, scene, camera, noise, uniforms, report, owner: ownerNow });
   const stats = createStats(), timer = createGpuTimer(renderer.getContext()), look = {};
   let time = 0, last = 0, running = false, lost = false, resized = true, density = devicePixelRatio;
 
@@ -202,6 +202,23 @@ export function createEngine(app) {
     stats.drawn(renderer.info);
   }
 
+  // ── before the curtain opens ──────────────────────────────────────────
+  // The first pictures of a world cost the most: all of it goes to the graphics card, and every shader is drawn with for the first time. They are drawn
+  // behind the curtain, which waits until the card has caught up.
+  let rehearsal = null;                                            // { left: pictures still to draw, fence, done }
+  function rehearse() {
+    const r = rehearsal, gl = renderer.getContext();
+    if (r.left > 0) {
+      if (--r.left === 0) { r.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
+    } else if (!r.fence || gl.getSyncParameter(r.fence, gl.SYNC_STATUS) === gl.SIGNALED) endRehearsal();
+  }
+  function endRehearsal() {
+    const r = rehearsal;
+    rehearsal = null;
+    if (r?.fence) renderer.getContext().deleteSync(r.fence);
+    r?.done();
+  }
+
   function frame(stamp) {
     if (!running) return;
     requestAnimationFrame(frame);
@@ -213,7 +230,7 @@ export function createEngine(app) {
     uniforms.uTime.value = time;
     loop.frame(dt, time);
     const t1 = performance.now();
-    if (!lost) { draw(dt); programs.frame(); }
+    if (!lost) { draw(dt); programs.frame(); if (rehearsal) rehearse(); }
     const t2 = performance.now(), gpu = timer.take();
     loop.charge('engine', t2 - t1);
     stats.push(interval, t2 - t0, gpu);
@@ -250,6 +267,12 @@ export function createEngine(app) {
     /** True while light must not jump or flicker. */
     _steady: steady,
     _curtain(on) { post.curtain = on; },
+    /** Draws the world while whatever hangs in front of the picture still hides it. Resolves when the graphics card has done so many of them; in a hidden tab that takes until somebody looks. */
+    _rehearse(pictures = 3) {
+      post.curtain = false;
+      endRehearsal();
+      return new Promise(done => { rehearsal = { left: pictures, fence: null, done }; });
+    },
     /** Orders the shaders of everything that is in the scene, at once. Resolves when they are ready to draw, those of what came meanwhile included. */
     _warm: () => programs.built(scene),
     /** Orders the shaders of a thing for the light of the world. Answers with a function that says whether they are ready. */

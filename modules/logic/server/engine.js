@@ -155,6 +155,11 @@ class Graph {
     this.call(node, 'setup');
     this.run();
   }
+  /** The gadget with this id. One of another module that was put down a moment ago has not been found yet, and somebody who builds is faster than that. */
+  meet(id) {
+    if (!this.nodes.has(id)) { const prop = this.room.props.get(id); if (prop && this.engine.finds(this.room, prop)) this.add(prop); }
+    return this.nodes.get(id);
+  }
   /** What the gadget knew before the restart. */
   recall(node) {
     const was = this.keep?.take(node.id);
@@ -251,7 +256,7 @@ class Graph {
   }
   /** The wires of a gadget as they will be with one more, or null when nothing changes. oldOut, oldIn: the wire between the same two that it replaces. */
   plan({ from, out, to, in: input, oldOut, oldIn }) {
-    const { k } = this, a = this.nodes.get(from), b = this.nodes.get(to);
+    const { k } = this, a = this.meet(from), b = this.meet(to);
     if (!a || !b) k.fail('That machine is no longer there.');
     if (a === b) k.fail('A machine cannot be wired to itself. Choose another one.');
     if (!a.def.outs.some(p => p.id === out) || !hasInput(b, input)) k.fail('These two cannot be connected like that. Try another machine.');
@@ -322,6 +327,7 @@ class Graph {
   }
   /** New gadgets have come to rest. */
   mend(now) {
+    this.engine.sync(this.room);         // the lamp that was copied together with its button
     this.mendAt = this.mendBy = 0;
     for (const src of new Set([...this.arrivals, ...this.lost()])) this.aim(src);
     // Those without a new partner keep the old one: the copy of a button opens the same door.
@@ -561,6 +567,15 @@ export function createEngine(k) {
     },
     /** Called once all behaviours are known. A gadget of another module may have ports and no behaviour: wires can still leave it. */
     start() { for (const { id } of gadgets.all()) if (own(id)) handle(id); else foreign.add(id); },
+    /** Is this a gadget of another module that has a place in the graph? In a world of the house nobody can lay a wire, so its lamps are only lamps. */
+    finds: (room, { type }) => foreign.has(type) && !(room.world.system && gadgets.get(type).lamp),
+    /** Gadgets of other modules have a handler of their own, so they are found by looking. */
+    sync(room) {
+      if (!foreign.size) return;
+      const graph = engine.graph(room);
+      for (const prop of room.props.all()) if (!graph.nodes.has(prop.id) && engine.finds(room, prop)) graph.add(prop);
+      for (const node of [...graph.nodes.values()]) if (foreign.has(node.def.id) && !room.props.get(node.id)) graph.remove(node.id);
+    },
   };
 
   function handle(type) {
@@ -576,14 +591,8 @@ export function createEngine(k) {
       },
     });
   }
-  /** Gadgets of other modules have a handler of their own, so they are found by looking. */
-  function sync(room) {
-    const graph = engine.graph(room);
-    for (const type of foreign) for (const prop of room.props.all(type)) graph.add(prop);
-    for (const node of [...graph.nodes.values()]) if (foreign.has(node.def.id) && !room.props.get(node.id)) graph.remove(node.id);
-  }
   k.bus.on('room:open', ({ room }) => {
-    if (foreign.size) { sync(room); room.every(FOREIGN_MS, () => sync(room)); }
+    if (foreign.size) { engine.sync(room); room.every(FOREIGN_MS, () => engine.sync(room)); }
     engine.graph(room).open();
   });
   k.bus.on('room:close', ({ room }) => { room.data.logic?.close(); });

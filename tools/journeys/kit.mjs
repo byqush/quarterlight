@@ -177,7 +177,7 @@ class Person {
     }, { arg: [type, data], within });
     const [x, z] = from ?? [t.x + Math.sin(t.yaw) * at + Math.cos(t.yaw) * side, t.z + Math.cos(t.yaw) * at - Math.sin(t.yaw) * side];
     await this.do(`walk ${x.toFixed(2)} ${z.toFixed(2)}${run ? ' run' : ''}`, `face ${t.x.toFixed(2)} ${(t.y + (from ? 0.1 : 1)).toFixed(2)} ${t.z.toFixed(2)}`);
-    t.label = await this.sees(`the sign of ${type}`, (app, id) => { const c = app.interact.current(); return c?.id.split(':').includes(id) ? c.label : null; }, { arg: t.id, within });
+    t.label = await this.sees(`the sign of ${type}`, (app, id) => { const c = app.interact.current(); return c && `:${c.id}:`.includes(`:${id}:`) ? c.label : null; /* the id of a thing may have colons of its own */ }, { arg: t.id, within });
     return t;
   }
 

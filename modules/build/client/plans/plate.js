@@ -8,14 +8,18 @@ const number = n => n.toLocaleString('en-US');
 
 export function createPlate(app, sites) {
   const { h, icon } = app.ui;
-  const title = h('h3'), by = h('p'), bar = h('div.build-raise-bar', null, h('i')), count = h('b.num'), rest = h('span'), names = h('ul'), hint = h('p.build-raise-hint');
-  const el = h('section.build-raise', { hidden: true, 'aria-label': 'Raising' }, h('header', null, title, by), bar, h('p.build-raise-count', null, count, rest), names, hint);
+  const title = h('h3'), by = h('p'), bar = h('div.build-raise-bar', null, h('i')), count = h('b.num'), rest = h('span'), names = h('ul'), hint = h('p.build-raise-hint'), feet = h('p.build-raise-hint.is-no');
+  const el = h('section.build-raise', { hidden: true, 'aria-label': 'Raising' }, h('header', null, title, by), bar, h('p.build-raise-count', null, count, rest), names, feet, hint);
   app.ui.hud({ id: 'build.raising', slot: 'right', order: 25, modes: ['play', 'build'], mount(slot) { slot.append(el); } });
   let clock = 0, drawn = '';
 
+  /** Who stands where blocks belong. They are the ones who can do something about it, so their own feet come first. */
+  const inTheWay = away => (away.some(p => p.me) ? 'You stand where blocks belong. Step out of the red frame.' : `${away[0].name} stands where blocks belong.`);
+
   function draw(near) {
+    const blocked = near && !near.rising && near.away.length ? inTheWay(near.away) : '';
     const s = near?.view, state = !s ? '' : near.rising ? 'rising' : near.pouring ? 'pouring' : app.store.get('mode') === 'build' ? 'build' : near.gap <= REACH - 1 ? 'here' : 'far';
-    const next = s ? `${s.id}|${s.left}|${s.count}|${s.helpers.map(p => p.name + p.n)}|${state}|${app.input.glyph('interact.use')}` : '';
+    const next = s ? `${s.id}|${s.left}|${s.count}|${s.helpers.map(p => p.name + p.n)}|${state}|${blocked}|${app.input.glyph('interact.use')}` : '';
     if (next === drawn) return;
     drawn = next;
     el.hidden = !s;
@@ -28,6 +32,8 @@ export function createPlate(app, sites) {
     rest.textContent = ` of ${number(s.total)} blocks`;
     names.replaceChildren(...s.helpers.slice(0, NAMES).map(p => h('li', null, h('span', null, p.name), h('b.num', null, number(p.n)))), ...(s.count > NAMES ? [h('li.is-more', null, `and ${number(s.count - NAMES)} more`)] : []));
     names.hidden = !s.helpers.length;
+    feet.hidden = !blocked;
+    feet.replaceChildren(icon('footprints', 16), blocked);
     hint.replaceChildren(...({
       rising: [icon('sparkles', 16), 'It is complete. Look up.'],
       pouring: [icon('sparkles', 16), 'It flows. Move along the light.'],

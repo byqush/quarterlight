@@ -80,5 +80,6 @@
   .accounts-account-plate { padding-inline: var(--s4); }
   .accounts-account-plate > strong { font-size: 1.5rem; }
   .accounts-account-code { font-size: 2.2rem; }
+  .accounts-account-ticket-low { flex-wrap: wrap; gap: 0.1rem var(--s4); }        /* the name is what tells two tickets apart: it gets a line of its own before it is cut */
   .accounts-account-lists { grid-template-columns: 1fr; }
 }

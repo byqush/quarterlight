@@ -47,6 +47,9 @@ export function createLine(app) {
         const p = at(deg + PIECE / 2, r, RAIL_Y + y);
         m.b(wide, high, 2 * r * Math.sin(PIECE / 2 * RAD) + 0.03, color, p.x, p.y, p.z, [0, -(deg + PIECE / 2) * RAD, 0]);
       }
+    } else if (deg % (2 * PIECE) === 0) {                                                   // no rails: the marks of a street, each piece turned with the curve
+      const p = at(deg + PIECE / 2, RING, RAIL_Y + 0.012);
+      m.b(0.16, 0.02, 2 * RING * Math.sin(PIECE / 2 * RAD), '#d9cfae', p.x, p.y, p.z, [0, -(deg + PIECE / 2) * RAD, 0]);
     }
     const points = [0, 1, 2, 3].map(k => { const d = deg + k * PIECE / 3, p = at(d, RING, RAIL_Y + liftAt(d) + CABLE); return [p.x - a.x, p.y, p.z - a.z]; });
     m.t(points, 0.035, '#15131d', a.x, 0, a.z, 3);

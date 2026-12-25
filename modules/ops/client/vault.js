@@ -15,6 +15,11 @@ const LOOK_MS = 10000, BUSY_MS = 1000;
 const LOW = 2e9;                         // bytes: less room than this is worth a word
 const LONG_AGO = 26 * 3600000;
 
+/** The question before everything goes back. It has to name what people would miss, and whom they would meet again. */
+export const backQuestion = (time, people) => `Take everything back to ${time}?\nWhatever happened since then is gone for everybody: worlds, blocks, coins, friends, letters, and accounts made after it.\n`
+  + 'The Front desk forgets it too: whoever was banned or muted since then is free again, and the log ends at that moment.\n'
+  + `How it is now is kept as a copy first, so you can come forward again. Everybody${Number.isInteger(people) && people > 1 ? ` (${people} people are here)` : ''} is warned ${SECONDS_BEFORE} seconds before, and the server stops for a moment.`;
+
 /** create(ops) -> { api?, start? }. ops: see index.js. */
 export function create(ops) {
   const { app, api } = ops, { ui, net } = app, { h, icon } = ui;
@@ -40,7 +45,7 @@ export function create(ops) {
     function draw(next, fresh = false) {
       if (gone) return;
       state = next;
-      const [newest] = state.copies, now = net.now(), age = newest ? now - newest.at : 0, low = state.free !== null && state.free < LOW;
+      const newest = state.copies.find(c => !c.damaged), now = net.now(), age = newest ? now - newest.at : 0, low = state.free !== null && state.free < LOW;
       facts.replaceChildren(
         fact('Newest copy', newest ? age < 60000 ? 'just now' : `${span(age / 1000)} ago` : 'none yet', newest ? (age < LONG_AGO ? 'You can go back to that moment.' : 'Nothing has changed since, or no copy could be made.') : 'Make one now, or wait a few minutes.', newest ? (age < LONG_AGO ? 'good' : 'warn') : 'warn'),
         fact('Next one', state.busy ? 'right now' : state.next < 60000 ? 'in a moment' : `in ${span(state.next / 1000)}`, 'By itself, if something changed.'),
@@ -64,22 +69,22 @@ export function create(ops) {
     }
 
     function row(c) {
-      const kind = KINDS[c.kind] ?? KINDS.hand, time = when(local(app, c.at)), inside = [c.worlds !== null && many(c.worlds, 'world'), c.people !== null && many(c.people, 'person', 'people'), bytes(c.bytes)].filter(Boolean).join(', ');
+      const kind = c.damaged ? { icon: 'archive-x', name: 'Nobody can go back to it' } : KINDS[c.kind] ?? KINDS.hand, time = when(local(app, c.at)), inside = [c.worlds !== null && many(c.worlds, 'world'), c.people !== null && many(c.people, 'person', 'people'), bytes(c.bytes)].filter(Boolean).join(', ');
       return h('div.item', { data: { file: c.file, kind: c.kind } }, h('span.ops-copies-kind', { title: kind.name }, icon(kind.icon, 20)),
         h('div.item-main', null, h('div.item-title', null, time[0].toUpperCase() + time.slice(1), c.label && h('span.ops-copies-label', null, c.label)), h('div.item-sub', null, `${kind.name}. ${inside}`)),
-        h('button.small', { disabled: !state.launcher, title: state.launcher ? null : 'Only when Quarterlight was started with START.bat', onclick: e => back(c, time, e.currentTarget) }, 'Go back to it'),
+        c.damaged ? h('span.ops-copies-damaged', null, icon('triangle-alert', 16), 'Damaged') : h('button.small', { disabled: !state.launcher, title: state.launcher ? null : 'Only when Quarterlight was started with START.bat', onclick: e => back(c, time, e.currentTarget) }, 'Go back to it'),
         h('button.small.ghost.square', { 'aria-label': `Delete the copy of ${time}`, title: 'Delete', onclick: e => drop(c, time, e.currentTarget) }, icon('trash-2', 17)));
     }
 
     async function drop(c, time, button) {
-      const rest = state.copies.length - 1;
-      if (!await ui.confirm(`Delete the copy of ${time}?\n${rest ? `${many(rest, 'other copy', 'other copies')} will be left.` : 'It is the only one. Without it there is nothing to go back to.'} A deleted copy cannot be brought back.`, { yes: 'Delete it', no: 'Keep it', danger: true })) return;
+      const rest = state.copies.filter(x => x !== c && !x.damaged).length, last = c.damaged ? 'There is no whole copy beside it.' : 'It is the only one. Without it there is nothing to go back to.';
+      if (!await ui.confirm(`Delete the copy of ${time}?\n${rest ? `${many(rest, 'whole copy', 'whole copies')} will be left.` : last} A deleted copy cannot be brought back.`, { yes: 'Delete it', no: 'Keep it', danger: true })) return;
       act(app, button, async () => { draw(await net.request(MSG.drop, { file: c.file })); title.focus(); });
     }
     async function back(c, time, button) {
-      const people = app.store.get('online');
-      if (!await ui.confirm(`Take everything back to ${time}?\nWhatever happened since then is gone for everybody: worlds, blocks, coins, friends, letters, and accounts made after it.\nHow it is now is kept as a copy first, so you can come forward again. Everybody${Number.isInteger(people) && people > 1 ? ` (${people} people are here)` : ''} is warned ${SECONDS_BEFORE} seconds before, and the server stops for a moment.`, { yes: 'Go back', no: 'Stay here', danger: true })) return;
-      act(app, button, async () => { await net.request(MSG.back, { file: c.file, seconds: SECONDS_BEFORE }, { timeout: 60000 }); app.audio.play('tape:click'); });
+      if (!await ui.confirm(backQuestion(time, app.store.get('online')), { yes: 'Go back', no: 'Stay here', danger: true })) return;
+      const going = await act(app, button, async () => { await net.request(MSG.back, { file: c.file, seconds: SECONDS_BEFORE }, { timeout: 60000 }); app.audio.play('tape:click'); });
+      if (!going && !gone) look();                           // the server may just have found out that this copy is damaged
     }
 
     async function look() {

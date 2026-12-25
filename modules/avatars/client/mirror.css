@@ -9,12 +9,14 @@
 .avatars-mirror-canvas { width: 100%; height: 100%; }
 /* the edges of the room fall into the dark, so the light stays with the figure and the buttons stay readable */
 .avatars-mirror-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, rgba(8, 4, 12, 0.86) 0, rgba(8, 4, 12, 0) 24%), radial-gradient(ellipse 78% 74% at 50% 46%, rgba(8, 4, 12, 0) 55%, rgba(8, 4, 12, 0.72) 100%); }
-.avatars-mirror-hint { position: absolute; left: 0; right: 0; top: var(--s3); text-align: center; font-size: var(--t-sm); color: var(--paper-dim); text-shadow: var(--engrave); pointer-events: none; transition: opacity var(--calm); }
-.is-near > .avatars-mirror-hint { opacity: 0; }
+/* at the foot of the figure, under the buttons that belong to it: messages come up in the upper corner */
+.avatars-mirror-hint { position: absolute; left: 0; right: 0; bottom: 0.45rem; text-align: center; line-height: 1.2; font-size: var(--t-sm); color: var(--paper-dim); text-shadow: var(--engrave); pointer-events: none; transition: opacity var(--calm); }
+:is(.is-near, .is-known) > .avatars-mirror-hint { opacity: 0; }
+.avatars-mirror-stage:has(.avatars-mirror-hint) ~ .avatars-mirror-tools { bottom: 1.9rem; }
 /* The messages of the platform would cover the buttons of the stage: here they come up in its upper corner. */
 #ui#ui:has(.avatars-mirror:not(.is-embedded)) .toast-lane { top: var(--s5); bottom: auto; }
 .avatars-mirror-tools { position: absolute; left: 0; right: 0; bottom: var(--s4); display: flex; justify-content: center; gap: var(--s2); pointer-events: none; }
-.avatars-mirror-tools > button { pointer-events: auto; }
+.avatars-mirror-tools > button { pointer-events: auto; white-space: nowrap; }
 
 .avatars-mirror-right { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--ink); }
 .avatars-mirror-head { flex: none; display: flex; align-items: center; gap: var(--s3); min-height: 3.6rem; padding: 0.6rem 0.8rem 0.4rem var(--s5); }
@@ -46,9 +48,8 @@
 .avatars-mirror-note button { margin-bottom: 0; }
 
 /* the closet */
-.avatars-mirror .avatars-tile-pic { position: relative; }
 .avatars-mirror-noface { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; color: var(--ash); }
-.avatars-tile.is-blank .avatars-mirror-noface { display: flex; }
+.avatars-tile:not(.is-ready) .avatars-mirror-noface { display: flex; }                                  /* until its picture is there, and when it never comes */
 .avatars-tile.is-blank .avatars-tile-pic img { display: none; }
 .avatars-tile.is-odd .avatars-tile-pic { opacity: 0.4; }
 .avatars-mirror .avatars-tile-sub { min-height: 1.15em; }
@@ -78,9 +79,10 @@
 .avatars-mirror-missing { font-size: var(--t-xs); line-height: 1.3; color: var(--bulb); }
 
 /* the line at the bottom */
-.avatars-mirror-foot { flex: none; display: flex; align-items: center; gap: var(--s3); min-height: 4.6rem; padding: var(--s3) var(--s5); border-top: 1px solid var(--line); }
+.avatars-mirror-foot { flex: none; display: flex; align-items: center; gap: var(--s2) var(--s3); min-height: 4.6rem; padding: var(--s3) var(--s5); border-top: 1px solid var(--line); }
 .avatars-mirror-foot button { flex: none; margin-bottom: 3px; }
-.is-first .avatars-mirror-foot { justify-content: space-between; background: var(--dusk); }
+/* It wraps before it cuts: large letters in a small window put colour and initials above the buttons, and the big one always stands whole in the corner. */
+.is-first .avatars-mirror-foot { flex-wrap: wrap; justify-content: space-between; background: var(--dusk); }
 .avatars-mirror-sign { display: flex; gap: var(--s5); }
 .avatars-mirror-dots { display: flex; gap: 0.4rem; align-items: center; min-height: 2.5rem; }
 .avatars-mirror-dots .avatars-swatch { width: 1.8rem; height: 1.8rem; margin: 0; border-radius: 50%; }
@@ -91,9 +93,10 @@
 .avatars-mirror-sections > .avatars-mirror-sign .avatars-mirror-dots { display: grid; grid-template-columns: repeat(5, 2.2rem); gap: 0.75rem; }
 .avatars-mirror-sections > .avatars-mirror-sign .avatars-swatch { width: 2.2rem; height: 2.2rem; }
 input.avatars-mirror-initials[type=text] { width: 5.4rem; min-height: 2.5rem; padding: 0 0.3rem 0 0.6rem; border: 2px solid var(--tone, var(--ash)); font: 400 1.9rem/1 var(--font-screen); letter-spacing: 0.12em; text-align: center; text-transform: uppercase; color: var(--phosphor); }
-.avatars-mirror-go { position: relative; display: flex; align-items: center; gap: var(--s3); }
-.avatars-mirror-go .field-error { position: absolute; right: 0; bottom: calc(100% + 1.1rem); width: max-content; max-width: 24rem; padding: 0.45rem 0.8rem; background: var(--ink); border: 1px solid var(--rose); border-radius: var(--corner); }
-.avatars-mirror-go .field-error:empty { display: none; }
+.avatars-mirror-go { position: relative; flex: none; margin-left: auto; display: flex; align-items: center; gap: var(--s3); }
+/* what is wrong with the initials has a line of its own above them: laid over the foot it would cover the field it speaks of */
+.avatars-mirror-foot > .field-error { order: -1; flex: 1 0 100%; margin: 0; padding: 0.35rem 0.8rem; background: var(--ink); border: 1px solid var(--rose); border-radius: var(--corner); }
+.avatars-mirror-foot > .field-error:empty { display: none; }
 .avatars-mirror-go .primary { text-transform: uppercase; font: 400 1.2rem/1.1 var(--font-sign); }
 
 /* as part of another tool */
@@ -113,6 +116,8 @@ input.avatars-mirror-initials[type=text] { width: 5.4rem; min-height: 2.5rem; pa
 /* narrow windows: the stage on top, the choices below. A phone lying down is wide enough to keep both side by side, and too low for anything else. */
 @container (max-width: 46rem) {
   .avatars-mirror-hint { display: none; }
+  .avatars-mirror-stage:has(.avatars-mirror-hint) ~ .avatars-mirror-tools { bottom: var(--s2); }
+  .avatars-mirror:not(.is-first) .avatars-mirror-tools > [data-act=shuffle] { gap: 0; padding-left: 0.7rem; padding-right: 0.7rem; font-size: 0; }      /* four buttons in a row: only the dice fit */
 }
 @media (max-width: 760px) and (min-height: 481px), (max-width: 560px) {
   .avatars-mirror { grid-template-columns: minmax(0, 1fr); grid-template-rows: 40% minmax(0, 1fr); }
@@ -121,8 +126,12 @@ input.avatars-mirror-initials[type=text] { width: 5.4rem; min-height: 2.5rem; pa
   .avatars-mirror-tools > [data-act=shuffle] { gap: 0; padding-left: 0.7rem; padding-right: 0.7rem; font-size: 0; }      /* only the dice fit there; the words stay for screen readers */
   .avatars-mirror-right > .tabs, .is-first .avatars-mirror-right > .tabs { justify-content: space-between; gap: 0 var(--s2); padding: 0 var(--s4); overflow-x: auto; }
   .avatars-mirror-right > .tabs > button { flex: none; }      /* as wide as its word, so the line under it is too */
+  /* messages lie at the feet of the figure, left of its tools: at the upper edge they would cover the face that is just being chosen */
+  #ui#ui:has(.avatars-mirror:not(.is-embedded)) .toast-lane { top: auto; bottom: calc(64dvh + 0.5rem); left: 0.9rem; right: 4.6rem; width: auto; margin: 0; align-items: center; }
+  #ui#ui:has(.avatars-mirror.is-first) .toast-lane { bottom: calc(60dvh + 0.5rem); }
   .avatars-mirror-outfits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .avatars-mirror-foot, .avatars-mirror-sign { flex-wrap: wrap; }
+  .avatars-mirror-sign { flex-wrap: wrap; }
+  .avatars-mirror-head.is-first h2 { font-size: min(1.45rem, 6.6cqw); }
   .avatars-mirror-foot { justify-content: flex-end; }
   .avatars-mirror-foot > p:empty { display: none; }
   .avatars-mirror .avatars-tiles.is-tall { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -137,6 +146,11 @@ input.avatars-mirror-initials[type=text] { width: 5.4rem; min-height: 2.5rem; pa
   .avatars-mirror-detail { flex-wrap: wrap; gap: var(--s2) var(--s3); min-height: 0; padding-top: var(--s2); padding-bottom: var(--s2); }
   .avatars-mirror-detail > .grow { flex-basis: 100%; }
   .avatars-mirror-detail p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--t-sm); line-height: 1.2; }
+}
+/* large letters on a narrow phone: beside two buttons the sentence would stand in a column of single words, so it gets a line of its own above them */
+@container (max-width: 22rem) {
+  .avatars-mirror:not(.is-first) .avatars-mirror-foot { flex-wrap: wrap; }
+  .avatars-mirror:not(.is-first) .avatars-mirror-foot > p { flex: 1 0 100%; }
 }
 /* low windows, which are phones lying down: every line that is not a choice gives way to the choices */
 @media (max-height: 480px) and (min-width: 561px) {
@@ -160,6 +174,9 @@ input.avatars-mirror-initials[type=text] { width: 5.4rem; min-height: 2.5rem; pa
   .is-first .avatars-mirror-foot { justify-content: flex-end; }
   .avatars-mirror-detail { min-height: 0; gap: var(--s3); padding: 0.35rem var(--s4); }
   .avatars-mirror-detail p, .avatars-mirror-foot > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--t-xs); line-height: 1.2; }
+  .avatars-mirror-detail > .grow { min-width: 0; }
+  .avatars-mirror-detail > .grow > .row { flex-wrap: wrap; height: 1.5rem; overflow: hidden; }      /* one line: how rare it is falls out of sight when it does not fit, the tile shows it too */
+  .avatars-mirror-detail .avatars-mirror-name { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1rem; line-height: 1.5rem; }
   .avatars-mirror-benchhead { padding: var(--s2) var(--s4); }
   .avatars-mirror-benchhead .sub { display: none; }
   .avatars-mirror-bench { padding: 0 var(--s4) var(--s4); }

@@ -108,8 +108,13 @@ export function create(k) {
   k.bus.on('club:drop', ({ room }) => { for (const id of [...room.players.keys()]) punch(id, 'float'); });
   k.bus.on('hunt:clue', ({ userId }) => punch(userId, RING));
   k.bus.on('arcade:score', ({ userId }) => punch(userId, 'arcade'));
+  k.bus.on('arcade:run', ({ userId, state }) => { if (state?.over) punch(userId, 'arcade'); });       // played to its end, also without a single point. Whoever walks away in the middle has not
   k.bus.on('combat:wave', ({ players }) => { for (const p of players ?? []) punch(p?.id ?? p, 'breakers'); });
   k.bus.on('logic:kit', ({ room, userId }) => { if (ownerOf(room.world) === userId) punch(userId, 'kit'); });
+  // The same game put together by hand from the shelf, and one that has stood there since before the card.
+  const GAME = 'logic:game';
+  k.bus.on('prop:place', ({ room, prop, player }) => { if (prop.type === GAME && ownerOf(room.world) === player?.id) punch(player.id, 'kit'); });
+  k.bus.on('room:join', ({ room, player }) => { if (ownerOf(room.world) === player.id && room.props.all(GAME).some(p => p.by === player.id)) punch(player.id, 'kit'); });
 
   /** Before one's own door: nobody sends a word about that, so the server looks where people stand. It costs a few subtractions, and only in the city. */
   k.every(EVERY, () => {

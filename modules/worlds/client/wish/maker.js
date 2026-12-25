@@ -6,6 +6,7 @@ import { MOST, TAGS } from '../../shared/messages.js';
 const QUIET_MS = 140;                    // fast clicking: only the choice somebody stops at is asked for
 const LATE_MS = 220;                     // a picture that takes longer than this says that it is on its way
 const BUILD_LIMIT_MS = 45000;            // a large world on a busy computer
+const CLOCKS_MS = 1500;                  // so far the clock of the page may be off
 const FLIGHT_MS = 2600;
 const NEAR = 0.88;                       // how far the camera stands from the model, as a share of its width
 const SEEDS = 1e6;                       // six digits: short enough to tell a friend
@@ -20,7 +21,7 @@ const WORDS = {
   canyon: [['Red', 'Copper', 'Echoing', 'Deep', 'Rusty', 'Striped'], ['Canyon', 'River', 'Echo', 'Ledge', 'Crossing', 'Bend']],
   harbour: [['Night', 'Lantern', 'Late', 'Rainy', 'Last Boat', 'Salt'], ['Harbour', 'Quay', 'Pier', 'Lighthouse', 'Ferry', 'Tide']],
   snow: [['First', 'Silent', 'White', 'Woollen', 'Paper', 'Early'], ['Snow', 'Cabin', 'Winter', 'Peak', 'Pines', 'Morning']],
-  desert: [['Buried', 'Amber', 'Forgotten', 'Dusty', 'Golden', 'Far'], ['Dunes', 'Arcade', 'Mirage', 'Station', 'Sundown', 'Oasis']],
+  desert: [['Buried', 'Amber', 'Forgotten', 'Dusty', 'Golden', 'Far'], ['Dunes', 'Arcade', 'Mirage', 'Station', 'Sundown', 'Palms']],
   void: [['One', 'Small', 'Last', 'Stubborn', 'Midnight', 'Lonely'], ['Lamp', 'Light', 'Spark', 'Window', 'Star', 'Platform']],
   other: [['Hidden', 'Late', 'Second', 'Quiet', 'Lucky', 'Velvet'], ['Place', 'Corner', 'Garden', 'Avenue', 'Lantern', 'Hour']],
 };
@@ -272,7 +273,7 @@ export function createMaker(app, c) {
     const pictures = new Map(lands.map(t => [t.id, h('span.worlds-wish-thumb', { style: { background: `linear-gradient(${t.env.zenith ?? 'var(--dusk)'}, ${t.env.horizon ?? 'var(--ember)'} 72%, ${t.env.ground ?? 'var(--ink)'} 73%)` } })]));
     const showThumb = id => { const img = h('img', { src: thumbs.get(id).url, alt: '', draggable: false }); pictures.get(id).replaceChildren(img); };
     for (const id of thumbs.keys()) if (pictures.has(id)) showThumb(id);
-    const reel = choices(ui, { label: 'Land', cls: 'worlds-wish-land', leave: by => (by < 0 ? (dice.hidden ? host : dice) : dial.chosen), items: lands.map(t => ({ value: t.id, content: [pictures.get(t.id), h('span', null, t.title)] })), pick(id) {
+    const reel = choices(ui, { label: 'Land', cls: 'worlds-wish-land', leave: by => (by < 0 ? name : dial.chosen), items: lands.map(t => ({ value: t.id, content: [pictures.get(t.id), h('span', null, t.title)] })), pick(id) {
       if (id === draft.land) return;
       draft.land = id;
       reel.set(id);
@@ -280,7 +281,7 @@ export function createMaker(app, c) {
       audio.play('relay:click', { volume: 0.6 });
       look(false);
     } });
-    const dial = choices(ui, { label: 'Light', cls: 'worlds-wish-mood', leave: by => (by < 0 ? reel.chosen : name), items: sky.map(m => ({ value: m.id, title: m.line, content: [h('i', { style: skyStyle(m.env) }, m.env ? null : icon('sparkles', 16)), h('span', null, m.title)] })), pick(id) {
+    const dial = choices(ui, { label: 'Light', cls: 'worlds-wish-mood', leave: by => (by < 0 ? reel.chosen : more), items: sky.map(m => ({ value: m.id, title: m.line, content: [h('i', { style: skyStyle(m.env) }, m.env ? null : icon('sparkles', 16)), h('span', null, m.title)] })), pick(id) {
       draft.mood = id;
       dial.set(id);
       moodLine.textContent = moodOf().line;
@@ -310,10 +311,15 @@ export function createMaker(app, c) {
     }
 
     // ── words ─────────────────────────────────────────────────────────────
+    let entering = false;                                              // the pointer that is down now brings the focus into the name
     const wrong = h('p.field-error', { role: 'alert' });
     const name = h('input.worlds-wish-name', { type: 'text', maxlength: LIMITS.worldName, value: draft.name, autocomplete: 'off', spellcheck: 'false', id: 'worlds-wish-name',
       oninput: () => { draft.name = name.value; draft.named = name.value.trim() !== ''; wrong.textContent = ''; name.removeAttribute('aria-invalid'); },
-      onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); make(); } } });
+      onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); make(); } },
+      // A name nobody has typed is a suggestion: the first letter replaces all of it. With a mouse only the click is late enough, the press before it sets the caret.
+      onpointerdown: () => { entering = document.activeElement !== name; },
+      onclick: () => { if (entering && !draft.named && name.selectionStart === name.selectionEnd) name.select(); entering = false; },
+      onfocus: () => { if (!draft.named) name.select(); } });
     const another = h('button.square', { 'aria-label': 'Suggest another name', title: 'Suggest another name', onclick() {
       draft.name = name.value = suggestName(draft.land, name.value, myName());
       draft.named = false;
@@ -321,7 +327,7 @@ export function createMaker(app, c) {
       name.removeAttribute('aria-invalid');
     } }, icon('shuffle'));
 
-    onward(name, 'Up', () => dial.chosen);
+    onward(name, 'Down', () => reel.chosen);
     const room = h('span.num.dim'), count = () => { room.textContent = `${LIMITS.blurb - about.value.length} left`; };
     const about = h('textarea', { maxlength: LIMITS.blurb, rows: 3, id: 'worlds-wish-about', value: draft.blurb, placeholder: 'What will people find here?', oninput: () => { draft.blurb = about.value; count(); told(); } });
     count();
@@ -356,9 +362,9 @@ export function createMaker(app, c) {
 
     const side = h('div.worlds-wish-side', null,
       h('div.worlds-wish-form', null,
+        h('section', null, h('label.label', { for: 'worlds-wish-name' }, 'What is it called?'), h('div.row.gap-s', null, h('div.grow', null, name), another), wrong),
         h('section', null, h('h3.label', null, 'Land'), reel.el),
         h('section', null, h('h3.label', null, 'Light', moodLine), dial.el),
-        h('section', null, h('label.label', { for: 'worlds-wish-name' }, 'What is it called?'), h('div.row.gap-s', null, h('div.grow', null, name), another), wrong),
         h('section.worlds-wish-moreover', null, more, extra)),
       h('div.worlds-wish-foot', null, go, small));
 
@@ -376,9 +382,9 @@ export function createMaker(app, c) {
       go.textContent = 'BUILDING';
       note.textContent = `BUILDING ${wish.name.toUpperCase()}`;
       audio.play('worlds:wish-rise');
-      const up = stage.fly(), t0 = performance.now();
+      const up = stage.fly(), t0 = performance.now(), since = app.net.now();
       try {
-        const { card } = await app.net.request('worlds.create', wish, { timeout: BUILD_LIMIT_MS });
+        const { card, party } = await app.net.request('worlds.create', wish, { timeout: BUILD_LIMIT_MS }).catch(err => afterAll(err, since, performance.now() - t0));
         draft = null;
         thumbs.get(wish.template) && (thumbs.get(wish.template).seed = -1);          // the next world of this land is another one
         c.changed(card);
@@ -388,7 +394,7 @@ export function createMaker(app, c) {
         const fade = await stage.dive(), trip = c.go(card);
         fade();
         await trip;
-        if (app.store.get('world')?.id === card.id) ui.toast(`${card.name} is yours. Nobody else can see it yet.`, { kind: 'good', icon: 'sparkles', ms: 7000 });
+        if (app.store.get('world')?.id === card.id) ui.toast(`${card.name} is yours. ${party ? 'Only you and your party can come in.' : 'Nobody else can see it yet.'}`, { kind: 'good', icon: 'sparkles', ms: 7000 });
       } catch (err) {
         building = false;
         if (gone) { c.say(err); return; }
@@ -406,7 +412,15 @@ export function createMaker(app, c) {
     }
     /** Somebody closed the panel while the server was still building. They are not pulled out of whatever they do now. */
     async function offer(card) {
-      if (await ui.confirm(`${card.name} is ready. Go there now?`, { yes: 'Go there', no: 'Later' })) await c.go(card);
+      if (await ui.confirm(`${card.name} is ready. Go there now?`, { yes: 'Go there', no: 'Later' })) await c.go(card); else await later(card);
+    }
+    /** No answer came, but the server may have built it all the same. It is asked, so that nobody makes the same world twice. */
+    async function afterAll(err, since, waited) {
+      if (!err.offline && app.net.online && waited < BUILD_LIMIT_MS) throw err;
+      note.textContent = 'ASKING WHETHER IT IS THERE';
+      const { world } = await c.ask('unseen').catch(() => { throw err; });
+      if (!world || world.created < since - CLOCKS_MS) throw err;
+      return { card: (await c.ask('card', { world: world.id })).card, party: world.party };
     }
 
     el.append(host, side);
@@ -420,8 +434,14 @@ export function createMaker(app, c) {
   /** A small sky: above, the horizon, and the ground under it. */
   const skyStyle = env => (env ? { background: `linear-gradient(${env.zenith}, ${env.horizon} 74%, ${env.ground} 75%)` } : {});
 
+  async function later(world) {
+    ui.toast(`${world.name} is in your atlas, under Mine.`, { icon: 'orbit' });
+    await c.ask('unseen', { later: world.id });
+  }
+
   const panel = ui.panel({ id: 'worlds-wish', title: 'Make a world', icon: 'wand-sparkles', size: 'full', menu: { label: 'Make a world', order: 12, group: 'play' }, mount });
   return {
+    later,
     /** opts: { template, seed, name }, all optional. */
     open(opts) {
       if (building) { ui.toast('Your last world is still being built. One moment.'); return; }

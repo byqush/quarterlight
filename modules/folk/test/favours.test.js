@@ -42,10 +42,10 @@ before(async () => {
   await somebody('Ann');
 });
 /** The economy pays 240 coins a day from the townsfolk: enough for six favours, too little for all of them. So two players share this work. */
-async function somebody(name) {
+async function somebody(name, { world = true } = {}) {
   ann = await s.client({ name, password: 'lanterns at noon' });
   me = ann.me.id;
-  home = await k.worlds.create({ name: 'Yard', template: 'core:void', ownerId: me, visibility: 'private' });
+  home = world ? await k.worlds.create({ name: 'Yard', template: 'core:void', ownerId: me, visibility: 'private' }) : null;
   await ann.enter('overglass');
 }
 after(async () => { await s?.stop(); fs.rmSync(DATA, { recursive: true, force: true }); });
@@ -61,7 +61,7 @@ const DO = {
   },
   async sign() { await atHome(); await put('core:marquee'); },
   async machine() { await atHome(); const types = k.reg.props.where(d => d.id.startsWith('logic:') && !d.hidden).map(d => d.id); await put(types[0]); await put(types[1]); },
-  async world() { await k.worlds.create({ name: 'Another', template: 'core:void', ownerId: me, visibility: 'private' }); },
+  async world() { home = await k.worlds.create({ name: 'Another', template: 'core:void', ownerId: me, visibility: 'private' }); },
   async visit() { for (const w of k.worlds.list({ visibility: 'public', limit: 60 }).filter(x => x.template.startsWith('worlds:')).slice(0, 2)) await go(w.id); },
   async signed() { const w = await strangers(); await go(w.id); await ann.request('worlds.sign', { world: w.id, text: 'A fine pond.' }); },
   async like() { const w = await strangers(); await go(w.id); await ann.request('worlds.like', { world: w.id, on: true }); },
@@ -122,6 +122,7 @@ for (const f of FAVOURS) {
   test(`${f.id}: asked, promised, done, paid once, one next thing`, async t => {
     if (f.needs?.some(id => !favours.has(id))) { t.skip(`${f.needs} is not running`); return; }
     if (f === FAVOURS[FAVOURS.length >> 1]) await somebody('Cleo');
+    if (f.first) await somebody('Edda', { world: false });
     await inCity();
     blank();
     if (['signed', 'like'].includes(f.key)) await strangers();
@@ -151,6 +152,17 @@ for (const f of FAVOURS) {
     assert.equal(book.length, 1);
   });
 }
+
+test('nobody is asked to make a world they have already: Gus calls it by its name and wants a sign in it', async () => {
+  const asked = () => Array.from({ length: 12 }, (_, i) => { favours.remember(me, 'favours', { day: favours.today(), today: 0, open: [], done: i % 2 ? { 'folk:gus-sign': 'long ago' } : {} }); return favours.favours.offer(me, 'gus'); });
+  await somebody('Finn', { world: false }); blank();
+  assert.ok(favours.favours.take(me, 'folk:gus-world').open.length, 'whoever has none may be asked');
+  home = await k.worlds.create({ name: 'Low $& Tide', template: 'core:void', ownerId: me, visibility: 'private' });
+  for (const card of asked()) { assert.equal(card.id, 'folk:gus-sign'); assert.match(card.ask, /^Low \$& Tide\. /); }
+  blank();
+  assert.throws(() => favours.favours.take(me, 'folk:gus-world'));
+  assert.equal((await ann.request('folk.favour.take', { id: 'folk:gus-sign' })).open[0].where.home.name, 'Low $& Tide');
+});
 
 test('a hint can be followed as it stands: it is shown without signs for keys, and what it names is there', async () => {
   for (const f of FAVOURS) assert.doesNotMatch(f.hint, /\[\[/, f.id);

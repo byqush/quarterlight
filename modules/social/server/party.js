@@ -3,12 +3,14 @@
 // createParty(s) returns
 //   of(userId)        { id, leader, members: [userId] } or null
 //   together(a, b)    true when both are in the same party
+//   coming(userId)    the room this person is on the way to with the party, or null
 //
 // A party is a thing of one evening. It lives in memory, and party-keep.js writes down who belongs to it, so that a restart separates nobody.
 // Each member has at most one trip on the way, and each timer belongs to a member, an invitation, a check or a party, so that whatever ends
 // takes its timers along.
 import { MOST, TIME } from '../shared/messages.js';
 import { createKeep, FRESH, LATE } from './party-keep.js';
+import { createKnocks } from './party-knock.js';
 import { createRally, groundUnder, hasSpace, placeAround } from './rally.js';
 
 const LEAD_WAIT = 20000;                 // a leader who reloads the page keeps the lead; one who stays away longer passes it on
@@ -39,7 +41,7 @@ export function createParty(s) {
     const members = [];
     for (const [id, m] of p.members) {
       const person = s.person(id);
-      if (person) members.push({ ...person, place: s.whereIs(viewer, id), follow: m.follow });
+      if (person) members.push({ ...person, place: s.whereIs(viewer, id), follow: m.follow, coming: Boolean(m.trip) });
     }
     const c = p.check;
     return { id: p.id, leader: p.leader, members, check: c && { by: c.by, until: c.until, answers: { ...c.answers }, who: [...c.who], done: c.done } };
@@ -61,6 +63,7 @@ export function createParty(s) {
   const say = (p, text, except) => { for (const id of p.members.keys()) if (id !== except) s.note(id, text); };
   function changed(p, left = null) {
     k.bus.emit('social:party', { id: p.id, leader: p.leader, members: ids(p), left });
+    knocks.heed(p);
     touch(p);
   }
 
@@ -73,7 +76,8 @@ export function createParty(s) {
   }
   function enlist(p, userId) {
     // beside: stood in the same room as the leader when they were last seen. missed: until when they are taken to the leader after a lost line
-    p.members.set(userId, { follow: true, trip: null, missed: 0, beside: sameRoom(userId, p.leader), keep: null });
+    // stayed: until when the leader may not bring them, because they have just chosen to stay
+    p.members.set(userId, { follow: true, trip: null, missed: 0, beside: sameRoom(userId, p.leader), keep: null, stayed: 0 });
     mine.set(userId, p);
     keep.told(userId);
     for (const i of [...asked.values()]) if (i.from === userId && i.party !== p.id && !parties.has(i.party)) withdraw(i);     // their own party will not begin now
@@ -113,6 +117,7 @@ export function createParty(s) {
       tell(id);
     }
     p.members.clear();
+    knocks.heed(p, true);
     k.bus.emit('social:party', { id: p.id, leader: null, members: [], left });
   }
 
@@ -123,13 +128,19 @@ export function createParty(s) {
     p.leader = userId;
     p.at = k.rooms.ofUser(userId)?.key ?? null;
     p.behind.clear();
+    const waited = [];                                                          // for the old leader, who was nowhere: the new one is somewhere
     for (const [id, m] of p.members) {
-      if (online(id)) { m.missed = 0; m.beside = sameRoom(id, userId); }        // whoever is away catches up with the new leader later
+      if (online(id)) {                                                         // whoever is away catches up with the new leader later
+        if (m.missed === OPEN && id !== userId) waited.push(id);
+        m.missed = 0;
+        m.beside = sameRoom(id, userId);
+      }
       dropTrip(m, id);
     }
     if (!online(userId)) waitForLeader(p);
     s.note(userId, 'You lead the party now.');
     say(p, `${s.nameOf(userId)} leads the party now.`, userId);
+    for (const id of waited) fetch(p, id);
   }
 
   // ── travelling together ─────────────────────────────────────────────────
@@ -143,14 +154,18 @@ export function createParty(s) {
 
   /**
    * Why somebody cannot come along, or null. why: the sentence for them, which never names a closed world. lead: the one for the leader.
-   * call: whether calling them would help.
+   * call: whether calling them would help. how: 'door' the leader has just gone there, 'yes' the leader is there already, 'bring' and wants them there, 'take' they asked for it
+   * themselves, so a round of their own is no reason to stay.
    */
-  function hurdle(p, userId, room) {
-    const name = s.nameOf(p.leader), here = k.rooms.ofUser(userId), lead = s.refusal(p.leader, userId, room.world);
-    if (lead) return { why: room.world.visibility === 'private' ? `${name} went to a private world. Its owner can invite you.` : `${name} went to a world that is closed to you.`, lead, call: false };
-    if (here && !isOpen(here)) return { why: `${name} went to ${room.world.name}. You stay in your round and can follow later from the People panel.`, lead: `${s.nameOf(userId)} is in a round right now.`, call: true };
+  function hurdle(p, userId, room, how = 'door') {
+    const name = `${s.nameOf(p.leader)} ${how === 'door' ? 'went to' : 'is in'}`, here = k.rooms.ofUser(userId), lead = s.refusal(p.leader, userId, room.world);
+    if (lead) return { why: room.world.visibility === 'private' ? `${name} a private world. Its owner can invite you.` : `${name} a world that is closed to you.`, lead, call: false };
+    const busy = how === 'take' ? null : here && !isOpen(here) ? 'round' : racing(userId) ? 'race' : null;
+    if (busy) return { why: `${name} ${room.world.name}. You stay in your ${busy} and can follow later from the People panel.`, lead: `${s.nameOf(userId)} is in a ${busy} right now.`, call: true };
     return null;
   }
+  /** A race runs in a room that is open to everybody, so only modules/race knows of it. */
+  const racing = userId => k.tryUse('race')?.busy?.(userId) === true;
 
   /** The leader hears who did not come along and why. Everybody who stays behind at the same door is told in one go. */
   function leftBehind(p, userId, lead, call) {
@@ -171,44 +186,66 @@ export function createParty(s) {
     });
   }
 
-  function announce(p, userId, room) {
+  /** how: see hurdle(). */
+  function announce(p, userId, room, how = 'door') {
     const m = p.members.get(userId);
     if (!online(userId)) { m.missed = m.follow ? OPEN : 0; dropTrip(m, userId); return; }
     if (!m.follow || !isOpen(room) || k.rooms.ofUser(userId) === room) { dropTrip(m, userId); return; }
-    const why = hurdle(p, userId, room);
+    const why = hurdle(p, userId, room, how);
     if (why) { dropTrip(m, userId); s.note(userId, why.why); leftBehind(p, userId, why.lead, why.call); return; }
     dropTrip(m, userId, true);
-    m.trip = { room, at: k.now() + TIME.partyMove, stop: k.after(TIME.partyMove, () => depart(p, userId)) };
+    m.trip = { room, how, at: k.now() + TIME.partyMove, stop: k.after(TIME.partyMove, () => depart(p, userId)) };
     tellTrip(p, userId);
+    k.bus.emit('social:trip', { userId, worldId: room.world.id });              // whoever has asked them into the same world need not wait for an answer
+    touch(p);
   }
   function tellTrip(p, userId) {
-    const { room, at } = p.members.get(userId).trip;
-    s.tell(userId, 'social.party.move', { by: s.nameOf(p.leader), world: { id: room.world.id, name: room.world.name }, at });
+    const { room, at, how } = p.members.get(userId).trip;
+    s.tell(userId, 'social.party.move', { by: s.nameOf(p.leader), world: { id: room.world.id, name: room.world.name }, at, how });
   }
 
-  /** The six seconds are over. Anything may have happened meanwhile, so everything is asked again. */
+  const lostWords = name => `${name} has lost the connection. You follow as soon as ${name} is back.`;
+  /** Whoever has just joined goes to where the leader is by now: the journey is the one of a door. Otherwise both hear why not. */
+  function fetch(p, userId) {
+    const m = p.members.get(userId), room = k.rooms.ofUser(p.leader), name = s.nameOf(p.leader);
+    if (!room) {                                                                // between two worlds, or gone: they are taken along when the leader arrives
+      m.missed = OPEN;
+      if (!online(p.leader)) s.note(userId, lostWords(name));
+      return;
+    }
+    if (isOpen(room) || k.rooms.ofUser(userId) === room) { announce(p, userId, room, 'yes'); return; }
+    s.note(userId, `${name} is in a private round. You follow when it is over.`);
+    s.note(p.leader, `${s.nameOf(userId)} follows when your round is over.`);
+  }
+
+  /** The six seconds are over. Anything may have happened meanwhile, so everything is asked again. True when they have arrived. */
   async function depart(p, userId) {
-    const m = p.members.get(userId), room = m?.trip?.room;
-    if (!room) return;
+    const m = p.members.get(userId), { room, how } = m?.trip ?? {};
+    if (!room) return false;
     m.trip = null;
     const stay = (why, lead, call = false) => {
       s.tell(userId, 'social.party.move', { off: true });
       if (why) s.note(userId, why, 'warn');
+      if (mine.get(userId) !== p) return false;                                 // the party may have ended on the way
       if (lead) leftBehind(p, userId, lead, call);
+      touch(p);
+      return false;
     };
     const leader = k.rooms.playerOf(p.leader), name = s.nameOf(p.leader), user = k.users.get(userId);
-    if (!user || !online(userId)) { m.missed = OPEN; return; }
-    if (room.closed || leader?.room !== room || k.rooms.ofUser(userId) === room) { stay(); return; }
-    const why = hurdle(p, userId, room);
-    if (why) { stay(why.why, why.lead, why.call); return; }
-    if (!hasSpace(room, user)) { stay(`${name} went to ${room.world.name}, which is full right now. You can join from the People panel when somebody leaves.`, `${room.world.name} is full.`); return; }
-    const y = groundUnder(room, leader);
+    if (!user || !online(userId)) { m.missed = OPEN; return false; }
+    if (!leader && !online(p.leader)) { m.missed = OPEN; return stay(lostWords(name)); }
+    if (room.closed || leader?.room !== room || k.rooms.ofUser(userId) === room) return stay();
+    const why = hurdle(p, userId, room, how);
+    if (why) return stay(why.why, why.lead, why.call);
+    if (!hasSpace(room, user)) return stay(`${name} ${how === 'door' ? 'went to' : 'is in'} ${room.world.name}, which is full right now. You can join from the People panel when somebody leaves.`, `${room.world.name} is full.`);
+    const y = racing(p.leader) ? null : groundUnder(room, leader);              // nobody is put on the road in front of the carts
     // Eight people on one spot would stand inside each other, so whoever comes after the first gets a place of their own.
     const at = y === null ? undefined : placeAround(room, { x: leader.x, y, z: leader.z }) ?? s.beside(room, leader);
     try { await k.rooms.send(userId, room.world.id, { instance: room.instance, at }); } catch (err) {
-      stay(err.expose ? err.message : `You could not follow ${name} this time.`, 'Something went wrong on the way.', true);
       if (!err.expose) k.log.warn('a party member could not follow:', err);
+      return stay(err.expose ? err.message : `You could not follow ${name} this time.`, 'Something went wrong on the way.', true);
     }
+    return true;
   }
 
   k.bus.on('room:join', ({ room, player }) => {
@@ -237,8 +274,13 @@ export function createParty(s) {
     // Their place is still there. A page that was loaded anew leaves it in a moment, and may not get back into a private world by itself.
     if (here === room) { m.missed = Math.min(m.missed, k.now() + SETTLE); return; }
     m.missed = 0;
-    announce(p, userId, room);
+    announce(p, userId, room, 'yes');                         // the leader has not gone anywhere just now
   }
+  /** The leader is back in the same place after a short break, and no 'room:join' says so. */
+  k.bus.on('room:back', ({ player }) => {
+    const p = mine.get(player.id);
+    if (p?.leader === player.id) for (const id of p.members.keys()) catchUp(p, id);
+  });
   k.bus.on('room:leave', ({ player }) => { const p = mine.get(player.id); if (p) touch(p); });
 
   // ── lines that break ────────────────────────────────────────────────────
@@ -300,6 +342,7 @@ export function createParty(s) {
     remove(p, goes, `${s.nameOf(goes)} left the party.`, goes === userId ? `You left the party, because ${s.nameOf(otherId)} is in it.` : 'You are no longer in the party.');
   });
 
+  const full = p => p.members.size >= MOST.party;
   s.on('social.party.invite', (ctx, { to }) => invite(ctx.user.id, to));
   function invite(from, to) {
     s.mayReach(from, to);
@@ -308,7 +351,11 @@ export function createParty(s) {
     if (others.some(id => s.blocked(id, to))) fail(`${name} cannot be reached.`);
     if (k.tryUse('accounts')?.allows?.(to, 'invite', from) === false) fail(`${name} cannot be reached.`);
     if (!online(to)) fail(`${name} is not online right now.`);
-    if (mine.has(to)) fail(`${name} travels with another party right now.`);
+    if (p && !full(p) && knocks.take(p, to)) { admit(p, to); return { joined: true }; }       // they have asked for the same already
+    if (mine.has(to)) {                                      // whoever asks may ask to come along instead, see party-knock.js
+      if (full(mine.get(to))) fail(`${name} travels with another party right now, and it is full.`);
+      return { travels: name };
+    }
     if (refused.has(`${from}>${to}`)) fail(`${name} said no a moment ago. Give it a minute.`);
     const waiting = [...asked.values()].filter(i => (p ? i.party === p.id : i.from === from));
     if (others.length >= MOST.party) fail(`Your party is full: ${MOST.party} is the most.`);
@@ -338,17 +385,27 @@ export function createParty(s) {
   });
   /** Somebody said yes. */
   function comeAlong(me, i) {
-    const there = parties.get(i.party), { name } = k.users.get(me);
+    const there = parties.get(i.party);
     if (!there && (mine.has(i.from) || !k.users.get(i.from))) fail('That party is over.');
     if ((there ? ids(there) : [i.from]).some(id => s.blocked(id, me))) fail(`${s.nameOf(i.from)} cannot be reached.`);
-    if (there?.members.size >= MOST.party) fail('That party is full by now.');
-    const before = mine.get(me);
+    if (there && full(there)) fail('That party is full by now.');
+    admit(there, me, i);
+  }
+  /** They leave their old party, belong to this one, and are brought to its leader. p: null when it begins with this yes, to the invitation i. */
+  function admit(p, me, i = null) {
+    const { name } = k.users.get(me), before = mine.get(me);
     if (before) remove(before, me, `${name} left the party.`);
-    const p = there ?? begin(i.party, i.from);
+    p ??= begin(i.party, i.from);
     say(p, `${name} joined the party.`);
     enlist(p, me);
     changed(p);
+    fetch(p, me);
   }
+  const knocks = createKnocks(s, {
+    of: userId => mine.get(userId), by: id => parties.get(id), ids, full, invite, admit,
+    invited: (p, userId) => asked.get(`${p.id}>${userId}`) ?? null,
+    accept(userId, i) { close(i); comeAlong(userId, i); },
+  });
 
   /**
    * Back into a party whose place was lost during a long break. While it goes on they simply return; otherwise everybody who was in it and
@@ -361,9 +418,8 @@ export function createParty(s) {
     if (p && p.members.size < MOST.party && !ids(p).some(id => s.blocked(id, me))) {
       say(p, `${ctx.user.name} is back in the party.`);
       enlist(p, me);
-      p.members.get(me).missed = OPEN;
       changed(p);
-      catchUp(p, me);
+      fetch(p, me);
       return { asked: 0 };
     }
     const open = [...asked.values()].find(i => i.to === me && was.with.includes(i.from));
@@ -371,7 +427,7 @@ export function createParty(s) {
     let sent = 0, why = 'None of them is online right now. Invite them when they are back.';
     for (const id of was.with) {
       if (!k.users.get(id) || !online(id)) continue;
-      try { invite(me, id); sent++; } catch (err) { if (!err.expose) throw err; why = err.message; }
+      try { if (invite(me, id).travels) why = `${s.nameOf(id)} travels with another party right now.`; else sent++; } catch (err) { if (!err.expose) throw err; why = err.message; }
     }
     if (!sent) fail(why);
     return { asked: sent };
@@ -383,6 +439,7 @@ export function createParty(s) {
     const me = ctx.user.id, p = mine.get(me);
     for (const i of asked.values()) if (i.to === me) tellInvite(i);
     if (p?.members.get(me).trip) tellTrip(p, me);
+    knocks.remind(me);
     const was = p ? null : keep.missed(me);
     if (was && !was.told) {                                  // said once; the way back stays open a little longer
       was.told = true;
@@ -417,9 +474,44 @@ export function createParty(s) {
   });
   s.on('social.party.stay', ctx => {
     const me = ctx.user.id, p = need(me), m = p.members.get(me);
-    if (m.trip) s.note(p.leader, `${ctx.user.name} stays behind this time.`);
+    if (!m.trip) return {};
+    s.note(p.leader, `${ctx.user.name} stays behind this time.`);
+    m.stayed = k.now() + REFUSED;
     dropTrip(m, me);
+    touch(p);
     return {};
+  });
+  /** The leader wants this one here. It is an offer like the one at a door, so whoever has just said no is left in peace. */
+  s.on('social.party.bring', (ctx, { id }) => {
+    const me = ctx.user.id, p = lead(me), m = p.members.get(id), name = s.nameOf(id), room = k.rooms.ofUser(me);
+    if (id === me) fail('That is you.');
+    if (!m) fail('That person is not in your party.');
+    if (!online(id)) fail(`${name} is not online right now.`);
+    if (!room) fail('You are between worlds right now. Try again in a moment.');
+    if (!isOpen(room)) fail('You are in a private round. Bring them when it is over.');
+    if (k.rooms.ofUser(id) === room) fail(`${name} is here already.`);
+    if (m.trip?.room === room) fail(`${name} is on the way already.`);
+    if (!m.follow) fail(`${name} does not follow the leader right now. Ask them to come instead.`);
+    if (m.stayed > k.now()) fail(`${name} chose to stay a moment ago. Give it a minute.`);
+    const why = hurdle(p, id, room, 'bring');
+    if (why) fail(why.call ? `${why.lead} Try again when it is over.` : why.lead);
+    if (!hasSpace(room, k.users.get(id))) fail(`${room.world.name} is full right now.`);
+    announce(p, id, room, 'bring');
+    return {};
+  });
+  /** A member wants to be with the leader. They have asked for it themselves, so nobody counts to six. */
+  s.on('social.party.take', async ctx => {
+    const me = ctx.user.id, p = need(me), m = p.members.get(me), room = k.rooms.ofUser(p.leader), name = s.nameOf(p.leader);
+    if (p.leader === me) fail('You lead the party. Bring the others to you.');
+    if (!room) fail(online(p.leader) ? `${name} is between worlds right now. Try again in a moment.` : `${name} has lost the connection. Try again in a moment.`);
+    if (k.rooms.ofUser(me) === room) fail(`${name} is here already.`);
+    if (!isOpen(room)) fail(`${name} is in a private round. Try again when it is over.`);
+    const why = hurdle(p, me, room, 'take');
+    if (why) { leftBehind(p, me, why.lead, false); fail(why.why); }
+    dropTrip(m, me);                                         // the card of a journey that was offered goes away
+    m.stayed = 0;
+    m.trip = { room, how: 'take', at: k.now(), stop() {} };
+    return { there: await depart(p, me) };
   });
   s.on('social.party.go', async ctx => {
     const me = ctx.user.id, p = need(me), { trip } = p.members.get(me);
@@ -477,7 +569,7 @@ export function createParty(s) {
     const p = { id, leader: there.some(m => m.id === leader) ? leader : there[0].id, members: new Map(), at, check: null, news: null, wait: null, behind: new Map(), report: null, restarted: true };
     parties.set(id, p);
     for (const m of there) {
-      p.members.set(m.id, { follow: m.follow, trip: null, missed: 0, beside: m.beside, keep: null });
+      p.members.set(m.id, { follow: m.follow, trip: null, missed: 0, beside: m.beside, keep: null, stayed: 0 });
       mine.set(m.id, p);
     }
     for (const m of there) away(p, m.id);                    // each of them has the usual time to come back
@@ -487,5 +579,6 @@ export function createParty(s) {
   return {
     of(userId) { const p = mine.get(userId); return p ? { id: p.id, leader: p.leader, members: ids(p) } : null; },
     together: (a, b) => mine.has(a) && mine.get(a) === mine.get(b),
+    coming: userId => mine.get(userId)?.members.get(userId)?.trip?.room ?? null,
   };
 }

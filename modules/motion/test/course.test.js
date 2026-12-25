@@ -190,9 +190,14 @@ test('a run in order counts, shortcuts do not, and it is all still there after a
     s = await server({ only: ONLY, data });
     const again = await s.client({ cookie }), eve = await s.client({ name: 'Eve' });
     await again.enter(WORLD); await eve.enter(WORLD); await sleep(200);
-    shortFlight(s);
+    const now = shortFlight(s);
     assert.equal((await again.request(MSG.board, { course: 'drop' })).mine.ms, first.ms);
     assert.equal((await eve.request(MSG.board, { course: 'drop' })).top[0].ms, first.ms);
+    // it has never seen a flight of hers, but her page has
+    await assert.rejects(again.request(MSG.quit, { again: true }), /not started a flight/);
+    await again.request(MSG.quit, { again: true, course: 'drop' });
+    near(now.players.get(again.me.id).x, 87.5, 0.01, 'before the start of the flight the page remembers');
+    await assert.rejects(again.request(MSG.quit, { again: true, course: 'moon' }));
     await ready(s, again); await ready(s, eve, 86.5, 131);
     await Promise.all([walk(again, 81, 130), walk(eve, 81, 131)]);
     assert.deepEqual((await again.next(MSG.ghost)).path, ghost.path);

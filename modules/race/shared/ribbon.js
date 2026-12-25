@@ -8,6 +8,7 @@ const FLAT = 0.5;                            // this part of the half width is f
 export const CURL = 2.6;                     // metres the edge stands higher at curl 1
 const UPRIGHT = 7;                           // metres in which a road that is not free finds back to upright
 const REACH = 12, CELL = 8;                  // how far from its middle a road is looked for, and the cells of the search
+export const LEVEL = 0.4;                    // nobody drives under a ramp and through the edge of the road it comes down on
 const UNDER = -2.4, OVER = 9;                // a point this far below or above the surface still belongs to the road
 const BESIDE = 1.4;                          // and this far beyond its edge
 
@@ -218,11 +219,11 @@ export class Road {
     return found.locate(x, y, z, at, out);
   }
 
-  /** Is there a wall at the edge somebody at `spot` (an answer of near) is next to? Not where the road is open, and not where another road goes on. */
+  /** Is there a wall at the edge somebody at `spot` (an answer of near) is next to? Not where the road is open, and not where another road goes on. One that lies LEVEL metres higher or 1.6 m deeper does not go on. */
   walled(spot) {
     if (!spot.rim) return false;
     const side = Math.sign(spot.u) || 1, d = side * (spot.half + 0.8), v = spot.ribbon.rise(spot.half, spot.half, spot.curl) + 0.3;
-    return !(this.ribbons.length > 1 && this.search(spot.x + spot.rx * d + spot.ux * v, spot.y + spot.ry * d + spot.uy * v, spot.z + spot.rz * d + spot.uz * v, other, spot.ribbon) && Math.abs(other.h) < 1.6 && Math.abs(other.u) < other.half);
+    return !(this.ribbons.length > 1 && this.search(spot.x + spot.rx * d + spot.ux * v, spot.y + spot.ry * d + spot.uy * v, spot.z + spot.rz * d + spot.uz * v, other, spot.ribbon) && other.h > -LEVEL && other.h < 1.6 && Math.abs(other.u) < other.half);
   }
 }
 const probe = {}, other = {};

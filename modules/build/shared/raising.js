@@ -9,6 +9,10 @@ export const FALL_MS = 1500;             // how long the light of the last layer
 /** Blocks of one pour. Small things take a few pours, large ones never more than about a quarter of an hour of one patient person. */
 export const pourSize = total => Math.min(40, Math.max(1, Math.ceil(total / 240)));
 
+const SHOULDER = 0.8, HEAD = 1.8;        // no block closes around a body: half its width and half a block, and its height
+/** Does somebody whose feet are at p stand where this cell belongs? */
+export const standsIn = (p, x, y, z) => Math.abs(p.x - x - 0.5) < SHOULDER && Math.abs(p.z - z - 0.5) < SHOULDER && y + 0.98 > p.y && y < p.y + HEAD;
+
 /** Metres from a body (feet at x, y, z) to the box of a site; 0 inside. */
 export function gapTo(at, size, x, y, z) {
   const dx = Math.max(at[0] - x, 0, x - at[0] - size[0]), dz = Math.max(at[2] - z, 0, z - at[2] - size[2]);
@@ -61,6 +65,24 @@ export class Progress {
       }
       for (const { x, z, cell } of best) out.push(at[0] + x, at[1] + y, at[2] + z, cell);
     }
+    return out;
+  }
+  /** The missing cells that somebody stands in, as { min, max } around all of them, or null. While they stand there, no pour can fill these. */
+  under(p) {
+    const [w, h, d] = this.clip.size, { at, open } = this, x0 = Math.floor(p.x), y0 = Math.floor(p.y), z0 = Math.floor(p.z);
+    let box = null;
+    for (let y = Math.max(0, y0 - 1 - at[1]); y < h && y <= y0 + 2 - at[1]; y++) for (let z = Math.max(0, z0 - 1 - at[2]); z < d && z <= z0 + 1 - at[2]; z++) for (let x = Math.max(0, x0 - 1 - at[0]); x < w && x <= x0 + 1 - at[0]; x++) {
+      if (!open[x + w * (z + d * y)] || !standsIn(p, at[0] + x, at[1] + y, at[2] + z)) continue;
+      const c = [at[0] + x, at[1] + y, at[2] + z];
+      if (!box) box = { min: c, max: [...c] }; else for (let i = 0; i < 3; i++) { box.min[i] = Math.min(box.min[i], c[i]); box.max[i] = Math.max(box.max[i], c[i]); }
+    }
+    return box;
+  }
+  /** Every missing cell, when there are no more than `most`: flat x, y, z. Otherwise nothing. */
+  last(most) {
+    const [w, , d] = this.clip.size, out = [];
+    if (this.left > most) return out;
+    for (let i = this.open.indexOf(1); i >= 0; i = this.open.indexOf(1, i + 1)) out.push(this.at[0] + i % w, this.at[1] + Math.floor(i / (w * d)), this.at[2] + Math.floor(i / w) % d);
     return out;
   }
   /** The lowest layer with something missing, counted from the ground of the site. */

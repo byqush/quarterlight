@@ -45,7 +45,7 @@ export class Match {
     try {
       const c = this.marks(MARK.ring)[0];
       this.bout = fight.open(room, {
-        kind: place, most: RULES.size[place], mend: false, area: this.duel ? { x: c.x, y: c.y, z: c.z, w: 14, h: 9, d: 14 } : airOf(LOT_FIELD, G, 12),
+        kind: place, most: RULES.size[place], mend: false, hold: true, area: this.duel ? { x: c.x, y: c.y, z: c.z, w: 14, h: 9, d: 14 } : airOf(LOT_FIELD, G, 12),
         on: { down: f => this.down(f), out: f => this.out(f), leave: (f, why) => this.left(f, why), outside: f => this.outside(f), broken: t => this.broken(t) },
       });
       this.sides.forEach((ids, s) => ids.forEach((id, i) => {
@@ -54,6 +54,7 @@ export class Match {
         this.guard(f, this.until);
       }));
       for (const f of this.members) this.even(f);                              // only now is it known who is on which side
+      for (const f of this.members) arena.news.begins(f.id, this.asNews(f.side));
     } catch (err) { this.cancel(); throw err; }
   }
 
@@ -73,7 +74,9 @@ export class Match {
   even(f) { const n = extraShield(this.on(f.side).length, this.on(other(f.side)).length); f.sh = 0; if (n && !this.machine) this.arena.fight.shield(f, n); else this.arena.fight.tell(f, true); }
   /** Somebody has gone: who now needs a shield gets one, and nobody keeps more than the numbers ask for. */
   level() { for (const f of this.members) if (f.state === 'up' && (f.sh === 0 || f.sh > extraShield(this.on(f.side).length, this.on(other(f.side)).length))) this.even(f); }
-  put(f, m) { f.player.teleport(m.x, m.y, m.z, m.data?.yaw ?? 0); }
+  put(f, m) { f.put(m.x, m.y, m.z, m.data?.yaw ?? 0); }
+  /** What has to be known about this match when it cannot be finished. */
+  asNews(side) { return { kind: this.place, other: this.duel ? this.nameOf(other(side)) : null, stake: this.stake }; }
 
   // ── time ────────────────────────────────────────────────────────────────
   tick(now) {
@@ -199,9 +202,10 @@ export class Match {
   left(f, why) {
     this.away.delete(f.id);
     if (this.phase === 'over') return;
-    if (this.room.closed || why === 'over') { this.cancel(); return; }
-    const { name, side } = f;
-    f.player.send('notice', { text: `You are out of the match.${this.stake ? ` Your ${this.stake} coins stay in it.` : ''}`, kind: 'warn' });
+    if (this.room.closed || why === 'over') { this.cut(f); this.cancel(); return; }
+    const { name, side } = f, { news } = this.arena, stays = this.stake ? ` Your ${this.stake} coins stay in it.` : '';
+    news.ends(f.id);
+    news.tell(f.id, why === 'line' ? `You were offline for more than ${RULES.lost / 1000} seconds, ${this.duel && !this.machine ? `so ${this.nameOf(other(side))} has won the match` : 'so the match went on without you'}.${stays}` : `You are out of the match.${stays}`, 'warn');
     if (this.machine) { this.finish(null, 'left'); return; }
     if (this.on(side).length) { this.tell(why === 'line' ? `${name} did not come back online. The match goes on.` : `${name} has left. The match goes on.`); this.level(); return; }
     this.gone = name;
@@ -241,11 +245,18 @@ export class Match {
       this.guard(f, this.leaveAt + TIME.safe);
       const pay = counted ? this.k.tryUse('economy')?.reward?.(f.id, { coins: won ? RULES.coins.win : RULES.coins.other }, won ? 'A win in The Breakers' : 'A good fight in The Breakers', `arena:${this.id}:${f.id}`) : null;
       const total = this.duel && won && counted ? this.win(f.id) : null;
-      f.player.send(TELL.ring, {
+      this.arena.news.ends(f.id);
+      const told = this.k.net.toUser(f.id, TELL.ring, {
         do: 'result', place: this.place, kind: this.kind, won, why, gone: this.gone ?? null, score: [this.score[mine], this.score[1 - mine]], stake: this.stake, each: won ? each : 0,
         coins: pay?.coins ?? 0, counted, played, left: Math.max(0, left), total, machine: this.machine, other: this.nameOf(other(f.side)),
       });
+      if (!told) this.arena.news.later(f.id, this.inWords(f, won, each));
     }
+  }
+  /** The result for somebody who is not there to see it. */
+  inWords(f, won, each) {
+    const who = this.nameOf(other(f.side)), end = won ? `You have won the match against ${who}` : won === null ? `Your match against ${who} is over, and nobody has won` : `${who} won the match`;
+    return `${end} while you were offline.${!this.stake ? '' : won ? ` The stakes are yours: ${each} coins.` : won === null ? ` Your ${this.stake} coins came back.` : ` Your ${this.stake} coins are gone.`}`;
   }
   /** One more on the board: only people count, and only while the pair still earns from each other. */
   win(id) {
@@ -272,12 +283,15 @@ export class Match {
   /** Everybody goes back to the post, one beside the other. */
   close() {
     this.done = true;
-    const people = this.members.map(f => f.player), m = this.marks(this.duel ? MARK.ringOut : MARK.lotOut)[0];
+    const people = this.members.filter(f => !f.absent).map(f => f.player), m = this.marks(this.duel ? MARK.ringOut : MARK.lotOut)[0];
     this.bout.close();
     people.forEach((p, i) => p.teleport(m.x, m.y, m.z + (i - (people.length - 1) / 2) * 1.3, m.data?.yaw ?? 0));
   }
+  /** The server stops in the middle of it: they read it when they are back. */
+  cut(f) { const { news } = this.arena; news.ends(f.id); if (this.room.closed) news.later(f.id, news.stopped(this.asNews(f.side))); }
   /** It cannot be finished: everybody gets back what they put in. Nobody has won. */
   cancel() {
+    if (this.phase !== 'over') for (const f of this.bout?.members.values() ?? []) this.cut(f);
     this.phase = 'over'; this.winner = null; this.why = 'cancelled'; this.done = true; this.until = 0;
     if (this.stake && !this.paid) { this.paid = true; this.arena.pots.refund(this.id); }
     this.bout?.close();

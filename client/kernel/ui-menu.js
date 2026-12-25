@@ -1,12 +1,15 @@
 // The Esc menu: a small upright cabinet. Marquee on top, a line of phosphor text, every registered panel in its group,
-// and a control deck with the four ways out. Also here: the menu that opens on another player.
+// and a control deck with the ways out. Also here: the menu that opens on another player.
 import { h, icon, fmt } from './ui-dom.js';
+import { deviceOf, signOf } from './ui-signs.js';
+import { passes } from './interact.js';
 
 const HOME = 'overglass';
 const GROUPS = [['play', 'Play'], ['create', 'Create'], ['people', 'People'], ['me', 'Me'], ['world', 'World'], ['system', 'System']];
 const MANY = 14;                // entries from which the cabinet gets wider and stands in three columns
 const LOW = 40;                 // fewer lines of text than this fit on the screen, because it is small or the text is big: the list needs the room of the sign
-const LONG = 5;                 // a group with more entries may go on in the next column
+const fits = name => name.length <= 16 && name.split(' ').every(word => word.length <= 8);        // on two lines under a round button of a phone
+const DEVICE_LOOK = 400;        // ms between two looks at what the player holds in the hands
 const TRAIL = 'ql.trail';       // the way back survives F5, but not the tab
 
 export function createMenu(app, ui, panels) {
@@ -63,22 +66,33 @@ export function createMenu(app, ui, panels) {
     try { const was = JSON.parse(sessionStorage.getItem(TRAIL)); if (was?.me === app.store.get('me')?.id && Array.isArray(was.list)) return was.list.filter(w => typeof w?.id === 'string' && typeof w.name === 'string'); } catch { /* then it begins here */ }
     return [];
   }
+  const keep = () => { try { sessionStorage.setItem(TRAIL, JSON.stringify({ me: app.store.get('me')?.id, list: trail })); } catch { /* only F5 forgets it */ } };
   app.bus.on('world:enter', ({ world }) => {
     trail ??= recall();
     if (stepping && trail.at(-2)?.id === world.id) trail.pop();
     else if (trail.at(-1)?.id !== world.id) trail.push({ id: world.id, name: world.name, city: world.slug === HOME });
     stepping = false;
     if (trail.length > 30) trail.shift();
-    try { sessionStorage.setItem(TRAIL, JSON.stringify({ me: app.store.get('me')?.id, list: trail })); } catch { /* only F5 forgets it */ }
+    keep();
   });
+  /** A world that gets a new name while we stand in it, or that the shell knows by a newer one, is called by that from then on. */
+  function rename(id, name) {
+    const old = trail?.filter(w => w.id === id && w.name !== name) ?? [];
+    for (const w of old) w.name = name;
+    if (old.length) keep();
+  }
+  app.bus.on('world:update', ({ patch }) => { const world = app.store.get('world'); if (patch?.name && world) rename(world.id, world.name); });
   const go = what => { ui.closeAll(); what().catch(err => app.log.warn('Travel did not work:', err.message)); };       // travel tells the player itself
 
-  /** In the city, home is the pad where everybody arrives. */
+  /** To the world before this one it is a step back, to any other a step on. */
+  const leadTo = id => go(() => { stepping = trail?.at(-2)?.id === id; return app.travel.to(id).finally(() => { stepping = false; }); });
+
+  /** In the city, home is the pad on the terrace where everybody arrives. */
   function goHome(inHub) {
     if (!inHub) { go(() => app.travel.home()); return; }
     ui.closeAll();
     if (app.net.online) app.player.respawn('home');
-    else ui.toast('There is no connection right now. Go home as soon as it is back.', { kind: 'warn' });
+    else ui.toast('There is no connection right now. Try again as soon as it is back.', { kind: 'warn' });
   }
 
   // A label, so that the words under a button press it too. brief: what stands there where the whole label would end in dots.
@@ -107,27 +121,39 @@ export function createMenu(app, ui, panels) {
       groups.get(id).items.push(e);
     }
     const shown = [...groups.values()].filter(g => g.items.length), count = shown.reduce((n, g) => n + g.items.length, 0);
-    const inHub = world?.slug === HOME, before = trail?.at(-2);
+    const mine = app.tryUse?.('shell')?.home?.() ?? null;                                  // the own world, { id, name }
+    if (mine) rename(mine.id, mine.name);
+    const inHub = world?.slug === HOME, before = trail?.at(-2), brief = (name, words) => (phone && !fits(name) ? words : undefined);
     el.closest('.panel').classList.toggle('is-many', count > MANY);
 
-    const entry = e => h('button.cab-entry', { onclick: e.run, data: { panel: e.id } }, e.icon ? icon(e.icon) : icon('square'), h('span.grow', null, e.label),
-      e.action && app.input ? h('kbd', { 'aria-hidden': 'true' }, app.input.glyph(e.action)) : null);
+    const keys = [];
+    // Only what the hands can press: on a gamepad one chooses with the stick, and most panels have no button of their own there.
+    const entry = e => {
+      const key = h('kbd', { 'aria-hidden': 'true', hidden: true });
+      if (e.action && app.input) keys.push(device => { const cap = signOf(app, e.action, device)?.cap; key.hidden = !cap; key.textContent = cap ?? ''; });
+      return h('button.cab-entry', { onclick: e.run, data: { panel: e.id } }, e.icon ? icon(e.icon) : icon('square'), h('span.grow', null, e.label), key);
+    };
 
     el.append(
       h('div.cab-marquee', null, h('i.bulbs.chase', { 'aria-hidden': 'true' }), h('strong', null, 'QUARTERLIGHT'), h('i.bulbs.chase', { 'aria-hidden': 'true' })),
       h('div.cab-glass.screen', null,
         h('p', null, h('span.truncate', null, !me ? 'YOU\'VE GOT NEXT' : phone && me.name.length > 9 ? me.name : `${hello}, ${me.name}`), h('span.cab-coins', null, `◎ ${fmt(app.store.get('coins', 0))}`)),
         world ? h('p.cab-where', null, h('span.truncate', null, world.name), h('span', null, here === 1 ? 'JUST YOU HERE' : `${here} PEOPLE HERE`)) : null),
-      h('nav.cab-groups', { 'aria-label': 'Menu', class: shown.length < 2 ? 'is-single' : '' }, h('div.cab-columns', null, shown.map(g => h('section', { class: g.items.length > LONG ? 'is-long' : '' }, h('div', null, h('h3.label', null, g.title), entry(g.items[0])), g.items.slice(1).map(entry))))),
+      h('nav.cab-groups', { 'aria-label': 'Menu', class: shown.length < 2 ? 'is-single' : '' }, h('div.cab-columns', null, shown.map(g => h('section', null, h('h3.label', null, g.title), g.items.map(entry))))),
       h('div.cab-deck', null,
         deckButton('is-ember', 'play', 'Resume', () => ui.closeAll()),
-        deckButton('is-teal', 'house', 'Go home', () => goHome(inHub)),
-        before && !before.city ? deckButton('is-bulb', 'door-open', `Back to ${before.name}`, () => go(() => { stepping = true; return app.travel.to(before.id).finally(() => { stepping = false; }); }), phone && before.name.length > 8 ? 'Go back' : undefined) : null,       // from there the way back would be the way home
+        inHub ? deckButton('is-teal', 'map-pin', 'Back to the terrace', () => goHome(true), phone ? 'To the terrace' : undefined) : deckButton('is-teal', 'house', 'Go home', () => goHome(false)),
+        mine && mine.id !== world?.id ? deckButton('is-bulb', 'store', `Go to ${mine.name}`, () => leadTo(mine.id), brief(mine.name, 'Your world') ?? mine.name) : null,
+        before && !before.city && before.id !== mine?.id ? deckButton('is-bulb', 'door-open', `Back to ${before.name}`, () => leadTo(before.id), brief(before.name, 'Go back')) : null,       // from the city the way back would be the way home
         deckButton('is-ash', 'log-out', 'Sign out', signOut),
         deckButton('is-rose', 'power', 'Quit to title', goodbye)),
     );
     el.querySelector('.is-ember').dataset.autofocus = '';
-    return moreSign(el.querySelector('.cab-groups'));
+    let device = null;
+    const look = () => { const now = deviceOf(app); if (now !== device) { device = now; for (const show of keys) show(now); } };
+    look();
+    const watch = setInterval(look, DEVICE_LOOK), off = moreSign(el.querySelector('.cab-groups'));
+    return () => { clearInterval(watch); off(); };
   }
 
   return ui.panel({ id: 'menu', title: 'Menu', size: 'md', bare: true, mount });
@@ -193,17 +219,21 @@ export function createPlayerMenu(app, ui) {
     mx = player.x; mz = player.z; seenAt = now;
     return player.mode === 'seat' && ms > 0 && ms < 1000 && gone / ms > 0.003;          // metres per ms: faster than walking pace
   }
-  /** The person in front of you, close enough to talk to, or null. */
+  const BODY = [0.3, 0.9, 0.3], middle = [0, 0, 0], line = { miss: 0, depth: 0 };
+  /** The person in front of you, close enough to talk to, or null. Of two side by side it is the one the look really meets, and of those the nearer one. */
   function facing() {
     const { player, players } = app, dir = player.look(), at = player.eye();
-    if (driving(player)) return null;
+    if (driving(player) || ui.root.classList.contains('arena-fights')) return null;
     let best = null, bestDot = 0.93;
     for (const p of players.all()) {
       if (p.me) continue;
       const x = p.x - at[0], y = p.y + 1.1 - at[1], z = p.z - at[2], d = Math.hypot(x, y, z);
       if (d > 3.6 || d < 0.01) continue;
       const dot = (x * dir[0] + y * dir[1] + z * dir[2]) / d;
-      if (dot > bestDot) { bestDot = dot; best = p; }
+      middle[0] = p.x; middle[1] = p.y + 0.9; middle[2] = p.z;
+      passes(at, dir, middle, BODY, 0, line);
+      const rank = line.miss < 0.05 ? 9 - line.depth : dot;
+      if (rank > bestDot) { bestDot = rank; best = p; }
     }
     return best;
   }

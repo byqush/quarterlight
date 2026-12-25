@@ -5,6 +5,7 @@
 import { CART, MSG, RULES, SCHEMA } from '../shared/ids.js';
 import { DRIVE } from '../shared/defs/drive.js';
 import { axesOf, quatYaw, yawOf } from '../shared/ribbon.js';
+import { startBefore } from '../shared/track.js';
 
 const REACH = 5;                             // metres from which one gets in
 const EARLY = 1;                             // metres a cart may creep before GO because two clocks never agree completely
@@ -81,9 +82,9 @@ export function create(race) {
   const of = player => { const c = player && seats.get(player.id); return c && !c.gone && c.room === player.room ? c : null; };
   const poseOf = cart => ({ x: cart.x, y: cart.y, z: cart.z, q: [cart.qx, cart.qy, cart.qz, cart.qw] });
 
-  /** A cart that stands there. pose: { x, y, z, q } or { x, y, z, yaw }. Whoever leaves it somewhere else: after a while it goes back there. */
-  function park(room, pose, look = race.garage.plain?.()) {
-    const cart = room.ents.spawn({ type: CART, x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw ?? (pose.q ? yawOf(pose.q) : 0), state: { look } });
+  /** A cart that stands there. pose: { x, y, z, q } or { x, y, z, yaw }. more: what else everybody sees of it, { house } for a driver of the house, who sits in it although it has no owner. Whoever leaves it somewhere else: after a while it goes back there. */
+  function park(room, pose, look = race.garage.plain?.(), more = null) {
+    const cart = room.ents.spawn({ type: CART, x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw ?? (pose.q ? yawOf(pose.q) : 0), state: { look, ...more } });
     if (pose.q) cart.move({ q: pose.q });
     cart.data.home = poseOf(cart);
     trust(cart);
@@ -93,6 +94,7 @@ export function create(race) {
   /** Puts a person into a free cart where it stands. */
   function sit(player, cart, hold = 0) {
     if (cart.gone || cart.room !== player.room) k.fail('That cart is gone. Take another one.');
+    if (cart.state.house) k.fail('Somebody sits in that one, and has a race to drive. Take another.');
     if (cart.owner && cart.owner !== player.id) k.fail('Somebody was quicker and sits in that one. Take another.');
     const old = of(player);
     if (old && old !== cart) leave(player, 'other');
@@ -183,16 +185,14 @@ export function create(race) {
   }
 
   // ── back onto the road ──────────────────────────────────────────────────
-  /** The place on the road a little before where the cart was last on it, never over a gap; else the ground below it, or its home. */
+  /** The place on the road a little before where the cart was last on it; else the ground below it, or its home. */
   function backOf(cart) {
     const { room, data } = cart, { road } = race.layout(room);
     if (road) {
       let ribbon = data.lastRoad, s = data.lastS;
       if (!ribbon || !road.ribbons.includes(ribbon)) { ribbon = null; spot.ribbon = null; if (road.near(cart.x, cart.y + 0.5, cart.z, spot)) ({ ribbon, s } = spot); }
       if (ribbon) {
-        s = ribbon.wrap(s - 5);
-        for (let i = 0; i < 40 && (ribbon.isGap(s) || ribbon.isGap(s + 1) || ribbon.at(s, ax).uy < 0.5); i++) s = ribbon.wrap(s - 3);
-        return ribbon.pose(s, 0, 0.05);
+        return ribbon.pose(startBefore(ribbon, s - 5), 0, 0.05);
       }
     }
     const yaw = yawOf([cart.qx, cart.qy, cart.qz, cart.qw]), down = room.space.drop({ x: cart.x, y: cart.y + 0.6, z: cart.z, width: 0.9, height: 1 }, 200);
@@ -232,7 +232,7 @@ export function create(race) {
   });
 
   const api = {
-    of, park, sit, place, leave, give,
+    of, park, sit, place, leave, give, floor,
     vehicle(room, type, at, owner) {
       const p = owner ? room.players.get(owner) : null;
       if (p) return give(room, p, at);

@@ -1,4 +1,5 @@
 // W07.2: who may come, who builds, who is not welcome. The People tab, and rows of people for other tabs.
+import { addressFor } from './address.js';
 
 export const ACCESS = [
   { id: 'private', title: 'Private', icon: 'lock', line: 'You, your builders, and whoever you invite.' },
@@ -82,7 +83,10 @@ export function peopleTab(s, el) {
     s.draw();
   }, button);
   const remove = p => async button => {
-    if (!await role(p, 'visitor')(button)) return;
+    let home = false;
+    if (!await s.try(async () => { ({ home = false } = await s.ask('role', { who: p.userId, role: 'visitor' })); }, button)) return;
+    app.audio.play(home ? 'door:close' : 'relay:click');
+    if (home) ui.toast(`${p.name} is no longer a builder and is back in the city.`, { kind: 'good' });
     await s.try(() => whoStays(s, x => x.userId === p.userId));
     if (s.open()) await s.load();
   };
@@ -103,9 +107,10 @@ export function peopleTab(s, el) {
       parts.push(h('div.worlds-keep-note.row.spread', null, h('span', null, 'Its marquee is still dark.'), h('button.small', { onclick: e => s.try(async () => { await s.c.parts.ignite.ignite(card.id); if (s.open()) await s.load(); }, e.currentTarget) }, 'Drop a coin in')));
     }
     if (card.visibility !== 'private') {
-      const address = `${location.origin}/?world=${encodeURIComponent(card.slug)}`;
+      const { url: address, note } = addressFor(card.slug, d.door, location);
       parts.push(h('div.field', null, h('label.field-label', { for: 'worlds-keep-address' }, 'Its address'),
-        h('div.row.gap-s', null, h('input', { id: 'worlds-keep-address', type: 'text', readonly: true, value: address, onfocus: e => e.target.select() }), h('button.square', { 'aria-label': 'Copy the address', title: 'Copy the address', onclick: () => copy(s, address) }, icon('copy')))));
+        h('div.row.gap-s', null, h('input', { id: 'worlds-keep-address', type: 'text', readonly: true, value: address, 'aria-describedby': note ? 'worlds-keep-reach' : null, onfocus: e => e.target.select(), onclick: e => e.target.select() }), h('button.square', { 'aria-label': 'Copy the address', title: 'Copy the address', onclick: () => copy(s, address) }, icon('copy'))),
+        note ? h('p.field-help', { id: 'worlds-keep-reach' }, note) : null));
     }
     el.append(h('section', null, parts));
   }

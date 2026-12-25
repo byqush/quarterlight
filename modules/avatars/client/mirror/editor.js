@@ -2,6 +2,7 @@
 import { swatches, tile } from '../parts.js';
 import { COLORS } from '../../shared/dyes.js';
 import { createStage } from './stage.js';
+import { outline } from './outlines.js';
 
 const PEOPLE = new Set(['human', 'cat']), DRAPED = new Set(['none', 'cloak', 'poncho', 'scarf']);          // what hangs well on a body that is not a person's
 /** Colours that suit bodies without skin. */
@@ -135,7 +136,8 @@ export function createPlain(app, { tab, get, change, focus, thumbs, memory = {},
       if (g.id === 'outer' && !isPerson(get()) && !DRAPED.has(o.id)) continue;
       const looks = () => g.put(bare(get(), g.id), o.id), shot = g.shot;
       const t = { o, key: '', el: null, looks };
-      t.el = tile(app, { label: o.title, on: g.get(get()) === o.id, load: () => { const l = looks(); t.key = JSON.stringify(l); return thumbs.get(l, shot); }, onclick: () => {
+      const until = shot === 'body' ? outline(app, o.id) : shot === 'build' ? outline(app, get().kind, BROAD[o.id]) : null;
+      t.el = tile(app, { label: o.title, on: g.get(get()) === o.id, until, load: () => { const l = looks(); t.key = JSON.stringify(l); return thumbs.get(l, shot); }, onclick: () => {
         if (g.get(get()) === o.id) { focus(g.view); return; }
         change(g.set ? g.set(get(), o.id) : g.put(get(), o.id), { focus: g.view, react: g.view });
       } });

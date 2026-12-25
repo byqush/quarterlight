@@ -6,6 +6,7 @@ import { createBadges } from './badges.js';
 import { createCards } from './cards.js';
 import { createPrivacy } from './privacy.js';
 import { createSafety } from './safety.js';
+import { createWay } from './way.js';
 
 const STYLES = ['shared', 'account', 'badges', 'cards', 'privacy', 'safety'];
 
@@ -19,6 +20,7 @@ export default {
     a.cards = createCards(a);
     a.privacy = createPrivacy(a);
     a.safety = createSafety(a);
+    a.way = createWay(a);
     a.account = createAccount(a);
 
     app.provide('accounts', {

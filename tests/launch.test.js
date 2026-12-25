@@ -11,8 +11,10 @@ import { deskOf, launcherOf, readJson, writeJson } from '../modules/ops/server/f
 import { ROOT, TMP, sleep } from '../tools/lib-args.mjs';
 import { isFree } from '../tools/lib-port.mjs';
 import { examine } from '../tools/doctor.mjs';
-import { checkDisk, checkNode, checkParts, checkPort, checkWorlds, hasOwner, newestGoodCopy, openLog, plain, reasonOf, terminalQr, whoAnswers } from '../tools/lib-launch.mjs';
+import { checkDisk, checkNode, checkParts, checkPort, checkWorlds, dataIn, hasOwner, newestGoodCopy, openLog, otherWorlds, plain, reasonOf, terminalQr, whoAnswers } from '../tools/lib-launch.mjs';
+import { startServer } from '../tools/lib-server.mjs';
 import { launch } from '../tools/lib-start.mjs';
+import { freshPassword, renew } from '../tools/password.mjs';
 
 // Others test on this computer too, so only ports that are free right now are used, from a different place in every run.
 const free = [];
@@ -85,6 +87,13 @@ describe('the checks', () => {
     assert.equal(checkDisk(path.join(HOME, 'not', 'yet')).state, 'good');
     assert.equal(fs.existsSync(path.join(HOME, 'not')), false);
   });
+  test('disk: a missing drive and a file are called what they are, and nobody is told to move Quarterlight', { skip: process.platform !== 'win32' }, () => {
+    const letter = [...'QXYZWVUT'].find(l => !fs.existsSync(`${l}:\\`)), gone = checkDisk(`${letter}:\\worlds`, ROOT), file = path.join(folder('disk'), 'worlds.txt');
+    assert.equal(gone.text, `There is no drive ${letter}:.`);
+    assert.doesNotMatch(gone.fix, /Move/);
+    fs.writeFileSync(file, '');
+    assert.match(checkDisk(file, ROOT).text, /is a file, not a folder/);
+  });
   test('port: free, taken by a stranger, taken by Quarterlight', async () => {
     let body = 'hello';
     const other = http.createServer((q, a) => a.end(body)), port = free.shift();
@@ -98,7 +107,17 @@ describe('the checks', () => {
       assert.ok(taken.other && taken.other !== port);
       body = '{"ok":true,"name":"Quarterlight"}';
       assert.equal(await whoAnswers(port), 'ours');
+      const mine = folder('mine');
+      assert.deepEqual(await otherWorlds(port, mine), { dir: '' }, 'it names no folder, and nobody has our worlds open');
+      assert.equal((await checkPort(port, mine)).state, 'bad');
+      fs.writeFileSync(path.join(mine, 'quarterlight.db-wal'), '');
+      assert.equal(await otherWorlds(port, mine), null, 'somebody has them open');
     } finally { other.closeAllConnections(); other.close(); }
+  });
+  test('the folder of a server is read from how it was started', () => {
+    assert.equal(dataIn('node server/main.js --port 1 --data C:\\w\\data --watch-parent'), 'C:\\w\\data');
+    assert.equal(dataIn('"C:\\Program Files\\node.exe" main.js --data "D:\\my wörlds" --quiet'), 'D:\\my wörlds');
+    for (const none of ['', 'node server/main.js', 'node server/main.js --data data']) assert.equal(dataIn(none), '', none);
   });
   test('an owner is an admin, not a guest and not any account, and looking leaves no files behind', async () => {
     const dir = folder('owner');
@@ -329,6 +348,14 @@ describe('falling over', () => {
 });
 
 describe('nothing without a yes', () => {
+  test('--help lists what can be typed, and a word nobody reads starts nothing', async () => {
+    for (const word of ['--help', '-h', '/?']) {
+      const said = [];
+      await launch(['--lan', word], { say: (...lines) => said.push(...lines), startServer: () => assert.fail('it started') });
+      assert.match(said.join('\n'), /--port[\s\S]*--data[\s\S]*--no-open/, word);
+    }
+    await assert.rejects(launch(['2626'], { startServer: () => assert.fail('it started') }), /Did you mean: --port 2626/);
+  });
   test('missing parts are fetched only after a typed Y', async () => {
     const root = folder('no-parts');
     fs.writeFileSync(path.join(root, 'package.json'), '{"dependencies":{"ws":"1"}}');
@@ -355,6 +382,50 @@ describe('nothing without a yes', () => {
   });
 });
 
+describe('a forgotten password', () => {
+  /** Runs the tool with these answers; a question more than that ends it like a closed keyboard. */
+  async function ask(dir, ...answers) {
+    const said = [], done = await renew(dir, { say: (...lines) => said.push(...lines), ask: question => { said.push(question); return Promise.resolve(answers.shift() ?? ''); } }).catch(err => err.message);
+    return { done, text: said.join('\n') };
+  }
+  test('whoever runs the place gets a new one, once, after a typed Y and only while the server is stopped', async () => {
+    const dir = folder('forgotten'), old = 'a test password';
+    assert.match((await ask(path.join(dir, 'none'), 'Ann', 'y')).done, /no worlds in/);
+    let s = await startServer({ data: dir, only: ['core', 'accounts'], quiet: true });
+    const post = (way, name, password) => fetch(`${s.url}/api/${way}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, password }) }).then(r => r.status);
+    try {
+      for (const name of ['Ann', 'Bob']) assert.equal(await post('signup', name, old), 200);
+      const running = await ask(dir, 'Ann', 'y');
+      assert.match(running.done, /still running/);
+      assert.doesNotMatch(running.text, /The new password of/);
+      await s.stop();
+
+      const no = await ask(dir, 'Nobody', 'ann', '');
+      assert.match(no.text, /Ann \(runs this place\), Bob[\s\S]*written like that[\s\S]*Ann gets a new password[\s\S]*Nothing was changed/);
+      assert.equal(no.done, false);
+      const { done, text } = await ask(dir, ' ANN ', 'y'), fresh = /The new password of Ann: +(\S+)/.exec(text)?.[1];
+      assert.equal(done, true, String(done));
+      assert.equal(text.split(fresh).length, 2, 'it is shown once');
+      s = await startServer({ data: dir, only: ['core', 'accounts'], quiet: true });
+      assert.deepEqual([await post('login', 'Ann', fresh), await post('login', 'Ann', old), await post('login', 'Bob', old)], [200, 401, 200]);
+    } finally { await s.stop(); }
+  });
+  test('while its window is open it asks nothing', async () => {
+    const dir = folder('window'), child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { windowsHide: true });
+    try {
+      writeJson(deskOf(dir).launcher, { v: 1, pid: child.pid, at: Date.now(), started: Date.now(), state: 'running', port: 1, crashes: [] });
+      const { done, text } = await ask(dir, 'Ann', 'y');
+      assert.match(done, /Close its window first/);
+      assert.equal(text, '');
+    } finally { child.kill(); }
+  });
+  test('a password can be read, typed and not guessed', () => {
+    const many = Array.from({ length: 200 }, freshPassword);
+    assert.ok(many.every(p => /^([bdfgklmnprstvz][aeiou]){2}(-([bdfgklmnprstvz][aeiou]){2}){3}$/.test(p)));
+    assert.equal(new Set(many).size, many.length);
+  });
+});
+
 // ── the real thing ──────────────────────────────────────────────────────────
 describe('the real program', () => {
   const dir = path.join(HOME, 'real'), port = free.shift(), args = ['--disable-warning=ExperimentalWarning', path.join(ROOT, 'tools', 'lib-start.mjs'), '--port', String(port), '--data', dir, '--no-open'];
@@ -376,6 +447,15 @@ describe('the real program', () => {
     const r = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', timeout: 20000 });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /running already/);
+  });
+  test('started from another folder it does not lead into these worlds, and names them', async () => {
+    const elsewhere = path.join(HOME, 'moved'), r = spawnSync(process.execPath, [...args.slice(0, -3), '--data', elsewhere, '--no-open'], { cwd: ROOT, encoding: 'utf8', timeout: 20000 });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.doesNotMatch(r.stdout, /running already/);
+    assert.match(r.stdout, /Close its window/);
+    if (process.platform === 'win32') assert.ok(r.stdout.includes(dir), r.stdout);
+    assert.equal(fs.existsSync(elsewhere), false);
+    assert.equal(await otherWorlds(port, dir), null, 'its own folder is no other one');
   });
   test('the doctor sees it and changes nothing', async () => {
     const found = await examine({ port, data: dir }), of = title => found.find(f => f.title === title);

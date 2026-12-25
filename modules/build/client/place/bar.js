@@ -9,20 +9,21 @@ const cap = word => word[0].toUpperCase() + word.slice(1);
 
 export function createBar(app, core) {
   const { h, icon } = app.ui, { bus } = app, strip = createStrip(app, core);
-  let byHand = false, lastSlot = core.slot, frames = 0, fingers = false;
+  let byHand = false, lastSlot = core.slot, frames = 0;
+  core.strip = strip;                    // on a phone the part thumbs takes this line over, and this bar stays away
 
   /** A button of the bar. It gives the focus back at once: the space bar belongs to jumping. */
   const button = (cls, name, run, ...inside) => h(`button.${cls}`, { title: name, 'aria-label': name, tabindex: '-1', onclick(e) { e.currentTarget.blur(); byHand = true; try { run(); } finally { byHand = false; } } }, ...inside);
   /** A hint with the key in it, for the mouse that rests on a button. */
   const hint = (el, words, action) => {
-    const key = action && app.input.device !== 'touch' ? signOf(app, action) : '', text = key ? `${words} (${key})` : words;
+    const key = action && !core.glass ? signOf(app, action) : '', text = key ? `${words} (${key})` : words;
     if (el.title !== text) { el.title = text; el.setAttribute('aria-label', words); }
   };
   /** The key itself, in small, on what is used most: while building the mouse belongs to the view, so nobody can point at a button to learn it. */
   const caps = [];
   const keyCap = action => { const el = h('kbd.build-cap', { 'aria-hidden': 'true' }); caps.push({ el, action }); return el; };
   // Two buttons of a gamepad are too wide for the row of tools, and the strip above says the same.
-  const drawCaps = () => { for (const { el, action } of caps) { let key = app.input.device === 'touch' ? '' : signOf(app, action); if (action === 'build.tool' && key.length > 3) key = ''; if (el.textContent !== key) { el.textContent = key; el.classList.toggle('is-long', key.length > 3); } } };
+  const drawCaps = () => { for (const { el, action } of caps) { let key = core.glass ? '' : signOf(app, action); if (action === 'build.tool' && key.length > 3) key = ''; if (el.textContent !== key) { el.textContent = key; el.classList.toggle('is-long', key.length > 3); } } };
   const src = (img, url) => { if (img.getAttribute('src') !== url) img.setAttribute('src', url); };
 
   // ── tools ─────────────────────────────────────────────────────────────
@@ -65,7 +66,7 @@ export function createBar(app, core) {
 
   // ── slots ─────────────────────────────────────────────────────────────
   const slots = Array.from({ length: 9 }, (_, i) => {
-    const img = h('img', { alt: '', draggable: 'false' }), el = button('build-slot', `Slot ${i + 1}`, () => core.setSlot(i), img, h('kbd', { 'aria-hidden': 'true' }, String(i + 1)));
+    const img = h('img', { alt: '', draggable: 'false' }), el = button('build-slot', `Slot ${i + 1}`, () => core.chooseSlot(i), img, h('kbd', { 'aria-hidden': 'true' }, String(i + 1)));
     return { el, img };
   });
   const held = h('span.build-held', { role: 'status' });
@@ -117,18 +118,10 @@ export function createBar(app, core) {
     h('div.build-top', null, tools, next, held, h('div.build-steps', null, undo, redo), done),
     h('div.build-row', null, h('div.build-styles', null, shape, h('div.build-dials', null, turn, tip)), h('div.build-slots', { role: 'toolbar', 'aria-label': 'Slots' }, slots.map(s => s.el)), shelf));
   const root = h('div.build-bar', null, strip.el, cabinet);
-
-  /** On glass the key caps mean nothing, and everything has to be large enough for a thumb. */
-  function device() {
-    const now = app.input.device === 'touch';
-    if (now === fingers) return;
-    fingers = now;
-    root.classList.toggle('is-touch', now);
-  }
+  strip.home = () => root.prepend(strip.el);
 
   function all() {
     if (!core.active) return;
-    device();
     drawTools(); drawSlots(); drawStyle(); drawHistory(); drawCaps(); strip.refresh();
     hint(shelf, 'The shelf', 'panel.build.shelf');
   }
@@ -158,8 +151,7 @@ export function createBar(app, core) {
     mount(el) {
       el.append(root);
       const offs = Object.entries(NEWS).map(([evt, fn]) => bus.on(evt, fn));
-      // On a phone the bar takes the lower edge; whatever stood there moves up by its height, see place.css.
-      const size = new ResizeObserver(() => { app.ui.root.style.setProperty('--build-lift', `${Math.ceil(root.offsetHeight)}px`); edges(); });
+      const size = new ResizeObserver(edges);
       size.observe(root);
       all();
       return () => { offs.forEach(off => off()); size.disconnect(); strip.release(); };
@@ -167,8 +159,9 @@ export function createBar(app, core) {
   });
 
   return {
+    el: root,
     redraw: () => strip.refresh(),
     /** Tools tell nobody when their keys change their meaning, so the strip asks a few times a second. It writes only when the answer is new. */
-    frame() { if (core.active && ++frames % ASK === 0) { device(); drawCaps(); strip.refresh(); } },
+    frame() { if (core.active && ++frames % ASK === 0) { drawCaps(); strip.refresh(); } },
   };
 }

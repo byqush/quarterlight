@@ -1,4 +1,4 @@
-// What a cart says and what it leaves behind: six horns, four trails, and the small sounds of the garage. Owner: W14.3.
+// What a cart says and what it leaves behind: six horns and those of the five drivers of the house, four trails, and the small sounds of the garage. Owner: W14.3.
 
 // ── sounds ────────────────────────────────────────────────────────────────
 // f: where the pitch starts, to: where it ends (Hz), t: seconds after the beginning, a: seconds until it is loudest, d: seconds until it is gone.
@@ -32,6 +32,11 @@ const HORN_SOUNDS = {
   fog: ['A foghorn, very near', 1.9, (c, o, at) => { for (const [f, gain] of [[87, 0.34], [87.7, 0.28], [130.8, 0.2], [174, 0.1]]) tone(c, o, at, { f: f * 0.97, to: f, gain, a: 0.16, hold: 1, d: 0.5, type: 'sawtooth', soft: 520 }); hiss(c, o, at, { f: 260, gain: 0.08, a: 0.2, d: 1.3, q: 0.5 }); }],
   van: ['An ice cream van plays its tune', 2.2, (c, o, at) => { [[784, 0], [988, 0.18], [880, 0.36], [1175, 0.54], [988, 0.9], [784, 1.08], [880, 1.26], [1319, 1.44]].forEach(([f, t]) => chime(c, o, at, f, t, 0.24, 0.55)); }],
   fanfare: ['A small brass band', 1.5, (c, o, at) => { for (const [f, t, hold] of [[392, 0, 0.05], [392, 0.14, 0.03], [523, 0.26, 0.05], [659, 0.42, 0.08], [523, 0.62, 0.03], [784, 0.76, 0.42]]) { brass(c, o, at, f, t, hold); if (t > 0.7) { brass(c, o, at, 659, t, hold); brass(c, o, at, 523, t, hold); } } }],
+  merrin: ['A klaxon goes up and up', 1, (c, o, at) => { for (const [f, gain] of [[210, 0.3], [317, 0.2]]) tone(c, o, at, { f, to: f * 2.1, gain, a: 0.03, hold: 0.5, d: 0.22, type: 'sawtooth', soft: 1900 }); hiss(c, o, at, { f: 900, to: 2100, gain: 0.12, a: 0.05, d: 0.6, q: 4 }); }],
+  tuck: ['A horn yawns', 1.7, (c, o, at) => { tone(c, o, at, { f: 180, to: 340, gain: 0.26, a: 0.2, hold: 0.25, d: 0.12, type: 'triangle' }); tone(c, o, at, { f: 336, to: 118, t: 0.5, gain: 0.28, a: 0.06, hold: 0.55, d: 0.4, type: 'triangle' }); tone(c, o, at, { f: 338, to: 120, t: 0.5, gain: 0.08, a: 0.06, hold: 0.5, d: 0.4, type: 'sawtooth', soft: 700 }); }],
+  bo: ['A small horn says sorry', 0.8, (c, o, at) => { tone(c, o, at, { f: 523, to: 511, gain: 0.2, a: 0.02, hold: 0.05, d: 0.12, type: 'square', soft: 1300 }); tone(c, o, at, { f: 392, to: 370, t: 0.26, gain: 0.2, a: 0.02, hold: 0.12, d: 0.24, type: 'square', soft: 1100 }); }],
+  sable: ['A wet finger on a glass', 1.9, (c, o, at) => { for (const [f, t, gain] of [[1175, 0, 0.16], [1177.5, 0, 0.12], [1760, 0.32, 0.12]]) tone(c, o, at, { f, t, gain, a: 0.18, hold: 0.5, d: 0.8 }); }],
+  pim: ['Three trumpets for one person', 1.3, (c, o, at) => { for (const [f, t, hold] of [[523, 0, 0.04], [523, 0.12, 0.04], [523, 0.24, 0.04], [698, 0.38, 0.1], [880, 0.62, 0.36]]) { brass(c, o, at, f, t, hold); if (t > 0.3) brass(c, o, at, f * 0.75, t, hold); } }],
 };
 const GARAGE_SOUNDS = {
   fit: ['', { volume: 0.4, seconds: 0.35 }, (c, o, at) => { for (const t of [0, 0.06, 0.11]) hiss(c, o, at, { f: 2700, t, gain: 0.3, d: 0.03, q: 3 }); tone(c, o, at, { f: 190, to: 130, t: 0.15, gain: 0.4, d: 0.09, type: 'triangle' }); }],

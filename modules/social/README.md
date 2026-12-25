@@ -8,6 +8,7 @@ Talking, friends, parties, Rows, the Rally, letters and voice. The design, the m
 | --- | --- |
 | `friends(userId)` | ids of the friends |
 | `party(userId)` | `{ id, leader, members: [userId] }` or null |
+| `coming(userId)` | id of the world the party takes this person to within the next seconds, or null. Whoever asks people into a world leaves them out: nobody is asked twice for the same journey |
 | `row(userId)` | `{ id, name, tag, color }` or null |
 | `shows(viewerId, userId)` | whether this person lets the viewer know where they are. The one answer for every list of the platform |
 | `system(target, text)` | a line in the chat without a speaker. target: a room, a user id or `'all'` |
@@ -20,9 +21,10 @@ Talking, friends, parties, Rows, the Rally, letters and voice. The design, the m
 | `say(text)`, `whisper(userId)`, `invite(userId)`, `write(userId)` | speak here, open a whisper, invite into the party, open an empty letter |
 | `isFriend(userId)`, `inParty()` | for others in the browser; the bus event `social:friends { ids }` tells when the list changes |
 | `people(tab)` | opens the People panel: `friends`, `here`, `party`, `row` or `letters`. Without a tab it opens at what waits for an answer, else where it was left |
-| `ask({ id, icon, title, text, tone, yes, no, seconds, onYes, onNo, onGone })` | a question card at the right edge, answered with Y or N. For every squad that lets one player ask another something |
+| `ask({ id, icon, title, text, tone, yes, no, seconds, urgent, onYes, onNo, onGone })` | a question card at the right edge, answered with Y or N. For every squad that lets one player ask another something. `urgent: true` when something happens by itself as it runs out: then it also stands above an open panel |
 
-The card that runs out first is on top and owns the keys. For 450 ms after another card came to the top the keys do nothing, so nobody answers a question they have not seen. On a phone only the card on top is there, the next one comes after it. Held sideways it stands left of the dock, below the messages, and the line of the next step makes room (`client/styles/kit.css`). There a `text` of about 200 characters fits above its buttons, no more.
+The card that runs out first is on top and owns the keys. For 450 ms after another card came to the top the keys do nothing, so nobody answers a question they have not seen. On a phone only the card on top is there, the next one comes after it. Where it stands on a small screen says `modules/shell/client/style/small.css`: under the top bar. With a gamepad the cross answers, right is yes and left is no.
+An invitation to a party and "would like to come along" also stand on the page Party, because an open panel hides the card. One answer is enough for both.
 
 ## Events on the server bus
 
@@ -32,6 +34,7 @@ The card that runs out first is on top and owns the keys. For 450 ms after anoth
 | `social:gift { from, to }` | somebody sent a letter with coins or things |
 | `social:share { userId, on }` | somebody switched "Friends may see where I am" |
 | `social:party { id, leader, members, left }` | after every change of a party. leader is null when it is over |
+| `social:trip { userId, worldId }` | a journey with the party has been offered and begins in six seconds. Cards that ask the same person into the same world go away |
 | `social:row { rowId, userId, joined }` | somebody joined or left a Row |
 | `social:rally { rowId, userId, worldId }` | a Rally was called |
 
@@ -47,6 +50,10 @@ A leader who hides their place is still followed by the party. That is what a pa
 
 - Six seconds after the leader has arrived somewhere the others follow, unless they stay. A private world opens for them when the leader may build there: `s.refusal(host, guest, world)` in
   `server/common.js` asks `bring` of the service `worlds`, and without that module the roles of the world. The same rule holds for a call to a friend (it goes through `worlds.call`) and for a Rally.
+- Whoever says yes to a party is brought to its leader with the same six seconds (`fetch` in `server/party.js`), also into the leader's private world. A closed world, a private round, a race or a broken line: both
+  sides read it at once, and whoever waits for the leader follows when the round is over or the leader is back. That somebody races is what `busy(userId)` of the service `race` says; without it a race is not noticed.
+- On the page Party the leader has "Bring here" (`social.party.bring`, an offer of six seconds; refused for a minute after a "Stay", and for those who do not follow), a member "Take me to Ada" (`social.party.take`, at once).
+- Whoever invites somebody who is in a party already may ask to come along (`server/party-knock.js`). Its leader gets one yes or no; the question moves to a new leader and ends with the party, or when the one who asks says yes to somebody else. An invitation from that party meanwhile is the yes.
 - Whoever cannot come along reads why, without the name of a closed world. The leader gets `social.party.behind { who, text, call: [userId], join: userId or null }`: one card for everybody who
   stayed at the same door, with the one button that helps, "Ask them to come" or "Back to Bob".
 - `server/party-keep.js` writes every party down. After a restart it stands again, and each member has `TIME.partyKeep` to return; whoever stood beside the leader and wakes up elsewhere is brought back.
@@ -77,7 +84,7 @@ Lists of people in this world take `kit.around()`, never `players.all()`: blocke
 | --- | --- |
 | `social.chat` | Enter |
 | `panel.social.people` | O |
-| `social.yes`, `social.no` | Y, N, only while a question is open |
+| `social.yes`, `social.no` | Y, N, on a gamepad right and left on the cross, only while a question is open |
 | `social.talk` | T, held. On a phone the round button Talk, while voice is on and the browser can open a microphone |
 | `social.talk.build` | the key left of 1, held, because T tries a machine while building |
 | `social.rally.call` | none until the player chooses one |
@@ -93,7 +100,7 @@ Server: nothing runs per tick apart from timers. One line said to 30 people take
 
 ## Tests
 
-`node tools/test.mjs social` and `node tools/check.mjs social`. One file per part, `party-keep.test.js` for the restart, `words.test.js` for one real browser that writes, loses its line and comes back (addressees, letters, voice, focus), `voice-sound.test.js` for two real browsers that hear each other (a made-up microphone, no sound from the loudspeaker), and `house.test.js` for the rules that hold between the parts: places, the switch, muted people.
+`node tools/test.mjs social` and `node tools/check.mjs social`. One file per part, `party-keep.test.js` for the restart, `party-yes.test.js` for everybody who says yes and every place they may be in, `words.test.js` for one real browser that writes, loses its line and comes back (addressees, letters, voice, focus), `voice-sound.test.js` for two real browsers that hear each other (a made-up microphone, no sound from the loudspeaker), and `house.test.js` for the rules that hold between the parts: places, the switch, muted people.
 
 ## Limits
 

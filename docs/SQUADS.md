@@ -76,7 +76,7 @@ Registries of your own: `badges` (L09), `skies` (L02), `gadgets` (L06), `wearabl
 ## Marks in Overglass
 
 L12 builds the streets and shells and sets these marks; the other squads place their props there when the room opens (`room:open`, `room.props.add(..., { save: false })`), and only there. If a mark is missing, skip quietly.
-`board` (High Board, 24 m wide wall face, L13), `coin-plaque` (L13), `arcade-door`, `arcade-front` x3 (cabinets on the pavement, L16), `club-door` (L17), `arena-door` (L15), `race-door`, `race-display` (one vehicle on a plinth, L14), `repair-door` (L13),
+`board` (High Board, 24 m wide wall face, L13), `coin-plaque` (L13), `arcade-door`, `arcade-front` x3 (cabinets on the pavement, L16), `club-door` (L17), `arena-door` (L15), `race-door`, `race-display` (one vehicle on a plinth, L14), `repair-door` (L13), `repair-front` (before the open front of that house, for marks that lead there),
 `market-stall` x6 (4x3 m, facing the street, L11), `portal` x12 (featured worlds, L12 and L07), `create-door` (make your own world, L07), `mirror` (wardrobe, L04), `notice` x3, `folk-<name>` x14 (L19), `busker` (L17), `lookout`, `amalgam-office` (L19), `tram-stop` x4 (L12).
 
 ## The squads

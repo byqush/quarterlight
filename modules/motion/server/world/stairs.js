@@ -1,6 +1,7 @@
 // The Proving Stairs, where Ida tried out every way of moving before she let anybody else. A brick stairwell without stairs, open to the north and to the
 // sky, with a yard around it. This file is the house and its landing; the four flights are in flights.js. Owner: W03.5.
 import { SHAPE } from '../../../../shared/cells.js';
+import { FLIGHT } from '../../shared/defs/course.js';
 import { E, FLOOR, LANDING, N, S, W, cellsOf, drop, gates, hollow, ledge, stairs, wires } from './flights.js';
 
 const X0 = 40, X1 = 103, Z0 = 72, Z1 = 135;                // the free space inside the shaft
@@ -98,6 +99,24 @@ function shaft(w) {
   for (let y = 16; y <= 48; y += 16) { w.text(String(y - FLOOR), X1 + 1, y, 91, b('enamel-paper'), { dir: 3 }); w.text(String(y - FLOOR), X0 - 1, y, 89, b('enamel-paper'), { dir: 1 }); }
 }
 
+// ── the board behind the start ──────────────────────────────────────────────
+/** Ida's plan of the house, four fields of seven by four: up, down, along a line, and the one that left the middle out. Each in the light of its flight. */
+const PLAN = [
+  ['stairs', 'enamel-ember', ['.....#.', '....##.', '...###.', '..####.']],
+  ['drop', 'enamel-sky', ['...#...', '.#.#.#.', '..###..', '...#...']],
+  ['wires', 'enamel-bulb', ['##.....', '..##...', '....###', '....#..']],
+  ['hollow', 'enamel-mauve', ['..###..', '.#...#.', '.#...#.', '..###..']],
+];
+function board(w, x0, x1, y0) {
+  const b = cellsOf(w), z = Z1 + 1;
+  w.box(x0, y0, z, x1, y0 + 3, z, b('enamel-pine')); w.box(x0, y0 + 4, z, x1, y0 + 4, z, b('brass'));
+  PLAN.forEach(([course, paint, rows], i) => {
+    const left = x1 - i * 7;                                // whoever reads it looks south, so left is where x is large
+    rows.forEach((row, k) => { for (let c = 0; c < row.length; c++) if (row[c] === '#') w.set(left - c, y0 + 3 - k, z, b(paint)); });
+    w.prop('core:neon', left - 2.5, y0 + 4.02, z - 0.02, { yaw: S, scale: 0.8, data: { text: FLIGHT[course].name.toUpperCase(), color: FLIGHT[course].color, border: false } });
+  });
+}
+
 // ── the landing ─────────────────────────────────────────────────────────────
 function landing(w) {
   const b = cellsOf(w), top = LANDING, y = top - 1;
@@ -120,7 +139,7 @@ function landing(w) {
   fence(99, 100.5); fence(101, 100.5); fence(102.8, 100.5);
 
   // behind you: the name, a few comforts, and what Ida had to say
-  w.box(58, top, Z1 + 1, 85, top + 3, Z1 + 1, b('enamel-pine')); w.box(58, top + 4, Z1 + 1, 85, top + 4, Z1 + 1, b('brass'));
+  board(w, 58, 85, top);
   w.prop('core:marquee', 72, top + 5.4, Z1 + 0.98, { yaw: S, scale: 3, data: { text: 'THE PROVING STAIRS', color: '#0d1020', back: '#ffd27a', frame: '#a8431a' } });
   w.prop('core:spawn-pad', 72, top, 126);
   for (const x of [62, 82]) w.prop('core:bench', x, top, 134.6, { yaw: S });
@@ -156,7 +175,7 @@ function ground(w) {
 }
 
 export const provingStairs = {
-  id: 'motion:stairs', title: 'The Proving Stairs', version: 2, size: [5, 5, 5], hidden: true,
+  id: 'motion:stairs', title: 'The Proving Stairs', version: 3, size: [5, 5, 5], hidden: true,
   blurb: 'Four flights, four ways to move. The clock only knows your own best.',
   env: { time: 18.7, fogDensity: 0.0042, stars: 0.7, clouds: 0.45, wind: [0.5, 0.3] },
   rules: { build: 'none', glide: true, fly: false, maxPlayers: 40, voidY: -4 },

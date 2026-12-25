@@ -2,6 +2,7 @@
 import { MARK, MSG, SCHEMA, STATE } from '../shared/ids.js';
 import { evening, zoneOf } from '../shared/drop.js';
 import { ringBoxes } from '../shared/defs/float.js';
+import { Along } from './float/along.js';
 import { Charge } from './float/charge.js';
 
 const ZONE = 'club:air', RING = 'club:ring';
@@ -36,6 +37,7 @@ export class Evening {
     this.opened = room.now;
     this.written = this.dropped = -1;    // cycles whose power is written down, whose Drop has happened
     this.power = cycle => { const d = room.state.get(STATE.drop); return d?.cycle === cycle ? d.power : 0; };
+    this.along = new Along(k, room, now => { const { cycle } = evening(now, 0, scratch); return [this.power(cycle), this.power(cycle - 1)]; });
     room.colliders.set(RING, ringBoxes());
   }
 
@@ -62,6 +64,7 @@ export class Evening {
     if ((e.part === 'hush' || (since >= 0 && since < TOO_LATE)) && this.written !== e.cycle) this.write(e.cycle);
     if (since >= 0 && this.dropped !== e.cycle) { this.dropped = e.cycle; if (since < TOO_LATE && this.opened < e.dropAt) this.drop(); }
     this.weigh(serverZone(now, this.power));
+    this.along.tick(now);
     this.tell(now);
   }
 
@@ -98,12 +101,17 @@ export function create({ k, inFloat }) {
     evenings.set(room, here);
     room.onTick((dt, now) => here.tick(now));
   });
-  k.bus.on('room:leave', ({ room, player }) => evenings.get(room)?.charge.forget(player.id));
+  k.bus.on('room:leave', ({ room, player }) => { const here = evenings.get(room); here?.charge.forget(player.id); here?.along.forget(player.id); });
 
   k.net.on(MSG.beat, { schema: SCHEMA.beat, rate: [12, 3], room: true }, ({ room, player }, data) => {
     const here = evenings.get(room);
     if (!here) k.fail('Jumps only count on the floor of The Float.');
     return here.jump(player, data);
+  });
+  k.net.on(MSG.along, { schema: SCHEMA.along, rate: [12, 6], room: true }, ({ room, player }, { who }) => {
+    const here = evenings.get(room);
+    if (!here) k.fail('Nobody dances here. The regulars are in The Float.');
+    return here.along.ask(player, who, room.now);
   });
   return {};
 }

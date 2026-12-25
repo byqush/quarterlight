@@ -53,6 +53,7 @@ button.net-copy-notice:hover { background: var(--plate); }
   .net-watch-who { min-width: 7rem; }
   .net-watch-bar > button { min-width: var(--touch); padding: 0 0.7rem; }
 }
+@media (max-width: 480px) { #panel-net-copies .panel-head h2 { font-size: 1.15rem; white-space: normal; text-wrap: balance; } }          /* the title goes on below instead of ending in dots */
 /* Upright the menu would lie over the key Stop. The round keys are away meanwhile, so the bar takes their place below it. */
 @media (max-width: 760px) and (orientation: portrait) {
   #ui[data-device=touch] [data-hud="net.watching"] { margin-bottom: -5rem; }

@@ -3,7 +3,8 @@ import { PLACE } from '../shared/defs/post.js';
 import { createRing } from './ring.js';
 
 const HOUSE = 'hub';                   // set as `by`, so that the ring and "worlds" leave a door alone
-const PLACES = [['stairs-door', 'proving-stairs', '#38d6c4'], ['light-door', 'first-light', '#ffd27a']];
+/** Worlds of the house with a door of their own in the city: [mark, slug, colour]. Each has a board on the fingerpost too. */
+export const PLACES = [['stairs-door', 'proving-stairs', '#38d6c4'], ['light-door', 'first-light', '#ffd27a']];
 const OWN = { type: 'hub:own-door', mark: 'own-door', message: 'hub.own', state: 'hubOwn' };
 const LOOK_MS = 3000;                  // how old the number of people on an own door may be
 

@@ -6,9 +6,10 @@
 import { cabinetHouse } from './cabinets.js';
 import { Frame, SHAPE, windowOf } from './frame.js';
 import { FRONT, G } from './ground.js';
+import { HEAD, ROOMS } from './rooms.js';
 import { SHOPS, houseDoor, shopFront } from './shops.js';
 
-export const VERSION = 3;                               // raise it after every change of this file: the city is built anew when the sum changes
+export const VERSION = 5;                              // raise it after every change of this file: the city is built anew when the sum changes
 
 const STYLES = [
   { wall: 'brick-red', trim: 'limestone', cornice: 'brass' }, { wall: 'brick-soot', trim: 'brick-ochre', cornice: 'copper-old' }, { wall: 'brick-teal', trim: 'limestone', cornice: 'brass' },
@@ -133,31 +134,24 @@ function tallSign(f, u, top, [word, neon]) {
 
 // ── painted walls ────────────────────────────────────────────────────────
 
-// What a sign painter leaves on a bare side wall. Two paints, on brick that shows through at the edges.
-const MURALS = [
-  ['..aaaaa..', '.aaabaaa.', 'aaabbaaaa', 'aabbbaaaa', 'aaabbaaaa', 'aaabbaaaa', 'aaabbaaaa', '.abbbbaa.', '..aaaaa..'],
-  ['..b...b..', '...b...b.', '..b...b..', '.........', 'aaaaaaa..', 'aaaaaaaaa', 'aaaaaaa.a', 'aaaaaaaaa', '.aaaaa...'],
-  ['....a....', '...aaa...', '..aaaaa..', '.aaaaaaa.', 'aaaaaaaaa', '...bbb...', '...bbb...', '...bbb...', '...bbb...'],
-  ['...aaa...', '.aaa.....', '.aa....b.', 'aaa......', 'aaa..b...', 'aaa......', '.aa......', '.aaa.....', '...aaa...'],
-  ['.aa...aa.', 'aaaa.aaaa', 'aabaaabaa', 'aaaaaaaaa', 'aaaaaaaaa', '.aaaaaaa.', '..aaaaa..', '...aaa...', '....a....'],
-];
-const PAINTS = [['paint-bulb', 'paint-ink'], ['paint-apricot', 'paint-paper'], ['paint-teal', 'paint-bone'], ['paint-bone', 'paint-bulb'], ['paint-rose', 'paint-paper']];
+// What a sign painter leaves on a bare side wall: a board nine metres high for each of the five shops one can walk into (hub:mural, client/doors/mural.js).
+const MURALS = Object.keys(ROOMS);
 
-/** Paints the side walls that stayed free once all houses stand. */
+/** Hangs them on the side walls that stayed free once all houses stand. */
 export function murals(w, plan) {
   let n = 0;
   for (const h of plan.houses) {
     if (h.cabinet || h.depth < 13) continue;
     const f = new Frame(w, h.x, h.z, h.dir);
     for (const [u, out] of [[0, -1], [h.width - 1, h.width]]) {
-      const y0 = Math.max(G + 5, h.top - 12), v0 = (h.depth - 9) >> 1;
+      const y0 = Math.max(G + 5, h.top - 12);
       if (y0 + 10 > h.top) continue;
       let open = true;
       for (let v = 1; v < h.depth && open; v += 2) for (let y = y0 - 1; y < h.top; y += 2) for (const far of [0, 3, 6]) if (f.get(out + Math.sign(out) * far, y, v)) { open = false; break; }
       if (!open) continue;
-      const picture = MURALS[n % MURALS.length], [a, b] = PAINTS[n % PAINTS.length].map(id => f.cell(id)), plain = f.cell(h.wall);
-      f.box(u, y0 - 1, 1, u, h.top - 1, h.depth - 2, plain);               // the windows in the way are bricked up
-      picture.forEach((line, i) => [...line].forEach((ch, k) => { if (ch !== '.') f.set(u, y0 + 9 - i, out < 0 ? v0 + 8 - k : v0 + k, ch === 'a' ? a : b); }));
+      // the windows in the way are bricked up; below the ceiling of an open shop the wall is that of its room, and stays as rooms.js painted it
+      f.box(u, ROOMS[h.shop] && !h.away ? Math.max(y0 - 1, G + HEAD) : y0 - 1, 1, u, h.top - 1, h.depth - 2, f.cell(h.wall));
+      f.prop('hub:mural', out < 0 ? -0.02 : h.width + 0.02, y0 + 0.6, h.depth / 2, { yaw: Math.sign(out) * Math.PI / 2, data: { shop: MURALS[n % MURALS.length] } });
       f.set(u + Math.sign(out), y0 + 11, h.depth >> 1, f.cell('lamp-warm', SHAPE.SLAB, 0, true));
       n++;
     }

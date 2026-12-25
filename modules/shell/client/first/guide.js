@@ -1,16 +1,20 @@
 // Where the current step can be done, what to say about it, and what its button does. It looks at the world and decides; it draws nothing.
-import { AT_HOME, HOMELESS, OWN_DOOR, STEPS, VISIT, VISIT_BOOK, stepOf } from '../../shared/steps.js';
-import { actionOn } from '../lib.js';
+import { AT_HOME, HOMELESS, MENU, OWN_DOOR, STEPS, VISIT, VISIT_BOOK, VISIT_SHOP, WORKSHOP, stepOf } from '../../shared/steps.js';
+import { actionOn, signOf } from '../lib.js';
+import { createSight } from './sight.js';
 
 const HUB = 'overglass';
 const LOOK_MS = 1000;             // between two searches for the nearest thing
 const LOYAL = 5;                  // metres another thing must be nearer before the mark jumps over to it
 const STAIRS = 3;                 // a metre up or down counts as much as this many along the street
+const REACH = 90;                 // the same for a thing to use
 const CLOSE_BY = 30;              // for the walk: something farther away is no destination for the first steps
+const HIDDEN = 60;                // metres a door that cannot be seen from here counts as farther away
+const SHOWROOM = 1000;            // the same for a door into one of the empty samples: only when there is no other
 const TAKEN = new Set(STEPS.map(s => s.prop).filter(Boolean));
 
 export function createGuide(shell) {
-  const { app } = shell;
+  const { app } = shell, sight = createSight(app);
   const spot = [0, 0, 0];          // where the mark stands; one array for ever, because the mark reads it every frame
   let target = null, targetOf = null, looked = 0, desk = null, ownFound = false, ownLooked = -Infinity;
 
@@ -31,7 +35,7 @@ export function createGuide(shell) {
     return !!def?.use && !TAKEN.has(prop.type) && !def.tags?.includes('portal') && !def.tags?.includes('door');
   }
   function fits(step, prop) {
-    if (step.id === 'door') return prop.type === step.prop && !!prop.data?.world && !shell.tour.novisit.includes(prop.data.world);       // a door home is no visit
+    if (step.id === 'door') return prop.type === step.prop && !!prop.data?.world && !shell.tour.novisit.includes(prop.data.world) && !sight.hooded(prop);       // a door home is no visit
     if (step.id === OWN_DOOR.id) return isOwn(prop);
     if (step.prop) return prop.type === step.prop;
     return (step.id === 'use' || step.id === 'walk') && simple(prop);
@@ -46,20 +50,39 @@ export function createGuide(shell) {
     return ownFound;
   }
 
-  function nearest(list, ok) {
+  /** more: metres that are added to the way for whatever makes this one the worse choice. */
+  function nearest(list, more = null) {
     let best = null, least = Infinity;
     for (const p of list) {
-      if (ok && !ok(p)) continue;
-      const d = far(p) - (target?.source === p ? LOYAL : 0);
+      const d = far(p) - (target?.source === p ? LOYAL : 0) + (more ? more(p) : 0);
       if (d < least) { least = d; best = p; }
     }
     return best;
   }
 
-  function find(step) {
-    if ((AT_HOME.includes(step.id) && !atHome()) || (step.id === 'walk' && !inCity())) return null;
-    const prop = step.prop || !step.mark ? nearest(app.props.all(), p => fits(step, p)) : null;
-    if (prop && (step.id !== 'walk' || far(prop) < CLOSE_BY)) {
+  /** The nearest thing to use that can be seen from here, and that stands in the open unless the player is under a roof as well. None is better than one behind a wall. */
+  function inSight(step, now) {
+    const list = app.props.all().filter(p => fits(step, p) && far(p) < (step.id === 'walk' ? CLOSE_BY : REACH)).sort((a, b) => far(a) - far(b)), inside = sight.inside(), kept = target?.source, ok = p => (inside || sight.open(p)) && sight.seen(p, now, kept);
+    const best = list.find(p => ok(p) && sight.shown(p)) ?? list.find(ok) ?? null;
+    return best && kept && best !== kept && list.includes(kept) && far(kept) - LOYAL < far(best) && ok(kept) ? kept : best;
+  }
+  /** Somebody who is not at home finds the way there: the door under the coin, as long as it leads to the world the sentence names. */
+  function homeward(home) {
+    const { lit } = shell.tour;
+    return home && inCity() && (!lit.length || lit[0] === home.id) ? nearest(app.props.all(OWN_DOOR.prop)) : null;
+  }
+  function choose(step, now, home) {
+    if (AT_HOME.includes(step.id) && !atHome()) return homeward(home);
+    if (step.id === 'use' || step.id === 'walk') return inSight(step, now);
+    if (!step.prop) return null;
+    const list = app.props.all().filter(p => fits(step, p));
+    return step.id === 'door' ? nearest(list, p => (p.data.world.startsWith('show:') ? SHOWROOM : 0) + (sight.seen(p, now, target?.source) ? 0 : HIDDEN)) : nearest(list);
+  }
+
+  function find(step, now, home) {
+    if (step.id === 'walk' && !inCity()) return null;
+    const prop = choose(step, now, home);
+    if (prop) {
       const def = app.reg.props.get(prop.type);
       return { source: prop, kind: 'prop', title: def?.title ?? '', high: Math.min(6, (def?.size?.[1] ?? 1) * (prop.scale || 1)) + 0.3 };
     }
@@ -68,12 +91,12 @@ export function createGuide(shell) {
     return mark && { source: mark, kind: 'mark', title: '', high: 2.4 };
   }
 
-  function look(step, now) {
+  function look(step, now, home) {
     if (targetOf === step.id && now - looked < LOOK_MS) return;
     if (targetOf !== step.id) target = null;
     looked = now;
     targetOf = step.id;
-    target = find(step);
+    target = find(step, now, home);
     if (target) { const { x, y, z } = target.source; spot[0] = x; spot[1] = y + target.high; spot[2] = z; }
     setDesk(step);
   }
@@ -89,27 +112,44 @@ export function createGuide(shell) {
   /** A step for the own world, and there is none: it was never made, or taken down again. */
   const homeless = (step, home) => AT_HOME.includes(step.id) && !home && !atHome();
 
+  /** The player's own world by its name. */
+  const named = (text, home) => text.replace('{home}', home?.name ?? 'your own world');
+
   // ── what to say ─────────────────────────────────────────────────────────
   const at = () => (target ? spot : null);
   const known = ids => ids.filter(id => id === 'walk' || app.input.glyph(id));
   const onKey = code => { const id = code ? actionOn(app, code) : null; return id ? [id] : []; };
 
   function keysFor(step, here) {
-    if (AT_HOME.includes(step.id) && !here) return onKey('KeyM');
+    if (AT_HOME.includes(step.id) && !here) return target ? known(['interact.use']) : onKey('KeyM');
     if (target && step.keys.length) return known(step.keys);
     const own = onKey(step.key);
     return own.length || step.key !== undefined ? own : known(step.keys);
   }
 
+  /** Is there something to press for this on the device in the hands? A letter opens nothing on a gamepad or a phone. */
+  function atHand(id) { const sign = signOf(app, id); return !!sign && !sign.way; }
+  /** A sentence with its keys, or, where no hand finds them, with the way through the menu. */
+  function told(text, short, keys, menu) {
+    if (!menu || !keys.length || keys.every(atHand)) return { text, short, keys };
+    const way = `Menu, then ${menu}`;
+    return { text: `${text} ${way}.`, short: way, keys: [] };
+  }
+
   /** The line for a step as it is right now. at stays the same function, so the mark follows without a new line. */
   function line(step, now, home) {
-    look(step, now);
-    if (homeless(step, home)) return { text: HOMELESS, short: HOMELESS, label: '', keys: onKey('KeyM'), at: null };
-    if (step.making && atHome() && building()) return { text: step.making, short: step.making, label: '', keys: known(step.makingKeys), at: null, making: true };
-    const here = AT_HOME.includes(step.id) ? atHome() : !!target;
+    look(step, now, home);
+    if (homeless(step, home)) return { ...told(HOMELESS, HOMELESS, onKey('KeyM'), MENU.make), label: '', at: null };
+    if (step.making && atHome() && building()) {
+      const text = app.input.device === 'touch' ? 'Tap the ground and place your first block.' : step.making;
+      const bare = app.tryUse('build')?.signs?.(['build.main'])[0] === app.input.glyph('build.bare.main');        // somebody builds with the keyboard alone, and there is another key for it
+      return { text, short: text, label: '', keys: known(step.makingKeys.map(id => (bare && id === 'build.main' ? 'build.bare.main' : id))), at: null, making: true };
+    }
+    const homely = AT_HOME.includes(step.id), here = homely ? atHome() : !!target, door = homely && !here && !!target;
+    const text = here ? step.say.replace('{thing}', target?.title.toLowerCase().replace(/^(?:the|an?) /, '') ?? '') : named(door ? step.door : step.away, home);
     return {
-      text: here ? step.say.replace('{thing}', target?.title.toLowerCase().replace(/^(?:the|an?) /, '') ?? '') : step.away,
-      short: step.short ?? step.title, label: step.label ?? target?.title ?? '', keys: keysFor(step, here), at: target && !building() ? at : null,        // nothing hangs before a wall somebody is working on
+      ...told(text, step.short ?? step.title, keysFor(step, here), homely && !here ? (home ? `Go to ${home.name}` : MENU.worlds) : step.menu),        // that button stands at the foot of the menu
+      label: door ? OWN_DOOR.label : step.label ?? target?.title ?? '', at: target && !building() ? at : null,        // nothing hangs before a wall somebody is working on
     };
   }
 
@@ -129,11 +169,12 @@ export function createGuide(shell) {
   }
 
   return {
-    line, button, ownDoor, atHome,
+    line, button, ownDoor, atHome, named,
     /** In a world somebody else made. */
     visiting: () => !!world() && !inCity() && !atHome(),
+    workshop: () => world()?.slug === WORKSHOP,
     /** What to say to a visitor here. */
-    visit: () => (!app.props.all(VISIT.prop).length && app.props.all(VISIT_BOOK.prop).length ? VISIT_BOOK : VISIT),
+    visit: () => (world()?.slug === WORKSHOP ? VISIT_SHOP : !app.props.all(VISIT.prop).length && app.props.all(VISIT_BOOK.prop).length ? VISIT_BOOK : VISIT),
     /** Metres to what the mark points at, Infinity when it points nowhere. */
     distance: () => (target ? Math.hypot(target.source.x - app.player.x, target.source.y - app.player.y, target.source.z - app.player.z) : Infinity),
     /** Another world, or nothing left to show. */

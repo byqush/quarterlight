@@ -148,6 +148,7 @@ export function createSafety(a) {
     if (warning && k.now() - warning.at < WARNED_DAYS * DAY) k.net.toUser(user.id, TELL.warned, { id: warning.id, reason: warning.reason, at: warning.at });
     if (isStaff(user)) k.net.toUser(user.id, TELL.news, { open: waiting(user) });
     if (user.role === 'admin' && k.store.get(`user:${user.id}`, 'host')) k.net.toUser(user.id, TELL.host, { now: false });
+    a.way.greet(user);
   }
   heard.watch('clock', greet);
   heard.watch('travel', greet);
@@ -158,6 +159,7 @@ export function createSafety(a) {
   function welcomeHost({ user }) {
     if (user.role !== 'admin') return;
     k.store.set(`user:${user.id}`, 'host', 1);
+    a.way.done(user.id, 'code');                                  // that card offers the recovery code itself
     k.net.toUser(user.id, TELL.host, { now: true });
   }
   k.bus.on('user:claim', welcomeHost);

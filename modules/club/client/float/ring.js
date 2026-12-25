@@ -34,8 +34,8 @@ void main() {
     if (row > 0.0 && row < 1.0) {
       vec2 at = vec2(fract(turn + uSlide) * ${COLS}.0, row * ${ROWS}.0), cell = floor(at), q = at - cell - 0.5;
       float px = max(fwidth(row) * ${ROWS}.0, 0.001);
-      float lit = smoothstep(0.3, 0.6, texture2D(uText, (cell + 0.5) / vec2(${COLS}.0, ${ROWS}.0)).r);
-      float dots = mix(smoothstep(0.5, 0.32, length(q)), 0.75, smoothstep(0.25, 0.8, px));          // far away the lamps melt into letters
+      float far = smoothstep(0.25, 0.8, px), lit = smoothstep(0.3, 0.6, texture2D(uText, mix(cell + 0.5, at, far) / vec2(${COLS}.0, ${ROWS}.0)).r);
+      float dots = mix(smoothstep(0.5, 0.32, length(q)), 0.75, far);          // far away the lamps melt into letters
       col = vec3(0.004, 0.004, 0.007) + vec3(0.012, 0.009, 0.006) * dots * (1.0 - smoothstep(0.2, 0.6, px)) + mix(BULB, vec3(1.0, 0.86, 0.6), 0.35) * lit * dots * 1.7;
     }
   }
@@ -69,7 +69,7 @@ void main() {
 export function createRing({ THREE, uniforms }) {
   const canvas = Object.assign(document.createElement('canvas'), { width: COLS, height: ROWS }), pen = canvas.getContext('2d', { willReadFrequently: true });
   const text = new THREE.CanvasTexture(canvas);
-  text.minFilter = text.magFilter = THREE.NearestFilter;
+  text.minFilter = text.magFilter = THREE.LinearFilter;     // near by the shader asks for the middle of a lamp, far away for what lies between them
   text.generateMipmaps = false; text.flipY = false; text.wrapS = THREE.RepeatWrapping;
 
   const h = O.h / 2, r = O.r, y = O.y, slide = { value: 0 };
@@ -97,9 +97,9 @@ export function createRing({ THREE, uniforms }) {
       said = words;
       pen.fillStyle = '#000'; pen.fillRect(0, 0, COLS, ROWS);
       if (words) {
-        pen.fillStyle = '#fff'; pen.font = '400 16px VT323'; pen.textBaseline = 'middle'; pen.textAlign = 'center';
-        const times = Math.max(1, Math.min(12, Math.floor(COLS / (pen.measureText(words).width + GAP))));
-        for (let i = 0; i <= times; i++) pen.fillText(words, Math.round(i * COLS / times), ROWS / 2 + 0.5);      // the first is cut in two by the seam and ends as the last
+        pen.fillStyle = '#fff'; pen.font = '400 16px VT323'; pen.textBaseline = 'alphabetic'; pen.textAlign = 'left';      // on whole lamps: half a lamp beside it, and an M is a block
+        const { width } = pen.measureText(words), times = Math.max(1, Math.min(12, Math.floor(COLS / (width + GAP))));
+        for (let i = 0; i <= times; i++) pen.fillText(words, Math.round(i * COLS / times - width / 2), 13);      // the first is cut in two by the seam and ends as the last
       }
       text.needsUpdate = true;
     },

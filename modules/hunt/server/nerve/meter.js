@@ -12,14 +12,18 @@ import { NERVE, REACH, RINGS, SITE, STATE, STEP } from '../../shared/defs/nerve.
 import { inHall } from './walk.js';
 import { FLAGS } from '../../../../shared/constants.js';
 
-export const TIMES = { wait: 20000, thanks: 1700, quiet: 2500, words: 3600, prize: 8200, told: 9800, empty: 20000, again: 5000 };
+// words: she speaks for nearly six seconds. prize: six more in which nobody asks for anything, the screen and what she said are what one came for.
+export const TIMES = { wait: 20000, thanks: 1700, quiet: 2500, words: 3600, prize: 15400, told: 17000, empty: 20000, again: 5000 };
 const TRIES = 60;                        // so often a quarter that could not be saved is tried again
 const PATIENCE = 5;                      // presses after which one more label lights up
-const WORDS = 'It only ever knew how to count down. Nobody waited to see what comes after.';
+export const WORDS = 'It only ever knew how to count down. Nobody waited to see what comes after.';
 const CASE = 'The meter is not the machine.', WALL = 'It has to stop somewhere.';
 
-/** prize(userId) at the end for everybody who was there -> the sentence they read, or null. pressed(player) after each press. late(player): came in when all was over. */
-export function createMeter(room, k, { prize, pressed, late = () => {} }) {
+/**
+ * owe(ids) in the moment it is over: write down whose it is. prize(userId) at the end for everybody who was there -> the sentence they read, or null.
+ * pressed(player) after each press. late(player): came in when all was over.
+ */
+export function createMeter(room, k, { prize, pressed, owe = () => {}, late = () => {} }) {
   const { shutter: s, door, upY: y } = SITE;
   let phase = 'asleep', until = 0, presses = 0, by = '', emptyAt = 0, shown = '', things = [], due = null, known = new Set();
 
@@ -53,6 +57,7 @@ export function createMeter(room, k, { prize, pressed, late = () => {} }) {
     tell();
     add(PROP.label, SITE.meter[0], y + 0.42 * SITE.big, SITE.meter[2] + 0.46 * SITE.big + 0.01, 0, { text: CASE, color: TAPE.teal, size: 0.2 });
     due = { at: now + TIMES.prize, ids: people.map(p => p.id) };
+    try { owe(due.ids); } catch (err) { k.log.error('Whose quarter of Nerve it is could not be written down:', err); }
     known = new Set(due.ids);
     room.after(TIMES.words, () => room.send(NERVE.words, { text: WORDS }));
     room.after(TIMES.prize + 400, () => { if (phase !== 'over') return; shutter(false); add('core:portal', door.x, y, door.z, door.yaw, { world: 'overglass', accent: '#ff7a3d' }); });

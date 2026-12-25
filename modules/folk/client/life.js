@@ -5,6 +5,7 @@
 import { ORDER } from '../../../shared/constants.js';
 import { hash } from '../../../shared/rng.js';
 import { every } from './lib.js';
+import { LOOKS } from '../shared/defs/life.js';
 import { createBirds } from './life/birds.js';
 import { createBeasts } from './life/beasts.js';
 import { createPassers } from './life/passers.js';
@@ -166,6 +167,22 @@ export function create(folk) {
     far: (x, y, z) => Math.hypot(x - eye.x, y - eye.y, z - eye.z),
   };
 
+  /** Tells the server once per arrival in the city that somebody can see the terrace now: not before the first light is over and whatever lay on the screen is gone. */
+  function greet() {
+    let waits = false, clear = 0;
+    app.bus.on('world:enter', () => { waits = true; clear = 0; });
+    app.bus.on('world:leave', () => { waits = false; });
+    app.engine.onUpdate(every(250, () => {
+      if (!waits) return;
+      const busy = app.store.get('mode') !== 'play' || !folk.inCity() || app.travel.busy || app.ui.anyOpen();      // the wardrobe lies over the first arrival
+      clear = busy ? 0 : clear + 1;
+      const first = document.querySelector('#ui')?.classList.contains('cinema');
+      if (clear < (first ? 17 : 3)) return;                                         // on the very first evening the light reaches the terrace just as the wing opens
+      waits = false;
+      app.net.request(LOOKS, {}).catch(() => {});
+    }), ORDER.FX);
+  }
+
   function update(dt) {
     const m = app.engine.camera.matrixWorld.elements;
     eye.x = m[12]; eye.y = m[13]; eye.z = m[14];
@@ -181,6 +198,7 @@ export function create(folk) {
       }
       app.bus.on('world:leave', () => { before.clear(); walkers.length = 0; for (const kind of kinds) kind.leave?.(); });
       app.engine.onUpdate(update, ORDER.FX);
+      greet();
     },
     /** For tests: the work of one frame, to be measured. */
     step: update,

@@ -22,7 +22,7 @@ const LOOKS = [
   { paint: 'enamel-pine', edge: 'enamel-apricot', art: ['enamel-apricot', 'enamel-pine'], sign: { color: '#0d1020', back: '#e3a673', frame: '#38d6c4' } },
 ];
 /** The uprights carry the names of games one can really play in the Tuppenny. pic: what stands on the screen where no news are shown. */
-const GAMES = [                                          // seven dots wide: that is what fits between the sides of the narrowest cabinet
+export const GAMES = [                                          // seven dots wide: that is what fits between the sides of the narrowest cabinet
   ['LAST TRAM', ['...t...', '..ttt..', 'bbbbbbb', 'btbtbtb', 'bbbbbbb', 'rrrrrrr', '.t...t.']],
   ['NIGHT WATCH', ['..bbb..', '.bb...t', 'bb.....', 'bb..t..', 'bb.....', '.bb...b', '..bbb..']],
   ['HOP THE GAP', ['..ttt..', '.t...t.', 't..b..t', 't.bbb..', 't..b..r', '.t...t.', '..ttt..']],

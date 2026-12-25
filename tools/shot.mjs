@@ -32,4 +32,4 @@ await main('node tools/shot.mjs --only core,race --world overglass --out .tmp/x.
     const file = await helpers.shot(path.resolve(opts.out));
     console.log(`${rel(file)}  ready in ${(helpers.loadMs / 1000).toFixed(1)} s, ${s.calls} draw calls, ${s.triangles.toLocaleString('en-US')} triangles, frame ${s.frameMs.toFixed(1)} ms`);
   });
-});
+}, { words: false });

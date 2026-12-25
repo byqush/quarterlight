@@ -113,6 +113,11 @@ export function createMachine({ app, inCity, inBelow }) {
     return m;
   }
 
+  function emptyUniforms() {
+    const list = (...v) => ({ value: Array.from({ length: ROOM }, () => new THREE.Vector4(...v)) });
+    return { uPivot: list(0, 0, 0, 0), uAxis: list(0, 1, 0, 0), uShine: list(0, 0, 0, 1) };
+  }
+
   /** Every look is cut once: two wheels with the same number of teeth share their shape. */
   function shapeOf(type, data) {
     const key = JSON.stringify([type, data.teeth, data.color, !!data.carry, type === 'hub:gear' && data.carry && Math.sign(data.speed)]);
@@ -130,8 +135,7 @@ export function createMachine({ app, inCity, inBelow }) {
   function build(group) {
     const cut = group.map(r => shapeOf(r.prop.type, r.data)), count = cut.flat().reduce((n, p) => n + p.position.length / 3, 0);
     const position = new Float32Array(count * 3), normal = new Float32Array(count * 3), color = new Float32Array(count * 3), part = new Float32Array(count * 2);
-    const uniforms = { uPivot: { value: [] }, uAxis: { value: [] }, uShine: { value: [] } }, box = new THREE.Box3();
-    for (let i = 0; i < ROOM; i++) { uniforms.uPivot.value.push(new THREE.Vector4()); uniforms.uAxis.value.push(new THREE.Vector4(0, 1, 0, 0)); uniforms.uShine.value.push(new THREE.Vector4(0, 0, 0, 1)); }
+    const uniforms = emptyUniforms(), box = new THREE.Box3();
     let o = 0;
     group.forEach((rec, i) => {
       const { prop, data } = rec, k = prop.scale || 1, slides = prop.type === 'hub:piston', lay = layOf(THREE, prop.type, data);
@@ -171,6 +175,12 @@ export function createMachine({ app, inCity, inBelow }) {
     for (const rec of all) shine(rec);
   }
   const soon = () => { dueAt ||= performance.now() + SETTLE_MS; };
+  // The machine is cut a moment after somebody has arrived. Its shader is ordered while the title stands, or the first look at the city would wait for it.
+  app.engine._later?.([() => {
+    const g = new THREE.BufferGeometry();
+    for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['aPart', 2]]) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(3 * size), size));
+    return new THREE.Mesh(g, material(emptyUniforms()));
+  }]);
 
   // ── the light they stand in ─────────────────────────────────────────────
   /** A great wheel is looked at in five places: its middle is often inside the shaft that carries it. */

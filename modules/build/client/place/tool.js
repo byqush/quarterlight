@@ -5,8 +5,10 @@ import { FAR as SAY, LIMIT, TONE } from '../../shared/ids.js';
 import { orient } from '../../shared/orient.js';
 import { sizeOf, sizeText, volumeOf } from '../../shared/volume.js';
 import { bodiesNow, bodyIn } from '../bodies.js';
+import { MARQUEE, marqueeStays } from '../marquee.js';
 import { MODES, cellsOf, countCells, drawnBox, planeOf, trim } from './box.js';
 import { createFront } from './front.js';
+import { createGap } from './gap.js';
 
 const HOLD_MS = 170;                 // shorter than this is a click, however much the hand trembles or the feet walk
 const LINGER_MS = 130;               // a preview stays until the real blocks have been drawn in its place
@@ -18,11 +20,12 @@ const PLAIN = new Set([SHAPE.CUBE, SHAPE.SLAB, SHAPE.POST, SHAPE.PLATE]);       
 /** tag: { size(text, detail), say(text), hide() }, the words under the crosshair. feel: see feel.js. lesson: see lesson.js. redraw: the strip of the bar has to ask again. */
 export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
   const { aim } = core, point = [0, 0, 0], reach = [0, 0, 0], hover = { x: NaN, y: 0, z: 0, cell: 0, at: 0, face: -1 };
-  const front = createFront(app, core);
+  const front = createFront(app, core), gap = createGap(app, core);
+  const going = new Set();               // ids of things that are being taken away
   let drag = null, mode = 0, lingers = 0, fresh = 0;
 
   /** Where a click works: a flower or a tuft of grass in the crosshair comes first, then whatever stands behind it. */
-  const spot = () => aim.plant ?? front() ?? aim;
+  const spot = () => gap.find() ?? aim.plant ?? front() ?? aim;
   const reached = () => aim.plant ?? aim;                                         // to take away there has to be something in the crosshair
 
   // ── who stands where ──────────────────────────────────────────────────
@@ -40,7 +43,7 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
 
   /** The face that the crosshair rests on, as a flat square of light. */
   function face(tone, on) {
-    if (on.kind === 'front') { core.frames.set('place:face', { min: [...on.at], max: on.at.map(v => v + 1) }, { color: tone, exact: true, width: 0.8 }); return; }
+    if (on.kind === 'front' || on.kind === 'gap') { core.frames.set('place:face', { min: [...on.at], max: on.at.map(v => v + 1) }, { color: tone, exact: true, width: 0.8 }); return; }
     if (aim.plant) {                                                                  // the whole cell: right takes the plant, left puts the block into its place
       core.frames.set('place:face', { min: [...aim.plant.cell], max: aim.plant.cell.map(v => v + 1) }, { color: tone, exact: true, width: 0.8 });
       return;
@@ -52,13 +55,13 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
   }
 
   function look() {
-    const now = performance.now(), on = spot(), cell = on.inside ? core.cell(on) : 0, [x, y, z] = on.at;
+    const now = performance.now(), less = core.way === 'alt', on = less ? reached() : spot(), cell = on.inside && !less ? core.cell(on) : 0, [x, y, z] = on.at;
     const code = on !== aim ? -2 : aim.kind === 'block' ? aim.normal[0] + 2 * aim.normal[1] + 3 * aim.normal[2] + aim.height * 10 : -1;
     if (hover.x === x && hover.y === y && hover.z === z && hover.cell === cell && hover.face === code && now - hover.at < LOOK_MS) return;
     Object.assign(hover, { x, y, z, cell, at: now, face: code });
     const blocked = cell !== 0 && bodyIn(x, y, z, cell, bodies(), app.voxels.info.solid) !== null;
     face(blocked || !cell ? TONE.rose : TONE.bulb, on);
-    if (!cell) { hover.seen = ''; app.voxels.ghost('build:place', null); return; }
+    if (!cell) { hover.seen = ''; app.voxels.ghost('build:place', null); return; }                 // also while a finger is about to take away
     const { cells } = cut([x, y, z, cell], false), seen = cells.join();
     if (seen === hover.seen && !hover.dirty) return;
     hover.seen = seen; hover.dirty = false;
@@ -72,12 +75,24 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
     fresh = performance.now() + LINGER_MS;
   }
 
+  /** A boulder in the way of a wall: one does not want to change the tool for it. What cannot be set again by hand, and the marquee, need more than a click in passing. */
+  async function clear({ id, type }) {
+    const def = app.reg.props.get(type), name = def?.title ?? 'Thing';
+    if (type === MARQUEE) { refuse(marqueeStays(app)); return; }
+    if (def?.hidden) { refuse(`Nobody can set this by hand again: ${name}. Only the tool "Things" takes it away.`); return; }
+    if (going.has(id)) return;                                                       // asked for already, and the answer is on its way
+    going.add(id);
+    try { await core.things.remove([id], { label: `Taking away: ${name}` }); } finally { going.delete(id); }
+  }
+
   // ── a press ───────────────────────────────────────────────────────────
-  function press(button) {
-    const remove = button === 'alt', on = remove ? reached() : spot();
+  function press(button, finger) {
+    const remove = button === 'alt', on = remove ? reached() : spot(), thing = remove && aim.kind !== 'prop' ? aim.seen() : null;
+    if (thing) { clear(thing); return; }                                             // a bush or a wall lamp: one looks through it to build, and at it to take it away
     if (on === aim && (remove ? aim.kind !== 'block' : !aim.inside)) {
       if (aim.kind === 'none') refuse(remove ? SAY.take : SAY.place);
-      else if (remove) refuse(aim.kind === 'prop' ? 'That is a thing. The tool "Things" takes it away.' : 'There is no block.');
+      else if (remove && aim.prop) clear(aim.prop);
+      else if (remove) refuse('There is no block.');
       else refuse(SAY.edge);
       return;
     }
@@ -89,9 +104,9 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
       if (!remove) show(cells);
     } else if (met) refuse(standing(met));
     drag = {
-      button, remove, entry, start, end: [...start], plane: planeOf(on, remove), from: on.point.map(Math.floor), depth: 1, cell, at: performance.now(),
+      button, remove, entry, start, end: [...start], plane: planeOf(on, remove), from: on.point.map(Math.floor), depth: 1, cell, at: finger ? -Infinity : performance.now(),
       view: { look: [...aim.dir], normal: on.kind === 'air' ? null : [...on.normal], height: on.height }, moved: false, dirty: false, box: null, count: 0,
-    };
+    };                                                                               // a finger has waited for its ring already, so for it a drawing begins at once
     hover.dirty = true;
     redraw();
   }
@@ -147,6 +162,7 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
       if (slow) { core.history.push(d.entry); learn(d); return; }                            // its first cells may still have to wait their turn
     }
     if (d.entry.cells.length) { core.history.push(d.entry); learn(d); }
+    if (d.remove && d.entry.cells.length === 5) gap.taken([...d.start]); else if (!d.remove) gap.placed(d.start);
   }
 
   const learn = d => lesson.deed(d.remove ? 'take' : 'place', d.moved && d.box ? sizeOf(d.box) : null, MODES[mode].id === 'hollow');
@@ -180,7 +196,8 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
   const turns = () => { const def = core.block(); return !!def && (!PLAIN.has(core.shape) || !!def.push); };
 
   return {
-    id: 'blocks', title: 'Blocks', icon: 'blocks', order: 10, takes: 'block',
+    id: 'blocks', title: 'Blocks', icon: 'blocks', order: 10, takes: 'block', through: true,
+    glass: { ways: ['Place', 'Take away'], hold: 'draw', tells: way => (way === 'alt' ? 'Tap a block and it goes. Hold, then drag, for many.' : 'Tap to place. Hold until the ring is full, then drag to draw.') },
     exit() {
       if (drag) { const d = letGo(); if (d.entry.cells.length) core.history.push(d.entry); }      // the ground may be gone already: what stands, stands
       rest();
@@ -202,9 +219,9 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
     },
     pointer(e) {
       if (e.button === 'pick') { if (e.down && !drag && core.pick?.()) app.audio.play('ui:tab'); return; }
-      if (e.down) { if (drag) cancel(); else press(e.button); return; }
+      if (e.down) { if (drag) cancel(); else press(e.button, e.finger); return; }
       if (!drag || drag.button !== e.button) return;
-      if (e.cancelled && drag.moved) cancel(); else finish();
+      if (e.cancelled && (drag.moved || e.finger)) cancel(); else finish();
     },
     wheel(step, e) {
       if (!drag) return false;
@@ -225,7 +242,7 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
     hud() {
       const fill = { keys: ['build.extra'], text: MODES[(mode + 1) % MODES.length].make };
       if (drag) {
-        const up = drag.plane.axis === 1 && drag.plane.grow > 0, go = { text: app.input.device === 'touch' ? 'Let go' : drag.remove ? 'Let go to take away' : 'Let go to build', keys: [] }, stop = { text: 'Cancel', keys: [drag.remove ? 'build.main' : 'build.alt'] };
+        const up = drag.plane.axis === 1 && drag.plane.grow > 0, go = { text: drag.remove ? 'Let go to take away' : 'Let go to build', keys: [] }, stop = { text: 'Cancel', keys: [drag.remove ? 'build.main' : 'build.alt'] };
         return [
           { ...(drag.remove ? stop : go), press: 'build.main' }, { ...(drag.remove ? go : stop), press: 'build.alt' },
           { keys: ['build.prev'], text: up ? 'Higher' : 'Thicker' }, { keys: ['build.next'], text: up ? 'Lower' : 'Thinner' }, fill,
@@ -233,8 +250,8 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
       }
       return [
         { keys: ['build.main'], text: 'Place, hold to draw' }, { keys: ['build.alt'], text: 'Take away' }, { keys: ['build.pick'], text: 'Take one like this' },
-        // The bar has buttons for these two; on glass, where there are no keys to learn, once is enough.
-        ...(app.input.device === 'touch' ? [] : [{ keys: ['build.shape'], text: 'Shape' }, ...(turns() ? [{ keys: ['build.turn'], text: 'Turn' }] : [])]), ...(mode ? [{ keys: ['build.extra'], text: `Boxes: ${MODES[mode].title.toLowerCase()}` }] : []),
+        // With fingers the shape has a large button of its own, and what turns has both here.
+        ...(core.glass ? [] : [{ keys: ['build.shape'], text: 'Shape' }]), ...(turns() ? [{ keys: ['build.turn'], text: 'Turn' }] : []), ...(core.glass && core.shape ? [{ keys: ['build.tip'], text: 'Upside down', on: core.tip }] : []), ...(mode ? [{ keys: ['build.extra'], text: `Boxes: ${MODES[mode].title.toLowerCase()}` }] : []),
       ];
     },
     /** What is being drawn, for tests and the curious. */

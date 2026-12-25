@@ -3,11 +3,12 @@
 // neither, as on a phone, the line right below the title bar.
 const MANY = 4;                 // messages at once
 const IN_HEAD = 20, BESIDE = 18;   // rem of free width that a message needs in a title bar, and beside a panel
+const GAP = 8;                  // px between what hangs at the upper edge and a question below it
 const WIDEST = 44, CORNER = 24, BELOW = 34;    // rem, the widest a message gets in each place
 
 export function createLane(root, layers, lane, roomChanged) {
   const topSlot = layers.hud.querySelector('.at-top'), rightSlot = layers.hud.querySelector('.at-right');
-  let where = '';
+  let where = '', lowest = -1;
   const px = (name, value) => root.style.setProperty(`--toast-${name}`, value === null ? 'auto' : `${Math.round(value)}px`);
 
   /** What stands in a title bar, as [left, right] of the free part behind the name. */
@@ -46,13 +47,20 @@ export function createLane(root, layers, lane, roomChanged) {
     if (next !== where) { where = next; root.dataset.toasts = next; roomChanged(); }
     // In the world they begin below whatever stands over them: a banner always, the compass on a narrow screen.
     const left = lane.offsetLeft, right = left + lane.offsetWidth;
-    let low = 0;
+    let low = 0, edge = topSlot.offsetTop;
     const sign = layers.banner.lastElementChild;                    // while it hangs there, the compass is not to be seen
     // The slot itself is a row of the grid and half as high as the window, so its parts are asked.
-    for (const el of sign ? [sign] : topSlot.children) {
+    for (const el of topSlot.children) if (el.offsetHeight) edge = Math.max(edge, el.offsetTop + el.offsetHeight + GAP);
+    // A sign lies over all of that, and a question has to be read while it hangs. One that fills the window is a scene, and nobody asks into it.
+    // A phone held sideways has no room for both: there the sign is not seen meanwhile (small.css of the shell).
+    if (sign?.offsetHeight && root.dataset.shape !== 'wide' && sign.offsetHeight < root.clientHeight / 2) edge = Math.max(edge, sign.offsetTop + sign.offsetHeight + GAP);
+    if (edge !== lowest) root.style.setProperty('--top-low', `${lowest = edge}px`);       // before the rest: on a small screen a question of another player hangs from there
+    const hung = root.dataset.screen !== 'small' ? [] : [...rightSlot.children].filter(el => el.offsetHeight && getComputedStyle(el).position === 'absolute');
+    for (const el of sign ? [sign, ...hung] : [...topSlot.children, ...hung]) {
       if (!el.offsetHeight) continue;
-      const from = el === sign ? el.offsetLeft - el.offsetWidth / 2 : el.offsetLeft;             // a banner is centred by a transform
-      if (from < right && from + el.offsetWidth > left) low = Math.max(low, el.offsetTop + el.offsetHeight);
+      // A banner, a hint and a question are centred by a transform, and the hint takes no width in its column.
+      const width = el.offsetWidth || (el.firstElementChild?.offsetWidth ?? 0), from = el === sign || hung.includes(el) || !el.offsetWidth ? el.offsetLeft - width / 2 : el.offsetLeft;
+      if (from < right && from + width > left) low = Math.max(low, el.offsetTop + el.offsetHeight);
     }
     root.style.setProperty('--toast-top', low ? `${low + 12}px` : '0px');
     // And whatever stands at the right edge, such as an invitation, begins below the toasts when there is no room for both side by side.

@@ -1,7 +1,8 @@
 // The Repair Shop, in the browser: bodies for its things, and what one sees and hears when something happens. It decides nothing and knows no answer. Owner: W13.3.
-import { MEMORY, ROOMS } from '../shared/defs/memory.js';
+import { CORNER, FLOOR, MEMORY, ROOMS, X0, inBox } from '../shared/defs/memory.js';
 import { SLUG } from '../shared/ids.js';
 import * as doors from './memory/doors.js';
+import * as hall from './memory/hall.js';
 import * as shop from './memory/shop.js';
 import * as things from './memory/things.js';
 import { createMood } from './memory/mood.js';
@@ -9,6 +10,7 @@ import { defineSounds } from './memory/sounds.js';
 import { pointOf } from './lib.js';
 
 const FLICKER_MS = 1150;
+const SETTLED_MS = 550;                   // after that a body on a seat keeps its place, and only the head follows the view
 const TASK = 'hunt.memory';              // id of the line in the objective
 
 export function create(hunt) {
@@ -23,7 +25,10 @@ export function create(hunt) {
     cabinet: things.cabinet, stool: things.stool, 'folding-table': things.table, 'bulb-string': things.bulbString, footprints: things.footprints,
     clock: things.clock, cups: things.cups, seat: things.seat, lamp: things.lamp, 'evening-clock': things.clock, 'evening-cups': things.cups, 'evening-seat': things.seat, 'evening-lamp': things.lamp, 'evening-coin': things.looseCoin,
     'corner-bits': things.bits, tag: things.tag, order: things.order,
+    set: hall.radio, sorting: hall.sorting, 'next-sign': hall.nextSign, patient: hall.patient, trolley: hall.trolley, sheet: hall.sheet, ladder: hall.ladder, pegs: hall.pegs, mat: hall.mat,
   })) model(id, (kit, data) => make(kit, data));
+  model('beam', kit => hall.beam(kit, app), { update: view => view.userData.rest(hunt.calm()) });
+  model('window-seat', kit => hall.windowSeat(kit), { use: sitDown });
 
   model('screen-door', (kit, data) => doors.screenDoor(kit, app, data), { update: (view, prop) => doors.dressDoor(app.props.kit, view, seen.has(prop.data.room), hunt.calm()) });
   const shutter = up => ({ update(view) { const now = seen.size; if (view.userData.shown === now) return; view.userData.shown = now; doors.dressShutter(app.props.kit, view, seen); }, up });
@@ -36,6 +41,37 @@ export function create(hunt) {
   model('left-quarter', kit => doors.leftQuarter(kit), { update(view, prop, dt, t) { if (hunt.calm()) return; view.userData.turning.rotation.y = t * 0.8; view.userData.turning.position.y = 0.12 + Math.sin(t * 1.6) * 0.02; } });
   model('tape', things.tape, { use: listen });
   model('switch', things.lightSwitch, { use: async prop => { app.audio.play('hunt:memory-lever', { at: pointOf(prop, [0, 0.2, 0]) }); await app.props.use(prop.id); } });
+
+  /**
+   * Whoever sits by the window looks out of it, over their own shoulder: the body faces the room, as on every bench, and there is no place for a lens between its
+   * back and the glass. The eye goes into the room and keeps the whole window in the picture; the view turns behind that, once the body has settled, and whoever looks around has it back.
+   */
+  async function sitDown(prop) {
+    const { player } = app, nx = Math.sin(prop.yaw), nz = Math.cos(prop.yaw);
+    if (player.mode === 'seat') return;
+    await app.use('core.seats').sit(prop);
+    if (player.mode !== 'seat' || !player.seat || app.camera.mode !== 'third') return;
+    const { at: seat, x, y, z } = player.seat;                             // the place, and where one stood before
+    const across = (seat[0] - prop.x) * nz - (seat[2] - prop.z) * nx;      // from a place at one end one looks towards the other
+    const to = prop.yaw + across * 0.2;
+    let at = 0, yaw = null;
+    const off = app.camera.push('hunt.window', {
+      update(cam, dt) {
+        const k = cam.aspect > 1.2 ? 0 : 1, mx = prop.x + (seat[0] - prop.x) * k, mz = prop.z + (seat[2] - prop.z) * k;      // an upright picture is too narrow for all of it
+        cam.position.set(mx + nx * 4, seat[1] + 1.55, mz + nz * 4);
+        cam.lookAt(mx, seat[1] + 1.7, mz);
+        at += dt * 1000;
+        if (player.mode !== 'seat') off();
+        else if (yaw !== null) { if (Math.abs(player.yaw - yaw) + Math.abs(player.pitch + 0.04) > 0.03) off(); } else if (at > SETTLED_MS) {
+          player.pitch = -0.04;
+          player.teleport(...seat);                                        // sent there anew, so that the arm of the camera begins anew, too
+          player.setMode('seat', { at: seat, yaw: Math.atan2(Math.sin(to), Math.cos(to)) });
+          Object.assign(player.seat, { x, y, z });                         // whoever gets up stands where they stood before
+          yaw = player.yaw;
+        }
+      },
+    }, { blend: hunt.calm() ? 0 : 600 });
+  }
 
   /** How bright the grey light is: it stumbles after a wrong try, or only sinks and rises for whoever wants steady light. */
   function buzz() {
@@ -90,8 +126,16 @@ export function create(hunt) {
     tasks();
     mood.say('');
     app.audio.play('hunt:memory-warm');
+    lookBack();
     setTimeout(() => { if (evening) speak(line); }, 3400);
   });
+  /** Whoever pulls the switch looks at the wall it hangs on. The colour comes back behind them, so the eye turns round once, over the whole room to her cabinet. */
+  function lookBack() {
+    const { x, y, z } = app.player, look = [X0 + 64.6, FLOOR + 1.2, 50.8];
+    if (!inBox(CORNER.box, x, z)) return;
+    const from = [X0 + 66.4, FLOOR + 2.7, 59], to = [X0 + 65.7, FLOOR + 2.3, 57.2];
+    app.camera.path(hunt.calm() ? [{ at: from, look, t: 0 }, { at: from, look, t: 5200 }] : [{ at: [x, y + 1.8, z], look: [X0 + 62, FLOOR + 1.4, 56], t: 0 }, { at: from, look, t: 1300 }, { at: to, look, t: 5200 }]).catch(() => {});
+  }
 
   app.bus.on('prop:remove', ({ prop }) => {
     if (prop?.type !== 'hunt:tag' || !evening || app.travel.busy) return;

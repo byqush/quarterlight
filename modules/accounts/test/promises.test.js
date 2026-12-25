@@ -125,12 +125,33 @@ test('in the browser: the card of the host, and a farewell that nothing disturbs
     await sleep(1500);
     assert.equal(await card.count(), 0, 'not over the page with the code');
     await app(app => app.ui.closeAll());
-    await card.waitFor({ timeout: 5000 });
-    await card.getByRole('button', { name: 'Show me the Front desk' }).click();
-    await page.locator('#panel-accounts-desk').waitFor();
+    await card.waitFor({ timeout: 15000 });
+    // Waved away it stays away in this visit, whatever happens to the server, and comes back with the next one: a visit is a tab.
+    await page.keyboard.press('Escape');
+    const { me } = await app(app => ({ me: app.store.get('me').id })), hello = () => app(() => new Promise(resolve => { const off = window.app.bus.on('net:back', () => { off?.(); resolve(); }); }));
+    const back = hello();
+    s.kernel.net._userSockets(me)[0].terminate();
+    await back;
+    await sleep(4500);
+    assert.equal(await card.count(), 0, 'not again after a new connection');
+    await app(() => sessionStorage.removeItem('ql.accounts.host'));
+    const again = hello();
+    s.kernel.net._userSockets(me)[0].terminate();
+    await again;
+    await card.waitFor({ timeout: 20000 });
+    await card.getByRole('button', { name: 'Print a recovery code' }).click();
+    const secret = page.locator('.accounts-account input[name=password]');
+    await secret.waitFor();
+    await wait(() => document.activeElement?.name === 'password');
+    await page.keyboard.type(PASS);
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'I have written it down' }).waitFor();             // she does not say so, and leaves with the code still on the page
     await app(app => {
       app.ui.closeAll();
-      window.dials = 0;
+      window.dials = 0; window.kept = 0; window.told = [];
+      const { toast } = app.ui;
+      app.ui.toast = (text, ...more) => { window.told.push(text); return toast(text, ...more); };
+      setInterval(() => { if (/place is kept/.test(document.body.innerText)) window.kept++; }, 60);
       window.WebSocket = class extends WebSocket { constructor(...a) { super(...a); window.dials++; } };
       app.use('accounts').you('account');
     });
@@ -141,6 +162,8 @@ test('in the browser: the card of the host, and a farewell that nothing disturbs
     await wait(() => document.body.innerText.includes('GOODNIGHT, VERA'));
     await sleep(1800);                                             // the farewell lasts 4.6 s, then the title comes
     assert.equal(await app(() => window.dials), 0, 'the browser does not knock again after leaving');
+    assert.equal(await app(() => window.kept), 0, 'no place is kept for somebody who has just left for good');
+    assert.deepEqual(await app(() => window.told), [], 'and nobody is reminded of a code that opens nothing any more');
     assert.equal(await page.locator('#ql-halt').count(), 0);
   });
 });

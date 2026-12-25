@@ -212,6 +212,7 @@ export function createMirror(app, parts) {
       tabId = id;
       tab = MAKE[id]?.() ?? createPlain(app, { tab: id, get: room.look, change: room.change, focus: room.focus, thumbs, memory, hidden, uncover: slot => room.wear(slot, null, { focus: VIEW_OF[slot], react: VIEW_OF[slot] }) });
       for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.tab === id));
+      tabs.querySelector(`[data-tab=${id}]`).scrollIntoView({ block: 'nearest', inline: 'nearest' });       // large letters on a phone: the last names stand beyond the edge
       body.replaceChildren(tab.el);
       body.scrollTop = 0;
       stage.focus(tab.view());
@@ -231,7 +232,7 @@ export function createMirror(app, parts) {
       paintDots();
       go.append('Step through');
       const sign = h('div.avatars-mirror-sign', null, h('div.field', null, h('span.field-label', null, 'Your colour'), dots), h('div.field', null, h('span.field-label', null, 'Your initials'), initials));
-      foot.append(h('div.avatars-mirror-go', null, wrong, h('button.ghost', { 'data-act': 'skip', onclick: leave }, 'Skip'), go));
+      foot.append(wrong, h('div.avatars-mirror-go', null, h('button.ghost', { 'data-act': 'skip', onclick: leave }, 'Skip'), go));
       fold = () => {
         tabs.querySelector('[data-tab=sign]').hidden = !small.matches;
         if (small.matches) signPage.append(sign); else foot.prepend(sign);

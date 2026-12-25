@@ -71,6 +71,7 @@ export function create(eco) {
     if (!builds) k.fail('You cannot build in this world, so its cases are not yours to fill.');
     const stack = k.inventory.get(stackId), def = goods.defOf(stack?.item);
     if (!def || stack.userId !== user.id) k.fail('You do not have that any more.');
+    if (def.data?.gift === 'parcel') k.fail('That one is for somebody else, not for a case.');
     const own = single(def) ? stack.id : null, moved = own ? db.all('SELECT * FROM economy_cases WHERE user_id = ? AND stack = ? AND prop <> ?', user.id, own, id) : [];
     db.tx(() => {
       db.run('DELETE FROM economy_cases WHERE prop = ?', id);

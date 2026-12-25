@@ -45,4 +45,4 @@ await main('node tools/bots.mjs --n 40 --world overglass --seconds 60', SPEC, as
   } finally {
     if (own) { own.leaving = true; await own.stop(); }
   }
-});
+}, { words: false });

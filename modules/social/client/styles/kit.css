@@ -45,10 +45,14 @@ button.social-link:active:not(:disabled) { transform: none; box-shadow: none; }
 .social-ask-head > .icon { margin-top: 0.1rem; color: var(--tone); }
 .social-ask strong { display: block; font-size: var(--t-lg); line-height: 1.25; }
 .social-ask p { margin-top: 0.15rem; color: var(--paper-dim); line-height: 1.35; }
-.social-ask-keys { display: flex; gap: var(--s2); margin-top: 0.7rem; }
+.social-ask-keys { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: 0.7rem; }
+.social-ask-keys button { white-space: nowrap; }                     /* the signs of a gamepad are long: the second button goes below the first before its words break */
 .social-ask-keys kbd { height: 1.4em; min-width: 1.4em; padding: 0 0.3em; }
-.social-fuse { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--tone); transform-origin: left; animation: social-fuse var(--fuse) linear forwards !important; animation-duration: var(--fuse) !important; }
+.social-fuse { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--tone); transform-origin: left; animation: social-fuse var(--fuse) linear var(--late, 0s) forwards !important; animation-duration: var(--fuse) !important; }
 @keyframes social-fuse { to { transform: scaleX(0); } }
+/* above an open panel, in the corner where the fewest buttons are */
+.social-asks.is-over { position: absolute; right: max(var(--s5), var(--safe-r)); bottom: max(var(--s5), var(--safe-b)); z-index: calc(var(--z-panel) + 1); }
+.social-asks.is-over > .social-ask { pointer-events: auto; }
 
 /* ── the People panel ────────────────────────────────────────────────────────────────────────────────────── */
 .panel-body.social-people { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); padding: 0; overflow: hidden; }
@@ -76,18 +80,4 @@ button.social-link:active:not(:disabled) { transform: none; box-shadow: none; }
 /* On a phone they come one after the other: two are higher than a low window, and upright they take the whole middle. */
 @media (max-width: 760px), (max-height: 520px) and (orientation: landscape) {
   .social-ask:not(.is-top) { display: none; }
-}
-
-/* A phone held sideways: below the dock there is no room for a question, so it stands where the messages do, left of the dock and right of the crosshair,
-   and below whatever hangs up there: the coins, a line in the middle, the messages themselves (client/kernel/ui-lane.js measures the last two). */
-@media (max-height: 520px) and (orientation: landscape) {
-  #ui[data-device=touch] [data-hud='social.asks'] {
-    --column: calc(max(var(--s4), var(--safe-t)) + var(--hud-tr, 3rem) + var(--s4));                 /* where the right column begins, --toast-room counts from there */
-    position: absolute; right: calc(max(var(--s5), var(--safe-r)) + var(--dock)); top: max(var(--column), var(--toast-top, 0px), calc(var(--column) + var(--toast-room, 0px) + var(--s2)));
-  }
-  #ui[data-device=touch]:has(.social-ask) [data-hud='shell.objective'] { display: none; }       /* it would run under the card. Its reading time waits meanwhile */
-  #ui[data-device=touch] .social-asks { width: min(20rem, calc(50vw - var(--dock) - 2.2rem)); }
-  .social-ask { padding: 0.55rem 0.8rem 0.75rem; font-size: var(--t-sm); }
-  .social-ask strong { font-size: var(--t-md); }
-  .social-ask-keys { margin-top: 0.5rem; }
 }

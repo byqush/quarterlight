@@ -291,7 +291,7 @@ export function createHttp(kernel) {
     return { server: { name: NAME, version: VERSION, protocol: PROTOCOL }, me: c.user && users._me(c.user), modules: kernel.modules._boot() };
   });
   /** A guest who types their own name means themselves. A new person of that name would leave the old one behind for good, with coins, things and worlds: nobody signs in without a password. */
-  const isMyName = c => !!c.user?.guest && users.byName(c.body.name)?.id === c.user.id;
+  const isMyName = c => !!c.user?.guest && users._isNameOf(c.user, c.body.name);
   add('POST', '/api/guest', { rate: [240, 60], schema: { name: NAME_RULE, another: 'bool?' } }, async c => {
     if (c.body.another || !isMyName(c)) return welcome(c, users._guest(c.body.name, c.ip, c.body.another));
     users._renewSession(c.req, c.res);             // the session stays: with a new one, an answer that gets lost on the way would lock the guest out for good

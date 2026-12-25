@@ -41,7 +41,7 @@ export function wiring(k, { engine }) {
 
   function tryInput(graph, node, port, player) {
     if (port.kind !== 'level') { engine.feed(graph.room, node.id, port.id, undefined, player); return; }
-    const wired = graph.wired(node, port.id), value = wired || !RUNS_ALONE.has(port.id);
+    const alone = RUNS_ALONE.has(port.id) || (port.id === 'light' && !!(node.def.lamp || node.data.start)), wired = graph.wired(node, port.id), value = wired || !alone;      // a lamp that is lit already goes dark for a moment
     blip(node, `in ${port.id}`, () => {
       if (wired && node.on(port.id)) { const box = node.inputs[port.id]; box.flip = !box.flip; graph.relevel(node, port, player); } else graph.feed(node, port, 'level', value, player, HAND);
       graph.run();

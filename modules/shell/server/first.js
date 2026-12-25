@@ -1,6 +1,6 @@
 // The first ten minutes: which steps a player has taken. Owner: W18.2.
 // A step counts whenever it really happens, in any order, also while the guide is switched off. The server sees all of them for itself
-// except walking, which is worth nothing. Coins are paid once in a lifetime.
+// except walking, and the use of things that ask nothing of the server: those a browser reports, because they are worth nothing. Coins are paid once in a lifetime.
 //
 // TOUR { state: 'on' | 'skipped' | 'finished', done: [stepId], step: the current one or null,
 //        steps: [stepId] all that can be taken here, home: { id, name } of the newest own world or null, paid: the reward has been given,
@@ -9,7 +9,7 @@
 // The last step often comes with a badge and coins of its own: those of the marquee. So the prize waits for the last sign on the screen, and the badge
 // for the tour until it is quiet after that. Nobody has to trust the browser for it: whoever never says so gets both a little later, one after the other.
 import { MSG, SCHEMA, TOLD } from '../shared/ids.js';
-import { OWN_DOOR, PRIZE, STEPS, nextStep, offered, stepOf } from '../shared/steps.js';
+import { NO_FIRST_VISIT, OWN_DOOR, PRIZE, STEPS, nextStep, offered, stepOf } from '../shared/steps.js';
 
 const HUB = 'overglass';
 const DOORS = 60;                  // own worlds a browser is told about
@@ -55,13 +55,16 @@ export function create(k) {
   }
   const allDone = (steps, tour) => steps.every(s => tour.done.includes(s.id));
 
+  /** Doors nobody is led to: by their address and by their id, because a door may carry either. */
+  const notThere = () => [HUB, ...NO_FIRST_VISIT].flatMap(slug => { const w = k.worlds.bySlug(slug); return w ? [slug, w.id] : slug === HUB ? [slug] : []; });
+
   function view(userId, tour) {
-    const steps = forBrowser(userId), worlds = k.worlds.list({ owner: userId, sort: 'new', limit: DOORS }), [home] = worlds, hub = k.worlds.bySlug(HUB);
+    const steps = forBrowser(userId), worlds = k.worlds.list({ owner: userId, sort: 'new', limit: DOORS }), [home] = worlds;
     const here = k.rooms.ofUser(userId)?.world, where = here && here.ownerId === userId ? 'home' : '';
     return {
       state: tour.state, done: STEPS.filter(s => tour.done.includes(s.id)).map(s => s.id), step: tour.state === 'on' ? nextStep(steps, tour.done, where)?.id ?? null : null,
       steps: steps.map(s => s.id), home: home ? { id: home.id, name: home.name } : null, paid: tour.paid || (tour.owed === 'all' && allDone(onServer(), tour)),
-      liked: !!tour.liked, seen: !!tour.seen, lit: worlds.filter(w => w.visibility === 'public').map(w => w.id), novisit: [HUB, ...(hub ? [hub.id] : []), ...worlds.map(w => w.id)],
+      liked: !!tour.liked, seen: !!tour.seen, lit: worlds.filter(w => w.visibility === 'public').map(w => w.id), novisit: [...notThere(), ...worlds.map(w => w.id)],
     };
   }
 

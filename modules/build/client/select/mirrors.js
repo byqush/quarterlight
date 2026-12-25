@@ -75,7 +75,7 @@ export function createMirrors(app, core, label) {
   app.bus.on('world:leave', () => { if (on) set(null); chosen = false; });
 
   core.addTool({
-    id: 'symmetry', title: 'Symmetry', icon: 'flip-horizontal-2', order: 35,
+    id: 'symmetry', title: 'Symmetry', icon: 'flip-horizontal-2', order: 35, through: true, glass: { hold: 'carry', tells: () => 'Tap where the mirror shall stand.' },
     enter() { if (on) kind = on.kind; else if (!chosen) kind = Math.abs(aim.dir[0]) > Math.abs(aim.dir[2]) ? 'z' : 'x'; },
     exit() { frames.set('select.aim.x', null); frames.set('select.aim.z', null); label.hide(); },
     frame() {
@@ -91,7 +91,7 @@ export function createMirrors(app, core, label) {
     pointer(e) {
       if (!e.down) return;
       if (e.button === 'alt') {
-        if (!on) return;
+        if (!on) { core.say('No mirror stands here yet.'); return; }
         set(null);
         app.audio.play('ui:close');
         app.ui.toast('The mirrors are gone. What you build now appears only once.');

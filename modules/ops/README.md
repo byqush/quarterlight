@@ -9,7 +9,7 @@ Design, owners and shapes: `docs/squads/L20.md`. For players and hosts: `README.
 | --- | --- | --- |
 | The way in: closed or open doors, address, code to scan | `server/doors.js` | `client/doors.js` |
 | Copies of the whole database, and going back to one | `server/vault.js`, `copies.js`, `vault-worker.js` | `client/vault.js` |
-| The tape: every world remembers, and runs back | `server/tape.js` | `client/rewind.js` |
+| The tape: every world remembers, and runs back | `server/tape.js`, `still.js` | `client/rewind.js` |
 | The control room: how the place is doing, in plain words | `server/pulse.js` | `client/console.js`, `console-pages.js` |
 | The announcement before the lights go off | `server/closing.js` | `client/closing.js` |
 | Handbook pages, and finding the right one | | `shared/help.js`, `client/handbook.js` |
@@ -39,6 +39,14 @@ A copy does not know anybody who came after it was made. When the line breaks af
 While worlds cannot be saved (full disk, another program holds the file) a restart and a change of the doors are refused, also at the end of the countdown, and the page Now says what to do.
 The kernel tells the people in the worlds and the admins by itself, see `SaveWatch` in `server/kernel/room-save.js`.
 
+A moment goes on the tape after five minutes of building, when the last person leaves, and before the first stroke of somebody who had no part in it ("Before Tom began to build").
+New is whoever has not built there for ten minutes, or not since the tape last ran back; the owner only when somebody else's work is in the running moment.
+Four newcomers within five minutes get a moment each. While more keep coming, whoever begins within a minute after the last of these shares it, so ten people who build together do not fill the tape.
+`server/still.js` holds a world still for that: what is saved through a line of its own, and what waits to be saved (`room.keeper`) copied before the stroke.
+A rewind and a copy made by hand answer when what they speak of is on the disk. For a rewind the worker thread also makes Windows write it out (`sync`), so a power cut takes nothing of it.
+A page whose connection breaks before the answer asks `ops.tape` when it is back: `run` says how the last run of this world went. After a restart of the server there is none, and the page says that the tape may have stopped halfway.
+Copies known to be damaged are counted apart when old ones are deleted, so they never push out a good one.
+
 On the server bus: `ops:rewound { world, userId, moment }` and `ops:copied { file, bytes, kind }`.
 
 One address: `GET /api/ops/tape/<world>/<moment>`, a world from above as it was. Only for whoever may manage that world.
@@ -58,7 +66,7 @@ Both talk through small files in `<data>/ops/`, see `server/files.js`. Started w
 ## What it costs
 
 Nothing per frame: no part is called by the frame loop, and there are no draw calls. The control room asks only while it is open.
-On the server, `ops.rewind.ms` is the longest thing: a rewind is cut into steps of at most 3 ms. Copies are made in a worker thread.
+On the server, `ops.rewind.ms` is the longest thing: a rewind is cut into steps of at most 3 ms. The first stroke of somebody new costs up to 3 ms, once. Copies are made in a worker thread.
 
 ## Tests
 

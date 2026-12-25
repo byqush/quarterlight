@@ -12,7 +12,7 @@ const face = (eyes, brows, mouth, more = {}) => ({ eyes, brows, mouth, ...more }
 export const PEOPLE = [
   {
     id: 'odile', name: 'Odile Wick', trade: 'Lamplighter', mark: 'lamplighter', haunts: ['tram-stop#0', 'folk-night-nurse', 'lookout'], pals: ['imani', 'gus'], pitch: 0.86,
-    want: 'Every lamp in the city lit at once, for one minute. It has never happened: somebody always blows one out.',
+    want: 'Every lamp in the city lit at once, for one minute. Somebody always blows one out.',
     voice: 'Speaks like a weather report for light. Short statements, no questions. "Two lamps out on the north side. A mild dark expected."',
     likes: ['lamp', 'lantern', 'bulb'],
     recipe: { build: 'slim', height: 1.08, skin: '#8b5636', face: face('sleepy', 'thin', 'calm'), hair: wear('bun', '#9b9aa6'), top: wear('sweater', '#e8a33d'), bottom: wear('wide', '#2a2838'), shoes: wear('boots', '#4a2c2a'), outer: wear('coat', '#23304a', '#ffd27a'), hat: wear('beanie', '#ffd27a') },

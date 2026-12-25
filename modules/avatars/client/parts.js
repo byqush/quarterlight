@@ -38,10 +38,10 @@ export function swatches(app, { colors, value = null, label, onPick, onHover = n
   return { el, set };
 }
 
-/** A square tile with a picture that arrives later: load() -> Promise<url>. */
-export function tile(app, { label, sub = '', load, on = false, onclick, tone = null }) {
+/** A square tile with a picture that arrives later: load() -> Promise<url>. until: an element that stands in its place until then. */
+export function tile(app, { label, sub = '', load, on = false, onclick, tone = null, until = null }) {
   const { h } = app.ui, img = h('img', { alt: '', draggable: 'false' });
-  const el = h('button.avatars-tile', { type: 'button', 'aria-pressed': String(on), title: label, onclick }, h('span.avatars-tile-pic', null, img), h('span.avatars-tile-name', null, label), sub ? h('span.avatars-tile-sub', null, sub) : null);
+  const el = h('button.avatars-tile', { type: 'button', 'aria-pressed': String(on), title: label, onclick }, h('span.avatars-tile-pic', null, until, img), h('span.avatars-tile-name', null, label), sub ? h('span.avatars-tile-sub', null, sub) : null);
   if (tone) el.style.setProperty('--tone', tone);
   Promise.resolve(load?.()).then(url => { if (url) { img.src = url; el.classList.add('is-ready'); } }, () => el.classList.add('is-blank'));
   return el;

@@ -36,7 +36,8 @@ async function collect(s, room, client, name, ids) {
  * Rides the whole line the way a careful person would, with the clock of the server set forward instead of waiting for it.
  * Answers the result that arrives at the end.
  */
-async function ride(s, client, prop, run) {
+async function ride(s, client, prop, asked) {
+  const run = { ...asked, ...await client.request('arcade.start', { id: prop.id, run: asked.run }) };
   const tape = new Tape(gameOf(run.game), run.seed, run.opts), game = gameOf('tram'), realNow = s.kernel.now;
   let held = 0, ahead = 0;
   const done = client.next('arcade.result', null, 20000);
@@ -124,7 +125,7 @@ test('in the city three machines stand on the pavement, and a door of our own', 
   t.after(() => s.stop());
   const ann = await s.client({ name: 'Ann' });
   await ann.enter('overglass');
-  const room = roomOf(s, 'overglass'), front = room.props.all(PROP.cabinet), door = room.props.all('core:portal').find(p => p.data.world === 'tuppenny');
+  const room = roomOf(s, 'overglass'), front = room.props.all(PROP.cabinet).filter(p => p.by === 'arcade'), door = room.props.all('core:portal').find(p => p.data.world === 'tuppenny');
   assert.equal(front.length, 3); assert.equal(new Set(front.map(p => p.data.game)).size, 3);
   assert.equal(door.by, 'arcade');
 });
@@ -137,7 +138,7 @@ test('after a restart the same machines stand there, and the house still knows w
     const before = things(s), room = roomOf(s, 'tuppenny'), machine = room.props.all(PROP.cabinet).find(p => p.data.game === 'tram'), { id } = machine;
     assert.ok(before[0].length > 20 && before[1].length === 4);
     beside(playerOf(s, room, 'Ann'), machine);
-    const run = await ann.request('arcade.play', { id }), tape = new Tape(gameOf(run.game), run.seed, run.opts), keys = [], realNow = s.kernel.now;
+    const asked = await ann.request('arcade.play', { id }), run = { ...asked, ...await ann.request('arcade.start', { id, run: asked.run }) }, tape = new Tape(gameOf(run.game), run.seed, run.opts), keys = [], realNow = s.kernel.now;
     assert.equal((await ann.request('arcade.watch', { id, run: run.run })).run, run.run, 'it is going on');
     for (let held = 0; !(tape.state.score > 0) && tape.frame < 3000;) {
       const want = gameOf('tram').demo(tape.state, 0) ? KEY.A : 0;
@@ -202,6 +203,8 @@ test('alone: mended, ridden to the end, paid once, and still so after a restart'
     // Somebody who gets up half way has lost nothing and won nothing.
     const short = await ann.request('arcade.play', { id: machine.id }), early = ann.next('arcade.result');
     assert.equal(short.opts.line, 0); assert.deepEqual(short.opts.names, STOPS);
+    await ann.request('arcade.start', { id: machine.id, run: short.run });
+    await ann.request('arcade.keys', { id: machine.id, run: short.run, upto: 1, keys: [] });
     await ann.request('arcade.leave', { id: machine.id });
     assert.match((await early).why, /waits/);
     assert.equal(s.kernel.inventory.count(id, PUNCHED), 0);

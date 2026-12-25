@@ -2,6 +2,7 @@
 //   A code can be read out, written down or sent by any means. A builder's code works for one person and makes them a builder,
 //   a visitor's code lets several people in, each as often as they like until it ends. Both open private worlds.
 //   A call goes to somebody who is online right now: a card with Come and Not now, for two minutes.
+//   Whoever says yes is brought there, and whoever asked comes along: nobody lands alone in the world of somebody who stayed behind.
 import { randomInt } from 'node:crypto';
 import { MOST, TELL } from '../shared/messages.js';
 
@@ -11,6 +12,7 @@ const LENGTH = 8;
 const USES = { editor: 1, visitor: 25 };                    // people one code lets in
 const KEEP = 30 * DAY;                                      // an ended code can still say why it does not work any more
 const CALL_MS = 120000, REST_MS = 45000, MOST_CALLS = 5;
+const ALONG_MS = 6000;                                      // the same six seconds a party has, TIME.partyMove in modules/social
 const HIDDEN = 'That world is not here, or it is private.';   // the same words for both, and the name of a private world is told to nobody. That an address is taken can still be found out: a second world of that name gets another one
 const BESIDE = [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]];
 
@@ -123,6 +125,7 @@ export function createInvites(k, w, rights) {
     if (!k.users.isOnline(userId)) fail(`${to.name} is not online right now.`);
     if (!reachable(userId, me)) fail(`${to.name} cannot be reached.`);
     if (k.rooms.ofUser(userId)?.world.id === world.id) fail(`${to.name} is in ${world.name} already.`);
+    if (byParty(userId, world.id)) fail(`${to.name} is on the way already.`);
     const open = [...calls.values()].filter(c => c.to === userId);
     if (open.some(c => c.from === me)) fail(`You have asked ${to.name} already. Wait for the answer.`);
     if ((rests.get(key) ?? 0) > now()) fail(`You have just asked ${to.name}. Give it a moment.`);
@@ -154,22 +157,119 @@ export function createInvites(k, w, rights) {
     end(call);
     if (!yes) { note(call.from, `${ctx.user.name} cannot come right now.`); return {}; }
     const world = k.worlds.get(call.worldId);
-    if (!world || bring(world.id, call.from, me)) fail('That door has closed in the meantime.');
+    const no = world && bring(world.id, call.from, me);
+    if (no) note(call.from, `${ctx.user.name} said yes, but could not come. ${no}`, 'warn');
+    if (!world || no) fail('That door has closed in the meantime.');
     const room = k.rooms.ofUser(call.from), there = room?.world.id === world.id && !room.members ? room : null;
     const at = there && spotBeside(there, k.rooms.playerOf(call.from));
-    await k.rooms.send(me, world.id, { ...(there && { instance: there.instance }), ...(at && { at }) });
-    note(call.from, `${ctx.user.name} is coming.`, 'good');
+    try { await k.rooms.send(me, world.id, { ...(there && { instance: there.instance }), ...(at && { at }) }); } catch (err) {
+      note(call.from, `${ctx.user.name} said yes, but something went wrong on the way. Ask again in a moment.`, 'warn');
+      throw err;
+    }
+    follow(call.from, me, world);
     return {};
+  });
+
+  // ── whoever asks comes along ────────────────────────────────────────────
+  const trips = new Map();                                                  // host -> { worldId, guests, from: key of the room they stand in, at, off }
+  const stays = new Map();                                                  // host -> { worldId, until }: they have chosen to stay, so the next guest is no new question
+  const isIn = (userId, worldId) => k.rooms.ofUser(userId)?.world.id === worldId;
+  /** The party of this person takes them to that world already: nobody is asked twice for the same journey. */
+  function byParty(userId, worldId) { return k.tryUse('social')?.coming?.(userId) === worldId; }
+  /** What nobody is pulled out of. */
+  const busyIn = userId => (k.rooms.ofUser(userId)?.members ? 'round' : k.tryUse('race')?.busy?.(userId) === true ? 'race' : null);
+  const names = ids => { const all = ids.map(nameOf); return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]; };
+  const onTheWay = (ids, world) => `${names(ids)} ${ids.length > 1 ? 'are' : 'is'} on the way to ${world.name}`;
+  const tellGuests = (trip, text) => { for (const id of trip.guests) if (isIn(id, trip.worldId)) note(id, text); };
+
+  function endTrip(host) {
+    const trip = trips.get(host);
+    if (!trip) return null;
+    trips.delete(host);
+    trip.off();
+    k.net.toUser(host, TELL.follow, { off: true });
+    return trip;
+  }
+  function tellTrip(host) {
+    const { worldId, guests, at } = trips.get(host), world = k.worlds.get(worldId);
+    if (world) k.net.toUser(host, TELL.follow, { title: onTheWay(guests, world), at });
+  }
+  function stayBehind(host) {
+    const trip = endTrip(host);
+    if (!trip) return;
+    stays.set(host, { worldId: trip.worldId, until: now() + CALL_MS });
+    tellGuests(trip, `${nameOf(host)} stays behind this time.`);
+  }
+  const stayBusy = (host, guests, world, busy) => {
+    note(host, `${onTheWay(guests, world)}. You stay in your ${busy} and can follow later from the atlas.`);
+    for (const id of guests) note(id, `${nameOf(host)} is in a ${busy} right now.`);
+  };
+
+  /** The guest has just arrived. A host who is somewhere else goes there too in six seconds, unless they would rather stay. */
+  function follow(host, guest, world) {
+    if (isIn(host, world.id)) { note(host, `${nameOf(guest)} is coming.`, 'good'); return; }
+    if (byParty(host, world.id)) return;                                    // the guest leads the party of the host
+    if (!k.users.isOnline(host)) { note(guest, `${nameOf(host)} has lost the connection.`); return; }
+    const busy = busyIn(host), trip = trips.get(host), stay = stays.get(host);
+    if (busy) { stayBusy(host, [guest], world, busy); return; }
+    if ((trip && trip.worldId !== world.id) || (stay?.worldId === world.id && stay.until > now())) {
+      note(host, `${onTheWay([guest], world)}.`, 'good');
+      note(guest, `${nameOf(host)} stays behind this time.`);
+      return;
+    }
+    if (trip) { if (!trip.guests.includes(guest)) trip.guests.push(guest); } else trips.set(host, { worldId: world.id, guests: [guest], from: k.rooms.ofUser(host)?.key ?? null, at: now() + ALONG_MS, off: k.after(ALONG_MS, () => depart(host)) });
+    note(guest, `${nameOf(host)} is on the way too.`, 'good');
+    tellTrip(host);
+  }
+
+  /** The six seconds are over, or the host did not want to wait. Anything may have happened meanwhile, so everything is asked again. */
+  async function depart(host) {
+    const trip = endTrip(host), world = trip && k.worlds.get(trip.worldId), user = k.users.get(host);
+    if (!world || !user || isIn(host, world.id)) return;
+    const guest = trip.guests.find(id => isIn(id, world.id)), busy = busyIn(host);
+    if (!k.users.isOnline(host)) { tellGuests(trip, `${user.name} has lost the connection.`); return; }
+    if (!guest) { note(host, `${names(trip.guests)} ${trip.guests.length > 1 ? 'have' : 'has'} left ${world.name} again.`); return; }
+    if (busy) { stayBusy(host, trip.guests, world, busy); return; }
+    if (!mayCall(world, user)) { note(host, 'That door has closed in the meantime.'); tellGuests(trip, `${user.name} stays behind this time.`); return; }
+    const room = k.rooms.ofUser(guest), open = !room.members, at = open && spotBeside(room, k.rooms.playerOf(guest));
+    try { await k.rooms.send(host, world.id, { ...(open && { instance: room.instance }), ...(at && { at }) }); } catch (err) {
+      note(host, err.expose ? err.message : `The way to ${world.name} was closed. The atlas takes you there.`, 'warn');
+      tellGuests(trip, `${user.name} could not follow you this time.`);
+      if (!err.expose) k.log.warn('a host could not follow a guest:', err);
+    }
+  }
+  w.on('along', { rate: [10, 10] }, async (ctx, { go }) => {
+    if (go) await depart(ctx.user.id); else stayBehind(ctx.user.id);
+    return {};
+  });
+
+  k.bus.on('room:join', ({ room, player }) => {
+    if (stays.get(player.id)?.worldId === room.world.id) stays.delete(player.id);      // they have been there since: the next guest is a question again
+    const trip = trips.get(player.id);
+    if (!trip) return;
+    if (room.world.id === trip.worldId) endTrip(player.id);                 // went ahead alone
+    else if (trip.from && trip.from !== room.key) stayBehind(player.id);    // chose another way
+    else { trip.from = room.key; tellTrip(player.id); }
+  });
+  k.bus.on('room:back', ({ player }) => { if (trips.has(player.id)) tellTrip(player.id); });      // the card went with the connection
+  k.bus.on('social:trip', ({ userId, worldId }) => {
+    drop(c => c.to === userId && c.worldId === worldId, true);
+    if (trips.get(userId)?.worldId === worldId) endTrip(userId);
   });
 
   // ── what ends with something else ───────────────────────────────────────
   const drop = (test, told) => { for (const call of [...calls.values()]) if (test(call)) end(call, told); };
   k.bus.on('user:offline', ({ user }) => {
+    stays.delete(user.id);
     for (const call of [...calls.values()]) if (call.to === user.id) note(call.from, `${user.name} has left.`);
     drop(c => c.from === user.id || c.to === user.id, true);
   });
   k.bus.on('room:join', ({ room, player }) => drop(c => c.to === player.id && c.worldId === room.world.id, true));      // they found the way without the card
-  k.bus.on('world:remove', ({ world }) => { drop(c => c.worldId === world.id, true); forget('world_id = ?', world.id); });
+  k.bus.on('world:remove', ({ world }) => {
+    drop(c => c.worldId === world.id, true);
+    for (const [host, trip] of [...trips]) if (trip.worldId === world.id) endTrip(host);
+    forget('world_id = ?', world.id);
+  });
   k.bus.on('world:role', ({ world, userId, role }) => { if (role === 'banned') drop(c => c.worldId === world.id && c.to === userId, true); });
   k.bus.on('user:remove', ({ user }) => db.run('DELETE FROM worlds_invited WHERE user_id = ?', user.id));
 

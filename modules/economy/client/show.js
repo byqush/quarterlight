@@ -178,7 +178,7 @@ export function create(eco) {
     }
     function fillShelf() {
       if (!builds) return;
-      const all = app.store.get('items', []), list = arrange(all, cards.defOf, { search: search.value, sort: 'rare' });
+      const all = app.store.get('items', []), list = arrange(all.filter(s => cards.defOf(s.item)?.data?.gift !== 'parcel'), cards.defOf, { search: search.value, sort: 'rare' });
       find.hidden = all.length < SEARCH_FROM;
       shelf.update(list);
       shelfEl.hidden = !list.length;

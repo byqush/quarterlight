@@ -1,5 +1,5 @@
 // Hints: one quiet sentence with the right key, at the moment it is useful, and never twice. Below the queue are the hints of the shell itself.
-import { actionOn, inRound, keycaps, readingTime } from '../lib.js';
+import { actionOn, inRound, keycaps, readingTime, signOf } from '../lib.js';
 import { HUD } from '../../shared/ids.js';
 import { stepOf } from '../../shared/steps.js';
 import { KEYS } from '../small/dock.js';
@@ -13,6 +13,7 @@ const QUIET = 26000;                 // ms after the last sentence until the she
 const SETTLE = 7;                    // s after an arrival before the calm ones may speak
 const GAP = 10000;                   // ms after anybody's last sentence until something that can wait is said
 const HUB = 'overglass';
+const SMALL = { id: 'shell.hint.small', slot: 'top', order: 35 };        // on a small screen: right under whatever hangs at the upper edge, and never where one looks
 const HOOD = 4;                      // metres around a door: a meter of Amalgam that hangs there
 const TOKEN = /\[\[([\w.:-]+)\]\]/g;
 
@@ -74,9 +75,11 @@ export class HintQueue {
 }
 
 // ── the shell's own hints ─────────────────────────────────────────────────
-// text: a sentence, or a function that returns one or null. touch: the same for thumbs; without it nothing is said on a touch screen.
+// text: a sentence, or a function that returns one or null. touch: the same for thumbs; without it nothing is said on a touch screen. pad: the same for a
+// gamepad, where the sentence names something that has no button there.
 // when(s): the situation. knows(s): the player just did it. step: the first step that teaches the same. soon: it cannot wait.
 // live: it goes away with the situation.
+const LOST = 'Lost? Open the menu: there is a way home, and Help and keys.';
 export const OWN = [
   {
     id: 'shell.glide', soon: true, text: 'Falling? Hold [[jump]] in the air and you glide.', touch: 'Falling? Hold Jump in the air and you glide.',
@@ -101,7 +104,7 @@ export const OWN = [
   { id: 'shell.slide', text: 'Hold [[crouch]] while you run, and you slide.', when: s => s.runFor > 6 && s.mode === 'walk', knows: s => s.mode === 'slide' },
   { id: 'shell.view', text: '[[view]] switches between your own eyes and a look over your shoulder.', when: s => s.played > 60 && s.mode === 'walk', knows: s => s.turnedView },
   { id: 'shell.board', text: 'Hold [[shell.people]] to see everybody who is here.', when: s => s.others > 1 && s.here > SETTLE + 10, knows: s => s.board },
-  { id: 'shell.lost', text: 'Lost? [[panel.help]] knows every key.', touch: 'Lost? Open the menu: there is Go home, and Help and keys.', when: s => s.idleFor > 45, knows: s => s.helped },
+  { id: 'shell.lost', text: 'Lost? [[panel.help]] knows every key.', touch: LOST, pad: LOST, when: s => s.idleFor > 45, knows: s => s.helped },
 ];
 
 /** parts: tour() what the first steps teach, busy() true while a big moment, a countdown or the board has the screen. */
@@ -111,7 +114,7 @@ export function createHints(shell, parts) {
     seen: id => memory.get('hints', []).includes(id),
     remember(id) { const all = memory.get('hints', []); if (!all.includes(id)) memory.set('hints', [...all, id].slice(-400)); },
   });
-  let part = null, box = null, drawn = null, lastSaid = -Infinity;
+  let part = null, box = null, drawn = null, lastSaid = -Infinity, small = false;
 
   app.settings.define('shell.hints', { label: 'Hints', group: 'Interface', type: 'toggle', default: true, help: 'One sentence when something is new. Most of them appear only once.' });
   app.settings.on('shell.hints', on => { if (!on) { queue.clear(); draw(null); } });
@@ -119,7 +122,7 @@ export function createHints(shell, parts) {
   // ── the plate ───────────────────────────────────────────────────────────
   /** "Jump, hold to glide" is a line of a list; inside a sentence only its first words fit. */
   const labelOf = id => (app.input.actions().find(a => a.id === id)?.label ?? '').split(',')[0];
-  const cap = id => { const caps = keycaps(app, [id]); return device.kind === 'touch' || !caps.length ? h('b', null, labelOf(id)) : caps; };
+  const cap = id => { const caps = device.kind === 'touch' ? [] : keycaps(app, [id]); return caps.length ? caps : h('b', null, signOf(app, id)?.word ?? labelOf(id)); };
 
   function sentence(text) {
     const out = [];
@@ -128,10 +131,12 @@ export function createHints(shell, parts) {
     return [...out, text.slice(from)];
   }
   function draw(hint) {
-    if (hint === drawn) return;
+    if (hint === drawn && (!hint || small === device.small)) return;
     drawn = hint;
-    if (!hint) { part?.remove(); part = box = null; return; }
-    part ??= app.ui.hud({ id: 'shell.hint', slot, order, mount(el) { el.append(box = h('div.shell-hint', { role: 'status' })); } });
+    if (!hint || small !== device.small) { part?.remove(); part = box = null; }
+    if (!hint) return;
+    small = device.small;
+    part ??= app.ui.hud({ ...(small ? SMALL : { id: 'shell.hint', slot, order }), mount(el) { el.append(box = h('div.shell-hint', { role: 'status' })); } });
     paint();
   }
   function paint() {
@@ -145,7 +150,7 @@ export function createHints(shell, parts) {
   /** Every action must exist and have something to press, otherwise the sentence would send people looking for a key that is not there. */
   function pressable(ids) {
     const all = app.input.actions(), glass = device.kind === 'touch';        // a phone that nobody has touched yet still answers with letters
-    return ids.every(id => { const a = all.find(x => x.id === id); return id === 'walk' || (!!a && (glass ? onGlass(a) : app.input.glyph(id) !== '')); });
+    return ids.every(id => { const a = all.find(x => x.id === id); return id === 'walk' || (!!a && (glass ? onGlass(a) : !!signOf(app, id)?.cap)); });
   }
 
   function offer(d) {
@@ -200,12 +205,14 @@ export function createHints(shell, parts) {
       if (round || (crowded && !d.soon)) continue;
       if (d.soon ? queue.now?.soon : quiet < QUIET || s.here < SETTLE || queue.now || queue.waiting.length) continue;
       if (!d.when(s)) continue;
-      const text = touch && 'touch' in d ? d.touch : touch ? null : typeof d.text === 'function' ? d.text(s) : d.text;
+      const text = touch && 'touch' in d ? d.touch : touch ? null : device.kind === 'pad' && d.pad ? d.pad : typeof d.text === 'function' ? d.text(s) : d.text;
       if (text && offer({ id: d.id, text, keys: [], once: true, ms: 7500, soon: !!d.soon, step: d.step, still: d.live ? () => d.when(s) : d.knows ? () => !d.knows(s) : undefined })) return;       // done: nobody has to read it any longer
     }
   }
 
-  const blocked = () => parts.busy() || app.ui.anyOpen() || app.ui.root.classList.contains('hidden-hud') || app.ui.root.classList.contains('has-banner') || app.ui._filming?.() || app.player.alive === false || app.store.get('mode') === 'watch';
+  /** Somebody else asks something: on a small screen the question stands where the hint would. */
+  const asked = () => device.small && !!app.ui.root.querySelector('.social-ask');
+  const blocked = () => parts.busy() || asked() || app.ui.root.classList.contains('folk-called') || app.ui.anyOpen() || app.ui.root.classList.contains('hidden-hud') || app.ui.root.classList.contains('has-banner') || app.ui._filming?.() || app.player.alive === false || app.store.get('mode') === 'watch';
 
   function tick(dt) {
     if ((wait += dt) < LOOK) return;

@@ -31,6 +31,8 @@ All coins go through `k.wallet`, all things through `k.inventory`. Design, files
 
 **Keys:** I bag, Q uses what is in the pocket (item slot `pocket`; it goes before the thing in the hand), J follows a bell, Y and N answer a question to trade when the social module is off.
 
-**Handbook:** five pages in the group "Things and coins", `shared/help.js`.
+**One present a day** (`shared/presents.js`, `server/presents.js`, `presents-together.js`, `presents-put.js`, `client/presents.js`, `presents-scene.js`, `models/presents.js`): everybody, guests too, finds one parcel in the bag each day that can only be given away, from the card of a person. `THINGS` has the twelve things that can be in it. The parcel becomes the thing in one transaction the moment the other one says yes; the few seconds of unwrapping only show what has happened already. One a day per giver, one a day per pair. Nothing of it can be sold, traded, dropped, shown behind glass, taken apart or given on. A new thing needs a line in `THINGS`, a model in `client/models/presents.js` and, if it is put up, a prop in `PROPS`.
 
-**Test:** `node tools/test.mjs economy`, `node tools/check.mjs economy`. `test/page.test.js` plays the panels in a real browser, `test/fair.test.js` has the dyed things and the broken lines, `test/press.test.js` the ways in which new names tried to make coins for one purse.
+**Handbook:** six pages in the group "Things and coins", `shared/help.js`.
+
+**Test:** `node tools/test.mjs economy`, `node tools/check.mjs economy`. `test/page.test.js` plays the panels in a real browser, `test/fair.test.js` has the dyed things and the broken lines, `test/press.test.js` the ways in which new names tried to make coins for one purse, `test/presents.test.js` the same for presents, `test/presents-page.test.js` plays one present in a real browser.

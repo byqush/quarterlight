@@ -3,9 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHttp } from './http.js';
-import { nextToast } from './ui-feedback.js';
+import { createBanners, nextToast } from './ui-feedback.js';
 import { readLast, writeLast } from './ui-last.js';
-import { keyLines } from './ui-overlays.js';
+import { keyLines, touchLines } from './ui-overlays.js';
+import { deviceOf, signOf } from './ui-signs.js';
 import { openBrowser } from '../../tools/lib-browser.mjs';
 import { server } from '../../tools/testkit.mjs';
 
@@ -32,6 +33,23 @@ test('every player has a last place of their own, the oldest are forgotten, and 
   box.setItem('ql.last', '[broken');
   assert.equal(readLast(box, 'u_1'), null);
   writeLast({ getItem: () => null, setItem() { throw new Error('full'); } }, 'u_1', place);
+});
+
+test('a sign that is still read keeps its place, and one that was forgotten does not', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const classes = new Set(), root = { dataset: {}, className: '', querySelector: () => null, classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } }, banner = createBanners({}, root), shown = [];
+  let read = null;
+  banner(turn => { shown.push('card'); read = turn; });
+  banner(turn => { shown.push('badge'); turn.end(); });
+  for (let s = 0; s < 50; s++) { t.mock.timers.tick(1000); read.hold(); }
+  assert.deepEqual(shown, ['card'], 'nothing lies on a card somebody reads for a minute');
+  t.mock.timers.tick(29000);
+  assert.deepEqual(shown, ['card']);
+  t.mock.timers.tick(1100);
+  assert.deepEqual([shown, [...classes]], [['card', 'badge'], []]);
+  read.hold();
+  t.mock.timers.tick(60000);
+  assert.deepEqual([...classes], [], 'whose turn is over cannot take it back');
 });
 
 test('bad news goes first, everything else in its order', () => {
@@ -61,6 +79,30 @@ test('the page Keys lists what is on the device in use, once, and rows of number
   assert.deepEqual(pad.sort(), ['Look around: Right stick', 'Menu, or one step back: Menu', 'Other way to connect: LB', 'Say yes to a question: D-pad right', 'Sprint: Press left stick', 'Walk: Left stick'].sort());
 });
 
+test('whoever builds finds the keys for building first', () => {
+  const first = (usable, group = 'Building') => keyLines(ACTIONS.map(a => ({ ...a, usable: a.group === group && usable })))[0][0];
+  assert.equal(first(true), 'Building');
+  assert.equal(first(false), 'Moving');
+});
+
+test('on a phone the page lists every button on the glass by what it does', () => {
+  const actions = [{ ...action('race.back', 'Back to the last gate', 'Driving', ['KeyR']), touch: { label: 'Back' }, usable: true }];
+  const lines = flat(touchLines(actions, { round: ['Jump', 'Back'], dock: [{ name: 'Atlas of all worlds', label: 'Atlas' }], more: [['Emotes', 'a hand']], building: true }));
+  for (const line of ['Place, or pick: Tap', 'Jump, hold to glide: Jump', 'Back to the last gate: Back', 'Atlas of all worlds: Atlas', 'Emotes: a hand']) assert.ok(lines.includes(line), line);
+  assert.ok(!flat(touchLines([], {})).some(l => l.includes('Tap')), 'a tap places nothing outside of building');
+});
+
+test('a sign names a key only to the hands that have it, and otherwise the way through the menu', () => {
+  const actions = [action('panel.keep', 'World settings', 'Panels', ['KeyL']), action('jump', 'Jump', 'Moving', ['Space'], 'A'), action('build', 'Build', 'Building', ['KeyB'], 'RS'), action('wire', 'Wires', 'Building', ['KeyG'])];
+  const app = { input: { device: 'keys', actions: () => actions, glyph: id => actions.find(a => a.id === id).keys[0] }, ui: { root: { dataset: {} }, _menuLabel: id => (id === 'panel.keep' ? 'World settings' : ''), _dock: () => [{ action: 'build', label: 'Build' }] } };
+  const all = device => actions.map(a => Object.values(signOf(app, a.id, device) ?? { none: null })[0]);
+  assert.deepEqual(all('keys'), ['KeyL', 'Space', 'KeyB', 'KeyG']);
+  assert.deepEqual(all('pad'), ['Menu, then World settings', 'A', 'Press right stick', null]);
+  assert.deepEqual(all('touch'), ['Menu, then World settings', 'Jump', 'Build', null]);
+  const hands = (device, shell) => deviceOf({ input: { device }, ui: { root: { dataset: shell ? { device: shell } : {} } } });
+  assert.deepEqual([hands('pad', 'keys'), hands('touch', 'keys'), hands('keys', 'touch'), hands('keys')], ['pad', 'touch', 'touch', 'keys'], 'a menu opened with START shows no key for a moment');
+});
+
 // ── in a browser ──────────────────────────────────────────────────────────
 test('from the title: a name with a password, CONTINUE to the same spot, a door that has closed, home in the city', { timeout: 170000 }, async () => {
   const s = await server({ only: ['core', 'accounts'] });
@@ -78,8 +120,15 @@ test('from the title: a name with a password, CONTINUE to the same spot, a door 
     await vera.close?.();
 
     await page.goto(s.url);
-    await start();
+    await page.locator('.title-start').click({ timeout: 40000 });
+    await page.keyboard.type('Some', { delay: 90 });                                     // somebody quick begins while the glass is still coming closer
+    await page.locator('.crt:not([inert]) h2').waitFor({ timeout: 10000 });
+    await page.keyboard.type('body');
+    assert.equal(await page.locator('input[name=name]').inputValue(), 'Somebody', 'and loses no letter');
+    await page.locator('input[name=name]').fill('Somebody with a very');
+    await page.getByText('20 of 20 letters').waitFor({ timeout: 3000 });                  // the field takes no more, and says so
     await page.locator('input[name=name]').fill('Vera');
+    assert.equal(await page.locator('.crt-full').innerText(), '');
     await press('PLAY');
     await page.getByRole('heading', { name: 'IS THAT YOU?' }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'PLAY AS Vera 2' }).count(), 1);
@@ -112,7 +161,16 @@ test('from the title: a name with a password, CONTINUE to the same spot, a door 
     await s.kernel.rooms.playerOf(id).teleport(pad[0] + 4, pad[1], pad[2]);
     await page.waitForFunction(x => app.player.x > x + 3, pad[0]);
     await page.keyboard.press('Escape');
-    await press('Go home');
+    assert.equal(await page.getByRole('button', { name: 'Go home', exact: true }).count(), 0, 'whoever stands in the city is home already');
+    // Each group of the menu stays in one column, or its rest stands there without a name; and a gamepad sees no key.
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('.cab-groups section')].filter(g => new Set([...g.querySelectorAll('.cab-entry')].map(e => Math.round(e.getBoundingClientRect().left))).size > 1).length), 0);
+    const caps = () => page.locator('.cab-entry kbd:visible').allInnerTexts();
+    assert.ok((await caps()).length > 0);
+    await page.evaluate(() => { app.ui.root.dataset.device = 'pad'; });
+    await page.waitForTimeout(600);
+    assert.deepEqual(await caps(), []);
+    await page.evaluate(() => { delete app.ui.root.dataset.device; });
+    await press('Back to the terrace');
     await page.waitForFunction(([x, , z]) => Math.hypot(app.player.x - x, app.player.z - z) < 2, pad, { timeout: 20000 });          // beside it when somebody stands there
 
     await page.evaluate(w => app.travel.to(w), meadow.id);

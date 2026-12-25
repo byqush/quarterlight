@@ -1,4 +1,4 @@
-// The server side of accounts and safety: puts the four parts together and offers the service every other squad uses.
+// The server side of accounts and safety: puts the parts together and offers the service every other squad uses.
 import { ASK } from '../shared/messages.js';
 import { clean } from './clean.js';
 import { createData } from './data.js';
@@ -6,6 +6,8 @@ import { createBadges } from './badges.js';
 import { createCards } from './cards.js';
 import { createPrivacy } from './privacy.js';
 import { createSafety } from './safety.js';
+import { createTurned } from './turned.js';
+import { createWay } from './way.js';
 
 export default {
   setup(k) {
@@ -18,8 +20,10 @@ export default {
     };
     a.privacy = createPrivacy(a);
     a.badges = createBadges(a);
+    a.way = createWay(a);
     a.safety = createSafety(a);
     a.cards = createCards(a);
+    createTurned(a);
 
     k.users.policy({
       refuse: (user, ip, step) => a.safety.refuse(user, ip, step),

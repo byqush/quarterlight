@@ -1,9 +1,10 @@
 // The first ten minutes as data, and the few rules both sides share about them.
 //
 //   by      who notices that a step is done. Only 'client' steps may be reported by a browser, because they are worth nothing;
-//           everything else the server sees for itself
+//           everything else the server sees for itself. Of 'use' it sees only what is asked of it, and half of the things here open something in the browser
 //   title   the line in the panel            say   the sentence on the screen while it is the current step; {thing} is what the mark points at
 //   away    the same sentence when the thing it speaks of is not in this world       done   one dry word of praise
+//   ring    the sentence while the telephone on the terrace rings beside somebody who has not walked yet
 //   keys    ids of input actions, 'walk' stands for the four walking keys            key    a key code: the action that lives there, whoever made it; null: no key but where the thing stands
 //           keys are shown where the thing stands, the action on key everywhere else
 //   mark    a mark of Overglass that shows the way                                   prop   a prop type that is better than the mark when it is there
@@ -12,41 +13,44 @@
 //   act     what the button in the panel does: service, member and the words on the button
 //   pin     a badge that says the same: where accounts runs its sign is the praise, and the guide keeps quiet
 //   short   what is left of the sentence once it has been read and nothing in the world marks the place; without one it is the title
+//   menu    the entry of the menu that does the same, for hands whose device has no button for `key`: "Menu, then Wardrobe."
+//   door    the sentence in Overglass for a step that waits in the player's own world: the mark stands on the door that leads there. {home} is that world
 //   making  the sentence while the build tools are in the hand, and makingKeys what to press then
 
 export const STEPS = [
   {
     id: 'walk', by: 'client', title: 'Stretch your legs', keys: ['walk'], mark: null,
+    ring: 'A telephone is ringing. Walk over and pick it up.',
     say: 'Walk along the railing. The city is worth a look.', away: 'Walk a little. The best things stand off the path.', done: 'Both legs work.',
   },
   {
-    id: 'use', by: 'server', title: 'Try something', keys: ['interact.use'], mark: null,
+    id: 'use', by: 'client', title: 'Try something', keys: ['interact.use'], mark: null,
     say: 'Go up to the {thing} and use it.', away: 'Find something to use. A sign shows what to press.', done: 'Most things here do something.',
   },
   {
-    id: 'look', by: 'server', pin: 'accounts:look', title: 'Become someone', keys: [], key: 'KeyK', label: 'Mirror', mark: 'mirror', prop: 'avatars:mirror', needs: { client: { avatars: 'wardrobe' } },
+    id: 'look', by: 'server', pin: 'accounts:look', title: 'Become someone', keys: [], key: 'KeyK', menu: 'Wardrobe', label: 'Mirror', mark: 'mirror', prop: 'avatars:mirror', needs: { client: { avatars: 'wardrobe' } },
     say: 'Choose who you are. The mirror is patient.', away: 'Choose who you are. Your wardrobe goes where you go.', done: 'Good to meet you.',
     act: { service: 'avatars', call: 'wardrobe', label: 'Open the wardrobe' },
   },
   {
-    id: 'door', by: 'server', title: 'Step through a door', keys: ['interact.use'], key: 'KeyM', short: 'Visit a world', label: 'A lit door', mark: 'portal', prop: 'core:portal',
+    id: 'door', by: 'server', title: 'Step through a door', keys: ['interact.use'], key: 'KeyM', menu: 'Atlas', short: 'Visit a world', label: 'A lit door', mark: 'portal', prop: 'core:portal',
     say: 'Every lit door leads into somebody\'s world. Pick one.', away: 'Open the atlas and visit somebody\'s world.', done: 'That was a door. There are more.',
     act: { service: 'worlds', call: 'atlas', label: 'Open the atlas' },
   },
   {
-    id: 'world', by: 'server', pin: 'accounts:made', title: 'Make a world', keys: ['interact.use'], key: 'KeyM', label: 'Make a world', mark: 'create-door', prop: 'worlds:wish', needs: { client: { worlds: 'create' }, server: 'worlds' },
+    id: 'world', by: 'server', pin: 'accounts:made', title: 'Make a world', keys: ['interact.use'], key: 'KeyM', menu: 'Make a world', label: 'Make a world', mark: 'create-door', prop: 'worlds:wish', needs: { client: { worlds: 'create' }, server: 'worlds' },
     say: 'Now one of your own. This is where worlds are made.', away: 'Now one of your own. All it needs is a name.', done: 'Yours. Nobody else has one like it.',
     act: { service: 'worlds', call: 'create', label: 'Make a world' },
   },
   {
     id: 'block', by: 'server', pin: 'accounts:blocks-1', title: 'Place a block', keys: [], key: 'KeyB', mark: null, needs: { client: { build: 'start', worlds: 'create' }, server: 'worlds' },
-    say: 'This world is yours. Start building and place a block.', away: 'Go back to your own world and place a block.', done: 'That is how cities start.',
+    say: 'This world is yours. Start building and place a block.', away: 'Go back to {home} and place a block.', door: 'Your door leads to {home}. Place a block in there.', done: 'That is how cities start.',
     making: 'Look at the ground and place your first block.', makingKeys: ['build.main'],
     act: { service: 'build', call: 'start', label: 'Start building' },
   },
   {
-    id: 'coin', by: 'server', pin: 'accounts:lit', title: 'Light your marquee', keys: ['interact.use'], key: 'KeyL', label: 'Your marquee', mark: null, prop: 'worlds:slot', needs: { client: { worlds: 'create' }, server: 'worlds' },
-    say: 'Drop a coin in, and your sign lights up over the city.', away: 'Your world is still dark. Go home and drop a coin in.', done: 'Lit. The whole city can see it.',
+    id: 'coin', by: 'server', pin: 'accounts:lit', title: 'Light your marquee', keys: ['interact.use'], key: 'KeyL', menu: 'World settings', label: 'Your marquee', mark: null, prop: 'worlds:slot', needs: { client: { worlds: 'create' }, server: 'worlds' },
+    say: 'Drop a coin in, and your sign lights up over the city.', away: '{home} is still dark. Go there and drop a coin in.', door: '{home} is still dark. Your door leads there: drop a coin in.', done: 'Lit. The whole city can see it.',
     act: { service: 'worlds', call: 'page', label: 'Show my world' },
   },
 ];
@@ -58,6 +62,9 @@ export const VISIT = {
 };
 /** The same in a world that has a guest book and no marquee, such as those of the house. */
 export const VISIT_BOOK = { ...VISIT, label: 'Guest book', prop: 'worlds:guest-book', say: 'Look around. Like it? Write a line in the guest book.' };
+/** Nobody is sent into the Repair Shop, but its name stands on the fingerpost. Whoever walks in early hears this one sentence; after that the house speaks for itself. */
+export const WORKSHOP = 'repair-shop';
+export const VISIT_SHOP = { id: 'visit', title: 'Look around', keys: [], key: null, short: 'Four doorways', mark: null, away: 'This is Ida\'s workshop. Walk through a doorway, into an evening she remembered.' };
 
 /**
  * Said in Overglass once the player's own marquee is lit, until they have stood in front of their door. Then `done`, and never again.
@@ -75,6 +82,11 @@ export const PRIZE = 25;
 export const AT_HOME = ['block', 'coin'];
 /** What is said about those to somebody who has no world, or has none any more. */
 export const HOMELESS = 'First you need a world of your own.';
+/** Where the player's own worlds are listed, and where one is made: entries of the menu. */
+export const MENU = { worlds: 'Atlas', make: 'Make a world' };
+
+/** Worlds that belong to the Hunt and its journal, and the machine below the city: nobody is sent there for a first visit. Whoever finds them has been through a door all the same. */
+export const NO_FIRST_VISIT = ['repair-shop', 'shut-chute', 'unfinished', 'underglass'];
 
 export const stepOf = id => STEPS.find(s => s.id === id) ?? null;
 

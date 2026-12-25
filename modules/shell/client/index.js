@@ -4,6 +4,7 @@
 import { createDevice } from './device.js';
 import { createFloor } from './floor.js';
 import { createMemory, createProjector, loadStyles } from './lib.js';
+import { MSG } from '../shared/ids.js';
 
 const PARTS = {
   hud: () => import('./hud/index.js'),
@@ -16,6 +17,7 @@ const PARTS = {
 
 /** What the service answers when the part behind it is missing: nothing happens, and nothing breaks. */
 const nothing = () => () => {};
+const SETTINGS = 'worlds-keep';       // the panel in which a world gets another name, or is taken down
 const API = { objective: nothing, marker: nothing, hint: () => false, big() {}, count: () => Promise.resolve(), column: nothing, caption() {} };
 
 const running = [];
@@ -41,6 +43,11 @@ export default {
         Object.assign(api, part.api);
         running.push([name, part]);
       } catch (err) { app.log.error(`The part "${name}" could not be set up`, err); }
+    });
+    /** The newest world of one's own as { id, name }, or null: the menu has a button that leads there. */
+    api.home = () => shell.tour?.home ?? null;
+    app.bus.on('panel:close', ({ id }) => {
+      if (id === SETTINGS && shell.tour) app.net.request(MSG.first, {}).then(tour => { shell.tour.home = tour.home; }, () => { /* the next journey asks again */ });
     });
     app.provide('shell', api);
   },

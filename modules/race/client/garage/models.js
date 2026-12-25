@@ -328,13 +328,31 @@ export function createModels(app, trails) {
       pivot.add(mesh); object.add(pivot); wheels.push(pivot);
     }
     const trail = trails?.(look.trail, look) ?? null;
-    let gone = false;
+    const meshes = [], far = lamp.uniforms.uReach, near = { value: 1e9 };
+    object.traverse(o => { if (o.isMesh) meshes.push([o, o.material]); });
+    let gone = false, faded = false, shaded = true, thin = null;                                  // thin: lacquer and chrome of this one cart alone
     return {
       object, wheels, look,
       /** 0 as always, 1 blazing. */
       glow(v) { lamp.glowPower = 0.75 + Math.max(0, Math.min(1, v || 0)) * 2.4; },
+      /** What is left of it before the lens: k 1 all, 0 nothing; d: metres to the lens. Dots are left out as they are at the far end of the world, so this needs no shader of its own. */
+      fade(k, d) {
+        const on = k < 1;
+        if (!on && !faded) return;
+        near.value = d + 14 * k;
+        if (on !== faded) {
+          faded = on;
+          thin ??= new Map([of.paint, of.chrome].map(m => { const own = m.clone(); own.uniforms.uReach = near; return [m, own]; }));
+          lamp.uniforms.uReach = on ? near : far;
+          for (const [mesh, m] of meshes) mesh.material = on ? thin.get(m) ?? m : m;
+        }
+        lamp.uniformsNeedUpdate = true;
+        for (const m of thin.values()) m.uniformsNeedUpdate = true;
+      },
+      /** Does it throw a shadow? From afar nobody sees that it does not, and it saves half of its draw calls. */
+      shade(on) { if (on === shaded) return; shaded = on; for (const [mesh, m] of meshes) mesh.castShadow = on && m !== lamp; },
       update(dt, ent) { if (ent) trail?.(dt, ent); },
-      dispose() { if (gone) return; gone = true; object.removeFromParent(); lamp.dispose(); give(shape); },
+      dispose() { if (gone) return; gone = true; object.removeFromParent(); lamp.dispose(); if (thin) for (const m of thin.values()) m.dispose(); give(shape); },
     };
   };
 }

@@ -18,9 +18,12 @@
 }
 .avatars-tile:hover { background: var(--plate-hi); }
 .avatars-tile[aria-pressed=true] { border-color: var(--bulb); background: var(--dusk-hi); }
-.avatars-tile-pic { display: block; aspect-ratio: 1; border-radius: 2px; background: radial-gradient(circle at 50% 38%, var(--dusk-hi), var(--well) 78%); overflow: hidden; }
+.avatars-tile-pic { position: relative; display: block; aspect-ratio: 1; border-radius: 2px; background: radial-gradient(circle at 50% 38%, var(--dusk-hi), var(--well) 78%); overflow: hidden; }
 .avatars-tile-pic img { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity var(--calm); }
 .avatars-tile.is-ready img { opacity: 1; }
+/* what stands there until the picture is drawn, in the same place and size */
+.avatars-tile-outline { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--ash); opacity: 0.5; transition: opacity var(--calm); }
+.avatars-tile.is-ready .avatars-tile-outline { opacity: 0; }
 .avatars-tile-name { font: 600 var(--t-sm)/1.15 var(--font-tight); }
 .avatars-tile-sub { font-size: var(--t-xs); color: var(--paper-dim); }
 /* colours look small and feel large under a finger */

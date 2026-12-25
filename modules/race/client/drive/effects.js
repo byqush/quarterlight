@@ -105,6 +105,7 @@ export function createEffects(race) {
     { shape: 'puff', count: 1, color: 'tint', base: SMOKE, life: [0.35, 0.8], size: [0.12, 0.2], grow: 3.4, speed: [0.4, 1.6], cone: 0.7, lift: 0.5, radius: 0.12, gravity: -0.4, drag: 2.2, extra: 0.7 },
   ]);
 
+  let ground = 0;                            // sparks of the wall that are due
   const wheel = [0, 0, 0], way = [0, 1, 0], ax = {}, spark = { color: BULB, dir: way }, tail = { color: BULB, dir: way }, smoke = { color: SMOKE, dir: way, scale: 1 }, level = held => (held >= 1 ? WHITE : held >= 0.5 ? BULB : EMBER);
 
   /** Whether somebody else's cart is on a road. Looked up seven times a second, not in every picture. */
@@ -172,6 +173,18 @@ export function createEffects(race) {
       axesOf(cart.q, ax);
       const { tx, ty, tz, ux, uy, uz } = ax, rx = ty * uz - tz * uy, ry = tz * ux - tx * uz, rz = tx * uy - ty * ux;
       fx.burst('sparks', [cart.x + rx * 0.8 * u + ux * 0.4 + tx * 0.5, cart.y + ry * 0.8 * u + uy * 0.4 + ty * 0.5, cart.z + rz * 0.8 * u + uz * 0.4 + tz * 0.5], { color: BULB, dir: [ux * 0.6 - rx * u + tx, uy * 0.6 - ry * u + ty, uz * 0.6 - rz * u + tz], count: Math.min(26, 6 + hard * 1.5) });
+    },
+    /** The same for as long as it goes on: a spray of sparks where the side touches, thrown back along the wall. */
+    grind(cart, dt) {
+      ground += dt * 34 * cart.rub;
+      if (ground < 1) return;
+      ground %= 1;
+      axesOf(cart.q, ax);
+      const { tx, ty, tz, ux, uy, uz } = ax, u = cart.rubs, rx = ty * uz - tz * uy, ry = tz * ux - tx * uz, rz = tx * uy - ty * ux, along = 0.9 - Math.random() * 1.7, high = 0.2 + Math.random() * 0.35;
+      wheel[0] = cart.x + rx * 0.8 * u + ux * high + tx * along; wheel[1] = cart.y + ry * 0.8 * u + uy * high + ty * along; wheel[2] = cart.z + rz * 0.8 * u + uz * high + tz * along;
+      way[0] = tx * 0.8 - rx * u * 0.45 + ux * 0.4; way[1] = ty * 0.8 - ry * u * 0.45 + uy * 0.4; way[2] = tz * 0.8 - rz * u * 0.45 + uz * 0.4;
+      spark.color = EMBER;
+      fx.burst('race:spark', wheel, spark);
     },
     forget(ent) { ent.data.trace = null; },
   };

@@ -1,5 +1,6 @@
 // A card is what a browser may know about a world without being in it. Lists, pages, doors and the sky of the atlas all use the same one.
 import { DEFAULT_ENV } from '../../../../shared/constants.js';
+import { houseOf } from '../../shared/house.js';
 import { stageOf, STAGE } from '../../shared/stage.js';
 
 const DAY = 86400000;
@@ -34,11 +35,11 @@ export function createCards(k, w) {
    *   created, updated, cover (0 or a number that changes with the picture), sky: {time, zenith, horizon, ...} }
    */
   function card(world, user = null) {
-    const stage = stageOf(world.template), id = world.id;
+    const id = world.id;
     return {
       id, slug: world.slug, name: world.name, blurb: world.blurb, by: world.ownerName || '', ownerId: world.ownerId, mine: !!user && world.ownerId === user.id,
-      role: user ? k.worlds.role(user.id, id) : 'visitor', house: !world.ownerId, system: world.system, stage: !!stage,
-      visibility: world.visibility, tags: stage?.tags ?? world.tags.filter(t => t !== 'show'), glow: world.glow, lit: !!w.life.lit(id) || !world.ownerId, visits: world.visits,
+      role: user ? k.worlds.role(user.id, id) : 'visitor', house: !world.ownerId, system: world.system, stage: !!stageOf(world.template),
+      visibility: world.visibility, tags: houseOf(world)?.tags ?? world.tags.filter(t => t !== 'show'), glow: world.glow, lit: !!w.life.lit(id) || !world.ownerId, visits: world.visits,
       likes: w.life.likes(id), liked: w.life.liked(id, user?.id), people: peopleIn(id), friends: friendsIn(id, user?.id).map(f => k.users.get(f)?.name).filter(Boolean),
       created: world.created, updated: world.updated, cover: w.pictures.coverOf(id), sky: skyOf(world.env),
     };

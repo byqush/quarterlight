@@ -39,7 +39,7 @@ test('no mark has moved: other squads build on these places', () => {
 });
 
 test('every mark the other squads build on is there, with free space above the ground', () => {
-  const counts = { board: 1, 'coin-plaque': 1, 'arcade-door': 1, 'arcade-front': 3, 'club-door': 1, 'arena-door': 1, 'race-door': 1, 'race-display': 1, 'repair-door': 1, 'market-stall': 6, portal: 12,
+  const counts = { board: 1, 'coin-plaque': 1, 'arcade-door': 1, 'arcade-front': 3, 'club-door': 1, 'arena-door': 1, 'race-door': 1, 'race-display': 1, 'repair-door': 1, 'repair-front': 1, 'market-stall': 6, portal: 12,
     'own-door': 1, 'stairs-door': 1, 'light-door': 1, 'create-door': 1, mirror: 1, notice: 3, busker: 1, lookout: 1, 'amalgam-office': 1, 'tram-stop': 4, arcade: 1, club: 1, arena: 1, race: 1, 'repair-shop': 1, market: 1 };
   for (const [name, n] of Object.entries(counts)) assert.equal(w.marks[name]?.length, n, name);
   assert.equal(Object.keys(w.marks).filter(m => m.startsWith('folk-')).length, 14);

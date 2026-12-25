@@ -1,7 +1,7 @@
 // The shelf: everything that can be put down, to look through and to search. Its elements are made once and stay, so it opens at once.
 //   click        into the slot in the hand            once more, or Enter in the search     take it and go on building, as a click into the world does
 //   1 to 9       into that slot, while pointing       drag                                  onto any slot of the bar
-import { createIndex, find } from '../../shared/search.js';
+import { createIndex, find, isCalled } from '../../shared/search.js';
 import { nameOf } from './keep.js';
 import { createPictures } from './pictures.js';
 import { shapeIcon, shapeTitle } from './shapes.js';
@@ -69,7 +69,9 @@ export function createShelf(app, core, keep, looks) {
     index ??= createIndex([...reg.blocks.all().map(def => ({ kind: 'block', def })), ...reg.props.all().map(def => ({ kind: 'prop', def }))]);
     results = find(index, search.value);
     clear.hidden = !search.value;
-    if (search.value.trim() && !results.some(r => r.kind === kind) && results.length) kind = results[0].kind;        // it is on the other side of the shelf
+    // It is on the other side of the shelf: nothing here answers, or only there something is called exactly that.
+    const asked = search.value.trim(), called = side => results.some(r => r.kind === side && isCalled(r.def, asked));
+    if (asked && results.length && (!results.some(r => r.kind === kind) || (isCalled(results[0].def, asked) && !called(kind)))) kind = results[0].kind;
     draw(true);
   }
 
@@ -135,7 +137,7 @@ export function createShelf(app, core, keep, looks) {
     if (!tile || dragged) { dragged = false; return; }
     if (e.target.closest('.build-shelf-star') || e.shiftKey) { favourite(tile); return; }
     const r = entries.get(tile), now = core.selected();
-    if (now?.kind === r.kind && now.id === r.id) { put(r); panel.close(); } else put(r);          // what is in the hand already is taken along
+    if (core.glass || (now?.kind === r.kind && now.id === r.id)) { put(r); panel.close(); } else put(r);          // what is in the hand already is taken along; on a phone the shelf covers the world
   });
   list.addEventListener('pointerover', e => { if (e.pointerType !== 'touch' && !drag?.on) point(tileAt(e)); });
   list.addEventListener('pointerleave', () => { if (!drag) point(null); });

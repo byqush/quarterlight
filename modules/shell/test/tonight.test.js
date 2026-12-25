@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { server, sleep } from '../../../tools/testkit.mjs';
+import { createGoal } from '../client/tonight/goal.js';
 import { MSG } from '../shared/ids.js';
 import { FIELDS, FULL, RING, fieldOf, firstWords, isFull, nextLine, printed, quartersLine, steps } from '../shared/tonight.js';
 
@@ -136,6 +137,46 @@ test('every field by its own event, in any order, before the card was ever seen'
   assert.deepEqual(new Set(seen.badges), new Set([FULL.badge]));
   assert.equal(s.kernel.wallet.balance(ann.me.id), FULL.coins);
 }));
+
+test('a game counts when it was played to its end, also without a point, and not when somebody walks away', () => onServer(async s => {
+  pretend(s.kernel);
+  const ann = await s.client({ name: 'Ann' }), userId = ann.me.id;
+  await ann.enter('overglass');
+  s.kernel.bus.emit('arcade:run', { userId, game: 'x', score: 0, state: { over: false } });
+  assert.deepEqual((await card(ann)).done, []);
+  s.kernel.bus.emit('arcade:run', { userId, game: 'x', score: 0, state: { over: true } });
+  assert.deepEqual((await card(ann)).done, ['arcade']);
+}));
+
+test('a game put together by hand counts like a ready one, and one that stands there already is found', () => onServer(async s => {
+  pretend(s.kernel);
+  s.kernel.reg.props.add({ id: 'logic:game', title: 'Game cabinet', size: [1, 2, 1] });
+  const [ann, bob] = [await s.client({ name: 'Ann' }), await s.client({ name: 'Bob' })], mine = await world(s, { ownerId: ann.me.id, rules: { build: 'everyone' } }), [x, y, z] = mine.spawn;
+  await bob.enter(mine.id);
+  await ann.enter(mine.id);
+  const put = c => c.request('prop.place', { type: 'logic:game', x: x + 2, y, z, yaw: 0, scale: 1, data: {} });
+  await put(bob);
+  assert.deepEqual([(await card(ann)).done, (await card(bob)).done], [[], []], 'a friend has put it there, into a world that is not theirs');
+  await put(ann);
+  assert.deepEqual((await card(ann)).done, ['kit']);
+  s.kernel.store._for('shell').del(`user:${ann.me.id}`, 'tonight');       // as if the game were older than the card
+  await ann.drop();
+  await sleep(200);
+  await ann.reconnect();
+  await ann.enter('overglass');
+  await ann.enter(mine.id);
+  assert.deepEqual((await card(ann)).done, ['kit']);
+}));
+
+test('nobody is shown to a door with a meter of Amalgam on it, nor to one that is no visit', () => {
+  const gate = (world, x) => ({ type: 'core:portal', x, y: 0, z: 0, data: { world } }), hood = { type: 'folk:meter', x: 10, y: 0, z: 1 };
+  const far = props => {
+    const app = { bus: { on() {} }, store: { get: key => (key === 'world' ? { slug: 'overglass', marks: {} } : null) }, player: { x: 0, y: 0, z: 0 }, props: { all: type => props.filter(p => p.type === type) }, reg: { props: { get: () => null } } };
+    return createGoal({ app, api: {}, memory: {}, tour: { novisit: ['w_shop'] } }, { card: () => ({ house: [], done: [], fields: [] }) }).far('heart');
+  };
+  assert.equal(far([gate('w_shop', 5), gate('w_a', 10), gate('w_b', 30)]), 10);
+  assert.equal(far([gate('w_shop', 5), gate('w_a', 10), gate('w_b', 30), hood]), 30);
+});
 
 test('one\'s own door has to be stood before, by the word of the server', () => onServer(async s => {
   pretend(s.kernel);

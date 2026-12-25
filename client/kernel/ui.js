@@ -11,6 +11,7 @@ import { createSettingsPanel } from './ui-settings.js';
 import { createHelp, createPerf } from './ui-overlays.js';
 import { createNav } from './ui-nav.js';
 import { createLane } from './ui-lane.js';
+import { signOf } from './ui-signs.js';
 
 const LAYERS = ['hud', 'screen', 'panel', 'banner', 'dialog', 'fade', 'toast'];
 const TOAST_SOUNDS = { info: 'ui:notice', good: 'ui:notice', warn: 'ui:notice', bad: 'ui:error', coin: 'coin:one' };
@@ -20,7 +21,7 @@ export function createUi(app) {
   const layers = Object.fromEntries(LAYERS.map(name => [name, h('div.layer', { class: `is-${name}` })]));
   root.append(...Object.values(layers));
 
-  let mode = 'title', wasOpen = false, unlockedByUs = false;
+  let mode = 'title', wasOpen = false, unlockedByUs = false, dockKeys = () => [];
   const calmQuery = matchMedia('(prefers-reduced-motion: reduce)');
   const isCalm = () => root.classList.contains('calm');
   const sound = id => { try { app.audio?.play(id); } catch (err) { app.log.debug(`No sound "${id}"`, err); } };
@@ -90,6 +91,12 @@ export function createUi(app) {
     _filming: () => filming(root),
     /** Every registered panel, for tools that look at all of them: [{ id, title, size, side, owner, usable, open(data), close() }]. */
     _panels: panels.list,
+    /** For ui-signs.js: the words that open a panel in the menu, and the buttons at the edge of a phone, [{ action, label, name }], which the shell puts there with _dock(fn): it cannot
+     *  simply write over this one, because every module has its own face of ui. */
+    _menuLabel: panels.menuLabel,
+    _dock: fn => (fn ? (dockKeys = fn) : dockKeys()),
+    /** What to write on the screen for an action, see ui-signs.js. */
+    _sign: (id, device) => signOf(app, id, device),
     _sound: sound,
   };
 

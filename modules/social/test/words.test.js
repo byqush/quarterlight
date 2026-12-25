@@ -95,6 +95,37 @@ test('words keep their addressee, and nothing is said to be over, on or delivere
       await key('Escape');
     });
 
+    await t.test('an invitation that comes while the page Party is open stands on it, and one answer is enough for page and card', async () => {
+      await app(a => a.use('social').people('party'));
+      await bob.request('social.party.invite', { to: me });
+      const yes = page.locator('.social-person button', { hasText: 'Come along' });
+      await yes.click({ timeout: 5000 });
+      await wait(a => a.use('social').inParty() && !document.querySelector('.social-ask') && ![...document.querySelectorAll('.social-person button')].some(b => b.textContent === 'Come along'));
+      await bob.request('social.party.leave');
+      await wait(a => !a.use('social').inParty());
+      await app(a => a.ui.closeAll());
+      await sleep(500);                                              // right after a card has gone the keys rest
+    });
+
+    await t.test('a journey that begins by itself is offered above an open panel, where it can be refused', async () => {
+      const loft = await k.worlds.create({ name: 'Loft', template: 'core:studio', ownerId: bob.me.id, visibility: 'public' });
+      await bob.request('social.party.invite', { to: me });
+      await wait(() => document.querySelector('.social-ask'));
+      await key('y');
+      await wait(a => a.use('social').inParty());
+      await app(a => a.use('social').people('party'));
+      await bob.enter(loft.id);
+      const stay = page.locator('.social-ask button', { hasText: 'Stay' });
+      await stay.click({ timeout: 5000 });                           // refused by the browser as long as the panel lies above it
+      await bob.next('notice', d => /stays behind this time/.test(d.text));
+      await page.locator('.social-person button', { hasText: 'Take me to Bob' }).click();
+      await wait(a => a.store.get('world').name === 'Loft' && !a.ui.anyOpen() && !a.travel.busy, 15000);
+      await bob.request('social.party.leave');
+      await bob.enter('overglass');
+      await app(a => a.travel.to('overglass'));
+      await wait(a => a.store.get('world').slug === 'overglass' && !a.travel.busy, 15000);
+    });
+
     await t.test('the mark of whoever looks after the place stands beside the name', async () => {
       await bob.request('social.say', { channel: 'here', text: 'the lamps are on' });
       await cat.request('social.say', { channel: 'here', text: 'so they are' });

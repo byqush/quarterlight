@@ -129,6 +129,16 @@ button.economy-slot[aria-pressed=true] { outline: 2px solid var(--bulb); outline
 .economy-fuse { position: absolute; inset: auto 0 0; height: 3px; background: var(--bulb); transform-origin: left; animation: economy-fuse var(--fuse, 30s) linear both; }
 @keyframes economy-fuse { to { transform: scaleX(0); } }
 
+/* a present held out: on a small screen one line under the top bar, where the other one reads the question, and never over the person it is for.
+   While somebody asks something, the question goes first: the hand stays out without a word about it. */
+#ui[data-screen=small][data-device] [data-hud='economy.present-out'] { position: absolute; left: 50%; right: auto; top: var(--top-low); max-width: none; transform: translateX(-50%); }
+#ui[data-screen=small][data-shape=wide][data-device] [data-hud='economy.present-out'] { top: min(var(--top-low), 50vh - 8.2rem); }
+#ui[data-screen=small]:has(.social-ask) [data-hud='economy.present-out'] { display: none; }
+#ui[data-screen=small] .economy-present-out { flex-wrap: nowrap; gap: var(--s2); width: min(24rem, 100vw - 1.7rem); padding: 0.25rem 0.4rem 0.4rem 0.8rem; }
+#ui[data-screen=small] .economy-present-out p { display: none; }
+#ui[data-screen=small] .economy-present-out > .grow { flex: 1 1 0; line-height: 1.25; }
+#ui[data-screen=small] .economy-present-out > button { flex: none; min-height: var(--touch); margin: 0; }
+
 /* ── narrow and low screens ──────────────────────────────────────────────────────────────────────────────── */
 @media (max-width: 760px) {
   #panel-economy-board, #panel-economy-trade { height: 100%; }

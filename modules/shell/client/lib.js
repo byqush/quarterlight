@@ -43,15 +43,26 @@ export const readingTime = text => String(text ?? '').trim().split(/\s+/).length
 /** 7 -> "7 m", 1240 -> "1.2 km". */
 export const metres = d => (d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`);
 
+/** { cap } to press, { word } on a button of the glass, { way } through the menu, or null, see client/kernel/ui-signs.js. Without the kernel, in a test, the bare key. */
+export function signOf(app, id, device) {
+  if (app.ui._sign) return app.ui._sign(id, device);
+  const cap = app.input.actions?.().some(a => a.id === id) ? app.input.glyph(id) : '';
+  return cap ? { cap } : null;
+}
+
 /**
- * What to press for these actions on the device in use, as texts. Unknown actions are left out; 'walk' stands for the walking keys.
- * On a touch screen letters mean nothing, so only "Tap" remains.
+ * What to do for these actions on the device in use: [{ cap }] to press or [{ way }] through the menu, see client/kernel/ui-signs.js. Actions that
+ * cannot be done with it are left out; 'walk' stands for the walking keys or the stick. The word on a button of the glass is a cap too, and
+ * whoever stands before a thing simply taps.
  */
-export function glyphs(app, ids = []) {
-  const { device } = app.ui.root.dataset;
-  if (device === 'pad') ids = ids.filter(id => id !== 'walk');
-  const texts = ids.flatMap(id => (id === 'walk' ? WALK : [id])).map(id => app.input.glyph(id)).filter(Boolean);
-  return device === 'touch' ? texts.filter(t => t === 'Tap').slice(0, 1) : texts;
+export function signsOf(app, ids = []) {
+  const { device } = app.ui.root.dataset, out = [];
+  for (const id of ids) {
+    if (id === 'walk') { if (device !== 'touch') out.push(...(device === 'pad' ? [{ cap: 'Left stick' }] : WALK.map(w => signOf(app, w, device)))); continue; }
+    const sign = device === 'touch' && id === 'interact.use' ? { cap: 'Tap' } : signOf(app, id, device);
+    if (sign) out.push(sign.word ? { cap: sign.word } : sign);
+  }
+  return out.filter(Boolean);
 }
 
 /**
@@ -64,7 +75,7 @@ export function actionOn(app, code) {
 }
 
 /** The same as key caps, ready to be appended. Draw them again when shell.device changes. */
-export const keycaps = (app, ids) => glyphs(app, ids).map(text => app.ui.h('kbd', null, text));
+export const keycaps = (app, ids) => signsOf(app, ids).map(({ cap, way }) => (cap ? app.ui.h('kbd', null, cap) : app.ui.h('span.shell-way', null, way)));
 
 /**
  * Turns points of the world into points of the window. project(x, y, z, out) fills out with x and y in CSS pixels, front (false when the

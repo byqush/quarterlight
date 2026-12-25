@@ -25,7 +25,7 @@ export const NORTH = {
       ['Somebody always blows one out. Always one. I have stopped being angry and started counting.', 'How many are there?', 'All of them but one. That is the exact number.'],
     ],
     friend: [
-      'All lamps lit at once, for one minute. That is what I am waiting for. I have the minute. I need the lamps.',
+      'All lamps lit at once, for one minute. That is the whole wish. The minute I can bring. For the lamps I need all of you.',
       'I am afraid of the dark. It is a practical reason to choose this work. Nobody has guessed.',
       'I give the lamps names when nobody listens. The crooked one by the market is called Uncle.',
     ],

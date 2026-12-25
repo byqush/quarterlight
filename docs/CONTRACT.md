@@ -187,7 +187,7 @@ Marks whose name starts with `_` stay on the server. After `world.enter` the cli
 **Keys.** W A S D and arrows move, Space jump and hold to glide, Shift sprint, Ctrl crouch, F fly (where allowed), V camera, E use, R rotate or reload, Q quick ability, G emotes, B build,
 M map and worlds, I bag, O people, J journal, K wardrobe, L world settings, H home, P photo, Tab scoreboard, Enter chat, 1-9 slots, Esc menu, F1 help, F3 performance, F8 hide the interface.
 Y and N answer a question of another player (a handshake, a trade), only while that question is open.
-The right mouse button or H, held, throws the coin line and X changes the shoulder of the camera; both step aside for every other action on the same key. T is the voice, U opens the copies of a world (in build mode it takes back).
+The right mouse button or H, held, throws the coin line and X changes the shoulder of the camera; both step aside for every other action on the same key. T is the voice, U opens the rooms of a world (in build mode it takes back).
 A key means one thing at a time: use `when` in `input.action`.
 
 ## Squads and folders

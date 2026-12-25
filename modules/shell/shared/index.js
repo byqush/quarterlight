@@ -18,7 +18,7 @@ export default function (reg) {
       body: 'You walk with [[walk]]. Your view follows the mouse, the right stick, or your right thumb.\n\n'
         + 'Press [[jump]] to jump. Keep it held while you fall and you glide. A fall does no harm.\n\n'
         + 'Look at something close by. If it can be used, a sign shows what to press, usually [[interact.use]].\n\n'
-        + 'Lost? Open the menu and choose Go home. It brings you back to Overglass from any world, and it is always free.',
+        + 'Lost? Open the menu and choose Go home. It brings you back to Overglass from any world, and it is always free. In the city the button is called Back to the terrace. Once you have a world of your own, a button that leads there stands beside it.',
     },
     {
       id: 'shell:first', title: 'Your first steps', group: 'Start here',
@@ -38,7 +38,7 @@ export default function (reg) {
     {
       id: 'shell:screen', title: 'What is on the screen', group: 'Start here',
       body: '- Top left: the world you are in and who made it. Below it the people of your party.\n- Top: the compass, and under it what to do next.\n- Top right: your coins.\n- Bottom: the thing you can use right now.\n\n'
-        + '[[shell.people]] shows everybody who is here. On a keyboard, hold it.\n\nYou can also have the world without all of this: [[ui.hide]].',
+        + '[[shell.people]] shows everybody who is here. On a keyboard or a gamepad, hold it.',
     },
     {
       id: 'shell:compass', title: 'Signs and what they mean', group: 'Start here',

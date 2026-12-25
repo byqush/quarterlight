@@ -3,6 +3,7 @@
 import { NOTES, STATE, THING } from '../shared/defs/craft.js';
 import { SLUG } from '../shared/ids.js';
 import { createCoin, endOf, poseAt } from './craft/coin.js';
+import { createFall } from './craft/fall.js';
 import { createPaint } from './craft/paint.js';
 import { SOUND, defineSounds } from './craft/sounds.js';
 import { registerThings } from './craft/things.js';
@@ -27,6 +28,8 @@ export function create(hunt) {
   const coin = createCoin(app), paint = createPaint(app), pose = { x: 0, y: 0, z: 0, dx: 0, dz: 0, way: 0, s: 0, lean: 0, phase: '', i: 0 };
   let here = false, plan = null, run = null, end = null, painted = false, looked = 0, homeAt = -Infinity, edge = 0;
   let tone = -1, humming = null, sounded = true, told = true, built = false, goal = '', eye = null, resting = -1, unpin = null, arrived = false;
+  const fall = createFall();
+  let spot = null, far = false, fallen = false;       // where the coin was lost and whether that is a long way off; whether they have been told how to get up again
 
   // ── what the things ask for ─────────────────────────────────────────────
   const act = {
@@ -80,7 +83,12 @@ export function create(hunt) {
     app.ui.root.classList.add('hunt-craft-watching');
     app.tryUse('shell')?.hint('hunt.craft.eye', 'You are following the coin. Take a step to get your own view back.', { ms: 4500, still: () => !!eye });
   }
-  function unwatch() { eye?.off(); eye = null; app.ui.root.classList.remove('hunt-craft-watching'); }
+  function unwatch() {
+    if (!eye) return;
+    eye.off(); eye = null;
+    app.ui.root.classList.remove('hunt-craft-watching');
+    strip();
+  }
 
   /** Whoever comes for the first time sees where the coin is to go, and flies back along the way to the lever. */
   function opening() {
@@ -105,7 +113,7 @@ export function create(hunt) {
       const over = net.now() - run.startAt - run.path.at(-1)[3] * 1000;
       if (old?.run !== run.run) {
         const fresh = over < 0;
-        coin.jump(); coin.mark(null); pin(null);
+        spot = null; strip(); coin.jump();
         built = false; sounded = !fresh; told = !fresh; resting = -1; pose.i = 0;
         tone = run.path[0][4];
         if (fresh) {
@@ -117,6 +125,7 @@ export function create(hunt) {
     }
     if (run.home && !stage.home) homeAt = old && !old.home ? run.startAt + run.path.at(-1)[3] * 1000 + 700 : -Infinity;
     stage.home = !!run.home;
+    if (run.say !== old?.say) strip();                 // the server says it when the run is over, the coin may lie there already, and takes it back when somebody has built
     aimAt();
     if (arrived) { arrived = false; opening(); }
   }
@@ -134,8 +143,9 @@ export function create(hunt) {
     const rolling = run.path && !told, gap = plan.gaps.find(g => !stage.passed(g.n) && g.s >= (plan.lamps[run.lamp ?? 0]?.[4] ?? 0)) ?? null;
     stage.next = gap?.n ?? 0;
     const next = stage.home ? 'home' : rolling ? 'watch' : !run.run && !built ? 'pull' : built ? 'again' : `build${gap?.n ?? ''}`;
-    if (next === goal) return;
-    goal = next;
+    const why = next.startsWith('build') ? run.say ?? '' : '', now = `${next} ${why}`;      // what was wrong stands in the line as well: her strip hangs where one has to build
+    if (now === goal) return;
+    goal = now;
     if (next === 'home') { shell.objective(null, { ...OBJECTIVE }); return; }
     if (next === 'watch') { shell.objective('Watch where it stops.', { ...OBJECTIVE, sound: null }); return; }
     if (next === 'pull' || next === 'again') {
@@ -146,7 +156,7 @@ export function create(hunt) {
     if (!app.tryUse('build')) { shell.objective(MISSING, { ...OBJECTIVE }); return; }
     if (!gap) { shell.objective(null, { ...OBJECTIVE }); return; }
     const at = [(gap.min[0] + gap.max[0] + 1) / 2, gap.max[1] + 1.6, (gap.min[2] + gap.max[2] + 1) / 2];
-    shell.objective('Build the missing piece inside the lit frame.', { ...OBJECTIVE, at, label: 'The gap', keys: ['build.toggle'], step: [gap.n, 3] });
+    shell.objective(why ? `${why} Build inside the lit frame.` : 'Build the missing piece inside the lit frame.', { ...OBJECTIVE, at, label: 'The gap', keys: ['build.toggle'], step: [gap.n, 3] });
   }
 
   // ── every frame ─────────────────────────────────────────────────────────
@@ -169,14 +179,32 @@ export function create(hunt) {
     }
     audio.play(run.why === 'shut' || run.why === 'round' ? SOUND.stop : SOUND.fall, { at });
     if (!hunt.calm()) app.fx.burst('dust', at, { count: 10, scale: 0.7, color: '#d9c4a0' });
-    const spot = [run.at[0] + 0.5, run.path.at(-1)[1] + 1.7, run.at[2] + 0.5];
-    coin.mark(run.say, spot);
+    spot = [run.at[0] + 0.5, run.path.at(-1)[1] + 1.7, run.at[2] + 0.5];
     // The strip of tape is enough for whoever sees it from nearby.
-    if (!eye && Math.hypot(app.player.x - spot[0], app.player.z - spot[2]) > 14) pin([spot[0], spot[1] + 0.9, spot[2]]);
+    far = !eye && Math.hypot(app.player.x - spot[0], app.player.z - spot[2]) > 14;
+    strip();
+  }
+  /** Her strip and the mark hang exactly where the block is to go, so they make room for as long as somebody has building in hand. The line above says it, too. */
+  function strip() {
+    const at = spot && (eye || !app.tryUse('build')?.active) ? spot : null;
+    coin.mark(at && run?.say, at);
+    pin(at && far ? [at[0], at[1] + 0.9, at[2]] : null);
+  }
+  bus.on('build:mode', () => { if (here) strip(); });
+
+  /** Whoever came for the riddle does not know yet that people can fly here. Said where it is needed: at the bottom, after the first fall. */
+  function minded() {
+    const { player } = app;
+    if (!fall.landed(player) || fallen) return;
+    fallen = true;
+    const floor = player.y + 2, text = !player.can('fly') ? 'The rungs on the wall lead back up.' : app.input.device === 'touch' ? 'Tap Jump twice, quickly, and you fly. Jump takes you up, Down takes you down.'
+      : '[[fly]] and you fly. [[jump]] takes you up, [[crouch]] takes you down.';
+    app.tryUse('shell')?.hint('hunt.craft.fall', text, { once: false, ms: 9000, still: () => here && app.player.y < floor });
   }
 
   function update(dt, time) {
     if (!here || !plan) return;
+    minded();
     if (!painted && (looked += dt) > 0.3) { looked = 0; paint.build(plan.line); painted = voxels.ready; if (run?.path) end = endOf(run, voxels.world); }
     const t = run?.path ? (net.now() - run.startAt) / 1000 : Infinity, last = run?.path?.at(-1)[3] ?? 0;
     let rolling = false;
@@ -208,8 +236,9 @@ export function create(hunt) {
 
   // ── coming and going ────────────────────────────────────────────────────
   function leave() {
-    here = false;
+    here = false; spot = null;
     unwatch(); hum(false); pin(null); coin.end(); paint.end();
+    fall.reset(); fallen = false;
     plan = run = end = null; painted = false; goal = ''; built = false; sounded = told = true; resting = -1;
     stage.front = 0; stage.home = false; stage.runAt = homeAt = -Infinity;
   }
@@ -222,7 +251,7 @@ export function create(hunt) {
     for (let i = 0; i < e.cells.length && !more; i += 4) more = e.cells[i + 3] !== 0 && plan.gaps.some(g => [0, 1, 2].every(k => e.cells[i + k] >= g.min[k] && e.cells[i + k] <= g.max[k]));
     if (!more) return;
     built = true;
-    if (told) { pin(null); coin.mark(null); }          // that sentence was about how it used to be
+    if (told) { spot = null; strip(); }                // that sentence was about how it used to be
     aimAt();
   });
   app.engine.onUpdate(update);

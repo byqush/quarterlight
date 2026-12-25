@@ -17,13 +17,14 @@ export function createSelect(app, core, label, work, plate) {
   let draft = null, stop = null, told = null;                     // the box as it would be now
   let pull = null, marks = false, seen = '', named = null, words = '';
   const hover = { min: [0, 0, 0], max: [0, 0, 0] };
-  const to = [0, 0, 0], lo = [0, 0, 0], hi = [0, 0, 0], size = () => app.voxels.world.size;
+  const to = [0, 0, 0], spot = [0, 0, 0], lo = [0, 0, 0], hi = [0, 0, 0], size = () => app.voxels.world.size;
   const mine = () => core.tool()?.id === 'select';
 
   /** The cell the crosshair means. Into the open sky the second corner is as far away as the first. */
   function pointed() {
-    if (aim.kind !== 'none') { to[0] = aim.cell[0]; to[1] = aim.cell[1] + raise; to[2] = aim.cell[2]; return true; }
+    if (aim.kind !== 'none') { for (let i = 0; i < 3; i++) to[i] = spot[i] = aim.cell[i]; to[1] += raise; return true; }
     if (!from) return false;
+    if (aim.idle) { to[0] = spot[0]; to[1] = spot[1] + raise; to[2] = spot[2]; return true; }           // between two taps the corner stays where the finger was
     const t = Math.hypot(from[0] + 0.5 - aim.origin[0], from[1] + 0.5 - aim.origin[1], from[2] + 0.5 - aim.origin[2]);
     for (let i = 0; i < 3; i++) to[i] = Math.floor(aim.origin[i] + aim.dir[i] * t) + (i === 1 ? raise : 0);
     return true;
@@ -113,7 +114,7 @@ export function createSelect(app, core, label, work, plate) {
   const NUDGES = new Set(['left', 'right', 'further', 'closer', 'up', 'down']);
 
   core.addTool({
-    id: 'select', title: 'Select', icon: 'box-select', order: 30,
+    id: 'select', title: 'Select', icon: 'box-select', order: 30, through: true, glass: { tells: () => (from ? 'Now tap the corner across.' : core.selection ? 'Pull an arrow to change its size.' : 'Tap one corner, then the other.') },
     enter() { from = draft = null; show(); },
     exit() { from = draft = pull = null; raise = 0; core.work = null; frames.set('select.aim', null); label.hide(); mark(false); plate.close(); },
     frame() {
@@ -141,7 +142,7 @@ export function createSelect(app, core, label, work, plate) {
     },
     pointer(e) {
       if (e.button === 'pick') { if (e.down) core.pick?.(); return; }
-      if (e.button === 'alt') { if (e.down) { if (from) drop(); else if (core.selection) { core.select(null); app.audio.play('ui:close'); } } return; }
+      if (e.button === 'alt') { if (e.down) { if (from) drop(); else if (core.selection) { core.select(null); app.audio.play('ui:close'); } else core.say('Nothing is selected.'); } return; }
       if (!e.down) { if (from && e.cancelled) drop(); else if (from && dragged()) finish(); return; }
       if (from) { finish(); return; }
       if (aim.kind !== 'none' && pointed()) begin(); else core.say(FAR.place);
@@ -169,7 +170,7 @@ export function createSelect(app, core, label, work, plate) {
       if (from) return [{ keys: ['build.main'], text: 'Second corner', press: 'build.main' }, { keys: ['Wheel'], text: 'Higher or lower' }, { keys: ['build.alt'], text: 'Start again', press: 'build.alt' }];
       const paste = core.clip ? [{ keys: [app.input.device === 'pad' && !core.selection ? 'build.extra' : 'build.paste'], text: 'Paste', press: 'build.paste' }] : [];
       if (!core.selection) return [{ keys: ['build.main'], text: 'First corner', press: 'build.main' }, ...paste];
-      return [...(app.input.device === 'touch' ? [] : [{ keys: ['build.extra'], text: 'What to do with it' }]), { keys: ['build.further', 'build.closer'], text: 'Move the frame' }, ...paste, { keys: ['build.alt'], text: 'Unselect', press: 'build.alt' }];
+      return [...(core.glass ? [] : [{ keys: ['build.extra'], text: 'What to do with it' }]), { keys: ['build.further', 'build.closer'], text: 'Move the frame' }, ...paste, { keys: ['build.alt'], text: 'Unselect', press: 'build.alt' }];
     },
   });
 

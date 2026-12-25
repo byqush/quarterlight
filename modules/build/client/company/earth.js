@@ -101,7 +101,7 @@ export function createEarth(app, core, { redraw, sounds }) {
   const tone = what => (what === 'lower' ? TONE.rose : TONE.bulb);
 
   const def = {
-    id: 'earth', title: 'Earth', icon: 'mountain', order: 60,
+    id: 'earth', title: 'Earth', icon: 'mountain', order: 60, through: true, glass: { hold: 'press', tells: () => 'Hold on the ground. The longer, the more.' },
     exit() { finish(); ring.hide(); },
     frame() {
       if (stroke) follow();
@@ -118,7 +118,7 @@ export function createEarth(app, core, { redraw, sounds }) {
     hud() {
       if (stroke) return [{ keys: [], text: 'Let go when it is done', press: `build.${stroke.button}` }, { keys: [stroke.button === 'main' ? 'build.alt' : 'build.main'], text: 'Take it back' }];
       const now = [{ keys: ['build.main'], text: `${MODES[mode].title}, hold for more` }, { keys: ['build.alt'], text: OPS[mode] === 'lower' ? 'Raise' : 'Lower' }];
-      if (app.input.device === 'touch') return now;          // the rest are buttons of the plate, see brush.js
+      if (core.glass) return now;          // the rest are buttons of the plate, see brush.js
       return [...now, { keys: ['Shift', 'Wheel'], text: 'Size' }, { keys: ['build.extra'], text: `Next: ${MODES[(mode + 1) % MODES.length].title}` }];
     },
   };

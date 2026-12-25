@@ -5,6 +5,7 @@ import { CART, MSG, STATE } from '../shared/ids.js';
 import { DRIVE, FEEL } from '../shared/defs/drive.js';
 import { createCart, knockCart, meetCarts, placeCart, pushCart, stepCart } from '../shared/drive.js';
 import { axesOf, yawOf } from '../shared/ribbon.js';
+import { onTrack } from '../shared/track.js';
 import { createBodies } from './drive/body.js';
 import { createChase } from './drive/camera.js';
 import { createEffects } from './drive/effects.js';
@@ -12,14 +13,14 @@ import { createEffects } from './drive/effects.js';
 const WAIT = 500;                            // ms: whoever loses the wheel because the server puts them somewhere gets it back within this time
 const RESCUE = 2500;                         // ms the server has for putting somebody back into the cart it still has them in
 const ASTRAY = 4;                            // metres (and what one drives in half a second) my picture may be away from what the server believes
-const LOST = { air: 1.9, ground: 1.7 };      // seconds off the road in a race until one is put back
+const LOST = { air: 1.9, ground: 1.7, jump: 0.6 };      // seconds off the road in a race until one is put back; jump: on the ground after a jump from a way that nobody tells about
 const SURE = 2500;                           // ms in which a second press gives up a race
 const REACH = 16;                            // metres around me in which other carts matter
 
 export function create(race) {
   const { app } = race, { THREE } = app.engine, { player, net, input, ents } = app, cart = createCart(), old = { x: 0, y: 0, z: 0, q: new THREE.Quaternion() };
   const drawn = { x: 0, y: 0, z: 0, q: [0, 0, 0, 1], vx: 0, vy: 0, vz: 0 }, qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), wish = { gas: 0, steer: 0, drift: false, tow: false }, ax = {};
-  let id = null, hold = 0, off = null, offCam = null, waiting = 0, pedalAt = 0, pedal = false, kicked = true, asked = 0, away = 0, trigger = false, sureAt = -1e9, whirl = 0, whirled = 0, scraped = 0, buzz = 0;
+  let id = null, hold = 0, off = null, offCam = null, waiting = 0, pedalAt = 0, pedal = false, kicked = true, asked = 0, away = 0, high = false, trigger = false, sureAt = -1e9, whirl = 0, whirled = 0, scraped = 0, buzz = 0;
 
   const drive = {
     /** The state of my own cart (shared/drive.js), only true while `active`. */
@@ -80,7 +81,7 @@ export function create(race) {
     rivals.clear();
     racing = !!race.run;
     const all = race.races();
-    for (const r of racing ? all.filter(x => x.id === race.run.race) : all) for (const p of r.racers ?? []) if (!p.out && (racing || r.phase !== 'done')) rivals.add(p.id);
+    for (const r of racing ? all.filter(x => x.id === race.run.race) : all) for (const p of r.racers ?? []) if (!p.out && !(p.house && p.ms) && (racing || r.phase !== 'done')) rivals.add(p.id);
   }
   app.bus.on('race:run', sides);
   app.bus.on('state', ({ key }) => { if (STATE.isRace(key)) sides(); });
@@ -88,7 +89,8 @@ export function create(race) {
     near = 0;
     for (const e of bodies.carts) {
       if (e.id === id || near === others.length || Math.abs(e.x - cart.x) > REACH || Math.abs(e.y - cart.y) > REACH || Math.abs(e.z - cart.z) > REACH) continue;
-      if (racing ? !rivals.has(e.owner) : e.owner && rivals.has(e.owner)) continue;
+      const who = e.owner ?? e.state.house;
+      if (racing ? !rivals.has(who) : e.state.house || who && rivals.has(who)) continue;
       const o = others[near++];
       o.x = e.x; o.y = e.y; o.z = e.z; o.vx = e.vx; o.vy = e.vy; o.vz = e.vz;
     }
@@ -123,8 +125,9 @@ export function create(race) {
     if (hard > 1.5) { chase.jolt(hard); input.rumble(Math.min(1, hard / 12), 0.4, 140); bump('cart', hard); }
     if (cart.bump > 2) {
       chase.jolt(cart.bump); input.rumble(Math.min(1, 0.15 + cart.bump / 16), 0.5, 170);
-      if (scraped <= 0 || cart.bump > 6) { scraped = 0.16; effects.scrape(cart, cart.on === 'road' ? Math.sign(cart.u) || 1 : 0, cart.bump); bump('wall', cart.bump); }
+      if (scraped <= 0 || cart.bump > 6) { scraped = 0.16; effects.scrape(cart, cart.lean ? cart.rubs : 0, cart.bump); bump('wall', cart.bump); }
     }
+    if (cart.rub > 0.1) { effects.grind(cart, dt); chase.jolt(cart.rub * 3.4); if (buzz <= 0) { buzz = 0.1; input.rumble(0.12 + 0.3 * cart.rub, 0.35 * cart.rub, 130); } }
     if (cart.landed > 2) { chase.land(cart.landed); input.rumble(Math.min(1, cart.landed / 14), 0.3, 180); bump('land', cart.landed); }
     if (cart.gave) { input.rumble(0.45, 0.8, 240); app.bus.emit('race:push', { why: cart.gave, seconds: cart.boost }); }
     if (cart.drift && buzz <= 0 && cart.on !== 'air') { buzz = 0.12; input.rumble(0, 0.12 + 0.3 * cart.charge, 130); }
@@ -132,10 +135,12 @@ export function create(race) {
   }
   /** Off the road in a race: a word at once, and after a moment one is put back without asking. */
   function astray(dt) {
-    const lost = racing && race.run && race.layout().road && cart.on !== 'road' && !(cart.on === 'air' && cart.spot.ribbon);
+    const track = racing && race.run ? race.track(race.run.track) : null, below = cart.on === 'road' ? cart.ribbon : cart.on === 'air' ? cart.spot.ribbon : null;
+    const lost = track && race.layout().road && !(below && onTrack(track, race.run, below));
+    if (cart.on === 'road') high = !!track?.branches.some(b => b.alone && b.ribbon === cart.ribbon);
     away = lost ? away + dt : 0;
-    if (away > 0.5 && away - dt <= 0.5) app.tryUse('shell')?.hint?.('race.off', 'Off the road. [[race.back]] puts you back.', { once: false, ms: 2600, still: () => id !== null });
-    if (away > (cart.on === 'air' ? LOST.air : LOST.ground) || cart.air > 5) { away = 0; cart.air = 1e-6; drive.back(); }
+    if (!high && away > 0.5 && away - dt <= 0.5) app.tryUse('shell')?.hint?.('race.off', 'Off the road. [[race.back]] puts you back.', { once: false, ms: 2600, still: () => id !== null });
+    if (away > (cart.on === 'air' ? LOST.air : high ? LOST.jump : LOST.ground) || cart.air > 5) { away = 0; cart.air = 1e-6; drive.back(); }
   }
   function perfect() {
     app.fx.label('PERFECT START', [cart.x, cart.y + 2.3, cart.z], { color: '#ffd27a', ms: 1200, rise: 0.5, size: 0.5 });
@@ -146,7 +151,7 @@ export function create(race) {
     const again = id !== null;
     clearTimeout(waiting); waiting = 0;
     if (off) { const release = off; off = null; release(); }
-    id = d.id; hold = d.hold || 0; kicked = !hold; away = 0; whirl = 0; asked = 0;
+    id = d.id; hold = d.hold || 0; kicked = !hold; away = 0; high = false; whirl = 0; asked = 0;
     placeCart(cart, d.at);
     keep();
     if (hold <= net.now()) hold = 0;

@@ -3,9 +3,10 @@
 import { h, icon, paintRange, safeMount, safeOff } from './ui-dom.js';
 import { field } from './ui-dialog.js';
 import { PAD_BUTTONS, keyLabel, padLabel } from './player-keys.js';
+import { deviceOf } from './ui-signs.js';
 
 const FIRST = ['Picture', 'Graphics', 'Sound', 'Audio', 'Controls', 'Camera', 'Interface', 'Comfort'];   // the rest follows as it was defined
-const KEYS = 'Keys';
+const KEYS = 'Keys', PAD = 'Gamepad';
 const BINDINGS = 'input.bindings';                      // where app.input keeps the player's own keys
 const STICK = new Set(['forward', 'back', 'left', 'right']);     // on a gamepad these are the left stick, whatever else is chosen
 const PAD_WIDE = '10rem';
@@ -40,10 +41,12 @@ const TEXT_SAMPLE = el => { el.append(h('p', { style: { fontWeight: '600', fontS
 export function createSettingsPanel(app, ui) {
   let group = null;                                     // stays where you left it
 
+  /** On a phone there is no key to change, and nothing about a gamepad until one is there. */
+  const bare = () => deviceOf(app) === 'touch' && !padHere();
   function groupsOf(defs) {
     const names = [...new Set(defs.map(d => d.group))];
     const rank = n => { const i = FIRST.indexOf(n); return i < 0 ? FIRST.length : i; };
-    return [...names.sort((a, b) => rank(a) - rank(b)), KEYS];
+    return [...names.sort((a, b) => rank(a) - rank(b)), ...(bare() ? [] : [KEYS])];
   }
 
   const padHere = () => { for (const p of navigator.getGamepads?.() ?? []) if (p?.connected) return true; return app.input.device === 'pad'; };
@@ -146,7 +149,7 @@ export function createSettingsPanel(app, ui) {
 
   function mount(el, data) {
     const offs = [], cleanup = { stop: null, pad: padHere() };
-    const defs = app.settings.all(), names = groupsOf(defs);
+    const defs = app.settings.all().filter(d => d.group !== PAD || !bare()), names = groupsOf(defs);
     if (typeof data?.group === 'string' && names.includes(data.group)) group = data.group;
     if (!names.includes(group)) group = names[0];
 
@@ -189,7 +192,7 @@ export function createSettingsPanel(app, ui) {
       for (const off of offs.splice(0)) off();
       const hits = d => words.every(w => `${d.label} ${d.help ?? ''} ${d.group}`.toLowerCase().includes(w));
       let content;
-      if (words.length) content = [...names.slice(0, -1).flatMap(n => settingsOf(n, defs.filter(d => d.group === n && hits(d)))), ...keys(words)];
+      if (words.length) content = [...names.filter(n => n !== KEYS).flatMap(n => settingsOf(n, defs.filter(d => d.group === n && hits(d)))), ...(names.includes(KEYS) ? keys(words) : [])];
       else if (group === KEYS) content = keys([]);
       else content = settingsOf(group, defs.filter(d => d.group === group));
       list.replaceChildren(...content.length ? content : [h('div.empty', null, icon('search'), h('p', null, `No setting is called "${search.value.trim()}".`))]);

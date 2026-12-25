@@ -5,6 +5,7 @@
 //   is(userId)    true for a friend
 //   ask(userId)   sends a friend request. Returns a promise
 //   call(userId, name)   asks a friend or somebody of the party to come here. Returns a promise
+//   join(userId)  goes to a friend, somebody of the party or of the Row, and clears the screen. Returns a promise
 import { createFriendPages } from './friends-pages.js';
 import { notes } from './tones.js';
 
@@ -82,13 +83,19 @@ export function createFriends(c) {
     ui.toast(p.place.state === 'here' ? `${p.name} has just arrived here.` : p.place.world ? `${p.name} is online, in ${p.place.world.name}.` : `${p.name} is online.`, { icon: 'heart-handshake' });
   }
 
+  const calls = new Map();                             // who asks -> { world, close }
   function called({ from, world }) {
-    const here = app.store.get('world')?.id === world.id;
-    c.ask({
-      id: `call:${from.id}`, face: kit.face(from, 44), title: `${from.name} asks you to come`, text: here ? 'They are in another copy of this world.' : `They are in ${world.name}.`,
-      tone: 'bulb', yes: 'Go', no: 'Not now', seconds: CALL, sound: 'social:called', onYes: () => join(from.id),
+    const here = app.store.get('world')?.id === world.id, done = () => { calls.delete(from.id); };
+    const close = c.ask({
+      id: `call:${from.id}`, face: kit.face(from, 44), title: `${from.name} asks you to come`, text: here ? 'They are in another room of this world.' : `They are in ${world.name}.`,
+      tone: 'bulb', yes: 'Go', no: 'Not now', seconds: CALL, sound: 'social:called', onYes: () => { done(); return join(from.id); }, onNo: done, onGone: done,
     });
+    calls.set(from.id, { world: world.id, close });
   }
+  /** They are there, or the party takes them there anyway: nobody is asked twice for the same journey. */
+  function answered(world) { for (const [id, one] of calls) if (one.world === world) { calls.delete(id); one.close(); } }
+  net.on('social.party.move', d => { if (d.world) answered(d.world.id); });
+  app.bus.on('world:enter', ({ world }) => answered(world.id));
 
   net.on('social.friends', apply);
   net.on('social.presence', moved);
@@ -138,5 +145,5 @@ export function createFriends(c) {
     watch(fn) { watchers.add(fn); return () => watchers.delete(fn); },
   });
 
-  return { list: () => [...friends.values()], is: id => friends.has(id), ask, call };
+  return { list: () => [...friends.values()], is: id => friends.has(id), ask, call, join };
 }

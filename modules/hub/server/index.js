@@ -1,4 +1,4 @@
-// Four parts, each a file with one entry: create(hub) -> { api?, start? }, hub = { k, inCity(room), cityRooms() }.
+// Five parts, each a file with one entry: create(hub) -> { api?, start? }, hub = { k, inCity(room), cityRooms() }.
 // api: members of the service "hub". A part that breaks is reported and left out, the others carry on.
 import { SLUG } from '../shared/ids.js';
 
@@ -6,6 +6,7 @@ const PARTS = {
   doors: () => import('./doors.js'),
   voice: () => import('./voice.js'),
   life: () => import('./life.js'),
+  rooms: () => import('./rooms.js'),
   below: () => import('./below.js'),
 };
 let running = [];

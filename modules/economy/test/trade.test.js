@@ -103,7 +103,7 @@ test('what was sold during an absence is told once', async () => {
 });
 
 test('300 offers: pages, search, kinds and order, each answered within 10 ms', async () => {
-  const items = k.reg.items.where(d => d.id.startsWith('economy:') && d.kind !== 'artifact');
+  const items = k.reg.items.where(d => d.id.startsWith('economy:') && d.kind !== 'artifact' && d.tradable !== false);
   k.db.tx(() => {
     for (let i = 0; i < 300; i++) k.db.run('INSERT INTO economy_offers VALUES (?, ?, ?, ?, ?, ?, ?, ?)', `x${i}`, `nobody${i % 30}`, BOARD, items[i % items.length].id, 1 + i % 5, 1 + (i * 37) % 251, null, 1000 + i);
   });

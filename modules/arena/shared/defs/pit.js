@@ -16,7 +16,7 @@ export const PROPS = [
 export const HELP = [
   {
     id: 'arena:pit', title: 'The Pit', group: 'Playing',
-    body: 'Pull the red lever in The Breakers and you are nine metres down. Six seconds later the shutters go up and machines come. There are ten waves. You can come down at any time, also in the middle of a wave.\n\n'
+    body: 'Pull the red lever in The Breakers and you are nine metres down. Six seconds later the shutters go up and machines come. There are ten waves. Your party and whoever stands near are asked to go down with you. You can come down at any time, also in the middle of a wave.\n\n'
       + 'Every machine has one lit part. It turns amber, then rose, and a shape on the floor fills. When it is full the blow lands, so be somewhere else.\n\n'
       + '- Meter: walks up and hits.\n- Till: stays away and spits tokens. Keep moving sideways, then run at it.\n- Clamp: draws a line and charges along it. Afterwards it is spent for a moment.\n'
       + '- Stamp: hangs over you and drops. On the ground you can reach it. A shot brings it down too.\n- Turnstile: nothing gets through from the front. Go round it, or wait until it has swung.\n\n'

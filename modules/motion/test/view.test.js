@@ -403,9 +403,8 @@ test('the view turns with keys alone: a tap aims, holding on is quicker, and up 
 });
 
 test('advice comes to the hands it is for', () => {
-  const s = { device: 'keys', mode: 'walk', view: 'third', side: 0, tight: 2, walked: 9, air: 0, room: true };
-  assert.equal(advice(s).id, 'shoulder');
-  assert.equal(advice({ ...s, room: false }), null, 'walls on both sides');
+  const s = { device: 'keys', mode: 'walk', walked: 9, air: 0 };
+  assert.equal(advice(s), null);
   assert.equal(advice({ ...s, device: 'pad' }).id, 'stick');
   assert.equal(advice({ ...s, device: 'touch' }), null);
   assert.equal(advice({ ...s, device: 'touch', mode: 'glide', air: 9 }).id, 'thumb');

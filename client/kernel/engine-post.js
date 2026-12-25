@@ -136,7 +136,8 @@ const HDR = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: TH
 const SMALL = { ...HDR, type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, depthBuffer: false };   // half the memory traffic, enough for a blur
 const LDR = { ...HDR, type: THREE.UnsignedByteType, depthBuffer: false };
 
-export function createPost({ renderer, draw, scene, camera, noise, uniforms, report, owner }) {
+export function createPost({ renderer, draw, world, scene, camera, noise, uniforms, report, owner }) {
+  const everything = () => renderer.render(scene, camera);
   const main = new THREE.WebGLRenderTarget(4, 4, HDR);
   let curtain = true;                             // until the title or the first world has something to show
   main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
@@ -257,7 +258,7 @@ export function createPost({ renderer, draw, scene, camera, noise, uniforms, rep
       stage = 'hdr';
       tone.uniforms.uFrame.value = (tone.uniforms.uFrame.value + 1) % 64;
       renderer.setRenderTarget(main);
-      if (curtain) renderer.clear(); else renderer.render(scene, camera);
+      if (curtain) renderer.clear(); else world(everything);
       for (const p of passes) {
         try {
           if (p.enabled && !p.enabled()) continue;

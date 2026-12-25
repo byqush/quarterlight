@@ -73,6 +73,7 @@
 .shell-objective-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.3rem 0.65rem; text-wrap: balance; }
 .shell-objective-keys { display: inline-flex; gap: 0.25rem; }
 .shell-objective-keys:empty { display: none; }
+.shell-way { color: var(--bulb); }                                  /* no key leads there: the words of the menu do */
 .shell-steps { display: flex; align-items: center; gap: 0.6rem; font: 600 0.85rem/1 var(--font-ui); color: var(--paper-dim); }
 .shell-lamps { display: flex; gap: 0.32rem; }
 .shell-lamps:empty { display: none; }

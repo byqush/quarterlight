@@ -4,6 +4,7 @@
 //   build:slots { slot }         build:style {}               shape, turn or tip changed
 //   build:selection { box }      build:history {}             build:shelf {}            somebody wants to see the shelf
 //   build:step {}                somebody goes through the tools one by one
+//   build:way { way }            what a finger does, see client/thumbs
 //   build:refused { why }        build:edit { entry, cells, quiet, label }              build:thing { entry, step }
 import { ORDER } from '../../../shared/constants.js';
 import { SHAPE_NAMES } from '../../../shared/cells.js';
@@ -16,18 +17,19 @@ import { createFrames } from './frames.js';
 import { createHandles } from './handles.js';
 import { createLine } from './line.js';
 
-const HOOKS = ['enter', 'exit', 'frame', 'pointer', 'wheel', 'key', 'hud', 'arrows', 'keeps', 'press', 'doing'];
+const HOOKS = ['enter', 'exit', 'frame', 'pointer', 'wheel', 'key', 'hud', 'arrows', 'keeps', 'press', 'doing'];         // and glass, an object: what fingers do with it, see client/thumbs/index.js
 const nothing = { push() {}, undo() {}, redo() {}, clear() {}, get undos() { return 0; }, get redos() { return 0; } };
 
 export function createCore(app) {
   const { bus, store, reg } = app, tools = [], held = new Map();
-  let active = false, tool = null, wanted = null, slot = 0, selection = null;
+  let way = 'main', active = false, tool = null, wanted = null, slot = 0, selection = null;
   const known = s => s && (s[0] === 'prop' ? reg.props : reg.blocks).has(s[1]);
   const slots = Array.from({ length: 9 }, (_, i) => (known(FIRST_SLOTS[i]) ? { kind: FIRST_SLOTS[i][0], id: FIRST_SLOTS[i][1] } : null));
   // Every slot remembers its own shape, turn and tip: stairs in one slot, a full block in the next, and going from one to the other asks for nothing.
   const styles = slots.map(() => ({ shape: 0, turn: 0, tip: false }));
   // What another module has put into the bar for this visit, take(). slot -> what the player had there, with its shape: that comes back at the end of the visit.
   const lent = new Map();
+  const twice = { slot: -1, tool: null };                          // the last number that was pressed, and what was in the hand then
   /** The slot whose block a click would place: the one in the hand, or the first block of the bar while a thing is in the hand. */
   const blockSlot = () => { if (slots[slot]?.kind === 'block') return slot; const i = slots.findIndex(q => q?.kind === 'block'); return i < 0 ? slot : i; };
   function restyle(s, next) {
@@ -47,6 +49,14 @@ export function createCore(app) {
     lent.clear();
     bus.emit('build:slots', { slot });
     bus.emit('build:style', {});
+  }
+
+  /** The aim as the tool in the hand wants it. With fingers there is no crosshair: what is touched counts, and nothing while no finger is down. */
+  function look() {
+    const fingers = core.finger !== null && core.glass && !tool?.glass?.turns;
+    core.aim.ray = fingers ? core.finger() : null;
+    core.aim.idle = fingers && !core.aim.ray;
+    return core.aim.update(tool?.through === true);
   }
 
   /** Calls one function of a tool. A tool that fails is put away and the player goes on with the others. */
@@ -85,7 +95,7 @@ export function createCore(app) {
       if (!app.player.can('build')) { bus.emit('build:refused', { why: core.why() }); return false; }
       active = true;
       store.set('mode', 'build');
-      core.aim.update();
+      look();
       bus.emit('build:mode', { active });
       core.setTool(wanted ?? visible()[0]?.id ?? null);
       return true;
@@ -109,7 +119,7 @@ export function createCore(app) {
     /** Every tool in the order of the bar. Those with hidden: true are reached from inside other tools only. */
     tools: () => tools.slice(),
     /**
-     * { id, title, icon, order, hidden?, takes?: 'block' | 'prop' | null,
+     * { id, title, icon, order, hidden?, takes?: 'block' | 'prop' | null, through?: true: its crosshair looks through things without a solid part,
      *   enter(data), exit(), frame(dt), pointer({ button: 'main' | 'alt' | 'pick', down, shift, ctrl, alt, cancelled }),
      *     (cancelled: the button came up only because a panel opened or the window lost the focus)
      *   wheel(step, { shift, ctrl, alt }) -> true when used, key(name, down) -> true when used, arrows() -> true while the arrow keys are needed,
@@ -143,8 +153,10 @@ export function createCore(app) {
       if (old) { call(old, 'exit'); core.handles.hide(); core.work = null; }
       held.clear();
       tool = next;
+      if (old !== next) core.setWay('main');
       if (next) {
         if (!next.hidden) wanted = next.id;
+        look();
         const s = slots[slot];
         if (next.takes && s?.kind !== next.takes) { const i = slots.findIndex(q => q?.kind === next.takes); if (i >= 0) { slot = i; bus.emit('build:slots', { slot }); } }
         call(next, 'enter', data);
@@ -171,6 +183,16 @@ export function createCore(app) {
       // Who reaches for a block wants to place it. A tool that does nothing with blocks gives way, unless it says that it is in the middle of something.
       if (!active || !s || tool?.takes === s.kind) return;
       if (s.kind === 'prop' || tool?.takes || call(tool, 'keeps') !== true) core.setTool(s.kind === 'prop' ? 'things' : 'blocks');
+    },
+    /**
+     * A number was pressed. Once: that slot, and a tool that works with blocks goes on with the new material. The same number a second time: the tool Blocks,
+     * for whoever wants to place what they have just taken. Never in the middle of a drawing.
+     */
+    chooseSlot(i) {
+      const again = twice.slot === i && twice.tool === tool && slot === i;
+      core.setSlot(i);
+      if (again && tool && tool.id !== 'blocks' && slots[slot]?.kind === 'block' && !core.work) core.setTool('blocks');
+      twice.slot = i; twice.tool = tool;
     },
     /** entry: { kind: 'block' | 'prop', id } or null. Unknown ids are ignored. style: { shape, turn, tip }, what is left out stays as it was in this slot. */
     putSlot(i, entry, style = null) {
@@ -216,6 +238,7 @@ export function createCore(app) {
     get turn() { return styles[blockSlot()].turn; },
     get tip() { return styles[blockSlot()].tip; },
     shapeName: () => SHAPE_NAMES[core.shape],
+    shapeNameOf: i => SHAPE_NAMES[i],
     /** Shape, turn and tip of every slot, copies. */
     styles: () => styles.map(s => ({ ...s })),
     /** Changes the block in the hand, and only that slot. */
@@ -224,6 +247,24 @@ export function createCore(app) {
     cell(over = core.aim) {
       const def = core.block(), { aim } = core;
       return def ? orient(def.num, core.shape, { look: aim.dir, normal: over.kind === 'air' ? null : over.normal, height: over.height, turn: core.turn, tip: core.tip, def }) : 0;
+    },
+
+    // ── fingers, see client/thumbs ────────────────────────────────────────
+    /** Is this a phone in the hand? The kernel says 'keys' until somebody touches the picture; the shell knows it before. */
+    get glass() { return app.input?.device === 'touch' || (app.input?.device === 'keys' && app.ui?.root?.dataset?.device === 'touch'); },
+    /** Set by the part thumbs: () -> the ray of the finger that builds, or null. */
+    finger: null,
+    /** Set by the part thumbs as well: what the finger is doing, for the line above the buttons. */
+    thumbs: null,
+    /** What a finger does, chosen with the big switch: 'main', 'alt' or 'pick'. With mouse, keys and gamepad always 'main'. */
+    get way() { return way; },
+    setWay(next) { if (next === way) return; way = next; bus.emit('build:way', { way }); },
+    /** Everything as if this ray were the crosshair, at once. shown: the tool brings its preview there too. */
+    point(ray, shown = false) {
+      core.aim.ray = ray; core.aim.idle = false;
+      core.aim.update(tool?.through === true);
+      core.handles.update();
+      if (shown) call(tool, 'frame', 0);
     },
 
     // ── shared by several tools ───────────────────────────────────────────
@@ -283,7 +324,7 @@ export function createCore(app) {
   app.engine.onUpdate(dt => {
     if (!active) return;
     if (!app.player.can('build')) { const why = core.why(); core.stop(); app.ui.toast(why, { kind: 'warn' }); return; }     // the owner changed the rules
-    core.aim.update();
+    look();
     core.handles.update();
     call(tool, 'frame', dt);
     core.frames.update();

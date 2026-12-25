@@ -78,6 +78,22 @@ test('a copy made while people build is whole and opens in a second server with 
   } finally { await twin.stop(); }
 });
 
+test('a copy made by hand has what was built in the moment before', async () => {
+  const world = await k.worlds.create({ name: 'Last Second', template: 'core:void', ownerId: host.me.id });
+  await host.enter(world.id);
+  assert.ok((await host.edit([40, 40, 40, 3])).ok);
+  assert.equal(k.rooms.byWorld(world.id)[0].saved(), false, 'it is not on the disk yet');
+  const { copies: [copy] } = await host.request(MSG.keep, { label: '' }, 20000), db = new DatabaseSync(fileOf(s.dataDir, copy.file), { readOnly: true });
+  try { assert.equal(db.prepare('SELECT count(*) AS n FROM world_chunks WHERE world_id = ? AND cx = 1 AND cy = 1 AND cz = 1').get(world.id).n, 1); } finally { db.close(); }
+  dropCopy(s.dataDir, copy.file);
+});
+
+test('the question before going back names what else goes back', async () => {
+  const { backQuestion } = await import('../client/vault.js'), text = backQuestion('today, 21:40', 3);
+  for (const word of ['worlds', 'coins', 'letters', 'accounts', 'banned', 'log', 'today, 21:40', '3 people are here']) assert.ok(text.includes(word), word);
+  assert.doesNotMatch(backQuestion('today, 21:40', 1), /people are here/);
+});
+
 test('only an admin hears anything about copies', async () => {
   for (const [name, data] of [['vault', {}], ['keep', { label: '' }], ['drop', { file: 'hand-1.db' }], ['back', { file: 'hand-1.db', seconds: 0 }]]) await assert.rejects(bob.request(MSG[name], data), /password to your name|not allowed/);
   const res = await s.http('GET', `/modules/ops/server/copies.js`, undefined, host.cookie);
@@ -92,7 +108,10 @@ test('going back asks the launcher, and only for a copy that is whole', async ()
   beat();
   const torn = newName(s.dataDir, 'hand');
   fs.writeFileSync(fileOf(s.dataDir, torn), fs.readFileSync(fileOf(s.dataDir, copy.file)).subarray(0, 40000));
+  assert.equal((await vault()).copies.find(c => c.file === torn).damaged, false, 'nobody has looked into it yet');
   await assert.rejects(host.request(MSG.back, { file: torn, seconds: 0 }), /damaged.*Nothing was changed/);
+  const seen = (await vault()).copies;
+  assert.deepEqual([seen.find(c => c.file === torn).damaged, seen.find(c => c.file === copy.file).damaged], [true, false], 'from now on the list says so');
   assert.equal((await host.request(MSG.drop, { file: torn })).copies.some(c => c.file === torn), false);
   await assert.rejects(host.request(MSG.drop, { file: torn }), /not there any more/);
 
@@ -150,6 +169,12 @@ test('of each kind only the newest stay', () => {
   for (const [kind, n] of Object.entries(KEEP)) assert.equal(left.filter(c => c.kind === kind).length, kind === 'before' ? n + 1 : n, kind);
   assert.ok(left.some(c => c.file === oldest), 'one that is needed is spared');
   assert.ok(left.every((c, i) => !i || left[i - 1].at >= c.at), 'newest first');
+  // Damaged ones, and newer than all the others: they must not push out what one can still go back to.
+  const whole = left.filter(c => c.kind === 'before').map(c => c.file);
+  for (let i = 0; i < 5; i++) { const file = newName(dir, 'before', Date.now() + i * 1000); fs.writeFileSync(fileOf(dir, file), 'rubble'); writeNote(dir, file, { at: Date.now() + i * 1000, label: '', worlds: null, people: null, damaged: true }); }
+  prune(dir, [oldest]);
+  const after = listCopies(dir).filter(c => c.kind === 'before');
+  assert.deepEqual([after.filter(c => !c.damaged).map(c => c.file), after.filter(c => c.damaged).length], [whole, KEEP.before]);
   assert.equal(dropCopy(dir, '../x.db'), false);
   assert.deepEqual(listCopies(path.join(dir, 'nowhere')), []);
   assert.deepEqual(listCopies(undefined), []);
@@ -215,6 +240,16 @@ test('a database that is itself damaged is still kept, and the copy takes its pl
   assert.equal(wordIn(live), 'yesterday');
   assert.equal(fs.readFileSync(fileOf(dir, r.kept), 'utf8'), 'only rubble is left of this');
   assert.equal(checkDatabase(fileOf(dir, r.kept)).ok, false);
+  assert.deepEqual(listCopies(dir).map(c => [c.file, c.damaged]).sort(), [[r.kept, true], [file, false]].sort(), 'and nobody is offered the rubble');
+  // A hole in the middle opens and closes like a whole one, and shows only to somebody who reads everything.
+  const more = new DatabaseSync(live);
+  more.exec('CREATE TABLE much (t TEXT)');
+  for (let i = 0; i < 400; i++) more.prepare('INSERT INTO much VALUES (?)').run('x'.repeat(500));
+  more.close();
+  const bytes = fs.readFileSync(live);
+  fs.writeFileSync(live, bytes.fill(255, bytes.length >> 1, (bytes.length >> 1) + 12288));
+  const { kept } = swapIn(dir, file);
+  assert.equal(listCopies(dir).find(c => c.file === kept).damaged, true);
   fs.rmSync(live);
   assert.deepEqual([swapIn(dir, file)].map(x => [x.ok, x.kept]), [[true, null]], 'and when there is none at all');
 });

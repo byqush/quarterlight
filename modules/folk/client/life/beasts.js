@@ -6,7 +6,9 @@ const TAU = Math.PI * 2;
 const CATS = 16, SEEN = 60;                   // cats in the picture, and metres from which one is drawn
 const SLOT = 26000, LIKES = 5;                // ms until a cat changes its mind, and how many places it knows besides the cushion
 const STROLL = 0.75, FLIGHT = 6.4;            // m/s
-const HASTY = 3.2, SHY = 5.5, SPRINT = 6.8, SHOCK = 9;      // m/s that make a cat go, within how many metres; and the same for somebody who runs
+export const HASTY = 3.2, SHY = 5.5, SPRINT = 6.8, SHOCK = 9;      // m/s that make a cat go, within how many metres; and the same for somebody who runs
+/** How one comes slowly on this device: a phone has no button to crouch, but its stick knows more than all or nothing. */
+export const slowly = device => `Cats run from hurry. ${device === 'touch' ? 'Push the stick only a little.' : 'Hold [[crouch]] and come slowly.'}`;
 const TRUST = 3.6, STROKE = 2.2;              // metres within which it waits for a quiet person, and from which it can be stroked
 const HIDE = 7, PURR_MS = 5200;               // seconds it stays away, and how long one stroke is enjoyed
 
@@ -87,7 +89,7 @@ function moth(THREE) {
 
 export function createBeasts({ folk, app, herd, homes, lane, chance, every, walkers, far, level, now }) {
   const cats = herd({ name: 'cats', most: CATS, parts: cat, move: MOVE, rough: 0.9 }), moths = herd({ name: 'moths', most: MOTHS, parts: moth, move: FLUTTER, rough: 0.95, glow: true, glowPower: 0.16 });
-  let near = [], hinted = false, strokeable = null, lamps = [];
+  let near = [], strokeable = null, lamps = [];
 
   // ── a cat ───────────────────────────────────────────────────────────────
   const catsHere = homes(PROP.cat, (prop, old) => ({
@@ -139,7 +141,8 @@ export function createBeasts({ folk, app, herd, homes, lane, chance, every, walk
       if (scare && c.lanes.length) {
         if (c.hide <= 0) {
           app.audio.play('folk:scamper', { at: [c.px, c.py, c.pz] });
-          if (scare.me && !hinted) { hinted = true; app.tryUse('shell')?.hint?.('folk.cat', 'Cats run from hurry. Hold [[crouch]] and come slowly.', { once: true }); }
+          // Said again until it has been read: the shell keeps count, and drops a sentence for which there was no room.
+          if (scare.me) app.tryUse('shell')?.hint?.('folk.cat', slowly(app.input.device), { once: true });
         }
         c.hide = HIDE; c.joy = 0;
         [c.goal, c.end] = refuge(c, scare);

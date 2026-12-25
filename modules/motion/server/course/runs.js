@@ -67,9 +67,9 @@ export function createRuns({ props, tell }) {
     here(p, m);
     tell.fell(p, run);
   }
-  /** Before the first gate of the flight somebody is on, or was on last. */
-  function again(p) {
-    const m = memory(p), course = m.run?.course ?? m.last, g = flights(p.room)?.get(course)?.[0];
+  /** Before the first gate of the flight somebody is on, or was on last. known: the flight their page remembers, for a body that is new here after F5 or a restart. */
+  function again(p, known) {
+    const m = memory(p), course = m.run?.course || m.last || known, g = flights(p.room)?.get(course)?.[0];
     if (!g) return false;
     end(p, 'again');
     p.teleport(g.x + g.sin * BACK_BY, g.y, g.z + g.cos * BACK_BY, g.yaw, 'course');

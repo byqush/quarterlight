@@ -253,7 +253,7 @@ export function rulesTab(s, el) {
     h('section', null, h('h3', null, 'Building'), h('label.worlds-keep-line.is-pick', null, h('span', null, 'Who may build'), build), warn),
     h('section', null, h('h3', null, 'What visitors may do'),
       flip('fly', 'Fly', 'Builders always can.'), flip('glide', 'Glide and coin line', 'Off, nobody glides and nobody swings.'), flip('pvp', 'Fight each other', 'Matters only where there is something to fight with.'),
-      slider(ui, { label: 'Places', min: 1, max: 100, step: 1, value: rules.maxPlayers, read: v => `${v} ${v === 1 ? 'person' : 'people'}`, help: 'When it is full, the next ones get a second copy of it.', change: v => set({ maxPlayers: v }) }).el),
+      slider(ui, { label: 'Places', min: 1, max: 100, step: 1, value: rules.maxPlayers, read: v => `${v} ${v === 1 ? 'person' : 'people'}`, help: 'When it is full, a second room of it opens for the next ones.', change: v => set({ maxPlayers: v }) }).el),
     h('section', null, h('div.row.spread', null, h('h3', null, 'How a body moves'), back),
       scale('gravity', 'Gravity', { min: 0.1, max: 2.5, base: DEFAULT_RULES.gravity, help: 'The moon would be about 0.15.' }), scale('speed', 'Speed', { min: 0.5, max: 3 }), scale('jump', 'Jump', { min: 0.5, max: 3 })),
   );

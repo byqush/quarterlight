@@ -7,7 +7,7 @@ import { G, YARD } from '../../shared/site.js';
 import { MOUTHS, houseTracks, supports } from '../../shared/defs/tracks.js';
 
 /** Raise it after every change here, or old worlds keep the old land. */
-export const VERSION = 3;
+export const VERSION = 5;
 export const ENV = { time: 19.1, fogDensity: 0.0016, stars: 0.9, clouds: 0.45 };
 
 const DEEP = 12;                             // metres from the edge of the world to the inner face of the wall

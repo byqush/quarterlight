@@ -12,7 +12,8 @@ const OTHERS_EVERY = 4;                                  // frames between two l
 
 const onDisc = (x, y, z) => Math.hypot(x - GLOBE.x, z - GLOBE.z) <= GLOBE.disc && y > GLOBE.floor - 0.5 && y < GLOBE.floor + 2.5;
 
-export function createDance(club) {
+/** jumped(player, beat): somebody has hit a beat, for the regulars. */
+export function createDance(club, jumped = () => {}) {
   const { app } = club, hit = {}, at = [0, 0, 0], sound = { volume: 1, rate: 1 }, look = { color: '', ms: 700, rise: 0.7, size: 0.3 }, message = { beat: 0, off: 0 };
   const stood = new Map();                               // netId -> stood on the floor at the last look
   let grounded = false, last = -1, frame = 0;
@@ -28,6 +29,7 @@ export function createDance(club) {
     sound.rate = RATE[g.id]; sound.volume = 0.4 + 0.6 * g.worth;
     app.audio.play('club:float-tile', sound);
     message.beat = beat; message.off = Math.round(off);
+    jumped(player, beat);
     app.net.request(MSG.beat, message).catch(() => {});  // refused or lost: the ring simply does not grow, nobody has to read why
   }
 
@@ -39,12 +41,12 @@ export function createDance(club) {
       grounded = now;
     },
     /** Tiles flare under the others too, when their feet leave the floor near a beat. */
-    others(floor, people, danced) {
+    others(floor, people, danced, beatOf) {
       if (++frame % OTHERS_EVERY) return;
       for (const p of people) {
         if (p.me) continue;
         const stands = (p.flags & FLAGS.GROUND) !== 0 && onDisc(p.x, p.y, p.z);
-        if (danced && stood.get(p.netId) && !stands && p.vy > 0.5) floor.flare(p.x, p.z, 0.65, club.flashes());
+        if (danced && stood.get(p.netId) && !stands && p.vy > 0.5) { floor.flare(p.x, p.z, 0.65, club.flashes()); const { beat, off } = beatOf(p); if (grade(off).worth > 0) jumped(p, beat); }
         stood.set(p.netId, stands);
       }
     },

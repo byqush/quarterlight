@@ -120,7 +120,7 @@ export function createTouch(app, host) {
     if (e.pointerType !== 'touch' || !host.active()) return;
     e.preventDefault();                                          // no imitation mouse clicks afterwards
     if (!layer) build();
-    if (document.pointerLockElement) document.exitPointerLock();   // a laptop with a touch screen: the mouse steps back
+    if (document.pointerLockElement) host.unlock();   // a laptop with a touch screen: the mouse steps back
     hold(canvas, e.pointerId);
     if (e.clientX < innerWidth * 0.42 && stickId === null) {
       stickId = e.pointerId; start.x = e.clientX; start.y = e.clientY;

@@ -65,6 +65,8 @@ clock-driven sky and disables adaptive quality. When everything is on screen, `w
 | `ents._enter(list)`, `_add`, `_state`, `_owner`, `_remove`, `_snap(list, serverTime)`, `_clear()` | ents.js | same |
 | `props._enter(list)`, `_add`, `_patch`, `_remove`, `_clear()`; they set colliders (`physics.colliders`) and lamps (`voxels.emitter`) | props.js | same |
 | `engine._start()`, `engine._env(env, instant)`; `engine.uniforms` exist from creation | engine.js | app.js, travel.js, voxels.js |
+| `engine._later([things or functions that make one])` orders their shaders one after the other while the title stands; `_order(thing) -> () => ready`; `_warm()` resolves when everything in the scene can be drawn | engine.js | title.js, modules |
+| `engine._curtain(on)`: while it hangs the world is not drawn. `engine._rehearse(pictures) -> Promise` draws the first pictures of a world behind whatever still covers it, and resolves when the graphics card has done them | engine.js | travel.js |
 | `players.js` creates every avatar, the local one included, and sets `player.avatar`; `camera.js` hides it in first person | | |
 | `input._poll()` runs first in the frame; `input` ignores game keys while `ui.anyOpen()` or a text field has focus | input.js | engine order INPUT |
 | `ui._mode(mode)` follows `store 'mode'`: `title`, `travel`, `play`, `build` or a module's own | ui.js | |
@@ -76,3 +78,5 @@ clock-driven sky and disables adaptive quality. When everything is on screen, `w
 Remote bodies are drawn 120 ms in the past, interpolated between snapshots, and carried forward by velocity for at most 200 ms when snapshots are late.
 
 `client/kernel/engine-glsl.js` holds the shared lighting model. The chunk material and `engine.material()` both use it with `engine.uniforms`, so blocks, props and people match. The shaders of the blocks exist twice: with the define DAY for worlds in which the hour can change, without it for Overglass, where it is always dusk. `voxels.js` chooses on arrival (`looks.setDay`), and both are built while the title stands (`engine._samples`).
+
+No picture waits for a shader (`engine-programs.js`). What a world will surely need is ordered while the title stands: the kernel lists its own in `engine-samples.js`, a module hands its own to `engine._later`. What was put into the world with `world:enter` is built before the curtain opens. Whatever joins later with a shader nobody ordered is left out of the picture until the card has built it, for ten seconds at most, and the shadow map is drawn anew when it can be in it. Previews, portraits and photographs are drawn once, so they wait.

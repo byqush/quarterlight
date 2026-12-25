@@ -112,6 +112,7 @@ export const HELP = [
       + '- The more bulbs burn when the music stops, the longer everybody floats: from sixteen seconds up to twenty-eight.\n'
       + '- With a full ring the floor opens as well.\n'
       + '- One person can fill the ring alone. With more people everybody has less to do.\n\n'
+      + 'Some people are here every evening. Jump on the beat near them and they answer on the next one. Go up to somebody who is dancing and press [[use]]: you dance the same steps until you move or press it again. Most of them come over for that. The regulars are people of the house. They light no bulbs, and when the floor fills up they make room.\n\n'
       + 'In the air you drift where you look. Close to a balcony, the ring or the glass, press [[jump]] to push off. When the weight comes back it comes back slowly.\n\n'
       + 'You can switch off Flashing light in the settings under Comfort. The lights fade then, and the evening stays the same.\n\n'
       + 'For your own world the shelf has a mirror ball, a lamp that keeps the beat of the music there, a spotlight, four dance floors and a roll of label tape.',

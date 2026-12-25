@@ -27,6 +27,7 @@ export const HELP = [
   {
     id: 'logic:machines', title: 'What the machines do', group: 'Building',
     body: 'Triggers notice something: buttons, levers, plates, light beams, zones nobody can see. Answers show it: lamps, chimes, screens, confetti. Movers carry people or let them through.\n\n'
+      + 'Every lamp takes a wire as well, the street lamp too. Alone it shines; connected to a button it goes dark, and each press switches it.\n\n'
       + 'Between them stand the circuits, which think:\n\n'
       + '- Gate: two plates into one gate, and both must be pressed.\n- Delay: the same signal, a little later.\n- Counter: rings when it reaches its number.\n- Memory: stays on until something switches it off.\n- Clock: ticks again and again.\n- Dice: one way or another. Nobody knows which.\n\n'
       + 'A door that shuts again: connect the button to the door and to a delay, then the delay to the door.',

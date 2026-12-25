@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { ORDER } from '../../../../shared/constants.js';
 import { door } from './door.js';
+import { FITTINGS } from './fittings.js';
 import { GOODS } from './goods.js';
 import { brushes, materials, melted, relight, solid, weld } from './weld.js';
 
@@ -13,14 +14,14 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 export function createStreet(hub) {
   const { app } = hub, { kit } = app.props, begin = brushes(kit), shapes = new Map();
-  const model = (type, data) => { const m = begin(); if (type === 'hub:door') door(m, data); else (GOODS[data.kind] ?? GOODS.loaves)(m); return m.done(); };
+  const model = (type, data) => { const m = begin(); if (type === 'hub:door') door(m, data); else (FITTINGS[data.kind] ?? GOODS[data.kind] ?? GOODS.loaves)(m); return m.done(); };
   for (const type of ['hub:door', 'hub:goods']) {
     app.props.model(type, { build: (_, data, prop) => (prop && hub.inCity() ? kit.group() : kit.join(model(type, data))) });
   }
 
   /** The melted shape of a look, made once. */
   function shapeOf(prop) {
-    const key = prop.type === 'hub:door' ? `door ${prop.data.color} ${!!prop.data.open}` : prop.data.kind;
+    const key = prop.type === 'hub:door' ? `door ${prop.data.color} ${!!prop.data.open} ${!!prop.data.card}` : prop.data.kind;
     let s = shapes.get(key);
     if (!s) shapes.set(key, s = melted(kit, model(prop.type, prop.data)));
     return s;

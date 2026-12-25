@@ -41,8 +41,23 @@ button.avatars-emotes-tab { min-height: 0; padding: 0.42em 0.85em; font: 600 1.1
 button.avatars-emotes-tab:hover { color: var(--paper); background: var(--plate-hi); }
 button.avatars-emotes-tab.is-on { color: var(--ink); background: var(--bulb); }
 .is-touch button.avatars-emotes-tab { min-height: 44px; }
-.avatars-emotes-touch { pointer-events: auto; width: 3.25rem; height: 3.25rem; }
-.avatars-emotes-touch .icon, .avatars-emotes-touch svg { width: 1.5rem; height: 1.5rem; }
+/* ── the button for fingers: one more key at the end of the touch dock, whose place stands in modules/shell/client/style/small.css.
+   Upright it stands on top of the strip, sideways it hangs below it. --emotes-dock: how high the dock is, written by wheel.js ── */
+[data-hud='avatars.emotes'] { position: absolute; right: max(0.6rem, var(--safe-r)); bottom: calc(208px + var(--safe-b) + var(--emotes-dock, 0px) + 0.4rem); max-width: none; padding: 3px; background: var(--bezel); border-right: 3px solid var(--bulb); border-radius: var(--corner); box-shadow: var(--lift); text-shadow: none; }
+button.avatars-emotes-touch { --face: var(--ink); --face-hi: var(--ink); flex-direction: column; gap: 0.12rem; width: 3.25rem; min-height: 0; height: max(2.9rem, 43px); margin: 0; padding: 0; border-radius: 2px; box-shadow: none; font: 600 max(0.8rem, 12px)/1 var(--font-ui); color: var(--paper); }
+button.avatars-emotes-touch > .icon { color: var(--bulb); }
+button.avatars-emotes-touch:active:not(:disabled) { transform: none; box-shadow: none; background: var(--ember); color: var(--on-ember); }
+button.avatars-emotes-touch:active > .icon { color: inherit; }
+.has-keyboard [data-hud='avatars.emotes'] { display: none; }
+@media (max-height: 520px) and (orientation: landscape) {
+  [data-hud='avatars.emotes'] { top: calc(max(0.6rem, var(--safe-t)) + var(--emotes-dock, 0px) + 0.4rem); bottom: auto; }
+  /* the round key Down comes up beside it, 44 px from the edge */
+  .shell-sinks [data-hud='avatars.emotes'] { right: var(--safe-r); padding: 0; border: 0; }
+  .shell-sinks button.avatars-emotes-touch { width: 43px; }
+  #ui.avatars-emotes-on[data-device=touch][data-mode=play] .at-right { margin-right: 3.9rem; }              /* questions and plates stand beside it, not under it */
+}
+/* a letter of the house covers the dock, and this key goes with it (modules/folk/client/style/raid.css) */
+#ui[data-device=touch][data-screen=small][data-shape=tall]:has(.folk-letter:not(.is-leaving)) [data-hud='avatars.emotes'] { visibility: hidden; }
 
 /* ── the question of somebody else ── */
 .avatars-emotes-ask { position: relative; display: flex; align-items: center; gap: var(--s3); width: min(30rem, 92vw); padding: var(--s3) var(--s3) calc(var(--s3) + 3px); background: var(--ink); border-radius: var(--corner); box-shadow: inset 0 0 0 1px var(--ember); overflow: hidden; pointer-events: auto; animation: avatars-emotes-up 220ms var(--ease) both; }

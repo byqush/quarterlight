@@ -195,40 +195,61 @@ export function waveFlag(view, t, wind) {
 }
 
 // ── fountain ──────────────────────────────────────────────────────────────
-const JETS = 8, DROPS = 6;
+const JETS = 8, DROPS = 20, SPOUT = 40;                 // jets over the rim of the bowl, drops in each, drops out of the middle
+const THIN = 0.0065, LONG = 0.075;                       // metres: half the width and half the length of a drop
+const CLOSE = 1.2, CLEAR = 2.6;                          // metres from the eye: nearer than this there is no drop, from there on it has its full size
+const GOLDEN = 0.618034;
+
+/** A drop in flight: two pyramids with three sides each, one unit wide and long. */
+function splinter(THREE) {
+  const pos = [0, 1, 0, 0, -1, 0], idx = [];
+  for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; pos.push(Math.cos(a), 0, Math.sin(a)); idx.push(0, 2 + (i + 1) % 3, 2 + i, 1, 2 + i, 2 + (i + 1) % 3); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
 
 export function fountain(kit) {
   const { THREE } = kit, p = new Parts(kit), stone = '#8f8894';
   p.lathe([[2.5, 0], [2.5, 0.12], [2.38, 0.18], [2.38, 0.46], [2.48, 0.5], [2.48, 0.6], [2, 0.6], [1.98, 0.5], [1.98, 0.14], [0, 0.14]], stone, undefined, { seg: 24 });
   p.lathe([[0.5, 0.14], [0.42, 0.3], [0.2, 0.5], [0.16, 1.2], [0.3, 1.35], [0.98, 1.62], [1.02, 1.72], [0.94, 1.7], [0.2, 1.56], [0, 1.56]], stone, undefined, { seg: 16 });
   p.lathe([[0.1, 1.56], [0.08, 2], [0.2, 2.1], [0.38, 2.22], [0.34, 2.24], [0, 2.16]], BRASS, undefined, { finish: 'metal' });
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; p.bulb(0.06, '#9ff5ea', [Math.cos(a) * 1.93, 0.42, Math.sin(a) * 1.93], 1.8); }
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; p.cyl(0.07, 0.07, 0.02, '#9ff5ea', [Math.cos(a) * 1.86, 0.462, Math.sin(a) * 1.86], { finish: { glow: 1.8 }, seg: 10 }); }
   const water = kit.mat({ color: '#5fd8d0', glow: '#38d6c4', glowPower: 0.35, rough: 0.08, opacity: 0.62 });
   const pool = new THREE.Mesh(new THREE.CircleGeometry(2, 28), water), bowl = new THREE.Mesh(new THREE.CircleGeometry(0.95, 20), water);
   pool.rotation.x = bowl.rotation.x = -Math.PI / 2;
   pool.position.y = 0.48; bowl.position.y = 1.68;
-  const spray = kit.mat({ color: '#d8fffb', glow: '#9ff5ea', glowPower: 0.5, rough: 0.2, opacity: 0.55 });
-  const jets = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.05, 0), spray, JETS * DROPS);
-  jets.frustumCulled = false;
+  const spray = kit.mat({ color: '#d8fffb', glow: '#9ff5ea', glowPower: 0.35, rough: 0.2, opacity: 0.34 });
+  const jets = new THREE.InstancedMesh(splinter(THREE), spray, JETS * DROPS + SPOUT);
+  jets.castShadow = false;
+  jets.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.6, 0), 2.6);      // the drops never leave it, so nobody has to measure them
   const view = p.build(pool, bowl, jets);
-  view.userData.fountain = { jets, pool, bowl, m: new THREE.Matrix4() };
+  view.userData.fountain = { jets, pool, bowl };
   moveFountain(view, 0);
   return view;
 }
 
-/** Drops run along fixed arcs from the bowl's rim into the pool, and up out of the middle. */
-export function moveFountain(view, t) {
-  const { jets, pool, bowl, m } = view.userData.fountain;
-  let n = 0;
-  for (let j = 0; j < JETS; j++) {
-    const a = j / JETS * Math.PI * 2 + 0.2, c = Math.cos(a), s = Math.sin(a);
-    for (let i = 0; i < DROPS; i++) {
-      const u = (t * 1.1 + i / DROPS + j * 0.13) % 1, inner = i % 3 === 0;
-      const r = inner ? u * 0.5 : 0.95 + u * 0.7, y = inner ? 2.2 + u * 2.4 - u * u * 3 : 1.72 + u * 0.35 - u * u * 1.6;
-      const k = 0.7 + Math.sin(u * 3.14) * 0.9;
-      m.makeScale(k * 0.8, k * 1.9, k * 0.8).setPosition(c * r, y, s * r);
-      jets.setMatrixAt(n++, m);
-    }
+/**
+ * Drops run along fixed arcs from the bowl's rim into the pool, and up out of the middle, each stretched along its way: a thin line of water, never a shape.
+ * eye: where the camera is, as the fountain sees it. Close to it a drop grows thinner and is gone, so that none ever fills the picture.
+ */
+export function moveFountain(view, t, eye = null) {
+  const { jets, pool, bowl } = view.userData.fountain, a = jets.instanceMatrix.array, all = JETS * DROPS + SPOUT;
+  for (let n = 0; n < all; n++) {
+    const inner = n >= JETS * DROPS, own = (n * GOLDEN) % 1, turn = inner ? own * 6.2832 : (n % JETS) / JETS * 6.2832 + 0.2 + (own - 0.5) * 0.16;
+    const u = (t * 1.1 + (inner ? n / SPOUT : Math.floor(n / JETS) / DROPS) + own * 0.13) % 1, c = Math.cos(turn), s = Math.sin(turn), wide = inner ? 0.34 + own * 0.3 : 0.62 + own * 0.14;
+    const r = inner ? u * wide : 0.97 + u * wide, y = inner ? 2.2 + u * 2.4 - u * u * 3 : 1.72 + u * 0.35 - u * u * 1.6;
+    // the way it flies: outwards and up or down
+    const vy = inner ? 2.4 - 6 * u : 0.35 - 3.2 * u, v = Math.hypot(wide, vy), out = wide / v, up = vy / v, x = c * r, z = s * r;
+    let k = Math.min(1, u * 9, (1 - u) * 9) * (0.7 + own * 0.6);                           // it is born and ends small
+    if (eye) k *= Math.min(1, Math.max(0, (Math.hypot(x - eye.x, y - eye.y, z - eye.z) - CLOSE) / (CLEAR - CLOSE)));
+    const w = THIN * k, l = LONG * k * (0.6 + v * 0.22), i = n * 16;
+    a[i] = -up * c * w; a[i + 1] = out * w; a[i + 2] = -up * s * w;                        // across its way, in the plane of the arc
+    a[i + 4] = out * c * l; a[i + 5] = up * l; a[i + 6] = out * s * l;                      // along its way
+    a[i + 8] = s * w; a[i + 9] = 0; a[i + 10] = -c * w;                                    // and sideways
+    a[i + 12] = x; a[i + 13] = y; a[i + 14] = z; a[i + 15] = 1;
   }
   jets.instanceMatrix.needsUpdate = true;
   pool.position.y = 0.48 + Math.sin(t * 2.1) * 0.012;

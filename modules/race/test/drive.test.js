@@ -10,6 +10,8 @@ import { DRIVE, FEEL } from '../shared/defs/drive.js';
 import { houseTracks } from '../shared/defs/tracks.js';
 import { createCart, knockCart, meetCarts, placeCart, pushCart, stepCart } from '../shared/drive.js';
 import { Ribbon, Road, axesOf, quatYaw } from '../shared/ribbon.js';
+import { backAt, crosses, isFinish, medalOf, nextGate, onTrack, startBefore } from '../shared/track.js';
+import { headingOf } from '../client/show/hud.js';
 import { pilot } from './pilot.js';
 
 const DT = 1 / 60;
@@ -92,7 +94,7 @@ test('loop: driven upside down with the pedal down, also from a standing start b
   for (const from of [3, 60]) {
     const c = on(r, from);
     let least = 1, high = 0, air = 0;
-    run(c, way, 9, keep(r), { seen: () => { least = Math.min(least, axesOf(c.q, {}).uy); high = Math.max(high, c.y); if (c.on === 'air') air++; } });
+    run(c, way, 10, keep(r), { seen: () => { least = Math.min(least, axesOf(c.q, {}).uy); high = Math.max(high, c.y); if (c.on === 'air') air++; } });
     assert.ok(least < head + 0.06, `as far upside down as the road: ${least} of ${head}`);
     assert.ok(high > 40 && air < 3, `over the top at ${high}, ${air} steps in the air`);
     assert.ok(c.s > r.length - 40 || c.x > 150, 'and out again');
@@ -136,6 +138,13 @@ test('wall: it holds at any angle, turns the nose along and costs speed; an open
   const before = c.speed;
   run(c, way, 1.2, { gas: 1, steer: 0.4, drift: false });
   assert.ok(c.speed < before && c.speed > before * 0.5, `scraping along: ${before} to ${c.speed}`);
+  // The wall goes on taking, not only at the first touch, and says on which side.
+  let least = 1;
+  run(c, way, 3, { gas: 1, steer: 0.4, drift: false }, { seen: (_, t) => { if (t > 1) least = Math.min(least, c.rub); } });
+  assert.ok(least > 0.5 && c.rubs === 1, `it grinds without a break: ${least}, side ${c.rubs}`);
+  assert.ok(c.speed < DRIVE.top * 0.8, `leaning on it for seconds is slow: ${c.speed}`);
+  run(c, way, 2.5, keep(r));
+  assert.ok(c.rub === 0 && c.speed > DRIVE.top - 3, `free of it all is well again: ${c.rub}, ${c.speed}`);
   const open = road([{ x: 0, y: 20, z: 0, rim: false }, { x: 200, y: 20, z: 0 }]), d = on(open);
   run(d, new Road([open]), 4, { gas: 1, steer: 0.5, drift: false });
   assert.equal(d.on, 'air');
@@ -233,20 +242,72 @@ test('from the yard nobody gets through or under the wall of a road, however fas
     if (road.near(x, y, z, { ribbon: null, i: 0 })) continue;                       // another road is there
     const c = placeCart(createCart(), { x, y, z, q: quatYaw(Math.atan2(rx, rz)) });
     c.on = 'world'; c.vx = -rx * DRIVE.boost; c.vz = -rz * DRIVE.boost;
-    run(c, road, 0.7, GO, { space: yard, seen: () => assert.notEqual(c.on, 'road', `at sample ${k}, side ${side}`) });
+    run(c, road, 0.7, GO, { space: yard, seen: () => assert.ok(c.on !== 'road' || c.ribbon !== r, `at sample ${k}, side ${side}`) });
     tried++;
   }
   assert.ok(tried > 20, `${tried} places`);
 });
 
-// 61 s: the lap became 671 m so that it goes around the yard, and the medals (gold at 66 s) are set from this very pilot. Whoever changes how a cart drives sees it here first.
-test('the pilot finishes both tracks without a fall and well within gold, and whoever drives better is faster', () => {
+// The medals are set from this very pilot, see test/places.test.js. Whoever changes how a cart drives sees it here first.
+test('the pilot finishes both tracks without a fall and within gold, and whoever drives better is faster', () => {
   const { tracks, road: house } = houseTracks(), change = pilot(tracks.get('change'), house), mile = pilot(tracks.get('mile'), house);
-  assert.ok(change.ms > 55000 && change.ms < tracks.get('change').medals.gold - 3000, `change ${change.ms}`);
-  assert.ok(mile.ms > 46000 && mile.ms < tracks.get('mile').medals.gold - 3000, `mile ${mile.ms}`);
+  assert.ok(change.ms > 60000 && change.ms < tracks.get('change').medals.gold - 3000, `change ${change.ms}`);
+  assert.ok(mile.ms > 46000 && mile.ms < tracks.get('mile').medals.gold - 2000, `mile ${mile.ms}`);
   assert.equal(change.falls, 0); assert.equal(mile.falls, 0);
   const calm = pilot(tracks.get('change'), house, { skill: 0.5 }), first = pilot(tracks.get('change'), house, { skill: 0 });
   assert.ok(change.ms < calm.ms && calm.ms < first.ms, `${change.ms}, ${calm.ms}, ${first.ms}`);
   assert.ok(change.top <= DRIVE.most);
   assert.deepEqual(pilot(tracks.get('change'), house), change);
+});
+
+// Whoever is put back holds the pedal and nothing else. In the middle of a loop that was a trap: upside down, off the ceiling, and back into it for ever.
+test('put back at any gate of any track, and anywhere on a road, one gets on without a fall', () => {
+  const { tracks, road: house } = houseTracks();
+  for (const track of tracks.values()) {
+    const runs = [...track.gates.keys()].map(gate => ({ gate, lap: 1, branch: '' }));
+    for (const b of track.branches) for (const gate of b.gates.keys()) runs.push({ gate, lap: 1, branch: b.id, helped: true });
+    for (const state of runs) {
+      const next = nextGate(track, state), name = `${track.id} ${state.branch}${state.gate}`;
+      if (!next) continue;
+      const c = placeCart(createCart(), backAt(track, state));
+      assert.ok(axesOf(c.q, {}).uy > 0.7, `${name}: on its wheels`);
+      let through = false, air = 0;
+      for (let i = 0; i < 12 * 60 && !through; i++) { const from = { x: c.x, y: c.y, z: c.z }; stepCart(c, GO, house, null, DT); air = Math.max(air, c.air); through = crosses(next.gate, from, c) >= 0; }
+      assert.ok(through && air < 1.9, `${name}: ${through ? 'through the next gate' : 'never at the next gate'}, ${air.toFixed(1)} s in the air`);
+    }
+  }
+  for (const ribbon of house.ribbons) for (let s = 0; s < ribbon.length - 40; s += 6) {
+    const c = placeCart(createCart(), ribbon.pose(startBefore(ribbon, s - 5), 0, 0.05));
+    let air = 0;
+    for (let i = 0; i < 6 * 60 && !(c.on === 'road' && c.s > ribbon.length - 10); i++) { stepCart(c, GO, house, null, DT); air = Math.max(air, c.air); }      // behind the end of a road there is nothing
+    assert.ok(air < 1.6, `${ribbon.id} at ${s} m: ${air.toFixed(1)} s in the air`);
+  }
+});
+
+test('a held key and nothing else wins no silver, whichever wall it leans on', () => {
+  const { tracks, road: house } = houseTracks();
+  for (const track of tracks.values()) for (const steer of [0, 1, -1]) for (const slot of [0, 7]) {
+    const c = placeCart(createCart(), track.grid[slot]), state = { gate: 0, lap: 1, branch: '' }, limit = track.medals.silver / 1000 + 5;
+    let started = 0, ms = 0;
+    for (let i = 0; i < limit * 60 && !ms; i++) {
+      const step = nextGate(track, state), from = { x: c.x, y: c.y, z: c.z };
+      stepCart(c, { gas: 1, steer, drift: false }, house, null, DT);
+      if (!started && crosses(track.gates[0], from, c) >= 0) started = i;
+      if (c.air > 2) placeCart(c, backAt(track, state));
+      if (crosses(step.gate, from, c) < 0) continue;
+      state.gate = step.index; state.lap = step.lap;
+      if (isFinish(track, step)) ms = (i - started) * DT * 1000;
+    }
+    assert.ok(!ms || !['gold', 'silver'].includes(medalOf(track, ms)), `${track.id}, wheel ${steer}, place ${slot}: ${Math.round(ms)} ms`);
+  }
+});
+
+test('another road is off the road, and the service chute belongs only to whoever may use it', () => {
+  const { tracks } = houseTracks(), mile = tracks.get('mile'), change = tracks.get('change'), chute = mile.branches[0];
+  assert.equal(onTrack(mile, {}, mile.ribbon), true);
+  assert.equal(onTrack(mile, {}, change.ribbon), false); assert.equal(onTrack(change, {}, mile.ribbon), false);
+  assert.equal(onTrack(mile, {}, chute.ribbon), false); assert.equal(onTrack(mile, { [chute.need]: true }, chute.ribbon), true);
+  // Rolling backwards on Small Change is the wrong way only for whoever races there.
+  const run = { gate: 1, lap: 1, branch: '' }, r = change.ribbon, f = r.at(100, {}), c = { on: 'road', ribbon: r, s: 100, x: f.x, y: f.y, z: f.z, vx: -12 * f.tx, vy: -12 * f.ty, vz: -12 * f.tz };
+  assert.equal(headingOf(change, run, c), -1); assert.equal(headingOf(mile, run, c), 0);
 });

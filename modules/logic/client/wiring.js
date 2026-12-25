@@ -8,20 +8,23 @@
 //
 // The view has two homes: on its own (N), or as a tool in the bar of the build module. Without that module nothing is missing.
 import { wireKey } from '../shared/ports.js';
-import { createBar } from './wiring/bar.js';
+import { SEEK, createBar } from './wiring/bar.js';
 import { createInspector } from './wiring/inspector.js';
 import { createShelf } from './wiring/shelf.js';
 import { sounds } from './wiring/sounds.js';
 import { createView } from './wiring/view.js';
-import { brief, labelOf, misfit, nameOf, pairs, tryPort } from './wiring/words.js';
+import { TOOL as CARRY } from './placer.js';
+import { brief, labelOf, misfit, nameOf, pairs, portless, tryPort } from './wiring/words.js';
 
 const CHOICE_MS = 9000;
+const TELL_MS = 2500;
+const DIM_MS = 500;                      // until the server has said what the wire does to the lamp
 const EYE = 1.5;
 const TOOL = 'logic.wires';
 
 export function wiring(app, tools) {
   const { bus, input, net, ui } = app, { placer } = tools, spot = [0, 0, 0];
-  let host = 'own', choice = null, sending = false;
+  let host = 'own', choice = null, sending = false, told = { text: '', at: 0 }, obeyed = false;
   sounds(app);
 
   const keyOf = w => wireKey(w.from, { o: w.out, to: w.to, i: w.in });
@@ -87,11 +90,23 @@ export function wiring(app, tools) {
     const next = options.find(w => !view.wires.has(keyOf(w)));
     if (!next) { say('These two are connected in every way there is.', 'info'); view.release(); return; }
     if (sending) return;
+    const lamp = view.machineOf(next.to), fresh = !!lamp?.def.lamp && !lamp.wired;
     sending = true;
     try { if (!(await link(next))) return; } finally { sending = false; }
     view.release();
+    if (fresh && !obeyed) dimmed(next.to);
     if (options.length > 1) choose({ title: `${nameOf(first.prop, first.def)} and ${nameOf(second.prop, second.def)}`, options, made: next });
   });
+
+  /** A lamp that shone a moment ago goes out when it gets its first wire. Told once, so that nobody thinks it is broken. */
+  function dimmed(id) {
+    setTimeout(() => {
+      const prop = app.props.get(id), def = prop && tools.gadgets.def(prop.type);
+      if (obeyed || !def?.lamp || !tools.gadgets.stateOf(id).off) return;
+      obeyed = true;
+      say(`The ${def.title.toLowerCase()} listens to its wire now: dark until a signal comes.`, 'info');
+    }, DIM_MS);
+  }
 
   function choose(next) {
     if (!next && !choice) return;
@@ -113,17 +128,26 @@ export function wiring(app, tools) {
   });
 
   // ── what the keys do ────────────────────────────────────────────────────
+  /** No press without an answer: why it did nothing, in one sentence. Whoever goes on pressing hears only the sound. */
+  function nothing(text) {
+    const t = performance.now();
+    if (text === told.text && t - told.at < TELL_MS) { app.audio.play('ui:error'); return; }
+    told = { text, at: t };
+    say(text);
+  }
   function click() {
-    const m = view.machine, { source } = view;
-    if (!m) { if (!source) choose(null); return; }
+    const m = view.machine, { source, thing } = view;
+    if (!m && !source && choice) { choose(null); return; }
+    if (!m) { nothing(source ? portless(thing && app.reg.props.get(thing.type)) : view.count ? 'Look at a machine or a lamp first. A wire starts there.' : 'No machine stands here yet. Put one down first, a button for example.'); return; }
     choose(null);
-    if (!source) act.grab(m.id); else if (source.id === m.id) release(); else connect(m);
+    if (!source && !m.def.outs.length && !m.def.ins.length) nothing(`The ${m.def.title.toLowerCase()} works by itself, without wires.`);
+    else if (!source) act.grab(m.id); else if (source.id === m.id) release(); else connect(m);
   }
   function release() { if (!view.source) return false; view.release(); app.audio.play('logic:pull', { rate: 0.8 }); return true; }
-  function cut() { if (view.wire) act.cut(view.wire); }
+  function cut() { if (view.wire) act.cut(view.wire); else nothing('Look at a wire to cut it.'); }
   function tryIt() {
     const { machine: m, wire: w } = view, port = m && tryPort(m.def);
-    if (w) act.tryPort(w.from, w.out); else if (port) act.tryPort(m.id, port.id);
+    if (w) act.tryPort(w.from, w.out); else if (port) act.tryPort(m.id, port.id); else nothing(m ? `The ${m.def.title.toLowerCase()} has nothing to try.` : 'Look at a machine or a wire to try it.');
   }
   function inspect() { const id = view.machine?.id ?? view.wire?.from; if (id) { choose(null); view.release(); inspector.open(id); } }
 
@@ -157,23 +181,21 @@ export function wiring(app, tools) {
     if (!app.player.can('build')) { say(whyNot()); return; }
     if (build?.active) { build.use(TOOL); return; }
     open('own');
-    if (view.on && !view.machines.length) shelf.open();             // nothing to connect yet: begin with something to put down
+    if (view.on && !view.count) shelf.open();           // nothing to connect yet: begin with something to put down
   }
 
   const view = tools.wiring = createView(app, tools, { changed() { bar.render(); bus.emit('logic:view', {}); } });
   const inspector = createInspector(app, tools, { view, act });
   const shelf = createShelf(app, tools, { carried(run, game) {
-    const was = view.on;
-    if (was && game && host === 'own') close();                      // a whole game is put down to be played
+    if (view.on && game && host === 'own') close();                  // a whole game is put down to be played
     run();
-    if (was && !game && !view.on) open('own');                                // carrying something ends the build mode, but not our interest in the wires
   } });
   const bar = createBar(app, {
     get on() { return view.on; }, get view() { return view; }, get choice() { return choice; }, get own() { return host === 'own'; }, get carrying() { return placer.active; },
     click, release, cut, tryIt, inspect, shelf: () => shelf.open(), leave: close, pick,
   });
 
-  const own = () => view.on && host === 'own' && !placer.active, group = 'Machines', free = () => view.on && !placer.active && !ui.anyOpen();
+  const own = () => view.on && host === 'own' && !placer.active, group = 'Machines', free = () => view.on && (!placer.active || placer.inside) && !ui.anyOpen();       // inside the build mode Q is the shelf, and never "put it away"
   input.action('logic.wires', { label: 'Wires and machines', group, keys: ['KeyN'], pad: 'Left' }, { down: toggle });
   input.action('logic.connect', { label: 'Connect', group, keys: ['Mouse0'], pad: 'RT', when: own }, { down: click });
   input.action('logic.drop', { label: 'Let go of the wire, or cut it', group, keys: ['Mouse2'], pad: 'LT', when: own }, { down: () => { if (!release()) cut(); } });
@@ -204,13 +226,15 @@ export function wiring(app, tools) {
   bus.on('world:update', check);
   bus.on('net:back', () => { if (view.on) watch(true); });
   bus.on('build:mode', ({ active }) => { if (active && host === 'own') close(); });
+  // The wires stay in sight while a machine from their shelf is put down; with any other tool, or none, they go.
+  bus.on('build:tool', ({ tool }) => { if (host === 'build' && tool?.id !== TOOL && tool?.id !== CARRY) close(); });
   bus.on('logic:lost', () => say('That machine has just been taken away.', 'info'));
   bus.on('prop:remove', ({ prop }) => { if (choice?.options.some(w => w.from === prop.id || w.to === prop.id)) choose(null); });
 
   tools.later(() => {
     app.tryUse('build')?.tool({
       id: TOOL, title: 'Wires', icon: 'cable', order: 110,
-      enter() { close(); open('build'); }, exit: close,
+      enter() { if (host !== 'build') close(); open('build'); }, exit() { choose(null); release(); },
       pointer({ button, down }) { if (!down) return; if (button === 'main') click(); else if (button === 'alt' && !release()) cut(); },
       key(name, down) {
         if (name !== 'tip' && name !== 'shape') return false;
@@ -218,10 +242,14 @@ export function wiring(app, tools) {
         return true;
       },
       hud() {
-        const ways = bar.entries(), start = { keys: ['build.main'], text: 'Start a wire' };
-        if (ways) return [...ways, start];
-        if (view.source) return [{ keys: ['build.main'], text: 'Connect it' }, { keys: ['build.alt'], text: 'Let go' }];
-        return [start, { keys: ['build.tip'], text: 'Try it' }, { keys: ['build.shape'], text: 'Cut' }, { keys: ['logic.shelf'], text: 'Machines and games', press: 'logic.shelf' }];
+        const ways = bar.entries(), { source, machine, wire } = view, deed = bar.deed(), list = [];
+        if (ways) return [...ways, { keys: ['build.main'], text: 'Start a wire' }];
+        // Only what would do something to what one looks at.
+        if (deed) list.push({ keys: ['build.main'], text: deed }); else if (source || !(machine || wire)) list.push({ keys: [], text: SEEK, press: false });
+        if (source) return [...list, { keys: ['build.alt'], text: 'Let go' }];
+        if (wire || (machine && tryPort(machine.def))) list.push({ keys: ['build.tip'], text: 'Try it' });
+        if (wire) list.push({ keys: ['build.shape'], text: 'Cut' });
+        return [...list, { keys: ['logic.shelf'], text: 'Machines and games', press: 'logic.shelf' }];
       },
     });
   });

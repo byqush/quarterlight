@@ -28,12 +28,13 @@ Do that at home, not on public Wi-Fi: whoever is in the network can come in. Win
 - Everything is in the folder `data`. Take that folder along and you take everything along.
 - While you play, Quarterlight copies it once an hour into `data/backups`. In the control room, under *Copies*, you make one yourself or go back to one.
 - Every world has a tape as well: menu, *Rewind this world*. Slide back, look, and run it back.
+- A new version of Quarterlight goes into a new folder, and `data` moves there: [five steps](docs/GUIDE.md#a-new-version).
 
 A copy beside the original does not help when the computer breaks. Put one on another disk now and then, and show it to nobody: the locked passwords are inside.
 
 ## Something is wrong
 
-Double-click `START.bat` again and read what the window says. For more, open a terminal in this folder:
+Double-click `START.bat` again and read what the window says. For more, open this folder, click into the line at the top that says where you are, type `cmd` and press Enter. In the black window type:
 
 ```
 node tools/doctor.mjs
@@ -45,7 +46,8 @@ It looks at everything, changes nothing, and names one thing to do.
 | --- | --- |
 | The picture stutters | Menu, *Settings*, and there the graphics. **F3** shows how fast your computer draws |
 | A friend cannot get in | Both devices in the same network? Has Windows allowed Node.js for *private* networks? Is your home network marked as private? |
-| Another program has the port | The window offers another one. Or choose one: `START.bat --port 2626` |
+| You have forgotten your password | The recovery code works in its place. Without one: close Quarterlight, and type `node tools/password.mjs` in the same black window. It gives you a new one |
+| Another program has the port | The window offers another one. Or choose one: `.\START.bat --port 2626` |
 | The server crashed | It starts again by itself. After three crashes in five minutes it stops and offers the newest good copy |
 | It cannot save | The game and the window say why: the disk is full, or another program holds the file with the worlds. Put that right, and leave the server running until it says that it saves again |
 

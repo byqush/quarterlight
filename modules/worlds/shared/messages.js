@@ -34,7 +34,9 @@ export const ASK = {
 
   // ── W07.1, the wish ──
   templates: {},                                             // -> { templates: [{ id, title, blurb, env, rules, size }], left, wait }   wait: why this person cannot make one now, or null
-  create: { name: `string:1..${LIMITS.worldName}`, template: 'id', seed: 'int:0..4294967295', blurb: `string:0..${LIMITS.blurb}?`, env: ENV, tags: { opt: { list: 'string:1..24', max: MOST.tags } } },   // -> { card }
+  create: { name: `string:1..${LIMITS.worldName}`, template: 'id', seed: 'int:0..4294967295', blurb: `string:0..${LIMITS.blurb}?`, env: ENV, tags: { opt: { list: 'string:1..24', max: MOST.tags } } },   // -> { card, party }   party: I lead one, and it will come along
+
+  unseen: { later: 'id?' },                                  // -> { world: { id, name, created, party } or null }   a world I made and never entered, once it is built; later: I know about this one, say no more
 
   // ── W07.2, keeping a world ──
   keep: { world: WORLD },                                    // -> { card, world, members, here, invites, states, days, stays, wait }   see server/keep.js
@@ -45,7 +47,8 @@ export const ASK = {
   uninvite: { world: WORLD, code: 'string:4..16' },          // -> { invites }
   redeem: { code: 'string:4..16' },                          // -> { card } and the server moves you there
   call: { world: WORLD, userId: 'id' },                      // asks an online player to come -> {}; they get 'worlds.called'
-  answer: { call: 'id', yes: 'bool' },                       // -> {}; yes moves you there
+  answer: { call: 'id', yes: 'bool' },                       // -> {}; yes moves you there, and the one who asked follows, see 'worlds.follow'
+  along: { go: 'bool' },                                     // the answer to 'worlds.follow': at once, or not at all -> {}
   ask: { world: WORLD },                                     // a visitor would like to build here -> {}; the owner, who is there too, gets 'worlds.asked'
   grant: { ask: 'id', yes: 'bool' },                         // the owner's answer -> {}; yes makes a builder
   save: { world: WORLD, label: 'string:1..60' },             // -> { states }
@@ -61,6 +64,7 @@ export const ASK = {
   // ── W07.4, the coin ──
   door: { world: WORLD },                                    // sends me in front of the door of this world in the ring of the city -> { at: [x, y, z] }
   ignite: { world: WORLD },                                  // -> { card, again, house }   again: it was lit before, no coin taken; house: the house lent the coin
+  arrive: { world: WORLD, move: 'bool' },                    // -> { far }   metres between the arrival point and what was built, 0 when they are close; move: from now on people arrive there
 
   // ── W07.5, the showcase worlds: one verb for all of them, the set decides what it means ──
   stage: { act: 'string:1..24', data: 'json:0..2048?' },
@@ -69,6 +73,7 @@ export const ASK = {
 /** What the server says without being asked, always with 'worlds.' in front. */
 export const TELL = {
   called: 'worlds.called',      // { call, from: { id, name, color }, card }                  W07.2
+  follow: 'worlds.follow',      // { title, at } the people I asked are there, and I go there too at this server time, or { off: true }                       W07.2
   asked: 'worlds.asked',        // { ask, until, from: { id, name, color, initials }, world: name } or { ask, off: true }     W07.2
   welcomed: 'worlds.welcomed',  // { card, by: name, here }  you are a builder now; here: you stand in that world                W07.2
   ignited: 'worlds.ignited',    // { card, by: { id, name }, at }  to everybody in Overglass   W07.4

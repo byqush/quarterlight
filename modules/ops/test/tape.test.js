@@ -45,10 +45,10 @@ test('it records by itself, runs back exactly, and running to "before" undoes it
   const first = picture(k.rooms.byWorld(world.id)[0]);
   assert.equal(first.props.find(p => p.id === button.id).data.wires[0].to, lamp.id);
   await close(world);
-  const { moments, world: about } = await until(async () => { const t = await tape(ann, world); return t.moments.length === 2 && t; }, 'the first moment');
-  assert.deepEqual(moments.map(m => m.kind), ['built', 'start']);
-  assert.deepEqual(moments[0].by.sort(), ['Ann', 'Bob']);
-  assert.equal(moments[0].cells, 29);
+  const { moments, world: about } = await until(async () => { const t = await tape(ann, world); return t.moments.length === 3 && t; }, 'the first moments');
+  assert.deepEqual(moments.map(m => [m.kind, m.guests.join()]), [['built', ''], ['built', 'Bob'], ['start', '']]);
+  assert.deepEqual([moments[0].by.sort(), moments[1].by], [['Ann', 'Bob'], ['Ann']]);
+  assert.deepEqual([moments[0].cells, moments[1].cells], [9, 20]);
   assert.equal(moments[0].things, 2);
   assert.deepEqual(about.size, world.size.map(n => n * 32));
 
@@ -75,7 +75,8 @@ test('it records by itself, runs back exactly, and running to "before" undoes it
 
   const now = await tape(ann, world);
   assert.equal(now.moments[0].kind, 'before');
-  assert.deepEqual(now.moments[0].by.sort(), ['Ann', 'Bob']);
+  assert.deepEqual([now.run.state, now.run.moment, now.run.cells, now.run.things], ['done', moments[0].id, 70, 3], 'whoever lost the connection meanwhile can ask how it went');
+  assert.deepEqual([now.moments[0].by, now.moments[1].by, now.moments[1].guests], [['Bob'], ['Ann'], ['Bob']]);
   assert.equal(now.recording, false, 'its own work is not recorded');
   await assert.rejects(ann.request(MSG.rewind, { world: world.id, moment: moments[0].id }, 20000), /already stands/);
   assert.equal((await tape(ann, world)).moments.length, now.moments.length, 'a run without a difference leaves nothing behind');
@@ -86,7 +87,8 @@ test('it records by itself, runs back exactly, and running to "before" undoes it
   // It also has to be true after everything was closed and read again, and for a world nobody is in.
   await close(world);
   await ann.enter('overglass'); await bob.enter('overglass');
-  await ann.request(MSG.rewind, { world: world.id, moment: moments[1].id }, 20000);
+  await ann.request(MSG.rewind, { world: world.id, moment: moments[2].id }, 20000);
+  assert.ok(k.rooms.byWorld(world.id)[0].saved(), 'it is on the disk before anybody hears that it is done');
   await close(world);
   assert.deepEqual(picture(await k.rooms.open(world.id)), empty, 'back to the very beginning');
 });
@@ -213,9 +215,9 @@ test('a full tape folds moments into the next one, and what stays is still exact
       if (i % 3 === 0) await cleo.request('prop.place', { type: 'core:neon', x: 20 + i, y: 40, z: 20 });
       await until(() => !room.keeper.since, 'the disk');
       t.look();
-      const found = await until(() => (!t.sessions.get(world.id).since) && b.db.get('SELECT id FROM ops_moments WHERE world = ? ORDER BY seq DESC', world.id), 'a moment');
+      assert.equal(t.sessions.get(world.id).since, 0, 'the look began a new moment');
       await t.sessions.get(world.id).work;
-      states.set(found.id, picture(room));
+      states.set(b.db.get('SELECT id FROM ops_moments WHERE world = ? ORDER BY seq DESC', world.id).id, picture(room));
     }
     const { moments } = await cleo.request(MSG.tape, { world: world.id });
     assert.equal(moments.length, 6);
@@ -239,4 +241,8 @@ test('the moment that is missed least is the one that is crowded and old', () =>
   assert.equal(leastMissed(at([0, 100, 101, 102, 5000, 9000, 9500]), 10000, 2), 2);
   assert.equal(leastMissed(at([0, 100, 101, 102, 5000, 9000, 9500]), 10000, 2, 'm2') === 2, false);
   assert.equal(leastMissed(at([0, 1]), 10, 1), -1);
+  const two = at([0, 100, 200, 300, 5000, 9000, 9500]);
+  assert.equal(leastMissed(two, 10000, 2), 1);
+  two[1].guests = '["tom"]';
+  assert.equal(leastMissed(two, 10000, 2), 2, 'the moment before somebody new stays longer than its neighbours');
 });

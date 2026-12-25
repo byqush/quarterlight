@@ -61,6 +61,7 @@ export const TELL = {
   acted: 'arena.acted',                    // near, except to who did it: { by, arm, how, dir }
   sign: 'arena.sign', unsign: 'arena.unsign',      // near: a blow is coming, see shared/shapes.js; { id } it is not coming after all
   shot: 'arena.shot', burst: 'arena.burst',        // near: something flies, see shared/shapes.js; { id, at, hit, by } it has arrived
+  ask: 'arena.ask',                        // to one: { key, by, seconds } somebody goes down into the Pit, come along? { key, off: true } too late
   out: 'arena.out',                        // to one: { by, name, kind, word, bout } what ended it for you
   pit: 'arena.pit.tell', ring: 'arena.ring.tell', boss: 'arena.boss.tell',
 };
@@ -75,7 +76,7 @@ export const SCHEMA = {
   lift: { id: 'id', on: 'bool' },
   drop: {},
   cheer: { id: 'id' },
-  pit: { do: ['down', 'out', 'skip'], from: 'int:1..10?' },                 // down: go in, or come back in; out: walk out with the take; skip: the pause is long enough
+  pit: { do: ['down', 'out', 'skip', 'along', 'no'], from: 'int:1..10?' },  // down: go in, or come back in; out: walk out with the take; skip: the pause is long enough; along, no: the answer to arena.ask
   ring: { do: ['sign', 'leave', 'ready', 'again', 'machine', 'terms'], place: ['ring', 'lot'], stake: 'int:0..50?', mode: { opt: ['teams', 'lamp'] } },
   boss: { do: ['ring'], boss: ['magnet', 'press'], prop: 'id' },
 };

@@ -11,7 +11,7 @@ export function createPanel(shell, { guide, turn }) {
   });
 
   /** What there is to do. Two of the steps happen in a world of one's own, and whoever stands in it is not sent there. */
-  const task = step => (!AT_HOME.includes(step.id) ? step.away : guide.atHome() ? step.say : tour.home ? step.away : HOMELESS);
+  const task = step => (!AT_HOME.includes(step.id) ? step.away : guide.atHome() ? step.say : tour.home ? guide.named(step.away, tour.home) : HOMELESS);
 
   function row(id, i) {
     const step = stepOf(id), done = tour.done.includes(id), now = tour.step === id, act = done ? null : guide.button(step, tour.home), words = done ? step.done : task(step);

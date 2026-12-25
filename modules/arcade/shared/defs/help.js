@@ -6,7 +6,7 @@ const prices = PRIZES.map(p => p.data.tickets);
 export const HELP = [
   {
     id: 'arcade:start', title: 'The Tuppenny', group: 'Playing',
-    body: 'Eight games of our own in Ida\'s hall. Three machines stand on the pavement in front of it, the others inside. Go up to one and press [[interact.use]]: the game begins at once and its rule stands on the glass.\n\n'
+    body: 'Eight games of our own in Ida\'s hall. Three machines stand on the pavement in front of it, the others inside. Go up to one and press [[interact.use]]. The rules stand on the glass for as long as you like, and the game begins when you press.\n\n'
       + 'Is somebody playing already? Press the same key and your coin lies on the glass: you have the next game. At the wide machines you step in and play together.\n\n'
       + 'A run always costs nothing. In the games for one the three lamps are your tries: when the last is out, the run is over. The house counts every score itself while you play.',
   },
@@ -23,7 +23,7 @@ export const HELP = [
   },
   {
     id: 'arcade:two', title: 'Two at one machine', group: 'Playing',
-    body: 'The wide machines have two places. While somebody plays alone there, go up and press [[interact.use]]: the run starts afresh with both of you.\n\n'
+    body: 'The wide machines have two places. When you go up to one, your party and whoever stands near are asked to join you. While somebody plays alone there, go up and press [[interact.use]]: the run starts afresh with both of you.\n\n'
       + 'LAMPLIGHTERS is one against the other. Lamps burn for whoever passed them last, and whoever holds more when the bell rings has the round. NIGHT WATCH is played together: one of you walks in the dark, the other carries the light, and both of you own the score.\n\n'
       + 'At every other machine a friend can watch over your shoulder, and lay down a coin for the next game.',
   },

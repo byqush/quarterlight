@@ -4,7 +4,7 @@ export const HELP = [
   {
     id: 'accounts:name', title: 'Keeping your name', group: 'You',
     body: 'You came in with nothing but a name, and that is enough to play. But only this browser knows you. Open the menu, choose You, then Sign-in, and give the name a password: now it is yours, on every browser that can reach this place.\n\n'
-      + 'Nobody can send you a forgotten password, because nobody here knows your e-mail address. Print a recovery code instead and keep the paper. If the password is ever gone, type the code in its place. It works once, then you choose a new password and print a new code.\n\n'
+      + 'Nobody can send you a forgotten password, because nobody here knows your e-mail address. Print a recovery code instead and keep the paper. If the password is ever gone, type the code in its place. It works once, then you choose a new password and print a new code. Without the paper, ask whoever runs this place: they can give your name a new password on their computer.\n\n'
       + 'The same page shows every browser in which you are signed in. Sign out the ones you do not want. A new password signs out all the others at once, and ends the recovery code you had printed. Print a new one then.\n\n'
       + 'You can also leave for good. Before anything happens you read exactly what goes and what stays.',
   },
@@ -33,7 +33,7 @@ export const HELP = [
       + '- Reports shows what is waiting, with what the server heard, and suggests what you could do.\n'
       + '- People finds anybody by name: what happened so far, their worlds, and what can be done.\n'
       + '- Running lists every mute and ban that still holds. Lift ends it early.\n'
-      + '- Log keeps everything staff have done. Nobody can change or delete a line, not even an admin.\n\n'
+      + '- Log keeps everything staff have done. Nobody can change or delete a line, not even an admin. Going back to an earlier copy of this place takes back what was written after it, and the log says when that happened.\n\n'
       + 'A report about yourself is not on your desk, not in your count and not in your log, whatever your role. So do not do this alone: make somebody you trust a moderator.\n\n'
       + 'Moderators cannot act against each other. Only an admin can, and nobody can act on themselves.',
   },

@@ -38,6 +38,11 @@
 .crt .crt-line input[aria-invalid=true] { border-bottom-color: var(--rose); }
 .crt input:-webkit-autofill { -webkit-text-fill-color: var(--phosphor-hi); box-shadow: inset 0 0 0 10rem var(--glass); }
 .crt-line button { margin: 0; color: var(--phosphor); }
+/* under a field: that it is full, or what is wrong with it, in the same place */
+.crt-under { display: grid; }
+.crt-under > p { grid-area: 1 / 1; }
+.crt-full { padding-top: 0.15rem; font: 600 1rem/1.25 var(--font-ui); color: var(--bulb); }
+.crt-full:has(+ .crt-error:not(:empty)) { visibility: hidden; }
 .crt-error { min-height: 1.35rem; padding-top: 0.15rem; font: 600 1rem/1.25 var(--font-ui); color: var(--rose-text); }
 .crt-actions button { min-width: 15rem; min-height: 3.2rem; font: 400 2rem/1 var(--font-screen); letter-spacing: 0.03em; }
 .crt-actions { display: flex; flex-flow: row wrap; justify-content: center; gap: 0.6rem 1rem; }

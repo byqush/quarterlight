@@ -65,7 +65,7 @@ test('a run on a real server: played again there, watched by others, kept on the
   const stand = who => room.players.get(s.kernel.users.byName(who).id).teleport(prop.x + Math.sin(prop.yaw), prop.y, prop.z + Math.cos(prop.yaw));
   await assert.rejects(ann.request('arcade.play', { id: prop.id }), /closer/);
   stand('Ann');
-  const run = await ann.request('arcade.play', { id: prop.id });
+  const asked = await ann.request('arcade.play', { id: prop.id }), run = { ...asked, ...await ann.request('arcade.start', { id: prop.id, run: asked.run }) };
   assert.equal(run.way, 'play'); assert.equal(run.game, 'tram');
   await assert.rejects(ann.request('arcade.keys', { id: prop.id, run: run.run, upto: 3000, keys: [] }), /did not agree/);
   await assert.rejects(bob.request('arcade.keys', { id: prop.id, run: run.run, upto: 1, keys: [] }), /over/);

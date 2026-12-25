@@ -198,7 +198,7 @@ export function createFriends(s) {
     const trip = await s.visit(me, id, { called: called && calls.get(`${id} ${me}`).world === there?.world.id });
     calls.delete(`${id} ${me}`);
     const now = k.rooms.ofUser(id);
-    if (now && now === there && k.rooms.ofUser(me) !== now) s.note(me, `There was no space left beside ${name}, so this is another copy of ${trip.world.name}.`);
+    if (now && now === there && k.rooms.ofUser(me) !== now) s.note(me, `There was no space left beside ${name}, so this is another room of ${trip.world.name}.`);
     return trip;
   });
 
@@ -211,6 +211,7 @@ export function createFriends(s) {
     if (!room) k.fail('You are between worlds right now. Try again in a moment.');
     if (!s.isOpen(room)) k.fail('You are in a private round. Ask them when it is over.');
     if (k.rooms.ofUser(id) === room) k.fail(`${name} is here already.`);
+    if (s.party.coming(id) === room) k.fail(`${name} is on the way already.`);          // nobody is asked twice for the same journey
     const no = s.refusal(me, id, room.world);
     if (no) k.fail(no);
     if (!k.worlds.can(s.known(id), room.world, 'visit')) {                             // one's own private world: the call that opens doors belongs to modules/worlds

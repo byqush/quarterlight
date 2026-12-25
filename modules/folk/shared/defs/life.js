@@ -8,7 +8,17 @@ const COAT_NAMES = [['ink', 'Ink'], ['ginger', 'Ginger'], ['ash', 'Ash'], ['crea
 
 /** State of the room in the city: the ways of the passers-by, { doors: [[x, y, z, yaw]], ways: [{ p: [[x, y, z], ...] }] }. A way begins and ends at a door. */
 export const WAYS = 'folk.ways';
+/** The same for people who stay somewhere: { busker | queue | bowl | game | stop0 .. stop3: [[x, y, z], ...] }, from a door to the place. */
+export const VISITS = 'folk.visits';
+/** Who jumps off the terrace, and when: { n: their number, at: the moment, from: when the one before them jumped }, server time in ms. */
+export const CUE = 'folk.cue';
+/** For two degrees of a crowd on the terrace: since when there is one (ms), or since when there is none any more (the same, less than 0). 0: there was none. */
+export const FULL = 'folk.full';
+/** Browser to server: somebody has arrived on the terrace and can see it now. {} -> {} */
+export const LOOKS = 'folk.looks';
 
+/** Where the ring line stops, in degrees around the Glass: STOPS of modules/hub/shared/tram.js, which a module may not import. A test compares the two. */
+export const TRAM = [{ deg: 22 }, { deg: 112 }, { deg: 202 }, { deg: 292 }];
 export const GRAIN_MS = 24000;                // how long a handful lies there
 export const FLOCK = [3, 24], REACH = [2, 12], SWARM = [2, 16], CROWD = [1, 10], STREET = [8, 60];       // least and most of every setting
 
@@ -46,9 +56,9 @@ export const HELP = [
     id: 'folk:life', title: 'Small life in the streets', group: 'The city',
     body: `**Pigeons** stay on the ground for whoever walks and go up when somebody runs. A handful from the grain box brings them back.
 
-**Cats** run from hurry. Hold [[crouch]] and come slowly, and one will let you stroke it with [[interact.use]].
+**Cats** run from hurry. Come slowly, and one will let you stroke it with [[interact.use]].
 
-**Passers-by** have no names and nothing to say. They live here, somewhere behind the doors.
+**Passers-by** have no names over their heads. They live here, somewhere behind the doors. Go up to one and press [[interact.use]]: most of them know something useful about the place, and some of them show you where it is. They make room when you come, and when many visitors are about there are fewer of them.
 
 All of it can live in your own world, too: look for *Pigeons*, *Cat with a cushion*, *Moths*, *Passers-by* and *Grain box* among the things to place.
 

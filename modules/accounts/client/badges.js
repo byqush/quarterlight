@@ -1,4 +1,5 @@
 // Badges in the browser: what you have, the moment one falls into your hand, and the way to the tab. Owner: W09.3.
+import { AT_THE_DOOR } from '../shared/badges.js';
 import { TELL } from '../shared/messages.js';
 import { drawPin } from './badge-art.js';
 import { createBadgeTab } from './badge-tab.js';
@@ -6,6 +7,7 @@ import { createBadgeTab } from './badge-tab.js';
 const SHOW_MS = 4200, BUSY_MS = 2600;         // one pin, and one pin while others are waiting: at least so long
 const WORD_MS = 330;                          // and never shorter than its words need
 const FALL_MS = 330;                          // from the top of the sign until it lands
+const WALKED = 14, STOOD = 45000;             // metres from where one arrived, or ms: then the first moments are over
 const ONE_BY_ONE = 4;                         // more than this at once and the rest comes on one sign
 const HANDFUL = 7;                            // pins on that sign
 const PATIENCE = 400;                         // ms between two looks whether there is room for a sign
@@ -76,6 +78,16 @@ export function createBadges(a) {
   const waiting = [];
   let signs = 0, later = 0;
 
+  // What is earned before anybody has seen the city, a name or a look, has its sign a little later: the first moments belong to the place and to the telephone that rings there.
+  let came = null, since = 0;
+  app.bus.on('world:enter', () => { came = null; since = performance.now(); });
+  function early({ def: d }) {
+    if (!AT_THE_DOOR.has(d.id) || performance.now() - since > STOOD) return false;
+    const { x, z } = app.player;
+    came ??= [x, z];
+    return Math.hypot(x - came[0], z - came[1]) < WALKED;
+  }
+
   /** Hangs a small sign under the top edge. ui.banner(fn) keeps all signs of the platform in one line, one after another, and waits while travelling. */
   function sign(build, ms) {
     signs++;
@@ -93,7 +105,7 @@ export function createBadges(a) {
 
   function one({ def: d, away }) {
     const label = d.group === 'secret' ? 'SECRET BADGE' : away ? 'WHILE YOU WERE AWAY' : 'NEW BADGE';
-    return plate(label, icon(d, 84), d.title, d.blurb);
+    return plate(label, icon(d, 84), d.title, [ui.icon('check', 18), h('span.sr-only', null, 'Done: '), d.blurb]);      // the blurb tells people what to do, and this is done
   }
   const many = list => plate('NEW BADGES', list.slice(0, HANDFUL).map(b => icon(b.def, 52)), `${list.length} more at once`,
     `${list.slice(0, 3).map(b => b.def.title).join(', ')}${list.length > 3 ? ' and others' : ''}. They hang under You, Badges.`);
@@ -101,14 +113,16 @@ export function createBadges(a) {
   let handsFull = 0;                          // until when somebody is in the middle of something
   for (const evt of ['build:edit', 'build:thing']) app.bus.on(evt, () => { handsFull = performance.now() + HANDS_FULL; });
   app.net.on('avatars.duo', d => { const me = app.store.get('me')?.id; if (d.a === me || d.b === me) handsFull = performance.now() + HANDS_FULL; });
-  const badMoment = () => ui.anyOpen() || Boolean(app.store.get('logic.game')) || ui.root.matches('.is-racing, .arena-fights, .arena-asks, .motion-runs, .hunt-traces-reading') || performance.now() < handsFull;
+  const badMoment = () => ui.anyOpen() || Boolean(app.store.get('logic.game')) || ui.root.matches('.is-racing, .arena-fights, .arena-asks, .motion-runs, .hunt-traces-reading, .folk-called') || performance.now() < handsFull;
 
   /** One sign at a time is asked for, so whatever arrives meanwhile can still be put together. A sign never hangs over a panel somebody is reading, a game or a wall that is just going up. */
   function next() {
     clearTimeout(later);
     if (signs || !waiting.length) return;
-    if (badMoment()) { later = setTimeout(next, PATIENCE); return; }
-    const list = shown >= ONE_BY_ONE - 1 && waiting.length > 1 ? waiting.splice(0) : [waiting.shift()];
+    const ripe = waiting.filter(news => !early(news));
+    if (!ripe.length || badMoment()) { later = setTimeout(next, PATIENCE); return; }
+    const list = shown >= ONE_BY_ONE - 1 ? ripe : [ripe[0]];
+    for (const news of list) waiting.splice(waiting.indexOf(news), 1);
     shown = waiting.length ? shown + 1 : 0;
     sign(() => (list.length > 1 ? many(list) : one(list[0])), () => (waiting.length ? BUSY_MS : SHOW_MS));
   }
@@ -126,5 +140,7 @@ export function createBadges(a) {
   app.net.on(TELL.progress, ({ progress }) => { Object.assign(own.progress, progress); changed('progress'); });
 
   createBadgeTab(a, state, icon);
-  return { icon, def };
+  /** A sign hangs there or waits for its turn: no card should lie over it. */
+  const coming = () => signs > 0 || waiting.some(news => !early(news));
+  return { icon, def, badMoment, coming };
 }

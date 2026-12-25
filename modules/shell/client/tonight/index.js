@@ -1,5 +1,6 @@
 // "Tonight": the punch card the city hands to its regulars. The server knows which fields are done (server/tonight.js); this part finds the moment
-// in which the card may come out, and it never covers what somebody is doing. Everything here waits until the player stands still.
+// in which the card may be spoken of, and it never covers what somebody is doing: at the edge of the screen a small one hangs for a while, and the big one
+// opens only for whoever asks for it. Everything here waits until the player stands still.
 import { ORDER } from '../../../../shared/constants.js';
 import { MSG } from '../../shared/ids.js';
 import { RING, isFull, nextLine } from '../../shared/tonight.js';
@@ -15,7 +16,7 @@ const EVERY = 8;                   // frames between two looks at what is going 
 const STILL_MS = 1200;             // so long nobody has moved: now there is time for a card
 const SETTLE_MS = 3500;            // after an arrival the world speaks first
 const QUIET_MS = 1500;             // after the last sentence of anybody else
-const FIRST_QUIET_MS = 6000;       // the same before it comes out for the first time: it covers everything, and what was just said wants to be read
+const FIRST_QUIET_MS = 6000;       // the same before it comes out for the first time: what was just said wants to be read, and the best moment is left alone
 const SLOW = 0.4;                  // m/s
 const NOTHING = { fields: [], done: [], shown: false, away: false, full: false, paid: false, quarters: null, home: null, house: [] };
 const HUB = 'overglass';
@@ -25,7 +26,7 @@ export function create(shell) {
   let now = NOTHING, heard = false;          // what the server said last
   let told = null;                           // the holes this player has seen being punched; null until the server has spoken
   let party = false, asked = false;          // the full card has its moment coming, and has been put into the line of signs
-  let frame = 0, still = 0, from = 0, coming = false;
+  let frame = 0, still = 0, from = 0, coming = false, tapped = false;       // coming: the card has been put where it lives, and everybody shall see where. tapped: a finger opened the small one
   const card = () => now;
 
   // ── what the server says ────────────────────────────────────────────────
@@ -58,15 +59,15 @@ export function create(shell) {
   const panel = createPanel(shell, {
     card, goal,
     away() { now = { ...now, away: true, shown: true }; coming = true; app.ui.closeAll(); did('away'); },
-    closed(first) { seen(...now.done); if (first) coming = true; },
+    closed() { seen(...now.done); if (tapped) coming = true; tapped = false; },
   });
-  const slip = createSlip(shell, { card, line, open: () => app.ui._panels?.().find(p => p.id === 'shell.tonight')?.open() });
+  const slip = createSlip(shell, { card, line, open: () => { tapped = true; panel.open(); } });
 
   // ── the right moment ────────────────────────────────────────────────────
   /** Is there anything on the screen or in the hands of the player that a card would lie on? */
   function taken() {
     const { player, ui, store } = app, me = store.get('me')?.id;
-    return store.get('mode') !== 'play' || app.travel.busy || ui.anyOpen() || ui.root.classList.contains('has-banner') || ui.root.classList.contains('hidden-hud') || !!ui._filming?.()
+    return store.get('mode') !== 'play' || app.travel.busy || ui.anyOpen() || ui.root.classList.contains('folk-called') || ui.root.classList.contains('has-banner') || ui.root.classList.contains('hidden-hud') || !!ui._filming?.()
       || !!store.get('logic.game') || inRound(shell) || shell.taken() || player.mode !== 'walk' || player.alive === false || Number.isFinite(app.players.get?.(me)?.extra?.hp);
   }
   /** Standing still, long enough, and nobody else is talking. */
@@ -80,7 +81,8 @@ export function create(shell) {
     const tour = shell.tour, slug = app.store.get('world')?.slug;
     if (now.shown || now.away || !tour || tour.state === 'on' || !now.fields.length || !(slug === HUB || goal.atHome())) return;
     now = { ...now, shown: true };
-    panel.open();
+    const holes = [...now.done];
+    slip.first(holes, () => seen(...holes));
     did('shown');
   }
 

@@ -4,13 +4,14 @@
 // repeated: the intent is noted, the world is made, the end is written. Whatever interrupts them, the next look at the plaque or the next visit goes on where
 // it stopped, and never makes a second world.
 import { CITY, LINE, MARK, MSG, PROP, QUARTERS, SCHEMA } from '../shared/ids.js';
-import { SHOW, TRACE } from '../shared/defs/traces.js';
+import { SHOW, THING, TRACE } from '../shared/defs/traces.js';
 import { createCabinets } from './finale/cabinet.js';
 import { createCoin } from './finale/coin.js';
+import { LAST } from './traces/book.js';
 
 const TEMPLATE = 'hunt:answer', NAME = [2, 40];
 const WANTS = 'finale.wants';                // note: { name, line } what somebody has answered, until the end is written
-const TELL = 'finale.tell';                  // note: true until they have seen what came out of it
+const TELL = 'finale.tell', ELSEWHERE = 'elsewhere';      // note: true until they know what came out of it; 'elsewhere' when they do, but have not heard her last tape in it yet
 const TELL_MS = 2500;                        // after an arrival: first the place, then the news
 
 export function create(hunt) {
@@ -112,13 +113,27 @@ export function create(hunt) {
     const { id } = player;
     if (busy.has(id)) return;
     resume(id);
-    if (!engine.note(id, TELL, false)) return;
+    const due = () => { const now = engine.note(id, TELL, false), f = now && engine.state(id).finale; return f && (now !== ELSEWHERE || room.world.id === f.world) ? f : null; };
+    if (!due()) return;
     room.after(TELL_MS, () => {
-      const p = room.players.get(id), done = p && engine.note(id, TELL, false) && outcome(id);
+      const p = room.players.get(id), f = p && due(), done = f && outcome(id);
       if (!done) return;
-      engine.setNote(id, TELL, false);
-      p.send(TRACE.done, { ...done, here: room.world.id === engine.state(id).finale.world });
+      const here = room.world.id === f.world;
+      engine.setNote(id, TELL, done.world ? ELSEWHERE : false);       // her last tape waits in that world, and plays again for whoever was torn away from it
+      p.send(TRACE.done, { ...done, here, tape: here ? LAST.text : '' });
     });
+  });
+
+  /** The recorder beside the bench: whoever has answered her question hears it as often as they like, in anybody's world. */
+  k.props.handle(THING.tape, {
+    use(room, prop, player) {
+      if (!engine.state(player.id).finale) k.fail('This tape is for people who have answered her question. It can wait.');
+      return { text: LAST.text };
+    },
+  });
+  k.net.on(TRACE.told, { schema: {}, rate: [6, 10], room: true }, ({ user: { id }, room }) => {
+    if (engine.note(id, TELL, false) === ELSEWHERE && room.world.id === engine.state(id).finale?.world) engine.setNote(id, TELL, false);
+    return {};
   });
 
   return { start() { coin.start(); for (const room of k.rooms.all()) put(room); } };

@@ -8,7 +8,7 @@ const TRIM = { common: '#c6bdb6', uncommon: '#38d6c4', rare: '#6aa8ff', epic: '#
 const TAU = Math.PI * 2;
 
 /** The few shapes the kit does not have, or has only with more corners than something this small needs. */
-function shapes(kit) {
+export function shapes(kit) {
   const { THREE } = kit;
   const put = (object, at = [0, 0, 0], turn = [0, 0, 0]) => { object.position.set(...at); object.rotation.set(...turn); return object; };
   const mesh = (geo, opts, at, turn) => put(new THREE.Mesh(geo, kit.mat(opts)), at, turn);

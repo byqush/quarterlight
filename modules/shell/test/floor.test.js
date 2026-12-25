@@ -38,7 +38,7 @@ function stage(t, { slug = 'overglass', system = true, role = 'visitor', props =
     store: { get: k => values[k] }, settings: { get: k => (k === 'shell.hints' ? true : null), define() {}, on() {} }, travel: { busy: false, home: () => { went.push('home'); return Promise.resolve(); }, to: id => { went.push(id); return Promise.resolve(); } },
     bus: { on(evt, fn) { (bus[evt] ??= []).push(fn); return () => {}; }, emit(evt, e) { for (const fn of bus[evt] ?? []) fn(e); } }, log: { warn: (...a) => lines.push(a.join(' ')), error() {} }, engine: { onUpdate: fn => ticks.push(fn) },
     player: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, mode: 'walk', grounded: true, alive: true, sprinting: false, can: () => false }, players: { all: () => [], get: () => ({ extra: {} }) },
-    input: { device: 'mouse', move: { x: 0, z: 0 }, glyph: id => id, actions: () => ['interact.use', 'view', 'panel.help', 'jump'].map(id => ({ id, label: id, defaults: ['KeyE'] })), _captured: () => false },
+    input: { device: 'mouse', move: { x: 0, z: 0 }, glyph: id => id, actions: () => ['interact.use', 'view', 'panel.help', 'jump', 'sprint', 'fly', 'crouch', 'shell.people', 'race.drift'].map(id => ({ id, label: id, defaults: ['KeyE'] })), _captured: () => false },
     interact: { current: () => null }, audio: { play() {}, define() {} }, fx: { burst() {} }, props: { all: type => (type ? props.filter(p => p.type === type) : props) }, tryUse: () => null,
   };
   const memory = { get: (k, or) => (kept.has(k) ? kept.get(k) : or), set: (k, v) => kept.set(k, v) };
@@ -80,6 +80,29 @@ test('on a phone no sentence names something no thumb can find', async t => {
   assert.equal(all.hint('b', '[[motion.shoulder]] looks over the other shoulder.'), false);
   assert.ok(all.hint('c', 'Hold [[motion.hook]] and swing.'));
   assert.ok(all.hint('d', '[[panel.help]] knows more.'));
+});
+
+test('on a small screen a hint hangs under the top bar, waits for a question, and changes its place with the window', async t => {
+  const s = stage(t, { slug: 'chutes' }), all = hints(s), at = () => s.huds.map(p => p.id).filter(id => id.startsWith('shell.hint')), look = s.app.ui.root.querySelector;
+  s.shell.device.small = true;
+  s.app.ui.root.querySelector = q => (q === '.social-ask' ? {} : look(q));
+  all.hint('drift', 'Hold it in a bend.');
+  await s.wait(1000);
+  assert.deepEqual(at(), [], 'one thing at a time');
+  s.app.ui.root.querySelector = look;
+  await s.wait(400);
+  assert.deepEqual(at(), ['shell.hint.small']);
+  s.shell.device.small = false;
+  await s.wait(400);
+  assert.deepEqual(at(), ['shell.hint']);
+});
+
+test('with a gamepad no hint names a key', async t => {
+  const s = stage(t, { slug: 'chutes' }), all = hints(s);
+  s.shell.device.kind = 'pad';
+  s.app.ui._sign = id => (id === 'jump' ? { cap: 'A' } : { way: 'Menu, then Help and keys' });
+  assert.equal(all.hint('b', '[[panel.help]] knows more.'), false);
+  assert.ok(all.hint('c', '[[jump]] jumps.'));
 });
 
 test('in the rounds of the Hunt the shell keeps its advice to itself', async t => {
@@ -124,26 +147,24 @@ test('the card comes out by itself once, when somebody stands still and nobody s
   s.shell.tour.state = 'on';
   await s.enter();
   await s.wait(8000);
-  assert.equal(s.opened.length, 0, 'the first steps are not over');
+  assert.ok(!s.slip(), 'the first steps are not over');
   s.shell.tour.state = 'finished';
   s.app.player.vx = 4;
   await s.wait(5000);
-  assert.equal(s.opened.length, 0, 'nobody is stopped while walking');
+  assert.ok(!s.slip(), 'nobody is stopped while walking');
   s.app.player.vx = 0;
   s.shell.floor.speak(4000);
   await s.wait(4000);
-  assert.equal(s.opened.length, 0, 'somebody is speaking');
+  assert.ok(!s.slip(), 'somebody is speaking');
   await s.wait(5000);
-  assert.equal(s.opened.length, 0, 'what was just said may be read to the end');
+  assert.ok(!s.slip(), 'what was just said may be read to the end');
   await s.wait(3000);
-  assert.deepEqual(s.opened, [{ first: true }]);
+  assert.ok(s.slip());
   assert.ok(s.sent.some(([id, d]) => id === MSG.card && d.did === 'shown'));
-  s.app.ui.closeAll();
-  await s.wait(300);
-  assert.match(s.words(), /Menu/, 'and everybody sees where it lives');
+  await s.wait(20000);
+  assert.ok(!s.slip(), 'it goes by itself');
   await s.wait(9000);
-  assert.equal(s.opened.length, 1);
-  assert.ok(!s.slip());
+  assert.deepEqual([s.slip(), s.opened.length], [false, 0], 'and stays away, and never covered the screen');
 });
 
 test('a punch waits for a quiet moment, and several come together', async t => {

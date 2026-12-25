@@ -1,10 +1,12 @@
 // A name on a house. Bodies and letters of all signs are drawn by the batch of the module core, together with doors, neon and clocks:
 // a hundred names cost the city no draw call of their own.
+import { ORDER } from '../../../../shared/constants.js';
 
 const BRASS = '#b98a45', IRON = '#23252f', PLATE = '#141726', INK = '#1a1228', PAPER = '#f5ecdd';
 const W = 4.4, H = 1.5, MID = H / 2;
 const LEAST = 3;                       // contrast between letters and their ground, as for large type on a page
-const LONG = 16;                       // letters on one line, more are broken into two
+const NEAR = 30, LOOK = 10;            // metres from which a sign within a house is drawn, frames between two looks
+const LONG = 16;                      // letters on one line, more are broken into two
 const SHINE = { board: 9, enamel: 8, neon: 11 }, HANGS = { board: -0.25, enamel: 1, neon: 0.5 };       // light in front of the sign: how strong, how high
 
 // ── legible ───────────────────────────────────────────────────────────────
@@ -93,13 +95,26 @@ export function createSigns(app) {
     const reach = 0.9 * Math.max(0.7, prop.scale), of = data.look === 'neon' ? data.color : data.look === 'enamel' ? '#ffc98a' : data.back;
     app.voxels.emitter(lamp(prop), [prop.x + Math.sin(prop.yaw) * reach, prop.y + (HANGS[data.look] ?? 0.5) * prop.scale, prop.z + Math.cos(prop.yaw) * reach], batch.lightOf(brightness(of) < 0.05 ? data.frame : of, SHINE[data.look] ?? 10));
   }
+  // Signs within a house are kept out of the batch: its cells are drawn as a whole, and from the terrace nobody sees through a wall.
+  const inside = new Map(), eye = app.engine.camera.position;
+  let turn = 0;
+  app.engine.onUpdate(() => {
+    if (!inside.size || ++turn % LOOK) return;
+    for (const { prop, model } of inside.values()) model.visible = Math.hypot(prop.x - eye.x, prop.y - eye.y, prop.z - eye.z) < NEAR;
+  }, ORDER.FX);
   app.props.model('hub:sign', {
     build(kit, data, prop) {
       if (!prop) return body(kit, data).build();
       shine(prop, data);
+      if (data.inside) {
+        const model = body(kit, data).build();
+        model.visible = false;
+        inside.set(prop.id, { prop, model });
+        return kit.group(model);
+      }
       return batch.put(prop, () => body(kit, data), `sign|${JSON.stringify([data.look, data.color, data.back, data.frame])}`);
     },
-    dispose(view, prop) { batch.drop(prop.id); app.voxels.emitter(lamp(prop), null); },
+    dispose(view, prop) { if (!inside.delete(prop.id)) batch.drop(prop.id); app.voxels.emitter(lamp(prop), null); },
   });
   app.bus.on('prop:update', ({ prop, patch }) => { if (prop.type === 'hub:sign' && !patch.data) shine(prop); });
 }

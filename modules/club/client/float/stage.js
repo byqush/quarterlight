@@ -13,6 +13,8 @@ import { createFittings } from './fittings.js';
 import { createMotes } from './motes.js';
 import { createDance } from './dance.js';
 import { createBodies } from './bodies.js';
+import { createCrowd } from './crowd.js';
+import { createAlong } from './along.js';
 
 const STAND_EVERY = 0.15;                                // seconds between two looks at who stands where
 const DANCED = { groove: true, thin: true, heart: true };
@@ -25,8 +27,9 @@ export function createStage(club, world, letters) {
   u.uSpill = u.uTubes;                                   // the neon lies on the floor as brightly as it burns
   const kit = { THREE, uniforms: u };
   const floor = createFloor(kit), globe = createGlobe(kit), ring = createRing(kit), beams = createBeams({ ...kit, spots: floor.spots }), motes = createMotes(kit);
-  const fittings = createFittings(club), dance = createDance(club), bodies = createBodies(club, world), lamps = new Soft();
-  const parts = [floor, globe, ring, beams, motes], group = new THREE.Group();
+  const group = new THREE.Group(), crowd = createCrowd(club, group), along = createAlong(club, crowd);
+  const fittings = createFittings(club), dance = createDance(club, crowd.jumped), bodies = createBodies(club, world), lamps = new Soft();
+  const parts = [floor, globe, ring, beams, motes];
   group.name = 'club.float';
   for (const p of parts) group.add(p.mesh);
   scene.add(group);
@@ -94,7 +97,9 @@ export function createStage(club, world, letters) {
 
     const people = app.players.all();
     if ((stand -= dt) <= 0) { stand = STAND_EVERY; floor.stand(people); }
-    dance.others(floor, people, DANCED[e.part] === true);
+    dance.others(floor, people, DANCED[e.part] === true, crowd.beatOf);
+    along.update(e.part, people, dt);
+    crowd.update(dt, now, order.power, d?.cycle === e.cycle - 1 ? d.power : 0, order.charge, people, along.partners);
     floor.update(dt, flashes);
   }
 
@@ -108,7 +113,7 @@ export function createStage(club, world, letters) {
   }
 
   return {
-    group, floor, out, evening: e,
+    group, floor, crowd, along, out, evening: e,
     draw,
     /** Before the body moves. */
     weigh(dt) { bodies.step(at(club.now(), f).part, dt); },
@@ -117,7 +122,7 @@ export function createStage(club, world, letters) {
     dispose() {
       scene.remove(group);
       for (const p of parts) p.dispose();
-      fittings.dispose(); bodies.dispose(); dance.forget(); letters.clear();
+      along.dispose(); crowd.dispose(); fittings.dispose(); bodies.dispose(); dance.forget(); letters.clear();
     },
   };
 }

@@ -4,7 +4,7 @@ import { byTouch } from '../parts.js';
 const FOV = 24, READY = 1.8;                         // degrees; height of a figure of size 1 in metres
 // Where the camera looks: height of the centre, how many metres of height are seen, turn of the figure (0 looks into the camera).
 const VIEWS = {
-  full: [0.95, 2.42, 0.32], face: [1.575, 0.76, 0.16], hair: [1.6, 0.98, 0.5], hat: [1.66, 0.94, 0.42], neck: [1.3, 0.86, 0.22], top: [1.14, 1.3, 0.36], outer: [1.0, 1.7, 0.42],
+  full: [0.88, 2.42, 0.32], face: [1.575, 0.76, 0.16], hair: [1.6, 0.98, 0.5], hat: [1.66, 0.94, 0.42], neck: [1.3, 0.86, 0.22], top: [1.14, 1.3, 0.36], outer: [1.0, 1.7, 0.42],
   hands: [0.86, 1.3, 0.5], held: [0.86, 1.4, 0.6], bottom: [0.56, 1.4, 0.36], shoes: [0.2, 0.8, 0.8], back: [1.06, 1.5, Math.PI - 0.55],
 };
 const RING = 0.93, RING_Y = 1.0, BULBS = 26;         // the ring of bulbs behind the figure, metres
@@ -170,8 +170,10 @@ export function createStage(app, { look, name, hint = true, label = 'You, on a t
     if (turn) { const want = VIEWS[place][2]; goal.turn = want + Math.round((now.turn - want) / (Math.PI * 2)) * Math.PI * 2; }       // the short way round
     aim();
   }
-  function zoom(by) { near = Math.max(-1, Math.min(1, near + by)); aim(); }
-  function turn(by) { goal.turn += by; }
+  function zoom(by) { near = Math.max(-1, Math.min(1, near + by)); known(); aim(); }
+  function turn(by) { goal.turn += by; known(); }
+  /** Whoever has done it once needs no sentence about it any more. */
+  const known = () => el.classList.add('is-known');
 
   function frame(camera, dt) {
     const k = calm() ? 1 : 1 - Math.exp(-dt * 6.5);

@@ -12,7 +12,7 @@ const MARK_MS = 60000;              // the mark on one's door goes out when one 
 const MOST_WAIT = 90000;            // whoever has gone on to other things is not asked any more
 
 export function setupIgnite(app, c) {
-  const { ui, engine } = app, { THREE } = engine;
+  const { ui, engine } = app, { h } = ui, { THREE } = engine;
   defineRise(app.audio);
   defineRoll(app.audio);
   const slot = createSlot(app, c), ceremony = createCeremony(app, c, slot), sky = createSkySign(app, c);
@@ -83,11 +83,25 @@ export function setupIgnite(app, c) {
     let at;
     ui.closeAll();
     try { ({ at } = await c.ask('door', { world: card.id })); } catch (err) { c.say(err); return; }
-    const unmark = app.tryUse('shell')?.marker({ id: 'worlds:door', at: [at[0], at[1] + 5.6, at[2]], label: card.name, kind: 'goal' });
+    const unmark = app.tryUse('shell')?.marker({ id: 'worlds:door', at: () => (ui.root.classList.contains('folk-called') ? null : [at[0], at[1] + 5.6, at[2]]), label: card.name, kind: 'goal' });      // a Collector has a mark of his own at a door of that name
     app.audio.play('marquee:ignite', { at });
     app.fx.burst('sparks', [at[0], at[1] + 4.4, at[2]], { color: '#ffc24d', count: 30, scale: 1 });
     ui.toast(`Your door. Whoever steps through stands in ${card.name}.`, { kind: 'good', icon: 'door-open' });
     setTimeout(() => unmark?.(), MARK_MS);
+  }
+
+  /** One quiet line under the words: guests arrive at the marquee, and what they came for stands somewhere else. */
+  function arrival(card, far) {
+    const line = h('p.worlds-lit-arrive', { role: 'status' }), move = h('button.ghost.small', { type: 'button', onclick: async () => {
+      move.disabled = true;
+      try { await c.ask('arrive', { world: card.id, move: true }); } catch (err) { c.say(err); move.disabled = false; return; }
+      app.audio.play('relay:click');
+      const next = line.closest('.dialog')?.querySelector('.dialog-actions .primary');
+      line.textContent = 'People arrive in front of what you built now.';
+      next?.focus();
+    } }, 'Let people arrive there');
+    line.append(`What you built stands ${far} metres from where people arrive. `, move);
+    return line;
   }
 
   async function wayBack(card) {
@@ -95,8 +109,10 @@ export function setupIgnite(app, c) {
     await quiet();
     if (!inHub() || app.travel.busy || ui.anyOpen() || performance.now() - since > MOST_WAIT) return;
     const own = app.props.all('hub:own-door').length > 0, door = own || sky.doorOf(card);
+    const { far } = await c.ask('arrive', { world: card.id, move: false }).catch(() => ({ far: 0 }));
+    if (!inHub() || app.travel.busy || ui.anyOpen()) return;
     const answer = await ui.dialog({
-      title: `${card.name} is lit`, body: `Its name went up over Overglass. ${own ? 'Your own door leads there now, and everybody finds it in the atlas' : door ? 'Its door stands in the ring around the Glass' : 'Everybody finds it in the atlas'}, open to all.`,
+      title: `${card.name} is lit`, body: h('div', null, h('p', null, `Its name went up over Overglass. ${own ? 'Your own door leads there now, and everybody finds it in the atlas' : door ? 'Its door stands in the ring around the Glass' : 'Everybody finds it in the atlas'}, open to all.`), far ? arrival(card, far) : null),
       actions: [{ id: 'stay', label: 'Stay here' }, ...(door ? [{ id: 'door', label: 'Show me my door' }] : []), { id: 'back', label: 'Back to my world', primary: true }],
     });
     if (answer?.action === 'back') await c.go(card);

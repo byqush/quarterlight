@@ -184,9 +184,9 @@ test('the line for whoever lands in copy 2', () => {
   const copy = (number, friends = [], full = false) => ({ instance: number === 1 ? 'main' : `main-${number}`, number, friends: friends.map(name => ({ name })), full });
   assert.equal(landingLine({ here: 'main', copies: [copy(1)] }), null);
   assert.equal(landingLine({ here: 'round_1', copies: [copy(1)] }), null);
-  assert.equal(landingLine({ here: 'main-2', copies: [copy(1, ['Ben'], true), copy(2)] }), 'Copy 1 is full, so this is copy 2. Ben is in copy 1.');
-  assert.equal(landingLine({ here: 'main-2', copies: [copy(1, ['Ben', 'Cat']), copy(2)] }), 'This is copy 2. Ben and Cat are in copy 1.');
-  assert.equal(landingLine({ here: 'main-2', copies: [copy(1), copy(2, ['Dan'])] }), 'This is copy 2. Dan is here too.');
+  assert.equal(landingLine({ here: 'main-2', copies: [copy(1, ['Ben'], true), copy(2)] }), 'Room 1 is full, so this is room 2. Ben is in room 1.');
+  assert.equal(landingLine({ here: 'main-2', copies: [copy(1, ['Ben', 'Cat']), copy(2)] }), 'This is room 2 of this world. Ben and Cat are in room 1.');
+  assert.equal(landingLine({ here: 'main-2', copies: [copy(1), copy(2, ['Dan'])] }), 'This is room 2 of this world. Dan is here too.');
   assert.equal(listOf(['A', 'B', 'C', 'D', 'E']), 'A, B and 3 more');
 });
 

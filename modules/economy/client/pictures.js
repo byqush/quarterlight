@@ -120,12 +120,16 @@ export function createPictures(app, looks) {
     return address;
   }
 
+  /** Under which name a picture is kept: something burnt out, or dyed, does not look like a new one. */
+  const faceOf = (itemId, meta) => `${itemId}${meta?.used ? '|used' : ''}${meta?.dye && looks.has(itemId) ? `|${meta.dye}` : ''}`;
+
   /** For our own lists: the same picture a moment later, without stopping the world. */
-  function photo(itemId) {
-    let promise = coming.get(itemId);
+  function photo(itemId, meta) {
+    const face = faceOf(itemId, meta);
+    let promise = coming.get(face);
     if (!promise) {
-      promise = shoot(looks.build(itemId)).then(address => { drawn.set(itemId, address); return address; }, () => url(itemId)).finally(() => coming.delete(itemId));
-      coming.set(itemId, promise);
+      promise = shoot(looks.build(itemId, meta)).then(address => { drawn.set(face, address); return address; }, () => url(itemId)).finally(() => coming.delete(face));
+      coming.set(face, promise);
     }
     return promise;
   }
@@ -152,8 +156,8 @@ export function createPictures(app, looks) {
     if (job.img.isConnected) {
       const figure = job.plain ? null : worn(job.item, job.size, job.meta);
       if (!figure) {
-        const known = drawn.get(job.item);
-        if (known) show(job.img, known); else photo(job.item).then(address => show(job.img, address)).catch(err => app.log.error(`there is no picture of ${job.item}`, err));
+        const known = drawn.get(faceOf(job.item, job.meta));
+        if (known) show(job.img, known); else photo(job.item, job.meta).then(address => show(job.img, address)).catch(err => app.log.error(`there is no picture of ${job.item}`, err));
       }
       else {
         const key = keyOf(job.item, job.size, job.meta);
@@ -168,7 +172,7 @@ export function createPictures(app, looks) {
   /** An image element that fills in by itself. What was drawn before is there at once. meta: of the stack, for the colours of dyed clothes. */
   function picture(itemId, size = 72, meta = null) {
     const def = reg.items.get(itemId), img = ui.h('img.economy-pic', { alt: '', width: size, height: size, draggable: 'false', title: def?.title ?? itemId });
-    const known = figures.get(keyOf(itemId, size, meta)) ?? drawn.get(itemId);
+    const known = figures.get(keyOf(itemId, size, meta)) ?? drawn.get(faceOf(itemId, meta));
     if (known) { show(img, known); return img; }
     waiting.push({ img, item: itemId, size, meta, tries: 0, plain: false });
     go();

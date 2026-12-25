@@ -176,26 +176,37 @@ function defineSounds(audio) {
 // ── one's own line ────────────────────────────────────────────────────────
 const SIGN_AFTER = 700, STILL_AWAY = 30000, SIGN_BACK = 2200;        // ms
 
-/** One calm sign at the top. The kernel's own box for this is hidden by echo.css, so there are never two. */
-function createSign(app, onBack) {
+/**
+ * One calm sign at the top, in every mode but the title. A part without a list of modes stays away from a journey, and the tube to the next world hides the words of the kernel:
+ * so the sign has a second place that is only there on the way. Behind a plain curtain, which covers the HUD, the kernel says it.
+ */
+export function createSign(app, onBack) {
   const { h } = app.ui, words = h('b.net-echo-words'), more = h('span.net-echo-more'), box = h('div.net-echo-sign', { role: 'status', hidden: true }, h('i.net-echo-lamp', { 'aria-hidden': 'true' }), h('div', null, words, more));
-  let timer = 0, shown = false;
+  let timer = 0, shown = false, trying = null;                 // trying: says the words for a long break again, because on a journey they are others
   const say = (tone, title, text) => { box.dataset.tone = tone; words.textContent = title; more.textContent = text; box.hidden = false; };
-  app.ui.hud({ id: 'net.line', slot: 'top', order: 5, mount(el) { el.append(box); } });
+  const places = {}, move = () => (app.store.get('mode') === 'travel' ? places.way : places.here)?.append(box);
+  app.ui.hud({ id: 'net.line', slot: 'top', order: 5, mount(el) { places.here = el; move(); } });
+  app.ui.hud({ id: 'net.line-way', slot: 'top', order: 5, modes: ['travel'], mount(el) { places.way = el; move(); } });
+  app.store.on('mode', () => { move(); trying?.(); });
 
   app.bus.on('net:lost', ({ restart } = {}) => {
     clearTimeout(timer);
+    trying = null;
     const show = () => {
       shown = true;
       if (app.tryUse('ops')?.shut?.()) { say('poor', 'The doors are closed', 'Leave this page open, and you come back by yourself when they open again.'); return; }
       const n = app.net._waiting?.() ?? 0, kept = n ? `Your place is kept, and your last ${n === 1 ? 'block' : `${n.toLocaleString('en-US')} blocks`} with it.` : 'Your place is kept.';
       say('fair', restart ? 'The server is restarting' : 'Connection lost', `${kept} You come back by yourself.`);
-      timer = setTimeout(() => say('poor', restart ? 'The server is not back yet' : 'Still no connection', 'This page goes on trying. You will come back to this very spot.'), STILL_AWAY);
+      timer = setTimeout(() => {
+        trying = () => say('poor', restart ? 'The server is not back yet' : 'Still no connection', app.travel.busy ? 'This page goes on trying. You are let in as soon as the server answers.' : 'This page goes on trying. You will come back to this very spot.');
+        trying();
+      }, STILL_AWAY);
     };
     if (shown) show(); else timer = setTimeout(show, SIGN_AFTER);
   });
   app.bus.on('net:back', () => {
     clearTimeout(timer);
+    trying = null;
     if (!shown) return;
     shown = false;
     say('good', 'You are back', '');               // no more than that: a race or a run may have ended meanwhile, and says so itself right below

@@ -159,10 +159,18 @@ function run({ list, vocab }, tokens, loose) {
 
 const byScore = (a, b) => b.score - a.score;        // sorting is stable: what is equally good stays in the order of the library
 
-/** Few answers are filled up with those that sound alike; they always come last. */
+/** Does something carry every one of these words in its name? Then nobody meant a word that sounds like it. */
+const isNamed = (def, tokens) => { const words = new Set(wordsOf(def.title).map(single)); return tokens.every(t => words.has(single(t))); };
+/** The same for a whole question, small words left aside: the shelf turns to the side on which such a thing lies. */
+export function isCalled(def, question) {
+  const all = wordsOf(question), telling = all.filter(t => !FILLER.has(t)), tokens = telling.length ? telling : all;
+  return tokens.length > 0 && isNamed(def, tokens);
+}
+
+/** Few answers are filled up with those that sound alike; they always come last. A planter is a planter, though, and no plaster. */
 function search(index, tokens) {
   const good = run(index, tokens, false).sort(byScore);
-  if (good.length > FEW || (good.length && tokens.every(t => ALSO[t]))) return good;
+  if (good.length > FEW || good.some(r => isNamed(r.def, tokens)) || (good.length && tokens.every(t => ALSO[t]))) return good;
   const have = new Set(good.map(r => `${r.kind} ${r.id}`));
   return [...good, ...run(index, tokens, true).filter(r => !have.has(`${r.kind} ${r.id}`)).sort(byScore)];
 }

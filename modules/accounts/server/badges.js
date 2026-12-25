@@ -28,19 +28,19 @@ export function createBadges(a) {
   const mineOf = userId => data.badges.of(userId).filter(b => { const def = defOf(b.id); return def && running(def); });
   const news = (userId, id, at, away) => k.net.toUser(userId, TELL.badge, { def: wire(defOf(id)), at, count: mineOf(userId).length, away });
 
-  /** Who is not here finds the pin at the next visit. */
-  function tell(userId, id) {
+  /** Who is not here finds the pin at the next visit. arriving: they are just coming in. */
+  function tell(userId, id, arriving) {
     const at = k.now();
-    if (!news(userId, id, at, false)) k.store.set(`user:${userId}`, 'new', [...k.store.get(`user:${userId}`, 'new', []), { id, at }]);
+    if (!news(userId, id, at, false)) k.store.set(`user:${userId}`, 'new', [...k.store.get(`user:${userId}`, 'new', []), { id, at, ...(arriving && { arriving }) }]);
     k.bus.emit('accounts:badge', { userId, badge: id });
   }
 
   /** True when it is new. Unknown badges and unknown people get nothing. */
-  function award(userId, badgeId) {
+  function award(userId, badgeId, arriving = false) {
     if (!defOf(badgeId) || !k.users.get(userId) || !data.badges.give(userId, badgeId)) return false;
     // Another squad may do this inside a step that fails later. This runs after that step and looks whether the badge is really there.
     queueMicrotask(() => {
-      try { if (data.badges.has(userId, badgeId)) tell(userId, badgeId); } catch (err) { k.log.error(`the badge "${badgeId}" could not be announced:`, err); }
+      try { if (data.badges.has(userId, badgeId)) tell(userId, badgeId, arriving); } catch (err) { k.log.error(`the badge "${badgeId}" could not be announced:`, err); }
     });
     return true;
   }
@@ -49,7 +49,7 @@ export function createBadges(a) {
     const scope = `user:${userId}`, late = k.store.get(scope, 'new', []);
     if (!late.length || !k.users.isOnline(userId)) return;
     k.store.del(scope, 'new');
-    for (const { id, at } of late) if (defOf(id) && data.badges.has(userId, id)) news(userId, id, at, true);
+    for (const { id, at, arriving } of late) if (defOf(id) && data.badges.has(userId, id)) news(userId, id, at, !arriving);
   }
 
   // ── counting ────────────────────────────────────────────────────────────
@@ -93,7 +93,7 @@ export function createBadges(a) {
     if (rule.when && !rule.when(p, k)) return;
     for (const userId of new Set([rule.who(p, k)].flat())) {
       if (!userId || !k.users.get(userId)) continue;
-      if (rule.badge) award(userId, rule.badge);
+      if (rule.badge) award(userId, rule.badge, rule.arriving);
       else if (rule.mark) mark(userId, rule.key, rule.mark(p, userId));
       else if (rule.best) best(userId, rule.key, rule.best(p));
       else count(userId, rule.key, rule.count ? rule.count(p) : 1);

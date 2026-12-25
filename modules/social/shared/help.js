@@ -15,8 +15,8 @@ export const HELP = [
   },
   {
     id: 'social:party', title: 'Parties', group: 'People',
-    body: 'Invite somebody from their menu, or on the page Party of the People panel, [[panel.social.people]]. A party holds up to eight people.\n\n'
-      + 'When the leader goes through a door, everybody else follows six seconds later, also into a private world if the leader may build there. A card says where to: [[social.yes]] goes at once, [[social.no]] stays behind this time. To stop following altogether, switch off Travel together on the page Party. If somebody cannot come along, the leader hears who and why.\n\n'
+    body: 'Invite somebody from their menu, or on the page Party of the People panel, [[panel.social.people]]. A party holds up to eight people. If they travel with others already, you can ask to come along, and the leader of that party answers.\n\n'
+      + 'Whoever says yes is brought to the leader. When the leader goes through a door, everybody else follows six seconds later, also into a private world if the leader may build there. A card says where to: [[social.yes]] goes at once, [[social.no]] stays behind this time. To stop following altogether, switch off Travel together on the page Party. If somebody cannot come along, the leader hears who and why. On the page Party the leader can bring somebody over later, and everybody else can go to the leader.\n\n'
       + 'The leader can ask whether everybody is ready, and hand the lead to somebody else. A party ends when only one is left.',
   },
   {

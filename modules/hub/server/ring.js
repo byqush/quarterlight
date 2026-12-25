@@ -3,6 +3,7 @@
 // A third of the doors belongs to the showcase worlds of the house, and what is left opens into house copies of the starter worlds. A world keeps its door as long as it stays among the brightest, so that people find it again.
 
 const HUB = 'overglass', SHOW = 'show:', SETTLE_MS = 1500, STEP = 1.5;       // metres a door may stand beside its mark
+const KEPT = 'ring';                   // which world stood behind which door: after a restart everybody finds a door where it was, and so do the hoods of the Collectors
 
 export function createRing(k) {
   let timer = null;
@@ -28,8 +29,10 @@ export function createRing(k) {
 
   function dress(room) {
     if (room.world.slug !== HUB) return;
-    const doors = doorsOf(room), next = assign(doors.map(p => p.data.world));
+    const doors = doorsOf(room), shown = doors.map(p => p.data.world ?? ''), kept = k.store.get('global', KEPT, []);
+    const next = assign(shown.some(Boolean) ? shown : shown.map((_, i) => kept[i] ?? ''));        // a city that has just opened shows nothing yet
     doors.forEach((p, i) => { if (p.data.world !== next[i]) room.props.update(p.id, { data: { world: next[i] } }); });
+    if (room.instance === 'main' && next.some((ref, i) => ref !== kept[i])) k.store.set('global', KEPT, next);
   }
 
   function dressAll() {

@@ -123,12 +123,17 @@ export async function fight(people, { until, ms = 240000 }) {
 
 // ── a cabinet ───────────────────────────────────────────────────────────
 const BITS = [[1, 'a'], [2, 'd'], [4, 'w'], [8, 's'], [16, ' '], [32, 'k']];
-/** Plays the run that has begun, the way the machine shows it to those who pass by. Lets go after ms and leaves with Escape. */
+/** Presses once when the rules of a machine wait for that, and plays the run the way the machine shows it to those who pass by. Lets go after ms and leaves with Escape. */
 export async function playCabinet(person, { ms }) {
   await person.see(async () => {
     const { probe } = await import(`/modules/${'arcade/client/cabinets.js'}`), { gameOf } = await import(`/modules/${'arcade/shared/games/index.js'}`);
     window.__cabinet = () => { const a = probe.api.playing(); return { phase: a?.phase ?? null, keys: a?.phase === 'play' ? gameOf(a.game).demo(a.state, a.side) | 0 : 0 }; };
   });
+  await person.sees('the rules or the run', () => ['rule', 'count', 'play'].includes(window.__cabinet().phase), { within: 15000 });
+  if (await person.see(() => window.__cabinet().phase) === 'rule') {
+    await sleep(700);                      // long enough to be seen, as somebody would who has read them
+    await person.page.keyboard.press('Space');
+  }
   await person.sees('the run begins', () => window.__cabinet().phase === 'play', { within: 15000 });
   const keys = keysOf(person), from = Date.now();
   try {

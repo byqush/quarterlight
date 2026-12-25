@@ -53,6 +53,7 @@ function createWide(shell) {
       addEventListener('pointerup', e => { if (e.pointerType === 'touch' && settings.get(SETTING)) enter(); }, { capture: true, once: true });
       app.bus.once('world:enter', () => { timer = setTimeout(offer, OFFER_AFTER); });
       app.bus.on('world:leave', close);
+      app.bus.on('build:mode', ({ active }) => { if (active) close(); });
       device.on(() => { if (device.kind !== 'touch') close(); });
     },
   };

@@ -4,14 +4,16 @@ import { FLAGS } from '../../../../shared/constants.js';
 
 const NEAR = 15;                         // metres from the cabinet, or from the one who began
 export const RING_MS = 8000;
-const REST_MS = 60000;                   // nobody is asked again by the same person so soon after not coming
+const REST_MS = 60000;                   // whoever said "Not now" is not asked again by the same person so soon
+const SILENT = 3;                        // a card nobody answered was perhaps not seen, so the next round asks again. After this many in a row silence is an answer too
+const LEFT = SILENT - 1;                 // and from then on every card that stays without an answer brings the next minute of rest
 const LOOK_MS = 1000;
 
 export class Ring {
   constructor(game) {
     this.game = game;
     this.open = new Map();               // user id -> until when the question stands
-    this.asked = new Set();              // everybody who has had a chance to answer since the lobby opened
+    this.asked = new Map();              // everybody who has had a chance to answer since the lobby opened -> "asker>asked"
     this.lookAt = 0;
   }
   get size() { return this.open.size; }
@@ -27,16 +29,15 @@ export class Ring {
     this.lookAt = now + LOOK_MS;
     if (!caller) return false;
     const party = new Set(k.tryUse('social')?.party?.(caller.id)?.members ?? []), accounts = k.tryUse('accounts');
-    if (hall.rests.size > 400) for (const [pair, until] of hall.rests) if (until <= now) hall.rests.delete(pair);
+    if (hall.rests.size > 400) for (const [pair, r] of hall.rests) if (r.until <= now) hall.rests.delete(pair);
     let any = false;
     for (const p of room.players.values()) {
       if (this.asked.has(p.id) || game.players.has(p.id) || p.flags & FLAGS.AWAY || hall.gameOf(p)) continue;
       const near = o => Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) < NEAR;
       if (!party.has(p.id) && !near(c) && !near(caller)) continue;
       const pair = `${caller.id}>${p.id}`;
-      if ((hall.rests.get(pair) ?? 0) > now || accounts?.allows?.(p.id, 'invite', caller.id) === false) continue;
-      hall.rests.set(pair, now + ms + REST_MS);
-      this.asked.add(p.id);
+      if ((hall.rests.get(pair)?.until ?? 0) > now || accounts?.allows?.(p.id, 'invite', caller.id) === false) continue;
+      this.asked.set(p.id, pair);
       this.open.set(p.id, now + ms);
       any = true;
       p.send('logic.ring', { game: game.id, title: game.data.title, by: caller.name, kind: game.kind, waits: !!game.waits, seconds: Math.round(ms / 100) / 10 });
@@ -47,20 +48,29 @@ export class Ring {
   /** Once per tick. Returns true when a question has run out. */
   step(now) {
     let any = false;
-    for (const [id, until] of this.open) if (now >= until || !this.game.room.players.has(id)) { this.open.delete(id); any = true; }
+    for (const [id, until] of this.open) if (now >= until || !this.game.room.players.has(id)) { this.open.delete(id); this.silent(id); any = true; }
     return any;
   }
-  /** This one has come: next time they may be asked at once. */
+  /** A question went without an answer. */
+  silent(id) {
+    const { rests } = this.game.hall, { now } = this.game.room, pair = this.asked.get(id), n = (rests.get(pair)?.n ?? 0) + 1;
+    if (pair) rests.set(pair, n < SILENT ? { until: now, n } : { until: now + REST_MS, n: LEFT });
+  }
+  /** This one has come, asked or not: next time they may be asked at once. Whoever leaves this lobby again is not asked back into it. */
   came(id) {
-    if (!this.open.delete(id) && !this.asked.has(id)) return;
-    this.asked.add(id);
+    this.open.delete(id);
+    if (!this.asked.has(id)) this.asked.set(id, '');
     for (const pair of this.game.hall.rests.keys()) if (pair.endsWith(`>${id}`)) this.game.hall.rests.delete(pair);
   }
-  /** "Not now." */
-  no(id) { return this.open.delete(id); }
+  /** "Not now." It counts as well when it comes a moment after the card. True when the question still stood. */
+  no(id) {
+    const pair = this.asked.get(id);
+    if (pair) this.game.hall.rests.set(pair, { until: this.game.room.now + REST_MS, n: LEFT });
+    return this.open.delete(id);
+  }
   /** Too late, or called off. */
   end() {
-    for (const id of this.open.keys()) this.game.room.players.get(id)?.send('logic.ring', { game: this.game.id, off: true });
+    for (const id of this.open.keys()) { this.game.room.players.get(id)?.send('logic.ring', { game: this.game.id, off: true }); this.silent(id); }
     this.open.clear();
     this.asked.clear();
   }

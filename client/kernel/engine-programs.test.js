@@ -2,7 +2,7 @@
 //   node tools/test.mjs client/kernel/engine-programs.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPrograms, deletePatiently } from './engine-programs.js';
+import { createGuard, createPrograms, deletePatiently } from './engine-programs.js';
 import { openBrowser } from '../../tools/lib-browser.mjs';
 import { server } from '../../tools/testkit.mjs';
 
@@ -92,6 +92,46 @@ test('one thing that cannot be made does not stop the others', () => {
   assert.equal(renderer.info.programs.length, 1);
 });
 
+test('a thing whose program is still being built is left out of the picture, and drawn as soon as it is there', () => {
+  let now = 0, anew = 0, lost = false;
+  const drawn = [], renderer = { info: { programs: [] }, renderBufferDirect(eye, around, geometry, material) { material.program.getUniforms(); drawn.push(material.name); } };
+  const guard = createGuard(renderer, { lost: () => lost, shadows: () => { anew++; }, clock: () => now });
+  const born = name => { const p = { ready: false, isReady: () => p.ready, getUniforms: () => 'its variables' }; renderer.info.programs.push(p); return { name, program: p }; };
+  const picture = (...list) => { drawn.length = 0; guard(() => { for (const [m, around] of list) renderer.renderBufferDirect(null, around, null, m, null, null); }); return [...drawn]; };
+  const pet = born('pet'), wheel = born('wheel'), scene = {};
+  wheel.program.ready = true;
+  assert.deepEqual(picture([pet, scene], [wheel, scene]), ['wheel'], 'whatever comes after it is drawn all the same');
+  // A portrait is asked for once: it waits in the old way.
+  drawn.length = 0;
+  renderer.renderBufferDirect(null, scene, null, pet, null, null);
+  assert.deepEqual(drawn, ['pet']);
+
+  // The map of shadows is kept from picture to picture, so it is drawn anew when what was missing there can be drawn.
+  const cat = born('cat');
+  picture([cat, null]); picture([cat, scene]);
+  assert.equal(anew, 0);
+  cat.program.ready = true;
+  assert.deepEqual(picture([cat, scene]), ['cat']);
+  picture([cat, scene]);
+  assert.equal(anew, 1, 'once');
+
+  // A program that is never done would keep its thing out of sight for good, and a card that was lost answers nothing.
+  const late = born('late'), blind = born('blind');
+  now = 9000; assert.deepEqual(picture([late, scene]), []);
+  now = 11000; assert.deepEqual(picture([late, scene]), ['late']);
+  lost = true; assert.deepEqual(picture([blind, scene]), ['blind']);
+  lost = false;
+
+  // After it was lost three.js begins a new list.
+  renderer.info.programs = [];
+  picture();
+  assert.deepEqual(picture([born('again'), scene]), []);
+
+  // Every other mistake is still told.
+  const broken = { name: 'broken', program: { getUniforms() { throw new Error('a real mistake'); } } };
+  assert.throws(() => picture([broken, scene]), /a real mistake/);
+});
+
 // ── in a browser, from the title ──────────────────────────────────────────
 /** Counts every program that is built, and names it: its material, its switches, and whether the same text was built before. */
 function watchPrograms() {
@@ -137,7 +177,13 @@ test('from the title into the city: the kernel has its shaders before PLAY, and 
     await page.evaluate(() => {
       const ready = () => app.engine._order(app.engine.scene)();
       window.__way = [];
-      app.bus.on('world:enter', () => window.__way.push('enter'));
+      app.bus.on('world:enter', () => {
+        window.__way.push('enter');
+        const { renderer, scene } = app.engine, { render } = renderer;
+        window.__behind = 0;                                       // pictures of the world before the curtain opens
+        renderer.render = (what, eye) => { if (what === scene) window.__behind++; return render.call(renderer, what, eye); };
+        app.bus.once('world:shown', () => { renderer.render = render; });
+      });
       app.bus.on('world:shown', () => window.__way.push(ready() ? 'shown' : 'shown too early'));
       // PLAY, and then a picture that takes 700 ms, as they do while a world is being built: how bright is the shaft in the next one?
       const { pass } = app.engine;
@@ -165,6 +211,7 @@ test('from the title into the city: the kernel has its shaders before PLAY, and 
 
     assert.equal(await page.evaluate(() => window.__shaft), 1, 'the shaft shines by the clock, however long the pictures take');
     assert.deepEqual(await page.evaluate(() => window.__way), ['enter', 'shown'], 'the curtain opens when the shaders of what came with the arrival are built');
+    assert.ok(await page.evaluate(() => window.__behind) >= 3, 'the first pictures of a world, the expensive ones, are drawn behind the curtain');
 
     const after = await page.evaluate(async () => {
       const { engine } = app, { THREE } = engine, frames = n => new Promise(done => { const step = () => (n-- ? requestAnimationFrame(step) : done()); step(); }), out = {};
@@ -201,6 +248,29 @@ test('from the title into the city: the kernel has its shaders before PLAY, and 
       return !!engine.renderer.properties.get(material).currentProgram;
     });
     assert.ok(drawn);
+
+    // Somebody joins the world with a shader nobody has ordered: the pictures go on without them, and they are there when the card is done.
+    const joined = await page.evaluate(async () => {
+      const { engine } = app, { THREE, scene, camera } = engine, frames = n => new Promise(done => { const step = () => (n-- ? requestAnimationFrame(step) : done()); step(); }), out = [];
+      const pet = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.ShaderMaterial({ name: 'stranger', fragmentShader: 'void main() { gl_FragColor = vec4(1.0, 0.4, 0.2, 1.0); }' }));
+      let seen = 0;
+      pet.frustumCulled = false;
+      pet.position.copy(camera.position);
+      const { drawElements } = WebGL2RenderingContext.prototype;
+      WebGL2RenderingContext.prototype.drawElements = function (...how) { if (how[1] === 36 && this.getParameter(this.CURRENT_PROGRAM) === engine.renderer.info.programs.find(p => p.name === 'stranger')?.program) seen++; return drawElements.apply(this, how); };
+      window.__slow = true;
+      scene.add(pet);
+      await frames(12);
+      out.push(seen);
+      window.__slow = false;
+      while (!engine.renderer.info.programs.every(p => p.isReady())) await frames(1);
+      await frames(4);
+      out.push(seen > 0);
+      WebGL2RenderingContext.prototype.drawElements = drawElements;
+      engine.dispose(pet);
+      return out;
+    });
+    assert.deepEqual(joined, [0, true]);
     assert.deepEqual(await page.evaluate(() => window.__waited), [], 'drawn with before it was built');
     assert.deepEqual(errors, []);
 

@@ -4,7 +4,7 @@ import { EXTRA, GIFT } from '../../shared/defs/journal.js';
 import { quarterDrawing } from '../coin.js';
 import { quarterModel } from './quarter.js';
 
-export function createGift(hunt) {
+export function createGift(hunt, { place }) {
   const { app } = hunt, { h, icon } = app.ui;
   let out = null;                            // { id, name } the person I am holding mine out to
   const asked = new Map();                   // id of an offer -> { offer, until, close }
@@ -33,7 +33,16 @@ export function createGift(hunt) {
   /** How many of the three that can be won somebody has. */
   const won = p => (p.extra?.[EXTRA.has] ?? []).filter(id => TRIALS.includes(id)).length;
   const COUNT = ['none of the other three yet', 'one of the other three', 'two of the other three', 'the other three already'];
+  /** Whoever has not heard the tape has a quarter, too, and does not know it yet: they learn where it begins, and the mark hangs there. */
+  async function unheard() {
+    const { go } = hunt.page.next, far = go && !place.here(go);
+    if (!go) { app.ui.toast('First answer the telephone on the terrace.'); return; }
+    if (far && !await app.ui.confirm('First answer the telephone on the terrace of Overglass.', { yes: 'Take me there', no: 'Not now' })) return;
+    if (!far) app.ui.toast('First answer the telephone on the terrace.', { ms: 7000 });
+    place.go(go);
+  }
   async function give(p) {
+    if (!hunt.page?.started) { unheard(); return; }
     const now = app.players.get(p.id);
     if (!now) { app.ui.toast(`${p.name} is not here any more.`, { kind: 'warn' }); return; }
     if (now.distance > GIFT.reach) { app.ui.toast(`${p.name} is too far away. A quarter goes from hand to hand.`, { kind: 'warn' }); return; }
@@ -59,7 +68,7 @@ export function createGift(hunt) {
   }
   app.ui.playerMenu({
     id: 'hunt.give', label: 'Give your quarter', icon: 'hand-heart', order: 35, group: p => (won(p) === TRIALS.length ? 'greet' : 'do'),
-    when: p => !p.me && !!hunt.page?.started && hunt.page.holds && !out && !(p.extra?.[EXTRA.has] ?? []).includes('fourth'),
+    when: p => !p.me && !!hunt.page?.holds && !out && !(p.extra?.[EXTRA.has] ?? []).includes('fourth'),
     run: give,
   });
 

@@ -48,7 +48,7 @@ export function createKeep(k, w) {
   const nameOf = id => k.users.get(id)?.name || 'Somebody';
   const members = worldId => k.worlds.members(worldId).map(m => { const f = face(m.userId); return f && { ...f, role: m.role }; }).filter(Boolean);
 
-  const owed = new Map();                 // user id -> { world, by }: sent home while their line was broken, so they go when it is back
+  const owed = new Map();                 // user id -> { world, text }: sent home while their line was broken, so they go when it is back
   /** Is the door closed to this person? Whoever is inside then stays all the same, but could not come back by themselves. */
   const shut = (world, userId) => !k.worlds.can(k.users.get(userId), world, 'visit');
   const inside = worldId => new Set(k.rooms.byWorld(worldId).flatMap(room => [...room.players.keys()]));
@@ -98,7 +98,18 @@ export function createKeep(k, w) {
   });
 
   // ── people ──────────────────────────────────────────────────────────────
-  w.on('role', { rate: [20, 10] }, (ctx, { world: ref, who, role }) => {
+  /** Somebody is no builder any more. The door of a private world was open to them only because they were one, so they are brought to the city, unless they also hold a code. -> were they? */
+  async function dismiss(world, id) {
+    const text = `You are no longer a builder of ${world.name}`;
+    if (!inside(world.id).has(id) || !shut(world, id) || invites.holds(world.id, id)) { k.net.toUser(id, 'notice', { text: `${text}.`, kind: 'info' }); return false; }
+    try { await sendHome(world, id, `${text}, and it is private, so you are back in the city.`); } catch (err) {
+      if (!err.expose) k.log.error('on the way home:', err);
+      k.net.toUser(id, 'notice', { text: `${text}.`, kind: 'info' });
+      return false;                                                         // the owner is asked about them, like about everybody who is still inside
+    }
+    return true;
+  }
+  w.on('role', { rate: [20, 10] }, async (ctx, { world: ref, who, role }) => {
     const world = w.own(ref, ctx.user), user = k.users.get(who) ?? k.users.byName(who);
     if (!user?.name) fail(`There is nobody called ${who} here.`);
     const { id } = user, was = k.worlds.role(id, world.id);
@@ -119,23 +130,25 @@ export function createKeep(k, w) {
     } else if (role === 'editor') welcome(world, id, ctx.user.id);
     else {
       k.worlds.setRole(world.id, id, role);
-      if (was === 'editor' && role === 'visitor') k.net.toUser(id, 'notice', { text: `You are no longer a builder of ${world.name}.`, kind: 'info' });
+      if (was === 'editor' && role === 'visitor') return { members: members(world.id), home: await dismiss(world, id) };
     }
     return { members: members(world.id) };
   });
 
   // ── sending home ────────────────────────────────────────────────────────
   // A door that is closed keeps people out and puts nobody out: whoever was called or came with a code may not "visit" either, and is welcome.
-  // Which of them is, only the owner knows. So the browser asks, with names, and this sends the ones who shall go.
-  async function sendHome(world, userId, by) {
+  // Which of them is, only the owner knows. So the browser asks, with names, and this sends the ones who shall go. A builder whose role is taken away is no such case: dismiss().
+  const closedBy = (by, world) => `${by} has closed ${world.name} to visitors, so you are back in the city. An invitation lets you in again.`;
+  /** text: what they read when they are back in the city. */
+  async function sendHome(world, userId, text) {
     owed.delete(userId);
     if (k.rooms.ofUser(userId)?.world.id !== world.id || !shut(world, userId)) return;
-    if (!k.users.isOnline(userId)) { owed.set(userId, { world, by }); return; }
+    if (!k.users.isOnline(userId)) { owed.set(userId, { world, text }); return; }
     await k.rooms.send(userId, k.worlds.bySlug(HUB).id);
-    k.net.toUser(userId, 'notice', { text: `${by} has closed ${world.name} to visitors, so you are back in the city. An invitation lets you in again.`, kind: 'info' });
+    k.net.toUser(userId, 'notice', { text, kind: 'info' });
   }
   const later = (...of) => { sendHome(...of).catch(err => k.log.warn('Somebody could not be sent home:', err.message)); };
-  k.bus.on('room:back', ({ player }) => { const o = owed.get(player.id); if (o) later(o.world, player.id, o.by); });
+  k.bus.on('room:back', ({ player }) => { const o = owed.get(player.id); if (o) later(o.world, player.id, o.text); });
   k.bus.on('room:leave', ({ player }) => owed.delete(player.id));
 
   w.on('home', { rate: [20, 10] }, async (ctx, { world: ref, who }) => {
@@ -143,7 +156,7 @@ export function createKeep(k, w) {
     const free = named.find(id => !shut(world, id));
     if (free && named.length === 1) fail(`${nameOf(free)} may come in here at any time. Make the world private first, or ban them.`);
     // The kernel's words for a journey that fails are meant for the one who travels, so they stay here.
-    await Promise.all(named.map(id => sendHome(world, id, ctx.user.name).catch(err => { if (!err.expose) k.log.error('on the way home:', err); })));
+    await Promise.all(named.map(id => sendHome(world, id, closedBy(ctx.user.name, world)).catch(err => { if (!err.expose) k.log.error('on the way home:', err); })));
     const here = guests(world, ctx.user), left = here.filter(p => p.shut && named.includes(p.userId)).map(p => p.name);
     if (left.length) fail(`Still in ${world.name}: ${left.join(', ')}. Try again in a moment.`);
     return { here };

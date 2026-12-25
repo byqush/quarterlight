@@ -144,7 +144,10 @@ class Place {
   }
   /** Ready, and there to fight: whoever said yes before the line broke has not said that one may begin without them. */
   set(e) { return e.ready && !this.lost(e); }
-  lost(e) { return !!this.room.players.get(e.id)?._lostAt; }
+  lost(e) { return !!e.gone || !!this.room.players.get(e.id)?._lostAt; }
+  /** The page was closed or is loading anew: the name stays as long as a match waits for a broken line. */
+  left(player) { const e = this.entry(player.id); if (e) e.gone = this.room.now; this.match?.lost(player); }
+  back(player) { const e = this.entry(player.id); if (e) e.gone = 0; this.match?.back(player); this.show(); }
   tick(now) {
     const { match, list, room } = this;
     if (match) {
@@ -156,7 +159,8 @@ class Place {
     }
     for (const e of [...list]) {
       const f = this.arena.fight.of(room.players.get(e.id));
-      if (now - e.since > WAITS) this.off(e.id, `Nobody came for ten minutes, so your name is off the list of ${this.title}.`);
+      if (e.gone && now - e.gone > RULES.lost) this.off(e.id);
+      else if (now - e.since > WAITS) this.off(e.id, `Nobody came for ten minutes, so your name is off the list of ${this.title}.`);
       else if (f && f.bout.kind !== 'court' && f.bout !== match?.bout) this.off(e.id, `You fight elsewhere now, so your name is off the list of ${this.title}.`);
     }
     if (this.agreed && !this.running) this.gather(now); else this.go = 0;
@@ -211,9 +215,9 @@ export function create(arena) {
     room.every(100, () => { for (const p of rings.all) p.tick(room.now); });
   });
   k.bus.on('room:close', ({ room }) => { for (const p of ringsOf(room)?.all ?? []) p.match?.cancel(); });
-  k.bus.on('room:leave', ({ room, player }) => { for (const p of ringsOf(room)?.all ?? []) { p.off(player.id); p.before.delete(player.id); p.called.delete(player.id); } });
+  k.bus.on('room:leave', ({ room, player, reason }) => { for (const p of ringsOf(room)?.all ?? []) if (reason === 'left' && !room.closed) p.left(player); else { p.off(player.id); p.before.delete(player.id); p.called.delete(player.id); } });
   k.bus.on('room:lost', ({ room, player }) => { for (const p of ringsOf(room)?.all ?? []) p.match?.lost(player); });
-  k.bus.on('room:back', ({ room, player }) => { for (const p of ringsOf(room)?.all ?? []) p.match?.back(player); });
+  for (const back of ['room:back', 'room:join']) k.bus.on(back, ({ room, player }) => { for (const p of ringsOf(room)?.all ?? []) p.back(player); });
 
   k.net.on(MSG.ring, { schema: SCHEMA.ring, rate: [10, 5], room: true }, ({ player, room }, { do: what, place, ...offer }) => {
     const at = ringsOf(room)?.[place] ?? k.fail('There is no Ring here. It stands in The Breakers.');

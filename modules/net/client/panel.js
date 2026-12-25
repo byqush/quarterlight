@@ -35,7 +35,7 @@ export function wordsOf(kind, titleOf = () => null) {
   if (Object.hasOwn(KERNEL_KINDS, kind)) return KERNEL_KINDS[kind];
   const group = kind.split('.')[0];
   if (Object.hasOwn(GROUPS, group)) return GROUPS[group];
-  return group === 'net' ? 'This panel, copies' : titleOf(group) || 'Other things';
+  return group === 'net' ? 'This panel, rooms of the world' : titleOf(group) || 'Other things';
 }
 
 /** Kinds with the same words count together: nobody cares that somebody coming and somebody going are two messages. */

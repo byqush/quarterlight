@@ -6,6 +6,10 @@ import path from 'node:path';
 import { server, sleep } from '../../../tools/testkit.mjs';
 import { ROOT } from '../../../tools/lib-args.mjs';
 import { addressOf } from '../../../server/kernel/users-secrets.js';
+import * as kernelUsers from '../../../server/kernel/users.js';
+import * as forgotten from '../server/forgotten.js';
+
+const { accountsOf } = forgotten, newPassword = (...of) => forgotten.newPassword(...of, kernelUsers);
 
 const PASS = 'a long password', NEXT = 'another long password';
 const start = async (t, opts = {}) => { const s = await server({ only: ['core', 'accounts'], ...opts }); t.after(() => s.stop()); return s; };
@@ -35,6 +39,100 @@ test('a name that looks like another one is that name', async t => {
   // Names of all the world go on being names, and whatever is invisible in them is simply left out.
   for (const name of ['DJ \u0421\u0430\u0448\u0430', '\u0421\u0430\u0448\u0430', 'DJ\u592A\u90CE', '\u0410\u043D\u043D\u0430 2', '\u0393\u03B9\u03CE\u03C1\u03B3\u03BF\u03C2', '\u00B5Fan', 'Zo\u00EB', '\u0905\u0928\u093F\u0924\u093E', 'Jos\u00E9-Maria']) assert.equal((await guest(name)).json.me?.name, name);
   assert.equal((await guest('Zed\uFE0F')).json.me.name, 'Zed');
+});
+
+test('spaces, accents and capitals make no second name', async t => {
+  const s = await start(t), guest = name => s.http('POST', '/api/guest', { name }), signup = name => s.http('POST', '/api/signup', { name, password: PASS });
+  const ann = await s.client({ name: 'Ann', password: PASS });
+  await s.client({ name: 'Zoe', password: PASS });
+  await s.client({ name: 'Paul 10', password: PASS });
+  for (const [name, taken] of [['An n', 'Ann'], ['A n n', 'Ann'], ['a-n_N', 'Ann'], ['\u00C1nn', 'Ann'], ['A\u0301n\u0303 n', 'Ann'], ['\u0410 nn', 'Ann'], ['Zo\u00EB', 'Zoe'], ['Z\u00F8e', 'Zoe'], ['Z 0 e', 'Zoe'], ['PauI1 0', 'Paul 10'], ['Pau l 1O', 'Paul 10']]) assert.equal((await guest(name)).json.taken, taken, name);
+  assert.match((await signup('An n')).json.error, /An n looks too much like Ann, and Ann is here already/, 'she reads whose name it is');
+  assert.match((await signup('ANN')).json.error, /already taken/);
+  for (const name of ['\u00CDda', 'I da', 'A d m i n', '\u00C4dmin 3']) assert.match((await guest(name)).json.error, /reserved/, name);
+  for (const name of ['Anna', 'Hanne', 'KA I', 'Kal', '\u0905\u0928\u093F\u0924\u093E', '\u0905\u0928\u0924', '\u304B\u3093', '\u304C\u3093']) assert.equal((await guest(name)).json.me?.name, name, 'signs that are half of a letter stay');
+  // Between guests the number comes by itself, and it is not the number somebody else has.
+  assert.equal((await guest('Cat')).json.me.name, 'Cat');
+  assert.equal((await guest('Cat2')).json.me.name, 'Cat2');
+  assert.equal((await guest('C at')).json.me.name, 'C at 3');
+  // She may write her own name as she likes. Whoever is spoken to is never somebody with a longer name.
+  assert.equal((await ann.request('me.update', { name: 'An-N' })).me.name, 'An-N');
+  assert.equal(s.kernel.users.byName('Ann a')?.name ?? null, null, '"/w Ann a coin" is not for Anna');
+  assert.equal(s.kernel.users._isNameOf(ann.me, '\u00C1nn'), true);
+  assert.equal(s.kernel.users._isNameOf(ann.me, 'Anna'), false);
+});
+
+test('a guest who loses the name to an account while away reads about it', async t => {
+  const s = await start(t), gus = await s.client({ name: 'Zo\u00EB' });
+  await gus.close();
+  await sleep(100);
+  await s.client({ name: 'Zoe', password: PASS });
+  const back = await s.client({ cookie: gus.cookie });
+  assert.equal(back.me.name, 'Zo\u00EB 2');
+  await back.enter('overglass');
+  assert.match((await back.next('notice', d => /took the name/.test(d.text), 6000)).text, /took the name Zoe while you were away, so you are called Zo\u00EB 2 now/);
+});
+
+test('two such names from before both stay, and both still open their own door', async t => {
+  const data = path.join(ROOT, '.tmp', 'L09', `data-spaces-${process.pid}`);
+  let s = null;
+  t.after(async () => { await s?.stop(); fs.rmSync(data, { recursive: true, force: true }); });
+  s = await server({ only: ['core', 'accounts'], data });
+  for (const name of ['Ann', 'Second', 'Third']) assert.equal((await s.http('POST', '/api/signup', { name, password: PASS })).status, 200);
+  const ids = ['Ann', 'Second', 'Third'].map(name => s.kernel.users.byName(name).id);
+  for (const [i, name, key] of [[1, 'An n', 'an n'], [2, '\u00C1nn', '\u00E1nn']]) s.kernel.db.run('UPDATE users SET name = ?, name_key = ?, look = ?, strokes = ? WHERE id = ?', name, key, key, key, ids[i]);
+  s.kernel.db.run('UPDATE users SET plain = NULL, plain_strokes = NULL');                 // as in a database that has never been compared like this
+  await s.stop();
+  s = await server({ only: ['core', 'accounts'], data });
+  for (const [i, name] of ['Ann', 'An n', '\u00C1nn'].entries()) {
+    const { json, cookie } = await s.http('POST', '/api/login', { name, password: PASS });
+    assert.deepEqual([json.me?.id, json.me?.name], [ids[i], name]);
+    if (i === 1) {
+      const c = await s.client({ name, password: PASS });
+      assert.equal((await c.request('me.update', { name: 'AN N' })).me.name, 'AN N', 'she can still write it larger');
+      await assert.rejects(c.request('me.update', { name: 'A nn' }), /looks too much like Ann/, 'but it is no way to come closer');
+      assert.ok(cookie);
+    }
+  }
+  assert.equal((await s.http('POST', '/api/guest', { name: 'A n n' })).json.taken, 'Ann');
+});
+
+test('whoever has forgotten everything gets a new password on this computer, with the server stopped', async t => {
+  const data = path.join(ROOT, '.tmp', 'L09', `data-forgotten-${process.pid}`);
+  let s = null;
+  t.after(async () => { await s?.stop(); fs.rmSync(data, { recursive: true, force: true }); });
+  assert.deepEqual(accountsOf(data), []);
+  assert.match((await newPassword(data, 'Ann', NEXT)).text, /nobody has played on this computer/);
+  assert.equal(fs.existsSync(data), false, 'and looking makes no database');
+  s = await server({ only: ['core', 'accounts'], data });
+  const ann = await s.client({ name: 'Ann', password: PASS }), code = (await s.http('POST', '/api/account/recovery', { password: PASS }, ann.cookie)).json.code;
+  await s.client({ name: 'Bob', password: PASS });
+  await s.http('POST', '/api/guest', { name: 'Gus' });
+  const running = await newPassword(data, 'Ann', NEXT);
+  assert.deepEqual([running.ok, /still running.*Nothing was changed/.test(running.text)], [false, true]);
+  assert.equal((await s.http('POST', '/api/login', { name: 'Ann', password: PASS })).status, 200, 'the running server has noticed nothing');
+  await s.stop();
+
+  assert.deepEqual(accountsOf(data).map(p => [p.name, p.role]), [['Ann', 'admin'], ['Bob', 'user']]);
+  for (const [name, password, why] of [['Nobody', NEXT, /Nobody here is called Nobody/], ['Gus', NEXT, /Gus is a guest/], ['Ann', 'short', /at least 8/], [null, NEXT, /Nobody here/]]) {
+    const r = await newPassword(data, name, password);
+    assert.deepEqual([r.ok, r.name], [false, null]);
+    assert.match(r.text, why);
+  }
+  const done = await newPassword(data, ' ann ', NEXT);
+  assert.deepEqual([done.ok, done.name], [true, 'Ann'], done.text);
+
+  s = await server({ only: ['core', 'accounts'], data });
+  const login = password => s.http('POST', '/api/login', { name: 'Ann', password });
+  assert.equal((await login(PASS)).status, 401);
+  assert.equal((await login(code)).status, 401, 'the paper has ended too');
+  assert.equal((await s.http('GET', '/api/boot', undefined, ann.cookie)).json.me, null, 'and so has the browser that was signed in');
+  const again = await s.client({ name: 'Ann', password: NEXT });
+  assert.equal(again.me.role, 'admin');
+  await again.enter('overglass');
+  assert.match((await again.next('notice', d => /new password/.test(d.text), 5000)).text, /did not ask for it/);
+  const [line] = (await again.request('accounts.log', {})).entries;
+  assert.deepEqual([line.byName, line.action, line.targetName], ['The house', 'password', 'Ann']);
 });
 
 test('names from before: everybody can still sign in, and only a twin gets a number', async t => {

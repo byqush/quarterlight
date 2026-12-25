@@ -69,7 +69,8 @@ test('at least six cabinets of three kinds stand around the ring, and no more th
   const ring = plan.houses.filter(h => h.cabinet && !h.away);
   assert.ok(ring.length >= 6, `${ring.length}`);
   assert.equal(new Set(ring.map(h => h.cabinet)).size, 3);
-  const screens = w.props.filter(p => p.type === 'hub:screen');
+  const every = w.props.filter(p => p.type === 'hub:screen'), screens = every.filter(p => p.z < 360);      // the one at the end of the south avenue is no screen on a house
+  assert.equal(every.length - screens.length, 1);
   assert.ok(screens.length >= 3 && screens.length <= 6, `${screens.length} screens`);
   assert.ok(screens.some(s => s.data.show === 'scores') && screens.some(s => s.data.show === 'news') && screens.some(s => s.data.show === 'worlds'));
   for (const s of screens) assert.equal(w.get(Math.floor(s.x), Math.floor(s.y + 2), Math.floor(s.z)), 0, 'nothing stands in front of a screen');

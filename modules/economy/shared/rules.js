@@ -13,9 +13,13 @@ export const RARITY = {
   unique: { label: 'One of a kind', price: 5000 },
 };
 export const KINDS = {
+  present: 'Presents',
   wearable: 'To wear', gear: 'Gear', tool: 'Toys', artifact: 'Artifacts', material: 'Parts', keepsake: 'Keepsakes',
   ticket: 'Tickets', blueprint: 'Blueprints', vehicle: 'Vehicles', pet: 'Companions',
 };
+
+/** The kind of a thing in the bag. Presents lie together, whatever else they are. */
+export const kindOf = def => (def?.data?.gift ? 'present' : def?.kind);
 
 /** What a stall asks for one piece. Squads may name a price in the definition; otherwise the rarity decides. */
 export const priceOf = def => (Number.isInteger(def?.price) && def.price > 0 ? def.price : RARITY[def?.rarity]?.price ?? RARITY.common.price);
@@ -76,6 +80,12 @@ export const ASK = {
   'economy.trade-put': { trade: 'id', lots: { list: LOT, max: TRADE.lots }, coins: 'int:0..1000000000' },
   'economy.trade-ready': { trade: 'id', version: 'int:0..1000000', ready: 'bool' },
   'economy.trade-leave': { trade: 'id' },
+  // one present a day (server/presents.js)
+  'economy.give': { user: 'id' },
+  'economy.give-back': {},                                                    // take the hand down again
+  'economy.give-answer': { gift: 'id', yes: 'bool' },
+  'economy.put-away': { stack: 'id' },                                        // something out of a present comes back from the world it stands in
+  'economy.give-seen': { gift: 'id' },                                       // the page has told its person how it went
   // W11.5 artifacts
   'economy.history': { item: 'id', no: 'int:1..9999' },
   'economy.follow': { use: 'id' },                                            // go to the bell that is ringing
@@ -88,4 +98,5 @@ export const TELL = {
   dawn: 'economy.dawn',
   spots: 'economy.spots', picked: 'economy.picked',
   asked: 'economy.trade-asked', trade: 'economy.trade-state', over: 'economy.trade-over',
+  held: 'economy.present-held', down: 'economy.present-down', given: 'economy.present-given', nudge: 'economy.present-nudge',
 };

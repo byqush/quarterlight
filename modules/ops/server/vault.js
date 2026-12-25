@@ -5,7 +5,7 @@ import path from 'node:path';
 import { backup } from 'node:sqlite';
 import { Worker } from 'node:worker_threads';
 import { bytes } from '../shared/words.js';
-import { DATABASE, RESERVE, dropCopy, freeBytes, listCopies, liveBytes, newName, prune, spoken, writeNote } from './copies.js';
+import { DATABASE, RESERVE, dropCopy, freeBytes, listCopies, liveBytes, markDamaged, newName, prune, spoken, writeNote } from './copies.js';
 import { COPY_NAME, deskOf, launcherOf, readJson } from './files.js';
 import { createTape } from './tape.js';
 
@@ -14,6 +14,7 @@ const FIRST_MS = 5 * 60000;              // a server that has no copy at all mak
 const LOOK_MS = 30000;                   // how often we ask whether a copy is due
 const AGAIN_MS = 10 * 60000;             // after a copy that did not work
 const PAGES = 16;                        // of 4 kB in one step of a copy: between two steps the game goes on
+const SAVED_WITHIN = 15000;              // the kernel writes what was built within about a second
 const IDLE_MS = 30000;                   // the thread goes away when nobody needs it
 
 /** The thread of vault-worker.js. It starts with the first question and leaves when it has been idle. */
@@ -74,7 +75,7 @@ export function createCopier(k, hand, { free = () => freeBytes(k.config.dataDir)
     const touched = Math.max(...['', '-wal'].map(side => { try { return fs.statSync(path.join(dataDir, DATABASE + side)).mtimeMs; } catch { return 0; } }));
     return !newest || touched > newest.at;
   }
-  const automatic = () => listCopies(dataDir).filter(c => c.kind === 'hourly' || c.kind === 'daily');
+  const automatic = () => listCopies(dataDir).filter(c => !c.damaged && (c.kind === 'hourly' || c.kind === 'daily'));
   /** When the next copy is made by itself, provided that something changes until then. */
   function due() {
     const [newest] = automatic();
@@ -122,7 +123,7 @@ export function createCopier(k, hand, { free = () => freeBytes(k.config.dataDir)
       const text = err.expose ? err.message : err.code === 'ENOSPC' || /disk is full/i.test(err.message) ? 'No copy was made: the disk is full.' : 'No copy was made. The log of the server says why.';
       last = { ok: false, text, at: Date.now() };
       notBefore = Date.now() + AGAIN_MS;
-      if (err.expose) k.log.warn(text); else k.log.error('a copy could not be made:', err);
+      if (err.expose) k.log.error(text); else k.log.error('a copy could not be made:', err);
       throw Object.assign(new Error(text), { expose: true, status: 400 });
     }).finally(() => { busy = null; });
     return job;
@@ -162,8 +163,18 @@ export function create(o) {
     return copy ?? k.fail('That copy is not there any more.');
   };
 
+  /** What was built a moment ago is only in the memory of the rooms, and a copy "as it is now" has to have it. */
+  async function written() {
+    const begun = k.now();
+    while (!k.rooms.all().every(room => room.saved(begun))) {
+      if (k.now() - begun > SAVED_WITHIN) k.fail('No copy was made: the worlds cannot be saved right now, so what was just built would be missing in it. The page Now says what to do.');
+      await new Promise(done => k.after(50, done));
+    }
+  }
+
   o.on('vault', { rate: [60, 10] }, () => copier.state());
   o.on('keep', { rate: [6, 60] }, async (ctx, { label }) => {
+    await written();
     await copier.copy('hand', label);
     k.log.info(`${ctx.user.name} made a copy of everything`);
     return copier.state();
@@ -180,7 +191,10 @@ export function create(o) {
     if (!o.closing.launcher()) k.fail('Quarterlight was not started with START.bat, so it cannot do this by itself. Close it and start it with START.bat.');
     if (copier.busy) k.fail('A copy is being made right now. One moment.');
     const whole = await hand.ask('check', { file: path.join(deskOf(dataDir).copies, file) });
-    if (!whole.ok) k.fail(`${whole.text} Nothing was changed.`);
+    if (!whole.ok) {
+      if (whole.damaged) try { markDamaged(dataDir, file); } catch (err) { k.log.warn(`the note beside ${file} could not be written:`, err.message); }
+      k.fail(`${whole.text} Nothing was changed.`);
+    }
     return { at: o.closing.ask({ do: 'restore', file }, { by: ctx.user, why: `Everything here goes back to ${spoken(at)}.`, to: spoken(at), seconds }) };
   });
 

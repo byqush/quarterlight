@@ -1,5 +1,6 @@
 // The start sign and the table of records, what a race pays, how the way of a ghost travels, and what comes after a race. Owner: W14.4.
 import { PROP, RULES } from '../ids.js';
+import { clock } from '../track.js';
 
 export const CONTROL_PROPS = [
   { id: PROP.board, title: 'Start sign', category: 'Racing', hidden: true, size: [4.6, 4.2, 0.9], colliders: [{ c: [0, 1.95, -0.05], h: [2.2, 1.95, 0.22] }, { c: [0, 0.55, 0.42], h: [0.34, 0.55, 0.26] }], use: 'Race', range: 5, light: { rgb: [13, 9, 5], at: [0, 2.6, 1.2] }, data: { track: 'mile' } },
@@ -52,9 +53,16 @@ export const placeText = n => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th'
 
 /** How the time compares with one's own best. d: RESULT of shared/ids.js. */
 export function verdict(d) {
-  if (!d.before) return 'Your first time on this road.';
+  if (!d.before) return d.old ? `The road is new. On the old one your best was ${clock(d.old)}.` : 'Your first time on this road.';
   if (d.ms < d.before) return `${secondsText(d.before - d.ms)} faster than you ever were.`;
   return d.ms === d.before ? 'Exactly your best. Twice.' : `${secondsText(d.ms - d.before)} behind your best.`;
+}
+
+/** Where most was lost, in one line, or ''. lost: see lostIn in shared/places.js. */
+export function lostText(lost) {
+  if (!lost) return '';
+  if (!lost.where) return lost.than ? '' : 'Nothing lost in any bend.';
+  return `Most lost ${lost.where}: ${(lost.ms / 1000).toFixed(1)} s${lost.than ? ` behind ${MEDAL_NAMES[lost.than].toLowerCase()}` : ''}.`;
 }
 
 /**
@@ -75,9 +83,10 @@ export function nextOf(d, medals) {
 export const CONTROL_HELP = [{
   id: 'race:race', title: 'Racing somebody', group: 'Playing',
   body: 'Go up to an orange sign in the yard of The Chutes, on foot or in a cart, and press [[interact.use]]. Everybody within 60 metres, everybody who sits in a cart there, and your party, also in other worlds, get a card and join with one key. '
-    + `They have ${RULES.open / 1000} seconds. [[race.ready]] says that you need no more time: when all have said so, it starts at once. Alone it starts right away.\n\n`
+    + `They have ${RULES.open / 1000} seconds. [[race.ready]] says that you need no more time: when all have said so, it starts at once. Alone it starts right away, with drivers of the house beside you.\n\n`
     + `Up to ${RULES.most} people race at a time. Once the first one has finished, the others have ${RULES.after / 1000} seconds.\n\n`
     + 'From your second race on, your ghost drives with you: a pale cart, on your best run. Nobody can touch it, and only you see it.\n\n'
-    + `Finishing pays ${PAYS.finish.change} coins on Small Change and ${PAYS.finish.mile} on The Unwinding Mile, ${PAYS.beaten} more for each of up to ${PAYS.most} people behind you, and every medal pays once. The tables beside the signs show the best times.\n\n`
+    + 'To give up a race, press [[race.leave]] twice. You stand before its start again, and [[race.next]] takes you back in.\n\n'
+    + `Finishing pays ${PAYS.finish.change} coins on Small Change and ${PAYS.finish.mile} on The Unwinding Mile, ${PAYS.beaten} more for each of up to ${PAYS.most} people behind you (drivers of the house do not count), and every medal pays once. The tables beside the signs show the best times.\n\n`
     + 'On a road that somebody has built, the best times of that world are kept, but nothing is paid.',
 }];

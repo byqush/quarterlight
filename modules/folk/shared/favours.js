@@ -2,6 +2,7 @@
 // (server/favours.js counts, `key` says what). Owner after the skeleton: W19.4.
 //
 //   who    who asks                      title  four words at most, stands in the list          ask    what they say when they ask, in their own voice
+//   own    the same for somebody who has a world: {world} is the name of their newest one
 //   hint   the line under the title: what to do, plain. Names no key and no [[action]]: the list shows it as it is. True in every world it sends people to
 //   thanks what they say when it is done                                                        coins  paid once, through the economy
 //   key    what is counted, goal how often. `each: true`: every one must be a different one
@@ -9,6 +10,7 @@
 //   where  the goal mark in the city: { mark }, or { prop } for the nearest thing of that type; with { world } the favour is only offered while that system world exists
 //   home   done in a world the player may build in: the mark is their own door, or the place where worlds are made as long as they have none
 //   hard   nothing to begin with: whoever has not done a favour yet is asked for something else, as long as there is something else
+//   first  the first world of somebody: whoever has one is asked for something else
 //   thing  what is carried: { title, icon }, shown in the list for as long as it is carried
 //   props  things that must exist on this server, otherwise it is never offered
 
@@ -62,8 +64,9 @@ export const FAVOURS = [
   { id: 'folk:teodor-drop', who: 'teodor', title: 'Hear the silence', key: 'drop', goal: 1, coins: 15, needs: ['club'], where: { mark: 'club-door', world: 'float' },
     ask: 'In The Float there is one beat of nothing before the floor lets go. It is the best note in the city. Go and hear it.', hint: 'Be in The Float when gravity lets go. It happens about every two minutes.', thanks: 'You heard it. I can tell. You are standing differently.' },
   { id: 'folk:gus-sign', who: 'gus', title: 'Say it with a sign', key: 'sign', goal: 1, coins: 15, home: true, needs: ['build', 'worlds'],
-    ask: 'Put up one sign in a world of yours. Few words. If you need a full stop, it was too long.', hint: 'Place a sign, a marquee or a notice board in a world you may build in.', thanks: 'Readable. From across the street. I have nothing to add, which is rare.' },
-  { id: 'folk:gus-world', who: 'gus', title: 'A name worth painting', key: 'world', goal: 1, coins: 25, needs: ['worlds'], where: { mark: 'create-door' },
+    ask: 'Put up one sign in a world of yours. Few words. If you need a full stop, it was too long.',
+    own: '{world}. That one is yours. I have practised the letters. Now put up one sign in it. Few words. If you need a full stop, it was too long.', hint: 'Place a sign, a marquee or a notice board in a world you may build in.', thanks: 'Readable. From across the street. I have nothing to add, which is rare.' },
+  { id: 'folk:gus-world', who: 'gus', title: 'A name worth painting', key: 'world', goal: 1, coins: 25, first: true, needs: ['worlds'], where: { mark: 'create-door' },
     ask: 'I have paint for one more good name. Make a world and call it something short. I will practise the letters.', hint: 'Make a world of your own. The cabinet for it stands on the terrace.', thanks: 'Good name. I counted it twice, for pleasure.' },
   { id: 'folk:wren-wire', who: 'wren', title: 'Make something move', key: 'machine', goal: 2, coins: 20, home: true, needs: ['build', 'logic', 'worlds'],
     ask: 'A door. A lift. A lamp with an opinion. Put two machines into a world. Wire them. Or do not. You will.', hint: 'Place 2 machines in a world you may build in. The menu has them under Machines and games.', thanks: 'It clicks? Good. Things that click are alive enough for me.' },

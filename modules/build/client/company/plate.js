@@ -13,10 +13,13 @@ export function createPlate(app, core, tools) {
   const fill = h('i'), track = h('div.build-co-track', null, fill);
   const less = button('build-co-step', 'Smaller', () => tool?.resize(tool.now.size - 1), icon('minus')), more = button('build-co-step', 'Larger', () => tool?.resize(tool.now.size + 1), icon('plus'));
   const el = h('div.build-co', { hidden: true, role: 'group', 'aria-label': 'Options of the tool' }, h('header', null, title, wide), wayKeys, ways, note, formKeys, forms, sizeKeys, h('div.build-co-size', null, less, track, more));
-  let tool = null, device = '', buttons = [], shapes = [];
+  let tool = null, hands = '', buttons = [], shapes = [];
+
+  /** Which signs are right: those of a gamepad, of a mouse, or of a keyboard alone. */
+  const signs = () => `${input.device} ${signsFor(app, ['Shift', 'Wheel'])}`;
 
   function build() {
-    device = input.device;
+    hands = signs();
     title.textContent = tool.title;
     buttons = tool.modes.map((m, i) => button('build-co-way', m.title, () => tool.mode(i), icon(m.icon), h('span', null, m.title)));
     ways.replaceChildren(...buttons);
@@ -32,7 +35,7 @@ export function createPlate(app, core, tools) {
     const next = core.active ? tools.find(t => t.def === core.tool()) ?? null : null;
     el.hidden = !next;
     if (!next) { tool = null; return; }
-    if (next !== tool || device !== input.device) { tool = next; build(); }
+    if (next !== tool || hands !== signs()) { tool = next; build(); }
     const { mode, form, size } = tool.now;
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', i === mode));
     shapes.forEach((b, i) => b.setAttribute('aria-pressed', i === form));

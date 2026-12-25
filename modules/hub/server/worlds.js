@@ -10,6 +10,8 @@ import * as hallPart from './city/halls.js';
 import * as lookoutPart from './city/lookout.js';
 import * as signPart from './city/sign.js';
 import * as plazaPart from './city/plaza.js';
+import * as roomPart from './city/rooms.js';
+import * as endPart from './city/ends.js';
 import * as towerPart from './city/towers.js';
 import * as roofPart from './city/roofs.js';
 import * as coinwayPart from './city/coinway.js';
@@ -19,7 +21,7 @@ import { marks } from './city/marks.js';
 import { PLOTS } from './city/plots.js';
 import { underglass } from './below/world.js';
 
-const PARTS = [groundPart, canalPart, machinePart, cabinetPart, housePart, shopPart, furniturePart, hallPart, lookoutPart, signPart, plazaPart, towerPart, roofPart, coinwayPart];
+const PARTS = [groundPart, canalPart, machinePart, cabinetPart, housePart, shopPart, furniturePart, hallPart, lookoutPart, signPart, plazaPart, towerPart, roofPart, coinwayPart, roomPart, endPart];
 /** A running server keeps its city until this number grows. Every part counts its own changes. */
 const VERSION = 2 + PARTS.reduce((sum, part) => sum + (part.VERSION ?? 0), 0);
 
@@ -85,6 +87,7 @@ const overglass = {
     plazaPart.plaza(w);
     marks(w);
     groundPart.rim(w);
+    endPart.ends(w);                                                                     // into the wall where the north and the south avenue end
   },
 };
 

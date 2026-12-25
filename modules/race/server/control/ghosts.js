@@ -10,7 +10,7 @@ const BUILT = 12;                            // roads of builders one person kee
 export function createGhosts(k) {
   const scope = userId => `user:${userId}`, keyOf = g => (g.track.house ? g.track.id : `${g.room.world.id}:${g.track.id}`);
 
-  /** { ms, splits } of the best run on this layout, or null. */
+  /** { ms, splits, keys } of the best run on this layout, or null. keys: the names of the splits, see shared/places.js. */
   function best(userId, g) {
     const run = k.store.get(scope(userId), `run:${keyOf(g)}`, null);
     return run?.layout === layoutOf(g.track) ? run : null;
@@ -27,10 +27,10 @@ export function createGhosts(k) {
     }
   }
 
-  function keep(userId, g, { ms, splits, rec }) {
+  function keep(userId, g, { ms, splits, keys, rec }) {
     const key = keyOf(g), at = k.now();
     k.db.tx(() => {
-      k.store.set(scope(userId), `run:${key}`, { layout: layoutOf(g.track), ms, splits, at });
+      k.store.set(scope(userId), `run:${key}`, { layout: layoutOf(g.track), ms, splits, keys, at });
       if (rec.n >= 2 && rec.n < LONGEST_WAY) k.store.set(scope(userId), `way:${key}`, { step: STEP, path: packPath(rec.way) });
       else k.store.del(scope(userId), `way:${key}`);
       if (g.track.house) return;

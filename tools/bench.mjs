@@ -341,4 +341,4 @@ await main('node tools/bench.mjs --name before', SPEC, async opts => {
   if (wrong.length) console.log(`\nNOT MEASURED:\n  ${wrong.join('\n  ')}`);
   console.log(`\nSaved in ${rel(file)}${official ? ' and tests/results/bench.json' : ''}, ${Math.round((performance.now() - began) / 1000)} s`);
   return wrong.length ? 1 : 0;
-});
+}, { words: false });

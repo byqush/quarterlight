@@ -7,6 +7,7 @@ import { createMeter } from './nerve/meter.js';
 const CHUTES = 'chutes', PREFIX = 'nerve', TITLE = 'the Shut Chute';
 const FALLBACK = [219, 12, 440, 1.78];             // in the yard beside the garage, its front towards whoever arrives, while nobody has set the mark
 const LID_MS = 750;
+const OWED = 'nerve.owed';                         // note: true from the end of the scene until the quarter is theirs
 const LATE = 'You came when it was already over. If everybody leaves the hall for 20 seconds, the meter starts again.';
 const RIDDLE = 'Being first is not the hard part.';
 const LAMP_ON = 'The lamp beside the Shut Chute is on now.';
@@ -79,13 +80,25 @@ export function create(hunt) {
     if (engine.has(userId, 'nerve')) return null;
     if (!helped(userId)) return 'You were there, but this quarter is not yours yet. Your own way to it begins with the Mile, in The Chutes.';
     if (!walk.came(userId)) return 'You came in half way, and this has to be walked from the start. Follow the big sign WAY OUT, it takes you back there.';
-    engine.award(userId, 'nerve');
+    settle(userId);
     return null;
   }
+  /** The scene takes a quarter of a minute. Whoever has earned it has it, also when the server stops in the middle. */
+  function owe(ids, walk) {
+    k.db.tx(() => { for (const id of ids) if (k.users.get(id) && !engine.has(id, 'nerve') && helped(id) && walk.came(id)) engine.setNote(id, OWED, true); });
+  }
+  function settle(userId) {
+    engine.award(userId, 'nerve');
+    if (engine.note(userId, OWED, false)) engine.setNote(userId, OWED, false);
+  }
+  k.bus.on('room:join', ({ player: { id } }) => {
+    if (!engine.note(id, OWED, false)) return;
+    try { settle(id); } catch (err) { k.log.error('The quarter of Nerve could not be given:', err); }
+  });
   function late(p) { if (!engine.has(p.id, 'nerve')) k.net.toUser(p.id, NERVE.told, { text: LATE }); }
   function furnish(room) {
     const walk = createWalk(room, { onFall: p => count(p.id, 'falls') });
-    const meter = createMeter(room, k, { prize: id => prize(id, walk), pressed: p => count(p.id, 'presses'), late });
+    const meter = createMeter(room, k, { prize: id => prize(id, walk), owe: ids => owe(ids, walk), pressed: p => count(p.id, 'presses'), late });
     places.set(room, { walk, meter });
     room.onTick((dt, now) => { if (!room.players.size) return; walk.step(now); meter.step(now); });
   }

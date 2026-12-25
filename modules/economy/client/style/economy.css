@@ -28,6 +28,8 @@ button.economy-tile[aria-pressed=true] { background: var(--plate-hi); outline: 2
 .economy-no { padding: 0 0.45rem; border-radius: var(--corner); background: var(--bulb); color: var(--ink); font: 700 var(--t-sm)/1.5 var(--font-tight); }
 .economy-about { display: flex; flex-direction: column; gap: var(--s2); }
 .economy-title { font-size: var(--t-xl); font-weight: 700; }
+.economy-from { display: flex; flex-wrap: wrap; gap: 0 var(--s2); font-weight: 600; color: var(--bulb); }      /* who gave it: the reason why one keeps it */
+.economy-from .dim { font-weight: 400; }
 /* embossed label tape, as Ida sticks it on everything */
 .economy-label { align-self: flex-start; padding: 0.2rem 0.6rem; background: #14161f; border-block: 1px solid #343a4d; color: #f3f0e8; font: 400 1.15rem/1.2 var(--font-screen); letter-spacing: 0.06em; }
 .economy-turn { display: block; margin: 0 auto; }

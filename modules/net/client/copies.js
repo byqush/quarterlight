@@ -1,4 +1,5 @@
-// The panel "World copies", and the line for whoever lands in copy 2 or later. Owner: W08.4.
+// The panel "Rooms of this world", and the line for whoever lands in room 2 or later. Owner: W08.4.
+// In the code such a room is a copy: "room" means every open world there, a private round as well. Players only ever read "room", because a copy sounds like a backup.
 //
 // createCopies(c) -> { open() }
 // A copy shares its blocks with all the others, but people only meet inside one. Switching keeps the spot one stands on.
@@ -19,8 +20,8 @@ export function landingLine({ here, copies }) {
   const own = copies.find(x => x.instance === here);
   if (!own || own.number < 2) return null;
   const away = copies.filter(x => x !== own && x.friends.length).sort((a, b) => b.friends.length - a.friends.length)[0], first = copies.find(x => x.number === 1);
-  const start = first?.full ? `Copy 1 is full, so this is copy ${own.number}.` : `This is copy ${own.number}.`;
-  if (away) return `${start} ${listOf(away.friends.map(f => f.name))} ${away.friends.length === 1 ? 'is' : 'are'} in copy ${away.number}.`;
+  const start = first?.full ? `Room 1 is full, so this is room ${own.number}.` : `This is room ${own.number} of this world.`;
+  if (away) return `${start} ${listOf(away.friends.map(f => f.name))} ${away.friends.length === 1 ? 'is' : 'are'} in room ${away.number}.`;
   if (own.friends.length) return `${start} ${listOf(own.friends.map(f => f.name))} ${own.friends.length === 1 ? 'is' : 'are'} here too.`;
   return start;
 }
@@ -42,12 +43,12 @@ export function createCopies({ app }) {
   function row(copy, here, best) {
     const mine = copy.instance === here, full = copy.full && !mine;
     const end = mine ? h('strong.net-copy-here', null, 'You are here')
-      : full ? h('button.small', { disabled: true, 'aria-label': `Copy ${copy.number} is full` }, 'Full')
-        : h('button.small', { class: copy === best ? 'good' : '', data: copy === best ? { autofocus: '' } : {}, 'aria-label': `Go to copy ${copy.number}`, onclick: () => go(copy) }, 'Go there');
+      : full ? h('button.small', { disabled: true, 'aria-label': `Room ${copy.number} is full` }, 'Full')
+        : h('button.small', { class: copy === best ? 'good' : '', data: copy === best ? { autofocus: '' } : {}, 'aria-label': `Go to room ${copy.number}`, onclick: () => go(copy) }, 'Go there');
     return h('div.item.net-copy', { class: mine ? 'is-here' : '' },
       h('span.net-copy-number', { 'aria-hidden': 'true' }, String(copy.number)),
       h('div.item-main', null,
-        h('div.net-copy-line', null, h('b.item-title', null, `Copy ${copy.number}`), h('span.item-sub.num', null, `${copy.people} of ${copy.most} people`)),
+        h('div.net-copy-line', null, h('b.item-title', null, `Room ${copy.number}`), h('span.item-sub.num', null, `${copy.people} of ${copy.most} people`)),
         h('span.meter', { 'aria-hidden': 'true', style: { '--tone': copy.full || copy.people >= copy.most ? 'var(--rose)' : mine ? 'var(--bulb)' : 'var(--teal)' } }, h('i', { style: { width: `${Math.min(100, copy.people / copy.most * 100)}%` } })),
         copy.friends.length ? h('div.net-copy-friends', null, copy.friends.map(person)) : null),
       end);
@@ -58,19 +59,19 @@ export function createCopies({ app }) {
     const best = others.filter(x => !x.full && x.friends.length).sort((a, b) => b.friends.length - a.friends.length)[0] ?? null;
     const most = app.store.get('world')?.rules?.maxPlayers;
     el.replaceChildren(...[
-      others.length || round ? h('p.sub.net-copy-intro', null, round ? 'You are in a private round. These are the copies everybody can walk into.' : 'They share the same blocks, but you only meet the people in your own copy.') : null,
+      others.length || round ? h('p.sub.net-copy-intro', null, round ? 'You are in a private round. These are the rooms everybody can walk into.' : 'It is the same world in every room, with the same blocks. You only meet the people in your own.') : null,
       copies.length ? h('div.list', null, copies.map(x => row(x, here, best))) : null,
       others.length === 0 && !round ? h('p.net-copy-alone', null, icon('layers', 18), h('span', null, `There is only this one right now. The next one opens by itself when ${most ?? 'too many'} people are here.`)) : null,
     ].filter(Boolean));
   }
 
   const panel = app.ui.panel({
-    id: 'net.copies', title: 'World copies', icon: 'layers', size: 'sm', key: 'KeyU', menu: { label: 'World copies', order: 60, group: 'World' },      // the longer name was cut off on a phone
+    id: 'net.copies', title: 'Rooms of this world', icon: 'layers', size: 'sm', key: 'KeyU', menu: { label: 'Rooms of this world', order: 60, group: 'World' },      // on a phone the title takes two lines, see together.css
     when: () => Boolean(app.store.get('world')),
     mount(el) {
       let drawn = '', open = true;
       hush();
-      const body = h('div.net-copies', null, h('p.sub', { role: 'status' }, 'Counting the copies ...'));
+      const body = h('div.net-copies', null, h('p.sub', { role: 'status' }, 'Counting the rooms ...'));
       el.append(body);
       const look = () => ask().then(d => {
         const text = JSON.stringify(d);
@@ -98,7 +99,7 @@ export function createCopies({ app }) {
       mount(el) {
         part = el;
         el.append(h('button.net-copy-notice', { role: 'status', tabindex: '-1', onclick: () => panel.open() }, icon('layers', 20), h('span', null, text),
-          h('span.net-copy-key', null, app.input.device === 'touch' ? null : h('kbd', null, app.input.glyph('panel.net.copies')), 'Copies')));
+          h('span.net-copy-key', null, app.input.device === 'touch' ? null : h('kbd', null, app.input.glyph('panel.net.copies')), 'Rooms')));
       },
     });
     // Badges and other signs put out everything at the top of the screen while they are up. Such seconds do not count, and the sound waits as well.
@@ -120,8 +121,8 @@ export function createCopies({ app }) {
     if (key === last && !wish) return;                       // the same place again, after a broken line or with new rights
     last = key;
     if (!wish) { const line = landingLine(d); if (line) say(line); return; }
-    if (wish.instance === d.here) app.ui.toast(`You are in copy ${wish.number} now.${own?.friends.length ? ` ${listOf(own.friends.map(f => f.name))} ${own.friends.length === 1 ? 'is' : 'are'} here.` : ''}`, { kind: 'good', icon: 'layers' });
-    else app.ui.toast(`Copy ${wish.number} filled up just now.${own ? ` You are in copy ${own.number}.` : ''}`, { kind: 'warn', icon: 'layers' });
+    if (wish.instance === d.here) app.ui.toast(`You are in room ${wish.number} now.${own?.friends.length ? ` ${listOf(own.friends.map(f => f.name))} ${own.friends.length === 1 ? 'is' : 'are'} here.` : ''}`, { kind: 'good', icon: 'layers' });
+    else app.ui.toast(`Room ${wish.number} filled up just now.${own ? ` You are in room ${own.number}.` : ''}`, { kind: 'warn', icon: 'layers' });
   });
   app.bus.on('world:leave', hush);
 

@@ -23,6 +23,9 @@
 .folk-plate[data-kind=collector] .folk-sign { --lip: var(--ash); }
 .folk-plate[data-kind=collector] .folk-sign b { color: var(--ash-hi); }
 
+/* A stranger has words and no plate. */
+.folk-plate[data-kind=stranger] .folk-sign { display: none; }
+
 /* What somebody says aloud: paper, with a corner that points at the head it comes from. */
 .folk-said { position: absolute; bottom: calc(100% + 9px); left: 50%; width: max-content; max-width: min(18rem, calc(100vw - 1.5rem)); transform: translateX(calc(-50% + var(--side, 0px))); visibility: hidden; opacity: 0; }
 .folk-said.on { visibility: inherit; opacity: 1; }

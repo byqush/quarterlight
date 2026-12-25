@@ -1,4 +1,4 @@
-// The Repair Shop: the workshop, four memories and her corner. Owner: W13.3. Not served to browsers.
+// The Repair Shop: four memories and her corner. The workshop between them stands in hall.js. Owner: W13.3. Not served to browsers.
 //
 // Seen from above, north is up. X counts from X0, the pier runs west into the open sea.
 //
@@ -10,9 +10,10 @@ import { SHAPE } from '../../../../shared/cells.js';
 import { ROOMS, X0 as X, FLOOR as F } from '../../shared/defs/memory.js';
 import { PROP } from '../../shared/ids.js';
 import { TAPE } from '../../shared/defs/common.js';
+import { hall as workshop } from './hall.js';
+import { EAST, NORTH, SOUTH, WEST, shell } from './walls.js';
 
 const { SLAB, POST, PANEL, PLATE } = SHAPE;
-const NORTH = 0, WEST = Math.PI / 2, SOUTH = Math.PI, EAST = -Math.PI / 2;      // yaw of a thing on the wall that lies there: its front looks into the room
 const HOUR = '6:36';
 const roomOf = id => ROOMS.find(r => r.id === id);
 
@@ -21,7 +22,7 @@ export const GREY_TO_WARM = [['plaster-grey', 'wallpaper-rose'], ['plate-ash', '
 export const CORNER_CELLS = { x0: X + 60, y0: F - 1, z0: 49, x1: X + 67, y1: F + 4, z1: 61 };
 
 export const repairShop = {
-  id: 'hunt:repair-shop', title: 'The Repair Shop', version: 7, size: [6, 1, 4], hidden: true,
+  id: 'hunt:repair-shop', title: 'The Repair Shop', version: 9, size: [6, 1, 4], hidden: true,
   blurb: 'The workshop of Ida Arkwright. Everything is labelled except the reason.',
   system: { slug: 'repair-shop', name: 'The Repair Shop', visibility: 'public' },
   env: { time: 18.9, zenith: '#070b20', horizon: '#c4553a', ground: '#0b0d18', fog: '#1a1626', fogDensity: 0.011, ambient: 0.4, clouds: 0.25, stars: 0.8, wind: [0.3, 0.1], bloom: 1, ambience: '' },
@@ -45,18 +46,6 @@ export const repairShop = {
     w.mark('_evening', X + 64, F, 59.4, { yaw: 0 });
   },
 };
-
-/** Walls, floor and ceiling of a room; the numbers are its inside. */
-function shell(w, [x0, z0, x1, z1], h, { floor, wall, low, ceiling }) {
-  w.box(x0 - 1, F - 1, z0 - 1, x1 + 1, F - 1, z1 + 1, floor);
-  w.hollow(x0 - 1, F, z0 - 1, x1 + 1, F + h, z1 + 1, wall, 0);
-  if (low) for (let y = F; y < F + low.length; y++) ring(w, x0 - 1, z0 - 1, x1 + 1, z1 + 1, y, low[y - F]);
-  w.box(x0, F, z0, x1, F, z1, 0);                                         // hollow() also closes the bottom
-  w.box(x0 - 1, F + h, z0 - 1, x1 + 1, F + h, z1 + 1, ceiling);
-}
-function ring(w, x0, z0, x1, z1, y, c) {
-  w.box(x0, y, z0, x1, y, z0, c); w.box(x0, y, z1, x1, y, z1, c); w.box(x0, y, z0, x0, y, z1, c); w.box(x1, y, z0, x1, y, z1, c);
-}
 
 /** What is the same wherever she has been. Every place says where its things stand, never how. door: where one comes in. */
 function her(w, { clock, cups, seat, door, lamps, cabinet }) {
@@ -88,51 +77,6 @@ function pavilion(w, b) {
   }
   w.box(x - 1, F + 5, 0, x - 1, F + 5, sz - 1, b('awning-teal', SHAPE.SLOPE, 1));
   w.box(x, top + 1, 0, x + 1, top + 1, sz - 1, b('roof-slate', SLAB));
-}
-
-// ── the workshop ──────────────────────────────────────────────────────────
-function workshop(w, b, label) {
-  const x0 = X + 53, z0 = 62, x1 = X + 74, z1 = 79, h = 6;
-  shell(w, [x0, z0, x1, z1], h, { floor: b('plank-walnut'), wall: b('plaster-dusk'), low: [b('plank-walnut'), b('plywood'), b('plywood'), b('plank-walnut')], ceiling: b('plank-ebony') });
-  w.box(x0 + 3, F - 1, z0 + 4, x1 - 3, F - 1, z1 - 3, b('herringbone'));
-  for (let x = x0 + 2; x < x1; x += 5) w.box(x, F + h - 1, z0, x, F + h - 1, z1, b('plank-walnut', SLAB, 0, true));
-  // the two walls towards the north are two cells thick, so that a doorway is a small passage and not a hole
-  w.box(x0 - 1, F, 60, x1 + 1, F + h, 60, b('plank-ebony'));
-  for (const x of [55, 70]) w.box(X + x, F, 60, X + x + 2, F + 2, 61, 0);
-  for (const x of [55, 70]) w.box(X + x, F - 1, 60, X + x + 2, F - 1, 61, b('brass'));
-  w.box(X + 62, F, 60, X + 65, F + 2, 61, 0);
-  w.box(X + 51, F, 63, X + 52, F + 2, 65, 0); w.box(X + 51, F - 1, 63, X + 52, F - 1, 65, b('brass'));
-  w.box(X + 75, F, 63, X + 76, F + 2, 65, 0); w.box(X + 75, F - 1, 63, X + 76, F - 1, 65, b('brass'));
-
-  w.prop('hunt:workbench', X + 64, F, 69.6);
-  w.prop('hunt:shade', X + 64, F + 2.75, 69.6);
-  w.prop('hunt:kettle', X + 66.4, F + 0.92, 69.45, { yaw: 0.5 });
-  label('HAMMER', X + 62.3, F + 0.62, 70.07, 0, 0.13); label('OTHER HAMMER (PERSUASIVE)', X + 63.9, F + 0.62, 70.07, 0, 0.13); label('KETTLE, MOSTLY', X + 66.2, F + 0.62, 70.07, 0, 0.13);
-
-  // west: what she needs. east: what others brought
-  for (const [z, words] of [[70, 'FUSES'], [73.2, 'MORE FUSES'], [76.4, 'NOT FUSES']]) { w.prop('hunt:drawers', X + 53, F, z, { yaw: WEST }); label(words, X + 53.05, F + 2.5, z, WEST, 0.24); }
-  w.prop('hunt:odds', X + 75, F, 70, { yaw: EAST }); label('WORKS IF YOU ARE NICE TO IT', X + 74.95, F + 2.5, 70, EAST, 0.2);
-  w.prop('hunt:tools', X + 75, F + 1, 73.4, { yaw: EAST, data: { board: '#3b7672' } }); label('PUT IT BACK', X + 74.95, F + 2.7, 73.4, EAST, 0.2, TAPE.rose);
-  w.prop('core:crate', X + 73.9, F, 73.1, { yaw: 0.1, scale: 0.8, data: { label: 'SCREWS' } });
-  w.prop('core:crate', X + 73.8, F, 74.1, { yaw: -0.15, scale: 0.7, data: { label: 'STRAY' } });
-
-  // what is being mended, and where one sits to mend it
-  w.prop('hunt:cabinet', X + 57.4, F, 75.2, { yaw: 2.2, data: { color: '#2c5348', name: 'PICKET', open: true } }); label('PATIENT. DO NOT WAKE.', X + 53.05, F + 2.95, 76.4, WEST, 0.24, TAPE.rose);
-  w.prop('hunt:washer', X + 73.9, F, 76.6, { yaw: EAST, data: { phase: 2.1 } }); label('NOT MINE. STILL FIXED IT.', X + 74.95, F + 2.1, 76.6, EAST, 0.2);
-  w.prop('hunt:folding-table', X + 71.9, F, 69.4, { yaw: 1.3, data: { color: '#a87b4b' } });
-  w.prop('hunt:kettle', X + 71.8, F + 0.78, 69.2, { yaw: 2.4 });
-  w.prop('hunt:stool', X + 65.4, F, 71.2); w.prop('hunt:stool', X + 62.6, F, 71.4, { yaw: 1 });
-  w.prop('core:lamp-wall', X + 60.5, F + 3, 62, { yaw: NORTH }); w.prop('core:lamp-wall', X + 67.5, F + 3, 62, { yaw: NORTH });
-  label('MEMORIES. WIPE YOUR FEET.', X + 64, F + 4.9, 62.05, NORTH, 0.42, TAPE.teal);
-
-  // south: the way out, and the way on
-  w.prop('core:portal', X + 69.4, F, 79.1, { yaw: SOUTH, scale: 0.92, data: { world: 'overglass', accent: '#38d6c4' } });
-  w.prop('hunt:small-door', X + 58, F, 80, { yaw: SOUTH }); label('NOT FINISHED', X + 58, F + 2.42, 79.95, SOUTH, 0.22);
-  w.prop('core:lamp-wall', X + 56.6, F + 2, 80, { yaw: SOUTH });
-  w.prop('core:barrel', X + 54, F, 79, { data: { color: '#2f6f6d' } }); label('RAIN, FROM THE ROOF', X + 54, F + 1.3, 79.95, SOUTH, 0.13);
-  label('BACK IN A MINUTE', X + 64, F + 2.4, 79.95, SOUTH, 0.42, TAPE.teal);
-
-  w.prop('hunt:shutter', X + 64, F, 62.02);
 }
 
 // ── the last day of summer ────────────────────────────────────────────────

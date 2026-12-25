@@ -7,15 +7,23 @@ export const THING = {
   last: 'hunt:last-cabinet',           // rises beside the plaque for whoever holds four quarters { by, id, at, down, name }
   asked: 'hunt:asked-cabinet',         // the same cabinet in the world that came out of it: its screen shows the name of the world
   stone: 'hunt:stone',                 // the stone with both names
+  coin: 'hunt:great-coin',             // her coin on the rim of that world, one pane open
+  names: 'hunt:names',                 // the marquee with both names below it
+  tape: 'hunt:last-tape',              // the recorder beside the bench, with her last tape in it
+  stake: 'hunt:stake',                 // a word of hers at one of the first blocks
 };
+/** Her coin in that world, in metres: its radius, and how high its foot stands. It is sunk into the rim a little, so that it can be large and its open pane still low enough for the sun. */
+export const GREAT = { r: 7, lift: -1.05 };
 export const COIN = 'hunt:coin';       // the item: Ida's coin, one ever
 
 /** Messages of this part alone. */
 export const TRACE = {
   stuck: 'hunt.traces.stuck',          // server to the owner of a lit world: { id, prop, lines } a label sticks on the marquee `prop`
+  heard: 'hunt.traces.heard',          // server to somebody whose party has just started a tape beside them: { id, kind, title, text, fresh, prop }
   leave: 'hunt.finale.leave',          // {} steps back from the last cabinet, which goes down again -> {}
   turn: 'hunt.finale.turn',            // server to whoever was waiting for the last cabinet: {} it is free
-  done: 'hunt.finale.done',            // server to player after the next arrival: { world, name, place, first, holds, here } what came out of the answer
+  done: 'hunt.finale.done',            // server to player after the next arrival: { world, name, place, first, holds, here, tape } what came out of the answer; tape: what Ida says there
+  told: 'hunt.finale.told',            // {} her last tape has run to its end, so it need not play at the next visit -> {}
 };
 
 /** Key in the state of a room of the city: { id, name } who has Ida's coin, { id: null } while it changes hands. Missing: it is still on the glass. */
@@ -46,12 +54,27 @@ export const PROPS = [
     data: { by: '', id: '', at: 0, down: 0, name: '' }, schema: { by: 'string:0..40', id: 'string:0..64', at: 'num', down: 'num', name: 'string:0..40' },
   },
   {
-    id: THING.asked, title: 'The cabinet that asked', category: 'The Hunt', tags: ['ida', 'cabinet'], size: [0.86, 2.02, 0.86], hidden: true,
+    id: THING.asked, title: 'Cabinet that asked', category: 'The Hunt', tags: ['ida', 'cabinet'], size: [0.86, 2.02, 0.86], hidden: true,
     colliders: [{ c: [0, 1, 0], h: [0.4, 1, 0.38] }], light: { rgb: [4, 7, 6], at: [0, 1.5, 0.7] },
   },
   {
-    id: THING.stone, title: 'The stone with two names', category: 'The Hunt', tags: ['ida', 'stone'], size: [2.3, 0.95, 0.7], hidden: true,
+    id: THING.stone, title: 'Stone with two names', category: 'The Hunt', tags: ['ida', 'stone'], size: [2.3, 0.95, 0.7], hidden: true,
     colliders: [{ c: [0, 0.4, 0], h: [1.15, 0.4, 0.3] }],
+  },
+  {
+    id: THING.coin, title: 'Great coin with an open pane', category: 'The Hunt', tags: ['ida', 'coin', 'window'], size: [14, 13.2, 1.7], hidden: true, light: { rgb: [9, 6, 3], at: [0, 4, 2.4] },
+    colliders: [{ c: [0, 1.7, 0], h: [5.2, 1.7, 0.4] }, { c: [-4.6, 0.7, 0], h: [0.75, 0.75, 0.85] }, { c: [4.6, 0.7, 0], h: [0.75, 0.75, 0.85] }, { c: [0, 11.2, 0], h: [4.4, 1.8, 0.3] }, { c: [-5.2, 6.3, 0], h: [1.6, 2.9, 0.3] }, { c: [5.2, 6.3, 0], h: [1.6, 2.9, 0.3] }],
+  },
+  {
+    id: THING.names, title: 'Marquee with two names', category: 'The Hunt', tags: ['ida', 'marquee', 'names'], size: [10.3, 3.1, 0.7], hidden: true, light: { rgb: [12, 8, 5], at: [0, 1.4, 1.6] },
+    colliders: [{ c: [0, 1.5, 0], h: [5, 1.5, 0.25] }],
+  },
+  {
+    id: THING.tape, title: 'Tape recorder beside the bench', category: 'The Hunt', tags: ['ida', 'tape'], size: [0.6, 0.76, 0.5], hidden: true, use: 'Play her tape', range: 2.4,
+    colliders: [{ c: [0, 0.36, 0], h: [0.27, 0.36, 0.22] }],
+  },
+  {
+    id: THING.stake, title: 'Label at a block', category: 'The Hunt', tags: ['ida', 'label'], size: [1.2, 0.4, 0.2], hidden: true, still: true, colliders: 'none', data: { text: 'START HERE' }, schema: { text: 'string:1..40' },
   },
 ];
 
@@ -68,13 +91,13 @@ export const HELP = [
   {
     id: 'hunt:traces', title: 'What Ida left behind', group: 'The Hunt',
     body: 'Tapes, notes and labels lie about in many worlds, each at a place where somebody might stop to look. The first is the answering machine on the terrace of Overglass.\n\n'
-      + 'Walk up to one and press [[interact.use]]. What you have found stays in the journal, [[panel.hunt.journal]], and every tape can be played again there.\n\n'
+      + 'Walk up to one and press [[interact.use]]. What you have found stays in the journal, [[panel.hunt.journal]], and every tape can be played again there. A tape is heard by everybody of your party who stands around it.\n\n'
       + 'You need none of them to finish a trial. They tell you who she was, and sometimes where it is worth looking.',
   },
   {
     id: 'hunt:plaque', title: 'The plaque and the last cabinet', group: 'The Hunt',
     body: 'At the foot of the great coin stands a plaque with four slots. It shows the quarters you hold, and who has Ida\'s coin. If that person deletes their account, the coin goes to whoever was the first to answer among those who are left.\n\n'
       + 'Four quarters wake the last cabinet. It asks one question. Take your time: you can step back and return whenever you like, and what you wrote is still there.\n\n'
-      + 'Your answer becomes a world, open to everybody, with two names on it. It belongs to you, and you can build in it at once.',
+      + 'Your answer becomes a world, open to everybody, with two names on it. It belongs to you, and you can build in it at once. What stands there is yours as well: blocks go like any block, and the tool for things takes away the coin, the marquee and the rest. Her last tape lies beside the bench. It plays for whoever has answered, as often as they like.',
   },
 ];

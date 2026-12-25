@@ -64,9 +64,9 @@ export function createDesk(a, safety) {
 
   a.ask('accounts.find', (ctx, { text }) => {
     if (!text) return { people: k.users.online().map(line).sort((x, y) => x.name.localeCompare(y.name)), here: true };
-    const quoted = s => s.replace(/[\\%_]/g, '\\$&'), key = quoted(text.normalize('NFKC').toLowerCase().replace(/[\s_-]+/g, ' ').trim()), look = quoted(k.users._fold(text));
-    const rows = k.db.all(`SELECT id FROM users WHERE name_key LIKE ?1 ESCAPE '\\' OR look LIKE ?2 ESCAPE '\\'
-      ORDER BY (name_key LIKE ?3 ESCAPE '\\' OR look LIKE ?4 ESCAPE '\\') DESC, seen DESC LIMIT ?5`, `%${key}%`, `%${look}%`, `${key}%`, `${look}%`, FOUND + 1);
+    const quoted = s => s.replace(/[\\%_]/g, '\\$&'), key = quoted(text.normalize('NFKC').toLowerCase().replace(/[\s_-]+/g, ' ').trim()), plain = quoted(k.users._plain(text));
+    const rows = k.db.all(`SELECT id FROM users WHERE name_key LIKE ?1 ESCAPE '\\' OR (?2 <> '%%' AND plain LIKE ?2 ESCAPE '\\')
+      ORDER BY (name_key LIKE ?3 ESCAPE '\\' OR plain LIKE ?4 ESCAPE '\\') DESC, seen DESC LIMIT ?5`, `%${key}%`, `%${plain}%`, `${key}%`, `${plain}%`, FOUND + 1);        // "zoe" finds Zoë too
     return { people: rows.slice(0, FOUND).map(r => k.users.get(r.id)).filter(Boolean).map(line), here: false, more: rows.length > FOUND };
   });
 

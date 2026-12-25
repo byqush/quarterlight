@@ -1,0 +1,164 @@
+/* Building with two thumbs: the buttons, the trays and the ring under a finger. Everything hangs on .build-glass, which is only there while a finger builds.
+   Where the kernel has its round buttons, in px from the lower right corner: Jump 28 to 112 wide and 36 to 120 high (client/style/ui.css). */
+
+#ui { --finger-x: 50vw; --finger-y: 50vh; }
+[data-hud='build.thumbs'] { display: none; }
+#ui.build-glass [data-hud='build.thumbs'] { --tap: 48px; position: absolute; inset: 0; display: block; max-width: none; text-shadow: none; }
+
+/* what else stands there while a mouse builds: the bar, the crosshair, and the plates, which wait in their trays */
+#ui.build-glass:not(.build-turns) .crosshair, #ui.build-glass :is(.build-bar, [data-hud='ui.world'], [data-hud='build.company'], [data-hud='terrain.ground'], .build-sel) { display: none; }
+#ui.build-glass .build-tray .build-sel { display: block; }
+/* Done and Tools are buttons here, and the atlas is one key further, in the menu */
+#ui.build-glass .shell-dock-key:is([data-key=build], [data-key=map]) { display: none; }
+#ui.build-glass .touch-key.is-use { display: none !important; }        /* the prompt itself is the button */
+
+/* ── buttons ──────────────────────────────────────────────────────────────────────────────────────────────── */
+button.build-thumb {
+  --face: var(--ink); --face-hi: var(--plate-hi); display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; min-width: var(--tap); height: var(--tap); min-height: 0; margin: 0; padding: 0 0.7rem;
+  border: 0; border-radius: var(--corner); box-shadow: 0 0 0 2px var(--bezel); font: 600 max(var(--t-sm), 13px)/1.1 var(--font-ui); white-space: nowrap; color: var(--paper); touch-action: none;
+}
+button.build-thumb[hidden] { display: none; }
+button.build-thumb:active:not(:disabled) { transform: none; box-shadow: 0 0 0 2px var(--bezel); background: var(--plate-hi); }
+button.build-thumb:disabled { opacity: 1; color: var(--ash); }
+button.build-thumb > .icon { flex: none; width: 1.15rem; height: 1.15rem; color: var(--bulb); }
+button.build-thumb:disabled > .icon { color: inherit; }
+button.build-thumb.is-done { --face: var(--ember); --face-hi: var(--ember-hi); color: var(--on-ember); }
+button.build-thumb.is-done > .icon { color: inherit; }
+
+.build-thumbs-top { position: absolute; left: max(0.6rem, var(--safe-l)); top: max(0.6rem, var(--safe-t)); display: flex; gap: 5px; }
+
+.build-thumbs-low { position: absolute; right: calc(122px + var(--safe-r)); bottom: max(8px, var(--safe-b)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.build-thumbs-row { display: flex; gap: 5px; }
+button.build-thumb.build-thumb-large { position: relative; flex-direction: column; gap: 1px; width: 5.4rem; height: 52px; padding: 2px 4px 4px; }
+.build-thumb-large > img { width: 28px; height: 28px; object-fit: contain; }
+.build-thumb-large > img[hidden], .build-thumb-sign:empty { display: none; }
+.build-thumb-sign { display: grid; place-items: center; height: 28px; color: var(--bulb); }
+.build-thumb-word { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: max(0.8rem, 12px); }
+button.build-thumb-large[aria-expanded=true] { box-shadow: 0 0 0 2px var(--bulb); }
+
+/* What comes and goes stands on the left, and the place of the switch stays free: so no other button moves, and a thumb that knows where Tools is builds nothing by mistake. */
+#ui.build-glass[data-shape=wide] {
+  .build-thumb-large.is-shape { order: -1; }
+  .build-thumbs-ways[hidden] { display: flex !important; visibility: hidden; }          /* the kernel hides [hidden] with !important as well */
+}
+
+/* the big switch: lit is what a tap does */
+.build-thumbs-ways { display: flex; gap: 2px; margin-left: 5px; padding: 0; border-radius: var(--corner); background: var(--bezel); box-shadow: 0 0 0 2px var(--bezel); }
+.build-thumbs-ways[hidden] { display: none; }
+button.build-thumb.build-thumb-way { width: 5.4rem; height: 52px; padding: 0 0.3rem; box-shadow: none; color: var(--paper-dim); white-space: normal; }
+button.build-thumb.build-thumb-way.is-main[aria-pressed=true] { background: var(--bulb); color: var(--on-bulb); font-weight: 700; }
+button.build-thumb.build-thumb-way.is-alt[aria-pressed=true] { background: var(--rose); color: var(--on-rose); font-weight: 700; }
+.build-thumbs-ways.is-choice button.build-thumb.build-thumb-way.is-alt[aria-pressed=true] { background: var(--bulb); color: var(--on-bulb); }          /* rose is for what takes something away */
+
+/* the line with the choices of the tool, borrowed from the bar */
+.build-thumbs-line .build-strip { flex-wrap: wrap; justify-content: flex-end; width: auto; max-width: calc(100vw - 8.5rem); gap: 5px; }
+.build-thumbs-line .build-strip-name, .build-thumbs-line .build-keys { display: none; }
+.build-thumbs-line .build-strip button.build-key { height: 44px; padding: 0 0.8rem; font-size: max(var(--t-sm), 13px); font-weight: 600; pointer-events: auto; }
+.build-thumbs-line .build-strip button.build-key[hidden] { display: none; }
+/* a sentence is no button, looks like none and lets a finger through */
+.build-thumbs-line .build-strip button.is-word { height: auto; min-height: 1.9rem; padding: 0.3rem 0.7rem; border: 0; border-left: 3px solid var(--bulb); font-weight: 500; line-height: 1.25; white-space: normal; text-align: left; pointer-events: none; }
+/* the one that does it, where a tap only shows the place */
+.build-thumbs-line .build-strip button.is-go { background: var(--ember); color: var(--on-ember); border-color: transparent; }
+/* an entry that goes two ways: its left half is less, its right half is more */
+.build-thumbs-line .is-pair { min-width: 7rem; justify-content: space-between; }
+.build-thumbs-line .is-pair::before { content: '\2212'; color: var(--bulb); font-size: 1.2rem; font-weight: 700; }
+.build-thumbs-line .is-pair::after { content: '+'; color: var(--bulb); font-size: 1.2rem; font-weight: 700; }
+
+/* ── trays ────────────────────────────────────────────────────────────────────────────────────────────────── */
+.build-tray { position: absolute; left: max(8px, var(--safe-l)); right: calc(122px + var(--safe-r)); bottom: max(8px, var(--safe-b)); display: flex; gap: 8px; max-height: 122px; padding: 6px; background: var(--ink); border-top: 2px solid var(--bulb); border-radius: var(--corner); box-shadow: 0 0 0 3px var(--bezel); }
+.build-tray[hidden] { display: none; }
+.build-tray > b { display: none; font: 700 var(--t-lg)/1.2 var(--font-tight); }
+.build-tray-tiles { flex: 1 1 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); grid-auto-rows: 52px; gap: 4px; min-width: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.build-tray button.build-tray-close { --face: var(--plate); flex: none; flex-direction: column; gap: 2px; height: 52px; }
+button.build-tile { --face: var(--plate); --face-hi: var(--plate-hi); flex-direction: column; gap: 1px; min-width: 0; min-height: 0; height: 52px; margin: 0; padding: 2px 3px 3px; border-radius: 2px; box-shadow: none; transform: none; font: 500 max(0.76rem, 12px)/1.1 var(--font-ui); touch-action: pan-y; }
+button.build-tile:active:not(:disabled) { transform: none; box-shadow: none; }
+.build-tile > img { width: 30px; height: 30px; object-fit: contain; }
+.build-tile > .icon { width: 1.35rem; height: 1.35rem; margin: 4px 0; color: var(--bulb); }
+.build-tile > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.build-tile[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--bulb); font-weight: 700; }
+button.build-tile.is-lent { box-shadow: inset 0 0 0 1px var(--teal); }
+#ui.build-tray-open :is(.build-thumbs-low, .build-sel-label, .build-tag, .build-thing-tag) { visibility: hidden; }
+
+/* A plate in the tray: all its words are back, every key as high as a finger, and what only a keyboard needs is gone. */
+.build-tray-tiles:has(> :is(.build-co, .terrain-ground, .build-sel)) { display: block; }
+.build-tray :is(.build-co, .terrain-ground, .build-sel) { width: 100%; max-width: none; padding: 0; border: 0; box-shadow: none; }
+.build-tray :is(.build-co, .terrain-ground):not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.build-tray :is(.build-co, .terrain-ground, .build-sel) > header, .build-tray :is(.build-co-head, .terrain-ground-head, .build-co-note, .terrain-ground-note, .build-sel-foot) { display: none; }
+.build-tray :is(.build-co-ways, .build-co-forms, .terrain-ground-ways) { display: flex; flex-wrap: wrap; flex: 0 1 auto; gap: 4px; padding: 0; }
+.build-tray :is(.build-co-ways, .build-co-forms, .build-co-size, .terrain-ground-size)[hidden] { display: none; }
+.build-tray :is(.build-co, .terrain-ground) button:is(.build-co-way, .terrain-ground-way) { flex: 1 0 auto; justify-content: center; gap: 0.4rem; min-width: 0; height: 48px; padding: 0 0.7rem; }
+.build-tray :is(.build-co-way, .terrain-ground-way) > span:last-child { display: inline; }
+.build-tray :is(.build-co-size, .terrain-ground-size) { flex: 1 0 9rem; display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; }
+.build-tray :is(.build-co-track, .terrain-ground-track) { display: block; min-width: 2.5rem; }
+.build-tray :is(.build-co, .terrain-ground) button:is(.build-co-step, .terrain-ground-step) { flex: none; width: 52px; height: 48px; }
+/* what the ground is painted with: it need not be what the button "Material" shows */
+.build-tray .terrain-ground-dye:not([hidden]) { position: static; display: flex; align-items: center; gap: 0.4rem; height: 48px; margin: 0; padding: 0 0.6rem; transform: none; }
+.build-tray .terrain-ground-dye b { display: inline; font-size: max(var(--t-sm), 13px); white-space: nowrap; }
+.build-tray .build-sel-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr)); gap: 4px; padding: 0; }
+.build-tray button.build-sel-do { --face: var(--plate); justify-content: flex-start; gap: 0.5rem; min-height: 48px; padding: 0 0.6rem; border-radius: 2px; font-size: max(var(--t-sm), 13px); }
+.build-tray .build-sel-word { display: inline; }
+.build-tray .build-sel-swap { display: inline-flex; }
+.build-tray .build-sel-do > kbd { display: none; }
+
+/* ── the finger ───────────────────────────────────────────────────────────────────────────────────────────── */
+/* Larger than a fingertip, so that one sees it fill. It is there after 150 ms and full after 420, see reading.js. */
+.build-ring { position: absolute; left: -44px; top: -44px; z-index: var(--z-hud); width: 88px; height: 88px; border-radius: 50%; pointer-events: none; --turn: 100%; background: conic-gradient(var(--bulb) var(--turn), var(--bezel) 0); -webkit-mask: radial-gradient(closest-side, transparent 86%, #000 87%); mask: radial-gradient(closest-side, transparent 86%, #000 87%); animation: build-ring 270ms linear; }
+@property --turn { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
+@keyframes build-ring { from { --turn: 0%; } to { --turn: 100%; } }
+.build-ring[hidden] { display: none; }
+.build-ring.is-full { animation: none; }
+.calm .build-ring:not(.is-full) { animation-duration: 270ms !important; }          /* it fills with reduced motion too: that is what the sentence tells people to wait for */
+.build-ring.is-less { background: conic-gradient(var(--rose) var(--turn), var(--bezel) 0); }
+
+/* the words of the tools stand above the finger and not under it, and never outside the picture */
+#ui.build-glass :is(.build-tag, .build-thing-tag) { left: clamp(7.6rem, var(--finger-x), 100vw - 7.6rem); top: max(4.2rem, var(--finger-y) - 6.2rem); right: auto; bottom: auto; transform: translateX(-50%); }
+/* a refusal has more words than a size: it stands in the middle and may take a second line */
+#ui.build-glass .build-tag.is-no { left: 50%; width: max-content; max-width: calc(100vw - 1.5rem); flex-wrap: wrap; white-space: normal; }
+
+#ui.build-glass .layer.is-banner { translate: 0 3.6rem; }          /* a badge does not cover the way back and the way out */
+#ui.build-glass[data-screen=small] .build-thing-plate { display: none; }          /* it would lie on the arrows; the words at the finger say the same numbers */
+#ui.build-glass .build-sel-label { z-index: calc(var(--z-hud) - 1); }          /* a size never lies on a button */
+
+/* ── what hangs around it ─────────────────────────────────────────────────────────────────────────────────── */
+#ui.build-glass[data-screen=small][data-shape=wide] [data-hud='shell.compass'] { visibility: hidden; }          /* the three buttons at the top reach into it */
+/* on a small phone the sentence has a line of its own, so that the buttons below it need only one */
+@media (max-width: 799px) {
+  .build-thumbs-line .build-strip button.is-word { flex: 0 0 100%; justify-content: flex-end; min-height: 0; padding: 0; border: 0; background: none; }
+  .build-thumbs-line .is-word > span:last-child { padding: 0.35rem 0.7rem; background: var(--ink); border-left: 3px solid var(--bulb); border-radius: var(--corner); }
+  .build-thumbs-line .build-strip button.build-key:not(.is-word) { padding: 0 0.6rem; }
+}
+@media (min-width: 800px) { #ui[data-shape=wide] button.build-thumb-large.build-thumb-large { width: 6.4rem; } }          /* room for "Slate roof tiles" */
+#ui.build-glass[data-shape=wide] .hud-slot.at-bottom { padding-bottom: calc(var(--build-low, 7rem) - 0.2rem); }
+#ui.build-glass[data-shape=wide] .hud-slot.at-right { justify-content: flex-start; padding-top: 6.6rem; }          /* right below the dock, which is two rows high now */
+#ui.build-glass[data-shape=wide] .hud-slot.at-right::before { display: none; }
+#ui.build-glass[data-shape=wide] .hud-slot.at-bottom-left { padding-bottom: calc(var(--build-low, 7rem) + 0.4rem); }
+
+/* Upright: the three large ones along the lower edge, the switch above them beside the jump button, which moves up with everything else of the kernel. */
+#ui.build-glass[data-shape=tall] {
+  > [aria-label='Touch controls'] { bottom: 38px !important; }
+  .build-thumbs-low { left: 8px; right: 8px; bottom: max(6px, var(--safe-b)); align-items: stretch; gap: 4px; }
+  .build-thumbs-top { gap: 4px; }
+  .build-thumbs-top > button { flex-direction: column; gap: 2px; padding: 0 0.55rem; font-size: max(0.8rem, 12px); }        /* the coins stand beside them */
+  .build-thumbs-row { flex-wrap: wrap; gap: 4px 5px; }
+  button.build-thumb-large { flex: 1 1 28%; width: auto; min-width: 0; }
+  .build-thumbs-ways { order: -1; flex: 0 0 calc(100% - 118px); margin: 0 60px 0 0; }
+  button.build-thumb-way { flex: 1 1 0; width: auto; }
+  .build-thumbs-line { margin-right: 118px; }
+  .build-thumbs-line .build-strip { justify-content: flex-start; max-width: none; }
+  .build-thumbs-line .build-strip button.is-word { justify-content: flex-start; }
+  .build-tray { right: 8px; flex-wrap: wrap; justify-content: space-between; align-items: center; max-height: 33vh; }
+  .build-tray > b { display: block; order: 0; padding-left: 4px; }
+  .build-tray button.build-tray-close { order: 1; flex-direction: row; height: 44px; }
+  .build-tray-tiles { order: 2; flex: 1 0 100%; max-height: calc(33vh - 66px); }
+  .layer.is-hud.is-hud { padding-bottom: calc(var(--build-low, 10rem) + 1rem); }
+  [data-hud='shell.dock'] { bottom: calc(172px + var(--safe-b)); }
+  &.shell-sinks [data-hud='shell.dock'] { bottom: calc(240px + var(--safe-b)); }          /* whoever flies has a button for going down there */
+  .shell-dock.shell-dock { grid-template-columns: 1fr; }
+}
+/* a short phone held upright: every shape with its word, and nothing to scroll for it */
+@media (max-height: 700px) {
+  #ui[data-shape=tall] .build-tray { bottom: 4px; max-height: 236px; padding: 4px; gap: 4px; }
+  #ui[data-shape=tall] .build-tray-tiles { grid-auto-rows: 48px; max-height: 176px; }
+  #ui[data-shape=tall] button.build-tile { height: 48px; padding: 0 3px 2px; }
+}
+#ui.build-tray-open[data-shape=tall] :is([aria-label='Touch controls'], [data-hud='shell.dock']) { visibility: hidden; }

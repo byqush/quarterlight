@@ -30,35 +30,42 @@ export const MSG = {
   open: 'race.open',                         // C > S { track } start a race here, or join the one that is waiting > { race }
   join: 'race.join',                         // C > S { race } the answer to an invitation, also from another world > { race }
   ready: 'race.ready',                       // C > S {} I need no more time
+  alone: 'race.alone',                       // C > S { on } on: no drivers of the house on my grid, from now on > { on }
   quit: 'race.quit',                         // C > S { race? } with race: no to this one invitation, and nothing else. Without: out of the waiting race or the running one, or no to everybody who has asked
-  board: 'race.times',                       // C > S { track } > { title, medals, mine, top }
+  board: 'race.times',                       // C > S { track } > { title, medals, won: [medal], mine, old, top }, old: my best on the road as it lay before, ms or 0
   ask: 'race.ask',                           // S > C { race, track, title, by, name, until } somebody near or in the party starts a race
-  run: 'race.run',                           // S > C my own run, see RUN below, or { race: null, why }
+  run: 'race.run',                           // S > C my own run, see RUN below, or { race: null, why, track }: why 'quit' | 'time' | 'gone' (offline, or the page is a new one) | 'late' | ''
   order: 'race.order',                       // S > C { race, list: [[userId, metres]] } twice a second, best first
   done: 'race.done',                         // S > C my result, see RESULT below
   ghost: 'race.ghost',                       // S > C { track, step, path } my own best run
+  found: 'race.found',                       // S > C { text } I have taken a way for the first time that no help page knows
   // the stranded racer, W14.2
   help: 'race.help',                         // C > S {} > {}
   helped: 'race.helped',                     // S > C { user } this racer got her going again; everybody in the race hears it
 };
 
 export const SCHEMA = {
-  sit: { id: 'id' }, none: {}, open: { track: 'id' }, join: { race: 'id' }, quit: { race: 'id?' }, board: { track: 'id' }, buy: { part: 'id' },
+  sit: { id: 'id' }, none: {}, open: { track: 'id' }, join: { race: 'id' }, alone: { on: 'bool' }, quit: { race: 'id?' }, board: { track: 'id' }, buy: { part: 'id' },
   look: { look: { body: 'id', paint: 'color', trim: 'color', glow: 'color', trail: 'id', horn: 'id', number: 'int:0..99' } },
 };
 
 /**
- * RUN: { race, track, startAt, lap (1..), laps, gate (last one passed, counted on `branch`), branch ('' = main road), gates, splits: [ms], best (ms of my best run or 0), against: [ms] (its splits), helped, falls }
- * RESULT: { race, track, ms, place, count, best (true: my best ever), before (ms or 0), rank, medal ('gold'|'silver'|'bronze'|''), splits, helped, coins }
+ * RUN: { race, track, startAt, lap (1..), laps, gate (last one passed, counted on `branch`), branch ('' = main road), gates, splits: [ms], lapAt (ms at which this lap began), best (ms of my best run or 0),
+ *        against: [ms] (when it passed the same gates, 0: it did not), helped, falls }
+ * RESULT: { race, track, ms, place, count, best (true: my best ever), before (ms or 0), rank, medal ('gold'|'silver'|'bronze'|''), splits, helped, coins, lost (where most was lost, see lostIn in places.js, or null),
+ *           old (first time on a road that was laid anew: my best on the old one, or 0), beat: [id] (drivers of the house I came in ahead of for the first time, see defs/drivers.js), left (how many of them are still to be beaten after that) }
+ *         place and count are those of everybody on the road, drivers of the house included. What counts people only, coins and badges for example, hears 'race:finish' on the bus.
  *
  * Room state, seen by everybody in the room and there for late arrivals:
- * 'race.r.<race id>': { id, track, title, laps, phase: 'open' | 'count' | 'run' | 'done', by, openUntil, goAt, endsAt, racers: [{ id, name, color, ready, ms, place, out }] }, null when it is over.
+ * 'race.r.<race id>': { id, track, title, laps, phase: 'open' | 'count' | 'run' | 'done', by, openUntil, goAt, endsAt, alone, racers: [{ id, name, color, ready, ms, place, out, house? }] }, null when it is over.
+ *                       house: true = a driver of the house, whose id begins with 'house:'. alone: whoever started it wants none.
  * 'race.top.<track id>': [{ rank, name, initials, ms }], the five best.
  */
 export const STATE = { race: id => `race.r.${id}`, top: track => `race.top.${track}`, isRace: key => key.startsWith('race.r.') };
 
 export const RULES = {
   most: 8,                                   // racers in one race
+  full: 4,                                   // carts on the grid of a house track up to which drivers of the house fill it, 0: nobody comes
   open: 15000,                               // ms others have to join; ends early when everybody is ready
   alone: 1500,                               // the same when there is nobody to ask
   count: 3000,                               // 3, 2, 1

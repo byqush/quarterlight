@@ -1,11 +1,8 @@
 // The page of a world: what it looks like, who made it, who is there, the way in, and the guest book.
+import { houseOf } from '../../shared/house.js';
 import { number } from './list.js';
 
 const LOOK_AGAIN = 12000;                              // ms: people come and go without this browser hearing of it
-const LOCAL = /^(localhost|127\.|\[::1\])/;
-
-/** The address of a world. The page reads `world` at the start and travels there, by slug or by id. */
-export const addressOf = card => `${location.origin}/?world=${encodeURIComponent(card.slug)}`;
 
 const names = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 
@@ -24,9 +21,8 @@ export function mountPage(app, c, el, ref, { find, at }) {
     if (key === shot) return;
     shot = key;
     stopMini();
-    const live = !(card.cover || card.stage) || turning,                                        // the worlds of the house have a poster, and most of them are rooms
-       still = c.picture(card);
-    const turn = card.cover ? h('button.small.worlds-page-turn', { data: { do: 'turn' }, 'aria-pressed': String(turning), onclick: () => { turning = !turning; paintPicture(); refocus('turn'); } }, icon(turning ? 'image' : 'rotate-3d', 16), turning ? 'Its picture' : 'Look around') : null;
+    const place = houseOf(card), live = !(card.cover || place) || turning, still = c.picture(card);
+    const turn = card.cover || place?.open ? h('button.small.worlds-page-turn', { data: { do: 'turn' }, 'aria-pressed': String(turning), onclick: () => { turning = !turning; paintPicture(); refocus('turn'); } }, icon(turning ? 'image' : 'rotate-3d', 16), turning ? 'Its picture' : 'Look around') : null;
     picture.replaceChildren(still, ...(turn ? [turn] : []));
     if (!live) return;
     const canvas = h('canvas.worlds-page-mini', { 'aria-hidden': 'true', style: { width: '100%', height: '100%' } }), w = Math.min(760, picture.clientWidth || 600);
@@ -40,10 +36,10 @@ export function mountPage(app, c, el, ref, { find, at }) {
 
   // ── words and buttons ─────────────────────────────────────────────────────
   async function copyAddress() {
-    const url = addressOf(card);
+    const { url, note } = await c.parts.keep.address(card);               // the one a friend can use, and what to say when there is none
     if (!await c.copy(url)) { await ui.dialog({ title: 'The address of this world', fields: [{ key: 'url', label: 'Copy it from here', type: 'text', value: url }], actions: [{ id: 'ok', label: 'Done', primary: true }] }); return; }
     ui.toast(card.visibility === 'private' ? 'Address copied. While the world is private it opens only for you and your builders.'
-      : LOCAL.test(location.hostname) ? 'Address copied. It works in every browser on this computer.' : 'Address copied. Whoever opens it lands right there.', { kind: 'good' });
+      : note ? `Address copied. ${note}` : 'Address copied. Whoever opens it lands right there.', { kind: 'good' });
   }
   async function dropCoin(button) {
     button.disabled = true;
@@ -61,12 +57,13 @@ export function mountPage(app, c, el, ref, { find, at }) {
   }
 
   function paintHead() {
-    const here = app.store.get('world')?.id === card.id, closedTo = card.visibility === 'private' ? ['lock', 'Private: you and your builders'] : card.visibility === 'unlisted' ? ['link', 'Unlisted: whoever has the address'] : null;
+    const here = app.store.get('world')?.id === card.id, place = houseOf(card), closedTo = card.visibility === 'private' ? ['lock', 'Private: you and your builders'] : card.visibility === 'unlisted' ? ['link', 'Unlisted: whoever has the address'] : null;
     head.replaceChildren(...[
       h('h3.title.worlds-page-name', null, card.name),
       h('span.bulbs', { role: 'img', 'aria-label': card.lit ? 'Its marquee is lit' : 'Its marquee is dark', title: card.lit ? 'The more people come, the more bulbs burn' : 'No coin yet', style: { '--lit': card.lit ? `${Math.max(8, Math.round(card.glow * 100))}%` : '0%' } }),
       maker(),
-      card.blurb ? h('p.worlds-page-blurb', null, card.blurb) : null,
+      place ? h('p.worlds-page-blurb', null, h('span.worlds-atlas-does', null, place.does), ' ', place.line ?? card.blurb) : null,
+      card.blurb && (!place || place.line) ? h('p.worlds-page-blurb', { class: place ? 'is-second' : '' }, card.blurb) : null,
       closedTo ? h('p', null, h('span.badge.warn', null, icon(closedTo[0], 13), closedTo[1])) : null,
       h('div.worlds-page-deeds', null,
         h('button.primary.big.worlds-page-go', { data: { do: 'go', autofocus: '' }, disabled: here, onclick: () => c.go(card) }, here ? 'You are here' : [icon('door-open', 20), 'Go there']),
@@ -113,7 +110,9 @@ export function mountPage(app, c, el, ref, { find, at }) {
   }
   /** The lines arrive a moment after the page, so it goes there twice. */
   function toBook() { for (const ms of [0, 350]) setTimeout(() => { if (!closed) book.scrollIntoView({ block: ms ? 'nearest' : 'start' }); }, ms); }
+  const offline = () => { if (!card) wait.textContent = 'You are offline. The page opens when the connection is back.'; };
   async function again() {
+    if (!app.net.online) { offline(); return; }                             // net:back looks again
     try {
       const { card: next } = await c.ask('card', { world: card?.id ?? ref });
       if (closed) return;
@@ -128,19 +127,22 @@ export function mountPage(app, c, el, ref, { find, at }) {
         if (!el.contains(document.activeElement) && el.closest('.panel')?.contains(document.activeElement)) el.querySelector('[data-autofocus]')?.focus({ preventScroll: true });
       } else paint(next);
     } catch (err) {
-      if (closed || err.offline) return;                                    // the line dropped: what is on the page stays, the next look will tell
+      if (closed) return;
+      if (err.offline || !app.net.online) { offline(); return; }            // the line dropped: what is on the page stays, the next look will tell
       if (!card || /not here/.test(err.message)) sorry(err); else app.log.debug('The page could not be brought up to date:', err.message);
     }
   }
   const clock = setInterval(again, LOOK_AGAIN);
   const off = app.bus.on('worlds:card', ({ card: news }) => { if (card && news?.id === card.id) paint({ ...card, ...news }); });
-  el.append(h('p.dim.worlds-page-wait', { role: 'status' }, `Looking for the world...`));
+  const back = app.bus.on('net:back', again), wait = h('p.dim.worlds-page-wait', { role: 'status' }, 'Looking for the world...');
+  el.append(wait);
   again();
 
   return () => {
     closed = true;
     clearInterval(clock);
     off();
+    back();
     stopMini();
     offBook?.();
   };

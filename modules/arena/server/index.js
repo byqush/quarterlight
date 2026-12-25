@@ -1,9 +1,10 @@
 // The parts of the Breakers on the server, each a file with one entry: create(arena) -> { api?, start? }. A part that breaks is reported and left out.
-// arena = { k, inYard(room), fight, pots, shots, arms, foes, bosses, pit, rings, kit, street }: the api of a part stands there under its name from its creation on.
+// arena = { k, inYard(room), news, fight, pots, shots, arms, foes, bosses, pit, rings, kit, street }: the api of a part stands there under its name from its creation on.
 // Use a later part only inside events and messages, with ?. because it may be missing.
 import { BOARD, SLUG } from '../shared/ids.js';
 
 const PARTS = {
+  news: () => import('./news.js'),
   fight: () => import('./fight.js'),
   pots: () => import('./pots.js'),
   shots: () => import('./shots.js'),

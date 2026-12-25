@@ -17,8 +17,11 @@ export function createAccount(a) {
   const plate = (me, sub) => h('header.accounts-account-plate', { class: me.guest ? 'is-dark' : '' }, h('i.bulbs', { 'aria-hidden': 'true', style: { '--lit': me.guest ? '0%' : '110%' } }),
     h('strong', null, me.name), h('p', null, sub));
 
+  /** Whoever came here for one thing finds the cursor in its field. The panel takes the focus first, once it stands. */
+  const land = part => setTimeout(() => { const field = part.querySelector('input:not([hidden])'); field?.focus({ preventScroll: true }); field?.scrollIntoView({ block: 'center' }); }, 60);
+
   // ── a guest ─────────────────────────────────────────────────────────────
-  function guest(el, me) {
+  function guest(el, me, now) {
     const promise = (sign, title, text) => h('li', null, icon(sign, 22), h('div', null, h('b', null, title), h('p', null, text)));
     const form = forms.passwords({
       fields: [{ key: 'password', label: `A password for ${me.name}`, fresh: true }], action: 'Keep this name', icon: 'key-round',
@@ -30,7 +33,7 @@ export function createAccount(a) {
         app.store.set('me', mine);
         app.audio?.play('marquee:ignite');
         ui.toast(`${mine.name} is yours now.`, { kind: 'good' });
-        if (el.isConnected) draw(el);
+        if (el.isConnected) { draw(el); a.way.asked(); }     // the code is the next thing on this page
       },
     });
     el.replaceChildren(plate(me, 'You are playing as a guest'),
@@ -41,10 +44,11 @@ export function createAccount(a) {
           promise('shield-check', 'Nobody can take it', 'Your name, your worlds and your things belong to you alone.'),
           promise('cookie', 'Until then it can get lost', 'If this browser forgets you, nobody can bring the name back.'))),
       leaving(() => load(), 'Delete this guest', 'You do not have to: a guest who never returns bothers nobody. But if you like things tidy, everything goes at once.'));
+    if (now) land(form);
   }
 
   // ── an account ──────────────────────────────────────────────────────────
-  function own(el, me, first) {
+  function own(el, me, first, now) {
     let info = first;
     const password = h('section.accounts-section'), recovery = h('section.accounts-section'), devices = h('section.accounts-section');
     const heading = (title, sub) => [h('h3', null, title), sub && h('p.sub', null, sub)];
@@ -118,7 +122,9 @@ export function createAccount(a) {
         others.length > 1 && h('button.accounts-account-all', { onclick: end({ others: true }) }, icon('log-out', 18), 'Sign out all others'));
     }
 
-    drawPassword(); drawRecovery(); drawDevices();
+    const printing = now && !info.hasRecovery && !info.recovered && !code;
+    drawPassword(); drawRecovery(printing); drawDevices();
+    if (printing) land(recovery);
     el.replaceChildren(plate(me, `Yours, and here since ${month(info.created)}`), password, recovery, devices,
       leaving(load, 'Delete account', 'Deletes your worlds, your things and your name. You will see exactly what goes before anything happens.'));
   }
@@ -129,7 +135,8 @@ export function createAccount(a) {
       const info = await parts.attempt(button, fresh);       // the list of worlds should be true at this moment
       if (!info || !await forms.remove(info)) return;
       const { name } = app.store.get('me');
-      app.net._stop();                                       // the line ends with the account; left alone it would dial again and say "you are signed out" over the farewell
+      app.net._stop();                                       // the server ends the line a moment after its answer; left alone it would dial again and say "you are signed out" over the farewell
+      code = null;                                           // a code nobody has written down opens nothing any more, and the farewell is no place to be reminded of it
       ui.closeAll();
       ui.banner(`GOODNIGHT, ${name.toUpperCase()}`, { sub: 'Your light is out. Thank you for playing.', tone: 'ash', ms: READ_MS + DARK_MS + 1000 });
       setTimeout(() => ui.fade(1, DARK_MS).then(() => location.assign(location.pathname)), READ_MS);       // a fresh page is the way back to the title
@@ -138,19 +145,20 @@ export function createAccount(a) {
   }
 
   // ── the tab ─────────────────────────────────────────────────────────────
-  function draw(el) {
+  /** now: the password, or the printing of the code, is what somebody came for. */
+  function draw(el, now = false) {
     const me = app.store.get('me');
-    if (me.guest) guest(el, me);
-    else parts.fill(el, load, info => { const box = h('div'); own(box, me, info); return box; });
+    if (me.guest) guest(el, me, now);
+    else parts.fill(el, load, info => { const box = h('div'); own(box, me, info, now); return box; });
   }
 
   a.panel.tab({
     id: 'account', label: 'Sign-in', icon: 'key-round', order: 40,
-    mount(el) {
+    mount(el, data) {
       const box = h('div.accounts-account');
       let wasGuest = app.store.get('me').guest, timer = 0;
       el.append(box);
-      draw(box);
+      draw(box, data?.now);
       // The name can also get its password elsewhere, for example in the menu. The new session needs a moment to arrive here.
       const off = app.store.on('me', me => {
         if (me.guest === wasGuest) return;

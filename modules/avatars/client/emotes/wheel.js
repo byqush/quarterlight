@@ -22,7 +22,9 @@ function sector(from, to) {
  * Returns { open(), close(), get isOpen, ring(id) }.
  */
 export function createWheel(app, { rings, onPick, onRepeat, note }) {
-  const { h, icon } = app.ui, { input } = app;
+  const { h, icon } = app.ui, { input } = app, { root } = app.ui;
+  /** The shell knows a phone before the first finger has touched the picture, and shows its dock by the same word. */
+  const fingers = () => (root.dataset.device ?? input.device) === 'touch';
   let open = false, sticky = false, since = 0, ring = 0, marked = -1, x = 0, y = 0, shown = false, closedAt = -1e9, noted = 0;
 
   // ── drawing ─────────────────────────────────────────────────────────────
@@ -94,7 +96,7 @@ export function createWheel(app, { rings, onPick, onRepeat, note }) {
     shown = true;
     const pad = input.device === 'pad';
     keyBack.hidden = pad; keyBack.textContent = 'Q'; keyNext.textContent = pad ? 'RB' : 'E';
-    layer.classList.toggle('is-touch', input.device === 'touch');
+    layer.classList.toggle('is-touch', fingers());
     layer.hidden = false;
     describe();
     app.audio.play('avatars:open');
@@ -203,11 +205,24 @@ export function createWheel(app, { rings, onPick, onRepeat, note }) {
     options: [{ value: 'hold', label: 'Hold the key' }, { value: 'press', label: 'Press once' }],
   });
 
-  // Fingers have no key to hold: a button beside the picture opens the wheel and it stays until something is chosen.
-  let touched = false;
-  const button = app.ui.hud({ id: 'avatars.emotes', slot: 'right', order: 40, modes: ['play'], mount(el) { el.append(h('button.square.avatars-emotes-touch', { type: 'button', title: 'Emotes', 'aria-label': 'Emotes', onclick: () => (open ? close() : start(true)) }, icon('hand'))); } });
+  // Fingers have no key to hold: a button opens the wheel and it stays until something is chosen. It stands at the end of the touch dock (modules/shell), like one
+  // more key of it, and nowhere else: emotes.css says where, and only has to be told how high the dock is. Whoever drives has no hand free, and the speedometer needs the place.
+  const ON = 'avatars-emotes-on';
+  const button = app.ui.hud({ id: 'avatars.emotes', slot: 'bottom-right', order: 1001, modes: ['play'], mount(el) { el.append(h('button.avatars-emotes-touch', { type: 'button', tabindex: -1, 'aria-label': 'Emotes', onclick(e) { e.currentTarget.blur(); if (open) close(); else start(true); } }, icon('hand', 21), h('span', { 'aria-hidden': 'true' }, 'Emotes'))); } });
+  const height = new ResizeObserver(([e]) => { if (e.contentRect.height) root.style.setProperty('--emotes-dock', `${Math.ceil(e.contentRect.height)}px`); });
+  let touched = false, measured = null;
+  function watchDock() {
+    if (!measured && (measured = root.querySelector('[data-hud="shell.dock"]'))) height.observe(measured);
+  }
+  app.store.on('mode', watchDock);
   button.show(false);
-  app.engine.onUpdate(() => { const on = input.device === 'touch'; if (on !== touched) button.show(touched = on); }, ORDER.UI);
+  app.engine.onUpdate(() => {
+    const on = fingers() && !root.classList.contains('race-drive-on');
+    if (on === touched) return;
+    if (on) watchDock();
+    root.classList.toggle(ON, touched = on);
+    button.show(on);
+  }, ORDER.UI);
 
   views.forEach((v, k) => { v.el.hidden = k !== 0; });
   tabs[0].classList.add('is-on');

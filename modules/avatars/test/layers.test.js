@@ -48,3 +48,17 @@ test('no top looks out through an open jacket', () => {
   }
   assert.deepEqual(bad, []);
 });
+
+test('nothing below looks out through a long coat', () => {
+  const bad = [];
+  for (const { id: bottom } of PARTS.bottom) for (const shoes of ['sneakers', 'boots']) for (const { id: build } of PARTS.build) {
+    const plain = { color: REST, color2: REST }, m = sculpt({ kind: 'human', build, skin: REST, hair: { style: 'none', color: REST }, top: { style: 'tee', ...plain }, shoes: { style: shoes, ...plain }, bottom: { style: bottom, color: TOP, color2: TOP }, outer: { style: 'coat', color: OUTER, color2: OUTER } }).mesh;
+    let worst = 0;
+    for (let y = 0.405; y < HIGH; y += 0.0157) {
+      const coat = cut(m, 0, y), under = cut(m, 1, y);
+      for (let a = 0.013; a < Math.PI * 2; a += 0.061) { const x = Math.sin(a), z = -Math.cos(a), out = reach(coat, x, z); if (out) worst = Math.max(worst, reach(under, x, z) - out); }
+    }
+    if (worst > 0.0005) bad.push(`${bottom} with ${shoes}, ${build}: ${(worst * 1000).toFixed(1)} mm`);
+  }
+  assert.deepEqual(bad, []);
+});

@@ -74,6 +74,16 @@ function resting(o) {
   o.updateWorldMatrix = restingAsked;
 }
 
+const ARM = 1.1;                   // metres to each side of its middle where looking at a wide thing counts: whoever looks past the edge of a gate means something else
+/** What can be used of a prop: the point, how far it reaches, and the box one looks at. */
+export function propUse(def, p) {
+  const [w, h, d] = def?.size ?? [1, 1, 1], k = p.scale || 1;
+  return {
+    at: propPoint(p, [0, Math.min(h * 0.6, 1.4), 0]), range: (def?.range ?? 3) + Math.max(w, d) * 0.4 * k,
+    box: { c: propPoint(p, [0, h / 2, def?.mount === 'wall' ? d / 2 : 0]), h: [Math.min(w * k / 2, ARM), h * k / 2, Math.min(d * k / 2, ARM)], yaw: p.yaw },
+  };
+}
+
 export function createProps(app) {
   const { engine } = app, kit = createKit(app), models = new Map(), recs = new Map(), looks = new Map();
   const group = new THREE.Group(), eye = new THREE.Vector3(), looked = new THREE.Matrix4(), clip = new THREE.Matrix4();
@@ -188,7 +198,7 @@ export function createProps(app) {
     if (def?.light) app.voxels.emitter(id, propPoint(prop, def.light.at ?? [0, sizeOf(def)[1] * 0.7, 0]), def.light.rgb);
     rec.off?.();
     rec.off = def?.use ? app.interact.add({
-      id, at: propPoint(prop, [0, Math.min(sizeOf(def)[1] * 0.6, 1.4), 0]), range: (def.range ?? 3) + Math.max(sizeOf(def)[0], sizeOf(def)[2]) * 0.4 * prop.scale, label: typeof def.use === 'function' ? () => def.use(rec.prop) : def.use, enabled: free, run: () => run(rec),
+      id, ...propUse(def, prop), label: typeof def.use === 'function' ? () => def.use(rec.prop) : def.use, enabled: free, run: () => run(rec),
     }) : null;
   }
   function disconnect(rec) {

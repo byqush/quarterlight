@@ -8,27 +8,28 @@ import { OP, decodeEdits, encodeEdits, opOf } from '../../shared/protocol.js';
 import { createStore } from './store.js';
 import { bundled, createNet } from './net.js';
 
+globalThis.document ??= { getElementById: () => null, addEventListener() {} };       // the last screen and the way back from it look for their elements
 const quiet = { info() {}, warn() {}, error() {} }, was = (...cells) => Uint16Array.from(cells), KEEP = 10000;
 const settle = (ms = 0) => new Promise(done => setTimeout(done, ms));
 async function until(fn, what, ms = 4000) { const end = Date.now() + ms; while (!fn()) { if (Date.now() > end) assert.fail(`waited for ${what}`); await settle(5); } }
 
 /** A page in the world "yard". run: the start of the server it finds. storage: what F5 leaves behind. */
 async function page(t, { run = 'monday', world = { id: 'yard', name: 'Yard' } } = {}) {
-  const lines = [], told = [], halts = [], lost = [];
+  const lines = [], told = [], halts = [], lost = [], resumed = [], reloads = [];
   class Line {
     constructor() { this.readyState = 0; this.sent = []; lines.push(this); }
     send(d) { this.sent.push(d); const m = typeof d === 'string' ? JSON.parse(d) : null; if (m?.t === 'clock') this.say({ r: m.r, d: { c: m.d.c, s: Date.now() } }); }
     say(m) { this.onmessage?.({ data: m instanceof ArrayBuffer ? m : JSON.stringify(m) }); }
-    open(which) { this.readyState = 1; this.say({ t: 'hello', d: { now: Date.now(), run: which, me: { id: 'u1' } } }); }
+    open(which, me = 'u1') { this.readyState = 1; this.say({ t: 'hello', d: { now: Date.now(), run: which, me: { id: me } } }); }
     close() { this.readyState = 3; }
     /** Every cell that was sent, as x and what it became. */
     cells() { return this.sent.filter(d => typeof d !== 'string' && opOf(d) === OP.EDITS).flatMap(d => { const { cells } = decodeEdits(d), out = []; for (let i = 0; i < cells.length; i += 4) out.push(`${cells[i]}:${cells[i + 3]}`); return out; }); }
   }
   const app = {
-    log: quiet, bus: new Bus(), store: createStore(), owner: null, travel: { _resume: async () => {} }, http: { get: async () => ({ me: {} }) },
-    voxels: { _reject() {}, _revive: list => list }, ui: { toast: text => told.push(text) }, _report: (o, err) => { throw err; }, _halt: (title, text, label) => halts.push({ title, text, label }),
+    log: quiet, bus: new Bus(), store: createStore(), owner: null, travel: { _resume: async () => { resumed.push(app.store.get('world')?.id); } }, http: { get: async () => ({ me: {} }) },
+    voxels: { _reject() {}, _revive: list => list }, ui: { toast: text => told.push(text) }, _report: (o, err) => { throw err; }, _halt: (title, text, label, run) => halts.push({ title, text, label, run }),
   };
-  const net = app.net = createNet(app, { Socket: Line, url: 'ws://test/ws' });
+  const net = app.net = createNet(app, { Socket: Line, url: 'ws://test/ws', reload: () => reloads.push(1) });
   t.after(() => net._stop());
   app.bus.on('net:lost', d => lost.push(d.restart));
   const up = net._connect();
@@ -37,7 +38,7 @@ async function page(t, { run = 'monday', world = { id: 'yard', name: 'Yard' } } 
   if (world) { app.store.set('world', world); net._enterWorld(world.id); }
   let op = 0;
   return {
-    app, net, lines, told, halts, lost,
+    app, net, lines, told, halts, lost, resumed, reloads,
     /** Builds one block, and the server answers. */
     build(x, cell = 1, before = 0) { const buf = encodeEdits(++op, 0, [x, 2, 3, cell]); net.sendBinary(buf, was(before)); lines.at(-1).say(encodeEdits(op, 5, [x, 2, 3, cell])); },
     answer() { for (const d of lines.at(-1).sent) if (typeof d !== 'string' && opOf(d) === OP.EDITS) { const { opId, cells } = decodeEdits(d); lines.at(-1).say(encodeEdits(opId, 5, cells)); } },
@@ -169,4 +170,32 @@ test('whoever is turned away at the door is promised no way back; from the middl
   assert.equal(out.halts[0].label, null);
   assert.match(out.halts[0].text, /^Nobody can come in from your address\.\n[\s\S]*Whoever looks after this place can help/);
   assert.equal(inside.halts[0].label, 'Back to the title');
+});
+
+test('"Continue here" takes the game back from the other tab at once, with everything this page had, and does not begin a new page', async t => {
+  const p = await page(t), sound = [];
+  p.app.audio = { ctx: { suspend: async () => { sound.push('quiet'); }, resume: async () => { sound.push('on'); } } };
+  p.build(1);
+  p.net.sendBinary(encodeEdits(77, 0, [9, 2, 3, 1]), was(0));    // not answered yet
+  p.lines[0].say({ t: 'kicked', d: { reason: 'You are playing in another tab now.' } });
+  assert.deepEqual([p.halts.length, p.halts[0].label, p.app._halted, p.net.online, sound], [1, 'Continue here', true, false, ['quiet']]);
+  await settle(700);
+  assert.equal(p.lines.length, 1, 'it does not pull the game back by itself');
+  await assert.rejects(p.net.request('x'), /another tab/);
+  const closed = [], panel = id => ({ id, close: () => closed.push(id) });
+  p.app.ui._panels = () => [panel('settings'), panel('menu')];
+  p.halts[0].run();
+  assert.deepEqual([p.lines.length, p.app._halted, sound.at(-1), closed], [2, false, 'on', ['menu']]);
+  p.lines[1].open('monday');
+  await until(() => p.lines[1].cells().length, 'the block that waited');
+  assert.deepEqual([p.resumed, p.lines[1].cells(), p.reloads.length, p.app.store.get('world').id], [['yard'], ['9:1'], 0, 'yard']);
+});
+
+test('somebody else has signed in with this browser meanwhile: the page of the first one does not go on under their name', async t => {
+  const p = await page(t);
+  p.lines[0].say({ t: 'kicked', d: { reason: 'You are playing in another tab now.' } });
+  p.halts[0].run();
+  p.lines[1].open('monday', 'u2');
+  await settle(20);
+  assert.deepEqual([p.reloads.length, p.resumed.length, p.app.store.get('me').id], [1, 0, 'u1']);
 });

@@ -10,6 +10,10 @@
 #ui.worlds-falling .busy { display: none; }                 /* the chute says the same, with its own words */
 @keyframes worlds-way-in { from { opacity: 0; transform: scale(0.82); } }
 
+/* ── the dialog when it is lit ── */
+.worlds-lit-arrive { margin-top: var(--s3); color: var(--paper-dim); font-size: var(--t-sm); }
+.worlds-lit-arrive > button { margin: 0 0 0 -0.5rem; padding: 0 0.5rem; color: var(--bulb); }
+
 /* ── the ceremony ── */
 #ui.worlds-igniting .crosshair { display: none; }
 /* not only transparent: whoever taps to skip must not press a button that nobody sees */

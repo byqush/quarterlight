@@ -78,6 +78,17 @@ export const TRACES = [
   },
 ];
 
+/**
+ * The last tape. It is no trace: nobody finds it, it plays in the world that came out of the answer, for the one who gave it, and stays in the journal.
+ * It does not say where she is, and it does not say goodbye.
+ */
+export const LAST = {
+  id: 'last', kind: 'tape', title: 'In case somebody answers', place: 'The world that came out of it', trial: null,
+  text: 'Hello? ... If this plays, then somebody has answered. I had a label ready in case nobody did, and now I do not know where to put it. '
+    + 'The cabinet is mine, the rest is yours, and you do not have to ask me first. I have built nearly everything by myself, and it works. '
+    + 'I would rather have built it with somebody. ... Both names are on the stone. I hope that is all right.',
+};
+
 const byId = new Map(TRACES.map(t => [t.id, t]));
 /** What the rest of the Hunt may know of a trace. */
 export const book = { all: () => TRACES, get: id => byId.get(id) ?? null };

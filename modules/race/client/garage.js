@@ -36,9 +36,9 @@ export function create(race) {
   const bay = createBay(race, garage);
   app.bus.on('world:enter', () => { if (race.inChutes()) garage.load(); });
 
-  /** The horn of a driver, heard and seen from their cart. */
+  /** The horn of a driver, heard and seen from their cart. userId: also the id of a driver of the house. */
   function horn(userId) {
-    const cart = app.ents.all(CART).find(e => e.owner === userId);
+    const cart = app.ents.all(CART).find(e => (e.owner ?? e.state.house) === userId);
     if (!cart) return;
     const look = lookOf(cart.state.look), at = [cart.x, cart.y + 0.9, cart.z];
     app.audio.play(hornSound(look.horn), { at });

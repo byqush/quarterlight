@@ -48,7 +48,7 @@ export function createPlates(folk) {
     const mode = app.store.get('mode'), talking = folk.talk?.with?.() ?? null;
     people = players;
     asleep = root.classList.contains('hidden-hud') || mode === 'photo' || mode === 'travel' || mode === 'title';
-    list = asleep ? [] : order.filter(f => f.d < (f.said ? HEARD : PLATE) && f.id !== talking);
+    list = asleep ? [] : order.filter(f => f.d < (f.said ? HEARD : f.kind === 'stranger' ? 0 : PLATE) && f.id !== talking).sort((a, b) => a.d - b.d);
     let said = 0;
     list.forEach((f, i) => {
       const p = f.sign;
@@ -107,7 +107,7 @@ export function createPlates(folk) {
     }
     for (let i = 0; i < list.length; i++) {
       const f = list[i], p = f.sign, { spot } = p, loud = f.loud, w = p.plate.w, ph = p.plate.h, bw = loud ? p.bubble.w : 0, bh = loud ? p.bubble.h + 9 : 0;
-      if (!spot.front || !p.seen || !p.looked || spot.d < GONE || !w || spot.x < -20 || spot.x > wide + 20 || spot.y < 0 || spot.y - ph > high) { show(f, false); continue; }
+      if (!spot.front || !p.seen || !p.looked || spot.d < GONE || (!w && f.kind !== 'stranger') || spot.x < -20 || spot.x > wide + 20 || spot.y < 0 || spot.y - ph > high) { show(f, false); continue; }
       // The words stay in the window even when the head is at its edge; the plate stays with the head.
       const side = loud ? Math.max(EDGE + bw / 2, Math.min(wide - EDGE - bw / 2, spot.x)) - spot.x : 0, l = Math.min(spot.x - w / 2, spot.x + side - bw / 2), r = Math.max(spot.x + w / 2, spot.x + side + bw / 2);
       let y = loud ? Math.max(spot.y, roof + ph + bh) : spot.y, moved = true;

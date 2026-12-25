@@ -14,7 +14,8 @@ const PREFIX = 'evening', NOTE = 'memory.evening', OWED = 'memory.owed', UNTOLD 
 const SETTLE_MS = 4000;                  // between two pulls of the switch
 const HAND_MS = 600;                     // so long a thing belongs to whoever touched it last
 const STEP_MS = 430, STEPS = 6;          // the room gets warm lamp by lamp
-const VOICE_MS = 3400, QUARTER_MS = 7600, AWARD_MS = 9000;
+const QUARTER_MS = 7600;
+export const AWARD_MS = 15500;           // she speaks until the ninth second; then six are free before anything is awarded or explained
 const NEWS_MS = 2500;                    // first the sign for the quarter, then the sentence about it
 const ARRIVE_MS = 5000;                  // after an arrival: first the place, then the sign, then the sentence
 const AGAIN_MS = 5000;                   // when the quarter could not be saved
@@ -113,7 +114,7 @@ export function createEvening(hunt, { seenAll, missingNames }) {
         keep(e);
       });
     } catch (err) { e.warm = false; throw err; }
-    for (const id of names) if (!seenAll(id)) tell(id, `${here.has(id) ? 'This is how she had it.' : `While you were out, ${player.name} pulled the switch in Ida's room.`} Your own quarter waits until you have been in all four of her memories. ${stillMissing(missingNames(id))}`, VOICE_MS + 4000);
+    for (const id of names) if (!seenAll(id)) tell(id, `${here.has(id) ? 'This is how she had it.' : `While you were out, ${player.name} pulled the switch in Ida's room.`} Your own quarter waits until you have been in all four of her memories. ${stillMissing(missingNames(id))}`, AWARD_MS);
     room.send(MEMORY.right, { line: HOME, by: player.name });
     makeWarm(e, false);
     k.after(AWARD_MS, () => { e.over = true; for (const id of names) settle(id); });

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { pathToFileURL } from 'node:url';
-import { ROOT, TMP, parse, sleep } from '../tools/lib-args.mjs';
+import { ROOT, TMP, parse, sleep, wantsHelp } from '../tools/lib-args.mjs';
 import { alive, lockOneOf, tryLock } from '../tools/lib-lock.mjs';
 import { assertAllowed, claimPort, isFree } from '../tools/lib-port.mjs';
 import { scan, generateBodies } from '../tools/lib-source.mjs';
@@ -75,6 +75,24 @@ describe('command lines', () => {
     assert.throws(() => parse(['--n', 'many'], SPEC), /--n needs a number/);
     assert.throws(() => parse(['--at'], SPEC), /--at needs a value/);
     assert.throws(() => parse(['--size', 'big'], SPEC), /1600x900/);
+  });
+  test('a tool without words refuses each one and says what was probably meant', () => {
+    const spec = { port: ['port', 2525, ''], data: ['folder', 'data', ''] }, strict = (...argv) => parse(argv, spec, { words: false });
+    assert.throws(() => strict('2626'), /"2626" belongs to no option\. Did you mean: --port 2626/);
+    assert.throws(() => strict('-p', '2626'), /"-p" belongs to no option\. Try --help/);
+    assert.throws(() => strict('--data', 'D:\\my', 'worlds'), /Did you mean: --data "D:\\my worlds"/);
+    for (const way of [['--data', 'D:\\my'], ['--data=D:\\my']]) assert.throws(() => strict(...way, 'own', 'worlds', '--port', '2626'), /Did you mean: --data "D:\\my own worlds"$/, 'the whole name, not half of it');
+    assert.equal(strict('--data', 'D:\\my worlds"').data, 'D:\\my worlds', 'Windows makes the last backslash and the mark behind it one letter');
+    assert.throws(() => strict('--data', 'D:\\my worlds" --port 2626'), /Leave out the backslash .*: --data "D:\\my worlds"$/);
+    for (const port of ['0', '70000', '25.5', 'many']) assert.throws(() => strict('--port', port), /whole number from 1 to 65535/, port);
+    assert.equal(strict('--port', '2626').port, 2626);
+    for (const word of ['--help', '-h', '/?']) assert.equal(wantsHelp([word]), true, word);
+    assert.equal(wantsHelp(['--data', 'help']), false);
+  });
+  test('the doctor says nothing about experiments of Node', async () => {
+    const { text } = await tool('tools/doctor.mjs', '--json', '--data', path.join(WORK, 'none'), '--port', String((await claimPort().then(c => { c.release(); return c; })).port));
+    assert.doesNotMatch(text, /Experimental/);
+    assert.ok(JSON.parse(text).length > 5, text);
   });
 });
 

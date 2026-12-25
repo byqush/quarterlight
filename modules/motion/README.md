@@ -20,7 +20,7 @@ Ways to move, the things that help, and a stairwell that tests them. The plan is
 | Glide | Space, held in the air | A | Jump |
 | Slide, fold the wing, let go of a line | Ctrl or C | B | |
 | Coin line | right mouse button or H, held | LT | Line |
-| Start the flight again, up to 20 s after the finish as well | R | RB | Again |
+| Start the flight again, also after stopping or finishing, within 40 m of its gates | R | RB | Again |
 | Stop the run | Backspace | | Stop |
 | First or third person; held: the other shoulder | V | Down | View |
 | The other shoulder | X | | |
@@ -51,9 +51,10 @@ The first medal of each kind on each flight pays coins through `economy.reward`,
   A claim may look wrong for 0.7 s, then the body is put back. A new way to move needs numbers in `MOVE` (`shared/physics.js`) and a `motion.claim(mode, fn)`.
 - Zones, lines and springs of a thing are a pure function of that thing (`shared/defs/*`, `shared/fields.js`), laid the same way on both sides.
 - The camera (`client/kernel/camera-boom.js`) feels ahead for walls. What it cannot foresee, a beam that a jump puts in the way, does not cut the picture: the lens flies to its new place in a moment, through the open air only. Looking up from the ground it comes up beside the head.
+- What it makes of its room is decided in `client/kernel/camera-room.js` (`test/room.test.js`). When a wall takes the chosen shoulder it looks over the other one and comes back by itself; X still has the last word. With no room behind and a person or a machine right in front, inside of the picture, it rises a little and looks down. On an upright picture it stands farther back, higher and more to the side. The first two rest while somebody builds.
 - `physics.ray(..., { plants: true })` also stops at what one walks through, `{ solid: true }` looks through rings and gates (`shared/physics-plants.js`, `test/rays.test.js`).
 - `client/air`, `client/lines`, `client/weight`, `client/view`, `client/course` are the five parts. `client/tools.js` is what they share, `client/synth.js` what their sounds are made of.
-- The clock of a flight runs on the server (`server/course/runs.js`): gates count in order, and only when the way between two reports passes through the opening.
+- The clock of a flight runs on the server (`server/course/runs.js`): gates count in order, and only when the way between two reports passes through the opening. The page notes the flight in the memory of its tab: after F5 it says that the clock has stopped, and R still starts that flight again, also on a server that was restarted.
 - The world is `server/world/stairs.js` and `flights.js`. Gates, falls and the ways between them are all in the table `GATES`. Raise `version` after changing it.
 
 ## Tests

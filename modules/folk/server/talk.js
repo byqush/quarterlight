@@ -161,7 +161,12 @@ export function create(folk) {
     befriend: (userId, id, points, why = 'other') => memory.edit(userId, id, one => memory.add(one, points, why)),
     receive: scenes.receive,
     /** Somebody of another squad: { id, name, trade, recipe, world, mark or at, lines: [text], talk(ctx) -> text, { text, mood } or null }. Returns an Off. */
-    person(def) { const off = folk.street.add(def); added.set(def.id, def); return () => { off(); added.delete(def.id); }; },
+    person(def) {
+      if (def.recipe && !def.recipe.kind) def = { ...def, recipe: { ...def.recipe, kind: 'human' } };
+      const off = folk.street.add(def);
+      added.set(def.id, def);
+      return () => { off(); added.delete(def.id); };
+    },
     /** One more thing somebody can be asked: { id, who, label, when(userId), run({ userId, player }) }. Returns an Off. */
     topic(def) {
       if (!def?.id || !def.who || !def.label || typeof def.run !== 'function') throw new Error('a topic needs id, who, label and run');

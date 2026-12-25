@@ -23,6 +23,8 @@ async function hall(t, names, game = 'tram') {
   kernel.bus.on('arcade:run', run => runs.push(run));
   return { s, kernel, room, prop, of, stand, runs, people, state: () => room().state.get(STATE.cabinet(prop.id)) ?? null, id: prop.id };
 }
+/** Sits down and presses once: the run as the browser knows it then. */
+const begins = async (c, id) => { const a = await c.request('arcade.play', { id }); return { ...a, ...await c.request('arcade.start', { id, run: a.run }) }; };
 const until = async (what, ms, words) => { const end = Date.now() + ms; while (!what()) { if (Date.now() > end) assert.fail(`not in time: ${words}`); await sleep(25); } };
 
 test('coins: a row on the glass, ten seconds for the first of it, and the last one goes to the end', { timeout: 60000 }, async t => {
@@ -51,9 +53,81 @@ test('coins: a row on the glass, ten seconds for the first of it, and the last o
   await until(() => state().next.length === 0, 3000, 'whoever walks away takes the coin along');
 });
 
+test('a machine waits: no clock runs before the first press, and a run nobody began is no run', { timeout: 60000 }, async t => {
+  const { people: [ann, bob], id, state, runs, kernel } = await hall(t, ['Ann', 'Bob']), realNow = kernel.now;
+  let ahead = 0;
+  kernel.now = () => realNow() + ahead;
+  t.after(() => { kernel.now = realNow; });
+  const a = await ann.request('arcade.play', { id });
+  assert.deepEqual([a.way, a.waits, a.seed], ['play', true, undefined], 'nobody can think the run out while the rules stand there');
+  assert.equal((await bob.request('arcade.watch', { id })).run, 0);
+  await assert.rejects(ann.request('arcade.keys', { id, run: a.run, upto: 1, keys: [] }), /did not agree/);
+  ahead += 26000; await sleep(700);
+  ahead += 600000; await sleep(700);
+  assert.deepEqual([state().phase, state().waits, runs.length], ['play', true, 0], 'she reads for ten minutes');
+  const b = await ann.request('arcade.start', { id, run: a.run });
+  assert.ok(Number.isInteger(b.seed)); assert.equal(state().waits, undefined);
+  ahead += 1000;
+  await ann.request('arcade.keys', { id, run: a.run, upto: 60, keys: [[0, KEY.A]] });
+  const over = ann.next('arcade.result');
+  await ann.request('arcade.leave', { id });
+  assert.equal((await over).counted, runs[0].score > 0, 'the time she read is not held against her');
+  assert.deepEqual([runs.length, runs[0].frames, runs[0].counts], [1, 60, true]);
+  // Got up without a press: no score, no "Nothing this time".
+  await ann.request('arcade.play', { id });
+  const none = ann.next('arcade.result');
+  await ann.request('arcade.leave', { id });
+  assert.equal((await none).unbegun, true);
+  assert.equal(runs.length, 1); assert.equal(state(), null);
+  // Only a coin on the glass ends the reading, and the reader is told by whom.
+  await ann.request('arcade.play', { id });
+  await bob.request('arcade.play', { id });
+  await sleep(600);
+  ahead += 30000; await sleep(600);
+  assert.equal(state().waits, true);
+  const why = ann.next('arcade.result'), turn = bob.next('arcade.next');
+  ahead += 20000;
+  assert.match((await why).why, /Bob was waiting/); await turn;
+  assert.equal(runs.length, 1);
+});
+
+test('Night Watch asks: who stands near may come with one key, is asked again after silence, and has peace after "Not now"', { timeout: 60000 }, async t => {
+  const { people: [ann, bob, cat], id, state, of, stand, prop } = await hall(t, ['Ann', 'Bob', 'Cat'], 'watch');
+  stand('Bob', 9); of('Cat').teleport(prop.x + Math.sin(prop.yaw) * 22, prop.y, prop.z + Math.cos(prop.yaw) * 22);
+  const sit = async () => { ann.clear(); bob.clear(); const a = await ann.request('arcade.play', { id }); await sleep(120); return a; };
+  await sit();
+  const [card] = bob.got('arcade.ring');
+  assert.deepEqual([card.key, card.game, card.by, card.seconds], [id, 'watch', 'Ann', 8]);
+  assert.equal(cat.got('arcade.ring').length, 0, 'nobody shouts through the whole hall');
+  assert.deepEqual(state().asked, ['Bob'], 'and Ann sees who has been asked');
+  await assert.rejects(cat.request('arcade.join', { id }), /run out/);
+  await until(() => state().asked.length === 0, 9500, 'the card has gone');
+  await sleep(1700);
+  await ann.request('arcade.leave', { id });
+  await sit();
+  assert.equal(bob.got('arcade.ring').length, 1, 'whoever let it run out is asked again the next time');
+  const begin = [ann.next('arcade.begin'), bob.next('arcade.begin')];
+  assert.equal((await bob.request('arcade.join', { id })).way, 'join');
+  const [a, b] = await Promise.all(begin);
+  assert.equal(a.run, b.run); assert.deepEqual([a.side, b.side], [0, 1]);
+  assert.ok(Math.hypot(of('Bob').x - prop.x, of('Bob').z - prop.z) < 2, 'he stands beside her');
+  assert.ok(a.startAt - Date.now() > 5000, 'the first time there is time to read');
+  await bob.request('arcade.leave', { id }); await ann.request('arcade.leave', { id });
+  await sleep(100);
+  stand('Bob', 9); of('Cat').teleport(prop.x + Math.sin(prop.yaw) * 8, prop.y, prop.z + Math.cos(prop.yaw) * 8);
+  cat.clear();
+  await sit();
+  assert.equal(cat.got('arcade.ring').length, 1);
+  await cat.request('arcade.decline', { id });
+  await ann.request('arcade.leave', { id });
+  cat.clear();
+  await sit();
+  assert.equal(cat.got('arcade.ring').length, 0, '"Not now" counts for a while');
+});
+
 test('everybody sees the same run: the tape of a watcher ends in the state of the server', { timeout: 60000 }, async t => {
   const { people: [ann, bob], id, runs } = await hall(t, ['Ann', 'Bob'], 'rings');
-  const run = await ann.request('arcade.play', { id }), mine = new Tape(gameOf('rings'), run.seed, run.opts), start = Date.now();
+  const run = await begins(ann, id), mine = new Tape(gameOf('rings'), run.seed, run.opts), start = Date.now();
   let held = 0, bobs = null, said = 0, keys = [];
   while (!mine.over) {
     for (const now = Math.floor((Date.now() - start) * 60 / 1000); mine.frame < now && !mine.over;) {
@@ -79,7 +153,8 @@ test('everybody sees the same run: the tape of a watcher ends in the state of th
 
 test('whatever goes wrong, the machine is free again', { timeout: 60000 }, async t => {
   const h = await hall(t, ['Ann', 'Bob']), { people: [ann, bob], id, state, of, stand, runs, room } = h;
-  await ann.request('arcade.play', { id });
+  const { run } = await begins(ann, id);
+  await sleep(100); await ann.request('arcade.keys', { id, run, upto: 3, keys: [] });
   await ann.close();                                                                        // the page is closed
   await until(() => state()?.phase !== 'play', 3000, 'a closed page ends the run');
   assert.equal(runs.length, 1);
@@ -100,7 +175,8 @@ test('a cabinet six times as large is played from where a person can stand befor
   const { people: [ann], of, room, runs } = await hall(t, ['Ann']);
   const big = room().props.add({ type: PROP.cabinet, x: 48, y: 8, z: 57, yaw: 0, scale: 6, data: { game: 'tram' } }), to = z => of('Ann').teleport(big.x, big.y, big.z + z), { id } = big;
   to(4.8);
-  assert.equal((await ann.request('arcade.play', { id })).way, 'play');
+  const { run } = await begins(ann, id);
+  await sleep(100); await ann.request('arcade.keys', { id, run, upto: 3, keys: [] });
   to(0.95 * 6);                                                                             // where the page puts her feet
   await sleep(700);
   assert.equal(room().state.get(STATE.cabinet(id))?.phase, 'play');
@@ -110,14 +186,14 @@ test('a cabinet six times as large is played from where a person can stand befor
   await assert.rejects(ann.request('arcade.play', { id }), /closer/);
 });
 
-test('in the browser: three seconds from the key to the game, a friend watches and lays a coin, and every way out frees everything', { timeout: 420000 }, async t => {
+test('in the browser: the rules wait, a press begins, a friend watches and lays a coin, and every way out frees everything', { timeout: 420000 }, async t => {
   const { s, room, prop, of, stand, runs, state, id, people: [zoe] } = await hall(t, ['Zoe']);
   stand('Zoe', 12);
   await play({ server: s, world: WORLD, name: 'Ann', size: [960, 540], quality: 1, tolerate: /ERR_|Failed to load|WebSocket/ }, async first => {
     const { page, key } = first, bob = await first.second('Bob');
     const look = p => p.page.evaluate(async id => {
       const { probe } = await import(`/modules/arcade/${'client/cabinets.js'}`), { app } = window, copy = x => x && JSON.parse(JSON.stringify(x));
-      return { mine: copy(probe.api.playing()), seen: copy(probe.api.watched(id)), open: app.ui.anyOpen(), cinema: app.ui.root.classList.contains('cinema'), label: app.interact.current()?.label ?? '', shown: document.querySelector('.arcade-screen') !== null, turn: document.querySelector('.arcade-turn.is-turn:not([hidden])')?.textContent ?? '' };
+      return { mine: copy(probe.api.playing()), seen: copy(probe.api.watched(id)), open: app.ui.anyOpen(), cinema: app.ui.root.classList.contains('cinema'), label: app.interact.current()?.label ?? '', shown: document.querySelector('.arcade-screen') !== null, card: document.querySelector('.arcade-card:not([hidden])')?.textContent ?? '', there: document.querySelector('.arcade-screen.is-there') !== null, turn: document.querySelector('.arcade-turn.is-turn:not([hidden])')?.textContent ?? '' };
     }, id);
     const wait = async (p, what, ms, words) => { const end = Date.now() + ms; for (;;) { const now = await look(p); if (what(now)) return now; if (Date.now() > end) assert.fail(`${p.name}, not in time: ${words}\n${JSON.stringify(now).slice(0, 600)}`); await sleep(50); } };
     const free = async (words, { still = true } = {}) => {
@@ -129,18 +205,19 @@ test('in the browser: three seconds from the key to the game, a friend watches a
       assert.ok(Math.hypot(to[0] - from[0], to[1] - from[1]) > 0.3, `${words}: the feet are free`);
       return now;
     };
-    const begin = async () => { stand('Ann', 1.4); await wait(first, n => /^Play/.test(n.label), 8000, 'the prompt'); await key('e'); return wait(first, n => n.mine?.frame > 0, 6000, 'the first step'); };
+    const press = async p => { await wait(p, n => n.there && /to begin/.test(n.card), 9000, 'the rules'); await p.key(' '); };
+    const begin = async () => { stand('Ann', 1.4); await wait(first, n => /^Play/.test(n.label), 8000, 'the prompt'); await key('e'); await press(first); return wait(first, n => n.mine?.frame > 0, 6000, 'the first step'); };
 
-    /** From E to the first step. hurry: she presses the key of the game as soon as she sees the glass, and holds it for a moment. */
-    const way = async hurry => {
+    /** From E to the first step: she presses the key of the game as soon as she sees the glass, and holds it for a moment. */
+    const way = async () => {
       stand('Ann', 2.2);
       await wait(first, n => /^Play/.test(n.label), 8000, 'the prompt');
-      const { ms, on } = await page.evaluate(async hurry => {
+      const { ms, on } = await page.evaluate(async () => {
         const { probe } = await import(`/modules/arcade/${'client/cabinets.js'}`), t0 = performance.now(), key = (type, code, name) => dispatchEvent(new KeyboardEvent(type, { code, key: name, bubbles: true }));
         let down = false;
         key('keydown', 'KeyE', 'e'); setTimeout(() => key('keyup', 'KeyE', 'e'), 60);
         while (!(probe.api.playing()?.frame > 0) && performance.now() - t0 < 12000) {
-          if (hurry && !down && document.querySelector('.arcade-screen.is-there')) { down = true; key('keydown', 'Space', ' '); }
+          if (!down && document.querySelector('.arcade-screen.is-there')) { down = true; key('keydown', 'Space', ' '); }
           await new Promise(r => setTimeout(r, 5));
         }
         const ms = Math.round(performance.now() - t0);
@@ -148,22 +225,24 @@ test('in the browser: three seconds from the key to the game, a friend watches a
         const { on } = probe.api.playing().state;
         if (down) key('keyup', 'Space', ' ');
         return { ms, on };
-      }, hurry);
-      t.diagnostic(`${ms} ms from the key to the first step${hurry ? ', in a hurry' : ''}`);
+      });
+      t.diagnostic(`${ms} ms from the key to the first step`);
       return { ms, on };
     };
-    // the first time there is time to read the rule
-    const { ms: read } = await way(false);
-    assert.ok(read > 4000 && read < 8000, `the rule can be read, and then it begins by itself: ${read} ms`);
-    await page.keyboard.press('Escape'); await free('the rule has been read');
-    // three seconds for everybody who knows it, and for whoever does not want to wait: that press counts already
-    const { ms: again } = await way(false);
-    assert.ok(again < 3000, `${again} ms from the key to the first step`);
-    await page.keyboard.press('Escape'); await free('a glance');
-    await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ql.arcade.')) localStorage.removeItem(k); }); await page.reload(); await page.waitForFunction(() => window.QL_READY === true, null, { timeout: 90000 }); await sleep(800);
+    // the rules stand until she presses, and whoever comes back to the machine finds them again
+    for (const words of ['the rules', 'the rules once more']) {
+      stand('Ann', 2.2); await wait(first, n => /^Play/.test(n.label), 8000, 'the prompt'); await key('e');
+      await wait(first, n => n.there && /Press \S+ to begin/.test(n.card), 6000, words);
+      await sleep(words === 'the rules' ? 9000 : 3000);
+      const now = await look(first);
+      assert.deepEqual([now.mine?.phase, now.mine?.frame], ['rule', 0], `${words}: nothing has begun by itself`);
+      await page.keyboard.press('Escape'); await free(words);
+    }
+    assert.equal(runs.length, 0);
+    // whoever knows the game does not wait for anything: that press counts already
     stand('Bob', 2.2);
-    const { ms, on } = await way(true);
-    assert.ok(ms < 3000, `${ms} ms from the key to the first step, although it is the first time`);
+    const { ms, on } = await way();
+    assert.ok(ms < 3000, `${ms} ms from the key to the first step`);
     assert.equal(on, true, 'the tram drives with the press that has begun the run');
 
     // Bob watches, lays his coin, and has his turn
@@ -177,11 +256,21 @@ test('in the browser: three seconds from the key to the game, a friend watches a
     assert.deepEqual((await wait(bob, n => n.seen?.over, 4000, 'the end on his side')).seen.state, counted.state, 'and what he saw');
     const turn = await wait(bob, n => n.turn, 3000, 'his turn');
     assert.match(turn.turn, /got next/); assert.match(turn.label, /your turn/);
-    await bob.key('e');
-    await wait(bob, n => n.mine?.frame > 0, 9000, 'he plays, and it is his first time');
+    await bob.key('e'); await press(bob);
+    await wait(bob, n => n.mine?.frame > 0, 9000, 'he plays');
     await free('Bob has begun, she is out of his way', { still: false });
     await bob.page.keyboard.press('Escape');
     await until(() => state()?.phase !== 'play', 4000, 'he has got up');
+
+    // Whoever looks at another page comes back to a run that waits for a press, not to one that has gone on.
+    const page2 = hidden => page.evaluate(hidden => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
+    await begin(); await page2(true); await sleep(700); await page2(false);
+    const { mine: { frame: stood } } = await wait(first, n => /to go on/.test(n.card), 2000, 'the run waits');
+    await sleep(2200);
+    assert.equal((await look(first)).mine.frame, stood, 'it stands still until she presses');
+    await key(' ');
+    await wait(first, n => n.mine?.phase === 'play' && n.mine.frame > stood + 20, 3000, 'and goes on');
+    await page.keyboard.press('Escape'); await free('another page');
 
     // every way out
     await begin(); await page.keyboard.press('Escape'); await free('Escape');
@@ -216,14 +305,14 @@ test('in the browser: three seconds from the key to the game, a friend watches a
     const big = room().props.add({ type: prop.type, x: 48, y: 8, z: 57, yaw: 0, scale: 6, data: { game: 'tram' } });
     of('Ann').teleport(48, 8, 57 + 4.6, 0);
     await wait(first, n => /^Play/.test(n.label), 8000, 'the prompt of a giant machine');
-    await key('e');
+    await key('e'); await press(first);
     await wait(first, n => n.mine?.id === big.id && n.mine.frame > 60, 8000, 'a run there');
     await page.keyboard.press('Escape'); await free('a giant machine', { still: false });
     room().props.remove(big.id);
     await begin(); room().props.remove(id); await free('the machine was taken away');
     room().props.add({ type: prop.type, x: prop.x, y: prop.y, z: prop.z, yaw: prop.yaw, data: { game: 'tram' } });
     await sleep(800);
-    stand('Ann', 1.4); await wait(first, n => /^Play/.test(n.label), 8000, 'the new machine'); await key('e'); await wait(first, n => n.mine?.frame > 0, 6000, 'a run there');
+    stand('Ann', 1.4); await wait(first, n => /^Play/.test(n.label), 8000, 'the new machine'); await key('e'); await press(first); await wait(first, n => n.mine?.frame > 0, 6000, 'a run there');
     await page.evaluate(() => { window.app.travel.to('overglass'); });
     await page.waitForFunction(() => window.app.store.get('world')?.slug === 'overglass' && !window.app.travel.busy, null, { timeout: 60000 });
     await sleep(1200); await free('the world was left', { still: false });

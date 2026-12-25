@@ -35,6 +35,7 @@ export default {
     k.provide('social', {
       friends: userId => s.friends.list(userId),
       party: userId => s.party.of(userId),
+      coming: userId => s.party.coming(userId)?.world.id ?? null,
       row: userId => s.rows.of(userId),
       system: (target, text) => s.chat.system(target, text),
       shows: (viewerId, id) => s.shows(viewerId, id),

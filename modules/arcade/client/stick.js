@@ -34,12 +34,12 @@ export function createStick(app, on, press) {
   }
 
   /**
-   * Asked in every frame while the rule stands there: does somebody want to begin? Any key of the game says yes. there: the rule can be read by now, what was
+   * Asked in every frame while the rule stands there: does somebody want to begin? Any key of the game says yes, and the first button always does. there: the rule can be read by now, what was
    * pressed on the way to the glass was meant for something else. The press that begins is not yet a move, except on a button that is held.
    */
-  function eager({ controls: { move, a, b, hold } = {} }, there) {
+  function eager({ controls: { move, b, hold } = {} }, there) {
     if (!there) { fresh = 0; return false; }
-    const uses = (WAYS[move] ?? 0) | (a ? KEY.A : 0) | (b ? KEY.B : 0), lean = tilted() & uses;
+    const uses = (WAYS[move] ?? 0) | KEY.A | (b ? KEY.B : 0), lean = tilted() & uses;
     if (!lean) rested = true;                        // a stick that still leans from walking up to the machine says nothing
     if (!((held | fresh) & uses) && !(rested && lean)) return false;
     fresh = 0;

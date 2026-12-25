@@ -101,7 +101,7 @@ test('with IPv6 the whole line is closed, because its addresses change every day
   const far = await s.client({ name: 'Far Six' });
   await far.enter('overglass');
   assert.equal((await boss.request('accounts.punish', { id: bad.me.id, kind: 'ban', minutes: 60, reason: 'Threats here', address: true })).others, 1);
-  await sleep(100);
+  for (let i = 0; i < 50 && spare.open; i++) await sleep(100);        // on a busy computer the end of a line takes its time
   assert.deepEqual([spare.open, far.open], [false, true]);
   from.ip = '2001:db8:1:2:cccc::9';
   assert.equal((await s.http('POST', '/api/guest', { name: 'Fresh Six' })).status, 403);

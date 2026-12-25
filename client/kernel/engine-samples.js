@@ -15,7 +15,7 @@ const KINDS = [
   { dyed: true }, { dyed: true, vertexColors: true },
 ];
 // What throws a shadow, as three.js draws it into the map: from behind, or both sides of a thing that has two.
-const SHADOWS = [{}, { many: true }, { many: true, map: true }, { dyed: true }, { many: true, side: THREE.DoubleSide }];
+const SHADOWS = [{}, { side: THREE.DoubleSide }, { many: true }, { many: true, map: true }, { dyed: true }, { many: true, side: THREE.DoubleSide }];
 
 function corners() {
   const g = new THREE.BufferGeometry();

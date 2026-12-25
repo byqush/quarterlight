@@ -9,13 +9,16 @@ const FAR = 70;                          // metres one can reach for a machine
 const HAND = 9;                          // metres a loose cable reaches when nothing is there
 const LOOK_EVERY = 3;                    // frames between two looks for what the crosshair rests on
 const CORE = 0.9;                        // an area is taken hold of at a cube on its floor
+const AIRY = 1.6;                        // a lamp larger than this is mostly air: it is taken hold of at its post and at its light
+const BULB_R = 0.4;
+const LAMPS_NEAR = 30;                   // metres in which lamps without a wire say that they would take this one
 const PAPER = '#f5ecdd', BULB = '#ffd27a', ROSE = '#ff4f7b';
 
 export function createView(app, tools, { changed }) {
   const { engine, bus } = app, cables = createCables(app), forward = new engine.THREE.Vector3();
   const o = [0, 0, 0], d = [0, 0, 0], from = [0, 0, 0], tip = [0, 0, 0], hand = [0, 0, 0];
   const machines = [], byId = new Map(), wires = new Map(), offs = [];
-  let on = false, dirty = false, frameNo = 0, aimed = null, wire = null, source = null, hot = null, tipFloor = 0, reach = HAND, seenYaw = NaN, seenPitch = NaN, seenX = NaN, seenY = NaN, seenZ = NaN;
+  let on = false, dirty = false, frameNo = 0, aimed = null, wire = null, thing = null, source = null, hot = null, tipFloor = 0, reach = HAND, seenYaw = NaN, seenPitch = NaN, seenX = NaN, seenY = NaN, seenZ = NaN;
 
   // ── what stands here ────────────────────────────────────────────────────
   const place = (m, x, y, z, out) => {
@@ -26,9 +29,14 @@ export function createView(app, tools, { changed }) {
 
   function measure(prop) {
     const def = app.reg.props.get(prop.type), gadget = tools.gadgets.def(prop.type), size = sizeOf(def, prop.data), area = isArea(def), k = prop.scale || 1;
-    const m = { id: prop.id, prop, def: gadget, area, size, z: def.mount === 'wall' ? size[2] / 2 : 0, middle: [0, 0, 0], half: [0, 0, 0], core: null };
+    const m = { id: prop.id, prop, def: gadget, area, size, z: def.mount === 'wall' ? size[2] / 2 : 0, middle: [0, 0, 0], half: [0, 0, 0], boxes: null, wired: false };
     place(m, 0, (area ? CORE : size[1]) / 2, m.z, m.middle);
     for (let a = 0; a < 3; a++) m.half[a] = Math.max(0.3, (area ? CORE / 2 : size[a] / 2 + 0.08) * k);
+    m.boxes = [m];
+    if (gadget.lamp && Math.max(...size) > AIRY && Array.isArray(def.colliders) && def.colliders.length) {
+      m.boxes = def.colliders.map(({ c, h }) => ({ middle: place(m, ...c, [0, 0, 0]), half: h.map(v => Math.max(0.2, v * k)) }));
+      if (def.light?.at) m.boxes.push({ middle: place(m, ...def.light.at, [0, 0, 0]), half: [BULB_R * k, BULB_R * k, BULB_R * k] });
+    }
     return m;
   }
 
@@ -51,6 +59,7 @@ export function createView(app, tools, { changed }) {
       if (!b || !out || !b.def.ins.some(p => p.id === w.i)) continue;                // its other end was taken away
       const key = wireKey(a.id, w);
       wires.set(key, { key, from: a.id, out: w.o, to: b.id, in: w.i });
+      a.wired = b.wired = true;
       list.push({ key, a: plug(a, 'out', w.o), b: plug(b, 'in', w.i), floor: (a.prop.y + b.prop.y) / 2, color: KIND_COLOR[out.kind] });
     }
     cables.set(list);
@@ -70,8 +79,12 @@ export function createView(app, tools, { changed }) {
     const list = [];
     for (const m of machines) {
       let color = PAPER, power = 0.55;
+      // A street full of lamps is no field of machines: one that has never seen a wire keeps quiet until somebody looks at it, or stands near with a wire that fits.
+      const quiet = m.def.lamp && !m.wired && m !== aimed && source?.id !== m.id;
+      if (quiet && !(source && Math.hypot(m.prop.x - app.player.x, m.prop.z - app.player.z) < LAMPS_NEAR)) continue;
       if (source?.id === m.id) { color = source.color; power = 1.7; } else if (source) {
         const fits = pairs(source.machine.def, m.def, source.port).length > 0;
+        if (quiet && !fits) continue;
         if (m === aimed) { color = fits ? BULB : ROSE; power = 1.5; } else power = fits ? 0.85 : 0.14;
       } else if (m === aimed) { color = BULB; power = 1.5; }
       const k = m.prop.scale || 1, { yaw } = m.prop;
@@ -84,12 +97,12 @@ export function createView(app, tools, { changed }) {
   }
 
   // ── what the crosshair rests on ─────────────────────────────────────────
-  /** Metres along the line of sight to the box of a machine, or Infinity. */
-  function touch(m, near) {
-    const { yaw } = m.prop, c = Math.cos(yaw), s = Math.sin(yaw), x = o[0] - m.middle[0], y = o[1] - m.middle[1], z = o[2] - m.middle[2];
+  /** Metres along the line of sight to one box of a machine, or Infinity. */
+  function touch({ middle, half }, yaw, near) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), x = o[0] - middle[0], y = o[1] - middle[1], z = o[2] - middle[2];
     let t0 = near, t1 = FAR;
     for (let a = 0; a < 3; a++) {
-      const p = a === 0 ? x * c - z * s : a === 1 ? y : x * s + z * c, v = a === 0 ? d[0] * c - d[2] * s : a === 1 ? d[1] : d[0] * s + d[2] * c, h = m.half[a];
+      const p = a === 0 ? x * c - z * s : a === 1 ? y : x * s + z * c, v = a === 0 ? d[0] * c - d[2] * s : a === 1 ? d[1] : d[0] * s + d[2] * c, h = half[a];
       if (Math.abs(v) < 1e-7) { if (Math.abs(p) > h) return Infinity; continue; }
       const q = (-h - p) / v, r = (h - p) / v;
       t0 = Math.max(t0, Math.min(q, r)); t1 = Math.min(t1, Math.max(q, r));
@@ -107,16 +120,20 @@ export function createView(app, tools, { changed }) {
     for (let a = 0; a < 3; a++) from[a] = o[a] + d[a] * near;
     const wall = app.voxels.world?.raycast(from, d, FAR), far = wall ? wall.t + near + 0.35 : FAR;
     let best = null, at = far;
-    for (let i = 0; i < machines.length; i++) { const t = touch(machines[i], near); if (t < at) { at = t; best = machines[i]; } }
-    const cable = best || source ? null : cables.pick(o, d, near, far);
+    for (let i = 0; i < machines.length; i++) {
+      const { boxes, prop } = machines[i];
+      for (let j = 0; j < boxes.length; j++) { const t = touch(boxes[j], prop.yaw, near); if (t < at) { at = t; best = machines[i]; } }
+    }
+    const cable = best || source ? null : cables.pick(o, d, near, far), other = best || !source ? null : app.physics.ray(from, d, FAR)?.prop ?? null;
     reach = Math.min(near + HAND, wall ? wall.t + near - 0.05 : FAR);
-    if (best === aimed && cable?.key === wire?.key) return;
+    if (best === aimed && cable?.key === wire?.key && other === thing) return;
     aimed = best;
+    thing = other;
     wire = cable ? wires.get(cable.key) : null;
     mark();
     changed();
   }
-  function lookAway() { if (aimed || wire) { aimed = wire = null; mark(); changed(); } }
+  function lookAway() { if (aimed || wire || thing) { aimed = wire = thing = null; mark(); changed(); } }
 
   function frame() {
     if (dirty) rebuild();
@@ -158,7 +175,11 @@ export function createView(app, tools, { changed }) {
     get machine() { return aimed; },
     get wire() { return wire; },
     get source() { return source; },
+    /** While a wire is in the hand: the thing one looks at that takes none, or null. */
+    get thing() { return thing; },
     get machines() { return machines; },
+    /** How many machines stand here. A lamp counts from its first wire on. */
+    get count() { let n = 0; for (const m of machines) if (!m.def.lamp || m.wired) n++; return n; },
     get wires() { return wires; },
     machineOf: id => byId.get(id) ?? null,
     cables,
@@ -184,7 +205,7 @@ export function createView(app, tools, { changed }) {
       machines.length = 0;
       byId.clear();
       wires.clear();
-      aimed = wire = source = hot = null;
+      aimed = wire = thing = source = hot = null;
       dirty = false;
       seenX = NaN;
     },
@@ -199,7 +220,7 @@ export function createView(app, tools, { changed }) {
     },
     release() {
       if (!source) return;
-      source = null;
+      source = thing = null;
       cables.drop();
       mark();
       changed();

@@ -20,7 +20,9 @@ An amusement hall with eight games of our own. Go up to a cabinet, press the key
 
 Rules in `shared/games/<id>.js` (pure, 60 steps a second), pictures and sounds in `client/games/<id>.js`.
 
-The rule of a game stands on the glass before a run: 4.6 seconds the first time somebody plays it in this browser, a glance of about one second after that. Any key of the game begins at once (`client/cabinets/rules.js`, `eager` in `client/stick.js`).
+The rules of a game stand on the glass until the first press; until then no clock runs, there is no seed, and nothing is counted (`arcade.start`). After "Again" they show for about one second, because somebody has just pressed. A run for two starts by the clock of the server, with a longer count when one of them has never played that game.
+
+Whoever begins at a machine for two asks their party and whoever stands near (`server/cabinets/ring.js`): one key, eight seconds. Alone one can begin all the same.
 
 ## Service `arcade`
 

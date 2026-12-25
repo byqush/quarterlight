@@ -17,10 +17,11 @@ function element(tag, attrs, ...kids) {
 
 /** An app with these actions, [{ id, defaults, keys, hidden }], and a device that can be changed. */
 function pretend({ actions = [], kind = 'touch', press } = {}) {
-  const on = { bus: {}, store: {}, device: null }, sent = [], toasts = [], values = { mode: 'play' }, state = { shown: null, box: null, open: false };
+  const on = { bus: {}, store: {}, device: null, root: {} }, sent = [], toasts = [], values = { mode: 'play' }, state = { shown: null, box: null, open: false };
   const device = { kind, on(fn, now) { on.device = fn; if (now) fn(); } };
   const app = {
     ui: {
+      _dock: fn => { state.help = fn; }, root: { addEventListener: (type, fn) => { on.root[type] = fn; } },
       h: element, icon: name => element(`icon:${name}`), anyOpen: () => state.open, toast: text => toasts.push(text),
       hud: ({ mount }) => { mount({ append: el => { state.box = el; } }); return { show: v => { state.shown = v; } }; },
     },
@@ -32,10 +33,11 @@ function pretend({ actions = [], kind = 'touch', press } = {}) {
   return { app, device, on, sent, toasts, values, state, actions, keys: () => state.box.kids.map(k => k.attrs.data.key), button: id => state.box.kids.find(k => k.attrs.data.key === id) };
 }
 
+const page = {};                   // who listens at the window
 /** Runs fn with the few globals of a browser the dock touches, and puts the old ones back. */
 function inBrowser(sent, fn) {
   const fake = {
-    window: { dispatchEvent: e => sent.push(`${e.type} ${e.code}`) }, innerWidth: 390, innerHeight: 844, addEventListener() {},
+    window: { dispatchEvent: e => sent.push(`${e.type} ${e.code}`) }, innerWidth: 390, innerHeight: 844, addEventListener: (type, fn) => { page[type] = fn; },
     KeyboardEvent: class { constructor(type, f) { Object.assign(this, f, { type }); } }, PointerEvent: class { constructor(type, f) { Object.assign(this, f, { type }); } },
   };
   const old = Object.fromEntries(Object.keys(fake).map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
@@ -71,6 +73,7 @@ test('the dock grows with the modules and leaves with the finger', () => inBrows
   createDock(t).start();
   assert.equal(t.state.shown, true);
   assert.deepEqual(t.keys(), ['menu', 'view']);
+  assert.deepEqual(t.state.help().map(k => k.label), ['Menu', 'View'], 'the help lists the same');
   t.actions.push({ id: 'build.toggle', defaults: ['KeyB'] });
   t.on.bus['world:enter']();
   assert.deepEqual(t.keys(), ['menu', 'view', 'build']);
@@ -100,6 +103,22 @@ test('input.press is used as soon as the kernel has it', () => {
   const called = [], t = pretend({ actions: [{ id: 'camera.next', defaults: ['KeyV'] }], press: id => called.push(id) });
   inBrowser(t.sent, () => { createDock(t).start(); press(t.button('view')); });
   assert.deepEqual([called, t.sent], [['camera.next'], []]);
+});
+
+test('a finger that begins on a key of the dock and moves turns the view, and presses nothing', () => {
+  const t = pretend(), key = { closest: () => key };
+  inBrowser(t.sent, () => {
+    createDock(t).start();
+    const { root } = t.on, finger = (type, x) => (root[type] ?? page[type])({ pointerType: 'touch', pointerId: 7, target: key, clientX: x, clientY: 400 });
+    const click = () => { let stopped = false; root.click({ target: key, preventDefault() {}, stopPropagation() { stopped = true; } }); return stopped; };
+    finger('pointerdown', 350); finger('pointermove', 344); finger('pointerup', 344);
+    assert.deepEqual([t.sent.length, click()], [0, false], 'a thumb that trembles still presses');
+    finger('pointerdown', 350); finger('pointermove', 330); finger('pointermove', 300);
+    assert.deepEqual([t.sent, click()], [['pointerdown', 'pointermove'], true], 'the picture has the finger from there on');
+    finger('pointerdown', 350); page.pointerup({ pointerId: 7 }); t.sent.length = 0;
+    root.pointerdown({ pointerType: 'touch', pointerId: 8, target: key, clientX: 350, clientY: 400 }); root.pointermove({ pointerId: 8, clientX: 300, clientY: 400 });
+    assert.equal(t.sent.length, 2, 'also after a card went away under a finger, which then goes up outside of the interface');
+  });
 });
 
 test('the dock uses the words of the menu', () => {

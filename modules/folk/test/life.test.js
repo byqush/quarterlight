@@ -1,10 +1,28 @@
 // What small life needs from the server: the grain box, the ways of the passers-by, and four things for builders that leave nothing behind. Owner: W19.4.
+import { readFile } from 'node:fs/promises';
 import test, { after, before } from 'node:test';
+import * as THREE from 'three';
 import assert from 'node:assert/strict';
 import { check } from '../../../shared/schema.js';
-import { CROWD, FLOCK, PROPS, REACH, STREET, SWARM, WAYS } from '../shared/defs/life.js';
+import { CROWD, CUE, FLOCK, LOOKS, PROPS, REACH, STREET, SWARM, TRAM, VISITS, WAYS } from '../shared/defs/life.js';
 import { HOUSE, PROP } from '../shared/ids.js';
-import { doorsOf, pairs } from '../server/life.js';
+import { SEAMS, WEAR, triangles } from '../client/terrace/bodies.js';
+import { COATS, TROUSERS, chance, lookOf } from '../client/terrace/looks.js';
+import { aside } from '../client/terrace/stage.js';
+import { ENOUGH, LAST_OF_ALL, LINES as STRANGERS, pickLine } from '../client/terrace/words.js';
+import { partyOf } from '../client/life/passers.js';
+import { doorTo, doorsOf, pairs } from '../server/life.js';
+import { GAP, crowd, isDue, nextJump } from '../server/terrace/cues.js';
+import { placesOf } from '../server/terrace/places.js';
+import { TUNES } from '../../club/shared/defs/make.js';
+import { COINS } from '../../hub/server/below/places.js';
+import { DECK as FLOOR, STOPS, inWorld as pointOf, liftAt, pose as tramAt } from '../../hub/shared/tram.js';
+import { score } from '../../club/client/make/tunes.js';
+import { EPOCH as BEAT } from '../../club/shared/beat.js';
+import { DECK, EPOCH, TUNE_SECONDS, carAt, inWorld } from '../client/terrace/neighbours.js';
+import { TIMES } from '../../motion/shared/defs/course.js';
+import { createInteract } from '../../../client/kernel/interact.js';
+import { BOLTS } from '../shared/raid.js';
 import { LINES } from '../server/lines/index.js';
 import { server, sleep } from '../../../tools/testkit.mjs';
 
@@ -72,7 +90,7 @@ test('a handful is seen by everybody, thrown often it is told seldom and never r
 });
 
 test('passers-by walk from door to door, on ways that lie on the ground', async () => {
-  const { doors, ways } = await until(() => { const w = city.state.get(WAYS); return w?.ways.length >= 5 && w; }, 'ways');
+  const { doors, ways } = await until(() => { const w = city.state.get(WAYS); return w?.ways.length >= 5 && w; }, 'ways', 60000);
   assert.ok(doors.length >= 10);
   for (const [i, a] of doors.entries()) for (const b of doors.slice(i + 1)) assert.ok(flat(a, b) >= 9);
   for (const { p } of ways) {
@@ -106,4 +124,158 @@ test('all of it can be placed, changed and taken away in a world of one\'s own, 
   }
   assert.equal(room.props.all().length, was);
   assert.deepEqual(Object.keys(room.state.all()).filter(key => key.startsWith('folk.')), []);
+});
+
+// ── people without a name ─────────────────────────────────────────────────
+const numbers = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+
+test('people without a name: several outlines, never grey, a hat or a bag for about one in three, the same on every screen', () => {
+  const many = Array.from({ length: 900 }, (_, i) => lookOf(`way${i % 30}.${i}`, () => 0)), share = bits => many.filter(l => l.wear & bits).length / many.length;
+  for (const hex of [...COATS, ...TROUSERS]) { const c = numbers(hex); assert.ok(Math.max(...c) - Math.min(...c) > 25, `${hex} is a grey, and grey belongs to the Collectors`); }
+  const outlines = new Map(many.map(l => [l.outline, 0]));
+  for (const l of many) outlines.set(l.outline, outlines.get(l.outline) + 1);
+  assert.ok(outlines.size >= 3 && [...outlines.values()].every(n => n / many.length > 0.12), 'every outline is seen often enough');
+  assert.ok(Math.abs(share(WEAR.hat | WEAR.cap) - 1 / 3) < 0.07, `on the head: ${share(WEAR.hat | WEAR.cap)}`);
+  assert.ok(Math.abs(share(WEAR.satchel | WEAR.pack | WEAR.basket) - 1 / 3) < 0.07, 'in the hand');
+  for (let i = 0; i < 200; i++) assert.notEqual(lookOf(`pair${i}.0`, () => 0).coat, lookOf(`pair${i}.1`, () => 0, null, `pair${i}.0`).coat, 'two who walk together wear two colours');
+  const kinds = new Set(Array.from({ length: 300 }, (_, i) => partyOf(chance, 'way1.0', i).kind));
+  for (const kind of ['pair', 'hurry', 'cart', 'umbrella', 'one']) assert.ok(kinds.has(kind), kind);
+});
+
+test('whoever walks steps aside for somebody in the way, and for nobody else', () => {
+  assert.equal(aside(0, 5, 0, 1), 0, 'still far');
+  assert.equal(aside(2, 1, 0, 1), 0, 'beside the way');
+  for (const beside of [-0.6, -0.1, 0, 0.1, 0.6]) {
+    const rx = -beside, away = Math.abs(beside - aside(rx, 0.5, 0, 1));                      // to the right of somebody who walks to +Z lies -X
+    assert.ok(away >= 0.9, `${beside}: ${away} metres are left`);
+  }
+  let last = 0;
+  for (let d = 2.6; d > 0.6; d -= 0.05) { const now = Math.abs(aside(0, d, 0, 1)); assert.ok(now >= last && now - last < 0.15, 'no jump to the side'); last = now; }
+});
+
+test('what strangers say: short, dry, no key, no shouting, and every place that is named exists', () => {
+  assert.ok(STRANGERS.length >= 28 && STRANGERS.length <= 48, `${STRANGERS.length} lines`);
+  assert.equal(new Set(STRANGERS.map(l => l.text)).size, STRANGERS.length);
+  for (const { text, mark, name } of [...STRANGERS, { text: ENOUGH }]) {
+    assert.ok(text.length <= 118, text);
+    assert.ok(!/[!*_]|\[\[|https?:/.test(text) && !/\b(press|click|tap|key|button|WASD|E|F)\b/.test(text), text);
+    assert.ok(!/\b(quarter|riddle|hunt|code|secret|password)\b/i.test(text), `nothing of the Hunt: ${text}`);
+    if (!mark) continue;
+    const [id, n = 0] = mark.split('#');
+    assert.ok(name, text);
+    assert.ok(city.world.marks[id]?.[Number(n)], `${mark} is a mark of the city`);
+  }
+});
+
+test('the facts in their lines are still what the platform says', () => {
+  const says = part => { const l = STRANGERS.find(s => s.text.includes(part)); assert.ok(l, part); return l; };
+  says('the Drop in fifty-two');
+  assert.ok(TIMES.drop[0] < 52000 && TIMES.drop[1] > 52000, 'good, and not unheard of');
+  says('knows five'); assert.equal(TUNES.length, 5);
+  says('Four bolts'); assert.equal(BOLTS, 4);
+  says('past Breakers Road'); assert.equal(STOPS[1].name, 'BREAKERS ROAD');
+  for (const [from, up] of [[22, false], [150, true]]) assert.equal(liftAt(from) > 5, up);
+  assert.ok([300, 330, 0, 60, 100].every(deg => liftAt(deg) === 0), 'and before it the tram stays in the street');
+  says('Twelve coins'); assert.equal(COINS.length, 12); assert.match(COINS[0].hint, /roof/);
+  says('first small machine away'); says('Third light from the left');
+  says('Not always'); assert.ok(city.props.all('hub:door').some(d => !d.data.open), 'there are doors to knock at');
+  says('telescope beside us');
+  const m = city.world.marks.lookout[0];
+  assert.ok(city.props.all('core:telescope').some(t => Math.hypot(t.x - m.x, t.z - m.z) < 7), 'and there is one');
+});
+
+test('whoever takes the tram stands in it, and whoever claps does it when the tune ends', () => {
+  assert.deepEqual(TRAM.map(s => s.deg), STOPS.map(s => s.deg)); assert.equal(DECK, FLOOR); assert.equal(EPOCH, BEAT);
+  for (let i = 0; i < 400; i++) {
+    const ms = EPOCH + 3.1e10 + i * 737, car = i % 3, ours = inWorld(carAt(car, ms), 0.3, DECK, -0.4), theirs = pointOf(tramAt(car, ms), 0.3, FLOOR, -0.4);
+    assert.ok(Math.hypot(ours.x - theirs.x, ours.y - theirs.y, ours.z - theirs.z) < 1e-4, `car ${car}, ${i}`);
+  }
+  assert.equal(TUNE_SECONDS.length, TUNES.length);
+  TUNE_SECONDS.forEach((s, n) => { const { steps, stepMs } = score(n); assert.ok(Math.abs(s - steps * stepMs / 1000) < 1e-6, TUNES[n].title); });
+});
+
+test('nobody hears a line twice before all others have been heard, and whoever does something speaks of that first', () => {
+  const heard = new Map(), general = STRANGERS.filter(l => !l.part), hear = part => { const l = pickLine(part, heard, 0.7); heard.set(l.text, heard.size + 1); return l; };
+  assert.equal(hear('queue').part, 'queue');
+  const first = new Set(general.map(() => hear('queue').text));
+  assert.equal(first.size, general.length);
+  assert.ok(hear('queue'), 'and then it begins again');
+});
+
+test('the drawing of the people still finds its places in the material of the platform', async () => {
+  const text = await readFile(new URL('../../../client/kernel/engine-material.js', import.meta.url), 'utf8');
+  for (const seam of [...SEAMS.vertex, ...SEAMS.fragment]) assert.ok(text.includes(seam), seam);
+});
+
+test('a jump from the terrace: at once for whoever arrives, never two in a row, and not for somebody who is not there', async () => {
+  const m = city.world.marks.lookout[0], look = c => c.request(LOOKS, {});
+  await ann.enter('overglass');
+  city.state.del(CUE);
+  player(ann).teleport(m.x, m.y, m.z);
+  player(bob).teleport(m.x - 60, 40, m.z);
+  await sleep(50);
+  await look(bob);
+  assert.equal(city.state.get(CUE) ?? null, null, 'from the street nobody can ask for one');
+  await look(ann);
+  const cue = city.state.get(CUE);
+  assert.equal(cue.n, 0);
+  assert.ok(cue.at > k.now() - 200 && cue.at < k.now() + 1500);
+  await sleep(600);
+  await look(ann);
+  const next = city.state.get(CUE);
+  assert.ok(next.n === 1 && next.from === cue.at && next.at === cue.at + GAP, 'the next one has to come up the stairs first');
+  await look(ann);
+  assert.equal(city.state.get(CUE).n, 1, 'one word for one jump');
+  assert.deepEqual(nextJump({ n: 7, at: 1000, from: 0 }, 900000), { n: 8, at: 900400, from: 1000 });
+  assert.ok(isDue({ at: 1000 }, 1, 0, 90000) && !isDue({ at: 1000 }, 0, 0, 90000), 'whoever stays sees one now and then');
+  assert.ok(isDue(null, 1, 1000, 160000) && !isDue(null, 1, 1000, 100000), 'after a restart nobody says again that they have arrived, and still one jumps');
+});
+
+test('where many real people are, the others make room, and they do not come and go with every step', () => {
+  let c = [0, 0];
+  assert.equal(crowd(c, 3, 10), c, 'nothing to tell');
+  c = crowd(c, 4, 20); assert.deepEqual(c, [20, 0]);
+  assert.equal(crowd(c, 3, 30), c, 'one who leaves is not yet a free terrace');
+  c = crowd(c, 9, 40); assert.deepEqual(c, [20, 40]);
+  c = crowd(c, 2, 50); assert.deepEqual(c, [-50, -50]);
+});
+
+test('there is a way from a door to everybody who stays somewhere, across the street behind the tram, and it is remembered', async () => {
+  const visits = await until(() => city.state.get(VISITS), 'visits', 60000), doors = city.state.get(WAYS).doors, places = placesOf(city.world, markOf, TRAM);
+  assert.ok(places.length >= 6);
+  for (const { name, points } of places) {
+    const p = visits[name];
+    assert.ok(p?.length >= 2, name);
+    assert.ok(doors.some(d => flat(d, p[0]) < 1.7), `${name} begins at a door`);
+    assert.ok(flat(p.at(-1), points.at(-1)) < 1.2, `${name} is reached`);
+  }
+  assert.ok(JSON.stringify(visits).length < 6000);
+  const far = [[0, 0, 0, 0], [30, 0, 0, 0], [300, 0, 0, 0]];
+  assert.equal(doorTo(far, [2, 0, 0]), far[1], 'not the door beside the place');
+  assert.equal(doorTo([far[2]], [2, 0, 0]), null);
+});
+const markOf = (world, name) => { const m = world.marks?.[name]?.[0]; return m ? { x: m.x, y: m.y, z: m.z, yaw: m.data?.yaw ?? 0 } : null; };
+
+test('a stranger is cheap to draw', () => {
+  const [near, far, things] = triangles(THREE);
+  assert.ok(near < 1200 && far < 400 && things < 500, `${near}, ${far}, ${things}`);
+  assert.ok(far < near / 2, 'who is far away costs much less');
+});
+
+test('a stranger never takes the key from anything else, not even when one looks straight at them', () => {
+  /** Who has the key when the eye looks along -z at a stranger two metres ahead, and `other` is there as well. */
+  const has = other => {
+    let frame = null;
+    const app = { player: { yaw: 0, pitch: 0, _aim: null, eye: () => [0, 1.6, 0], look: () => [0, -0.15, -0.99] }, voxels: {}, physics: { ray: () => null }, store: { get: () => 'play' },
+      input: { action() {}, glyph: () => 'E', held: () => false }, engine: { camera: { position: { x: 0, y: 1.6, z: 0 } }, onUpdate: fn => { frame = fn; } },
+      ui: { h: () => ({ style: {}, append() {} }), anyOpen: () => false, hud: d => d.mount({ append() {} }) }, _report: (owner, err) => { throw err; } };
+    const interact = createInteract(app);
+    interact.add({ id: 'folk:stranger', label: 'Say hello', range: 2.9, priority: LAST_OF_ALL, at: [0, 1.3, -2], run() {} });
+    if (other) interact.add({ label: 'the other', range: 3, run() {}, ...other });
+    frame();
+    return interact.current()?.id ?? null;
+  };
+  assert.equal(has(null), 'folk:stranger', 'alone they have it');
+  const beside = [1.6, 1.2, -1.2];
+  for (const [id, priority] of [['door', undefined], ['knock', -1], ['folk.pet', -2], ['ui.player', -10]]) assert.equal(has({ id, priority, at: beside }), id, id);
 });

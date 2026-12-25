@@ -1,7 +1,8 @@
 // W07.3: the atlas (M), the page of a world, the world chooser.
 //   sky.js   the night sky     layout.js   where a light stands     list.js   the same worlds as a list     page.js   the page of one world
+import { houseAt } from '../../shared/house.js';
 import { TABS } from '../../shared/messages.js';
-import { createList, count, madeBy } from './list.js';
+import { OFFLINE, createList, count, madeBy } from './list.js';
 import { createSky, defineSounds } from './sky.js';
 import { mountPage } from './page.js';
 
@@ -25,7 +26,8 @@ export function setupAtlas(app, c) {
   // ── the atlas ─────────────────────────────────────────────────────────────
   /** The words beside a light. */
   function about(l) {
-    const lines = [h('b', null, l.name), h('span', { class: l.mine || l.builds ? 'is-mine' : l.house ? 'is-house' : '' }, l.hub ? 'The city. Everybody arrives here' : madeBy(l))];
+    const place = houseAt(l.slug), lines = [h('b', null, l.name), h('span', { class: l.mine || l.builds ? 'is-mine' : l.house ? 'is-house' : '' }, l.hub ? 'The city. Everybody arrives here' : place?.does ?? madeBy(l))];
+    if (place?.line) lines.push(h('span', null, place.line));
     if (l.closed) lines.push(h('span.dim', null, l.closed === 'private' ? 'Private' : 'Unlisted', l.lit ? '' : ', not lit yet'));
     else if (!l.lit) lines.push(h('span.dim', null, 'Not lit yet'));
     if (l.friends) lines.push(h('span.is-friend', null, l.friends.length === 1 ? `${l.friends[0]} is there` : `${l.friends.join(', ')} are there`));
@@ -49,6 +51,7 @@ export function setupAtlas(app, c) {
       clearTimeout(timer);
       const mine = ++turn;
       let pause = FRESH[0];
+      if (!app.net.online) { if (!sky.size) { trouble.hidden = false; trouble.replaceChildren(h('p', { role: 'status' }, OFFLINE)); } return; }      // net:back looks again
       try {
         const { lights } = await c.ask('sky');
         if (closed || mine !== turn) return;
@@ -57,13 +60,14 @@ export function setupAtlas(app, c) {
         if (lights.length > 500) pause = FRESH[1];
       } catch (err) {
         if (closed || mine !== turn) return;
+        if (!app.net.online) { look(); return; }
         if (!sky.size) { trouble.hidden = false; trouble.replaceChildren(h('p', null, err.message), h('button', { onclick: look }, 'Try again')); }
         else app.log.debug('The sky could not be brought up to date:', err.message);
       }
       timer = setTimeout(look, pause);
     }
     const soon = () => { clearTimeout(timer); timer = setTimeout(look, 400); };
-    const offs = [app.bus.on('worlds:card', soon), app.bus.on('panel:close', ({ id }) => { if (id.startsWith('worlds-') && id !== 'worlds-atlas') soon(); })];
+    const offs = [app.bus.on('worlds:card', soon), app.bus.on('net:back', look), app.bus.on('panel:close', ({ id }) => { if (id.startsWith('worlds-') && id !== 'worlds-atlas') soon(); })];
     look();
     return { focus: () => sky.focus(), stop() { closed = true; clearTimeout(timer); for (const off of offs) off(); sky.stop(); } };
   }
@@ -71,7 +75,7 @@ export function setupAtlas(app, c) {
   function mountList(el, focus) {
     const box = h('div.worlds-atlas-list');
     el.append(box);
-    const list = createList(app, c, box, { state: memory, tabs: TABS, choose: card => page.open(card.id), autofocus: focus, make: true });
+    const list = createList(app, c, box, { state: memory, tabs: TABS, choose: card => page.open(card.id), autofocus: focus, make: true, guide: true });
     return { focus: () => box.querySelector('.tabs [aria-selected=true]')?.focus(), stop: list.stop };
   }
 

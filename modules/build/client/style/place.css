@@ -93,12 +93,38 @@
 .calm .build-bar { animation: none; }
 .calm .build-needle { transition: none; }
 
-/* ── fingers ─────────────────────────────────────────────────────────────────────────────────────────────── */
-.build-bar.is-touch :is(.build-slot kbd, .build-keys, .build-done) { display: none; }                 /* the dock has a key for leaving */
-/* an entry that goes two ways: its left half is less, its right half is more */
-.build-bar.is-touch .is-pair::before { content: '\2212'; color: var(--bulb); font-weight: 700; }
-.build-bar.is-touch .is-pair::after { content: '+'; color: var(--bulb); font-weight: 700; }
-.build-bar.is-touch .build-strip button.build-key { height: var(--touch); padding: 0 0.7rem; font-size: var(--t-sm); }
+/* ── large text ──────────────────────────────────────────────────────────────────────────────────────────────
+   Whoever sets the text to Large or Huge has fewer letters beside each other, and every tool and the name of the block still have to be there. The bar
+   measures its own room in letters: first it gives up what the strip above says as well, then the tools and the name each get a line. */
+@media (min-width: 761px) and (min-height: 481px) {
+  .build-bar { container-type: inline-size; width: min(52vw, 45rem); }
+}
+/* while something is carried, its name takes the room of two tools */
+@container (max-width: 45rem) {
+  .is-doing .build-top > .build-cap { display: none; }
+  .is-doing .build-tool.build-tool { min-width: 2rem; padding: 0 0.35rem; }
+}
+@container (max-width: 42rem) {
+  .build-top { gap: 0.25rem; }
+  .build-top > .build-cap { display: none; }
+  .build-cabinet .build-tool { min-width: 2rem; padding: 0 0.35rem; }
+  .build-cabinet .build-step { width: 2rem; }
+}
+@container (max-width: 37rem) {
+  .build-top { flex-wrap: wrap; row-gap: 0.3rem; }
+  .build-tools { flex: 1 1 calc(100% - 6rem); }
+  .build-done { order: 1; }
+  .build-held { order: 2; flex-basis: 8rem; text-align: left; }
+  .build-steps { order: 3; }
+  .build-cabinet .build-step { height: 1.8rem; }
+  .is-doing .build-tools { gap: 1px; }
+  .is-doing .build-tool.build-tool { min-width: 1.6rem; padding: 0 0.2rem; }
+  .is-doing .build-doing { padding: 0 0.4rem; margin-right: 0.1rem; }
+  /* the plate of the brush or the ground reaches down beside the strip then: the strip stays left of it */
+  #ui:has(:is(.build-co, .terrain-ground):not([hidden])) .build-strip { max-width: calc(100vw - 33rem); }
+}
+
+/* fingers have a part of their own: style/thumbs.css */
 
 /* A narrow window or an upright phone: the bar takes the whole lower edge, in three rows that a thumb can hit. */
 @media (max-width: 760px) {
@@ -123,24 +149,12 @@
   .build-cabinet .build-slot { flex: 1 1 0; width: auto; }
 }
 
+/* Upright, the bar has the lower edge for itself. */
+@media (max-width: 760px) and (orientation: portrait) { #ui[data-mode=build] .layer.is-hud.is-hud { padding-bottom: max(var(--s2), var(--safe-b)); } }
+
 .build-tools.goes-right { -webkit-mask-image: linear-gradient(to left, transparent, #000 2.6rem); mask-image: linear-gradient(to left, transparent, #000 2.6rem); }
 .build-tools.goes-left { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.6rem); mask-image: linear-gradient(to right, transparent, #000 2.6rem); }
 .build-tools.goes-left.goes-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.6rem calc(100% - 2.6rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2.6rem calc(100% - 2.6rem), transparent); }
-
-/* Upright, everything that lives at the lower edge stands on top of the bar: the round touch buttons of the kernel, the dock, the chat. */
-@media (max-width: 760px) and (orientation: portrait) {
-  #ui[data-mode=build] .layer.is-hud.is-hud { padding-bottom: max(var(--s2), var(--safe-b)); }
-  #ui[data-mode=build] > [aria-label='Touch controls'] { bottom: calc(var(--build-lift, 12rem) - 0.75rem) !important; }
-  /* a third line in the strip lifts only the round buttons: there is room below the dock, but above it stand the first steps */
-  #ui[data-mode=build][data-device=touch] [data-hud='shell.dock'] { bottom: calc(196px + min(var(--build-lift, 12rem), 16.6rem)); }
-  #ui[data-mode=build] .shell-dock.shell-dock { grid-template-columns: 1fr 1fr; }
-  #ui[data-mode=build][data-device=touch] .at-bottom-left.at-bottom-left { padding-bottom: 134px; }
-  /* a prompt has the height of the round buttons then: it stays left of the one for jumping (28 px from the edge, 82 wide) */
-  #ui[data-mode=build][data-device=touch] [data-hud='interact'] { align-self: stretch; margin-right: calc(118px - var(--s5)); }
-  #ui[data-mode=build][data-device=touch] [data-hud='interact'] > button { text-align: left; }
-  /* USE is only there together with a prompt, does the same and would lie under it: the prompt itself is the button */
-  #ui[data-mode=build][data-device=touch] .touch-key.is-use { display: none !important; }
-}
 
 /* A phone held sideways: no height to give away. The bar gets as flat as it can, between the two thumbs. */
 @media (max-height: 480px) and (min-width: 761px), (max-height: 480px) and (orientation: landscape) {

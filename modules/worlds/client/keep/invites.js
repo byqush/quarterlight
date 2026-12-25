@@ -102,7 +102,22 @@ export function setupInvites(app, c) {
       seconds: Math.max(2, (d.until - app.net.now()) / 1000), onYes: answer(true), onNo: answer(false), onGone: gone,
     }));
   });
-  app.bus.on('net:lost', () => { for (const close of cards.values()) close(); cards.clear(); });
+  // ── somebody said yes, and I am somewhere else ──────────────────────────
+  // The card of a party that moves on, for one person: a clock of six seconds, and then the server takes me there.
+  let along = null;                                           // takes the card away
+  c.on('follow', d => {
+    along?.();
+    if (d.off) return;
+    const left = () => String(Math.max(0, Math.ceil((d.at - app.net.now()) / 1000))), count = h('b.worlds-call-count', { 'aria-hidden': 'true' }, left());
+    const timer = setInterval(() => { count.textContent = left(); }, 200), over = () => { clearInterval(timer); along = null; };
+    const answer = go => async () => { over(); if (go) ui.closeAll(); await c.ask('along', { go }); };
+    const close = question({
+      id: 'worlds:along', face: count, title: d.title, text: 'You are coming along.', tone: 'bulb', urgent: true, sound: 'worlds:keep-call', yes: 'Go now', no: 'Stay',
+      seconds: Math.max(1, (d.at - app.net.now()) / 1000), onYes: answer(true), onNo: answer(false), onGone: over,
+    });
+    along = () => { over(); close(); };
+  });
+  app.bus.on('net:lost', () => { for (const close of cards.values()) close(); cards.clear(); along?.(); });
 
   // ── on other players ────────────────────────────────────────────────────
   const near = p => !!app.players.get(p.id);

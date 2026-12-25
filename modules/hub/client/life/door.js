@@ -16,7 +16,21 @@ function fan(m, wide, y, high, z) {
   m.o(0.13, 0.022, FRAME, 0, y, z + 0.015, null, Math.PI);
 }
 
-function closed(m, color) {
+// SHUT in strokes on a grid of three by five: [left, bottom, width, height] of every bar.
+const SHUT = [
+  [[0, 4, 3, 1], [0, 2, 3, 1], [0, 0, 3, 1], [0, 3, 1, 1], [2, 1, 1, 1]], [[0, 0, 1, 5], [2, 0, 1, 5], [1, 2, 1, 1]], [[0, 1, 1, 4], [2, 1, 1, 4], [0, 0, 3, 1]], [[0, 4, 3, 1], [1, 0, 1, 4]],
+];
+/** A card on a string, a little crooked: somebody hung it there in a hurry to get home. */
+function card(m, y) {
+  const w = 0.56, h = 0.27, lean = -0.05, dot = 0.032, turn = [0, 0, lean], c = Math.cos(lean), s = Math.sin(lean);
+  const on = (x, up, z, bw, bh, d, color) => m.b(bw, bh, d, color, x * c - up * s, y + x * s + up * c, z, turn);
+  on(0, 0, 0.115, w, h, 0.012, '#f5ecdd'); on(0, 0, 0.112, w + 0.04, h + 0.04, 0.008, '#8a2f35');
+  SHUT.forEach((bars, i) => { for (const [x, up, bw, bh] of bars) on(-0.225 + i * 0.12 + (x + bw / 2) * dot, -0.08 + (up + bh / 2) * dot, 0.123, bw * dot, bh * dot, 0.006, '#241a38'); });
+  for (const k of [-1, 1]) m.b(0.008, 0.24, 0.006, '#241a38', k * 0.1, y + 0.23, 0.11, [0, 0, k * 0.95]);
+  m.s(0.016, BRASS, 0, y + 0.3, 0.115);
+}
+
+function closed(m, color, shut) {
   const dark = shade(color, -0.35), light = shade(color, 0.12), w = 1.1, h = 2.2, y = 0.08;
   m.e(1.5, 0.08, 0.46, '#b9b2a6', 0, 0.04, 0.2);                                          // the step
   m.b(w, h, 0.05, color, 0, y + h / 2, 0.04);
@@ -34,6 +48,7 @@ function closed(m, color) {
   m.e(2.0, 0.1, 0.18, FRAME, 0, y + h + 0.05, 0.07);
   fan(m, 1.86, y + h + 0.1, 0.5, 0.03);
   m.e(2.0, 0.09, 0.2, FRAME, 0, 2.925, 0.08);
+  if (shut) card(m, y + 1.58);
 }
 
 function open(m, color) {
@@ -49,4 +64,4 @@ function open(m, color) {
   m.e(2.0, 0.09, 0.18, FRAME, 0, 2.93, 0.04);
 }
 
-export const door = (m, { color, open: isOpen }) => (isOpen ? open : closed)(m, color);
+export const door = (m, { color, open: isOpen, card: shut }) => (isOpen ? open(m, color) : closed(m, color, shut));

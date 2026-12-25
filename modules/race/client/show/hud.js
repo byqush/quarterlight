@@ -4,8 +4,9 @@
 // only when something reads differently: the clock ten times a second, the speed at most fifteen times.
 import { MSG } from '../../shared/ids.js';
 import { DRIVE } from '../../shared/defs/drive.js';
-import { clock, nextGate } from '../../shared/track.js';
+import { clock, nextGate, onTrack } from '../../shared/track.js';
 import { placeText } from '../../shared/defs/control.js';
+import { bendAt } from '../../shared/places.js';
 
 const SPLIT = 2800;                          // ms a split stays
 const WRONG = 1.5, TURNED = 0.35;            // seconds in the wrong direction until it is said, and back in the right one until it goes
@@ -17,7 +18,7 @@ const KMH = 3.6, FULL = DRIVE.boost * KMH;   // km/h at which the arc is full
 /** 0:42.3 while it runs: hundredths nobody can read would only flicker. */
 export const running = ms => { const t = Math.max(0, Math.floor(ms / 100)), s = Math.floor(t / 10); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.${t % 10}`; };
 /** The difference to my best, with its sign. */
-export const against = ms => `${ms <= 0 ? '\u2212' : '+'}${(Math.abs(ms) / 1000).toFixed(2)}`;
+export const against = ms => `${Math.abs(ms) < 5 ? '\u00b1' : ms < 0 ? '\u2212' : '+'}${(Math.abs(ms) / 1000).toFixed(2)}`;
 
 /**
  * 1: along the track, -1: against it, 0: standing, or nobody can say. cart: of shared/drive.js. run: RUN.
@@ -27,6 +28,7 @@ export function headingOf(track, run, cart) {
   const v = Math.hypot(cart.vx, cart.vy, cart.vz);
   if (v < AGAINST) return 0;
   if (cart.on === 'air') return 0;
+  if (cart.on === 'road' && !onTrack(track, run, cart.ribbon)) return 0;              // on another road one is lost, and drive.js says so
   const r = cart.on === 'road' ? cart.ribbon : null, way = r ? (track.house ? 1 : track.flow?.get(r.id) ?? 0) : 0;
   if (r && way) {
     r.at(cart.s, frame);
@@ -42,8 +44,8 @@ export function headingOf(track, run, cart) {
 const frame = {};
 
 export function createHud(race) {
-  const { app } = race, { ui, input } = app, { h } = ui, el = {}, parts = {}, seen = { on: false, speed: -1, fill: -1, charge: -1, level: '', time: '', place: '', wrong: false, racing: false };
-  let speedAt = 0, wrong = 0, right = 0, splitTimer = 0, splits = 0, lapAt = 0, lap = 0, places = null;
+  const { app } = race, { ui, input } = app, { h } = ui, el = {}, parts = {}, seen = { on: false, speed: -1, fill: -1, charge: -1, level: '', time: '', place: '', wrong: false, racing: false, device: '' };
+  let speedAt = 0, wrong = 0, right = 0, splitTimer = 0, splits = 0, lapAt = 0, lap = 0, places = null, was = null, mark = 0;      // mark: how far behind my best I was where this bend began, null: nobody knows
 
   // ── the parts ───────────────────────────────────────────────────────────
   const svg = (tag, attrs, ...children) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...children); return e; };
@@ -90,29 +92,46 @@ export function createHud(race) {
     el.panel.classList.toggle('is-strip', at !== 'laps');
     el.panel.hidden = !seen.racing;
     for (const id of ['corner', 'laps']) parts[id].show(seen.racing && id === at);
-    // Held upright, the thumb has its buttons where the dial would be, so it goes up to the strip.
-    if (at === 'strip') el.strip.prepend(el.gauge); else el.dial.append(el.gauge);
-    parts.strip.show(seen.on && at === 'strip' && (seen.racing || !race.run));             // the card of the race hangs there until it starts
-    parts.gauge.show(seen.on && at !== 'strip');
+    // On glass, held upright or as large as a tablet, the thumb has its buttons where the dial would be, so it goes up to the strip.
+    seen.device = input.device;
+    const up = at === 'strip' || (at === 'laps' && seen.device === 'touch');
+    if (up) el.strip.prepend(el.gauge); else el.dial.append(el.gauge);
+    parts.strip.show(seen.on && up && (seen.racing || !race.run));                         // the card of the race hangs there until it starts
+    parts.gauge.show(seen.on && !up);
   }
   for (const m of [upright, flat]) m.addEventListener('change', settle);
 
   // ── what a message changes ──────────────────────────────────────────────
   function openRun(run) {
-    splits = run.splits.length; lap = run.lap; lapAt = lapStart(run);
+    splits = run.splits.length; ({ lap, lapAt } = run);
     seen.time = '';
+    was = at(run); mark = splits ? null : 0;
     clearTimeout(splitTimer);
     el.split.className = 'race-show-split'; el.split.textContent = '';
     el.best.textContent = run.best ? `Your best ${clock(run.best)}` : 'First time on this road';
     write(run);
   }
-  /** ms at which the lap began that I drive now. */
-  function lapStart(run) { const per = run.gates; return run.lap > 1 ? run.splits[(run.lap - 1) * per - 1] ?? 0 : 0; }
+  const at = ({ lap, branch, gate }) => ({ lap, branch, gate });
+  /** One gate further. The name of a bend comes as it begins, and once there is a best run, what the bend has cost against it as it ends: that is how one learns a road. */
+  function passed(run, before) {
+    const i = run.splits.length - 1, ms = run.splits[i], best = run.against[i], behind = best ? ms - best : null, one = i === before, track = race.track(run.track), look = track && one ? bendAt(track, was, run) : null;
+    was = at(run);
+    if (behind !== null) el.best.textContent = Math.abs(behind) < 5 ? 'Level with your best' : `${(Math.abs(behind) / 1000).toFixed(2)} ${behind > 0 ? 'behind' : 'ahead of'} your best`;
+    if (run.lap > lap) {                                                              // a whole lap: its own time, and how it stands against my best
+      say(`Lap ${lap}  ${clock(ms - lapAt)}`, best ? (ms <= best ? 'is-fast' : 'is-slow') : 'is-even');
+      ({ lap, lapAt } = run);
+    } else if (!look) { if (behind !== null) say(against(behind), behind <= 0 ? 'is-fast' : 'is-slow'); } else if (look.begins) {
+      // Whoever has stopped for somebody has not lost that time.
+      if (!run.best) say(look.begins, 'is-even'); else if (behind !== null && mark !== null && !(run.helped && look.bend === 'lay-by')) say(`${look.bend} ${against(behind - mark)}`, Math.abs(behind - mark) < 5 ? 'is-even' : behind < mark ? 'is-fast' : 'is-slow');
+    }
+    if (!one) mark = null; else if (look?.begins) mark = behind;
+  }
   function write(run) {
     const once = run.laps < 2;                          // a road that is driven once has no laps to count, so it says its name
     el.word.textContent = once ? race.track(run.track)?.title ?? 'The race' : 'Lap';
     el.lap.textContent = once ? '' : String(run.lap);
     el.laps.textContent = once ? '' : `/ ${run.laps}`;
+    el.panel.classList.toggle('is-once', once);
     el.way.style.setProperty('--done', String(Math.round(Math.min(1, run.gate / Math.max(1, run.gates)) * 100) / 100));
   }
   function say(text, tone) {
@@ -129,12 +148,9 @@ export function createHud(race) {
     if (old?.race !== run.race || run.startAt !== old.startAt) { openRun(run); settle(); return; }
     write(run);
     if (run.splits.length <= splits) return;
-    const i = run.splits.length - 1, ms = run.splits[i], best = run.against[i];
+    const before = splits;
     splits = run.splits.length;
-    if (run.lap > lap) {                                                              // a whole lap: its own time, and how it stands against my best
-      say(`Lap ${lap}  ${clock(ms - lapAt)}`, best ? (ms <= best ? 'is-fast' : 'is-slow') : 'is-even');
-      lap = run.lap; lapAt = ms;
-    } else if (best) say(against(ms - best), ms <= best ? 'is-fast' : 'is-slow');
+    passed(run, before);
   });
   app.net.on(MSG.order, d => { places = d; });
 
@@ -182,10 +198,11 @@ export function createHud(race) {
     frame(cart, dt) {
       if (!seen.on) { seen.on = true; settle(); seen.speed = seen.fill = seen.charge = -1; }
       const now = performance.now();
+      if (seen.device !== input.device) settle();
       if (now - speedAt >= SLOW) {
         speedAt = now;
         const kmh = Math.round(Math.hypot(cart.vx, cart.vy, cart.vz) * KMH), fill = Math.round(Math.min(1, kmh / FULL) * STEPS), charge = cart.drift ? Math.round(Math.min(1, cart.charge) * STEPS) : 0;
-        const level = cart.boost > 0 ? 'is-pushed' : cart.drift && cart.charge >= 1 ? 'is-full' : cart.drift && cart.charge >= 0.5 ? 'is-half' : '';
+        const level = cart.rub > 0.3 ? 'is-rubbed' : cart.boost > 0 ? 'is-pushed' : cart.drift && cart.charge >= 1 ? 'is-full' : cart.drift && cart.charge >= 0.5 ? 'is-half' : '';
         if (kmh !== seen.speed) el.speed.textContent = String(seen.speed = kmh);
         if (fill !== seen.fill) { seen.fill = fill; el.fill.style.strokeDashoffset = String(ARC - fill / STEPS * ARC); }
         if (charge !== seen.charge) { seen.charge = charge; el.charge.style.strokeDashoffset = String(ARC - charge / STEPS * ARC); }

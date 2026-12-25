@@ -1,6 +1,6 @@
 // The thread behind vault.js and tape.js. Whatever would hold up the game happens here: looking through a whole copy, drawing a world from
 // above, and finding every difference between two moments of a tape. It reads the live database through a line of its own that cannot write,
-// and there only the tables of the tape. Owner: W20.2.
+// and there only the tables of the tape. Only sync opens it otherwise, and changes nothing in it either. Owner: W20.2.
 //
 //   finish { file }                    a fresh copy becomes one single file and is checked   -> { ok, text, worlds, people, bytes }
 //   check  { file }                                                                           -> { ok, text }
@@ -8,6 +8,7 @@
 //   diff   { db, world, from, to, near }  what turns "from" into "to"                         -> { cells, things: { remove, add, change } }
 //   more   { world }                   the next cells of that difference, or null at the end   -> Uint16Array [x, y, z, cell, ...]
 //   enough { world }                   nobody wants the rest
+//   sync   { db }                      what was written lies on the disk itself, and not only with Windows: a power cut takes nothing of it
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { parentPort } from 'node:worker_threads';
@@ -140,6 +141,10 @@ const JOBS = {
     return done ? null : value;
   },
   enough({ world }) { paths.delete(world); },
+  sync({ db: file }) {
+    const db = new DatabaseSync(file);
+    try { db.exec('PRAGMA busy_timeout = 2000; PRAGMA synchronous = FULL'); db.prepare('PRAGMA wal_checkpoint(PASSIVE)').all(); } finally { db.close(); }
+  },
 };
 
 parentPort.on('message', ({ id, name, job }) => {

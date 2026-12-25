@@ -25,6 +25,7 @@ export const MSG = {
   leave: 'club.lanes.leave',               // { id } -> {}
   result: 'club.lanes.result',             // server to player: { id, run, score, best, rank, full, counts }
   step: 'club.step',                       // { id, row, step, on } one cell of a sequencer -> {}
+  along: 'club.along',                     // { who } dance along with a regular of the Float, -1 = stop -> {}. The others see it in player.extra['club.along']
   play: 'club.play',                       // { id, note } a note block was struck -> {}
   played: 'club.played',                   // server to the others: { id, note, by }
 };
@@ -36,9 +37,15 @@ export const SCHEMA = {
   ready: { id: 'id' },
   hits: { id: 'id', run: 'int:0..9999999', notes: { list: { list: 'num:-100000..100000', min: 2, max: 2 }, min: 1, max: 40 } },
   leave: { id: 'id' },
+  along: { who: 'int:-1..11' },
   step: { id: 'id', row: 'int:0..15', step: 'int:0..31', on: 'bool' },
   play: { id: 'id', note: 'int:0..36' },
 };
+
+/** Public field of a player: the number of the regular they dance along with. */
+export const ALONG_KEY = 'club.along';
+/** And where they looked when it began, radians: the regular comes to that side of them, on every screen the same. */
+export const ALONG_WAY = 'club.along.way';
 
 /** Room state, seen by everybody in the room and there for late arrivals. */
 export const STATE = {

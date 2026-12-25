@@ -5,7 +5,7 @@ import { MSG, STATE } from '../../shared/ids.js';
 import { HURRY, lasts, poseAt, stand, yawTo } from '../../shared/walk.js';
 import { REACH, TIME, manAt, sees } from '../../shared/raid.js';
 
-const NUMBERS = [14, 23, 27, 31, 38, 41, 46, 52, 58, 63, 67, 74, 79, 85, 92, 96];
+const NUMBERS = [14, 17, 23, 27, 31, 34, 38, 41, 46, 49, 52, 58, 63, 67, 71, 74, 79, 85, 88, 92, 96];
 const LONGEST = 18;                           // seconds a way may take: whoever has far to go walks faster
 const FASTEST = 4.6;                          // m/s
 const APART = 1100;                           // ms between two who leave the office
@@ -18,12 +18,17 @@ const LINES = {
   pulled: ['That is company property.', 'I shall have to fill in a form.', 'This will be missing in the books.', 'I was told this could not happen.'],
   over: ['Office hours are over.', 'We close now. The meters stay.'],
   stamp: ['Your card, please. Thank you.', 'Noted. Stamped. Good evening.', 'One moment. There. In triplicate.'],
+  why: ['Somebody has lit a sign here. There is a charge for that.', 'A new light. That has to go on the list.'],
+  bolts: ['Please leave the bolts alone. Both of them.', 'The sign is off. Everything is in order now.'],
+  first: ['Kindly note the meter.'], bolt: ['That is company property.'], form: ['I shall have to fill in a form.'],
 };
 
 const round = v => Math.round(v * 100) / 100;
 
 /**
  * on.hung(man): his hood is up. on.tighten(man): he has worked on the meter for a while. on.next(man): the door he should go to now, or null to stay.
+ * For a first visit (raid/first.js): on.aside(door) is where he steps when the hood hangs; there he only looks on, and he carries no bag. on.extra goes into his state.
+ * On the great evening (great/evening.js) the meters hang already, so there is no on.hung. on.eyes(man): somebody of the city who talks to him, { id, x, z }, or null.
  */
 export function createMen(folk, room, on) {
   const { k } = folk, men = new Map(), pose = {};
@@ -33,8 +38,11 @@ export function createMen(folk, room, on) {
   const where = (man, out = {}) => poseAt(man.leg, now(), out);
   function show(man, leg) {
     man.leg = leg;
-    room.state.set(STATE.collector(man.no), { ...leg, bag: man.bag, busy: man.doing === 'hang' || man.doing === 'busy' });
+    room.state.set(STATE.collector(man.no), { ...leg, bag: man.bag, busy: man.doing === 'hang' || man.doing === 'busy', ...on.extra });
   }
+  /** Numbers nobody in this city wears right now: more than one party may be out. */
+  const unused = () => NUMBERS.filter(no => !room.state.get(STATE.collector(no)));
+  const made = (no, door, t0, said) => ({ no, door, bag: !on.aside, doing: 'walk', next: 'hang', until: 0, look: null, talked: false, order: 0, before: 0, turned: 0, shown: '', said, t0, leg: null });
   function say(man, kind) {
     const list = LINES[kind], at = where(man, pose);
     room.send(MSG.bubble, { id: `collector-${man.no}`, text: list[hash(man.no, kind, man.said++) % list.length], ms: 3600 }, { near: [at.x, at.y, at.z, HEARD] });
@@ -73,6 +81,8 @@ export function createMen(folk, room, on) {
   };
   /** While he stands guard: whoever holds his look keeps it for as long as they stay before him; otherwise the nearest one he can see. */
   function watch(man) {
+    const friend = on.eyes?.(man);
+    if (friend) { const at = where(man, pose); man.look = null; man.until = now() + 1000; turn(man, yawTo(at.x, at.z, friend.x, friend.z)); return; }       // as long as somebody talks to him he forgets the bolts
     const held = man.look && room.players.get(man.look);
     let best = held && inView(man, held) ? held : null;
     if (!best) {
@@ -91,8 +101,9 @@ export function createMen(folk, room, on) {
       if (man.next === 'hang') start(man, 'hang', TIME.hang); else start(man, 'guard', TIME.guard);
       return;
     }
-    if (man.doing === 'guard') watch(man);
+    if (man.doing === 'guard') { watch(man); if (on.aside) return; }
     if (now() < man.until) return;
+    if (man.doing === 'hang' && on.aside) { on.hung(man); say(man, 'first'); go(man, on.aside(man.door), 'guard', 900); return; }
     if (man.doing === 'hang') { on.hung(man); say(man, 'hung'); start(man, 'guard', TIME.guard); return; }
     if (man.doing === 'busy') on.tighten(man);
     const door = on.next(man);
@@ -106,18 +117,29 @@ export function createMen(folk, room, on) {
   return {
     /** doors: where each of them goes, { x, y, z, yaw, ... }. from: the mark in the office. at: server time at which the first one leaves. */
     send(doors, from, at, seed) {
-      const free = NUMBERS.slice();
+      const free = unused();
       office = [from.x, from.y, from.z];
       over = false;
       doors.forEach((door, i) => {
         const no = free.splice(hash(seed, i) % free.length, 1)[0], side = (i % 2 ? 0.7 : -0.7);
-        const man = { no, door, bag: true, doing: 'walk', next: 'hang', until: 0, look: null, talked: false, order: 0, before: 0, turned: 0, shown: '', said: hash(seed, no) % 7, t0: at, leg: null };
+        const man = made(no, door, at, hash(seed, no) % 7);
         man.leg = stand(from.x + Math.cos(from.yaw) * side, from.y, from.z - Math.sin(from.yaw) * side, from.yaw + Math.PI);
         men.set(no, man);
         show(man, man.leg);
-        go(man, manAt(door), 'hang', i * APART);
+        go(man, manAt(door), on.hung ? 'hang' : 'guard', i * APART);
       });
     },
+    /** One man who stands beside his door already. Answers his number. */
+    post(door, from, seed) {
+      const free = unused(), no = free[hash(seed) % free.length], man = made(no, door, 0, 0), [x, y, z] = on.aside(door);
+      office = [from.x, from.y, from.z];
+      man.leg = stand(round(x), round(y), round(z), round(door.yaw + Math.PI));
+      men.set(no, man);
+      start(man, 'guard', 0);
+      return no;
+    },
+    /** All of them say this, one of LINES. */
+    speak(kind) { for (const man of men.values()) say(man, kind); },
     tick() { if (men.size) for (const man of men.values()) think(man); },
     get: no => men.get(no) ?? null,
     where,
@@ -137,10 +159,14 @@ export function createMen(folk, room, on) {
       }
       say(man, 'stamp');
     },
+    /** Somebody asks him something. He says a line of this kind, and looks at them if he only stands there. */
+    answer(man, player, kind) { if (man.doing === 'guard') man.look = player.id; say(man, kind); },
     /** The bag is open: he goes home. */
     pull(man) { man.bag = false; say(man, 'pulled'); leave(man, 900); },
     /** All of them go home, with their bags. */
-    home() { if (over) return; over = true; let i = 0; for (const man of men.values()) if (man.next !== 'gone') { say(man, 'over'); leave(man, 600 + i++ * 500); } },
+    home(kind = 'over') { if (over) return; over = true; let i = 0; for (const man of men.values()) if (man.next !== 'gone') { say(man, kind); leave(man, 600 + i++ * 500); } },
+    /** These go home, the others stay. */
+    part(test, kind = 'over') { let i = 0; for (const man of men.values()) if (man.next !== 'gone' && test(man)) { if (!i) say(man, kind); leave(man, 400 + i++ * 500); } },
     /** The first one who looks at this player from near by, or null. */
     watching(player) { for (const man of men.values()) if (man.bag && man.doing === 'guard' && inView(man, player, 4)) return man; return null; },
     all: () => men.values(),

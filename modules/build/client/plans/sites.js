@@ -3,7 +3,7 @@
 import { ORDER } from '../../../../shared/constants.js';
 import { LIMIT, MSG, TONE } from '../../shared/ids.js';
 import { unpackClip } from '../../shared/clip.js';
-import { POUR_MS, Progress, REACH, gapTo, noteOf, readBits } from '../../shared/raising.js';
+import { POUR_MS, Progress, REACH, gapTo, noteOf, readBits, standsIn } from '../../shared/raising.js';
 import { strike } from './sounds.js';
 
 const SEEN = 110;                        // metres at which a ghost is drawn
@@ -12,10 +12,13 @@ const REST = 110;                        // ms between two rebuilds
 const BEAT = POUR_MS + 70;               // between two pours: the server's limit and some room for a bumpy line
 const FRESH = 8000;                      // a Raising younger than this is news
 const FRIENDS = 60;                      // metres at which the pouring of others is shown
+const FEET = 80, AGAIN = 600;            // so few missing blocks can all lie under people; and ms until the hand tries again
+const MARKS = 4, LAST = 20;              // so many people who stand in the way get a frame, and so many of the last blocks
 
 export function createSites(app, core, finale) {
   const { bus, net, voxels } = app, sites = new Map();
-  let clock = 0, builtAt = 0, flow = null, asked = false, lastPour = 0, framed = false;
+  let marked = null;                     // the site whose places are framed right now: the nearest one
+  let clock = 0, builtAt = 0, flow = null, asked = false, lastPour = 0, held = 0, told = false, framed = false;
 
   const mine = id => id === app.store.get('me')?.id;
   const changed = () => bus.emit('build:sites', {});
@@ -25,7 +28,7 @@ export function createSites(app, core, finale) {
   function news(view) {
     const known = sites.get(view.id);
     if (known) { known.view = view; changed(); return known; }
-    const site = { view, clip: null, progress: null, slabs: [], shown: false, off: null, startAt: view.finale || 0 };
+    const site = { view, clip: null, progress: null, slabs: [], away: [], shown: false, off: null, startAt: view.finale || 0 };
     sites.set(view.id, site);
     site.off = app.interact.add({
       id: `build.site.${view.id}`, range: REACH, priority: 1, at: () => handAt(site), label: () => (app.input.device === 'touch' ? 'Pour blocks' : 'Hold to pour blocks'),
@@ -61,7 +64,38 @@ export function createSites(app, core, finale) {
     hide(site);
     finale.play(site.view, site.clip, startAt);
   }
+  /**
+   * Where nobody should stand, from the beginning: whoever stands in a place that is still missing sees it framed in red, for the rest is poured around them
+   * and at the end the last blocks have nowhere to go. And the last blocks of all, each in its own light: in a tall gate nobody finds eight of them by eye.
+   */
+  function marks(site) {
+    const { progress: p } = site, last = p.last(LAST), away = [];
+    let n = 0;
+    for (const v of app.players.all()) {
+      const body = v.me ? app.player : v, box = gapTo(site.view.at, site.view.size, body.x, body.y, body.z) < 1 ? p.under(body) : null;
+      if (!box) continue;
+      away.push({ me: v.me, name: v.name });
+      if (n < MARKS) core.frames.set(`plans.stand.${n++}`, box, { color: TONE.rose, fill: true, width: 1.4 });
+    }
+    for (; n < MARKS; n++) core.frames.set(`plans.stand.${n}`, null);
+    for (let i = 0; i < LAST; i++) {
+      if (i * 3 >= last.length) { core.frames.set(`plans.last.${i}`, null); continue; }
+      const cell = last.slice(i * 3, i * 3 + 3);
+      core.frames.set(`plans.last.${i}`, { min: cell, max: cell }, { color: TONE.bulb, fill: true });
+    }
+    site.away = away;
+    marked = site;
+  }
+  function unmark() {
+    if (!marked) return;
+    for (let i = 0; i < MARKS; i++) core.frames.set(`plans.stand.${i}`, null);
+    for (let i = 0; i < LAST; i++) core.frames.set(`plans.last.${i}`, null);
+    marked.away = [];
+    marked = null;
+  }
+
   function hide(site) {
+    if (marked === site) unmark();
     for (const s of site.slabs) if (s.drawn) { voxels.ghost(s.id, null); s.drawn = false; s.dirty = true; }
     core.frames.set(`plans.site.${site.view.id}`, null);
     site.shown = false;
@@ -124,18 +158,26 @@ export function createSites(app, core, finale) {
   function begin(site) {
     if (flow === site && app.input.device === 'touch') { stop(); return; }      // a finger cannot hold a key: one tap begins, the next one ends
     flow = site;
+    held = 0; told = false;
     pour();
   }
   function stop() { flow = null; }
+  /** Is all that is missing where somebody stands? Then the hand stays at it and goes on by itself as soon as they have stepped aside. */
+  function onlyFeet({ progress }) {
+    const rest = progress.last(FEET), people = app.players.all().map(v => (v.me ? app.player : v));
+    for (let i = 0; i < rest.length; i += 3) if (!people.some(p => standsIn(p, rest[i], rest[i + 1], rest[i + 2]))) return false;
+    return rest.length > 0;
+  }
 
   async function pour() {
     const site = flow, now = performance.now();
-    if (!site || asked || now - lastPour < BEAT) return;
+    if (!site || asked || now - lastPour < BEAT || now < held) return;
     asked = true; lastPour = now;
     const e = app.player.eye(), l = app.player.look();
     try { await net.request(MSG.POUR, { site: site.view.id, at: [e[0] + l[0] * 3, e[1] + l[1] * 3, e[2] + l[2] * 3] }); } catch (err) {
-      if (flow === site && !site.startAt) { app.ui.toast(err.message, { kind: 'warn' }); app.audio.play('ui:error'); }
-      stop();
+      const waits = flow === site && !site.startAt && onlyFeet(site);
+      if (flow === site && !site.startAt && !told) { app.ui.toast(err.message, { kind: 'warn' }); app.audio.play('ui:error'); }
+      if (waits) { held = performance.now() + AGAIN; told = true; } else stop();
     }
     asked = false;
   }
@@ -181,6 +223,9 @@ export function createSites(app, core, finale) {
         const { at, size } = site.view;
         core.frames.set(`plans.site.${site.view.id}`, { min: at, max: at.map((v, i) => v + size[i]) }, { color: TONE.teal, exact: true, width: 0.8 });
       }
+      const near = nearest(REACH * 2);
+      if (marked && marked !== near) unmark();
+      if (near?.shown) marks(near);
     }
     const now = performance.now();
     if (now - builtAt > REST) for (const site of sites.values()) if (site.shown && build(site)) { builtAt = now; break; }
@@ -188,13 +233,18 @@ export function createSites(app, core, finale) {
     framed = sites.size > 0;
   }, ORDER.UI);
 
+  function nearest(within) {
+    let best = null, gap = within;
+    for (const s of sites.values()) { const d = gapOf(s); if (d <= gap) { gap = d; best = s; } }
+    return best;
+  }
+
   return {
     all: () => [...sites.values()].map(s => s.view),
-    /** The site one stands at, or null: { view, gap }. */
+    /** The site one stands at, or null: { view, gap, pouring, rising, away }. away: who stands where blocks belong, [{ me, name }]. */
     nearest(within) {
-      let best = null, gap = within;
-      for (const s of sites.values()) { const d = gapOf(s); if (d <= gap) { gap = d; best = s; } }
-      return best && { view: best.view, gap, pouring: flow === best, rising: best.startAt > 0 };
+      const best = nearest(within);
+      return best && { view: best.view, gap: gapOf(best), pouring: flow === best && performance.now() >= held, rising: best.startAt > 0, away: best.away };
     },
   };
 }

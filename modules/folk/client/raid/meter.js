@@ -1,4 +1,4 @@
-// What Amalgam hangs on a door, as one sees and touches it: a heavy cloth over the marquee, a grey meter on the right post, the bell of the office,
+// What Amalgam hangs on a door, as one sees and touches it: a heavy cloth over the marquee, a grey meter on a foot beside the right post, the bell of the office,
 // and the bag on a Collector's back. Owner: W19.5.
 //
 // The cloth is a tent of rings around the marquee. Its folds are part of the shape, so it costs one draw call and no animation while it hangs.
@@ -12,7 +12,8 @@ const RINGS = [
   [3.98, 2.0, 0.71, 0.05], [3.82, 1.955, 0.665, 0.03], [3.74, 1.955, 0.665, 0.03], [3.6, 2.02, 0.73, 0.075], [3.32, 2.09, 0.8, 0.1],
 ];
 const DIAL = { y: 0.13, z: 0.135, r: 0.17, from: Math.PI * 0.82, to: Math.PI * 0.18 };         // relative to the box of the meter; angles from right to left
-const BOX = [1.5, 1.3, 0.5];
+const BOX = [2.4, 1.3, 0.5];                  // its dial is METER in shared/raid.js
+const POST = -0.9;                            // the post of the door, from the box: two arms hold on to it
 const CORNERS = [[-0.19, 0.29], [0.19, 0.29], [0.19, -0.29], [-0.19, -0.29]];                  // the bolts leave in this order from the end
 const FALL_MS = 1250, LIE_MS = 900;
 
@@ -61,28 +62,35 @@ export function createMeter(folk) {
     return out;
   }
 
+  /** Where no hood hangs. */
+  function bare(kit) { const out = kit.group(); out.userData = { ties: {}, words: {}, small: {} }; return out; }
+
   const angle = v => DIAL.from + (DIAL.to - DIAL.from) * v;
-  /** The box with the dial. Bolts that are out leave a hole. */
-  function box(kit, id, left, no) {
+  /** The box with the dial on its foot. Bolts that are out leave a hole; with the last one it lets go of the door. */
+  function box(kit, id, left, no, of = BOLTS, post = false) {
     const enamel = kit.mat({ color: ENAMEL, rough: 0.34 }), deep = kit.mat({ color: DEEP, rough: 0.34 }), brass = kit.mat({ color: BRASS, rough: 0.33, metal: 0.75 }), hole = kit.mat({ color: '#15131c', rough: 0.34 });
     const parts = kit.group(                                                                      // three finishes, so three draw calls
       kit.box(0.54, 0.78, 0.24, enamel, [0, 0, 0], { bevel: 0.045 }), kit.box(0.6, 0.07, 0.3, deep, [0, 0.42, 0]), kit.box(0.6, 0.05, 0.28, deep, [0, -0.41, 0]),
-      kit.box(0.62, 0.09, 0.62, deep, [0, 0.2, -0.36]), kit.box(0.62, 0.09, 0.62, deep, [0, -0.24, -0.36]),                        // the straps around the post
+      kit.cyl(0.05, 0.06, 0.92, deep, [0, -0.84, -0.02], 10), kit.box(0.46, 0.05, 0.4, deep, [0, -1.275, -0.02]),
       kit.box(0.2, 0.16, 0.03, brass, [0, -0.2, 0.125]), kit.box(0.022, 0.1, 0.02, hole, [0, -0.2, 0.14]),                          // the coin slot
       kit.box(0.24, 0.07, 0.02, kit.mat({ color: PALE, rough: 0.34 }), [0, -0.335, 0.12]),
-      kit.tube([[0.16, 0.44, -0.05], [0.2, 1.1, -0.1], [0.2, 2.1, -0.06]], 0.018, deep),
     );
+    if (post) parts.add(kit.box(0.1, 0.1, 1.4, deep, [0, 0.2, -0.8]), kit.box(0.1, 0.1, 1.4, deep, [0, -0.24, -0.8]));      // on the great evening it holds on to the post of a cable
+    else if (left > 0) {                                                                          // straps around the post, arms to it, and the wire up into the hood
+      for (const y of [0.2, -0.24]) parts.add(kit.box(0.62, 0.09, 0.62, deep, [POST, y, -0.36]), kit.box(0.4, 0.06, 0.08, deep, [POST / 2, y, -0.1]));
+      parts.add(kit.tube([[-0.16, 0.44, -0.05], [-0.24, 1.1, -0.1], [-0.45, 2.1, -0.06]], 0.018, deep));
+    }
     const rim = kit.cyl(DIAL.r + 0.03, DIAL.r + 0.03, 0.03, brass, [0, DIAL.y, 0.12], 26), glass = kit.cyl(DIAL.r, DIAL.r, 0.02, kit.mat({ color: '#efe6d2', rough: 0.5, glow: '#efe6d2', glowPower: 0.7 }), [0, DIAL.y, 0.132], 26);
     rim.rotation.x = glass.rotation.x = Math.PI / 2;
     parts.add(rim, glass, kit.ball(0.045, kit.mat({ color: LAMP, glow: LAMP, glowPower: 0.7 }), [0, 0.49, 0]));
-    CORNERS.forEach(([x, y], i) => {
+    CORNERS.slice(0, of).forEach(([x, y], i) => {
       const out = i >= left, bolt = kit.cyl(out ? 0.02 : 0.042, out ? 0.02 : 0.046, out ? 0.012 : 0.05, out ? hole : brass, [x, y, out ? 0.122 : 0.14], 6);
       bolt.rotation.x = Math.PI / 2;
       parts.add(bolt);
     });
     const out = kit.join(parts);
     if (left > 0) {
-      const [a, b] = field(id, left), arc = new THREE.Mesh(new THREE.RingGeometry(DIAL.r * 0.52, DIAL.r * 0.94, 14, 1, angle(b), angle(a) - angle(b)), kit.mat({ color: '#ff7a3d', glow: '#ff7a3d', glowPower: 1.1 }));
+      const [a, b] = field(id, left, of), arc = new THREE.Mesh(new THREE.RingGeometry(DIAL.r * 0.52, DIAL.r * 0.94, 14, 1, angle(b), angle(a) - angle(b)), kit.mat({ color: '#ff7a3d', glow: '#ff7a3d', glowPower: 1.1 }));
       arc.position.set(0, DIAL.y, DIAL.z + 0.012);
       const hand = kit.group(kit.box(0.014, DIAL.r * 0.94, 0.01, kit.mat({ color: '#241a38', rough: 0.5 }), [0, DIAL.r * 0.45, 0]));
       hand.position.set(0, DIAL.y, DIAL.z + 0.022);
@@ -98,7 +106,7 @@ export function createMeter(folk) {
 
   app.props.model('folk:meter', {
     build(kit, data, prop) {
-      const top = hood(kit), low = box(kit, prop?.id ?? 'meter', data.left, data.no), view = kit.group(top, low);
+      const top = data.post ? bare(kit) : hood(kit), low = box(kit, prop?.id ?? 'meter', data.left, data.no, data.of, data.post), view = kit.group(top, low);
       view.userData = { kit, top, low, left: data.left, born: app.engine.time, fresh: Boolean(prop) && folk.raid?.fresh?.() };
       return view;
     },
@@ -108,7 +116,7 @@ export function createMeter(folk) {
       if (u.left === prop.data.left) return;
       u.left = prop.data.left;
       app.engine.dispose(u.low);
-      u.low = box(u.kit, prop.id, prop.data.left, prop.data.no);
+      u.low = box(u.kit, prop.id, prop.data.left, prop.data.no, prop.data.of, prop.data.post);
       view.add(u.low);
       app.engine.lit(view);
     },
@@ -116,7 +124,7 @@ export function createMeter(folk) {
       const u = view.userData, hand = u.low.userData.hand;
       const d = Math.hypot(app.player.x - prop.x, app.player.z - prop.z), top = u.top.userData;           // from far away it is a cloth with a word on it
       u.low.visible = top.small.visible = d < 24; top.ties.visible = d < 40; top.words.visible = d < 80;
-      if (hand && u.low.visible) hand.rotation.z = angle(needle(prop.id, prop.data.left, folk.now())) - Math.PI / 2;
+      if (hand && u.low.visible) hand.rotation.z = angle(needle(prop.id, prop.data.left, folk.now(), prop.data.of)) - Math.PI / 2;
       if (!u.fresh) return;                                                 // thrown over: it falls from above and settles
       const k = Math.min(1, (t - u.born) / 0.55), s = 1 - (1 - k) ** 3;
       u.top.position.y = (1 - s) * 1.5;
@@ -148,9 +156,9 @@ export function createMeter(folk) {
   });
 
   // ── a hood that comes down ──────────────────────────────────────────────
-  /** The cloth slides forward off the marquee and folds up on the pavement; the meter drops beside the post. */
+  /** The cloth slides forward off the marquee and folds up on the pavement; the meter tips over backwards on its foot. */
   function drop(prop) {
-    const { kit } = app.props, top = hood(kit), low = box(kit, prop.id, 0, prop.data.no ?? 1), group = kit.group(top, low);
+    const { kit } = app.props, top = prop.data.post ? bare(kit) : hood(kit), low = box(kit, prop.id, 0, prop.data.no ?? 1, prop.data.of), group = kit.group(top, low);
     group.position.set(prop.x, prop.y, prop.z);
     group.rotation.y = prop.yaw;
     app.engine.scene.add(group);
@@ -166,9 +174,10 @@ export function createMeter(folk) {
       const flat = Math.max(0.05, 1 - down * 0.95) * Math.max(0.01, 1 - gone);
       f.top.position.set(0, (1 - down) * 3.3 - 3.3 * flat + (k < 1 ? Math.sin(slide * Math.PI) * 0.22 : 0), slide * slide * 0.95);
       f.top.scale.set(1 + down * 0.05, flat, 1 + down * 0.5);
-      f.low.position.set(BOX[0], Math.max(0.16, BOX[1] - (k * 1.6) ** 2 * 1.4), BOX[2] + Math.min(0.32, k * 0.5));
-      f.low.rotation.x = -Math.min(1, k * 1.5) * Math.PI / 2;
-      f.low.scale.setScalar(Math.max(0.01, 1 - gone));
+      const tip = Math.min(1, k * 1.5) ** 2 * Math.PI / 2, small = Math.max(0.01, 1 - gone);
+      f.low.position.set(BOX[0], (Math.cos(tip) * BOX[1] + Math.sin(tip) * 0.16) * small, BOX[2] - Math.sin(tip) * BOX[1]);
+      f.low.rotation.x = -tip;
+      f.low.scale.setScalar(small);
       if (gone >= 1) { app.engine.scene.remove(f.group); app.engine.dispose(f.group); falling.splice(i, 1); }
     }
   });

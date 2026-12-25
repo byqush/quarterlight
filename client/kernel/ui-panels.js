@@ -182,6 +182,8 @@ export function createPanels(app, layer, hooks) {
       .map(r => ({ id: r.d.id, label: r.d.menu.label, icon: r.d.icon, order: r.d.menu.order ?? 0, group: r.d.menu.group ?? 'play', action: r.d.key ? `panel.${r.d.id}` : null, run: () => { if (sideOf(r) !== 'center') closeCentre(); openRec(r); } }))
       .sort((a, b) => a.order - b.order),
     list: () => [...recs.values()].map(r => ({ id: r.d.id, title: r.d.title, size: r.d.size ?? 'md', side: sideOf(r), owner: r.owner, usable: !r.d.when || !!r.d.when(), open: data => openRec(r, data), close: () => closeRec(r) })),
+    /** The words that open the panel behind the action 'panel.<id>' in the menu, or '' when it has no line there. */
+    menuLabel: action => (action.startsWith('panel.') && recs.get(action.slice(6))?.d.menu?.label) || '',
     any: () => order.length > 0,
     /** What can be reached now, from left to right. */
     roots,

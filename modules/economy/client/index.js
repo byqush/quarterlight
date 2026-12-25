@@ -18,6 +18,7 @@ const PARTS = {
   board: () => import('./board.js'),               // W11.4
   trade: () => import('./trade.js'),               // W11.4
   artifacts: () => import('./artifacts.js'),       // W11.5
+  presents: () => import('./presents.js'),         // one present a day
 };
 const STYLES = ['economy', 'bag', 'shops', 'bench', 'board', 'artifacts'], STYLE_LIMIT = 4000;
 

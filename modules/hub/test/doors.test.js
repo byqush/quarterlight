@@ -2,6 +2,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { server, sleep } from '../../../tools/testkit.mjs';
+import { dropData, freshData } from '../../../tools/lib-server.mjs';
 import { play } from '../../../tools/play.mjs';
 
 let s, city;
@@ -88,6 +89,28 @@ test('the ring dresses its own twelve doors and no other', async () => {
   assert.equal(city.props.get(elsewhere.id).data.world, 'show:core:desert');
   assert.equal(city.props.get(empty.id).data.world ?? '', '');
   for (const p of [signed, elsewhere, empty]) city.props.remove(p.id);
+});
+
+test('after a restart every world has the door it had', async () => {
+  const data = freshData('ring'), ringOf = async st => {
+    const who = await st.client({ name: 'Uma' });
+    await who.enter('overglass');
+    const room = st.kernel.rooms.ofUser(who.me.id);
+    return { who, room, refs: () => room.props.all('core:portal').filter(p => !p.by && room.world.marks.portal.some(m => Math.hypot(m.x - p.x, m.z - p.z) < 1.5)).map(p => p.data.world) };
+  };
+  let st = await server({ only: ['core', 'hub'], data });
+  try {
+    const first = await ringOf(st), made = [];
+    for (const name of ['Third lamp', 'Second lamp', 'First lamp']) {
+      made.push(await st.kernel.worlds.create({ name, template: 'core:void', ownerId: first.who.me.id, visibility: 'public' }));
+      for (let i = 0; i < 100 && !first.refs().includes(made.at(-1).id); i++) await sleep(50);
+    }
+    const before = first.refs();
+    assert.ok(made.every(w => before.includes(w.id)), 'all three have a door');
+    await st.stop();
+    st = await server({ only: ['core', 'hub'], data });
+    assert.deepEqual((await ringOf(st)).refs(), before);
+  } finally { await st.stop(); dropData(data); }
 });
 
 test('in the browser: my name on my door, the world maker for who has none, and sixty signs in three calls', { timeout: 600000 }, async () => {

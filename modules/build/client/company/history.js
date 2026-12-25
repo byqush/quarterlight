@@ -9,6 +9,7 @@ import { OP as WIRE, decodeEdits } from '../../../../shared/protocol.js';
 import { LIMIT, TONE } from '../../shared/ids.js';
 import { bodiesNow, bodyIn } from '../bodies.js';
 import { BUSY, wait } from '../pace.js';
+import { leave, leftBehind, unpack } from './remember.js';
 import { stepSign } from '../place/signs.js';
 
 const PACE = 60;                          // ms between two slices, as in client/edit.js
@@ -55,6 +56,7 @@ export function createHistory(app, core, sounds) {
   let undos = [], redos = [], jobs = [], lost = [], running = false, held = null, current = null, seq = 0, trip = 0, hintAt = 0, showUntil = 0;
   const flights = new Map();              // operation id -> what of mine is on its way to the server
   const theirs = new Map();               // cell key -> name of the friend who built there after me ('' when nobody knows)
+  const struck = new WeakSet();           // entries of which the server refused something: a near server answers before the mouse button is up, and so before push()
   const covered = new WeakMap();          // entry -> cells of friends that it wrote over: key -> { name, cell }
   const alias = new Map();                // id of a thing -> the id it has since it was put back
   const missing = new Map();              // id -> how a thing stood that a server that was cut off has forgotten
@@ -154,6 +156,7 @@ export function createHistory(app, core, sounds) {
       const cells = [];
       for (let i = f.start, end = f.start + f.count * 5; i < end; i += 5) cells.push(f.entry.cells[i], f.entry.cells[i + 1], f.entry.cells[i + 2], f.entry.cells[i + 4]);
       strike(f);
+      struck.add(f.entry);
       core.editor.refused?.(f.entry, cells, BUSY.test(reason ?? ''));
     }
     land(op);
@@ -450,9 +453,16 @@ export function createHistory(app, core, sounds) {
     missing.clear();
     clear();
   });
+  // The page closes: F5, or a tab that is gone for good. The last steps are kept for the next one, see remember.js.
+  let before = globalThis.window ? leftBehind() : null;
+  const whose = () => ({ me: app.store.get('me')?.id, world: app.store.get('world')?.id });
+  globalThis.window?.addEventListener('pagehide', () => { if (app.store.get('world')) leave({ ...whose(), undos, redos }, fresh); });
   bus.on('world:enter', ({ world }) => {
     if (held !== null && held !== world.id) { alias.clear(); missing.clear(); clear(); }
     held = null;
+    const was = before && unpack(before, { ...whose(), world: world.id });
+    before = null;
+    if (was && !undos.length && !redos.length) { undos = was.undos; redos = was.redos; news(); }
     for (const id of [...missing.keys()]) if (app.props.get(id)) missing.delete(id);             // the server still has it
   });
 
@@ -461,6 +471,7 @@ export function createHistory(app, core, sounds) {
       /** Is something of this entry still on its way to the server? */
       flying: entry => [...flights.values()].some(f => f.entry === entry),
       push(entry) {
+        if (struck.has(entry) && !alive(entry)) return;                       // nothing of it stands, so there is nothing to take back
         undos.push({ entry, n: ++seq, sum: null, things: null });
         redos = [];
         trim();

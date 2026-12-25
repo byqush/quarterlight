@@ -1,6 +1,8 @@
 // From the first block to the first house. Nobody finds out by looking at the bar that a held button draws a wall, or that a house is one hollow box,
 // so somebody who places one block after the other is told, one sentence at a time, and each only once the one before has been done.
 // Whoever does it without being told never hears of it. The sentences go through the service "shell", so they share one place with all other hints.
+import { spoken } from './signs.js';
+
 const FIRST_MS = 1400;                 // between a deed and the next sentence: first one sees what one has done
 const LONG = 14000;                    // ms a sentence stays, for it is to be read and done at the same time
 const TWICE = 8;                       // so many deeds later it is said once more, and then never again
@@ -10,22 +12,22 @@ const FLOOR = 4, ROOM = 3;             // blocks of a drawing that is more than 
 export const LESSONS = [
   {
     id: 'draw', keys: 'Look down at the ground, hold [[build.main]] and look along it: that draws a whole floor.',
-    touch: 'Look down, hold "Place" and look along the ground: that draws a whole floor.',
+    touch: 'Hold a finger on the ground until the ring is full, then drag: that draws a whole floor.',
   },
   {
     // "on that floor": from the side of something a drawing grows sideways. "before you let go": afterwards the wheel goes through the bar.
     id: 'house', keys: 'Now a house: draw on that floor again. Before you let go, [[build.prev]] makes it higher and [[build.extra]] makes it hollow.',
     pad: 'Now a house: draw on that floor again. Before you let go, a tap on [[build.prev]] makes it higher, and [[build.prev]] with [[build.pad.extra]] makes it hollow.',
-    touch: 'Now a house: draw on that floor again and, still holding, tap "Higher" and "Make it hollow".',
+    touch: 'Now a house: draw on that floor again. Before you let go, the other thumb taps "Higher" and "Make it hollow".',
   },
   {
     id: 'door', keys: 'Now a way in. Aim at the foot of the wall, hold [[build.alt]] and look a little higher.',
-    touch: 'Now a way in. Aim at the foot of the wall, hold "Take away" and look a little higher.',
+    touch: 'Now a way in. Tap "Take away", hold a finger on the foot of the wall and drag it up.',
   },
   {
     id: 'home', last: true, keys: 'That is a house. Lamps and benches for it lie on the shelf: [[panel.build.shelf]].',
     pad: 'That is a house. Lamps and benches for it lie on the shelf: [[build.prev]] with [[build.pad.shelf]].',
-    touch: 'That is a house. Lamps and benches for it lie on the shelf.',
+    touch: 'That is a house. Lamps and benches for it lie on the shelf: tap the material, then "Shelf".',
   },
 ];
 
@@ -70,13 +72,13 @@ export function createLesson(app, core) {
 
   const placing = () => core.active && core.tool()?.id === 'blocks';             // whoever has gone on to something else is not called back
 
-  // On a phone the sentence lies over the crosshair. Once somebody draws, the buttons above the bar say the rest.
-  const inTheWay = () => app.input.device === 'touch' && !!core.work;
+  // On a phone the sentence lies over what is being drawn. Once somebody draws, the buttons above the bar say the rest.
+  const inTheWay = () => core.glass && !!core.work;
 
   function say(lesson) {
     const { device } = app.input, world = store.get('world'), of = course;
     if (!placing() || world?.system) return;
-    const text = lesson[device] ?? lesson.keys;
+    const text = spoken(app, lesson[device] ?? lesson.keys);
     if (app.tryUse('shell')?.hint?.(`build.first.${lesson.id}`, text, { once: false, ms: lesson.last ? LONG / 2 : LONG, still: () => placing() && !inTheWay() && (lesson.last || !of.isDone(lesson.id)) })) { of.tell(lesson.id); save(); }
   }
 

@@ -186,3 +186,32 @@ the director looks at it and saves a version in git.
 
 - Script `.tmp/round4.js` with `.tmp/round4-args.mjs` (run script `.tmp/round4-run.js`, carries its arguments). 21 lines of work side by side, 28 steps, each followed by a second pair of eyes; at most 11 agents at once.
 - Nobody shares a file with anybody who works at the same moment. In the race, the building, the Hunt, the city and the raid one step follows the other in the same files.
+
+### Alone is not empty, result (2026-12-25)
+
+- 56 agents, 9.5 hours, no failure, 7,768 steps. Of 100 findings, more than half were cured as handed in; the rest held only after the second pair of eyes had mended them. Without the checkers a right click on a bush would have dug a hole in
+  the ground behind it, a couple in the club would have danced past each other, and the first visit of the Collectors would have sent somebody to the wrong door.
+- Nine things are new, each scored by somebody who had not built it: drivers of the house in the race 8.7, building with two thumbs 8.6, people in the streets 8.6, the hall of the Repair Shop and the last world 8.5, one present a day 8.4,
+  the regulars of The Float 8.4, the grey one can see and a first visit 8.3, the evening of every lamp 8.3, bends worth learning 7.5.
+- The evening of every lamp was won alone in four of four scripted runs (from the first dark lamp to the last line 247 to 286 seconds) and with three players; with 41 people at the Great Meter a frame took 16.8 ms at the 95th percentile. The server
+  may crash in any act.
+- The director went through the first ten minutes as a stranger afterwards and cured what only shows when everything runs together:
+  - The telephone on the terrace had no sign until one stood in front of it, and whoever stood still read their first sentence after 25 seconds. Now it is there after 8, says that a telephone is ringing and which keys walk there.
+  - The first letter of a name typed quickly was lost while the glass was still coming closer.
+  - Badges earned at the door lay over the first look at the city. They wait until somebody has walked a little.
+  - A new badge jumped in front of the result of a race, and anything that waited half a minute lay on top of it. Signs have one line now, and whoever is being read keeps the place.
+  - The question whether to keep a name covered the sunset at the end of the Hunt.
+  - A door in the ring kept its hood after a restart although another world had moved in behind it.
+  - On an upright phone the button that leaves the race lay beside the driving stick.
+- The guide says where to go now, and what happens in the city without being asked for.
+- Not changed, although somebody asked: the celebration of the last cabinet comes first and the quiet sunset after it; Sable Quill stays as fast as she is.
+- Known and left as they are: the hall of the Repair Shop draws up to 398 of 450 calls, so there is no room for more in it; the cables of the great evening are what one knows from a normal visit; whoever crashes in its minute of light loses the
+  rest of that minute; how many people a real crowd needs at the Great Meter is a guess; the hidden way on Small Change is hard on weak drivers.
+- The first second in the city stuttered: pictures of 35 to 200 ms, 534 ms of standing page together on the first arrival, and one picture of 134 to 250 ms at every door. Traces of the graphics process named three causes, and all three are cured:
+  - Things that join the world after the curtain brought shaders nobody had ordered, and three.js waited for each. A guard leaves such a thing out of the picture until its shader is built (`client/kernel/engine-programs.js`).
+  - The first picture of a world sent all of it to the graphics card at once. The first three pictures are drawn behind the curtain now, and it opens when the card has caught up (`engine._rehearse`). It stays closed 0.2 to 0.4 s longer for that.
+  - The great wheels of the city ordered their shader only when they were cut. They order it while the title stands.
+  Every arrival but the very first runs without one long picture now. The first one still loses about 300 ms, in pieces of 35 to 100: the browser builds its own programs for the interface then, and keeps them on the disk. The third visit of the same browser ran without a single long picture.
+- A test of the engine that failed every second time had been right: the shader for the shadow of two-sided things was missing among the samples, and was built in the middle of drawing.
+- The six journeys found one more: since this round the crosshair decides what is used and not the direction of the eyes, and the test tool still turned the eyes to a thing. It puts the crosshair on it now, as a person does (`face` in `tools/drive.mjs`).
+- 2,300 tests in 239 files, all six journeys complete, and the numbers of a quiet machine in `docs/BENCHMARKS.md`.

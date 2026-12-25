@@ -180,5 +180,5 @@ if (isMain(import.meta.url)) {
     for (const m of bad) console.log(`WRONG    ${m.title}: ${(m.text ?? '').split('\n')[0].slice(0, 160)}`);
     for (const m of open) console.log(`MISSING  ${m.title}: ${(m.text ?? '').slice(0, 160)}`);
     console.log(`\n${rel(file)}, ${(fs.statSync(file).size / 1048576).toFixed(1)} MB. Open it with a double click.`);
-  });
+  }, { words: false });
 }

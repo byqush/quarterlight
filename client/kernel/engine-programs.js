@@ -5,12 +5,14 @@
 //   order(thing)    everything a thing needs, at once. Answers with a function that says whether it is ready
 //   later(things)   one thing after the other, a few programs at a time: while somebody reads the title
 //   built(thing)    orders it and resolves when it can be drawn, with everything that has joined it meanwhile
+//   world(paint)    draws the world. What joined it later and is still being built is left out of this picture
 // What the world will need although nothing of it is there yet stands in engine-samples.js.
 import { BackSide, DoubleSide, FrontSide } from 'three';
 
 const AT_ONCE = 6;                      // programs being built while later() still has a list: more would be felt in the picture
 const MEET = 4;                         // programs met per picture. The first one waits until the card has caught up, the others then cost next to nothing
 const LOOK_AGAIN = 10;                  // ms between two questions whether everything is built
+const PATIENCE = 10000;                 // ms: after that a program is waited for in the old way, or a thing might stay out of sight for good
 
 /**
  * Deleting a program that is still being built makes the browser write "glGetProgramiv: Program object expected" into the console, because it asks
@@ -37,6 +39,48 @@ export function deletePatiently(gl) {
   };
 }
 
+/**
+ * Most of what comes alive in a world joins it after the curtain has opened: people, animals, machines, the first rocket. When one of them needs a program
+ * nobody has ordered, three.js orders it in the middle of the picture and waits for it, 30 to 120 ms each. Here the thing is left out instead, for the
+ * few pictures until its program is there. At this place three.js has not touched the graphics card yet, so nothing is half done.
+ * shadows() is called when things that were left out of the shadow map can be drawn into it: the map is kept, and would go on without them.
+ */
+export function createGuard(renderer, { lost, shadows, clock = () => performance.now() }) {
+  const NOT_YET = new Error('left out of this picture'), direct = renderer.renderBufferDirect, dark = new Set();
+  let on = false, seen = null;
+  function watch(p) {
+    const ask = p.getUniforms, until = clock() + PATIENCE;
+    p.getUniforms = () => {
+      if (on && !p.isReady() && clock() < until && !lost()) { NOT_YET.program = p; throw NOT_YET; }
+      p.getUniforms = ask;
+      return ask.call(p);
+    };
+  }
+  /** three.js begins a new list when the graphics card comes back after it was lost. */
+  function listen() {
+    seen = renderer.info.programs;
+    const { push } = seen;
+    seen.push = p => { watch(p); return push.call(seen, p); };
+  }
+  listen();
+  // around is null while a shadow map is drawn
+  renderer.renderBufferDirect = function (eye, around, geometry, material, object, group) {
+    try { direct.call(renderer, eye, around, geometry, material, object, group); } catch (err) {
+      if (err !== NOT_YET) throw err;
+      if (around === null) dark.add(err.program);
+    }
+  };
+  return paint => {
+    if (seen !== renderer.info.programs) { dark.clear(); listen(); }
+    if (dark.size) {
+      for (const p of dark) if (p.isReady()) dark.delete(p);
+      if (!dark.size) shadows();
+    }
+    on = true;
+    try { paint(); } finally { on = false; }
+  };
+}
+
 const SHADOW_SIDE = { [FrontSide]: BackSide, [BackSide]: FrontSide, [DoubleSide]: DoubleSide };       // which side of a thing three.js draws into the shadow map
 
 /** A thing with a shader of its own for the shadow map, as it looks there. three.js sets the side when it draws, and the side is a part of the program. */
@@ -55,11 +99,11 @@ const bodiesOf = thing => ({
   traverseVisible() {},                 // here three.js would look for lamps that the thing brings along: all light comes from the scene around it
 });
 
-/** scene and camera: those of the world. */
-export function createPrograms({ renderer, scene, camera, report }) {
+/** scene and camera: those of the world. shadows: draws the map of shadows anew. */
+export function createPrograms({ renderer, scene, camera, report, shadows = () => {} }) {
   const met = new WeakSet();            // programs whose first use is behind us
   let waiting = [];
-  const lost = () => renderer.getContext().isContextLost();
+  const lost = () => renderer.getContext().isContextLost(), world = createGuard(renderer, { lost, shadows });
   const missing = () => renderer.info.programs.filter(p => !p.isReady()).length;
 
   /** The lights around a thing are a part of its programs, so it is ordered for the scene it will stand in. */
@@ -84,6 +128,7 @@ export function createPrograms({ renderer, scene, camera, report }) {
 
   return {
     order,
+    world,
     /** things: objects, or functions that make one. */
     later(things) { waiting.push(...things); },
     /** Only the thing itself counts: other pictures that are being prepared at the same time, such as the mirror, must not hold up the world. */

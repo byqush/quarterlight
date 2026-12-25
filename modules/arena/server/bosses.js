@@ -225,6 +225,7 @@ class Hall {
     const now = this.run, n = now.bout.members.size, x = HALL.x + ((n % 4) - 1.5) * 3, z = HALL.in + (n >> 2) * 2;
     if (arena.fight.of(player)?.bout === now.bout) return { in: true };
     now.bout.join(player, { at: [x, G, z, 0] });
+    arena.news.begins(player.id, { kind: 'press' });
     if (!now.names.has(player.id)) now.names.set(player.id, { name: player.name, timed: now.boss.boss.phase < LATE, dealt: 0 });       // whoever comes back keeps what they did
     this.tell('fight');
     return { in: true };
@@ -232,13 +233,13 @@ class Hall {
   start() {
     const { room, arena } = this, run = this.run = { since: room.now + ENTER, names: new Map(), over: false, bout: null, boss: null };
     run.bout = arena.fight.open(room, {
-      kind: 'press', area: airOf([HALL.x0, HALL.z0, HALL.x1, HALL.z1], G, 12), most: MOST,
+      kind: 'press', area: airOf([HALL.x0, HALL.z0, HALL.x1, HALL.z1], G, 12), most: MOST, hold: true,
       on: {
         hurt: (t, blow, { dealt }) => { const who = t === run.boss && blow.by?.player && run.names.get(blow.by.id); if (who) who.dealt += dealt; },
         broken: t => { if (t === run.boss) this.won(run); },
         out: f => { run.bout.leave(f.player, 'out'); this.outside(f.player); },
         outside: f => { run.bout.leave(f.player, 'outside'); if (!run.over) f.player.send('notice', { text: 'You left the hall, and the fight with it. The bell takes you back in.', kind: 'info' }); },
-        leave: () => { if (!run.over) { if (run.bout.members.size) this.tell('fight'); else this.lost(run); } },
+        leave: (f, why) => { arena.news.ends(f.id); if (room.closed && !run.over) arena.news.later(f.id, arena.news.stopped({ kind: 'press' })); else if (why === 'line' && !run.over) arena.news.tell(f.id, 'You were offline for too long and are out of the fight against the Press. Ring the bell, and it comes again.'); if (!run.over) { if (run.bout.members.size) this.tell('fight'); else this.lost(run); } },
       },
     });
     run.boss = arena.bosses.spawn(run.bout, 'press', [HALL.x, G, HALL.back], { people: 1 });
@@ -258,6 +259,7 @@ class Hall {
       if (who.dealt) try { economy?.reward(id, { coins: BOSSES.press.worth }, 'You broke the Press', `arena:${run.bout.id}:${id}`); } catch (err) { k.log.error('the prize of the Press:', err); }
     }
     run.over = true;
+    for (const id of run.bout.members.keys()) this.arena.news.ends(id);
     this.last = { ms, names: all.map(([, who]) => who.name), at: room.now, record };
     this.tell('won');
     for (const f of run.bout.members.values()) if (f.state === 'down') this.arena.fight.up(f);              // it is over, nobody has to lie there

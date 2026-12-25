@@ -52,7 +52,7 @@ export function keyLabel(text) {
 // ── gamepad, standard mapping ─────────────────────────────────────────────
 export const PAD_BUTTONS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'LS', 'RS', 'Up', 'Down', 'Left', 'Right'];
 const PAD_ALIASES = { SELECT: 'Back', VIEW: 'Back', SHARE: 'Back', MENU: 'Start', OPTIONS: 'Start', L1: 'LB', R1: 'RB', L2: 'LT', R2: 'RT', L3: 'LS', R3: 'RS', CROSS: 'A', CIRCLE: 'B', SQUARE: 'X', TRIANGLE: 'Y' };
-const PAD_LABELS = { Back: 'View', Start: 'Menu', LS: 'Left stick', RS: 'Right stick', Up: 'D-pad up', Down: 'D-pad down', Left: 'D-pad left', Right: 'D-pad right' };
+const PAD_LABELS = { Back: 'View', Start: 'Menu', LS: 'Press left stick', RS: 'Press right stick', Up: 'D-pad up', Down: 'D-pad down', Left: 'D-pad left', Right: 'D-pad right' };
 
 /** Any common spelling of a gamepad button ('dpad-up', 'L1', 'a') as one of PAD_BUTTONS, or null. */
 export function padButton(name) {

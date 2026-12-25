@@ -15,7 +15,7 @@ function next({ started = true, won = [], missing = [], given = null, finale = n
     state: { started, traces: [], quarters: won.map(id => ({ id })), given, finale },
     trials: TRIALS.map(id => ({ id, title: TITLE[id], riddle: `riddle of ${id}`, solved: won.includes(id), missing: missing.includes(id) ? `${TITLE[id]} is not on this server.` : null })),
     nextOf: id => ({ text: `next of ${id}.`, go: { world: id, label: 'Go' } }),
-    seenShop: true, first: 'lookout', folk: true, friend: null, others: 0, world: null, ...more,
+    seenShop: true, first: 'lookout', folk: true, friend: null, others: { here: [], away: 0 }, world: null, ...more,
   });
 }
 const THREE = ['nerve', 'memory', 'craft'], FOUR = [...THREE, 'fourth'];
@@ -27,7 +27,7 @@ test('nothing found yet: the ringing on the terrace', () => {
 });
 
 test('the first way leads to the shop, once; then the trials speak for themselves', () => {
-  assert.equal(next({ seenShop: false }).go.mark, 'repair-door');
+  assert.equal(next({ seenShop: false }).go.mark, 'repair-front');
   assert.equal(next({ seenShop: false }).trial, 'memory');
   assert.equal(next().text, 'next of memory.');
   assert.equal(next({ won: ['memory'] }).trial, 'craft');
@@ -43,16 +43,23 @@ test('a trial that is not here is never the next thing, and one that says nothin
 });
 
 test('three panes burn: who could give the fourth, as it really is', () => {
-  const ask = more => next({ won: THREE, ...more });
-  for (const n of [ask(), ask({ others: 1 }), ask({ friend: { name: 'Imani Vesper', points: 80, mark: 'folk-night-nurse' } })]) {
+  const ask = more => next({ won: THREE, ...more }), cal = { here: ['Cal'], away: 0 }, gone = n => ({ here: [], away: n });
+  for (const n of [ask(), ask({ others: cal }), ask({ others: gone(1) }), ask({ friend: { name: 'Imani Vesper', points: 80, mark: 'folk-night-nurse' } })]) {
     assert.equal(n.trial, 'fourth');
     assert.match(n.text, /^Three panes are lit\. The fourth cannot be won: somebody has to give you theirs\./);
   }
-  assert.match(ask().text, /Nobody on this server can give you one yet: it takes a second player, or a friend among the townsfolk\.$/);
+  assert.match(ask().text, /The townsfolk hold one, too\. Wren Tully mends small machines\. Start with a favour\.$/, 'whoever is alone gets a name');
+  assert.deepEqual([ask().go.world, ask().go.mark, ask().people], ['overglass', 'folk-mechanic', false], 'and the way there, not an empty list');
+  assert.ok(GIVERS.some(g => g.name === 'Wren Tully' && `folk-${g.mark}` === ask().go.mark), 'she does hold one');
+  assert.deepEqual([ask({ others: cal }).go, ask({ others: cal }).people, ask({ folk: false }).people], [null, true, false]);
   assert.match(ask({ folk: false }).text, /it takes a second player\.$/);
-  assert.match(ask({ others: 1 }).text, /One person who is online still holds theirs/);
-  assert.match(ask({ others: 3 }).text, /Three people who are online/);
-  assert.match(ask({ others: 24 }).text, /24 people who are online/);
+  assert.match(ask({ others: cal }).text, /Cal is here and still holds theirs\. Ask\.$/, 'whoever stands here is called by their name');
+  assert.match(ask({ others: { here: ['Cal', 'Dee', 'Eli'], away: 4 } }).text, /Cal, Dee and Eli are here and still hold theirs/);
+  assert.match(ask({ others: { here: [...'abcd'], away: 0 } }).text, /Four people are here/);
+  // Somebody in another world does not help right now, so there is still a way to go in the city.
+  assert.match(ask({ others: gone(1) }).text, /One person in another world still holds theirs\. The townsfolk hold one, too\. Wren Tully/);
+  assert.deepEqual([ask({ others: gone(1) }).go.mark, ask({ others: gone(1) }).people], ['folk-mechanic', false]);
+  assert.match(ask({ others: gone(24), folk: false }).text, /24 people in other worlds still hold theirs\.$/);
   const friend = points => ask({ friend: { name: 'Imani Vesper', points, mark: 'folk-night-nurse' } });
   assert.match(friend(80).text, /Imani Vesper would/); assert.equal(friend(80).go.mark, 'folk-night-nurse');
   assert.match(friend(40).text, /likes you, but is not a close friend yet/);
@@ -208,7 +215,7 @@ test('a close friend among the townsfolk gives theirs, anybody else does not', a
     const { db } = s.kernel, folk = s.kernel.use('folk'), topics = [];
     hunt.clue(ann.uid, 'first');
     for (const id of ['nerve', 'memory', 'craft']) db.run('INSERT INTO hunt_quarters VALUES (?, ?, 1, 1, NULL, NULL, \'\')', ann.uid, id);
-    assert.match((await ann.request(MSG.page, {})).next.text, /or a friend among the townsfolk/);
+    assert.match((await ann.request(MSG.page, {})).next.text, /Wren Tully mends small machines\. Start with a favour/);
     // The real friendship is weeks of talk; here the service says what it will say then.
     const friendship = folk.friendship;
     folk.friendship = (userId, id) => (id === 'imani' ? 69 : friendship(userId, id));
@@ -258,7 +265,8 @@ test('nothing on the page of a beginner tells what an answer is', async () => {
     assert.deepEqual([before.started, before.trials.length, before.traces.length], [false, 0, 0]);
     hunt.clue(ann.uid, 'first');
     const page = await ann.request(MSG.page, {});
-    assert.deepEqual(Object.keys(page.next).sort(), ['go', 'text', 'trial']);
+    assert.deepEqual(Object.keys(page.next).sort(), ['go', 'people', 'text', 'trial']);
+    assert.equal(page.next.people, false);
     assert.deepEqual(page.traces.map(t => t.id), ['first'], 'only what was found');
     assert.ok(page.next.text.length > 10);
   } finally { await s.stop(); }

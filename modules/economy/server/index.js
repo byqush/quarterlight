@@ -13,6 +13,7 @@ const PARTS = {
   board: () => import('./board.js'),           // W11.4
   trade: () => import('./trade.js'),           // W11.4
   artifacts: () => import('./artifacts.js'),   // W11.5
+  presents: () => import('./presents.js'),     // one present a day
 };
 
 export default {

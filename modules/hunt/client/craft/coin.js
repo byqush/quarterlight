@@ -129,9 +129,11 @@ export function createCoin(app) {
     hide() { whole.visible = false; },
     /** A strip of her tape where it went wrong. null takes it away. */
     mark(text, at) {
-      if (mark) { scene.remove(mark); mark = null; }
+      if (mark) { scene.remove(mark); mark.traverse(o => o.material?.dispose()); mark = null; }
       if (!text) return;
       mark = kit.group(kit.sign(text, { back: '#8a2440', color: '#f5ecdd', font: 'barlow', size: 0.42 }));
+      // What stands in front of it hides no word: half of "One too low" helps nobody.
+      mark.traverse(o => { if (o.isMesh) { o.material = Object.assign(o.material.clone(), { depthTest: false, transparent: true }); o.renderOrder = o.material.map ? 31 : 30; } });      // the tape, then the words on it
       mark.position.set(...at);
       scene.add(mark);
     },

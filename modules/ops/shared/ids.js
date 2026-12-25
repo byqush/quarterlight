@@ -9,6 +9,7 @@ export const MSG = {
   now: 'ops.now',              // { past? } -> NOW            admin; past: with the last five minutes, for somebody who has just come in
   say: 'ops.say',              // { text } -> { heard }       admin: one sentence for everybody
   restart: 'ops.restart',      // { seconds } -> { at }       admin
+  great: 'ops.great',          // {} -> { text }              admin: the evening of every lamp begins, see folk/server/great
   stay: 'ops.stay',            // {} -> {}                    admin: takes an announced restart back
   closing: 'ops.closing',      // told to everybody: { at, why, back, shut, to } the lights go off at this server time; at null: they stay on; shut: the doors close, other devices are out afterwards; back: what is not in the copy will be gone, to: the moment it is from, in words
   // copies of everything (vault)
@@ -18,21 +19,22 @@ export const MSG = {
   back: 'ops.back',            // { file, seconds } -> { at } admin: the whole server goes back to this copy; needs the launcher
   // the tape of one world (vault)
   tape: 'ops.tape',            // { world } -> TAPE           whoever may manage that world
-  rewind: 'ops.rewind',        // { world, moment } -> { cells, things }
+  rewind: 'ops.rewind',        // { world, moment } -> { cells, things, unsaved? }   answered when it is on the disk; unsaved: true when that did not work in time
   rewinding: 'ops.rewinding',  // told to everybody in the room: { on, by, at, ms } while the tape runs back
 };
 // DOOR   = { open, port, addresses: ['192.168.1.20'], launcher: boolean, may: boolean, last?: { id, do, ok, text, at } }   may: this person can change it; only they get last, what became of the last wish
 // NOW    = { at, uptime, online, rooms: [{ key, name, slug, players, instance }], numbers: [{ name, value }], launcher, crashes: [{ at, code, tail }], closing: at | null, saving: null | { why: 'full' | 'locked' | 'other', worlds } that cannot be saved, past?: [LOOK] oldest first }
 // LOOK   = { ago: ms, uptime, online, memory: { rss }, counters, timings }   the same shape as /metrics, only the few numbers of the curve
-// COPY   = { file, at, bytes, kind: 'hourly' | 'daily' | 'hand' | 'before', label, worlds, people }
+// COPY   = { file, at, bytes, kind: 'hourly' | 'daily' | 'hand' | 'before', label, worlds, people, damaged }   damaged: nobody can go back to it
 // VAULT  = { copies: [COPY] newest first, next: ms | null, busy, folder, free: bytes | null, launcher: boolean, last: { ok, text, at } | null }
-// MOMENT = { id, at, kind: 'start' | 'built' | 'before', by: [name], cells, things }
-// TAPE   = { world: { id, name, size }, moments: [MOMENT] newest first, recording: boolean }
+// MOMENT = { id, at, kind: 'start' | 'built' | 'before', by: [name], left, guests: [name], cells, things }   left: whoever built it has no account any more; guests: who began to build right after it
+// TAPE   = { world: { id, name, size }, moments: [MOMENT] newest first, recording: boolean, since: { cells, by: [name] }, run: RUN | null }   since: what was built after the newest moment
+// RUN    = { moment, at, state: 'running' | 'done' | 'failed', cells?, things?, unsaved?, why? }   how the tape ran back last, since the server started
 
 const SECONDS = 'int:0..300';
 export const SCHEMA = {
   door: {}, network: { open: 'bool' },
-  now: { past: 'bool?' }, say: { text: 'string:1..200' }, restart: { seconds: SECONDS }, stay: {},
+  now: { past: 'bool?' }, say: { text: 'string:1..200' }, restart: { seconds: SECONDS }, stay: {}, great: {},
   vault: {}, keep: { label: 'string:0..60' }, drop: { file: 'string:1..80' }, back: { file: 'string:1..80', seconds: SECONDS },
   tape: { world: 'id' }, rewind: { world: 'id', moment: 'id' },
 };

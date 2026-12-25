@@ -51,9 +51,9 @@ export function createOut(arena) {
   const card = app.ui.panel({ id: 'arena.out', title: 'Your light went out', icon: 'lightbulb-off', size: 'sm', bare: true, mount(el) {
     if (!last) return;
     const w = words(last), next = { ...FURTHER, ...steps.get(last.bout)?.(last) };
-    const go = async () => {
+    const go = async run => {
       app.ui.closeAll();
-      try { await next.run?.(); } catch (err) { app.ui.toast(err.message, { kind: 'warn', ms: 4000 }); }
+      try { await run?.(); } catch (err) { app.ui.toast(err.message, { kind: 'warn', ms: 4000 }); }
     };
     el.append(h('div.arena-out', null,
       h('div.arena-out-glass', null, h('span', null, 'CONTINUE?'), h('span', null, '0 COINS, ALWAYS')),
@@ -63,8 +63,9 @@ export function createOut(arena) {
         h('p.arena-out-word', null, icon('lightbulb', 22), h('span', null, w.word)),
         h('p.arena-out-next', null, next.text),
         h('div.arena-out-row', null,
-          next.run ? h('button.ghost', { onclick: () => app.ui.closeAll() }, 'Stay up here') : null,
-          h('button.primary', { onclick: go, data: { autofocus: '' } }, next.label)))));
+          next.run ? h('button.ghost', { onclick: () => app.ui.closeAll() }, next.other ? 'Stay up' : 'Stay up here') : null,
+          next.other ? h('button', { onclick: () => go(next.other.run) }, next.other.label) : null,
+          h('button.primary', { onclick: () => go(next.run), data: { autofocus: '' } }, next.label)))));
   } });
 
   function show(d) {
@@ -83,7 +84,7 @@ export function createOut(arena) {
     show,
     /** A better sentence for a kind of blow. */
     advice: (kind, sentence) => { advice.set(kind, sentence); },
-    /** What comes next after a kind of bout: fn(out) -> { text, label, run? }. */
+    /** What comes next after a kind of bout: fn(out) -> { text, label, run?, other? }. other: { label, run } a second way to go on. */
     next: (kind, fn) => { steps.set(kind, fn); },
   };
 }

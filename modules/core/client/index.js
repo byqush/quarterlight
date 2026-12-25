@@ -54,7 +54,8 @@ export default {
     app.bus.on('prop:update', ({ prop }) => { if (prop.type === 'core:clock') hands.touch(prop.id); });
     app.engine.onUpdate(() => hands.work(app.engine.env.hour()), ORDER.FX + 1);
     props.model('core:spawn-pad', { build: spawnPad, update: (view, prop, dt, t) => movePad(view, t) });
-    props.model('core:fountain', { build: street.fountain, update: (view, prop, dt, t) => street.moveFountain(view, t) });
+    const eye = new app.engine.THREE.Vector3();
+    props.model('core:fountain', { build: street.fountain, update: (view, prop, dt, t) => street.moveFountain(view, t, view.worldToLocal(eye.copy(app.engine.camera.position))) });
     props.model('core:flag', {
       build: street.flag,
       update(view, prop, dt, t) { const wind = app.engine.uniforms.uWind.value; street.waveFlag(view, t + prop.x, Math.hypot(wind.x, wind.y)); },

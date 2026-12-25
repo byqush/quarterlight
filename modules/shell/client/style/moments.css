@@ -11,18 +11,19 @@
 @keyframes shell-hint-in { from { opacity: 0; transform: translateY(0.6rem); } }
 /* the middle column of the HUD is narrow, a sentence may stand out of it */
 .hud-part:has(> .shell-hint) { max-width: none; }
-#ui[data-screen=small] .shell-hint { font-size: var(--t-md); line-height: 1.45; }
-#ui[data-device=touch] .shell-hint { margin-bottom: 8.6rem; }
-/* sideways that would lie across the crosshair: there it stands at the lower edge, between the thumbs. Parts of other squads that have nothing
-   to say are still there, and every one of them would lift it by a whole gap */
+#ui[data-device=touch][data-screen=normal] .shell-hint { margin-bottom: 8.6rem; }
+/* a small screen: one sentence at a time, right under the top bar. The next step makes room for it and comes back, and it takes no width there, or it would
+   push the corners beside it out of the picture */
+[data-hud='shell.hint.small'] { width: 0; }
+[data-hud='shell.hint.small'] > .shell-hint { translate: -50% 0; max-width: min(30rem, 52vw); padding: 0.4rem 0.8rem 0.45rem 0.7rem; font-size: var(--t-md); line-height: 1.35; animation-name: shell-hint-down; }
+@keyframes shell-hint-down { from { opacity: 0; transform: translateY(-0.4rem); } }
+#ui[data-screen=small]:has(.shell-hint) [data-hud='shell.objective'] { display: none; }
+#ui[data-screen=small][data-shape=tall] [data-hud='shell.hint.small'] > .shell-hint { max-width: calc(100vw - 1.7rem); }
+/* sideways: parts of other squads that have nothing to say are still there, and every one of them would lift the use prompt by a whole gap, towards the crosshair */
 @media (max-height: 520px) and (orientation: landscape) {
   #ui[data-device=touch] .hud-slot.at-bottom { gap: 2px; }
   #ui[data-device=touch] .hud-slot.at-bottom > [data-hud='interact']:has(> button:not([style*='display: none'])) { margin-bottom: 0.4rem; }
-  #ui[data-device=touch] .shell-hint { max-width: min(26rem, 44vw); margin-bottom: 0.4rem; }
 }
-/* upright the keys of the dock stand at the right edge: the sentence stays left of them */
-#ui[data-device=touch][data-screen=small][data-shape=tall] .hud-part:has(> .shell-hint) { align-self: flex-start; margin-right: var(--dock); }
-#ui[data-device=touch][data-screen=small][data-shape=tall] .shell-hint { max-width: calc(100vw - var(--dock) - 2rem); }
 
 /* ── big: a marquee with a rim of bulbs ──────────────────────────────────────────────────────────────────── */
 .shell-big {

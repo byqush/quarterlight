@@ -31,6 +31,6 @@ dispose: (view, prop) => app.use('core.batch').drop(prop.id),
 | `core.seats` | browser | `sit(prop)` |
 | `core.pictures` | browser | `blob(canvas, type, quality)` a Promise of what `canvas.toBlob` gives, without stopping the page: use it for every picture that is made while somebody plays |
 
-Events: none of its own. Messages: `core.door` (request), `core.doors`, `core.drink`. Keys: only E through the kernel; the telescope takes mouse, wheel and keys while you look through it, any key lets go.
+Events: none of its own. The water of a fountain is one instanced mesh of thin drops along their flight; it gets the place of the camera, because a drop close to the eye would fill the picture. Messages: `core.door` (request), `core.doors`, `core.drink`. Keys: only E through the kernel; the telescope takes mouse, wheel and keys while you look through it, any key lets go.
 
 Test: `node --test "modules/core/test/*.test.js"`, `node tools/check.mjs core`.

@@ -1,8 +1,9 @@
 // Where a world stands in the night sky. Pure arithmetic, no browser: the place of a light follows from its id and the id of its wright
 // alone, so it is the same every evening and on every screen, and no new world ever pushes an old one aside.
 //
-// Units of the sky: Overglass lies at 0,0. Worlds of the house circle close to it, wrights live further out, each with a small
-// neighbourhood of their own in which all their worlds stand.
+// Units of the sky: Overglass lies at 0,0. Worlds of the house stand close to it, each in a place of its own that shared/house.js gives it, so that
+// all their names can be read. Wrights live further out, each with a small neighbourhood in which all their worlds stand.
+import { houseAt } from '../../shared/house.js';
 
 export const COIN = 46;                        // radius of Overglass
 export const WIDE = 1.45, HIGH = 0.92;         // the sky is wider than high, like a window
@@ -18,9 +19,11 @@ export function chance(text, salt = 0) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** -> [x, y]. owner: id of the wright, nothing for a world of the house. */
-export function placeOf(id, owner) {
+/** -> [x, y]. owner: id of the wright, nothing for a world of the house. slug: of a world of the house, when the server names it. */
+export function placeOf(id, owner, slug) {
   if (!owner) {
+    const place = houseAt(slug)?.at;
+    if (place) return place;
     const a = chance(id, 1) * TURN, r = HOUSE[0] + (HOUSE[1] - HOUSE[0]) * chance(id, 2);
     return [Math.cos(a) * r * WIDE, Math.sin(a) * r * HIGH];
   }
@@ -51,7 +54,7 @@ export function arrange(lights) {
   const wrights = new Map(), at = new Map();
   let hub = -1;
   for (let i = 0; i < n; i++) {
-    const l = lights[i], [px, py] = l.hub ? [0, 0] : placeOf(l.id, l.owner);
+    const l = lights[i], [px, py] = l.hub ? [0, 0] : placeOf(l.id, l.owner, l.slug);
     x[i] = px; y[i] = py;
     // A lit world without visitors still burns, only low. One that waits for its coin does not.
     shine[i] = l.lit ? 0.5 + 0.5 * l.glow : 0;
@@ -65,7 +68,7 @@ export function arrange(lights) {
   const lines = [];
   for (const points of wrights.values()) if (points.length > 1) join(points, x, y, lines);
   // Whose name is written first when there is no room for all of them.
-  const weight = l => (l.friends ? 8 : 0) + (l.mine ? 4 : 0) + (l.people ? 2 : 0) + (l.house ? 0.4 : 0) + (l.lit ? 1 + l.glow : 0);
+  const weight = l => (l.friends ? 8 : 0) + (l.mine ? 4 : 0) + (l.people ? 2 : 0) + (l.house ? 0.4 : 0) + (houseAt(l.slug)?.hall ? 1 : 0) + (l.lit ? 1 + l.glow : 0);
   const order = Int32Array.from(lights.keys()).sort((a, b) => weight(lights[b]) - weight(lights[a]) || a - b);
   return { n, lights, x, y, size, shine, phase, people, at, hub, lines: Int32Array.from(lines), order };
 }
@@ -75,7 +78,7 @@ export function fit(sky, w, h, share = sky.n < 60 ? 1 : 0.9) {
   const need = [], own = [];
   for (let i = 0; i < sky.n; i++) {
     if (i === sky.hub) continue;
-    const z = Math.min((w / 2 - 50) / Math.max(1, Math.abs(sky.x[i])), (h / 2 - 40) / Math.max(1, Math.abs(sky.y[i])));
+    const z = Math.min((w / 2 - 50) / Math.max(1, Math.abs(sky.x[i])), (h / 2 - (sky.lights[i].slug && sky.y[i] > 0 ? 62 : 40)) / Math.max(1, Math.abs(sky.y[i])));      // the two lines under a place of the house stay above the roofs
     need.push(z);
     if (sky.lights[i].mine || sky.lights[i].friends) own.push(z);
   }

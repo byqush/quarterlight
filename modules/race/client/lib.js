@@ -1,6 +1,6 @@
 // What every part in the browser gets, as `race`. index.js adds race.garage, race.drive, race.control, race.mile, race.kit and race.show: call them at run time,
 // and with ?. where the thing can do without them. Owner: L14, frozen.
-import { MSG, SLUG } from '../shared/ids.js';
+import { MSG, PROP, SLUG } from '../shared/ids.js';
 import { Road } from '../shared/ribbon.js';
 import { houseTracks } from '../shared/defs/tracks.js';
 import { builtTracks, isTrackPart, ribbonOf } from '../shared/defs/kit.js';
@@ -45,8 +45,10 @@ export function createTools(app) {
       return layout = { tracks: new Map(tracks.map(t => [t.id, t])), road: ribbons.length ? new Road(ribbons) : null, problems };
     },
     track: id => race.layout().tracks.get(id) ?? null,
+    /** The sign that starts a track here, or null on a road somebody built. */
+    startOf: track => app.props.all(PROP.board).find(p => p.data.track === track.id) ?? null,
 
-    /** What the server last said about my own run (RUN in shared/ids.js), or null. Emits 'race:run' { run, why } on app.bus. */
+    /** What the server last said about my own run (RUN in shared/ids.js), or null. Emits 'race:run' { run, why, track } on app.bus. */
     run: null,
     /** The public states of the races in this room, see STATE in shared/ids.js. */
     races: () => Object.entries(app.store.get('state') ?? {}).filter(([key, v]) => key.startsWith('race.r.') && v).map(([, v]) => v),
@@ -57,7 +59,7 @@ export function createTools(app) {
   app.bus.on('world:enter', forget, { order: -200 });
   app.bus.on('world:leave', () => { forget(); race.run = null; }, { order: 900 });
   for (const name of ['prop:add', 'prop:update', 'prop:remove']) app.bus.on(name, ({ prop }) => { if (isTrackPart(prop.type)) { forget(); queueMicrotask(forget); app.bus.emit('race:layout', {}); } }, { order: -100 });
-  app.net.on(MSG.run, d => { race.run = d.race ? d : null; app.bus.emit('race:run', { run: race.run, why: d.why ?? '' }); });
-  app.net.on(MSG.done, d => { race.run = null; app.bus.emit('race:done', d); app.bus.emit('race:run', { run: null, why: 'finish' }); });
+  app.net.on(MSG.run, d => { race.run = d.race ? d : null; app.bus.emit('race:run', { run: race.run, why: d.why ?? '', track: d.track ?? '' }); });
+  app.net.on(MSG.done, d => { race.run = null; app.bus.emit('race:done', d); app.bus.emit('race:run', { run: null, why: 'finish', track: d.track }); });
   return race;
 }

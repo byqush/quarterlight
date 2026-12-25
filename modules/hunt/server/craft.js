@@ -2,7 +2,7 @@
 //
 // State of the room, for everybody in it:
 //   hunt.craft.way   { owner, way: [[x, y, z, s, ramp]], lamps: [[i, x, y, z, s]], line: [[x, z, s]], gaps: [{ n, min, max, s }] }       what one can see anyway; owner: whose copy it is
-//   hunt.craft       { run, startAt, path: [[x, y, z, t, s]], end, why, at, gap, say, dir,      the last run; y is the floor in metres, t seconds after startAt
+//   hunt.craft       { run, startAt, path: [[x, y, z, t, s]], end, why, at, gap, say, dir,      the last run; y is the floor in metres, t seconds after startAt; say: what was wrong, empty until it is over and again when somebody has built
 //                      front,                                                                  how far colour lies, in cells from the mast
 //                      fresh,                                                                  nobody has pulled or built here before
 //                      home, by: ['Ann'] }                                                     the name on the marquee
@@ -11,12 +11,13 @@ import { SLUG } from '../shared/ids.js';
 import { MOST_BLOCKS, pack, unpack } from './craft/keep.js';
 import { GAPS, HOME, LAMPS, LINE, PAINTED, WAY, codeOf, gapAt, gapOver, wayAt } from './craft/plan.js';
 import { roll } from './craft/roll.js';
+import { sentence } from './craft/say.js';
 
 const PREFIX = 'craft', NOTE = 'craft.cells';
 const LEAD_MS = 900;                       // between the lever and the coin: the line to everybody is slower than the hand
 const AHEAD_S = 0.3;                       // somebody builds while it rolls: from here on the way is thought over again
 const AFTER_MS = 900;                      // it falls, or the marquee takes a breath
-const AWARD_MS = 6500;                     // the marquee has been read by then
+export const AWARD_MS = 14000;             // the marquee has been read by then, she has said her line, and six seconds were free
 const QUIET_MS = 1000;                     // of building before it is written down
 const NAMES = 6;                           // that the marquee has room for
 const NOT_HERE = ['logic.kit', 'logic.unkit', 'build.raise', 'build.pour'];      // they build in one go and ask only for the world, not for the place
@@ -28,7 +29,7 @@ const SAY = {
   hers: 'That is hers and stays where it is. Build around it.',
   things: 'Only blocks can be placed and taken away here. The things stay as they are.',
   many: `${MOST_BLOCKS} blocks are all the frames can hold. The coin needs far fewer, so take some away first.`,
-  main: 'One moment, your own copy of this world is just being opened.',
+  main: 'One moment, your own room of this world is just being opened.',
   rolling: 'The coin is still rolling. Watch where it goes.',
   build: 'Building is switched off on this server, so nobody can finish this world here.',
 };
@@ -94,18 +95,13 @@ export function create(hunt) {
       return [p.x, p.h / 2, p.z, p.t, s];
     });
   }
-  function sentence(r, res) {
-    if (res.end === 'home') return '';
-    if (res.why === 'nothing') return res.under && r.blocks.has(res.under) ? 'Too deep here. It survives a fall of three blocks.' : 'Nothing under it here.';
-    return { off: 'It misses the rails here.', shut: 'It cannot turn here.', round: 'It goes round and round here.' }[res.why];
-  }
   /** Tells everybody the way and sets the clock for its end. */
   function follow(r, res) {
     const { run } = r, path = pathOf(res.steps), last = res.steps.at(-1);
     run.result = res; run.path = path;
     run.stop?.();
     run.stop = r.room.after(Math.max(1, run.startAt + last.t * 1000 + AFTER_MS - k.now()), run.finish);
-    tell(r, { startAt: run.startAt, path, end: res.end, why: res.why, at: res.at, gap: gapOver(res.at[0], res.at[2])?.n ?? 0, say: sentence(r, res), dir: last.dir });
+    tell(r, { startAt: run.startAt, path, end: res.end, why: res.why, at: res.at, gap: gapOver(res.at[0], res.at[2])?.n ?? 0, say: '', dir: last.dir });
   }
 
   function pull(r, player, gap) {
@@ -141,7 +137,8 @@ export function create(hunt) {
     r.run = null;
     r.front = Math.max(r.front, end[4]);
     r.lamp = Math.max(r.lamp, lampOn(res.steps));
-    if (res.end !== 'home') { save(r); tell(r); return; }
+    // What was wrong is measured only now that everybody has seen it: a run that has just begun tells nobody how it will end.
+    if (res.end !== 'home') { save(r); tell(r, { say: sentence(res, key => r.blocks.has(key)) }); return; }
 
     r.home = true;
     const own = new Set([...r.blocks.values()].map(b => b.by)), hands = new Set([...run.before, ...authorsOf(r, res.touched)]);
@@ -189,13 +186,16 @@ export function create(hunt) {
   k.bus.on('edit', ({ room, userId, cells }) => {
     const r = roundOf(room);
     if (!r?.ready) return;
+    let more = false;
     for (let i = 0; i < cells.length; i += 4) {
       const key = `${cells[i]},${cells[i + 1]},${cells[i + 2]}`;
       if (!gapAt(cells[i], cells[i + 1], cells[i + 2]) || r.hers.has(key)) continue;
       if (cells[i + 3]) r.blocks.set(key, { cell: cells[i + 3], by: userId ?? null }); else r.blocks.delete(key);
+      more = true;
     }
     saveSoon(r);
     if (r.run) again(r);
+    else if (more && r.last.say) tell(r, { say: '' });          // that was about how it used to be, and whoever comes back reads it, too
   });
 
   k.props.handle(THING.lever, { use(room, prop, player) {

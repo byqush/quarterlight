@@ -27,3 +27,16 @@
 
 .club-float-words.is-still .club-float-word > span { animation: none; }
 .cinema .club-float-words { display: none; }
+
+/* The regulars who have a name: the enamel plate of people of the house, as modules/folk draws it. A player has a bare name and never one of these. */
+.layer.is-hud.club-float-layer { display: block; z-index: 0; padding: 0; overflow: hidden; contain: strict; text-shadow: none; }
+#ui[data-mode=title] .club-float-layer, #ui[data-mode=travel] .club-float-layer, #ui[data-mode=photo] .club-float-layer { visibility: hidden; }
+.club-float-plate {
+  position: absolute; left: 0; top: 0; display: grid; justify-items: center; padding: 0.2rem 0.55rem 0.26rem; background: linear-gradient(var(--plate-hi), var(--ink) 70%);
+  border-top: 3px solid var(--bulb); border-radius: var(--corner); box-shadow: 0 0 0 1px var(--bezel), 0 3px 8px rgba(3, 4, 10, 0.45); white-space: nowrap;
+  visibility: hidden; opacity: 0; transition: opacity var(--calm), visibility 0s var(--calm); will-change: transform;
+}
+.club-float-plate.on { visibility: visible; opacity: 1; transition: opacity var(--calm); }
+.club-float-plate b { color: var(--bulb); font: 700 0.96rem/1.15 var(--font-tight); letter-spacing: 0.03em; }
+.club-float-plate span { color: var(--paper); font: 500 0.8rem/1.2 var(--font-ui); }
+.contrast .club-float-plate { background: var(--bezel); }

@@ -12,8 +12,8 @@ export function createTray(folk, worldOf) {
   function note(userId, fact) { try { folk.remember(userId, 'office', { ...about(userId), ...fact }); } catch (err) { k.log.error('The office could not write that down', err); } }
 
   /** Covers that will stay: while the Collectors are out, theirs are still being fought over. */
-  const hoods = c => [...c.meters.values()].some(m => !(c.course?.running && c.course.has(m.id)));
-  const news = c => (fresh(c.held) ? `held ${c.held}` : hoods(c) ? 'hoods' : 'rest');
+  const hoods = c => [...c.meters.values()].some(m => !m.great && !(c.course?.running && c.course.has(m.id)));
+  const news = c => { const great = folk.raid?.great?.mood(); return great === 'now' || great === 'soon' ? great : fresh(c.held) ? `held ${c.held}` : hoods(c) ? 'hoods' : 'rest'; };
 
   /** A door of this reader: one that carries a meter now, or one that was freed and is still news to them. */
   function ownDoor(c, userId, { freed }) {
@@ -24,7 +24,7 @@ export function createTray(folk, worldOf) {
 
   return {
     read(c, player) {
-      const mind = about(player.id), own = ownDoor(c, player.id, mind), list = pile({ own: own?.id, held: fresh(c.held), hoods: hoods(c), rung: mind.rung });
+      const mind = about(player.id), own = ownDoor(c, player.id, mind), list = pile({ own: own?.id, held: fresh(c.held), hoods: hoods(c), rung: mind.rung, great: folk.raid?.great?.mood() });
       const key = `${news(c)}|${list}|${own?.world.id}`;
       let at = c.read.get(player.id);
       if (at?.key !== key) c.read.set(player.id, at = { key, n: 0 });           // something has happened since: the top of the pile again

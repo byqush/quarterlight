@@ -1,7 +1,7 @@
 // The ground of the city: the Glass in the middle, the promenade around it, the ring street and four avenues.
 import { SHAPE } from '../../../../shared/cells.js';
 
-export const VERSION = 2;
+export const VERSION = 3;
 export const G = 40;                 // feet stand here on every pavement
 export const C = 191.5;              // the centre of the city in cells: the border between cells 191 and 192
 export const GLASS = 30;             // radius of the pane
@@ -35,8 +35,7 @@ function surface(c, dx, dz, x, z) {
   if (r < STREET[0]) return c.kerb;
   if (r < STREET[1]) {
     if (lane < 4.6 && r > STREET[0] + 2 && r < STREET[1] - 2) return Math.floor(lane) % 2 ? c.road : c.line;      // crossings lead to the four avenues
-    const dash = Math.abs(r - 51) < 0.55 && ((a * 51 / 5) % 1 + 1) % 1 < 0.5;
-    return dash ? c.line : c.road;
+    return c.road;                                             // its marks are curved, and blocks are not: client/life/line.js draws them
   }
   if (dx < -STREET[1] + 1 && az < AVENUE + 6) return az < AVENUE + 1 ? c.kerb : (x + Math.floor(z / 2)) % 11 ? c.walk : c.quay;      // in the west no carriageway but the canal (canal.js)
   if (far > STREET[1] - 2 && lane < AVENUE) return lane < 0.6 && Math.floor(far / 3) % 2 ? c.line : c.road;

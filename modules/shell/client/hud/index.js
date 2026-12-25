@@ -13,9 +13,9 @@ export function create(shell) {
   const marks = createMarks(shell), compass = createCompass(shell, marks), line = createObjective(shell, marks, held => compass.aside(held)), party = createParty(shell);
 
   /** Another module's mark: only the fields that are promised to everybody. */
-  function marker({ id, at, label, kind, range, compass: strip, world } = {}) {
+  function marker({ id, at, label, kind, range, near, compass: strip, world } = {}) {
     if (typeof id !== 'string' || !id || id.startsWith(OWN)) throw new Error('shell.marker needs an id of its own');
-    return marks.add({ id, at, label, kind, range, compass: strip, world });
+    return marks.add({ id, at, label, kind, range, near, compass: strip, world });
   }
 
   function know(company) {

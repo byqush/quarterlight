@@ -254,7 +254,15 @@ const COMMANDS = {
   turn: ['turn <degrees right> [degrees up]', 'turns the head with the mouse; the first time it clicks into the world', async (p, [r, u]) => { const w = await turn(p, num(r), num(u, 0)); return `now looking ${Math.round(w.pitch / RAD)}° up`; }],
   face: ['face <x y z | name>', 'looks at a point, a player or a thing', async (p, args) => {
     const t = await target(p, args), b = await p.page.evaluate(at => window.__drive.bearing(at), [t.at[0], t.at[1] ?? 0, t.at[2]]), w = await where(p);
-    await turn(p, b.right, t.at[1] === null ? 0 : Math.atan2(b.up + (args.length > 2 && Number.isFinite(+args[0]) ? -1.6 : -0.6), b.far) / RAD - w.pitch / RAD);
+    const above = args.length > 2 && Number.isFinite(+args[0]) ? 0 : 1;                        // of a thing or a person that is named: a metre above the ground they stand on
+    await turn(p, b.right, t.at[1] === null ? 0 : Math.atan2(b.up + above - 1.6, b.far) / RAD - w.pitch / RAD);
+    // The eyes look there now. A person puts the crosshair on it, and over the shoulder that is a little more.
+    for (let i = 0; i < 4 && t.at[1] !== null; i++) {
+      await sleep(120);
+      const off = await p.page.evaluate(at => window.__drive.beside(at), [t.at[0], t.at[1] + above, t.at[2]]);
+      if (Math.abs(off.right) < 0.8 && Math.abs(off.up) < 0.8) break;
+      await turn(p, off.right, off.up);
+    }
     return `${t.what}, ${b.far.toFixed(1)} m away`;
   }],
   walk: ['walk <x z | name> [run]', 'walks there with real keys, jumps over a step, says when something is in the way', (p, args) => walk(p, args)],

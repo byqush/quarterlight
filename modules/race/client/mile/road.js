@@ -3,7 +3,9 @@
 // While a race is on the Mile, every cart on it carries a stretch of road along: AHEAD metres in front of it lie open, BEHIND metres after it are wound up again. Stretches
 // that nearly touch become one. Without a race everything lies open.
 import { CHUTE, FEN, OBSTACLES, houseTracks } from '../../shared/defs/tracks.js';
-import { PART, WINDOWS, stripGeometry, stripMaterial } from '../strip.js';
+import { LEVEL } from '../../shared/ribbon.js';
+import { createFlaps } from './flaps.js';
+import { PART, WINDOWS, namesFor, stripGeometry, stripMaterial } from '../strip.js';
 
 export const AHEAD = 74, BEHIND = 26;        // metres
 const SAFE_AHEAD = 34, SAFE_BEHIND = 10;     // so much is there at once, whatever else is still moving
@@ -29,27 +31,28 @@ function patchesOf(track, ribbon) {
 function startOf(track) { const spot = {}, g = track.gates[0]; let best = 0, least = Infinity; for (let s = 0; s < Math.min(120, track.ribbon.length); s += 0.5) { const p = track.ribbon.point(s, 0, -1, spot), d = Math.hypot(p.x - g.x, p.y - g.y, p.z - g.z); if (d < least) { least = d; best = s; } } return best; }
 
 export function createRoad(race) {
-  const { app } = race, { THREE } = app.engine, { tracks, road } = houseTracks(), mile = tracks.get('mile'), main = mile.ribbon, short = mile.branches[0].ribbon, small = tracks.get('change').ribbon;
-  const group = new THREE.Group(), mats = new Map(), spot = {};
+  const { app } = race, { THREE } = app.engine, { tracks, road } = houseTracks(), mile = tracks.get('mile'), main = mile.ribbon, short = mile.branches[0].ribbon, change = tracks.get('change'), small = change.ribbon, high = change.branches[0].ribbon;
+  const group = new THREE.Group(), mats = new Map(), pictures = [], spot = {};
   group.name = 'race.mile.road';
 
   /** Is there another road beside the edge of `ribbon` at s? Then no wall stands there. more: also when its edge is only this near, so that two walls never share a place. */
   const beside = (ribbon, other, more = 0) => (s, side) => {
     const f = ribbon.at(s, {}), p = ribbon.point(s, side * (f.half + 0.3), 0.2, {});
     spot.ribbon = null;
-    return !(road.search(p.x, p.y, p.z, spot, ribbon) && spot.ribbon === other && Math.abs(spot.h) < 1.6 && Math.abs(spot.u) < spot.half + more);
+    return !(road.search(p.x, p.y, p.z, spot, ribbon) && spot.ribbon === other && spot.h > -LEVEL && spot.h < 1.6 && Math.abs(spot.u) < spot.half + more);
   };
-  /** The deck of the chute is left out where it lies in the Mile. */
-  const apart = (s, u) => {
-    const p = short.point(s, u, 0.1, {});
+  /** The deck of a branch is left out where it lies in the road it leaves. */
+  const apart = (ribbon, from) => (s, u) => {
+    const p = ribbon.point(s, u, 0.1, {});
     spot.ribbon = null;
-    return !(road.search(p.x, p.y, p.z, spot, short) && spot.ribbon === main && Math.abs(spot.h) < 1.2 && Math.abs(spot.u) < spot.half + 0.05);
+    return !(road.search(p.x, p.y, p.z, spot, ribbon) && spot.ribbon === from && Math.abs(spot.h) < 1.2 && Math.abs(spot.u) < spot.half + 0.05);
   };
 
   const add = (track, ribbon, edge, opts) => {
-    const mat = stripMaterial(app, { edge, unroll: ribbon !== small });
+    const painted = ribbon === track.ribbon ? track.places.filter(p => p.paint !== null) : [], names = painted.length ? namesFor(THREE, painted) : null, mat = stripMaterial(app, { edge, unroll: track === mile, names });
     mats.set(ribbon, mat);
-    const patches = patchesOf(track, ribbon);
+    if (names) pictures.push(names.map);
+    const patches = [...patchesOf(track, ribbon), ...names?.patches ?? []];
     for (let s = 0; s < ribbon.length - 0.5; s += PIECE) {
       const mesh = new THREE.Mesh(stripGeometry(THREE, ribbon, { from: s, to: Math.min(ribbon.length, s + PIECE), every: 1, patches, ...opts }), mat);
       mesh.matrixAutoUpdate = false;
@@ -61,8 +64,11 @@ export function createRoad(race) {
   const mouth = [0, 0];
   for (let s = CHUTE.from - 12; s < CHUTE.from + 60; s += 0.5) if (!open(s, -1)) { if (!mouth[0]) mouth[0] = s - 0.5; mouth[1] = s + 0.5; }
   add(mile, main, '#ff7a3d', { wall: (s, side) => !(side < 0 && nearFork(s)) || open(s, side) });
-  add(mile, short, '#38d6c4', { wall: beside(short, main, 0.6), deck: apart });
-  add(tracks.get('change'), small, '#ffb04a', { every: 2 });
+  add(mile, short, '#38d6c4', { wall: beside(short, main, 0.6), deck: apart(short, main) });
+  add(change, small, '#ffb04a', { every: 2, wall: beside(small, high) });
+  const foot = change.gates[change.branches[0].from].s, shut = beside(small, high), flaps = createFlaps(race, { ribbon: small, side: -1, open: s => !shut(s, -1), from: foot, to: foot + 40 });
+  group.add(flaps.object);
+  add(change, high, '#b0713a', { wall: beside(high, small, 0.6), deck: apart(high, small) });        // it keeps its light low
 
   // ── what lies open ──────────────────────────────────────────────────────
   const carts = new Map();                   // cart id -> { spot, s, short, seen, main: window, side: window }
@@ -91,7 +97,7 @@ export function createRoad(race) {
     if (!c) carts.set(ent.id, c = { spot: { ribbon: null, i: 0 }, x: ent.x, y: ent.y, z: ent.z, s: 0, short: false, seen: -Infinity, main: window_(0, 0), side: window_(0, 0) });
     if ((ent.x - c.x) ** 2 + (ent.y - c.y) ** 2 + (ent.z - c.z) ** 2 > 36) c.spot.ribbon = null;                     // it was put somewhere else
     c.x = ent.x; c.y = ent.y; c.z = ent.z; c.here = now;
-    if (road.near(ent.x, ent.y, ent.z, c.spot) && c.spot.ribbon !== small) { c.s = c.spot.s; c.short = c.spot.ribbon === short; c.seen = now; }
+    if (road.near(ent.x, ent.y, ent.z, c.spot) && mats.get(c.spot.ribbon).uniforms.uWindows) { c.s = c.spot.s; c.short = c.spot.ribbon === short; c.seen = now; }
     return c;
   }
 
@@ -99,6 +105,7 @@ export function createRoad(race) {
   let chuteOpen = () => false;
 
   function update(dt) {
+    flaps.update(dt);
     const run = racing(), now = race.now();
     let n = 0;
     // Also while everything rolls out again after a race: whoever is still driving keeps the road under the wheels until then.
@@ -106,7 +113,7 @@ export function createRoad(race) {
       if (whole) { closing = 2.6; Object.assign(rest.get(short), { on: true, from: 0, to: short.length }); rest.get(main).on = false; }
       const held = run && now < run.goAt;
       for (const ent of app.ents.all('race:cart')) {
-        if (!ent.owner) continue;
+        if (!ent.owner && !ent.state.house) continue;
         const c = follow(ent, now);
         if (now - c.seen > FORGET) { c.main.on = c.side.on = false; continue; }
         n++;
@@ -197,6 +204,6 @@ export function createRoad(race) {
     steady(on) { for (const m of mats.values()) m.uniforms.uFlow.value = on ? 0 : 1; },
     /** The state of a race that is on the Mile now, or null. */
     racing,
-    dispose() { group.removeFromParent(); app.engine.dispose(group); carts.clear(); },
+    dispose() { group.removeFromParent(); app.engine.dispose(group); for (const map of pictures) map.dispose(); carts.clear(); },
   };
 }

@@ -6,3 +6,34 @@
   right: calc(28px + env(safe-area-inset-right)) !important; bottom: calc(36px + env(safe-area-inset-bottom)) !important;
   width: 92px !important; height: 92px !important; font-size: 17px !important;
 }
+/* Held upright, the usual places of the round buttons reach into the half of the thumb that steers, and a slip there would end the race. So they gather around the other thumb,
+   and the one that gets out lies where neither rests. Ready and the horn share a place: they are never there at the same time. */
+@media (max-width: 480px) and (orientation: portrait) {
+  .race-drive-on .touch-key.is-extra[aria-label='Back'] { right: calc(142px + env(safe-area-inset-right)) !important; bottom: calc(40px + env(safe-area-inset-bottom)) !important; }
+  .race-drive-on .touch-key.is-extra[aria-label='Out'] { right: calc(122px + env(safe-area-inset-right)) !important; bottom: calc(122px + env(safe-area-inset-bottom)) !important; }
+  .race-drive-on .touch-key.is-extra:is([aria-label='Horn'], [aria-label='Ready']) { right: calc(43px + env(safe-area-inset-right)) !important; bottom: calc(140px + env(safe-area-inset-bottom)) !important; }
+}
+
+/* ── the drivers of the house: the enamel plate of people of the house, as modules/folk draws it, and what they say beside it ── */
+.layer.is-hud.race-crew-layer { display: block; z-index: 0; padding: 0; overflow: hidden; contain: strict; text-shadow: none; }
+#ui[data-mode=title] .race-crew-layer, #ui[data-mode=travel] .race-crew-layer, #ui[data-mode=photo] .race-crew-layer { visibility: hidden; }
+.race-crew { position: absolute; left: 0; top: 0; display: grid; justify-items: center; will-change: transform; }
+.race-crew-sign {
+  display: grid; justify-items: center; padding: 0.16rem 0.5rem 0.22rem; background: linear-gradient(var(--plate-hi), var(--ink) 70%); border-top: 3px solid var(--bulb);
+  border-radius: var(--corner); box-shadow: 0 0 0 1px var(--bezel), 0 3px 8px rgba(3, 4, 10, 0.45); white-space: nowrap;
+}
+.race-crew-sign b { color: var(--bulb); font: 700 0.96rem/1.15 var(--font-tight); letter-spacing: 0.03em; }
+.race-crew-sign span { color: var(--paper); font: 500 0.8rem/1.2 var(--font-ui); }
+.race-crew-sign, .race-crew-said { visibility: hidden; opacity: 0; transition: opacity var(--calm), visibility 0s var(--calm); }
+.race-crew-sign.on, .race-crew-said.on { visibility: inherit; opacity: 1; transition: opacity var(--calm); }
+.race-crew-said {
+  position: absolute; bottom: calc(100% + 0.4rem); left: 50%; width: max-content; max-width: 15rem; margin: 0; padding: 0.35rem 0.65rem 0.4rem; transform: translateX(calc(-50% + var(--aside, 0px)));
+  background: var(--paper); border-radius: var(--corner); box-shadow: 0 0 0 2px var(--ink), 0 5px 14px rgba(3, 4, 10, 0.5); color: var(--ink); font: 600 1rem/1.3 var(--font-ui); text-align: center; text-wrap: balance;
+}
+.race-crew:has(> .race-crew-said.on) { z-index: 1; }          /* for the moment it is said, a sentence goes before the plate of a neighbour */
+/* Words that do not stand over their plate say whose they are. */
+.race-crew-said b { display: none; }
+.race-crew-said.named { box-shadow: inset 4px 0 0 var(--who), 0 0 0 2px var(--ink), 0 5px 14px rgba(3, 4, 10, 0.5); padding-left: 0.9rem; text-align: left; }
+.race-crew-said.named b { display: block; font: 700 0.86rem/1.2 var(--font-tight); letter-spacing: 0.03em; }
+.contrast .race-crew-sign { background: var(--bezel); }
+@media (max-width: 760px), (max-height: 480px) { .race-crew-said { max-width: 12rem; font-size: 0.92rem; } .race-crew-sign span { display: none; } }

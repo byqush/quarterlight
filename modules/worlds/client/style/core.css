@@ -2,6 +2,7 @@
 .worlds-picture { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--corner); }
 .worlds-picture > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 420ms ease-out; }
 .worlds-picture.is-there > img { opacity: 1; }
+.worlds-picture > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .calm .worlds-picture > img { transition: none; }
 
 .worlds-heart { display: inline-flex; align-items: center; gap: var(--s1); }

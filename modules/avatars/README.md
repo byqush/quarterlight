@@ -10,9 +10,12 @@ so everything that can draw `user.avatar` shows the right clothes. Prices, owner
 - *Mirror room* (K, or a dressing mirror): body, face, hair and everyday clothes for free; a closet to try on, buy and dye; six saved outfits. The first visit opens it by itself and can be skipped.
   What is not decided yet waits in the browser (`client/mirror/keep.js`): after F5 the first visit goes on where it was, and a change of clothes is asked about. A look that could not be sent waits there too.
   On a phone colour and initials have a tab of their own, "Name tag", so that Skip and Step through are always whole.
+  The big button stands in the corner at the lower right, at every size of window and of text and on every tab. Until its picture is drawn, a body shows its outline (`client/mirror/outlines.js`).
+  Messages come up in the corner of the stage, on an upright phone at the feet of the figure: never over the face, the hint or a button. What is wrong with the initials has a line of its own above them.
 - *Sixty wearables* and *twelve things for the hand*, each of which does something. Two pieces of clothing and a lantern belong to everybody from the first day.
 - *Dyes*: colours are free, a finish (velvet, lacquer, chrome, neon glow) takes one pot. Both stay with the thing when it changes hands.
 - *24 emotes* in a wheel, four of them for two people. Those only start after the other person has said yes.
+  Under a finger the key "Emotes" continues the touch keys of `shell`: on top of them upright, below them sideways. It is away while one drives or builds.
 - *Arrivals*: whoever comes, and whoever has just chosen a first look, is put together in front of a lit window; whoever leaves folds into a line of light.
 
 **A new wearable**: an entry in `shared/wearables.js` and a shape under the same id in `client/wear/`. The drawing tools are explained in `client/kernel/avatars-pieces.js`. Other modules register a shape with `app.avatars.piece(itemId, def)`.
@@ -52,6 +55,6 @@ Setting *Wheel of emotes*: hold the key, or press it once. **Prop** `avatars:mir
 
 ## Tests
 
-- `node tools/test.mjs avatars` closet, colours, dyes, emotes, faces, gear, layers, mirror, phone (a real browser, a minute), wear; `node --test tests/avatars.test.js` the kernel's figures
+- `node tools/test.mjs avatars` closet, colours, dyes, emotes, faces, gear, layers, mirror, phone (a real browser, two minutes: the mirror room at every size of window and text, the outlines, the key for emotes), wear; `node --test tests/avatars.test.js` the kernel's figures
 - `node tools/check.mjs avatars` loads both sides
 - `node modules/avatars/test/crowd.mjs` half a minute in a real browser: what sixty dressed people cost, and how smoothly they come in

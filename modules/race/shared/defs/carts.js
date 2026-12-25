@@ -1,13 +1,14 @@
 // What a cart can look like, what of it costs coins or has to be earned, and the things that stand in the garage and in the city. Owner: W14.3.
 // Every cart in The Chutes once stood in front of a shop and rocked for a coin. Somebody cut them loose. They all drive alike.
 import { PROP } from '../ids.js';
+import { DRIVERS, HOUSE } from './drivers.js';
 
 /** A cart on show at the back wall of the garage, data { body }. Nobody drives it, but one can try its shape on. */
 export const SHOWN = 'race:shown';
 
 /**
  * price: coins, 0 = everybody has it, null = nobody can buy it. Then `earn` says what one does for it and `by` is the name the server knows that under:
- * 'mile' the end of the Mile, 'gold' a gold medal on Small Change, 'first' first place in a race against at least one other person.
+ * 'house:<id>' the first time ahead of this driver of the house, 'mile' the end of the Mile, 'gold' a gold medal on Small Change, 'first' first place in a race against at least one other person.
  */
 export const BODIES = [
   { id: 'bumper', title: 'The Bumper', blurb: 'Took hits for thirty years. Would like to give one back.', price: 0 },
@@ -31,6 +32,8 @@ export const HORNS = [
   { id: 'fog', title: 'Foghorn', price: 80 },
   { id: 'van', title: 'Ice cream van', price: 100 },
   { id: 'fanfare', title: 'Fanfare', price: null, by: 'first', earn: 'Win a race against somebody.' },
+  // The horns of the drivers of the house. Whoever has one has come in ahead of its owner: see give in server/garage.js.
+  ...DRIVERS.map(d => ({ id: d.id, title: d.hoot, price: null, by: `${HOUSE}${d.id}`, earn: `Come in ahead of ${d.name} once.` })),
 ];
 /** Lacquer for paint and trim, and the lamps. Every colour has a name, and only these are kept. */
 export const PAINTS = [['#ff7a3d', 'Ember'], ['#ffd27a', 'Bulb'], ['#ff4f7b', 'Rose'], ['#38d6c4', 'Teal'], ['#6aa8ff', 'Sky'], ['#f5ecdd', 'Paper'], ['#241a38', 'Dusk'], ['#8d8799', 'Ash'],

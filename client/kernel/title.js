@@ -46,12 +46,15 @@ export function createTitle(app) {
   function mount(root, stage, known, done) {
     const crt = h('div.crt', { hidden: true }), prompt = h('button.title-start', { onclick: start, data: { autofocus: '' } }, 'PRESS START');
     const corner = h('button.ghost.title-settings', { onclick: () => ui._settings.open() }, icon('sliders-horizontal'), 'Settings');
-    let page = null, started = false, over = false, typed = '', held = null, asked = false;      // held: the name with a password somebody asked for, as the server tells it. asked: the way to "Sign in" led over that question
+    let page = null, started = false, over = false, typed = '', held = null, asked = false, early = '';      // held: the name with a password somebody asked for, as the server tells it. asked: the way to "Sign in" led over that question. early: letters typed while the glass is still coming closer
     root.classList.add('title');
     root.append(h('h1.sr-only', null, 'Quarterlight. What would you build?'), prompt, corner, crt);
 
     const fit = () => { const r = stage.rect(); for (const k in r) crt.style[k] = `${r[k]}px`; };
-    const onKey = e => { if (!started && !e.repeat && !ui._panelOpen() && ['Enter', ' ', 'Space'].includes(e.key) && document.activeElement !== corner) { e.preventDefault(); start(); } };
+    const onKey = e => {
+      if (!started && !e.repeat && !ui._panelOpen() && ['Enter', ' ', 'Space'].includes(e.key) && document.activeElement !== corner) { e.preventDefault(); start(); }
+      else if (started && crt.inert && !e.ctrlKey && !e.altKey && !e.metaKey) { if (e.key.length === 1) early += e.key; else if (e.key === 'Backspace') early = early.slice(0, -1); }
+    };
     window.addEventListener('resize', fit);
     window.addEventListener('keydown', onKey);
     app.engine.canvas.addEventListener('click', start);           // not pointerdown: the click after it would press what the glass shows by then
@@ -67,7 +70,13 @@ export function createTitle(app) {
       stage.go('glass', 1.25);
       setTimeout(() => { stage.idle(false); crt.hidden = false; show(known ? 'continue' : 'guest'); }, ui._calm() ? 60 : 720);
       crt.inert = !ui._calm();
-      if (crt.inert) setTimeout(() => { crt.inert = false; focusFirst(); }, 1050);
+      early = '';
+      if (crt.inert) setTimeout(() => {
+        crt.inert = false;
+        focusFirst();
+        const name = crt.querySelector('input[name=name]');
+        if (early.trim() && name && !name.value) { name.value = early.trimStart(); name.dispatchEvent(new Event('input')); }
+      }, 1050);
     }
 
     function back() {
@@ -90,9 +99,9 @@ export function createTitle(app) {
     /** One form on the glass: fields, one big button, and a place beside each field for what went wrong with it. */
     function form({ title, sub, fields, action, send, after }) {
       const rows = fields.map(f => {
-        const error = h('p.crt-error', { role: 'alert', id: `crt-${f.key}-error` });
-        const input = h('input', { id: `crt-${f.key}`, name: f.key, type: f.type ?? 'text', maxlength: f.max, autocomplete: f.autocomplete, autocapitalize: 'off', spellcheck: 'false', value: f.value ?? '', placeholder: f.placeholder, 'aria-describedby': error.id, oninput: () => { error.textContent = ''; input.removeAttribute('aria-invalid'); } });
-        return { key: f.key, input, error, el: h('div.crt-field', null, h('label', { for: input.id }, f.label), h('div.crt-line', null, input, f.extra?.(input)), error) };
+        const error = h('p.crt-error', { role: 'alert', id: `crt-${f.key}-error` }), full = h('p.crt-full', { role: 'status' });       // the field takes no more letters, and says so
+        const input = h('input', { id: `crt-${f.key}`, name: f.key, type: f.type ?? 'text', maxlength: f.max, autocomplete: f.autocomplete, autocapitalize: 'off', spellcheck: 'false', value: f.value ?? '', placeholder: f.placeholder, 'aria-describedby': error.id, oninput: () => { error.textContent = ''; input.removeAttribute('aria-invalid'); if (f.type !== 'password') full.textContent = input.value.length >= f.max ? `${f.max} of ${f.max} letters` : ''; } });
+        return { key: f.key, input, error, el: h('div.crt-field', null, h('label', { for: input.id }, f.label), h('div.crt-line', null, input, f.extra?.(input)), h('div.crt-under', null, full, error)) };
       });
       const button = h('button.primary.big', { type: 'submit' }, action);
       const el = h('form.crt-page', { novalidate: true, onsubmit: async e => {
@@ -152,7 +161,7 @@ export function createTitle(app) {
         sub: known?.guest ? `${known.name} has no password. Take a new name, and that one is gone for good.` : 'A name is enough. You can add a password later.',
         async send({ name }) {
           const answer = await app.http.post('/api/guest', { name }), mine = answer.me.name;
-          if (mine !== tidy(name) && answer.me.id !== known?.id) ui.toast(`Somebody here is called ${tidy(name)} already, so you are ${mine}.`, { ms: 9000 });       // waits until the world is there
+          if (mine !== tidy(name) && answer.me.id !== known?.id) ui.toast(`Somebody here is called ${tidy(name)} already, so you are ${mine}. Was that you? Then go on in the browser you used before.`, { ms: 9000 });       // waits until the world is there
           return answer;
         },
         after: [link('Sign in', 'signin'), link('Create an account', 'signup'), known ? link('Back', 'continue') : null],
@@ -176,7 +185,7 @@ export function createTitle(app) {
       page = next;
       crt.replaceChildren(pages[next]());
       const name = crt.querySelector('input[name=name]');
-      if (name && typed && (next === 'signup' || !known?.guest || typed !== known.name)) name.value = typed;       // the old name is no proposal for a new one
+      if (name && typed && (next === 'signup' || !known?.guest || typed !== known.name)) { name.value = typed; name.dispatchEvent(new Event('input')); }       // the old name is no proposal for a new one
       if (next === 'signup' && known?.guest && name.value === known.name) { name.focus(); name.select(); } else focusFirst();      // whoever is somebody else types over it
     }
     function focusFirst() { ([...crt.querySelectorAll('input')].find(i => !i.value) ?? crt.querySelector('[data-autofocus], button.primary'))?.focus(); }

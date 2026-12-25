@@ -56,16 +56,20 @@ button.hunt-traces-back { position: absolute; left: 50%; top: calc(100% + 0.7rem
 .hunt-finale-ask label { display: grid; gap: 0.3rem; font: 600 var(--t-md)/1.3 var(--font-ui); }
 .hunt-finale-ask input { width: 100%; min-height: var(--touch); font: 400 1.7rem/1.2 var(--font-screen); color: var(--phosphor-hi); background: var(--glass); }
 .hunt-finale-ask input.is-small { font: 500 1.1rem/1.3 var(--font-ui); color: var(--paper); }
-.hunt-finale-ask .hunt-finale-error { min-height: 1.4em; font: 600 var(--t-md)/1.4 var(--font-ui); color: var(--rose-text); }
-.hunt-finale-ask .hunt-finale-error:empty { display: none; }
+/* What went wrong stands where the note stands: nothing above or below it moves. */
+.hunt-finale-below { display: grid; }
+.hunt-finale-below > * { grid-area: 1 / 1; }
+.hunt-finale-ask .hunt-finale-error { font: 600 var(--t-md)/1.4 var(--font-ui); color: var(--rose-text); }
+.hunt-finale-error:not(:empty) + .hunt-finale-note { visibility: hidden; }
 .hunt-finale-note { font-size: var(--t-md); line-height: 1.45; color: var(--paper-dim); }
 /* A phone held sideways has width and no height. */
 @media (max-height: 480px) {
   /* What becomes of it stands beside the two buttons: one should know that before one writes. */
   .hunt-finale-ask { grid-template-columns: auto minmax(0, 1fr); gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); }
   .hunt-finale-ask > * { grid-column: 1 / -1; }
-  .hunt-finale-ask > .hunt-finale-row { grid-area: 6 / 1; }
-  .hunt-finale-ask > .hunt-finale-note { grid-area: 6 / 2; align-self: center; font-size: var(--t-sm); line-height: 1.3; }
+  .hunt-finale-ask > .hunt-finale-row { grid-area: 5 / 1; }
+  .hunt-finale-ask > .hunt-finale-below { grid-area: 5 / 2; align-self: center; }
+  .hunt-finale-note { font-size: var(--t-sm); line-height: 1.3; }
   /* The plaque keeps its button in sight. */
   .hunt-finale-plaque { gap: var(--s2); }
   .hunt-finale-slots { padding: var(--s2) var(--s3); }

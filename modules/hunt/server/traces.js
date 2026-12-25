@@ -10,6 +10,7 @@ import { thingFor } from './traces/places.js';
 const LIT = 'lit', NOTE = 'traces.lit';      // the trace, and the note: the world whose marquee carries the label
 const SLOT = 'worlds:slot', SHINES = 'worlds.lit';     // the marquee of a world and the key in the state of its room, see modules/worlds
 const NEAR = 6;                              // metres
+const ROUND_IT = 10, ONCE_MS = 30000;        // metres around a tape in which the party hears it, too; two hands on it in one moment do not start it twice
 const SETTLE_MS = 150;                       // others put their things down in the same moment: first come, first served, and they come first
 const SHOW_MS = 9000, ARRIVE_MS = 1500;      // the label is not there before the lights have finished, and not before somebody has arrived
 const STICKS = ['LIT.', 'KNEW YOU WOULD. IDA.'];
@@ -39,9 +40,24 @@ export function create(hunt) {
     const fresh = engine.clue(userId, id);
     return { id, kind: t.kind, title: t.title, text: t.text, fresh };
   }
-  for (const type of [PROP.machine, PROP.note]) k.props.handle(type, { use: (room, prop, player) => reveal(player.id, prop.data.trace) });
-
   const away = (p, player) => Math.hypot(p.x - player.x, p.y - player.y, p.z - player.z);
+  const ears = new WeakMap();                                          // player -> { id, at } the tape that ran beside them last
+  /** A tape is heard by everybody who stands around it with the one who started it. It is theirs as well, and it runs from its beginning for all of them. */
+  function together(room, prop, player) {
+    const t = book.get(prop.data.trace), now = k.now();
+    if (t?.kind !== 'tape') return;
+    ears.set(player, { id: t.id, at: now });
+    for (const id of k.tryUse('social')?.party?.(player.id)?.members ?? []) {
+      const p = id === player.id ? null : room.players.get(id), last = p && ears.get(p);
+      if (!p || away(prop, p) > ROUND_IT || (last?.id === t.id && now - last.at < ONCE_MS)) continue;
+      ears.set(p, { id: t.id, at: now });
+      try { p.send(TRACE.heard, { ...reveal(id, t.id), prop: prop.id }); } catch (err) { k.log.error('A tape was not heard by a friend:', err); }
+    }
+  }
+  for (const type of [PROP.machine, PROP.note]) {
+    k.props.handle(type, { use(room, prop, player) { const told = reveal(player.id, prop.data.trace); together(room, prop, player); return told; } });
+  }
+
   /** Does this player stand before that trace right now? */
   function before(player, id) {
     if (!player) return false;

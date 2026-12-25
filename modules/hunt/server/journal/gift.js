@@ -161,11 +161,11 @@ export function createGift(hunt) {
   k.bus.on('user:online', ({ user }) => keepsake(user.id));
 
   return {
-    /** How many people online hold one they could give to this player. */
+    /** Who is online and holds one they could give to this player: { here: the names of those in the same room, away: how many are somewhere else }. */
     others(userId) {
-      let n = 0;
-      for (const u of k.users.online()) if (u.id !== userId && !blocked(u.id, userId) && engine.mayGive(u.id, userId) === null) n++;
-      return n;
+      const room = k.rooms.playerOf(userId)?.room, out = { here: [], away: 0 };
+      for (const u of k.users.online()) if (u.id !== userId && !blocked(u.id, userId) && engine.mayGive(u.id, userId) === null) { if (room?.players.has(u.id)) out.here.push(u.name); else out.away++; }
+      return out;
     },
     /** For tests. */
     _offers: offers,

@@ -7,8 +7,8 @@ const ACROSS = [-1, -0.94, -0.75, -0.5, 0, 0.5, 0.75, 0.94, 1];
 const DECK = [0.12, 0.1, 0.17], SEAM = [0.16, 0.14, 0.23], EDGE = [1, 0.48, 0.24], OPEN = [1, 0.31, 0.48], UNDER = [0.05, 0.05, 0.09], PAD = [1, 0.82, 0.48];
 const THICK = 0.18, KEEL = 0.75;             // metres: the wall across, and how deep the belly hangs
 
-/** What a point of the strip belongs to, in strip.z. The shader paints by it. */
-export const PART = { deck: 0, wall: 1, cap: 2, side: 3, belly: 4, open: 5, pad: 6, warn: 7, line: 8 };
+/** What a point of the strip belongs to, in strip.z. The shader paints by it. From `name` on: the first, second, ... name of namesFor(). */
+export const PART = { deck: 0, wall: 1, cap: 2, side: 3, belly: 4, open: 5, pad: 6, warn: 7, line: 8, name: 9 };
 
 /**
  * stripGeometry(THREE, ribbon, { from, to, every, rim }) -> BufferGeometry in world space, with position, normal, color and road (vec2: s and u in metres).
@@ -152,8 +152,11 @@ vec3 paint(inout vec3 base) {                // one way out: some compilers warn
     float d = (1.0 - k) * 6.0, band = 1.0 - smoothstep(0.24, 0.30 + fwidth(d), d);
     if (open) band *= 0.35 + 0.65 * step(0.4, fract(s / 1.6));
     float thin = line(d - 0.62, 0.035);
+    // What passes by and says how fast one is: a thin pale mark across every 8 m, and studs along both edges.
+    float across = line(every(s, 8.0), 0.05) * (1.0 - smoothstep(0.80, 0.84, k)), stud = line(every(s, 4.0), 0.13) * line(d - 1.05, 0.075);
+    base = mix(base, vec3(0.46, 0.42, 0.40), across * 0.55);
     base = mix(base, edge * 0.5, band);
-    light = edge * (band * (1.05 + pulse * 1.2) + thin * 0.4) + uBulb * dash * 0.42 + fresh * (1.0 + 3.0 * seam);
+    light = edge * (band * (1.05 + pulse * 1.2) + thin * 0.4) + uBulb * dash * 0.42 + vec3(0.96, 0.92, 0.86) * (across * 0.10 + stud * 0.85) + fresh * (1.0 + 3.0 * seam);
   }
   else if (part < 1.5) { base = vec3(0.10, 0.045, 0.045); light = uEdge * 0.16 + fresh; }
   else if (part < 2.5) { base = uEdge * 0.6; light = uEdge * (1.5 + pulse * 2.2) + fresh * 2.0; }
@@ -173,6 +176,7 @@ vec3 paint(inout vec3 base) {                // one way out: some compilers warn
     base = mix(vec3(0.05, 0.035, 0.07), uRose * 0.4, stripe);
     light = uRose * stripe * 0.5;
   }
+  NAMES
   else {                                    // the line
     float cell = mod(floor(s / 0.75) + floor(u / 0.75 + 60.0), 2.0);
     base = mix(vec3(0.03), vec3(0.86, 0.80, 0.70), cell);
@@ -182,13 +186,47 @@ vec3 paint(inout vec3 base) {                // one way out: some compilers warn
 }
 `;
 
+// ── names on the road ───────────────────────────────────────────────────────
+const NAME = { wide: 11, px: [1024, 128] };                  // metres of a name across, and the pixels it is drawn with. How long it lies on the road stands with the bend
+
+/** Letters as long as on a real road, so that whoever drives over them at a hundred reads them. */
+const letters = rows => /* glsl */`else if (part > 8.5) {
+    int row = int(part) - ${PART.name};
+    float far = clamp((s - uNameAt[row].x) / uNameAt[row].y + 0.5, 0.01, 0.99), ink = texture2D(uNames, vec2(vStrip.y * 0.5 + 0.5, 1.0 - (float(row) + 1.0 - far) / ${rows.toFixed(1)})).r;
+    base = mix(vec3(0.034, 0.027, 0.055), vec3(0.80, 0.74, 0.66), ink);
+    light = mix(uBulb, vec3(1.0), 0.35) * 0.62 * ink + fresh;
+  }`;
+
+/**
+ * The names of the bends, painted on the road before them: { patches, at: [Vector2: s, long], map }. places: [{ name, paint, long }], metres on the ribbon. The patches go into stripGeometry, the whole into
+ * stripMaterial. One picture for all names of a road and no draw call more; the letters come as soon as the page has them.
+ */
+export function namesFor(THREE, places) {
+  const [w, h] = NAME.px, canvas = document.createElement('canvas'), g = canvas.getContext('2d'), map = new THREE.CanvasTexture(canvas);
+  canvas.width = w; canvas.height = h * places.length;
+  const paint = () => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, canvas.width, canvas.height);
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    places.forEach(({ name }, i) => {
+      const text = name.replace(/^the /, '').toUpperCase();
+      g.font = `400 ${h * 0.92}px Bungee`;
+      g.save(); g.translate(w / 2, h * (i + 0.54)); g.scale(Math.min(1.7, (w - 24) / g.measureText(text).width), 1.06); g.fillText(text, 0, 0); g.restore();
+    });
+    map.needsUpdate = true;
+  };
+  map.anisotropy = 8;
+  paint();
+  document.fonts.load('400 38px Bungee', 'A').then(paint, () => {});
+  return { at: places.map(p => new THREE.Vector2(p.paint, p.long)), map, patches: places.map((p, i) => ({ s: p.paint, u: 0, w: NAME.wide, l: p.long, part: PART.name + i })) };
+}
+
 const swap = (text, what, by) => { if (!text.includes(what)) throw new Error(`stripMaterial: the kernel's shader has changed, "${what}" is gone`); return text.replace(what, () => by); };
 
 /**
  * The lacquer of a road, lit like everything else. edge: colour of the tubes. unroll: the material can wind the road up, see client/mile/road.js, which sets
- * uWindows, uWindow, uEndAt, uEndWay and uEndUp. Set material.uniforms.uFlow.value to 0 for steady light. Call it once per road, not once per piece.
+ * uWindows, uWindow, uEndAt, uEndWay and uEndUp. names: the answer of namesFor(). Set material.uniforms.uFlow.value to 0 for steady light. Call it once per road, not once per piece.
  */
-export function stripMaterial(app, { edge = '#ff7a3d', unroll = false } = {}) {
+export function stripMaterial(app, { edge = '#ff7a3d', unroll = false, names = null } = {}) {
   const { THREE } = app.engine, m = app.engine.material({ rough: 0.36, rim: 0.15, name: 'strip' });
   Object.assign(m.uniforms, { uEdge: { value: new THREE.Color(edge) }, uBulb: { value: new THREE.Color('#ffd27a') }, uRose: { value: new THREE.Color('#ff4f7b') }, uFlow: { value: 1 } });
   if (unroll) {
@@ -197,7 +235,9 @@ export function stripMaterial(app, { edge = '#ff7a3d', unroll = false } = {}) {
   }
   let v = swap(m.vertexShader, 'void main() {', `attribute vec2 road;\nattribute vec3 strip;\n${VARYINGS}${unroll ? UNROLL : ''}void main() {`);
   v = swap(v, 'vec3 transformed = position, objectNormal = normal;', `vec3 transformed = position, objectNormal = normal;\n  vRoad = road; vStrip = strip; vFresh = 0.0;\n  ${unroll ? 'unroll(transformed, objectNormal);' : ''}`);
-  let f = swap(m.fragmentShader, 'void main() {', `${VARYINGS}${PAINT}void main() {`);
+  if (names) Object.assign(m.uniforms, { uNames: { value: names.map }, uNameAt: { value: names.at } });
+  const paint = names ? `uniform sampler2D uNames;\nuniform vec2 uNameAt[${names.at.length}];\n${PAINT.replace('NAMES', () => letters(names.at.length))}` : PAINT.replace('NAMES', '');
+  let f = swap(m.fragmentShader, 'void main() {', `${VARYINGS}${paint}void main() {`);
   f = swap(f, 'vec3 glow = uGlow;', 'vec3 glow = paint(base.rgb);');
   m.vertexShader = v; m.fragmentShader = f;
   return m;

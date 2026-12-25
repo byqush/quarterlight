@@ -41,7 +41,8 @@ Three things are never written: that Ida is dead, what happened to her, and what
 - People answer. The machine grows into a universe of worlds. `docs/BIBLE.md`
 - One evening she leaves in the middle of a game. The note says BACK IN A MINUTE. `docs/BIBLE.md`, `hunt/server/memory/world.js`
 - The machine is still running, and her coin still stands on the glass. `docs/BIBLE.md`
-- She says it herself on the first tape and on the last one: back in a minute. The last one goes on: if the kettle is off by then, you were here. `hunt/server/traces/book.js` (first), `hunt/server/memory/lines.js`
+- She says it herself on the first tape and on the one in her room: back in a minute. The one in her room goes on: if the kettle is off by then, you were here. `hunt/server/traces/book.js` (first), `hunt/server/memory/lines.js`
+- In the world that came out of the answer her last tape plays. She had a label ready in case nobody answered. The cabinet is hers, the rest belongs to whoever answered. She has built nearly everything by herself, and would rather have built it with somebody. `hunt/server/traces/book.js` (`LAST`)
 - Nobody in the city knows where she is. `folk/server/lines/north.js` (first lines)
 
 ### What she left lying about
@@ -69,6 +70,9 @@ Three things are never written: that Ida is dead, what happened to her, and what
 - The people of the city hold one each, too. A close friend among them can give it to whoever plays alone. `hunt/server/journal/folk.js`
 - Four quarters wake her last cabinet at the foot of the coin. It asks the one question. `hunt/shared/defs/traces.js`
 - The answer becomes a world, open to everybody, with two names on its stone: hers and the player's. `hunt/shared/defs/traces.js`, `hunt/server/finale/world.js`
+- It is an island at the end of dusk. Her coin stands on the rim with three panes lit. The fourth is open, and the sun is in it. `hunt/server/finale/world.js`
+- Both names are on the stone under the tree and in lights below the coin. Her last tape lies beside a bench for two. `hunt/client/finale/place.js`, `hunt/server/finale.js`
+- Five blocks lie ready, each with a word: HOLDS THINGS UP, FORGIVES MISTAKES, LETS THE EVENING IN, GOES BOTH WAYS, SAYS SOMEBODY IS HOME. `hunt/server/finale/world.js`
 - The first to answer holds Ida's coin. There is one on every server, and it is made to be passed on. `hunt/shared/defs/traces.js`
 - If the holder leaves for good, the coin goes to whoever answered first among those who are still here. `hunt/server/finale/coin.js`
 - The three trials can be taken in any order, alone or with a friend, and need no knowledge from outside. `hunt/shared/defs/journal.js`
@@ -81,6 +85,9 @@ Three things are never written: that Ida is dead, what happened to her, and what
 - On the counter stands a bell. Whoever rings is thanked: somebody will be with you, and with your doors, at once. `folk/client/raid.js`
 - Collectors are grey, polite men with a coin bag and a number instead of a name. `docs/BIBLE.md`, `folk/server/raid/men.js`
 - They hang a hood over a marquee and a meter beside it. The doorway keeps working. `folk/shared/defs/raid.js`
+- Around a door under a hood the street turns to ash, about fourteen metres of it, and one hears less of the city there. With the last bolt the colour runs back out of the door. `folk/client/grey/ash.js`
+- Whoever has lit their first marquee is visited by one Collector, once in a lifetime: at the door of that world, with a small meter of two bolts and without a bag. When the ring has no place for that door he takes the one beside it, and whoever calls says so. `folk/server/raid/first.js`
+- Whoever asks him what he wants hears that there is a charge for a lit sign, or that they should please leave the bolts alone, both of them. `folk/server/raid/men.js`
 - Without his bag a Collector goes home. He has to fill in a form about it. `folk/shared/defs/raid.js`, `folk/server/raid/men.js`
 - The meters are lovely brass, fine thread, left turn. `folk/server/lines/south.js` (Wren)
 - Amalgam numbers what it takes. Five things from Ida's corner became ITEM 0417 to ITEM 0421. `hunt/server/memory/answers.js`
@@ -89,6 +96,10 @@ Three things are never written: that Ida is dead, what happened to her, and what
 - It meters every chute that nobody has driven for one night. A man comes to look for wheel marks, and his form says used or unused. `race/shared/defs/fen.js`
 - It breaks up old arcades in the yard of the Breakers. `arena/shared/defs/yard.js`
 - Under Amalgam's notice about collections somebody has written by hand how to take the meters off again. It is signed O. W., like Odile Wick. `folk/server/raid.js`
+- Every door that players free is counted. At eight, later at twelve, Amalgam loses its patience and hangs one meter over the coin: the Great Meter, grey, numbered, as tall as a house, on three cables. With every bolt that jumps out it hangs lower and more crooked, and Odile Wick calls the fourth ("Outlook: loud.") and the last one. `folk/shared/great.js`, `folk/client/great/scene.js`
+- Before it comes down, the lamps of the city go out street by street towards the coin. When it falls, every lamp burns at once for one minute. `folk/client/great/night.js`, `folk/shared/great.js`
+- Whoever knows a person of the city well is not alone on such an evening: they come out and keep the Collectors talking. `folk/server/great/crew.js`
+- A brass plaque at the foot of the coin keeps the names of everybody who helped, evening by evening. Whoever helped wears a small lamp. `folk/server/great/book.js`, `folk/shared/defs/raid.js`
 
 ### Sterling Grist, its Chief Continuity Officer
 
@@ -104,10 +115,11 @@ Three things are never written: that Ida is dead, what happened to her, and what
 - He goes into the worlds behind covered doors, touches nothing and looks around. When he praises one, he means it. `folk/server/raid/letters.js` (hooded)
 - He asks the owner of a freed door who pays for the light on an evening when nobody comes. Nobody has answered him. `folk/server/raid/letters.js` (freed)
 - He always writes Miss Ida Arkwright, in full. He respects her and does not understand her. `folk/server/raid/letters.js`
+- He wrote that a large meter had been ordered, and later that he came to read it himself and stopped counting the lights. The minute was counted twice, and it was one minute. `folk/server/raid/letters.js`
 
 ## The people of Overglass
 
-Fourteen live here. Each wants one thing. What they say to a close friend is the truth about them.
+Fourteen of them one can get to know. Each wants one thing. What they say to a close friend is the truth about them. Others live and work here too, and one only knows them from their counter, their cart or their dancing: they stand below, after Fen.
 
 Eleven of them remember one small thing that Ida did for them. Nobody has a second one, and nobody says why she did it. If you write about them, leave it at that.
 
@@ -123,6 +135,8 @@ Eleven of them remember one small thing that Ida did for them. Nobody has a seco
 - She has a photograph of a morning. It is overexposed. `folk/server/lines/north.js`
 - A bulb over the tram stop burned for eleven years, and she wants to hang it up unlit. `folk/shared/defs/pets.js`, `folk/server/pets/finds.js`
 - When a door is freed, she writes to its owner and names those who did it. `folk/server/raid.js`
+- She takes the hood off the very first door of somebody when nobody comes. `folk/server/raid/first.js`
+- When the Great Meter falls, she has her minute, and she counts it. After it one lamp goes out, always: her own lantern beside the coin. It is Fitch who does it, shouting that every lamp is lit. `folk/shared/great.js`
 
 ### Juno Fennimore, flower seller
 
@@ -176,6 +190,7 @@ Eleven of them remember one small thing that Ida did for them. Nobody has a seco
 
 - He keeps one bowl warm for Ida every evening, and it is always evening. She does not like crowds, and a bowl is no crowd. `folk/shared/people.js`, `folk/server/lines/south.js`
 - A woman came every night for a year and begged for the recipe. He gave her the spoon. `folk/shared/defs/pets.js`, `folk/server/pets/finds.js`
+- He cooks at a red counter with a big pot on the pavement, and there is always a queue. When he is out, people help themselves. `folk/client/terrace/town.js`, `folk/client/terrace/words.js`
 
 ### Dot Marlowe, champion, retired twice
 
@@ -188,6 +203,7 @@ Eleven of them remember one small thing that Ida did for them. Nobody has a seco
 - He prints only what he has checked, so the paper is thin. `folk/shared/people.js`
 - It has one subscriber: Fitch. `folk/server/lines/south.js`
 - Ida found a mistake on page two and told him quietly. He printed it loud. `folk/server/lines/south.js`
+- On the evening of the Great Meter he stands too close to Odile's lantern and shouts it out: EXTRA! EVERY LAMP IN THE CITY IS LIT! The next edition: Every lamp but one. The screens beside the coin print it as a correction. `folk/shared/great.js`, `folk/server/great/index.js`
 
 ### Teodor Rosin, violin maker
 
@@ -215,6 +231,42 @@ Eleven of them remember one small thing that Ida did for them. Nobody has a seco
 - She tells all this on the way down, to whoever drives behind her. She knows how often somebody has done that, and for six rides it is something new each time. `race/shared/defs/fen.js`, `race/server/mile.js`
 - She never says what anybody should do. `race/shared/defs/fen.js`
 
+### Behind the counters
+
+- Hester Lamb mends lamps and sells them. Every lamp in her shop has gone out once, and she would not trust one that has not. Odile Wick buys her bulbs there and tells her the weather of every street. `hub/server/keepers.js`
+- Suki Brandt sells records and asks nobody what they are looking for. Side B is where they put the songs they liked. `hub/server/keepers.js`
+- Mo Calloway builds very small trams. The three cars on his table are where the real ones are. He made people for it too, and they kept looking as if they wanted to get off. `hub/server/keepers.js`, `hub/client/life/rooms.js`
+- Abel Nye sells books and lets people read first. He once asked Ida for a book, and a label came: TRY THE OTHER SHELF. It was on the other shelf. He keeps a gap for the world of whoever listens. `hub/server/keepers.js`
+- Nobody stands behind the bar of the Second Sun Cafe. The sign says HELP YOURSELF, and beside it a machine gives HOT COFFEE, on the house. `hub/server/city/rooms.js`
+
+### Who drives in The Chutes
+
+- Five people of the city drive on Small Change and the Unwinding Mile when fewer than four people stand on the grid. `race/shared/defs/drivers.js`
+- Merrin Slate is a roofer, drives the bumper car 99, never lifts and knows the walls. `race/shared/defs/drivers.js`
+- Tuck Amory is a night porter, drives the tub 40, sleeps on the grid and is quick at the end. `race/shared/defs/drivers.js`
+- Bo Larkin works in lost property, drives the snail 2, lets others by and says sorry when bumped. `race/shared/defs/drivers.js`
+- Sable Quill is an engraver, drives the swan 11 and the clean line. Whoever drives gold meets her. `race/shared/defs/drivers.js`
+- Pim Okoro is a window dresser, drives the teacup 77 and drifts everywhere to be seen. `race/shared/defs/drivers.js`
+- Whoever comes in ahead of one of them for the first time has the horn of that cart: Merrin's klaxon, Tuck's yawn, Bo's sorry, Sable's glass, Pim's entrance. `race/shared/defs/carts.js`
+
+### Who dances in The Float
+
+- A dozen regulars dance there every evening, and when real people fill the floor they make room. `club/shared/crowd.js`
+- Lux Moreno teaches dancing and is the best on the floor. She wears two puffs in her hair and shares the ring of hands with everybody. `club/shared/crowd.js`
+- Dez Abara is a baker, up early, and the happiest there. His orange hat leaves his head at every Drop, and he always catches it. `club/shared/crowd.js`, `club/client/float/hats.js`
+- Fay Winter is a lamp fitter. She stands at the edge and taps one foot. When gravity lets go she hangs upside down with her arms folded, and the foot goes on. `club/shared/crowd.js`, `club/client/float/moves.js`
+- Ned Quist moves pianos. He rests on the bench by the entrance and walks back in time for the best part of the song. `club/shared/crowd.js`
+- In the air five of the regulars take hands and turn in a ring over the middle of the floor. Two others only have eyes for each other. `club/shared/crowd.js`
+- Whoever dances beside a regular may dance the same steps. Whoever is danced with comes over, except the two. `club/client/float/along.js`, `club/client/float/crowd.js`
+
+### People without a name
+
+- They live behind the doors of Overglass. They step aside, look up and nod, and most of them know something useful. None wears grey: that is Amalgam's. `folk/client/life/passers.js`, `folk/client/terrace/looks.js`
+- On the terrace somebody always stands at the railing, and every minute or two somebody else climbs over it, opens a wing and is gone over the roofs. A child runs up the stairs to wave after them, always too late to see the jump. `folk/client/terrace/plays.js`
+- The wing on the back is nothing special in this city: everybody has one. `folk/client/terrace/words.js`
+- Two people play on a crate beside the ring street and never count. Whoever wins buys the noodles. `folk/client/terrace/words.js`
+- One lamp near the Glass is always being mended, by one who is up the ladder and one who only holds it. `folk/client/terrace/town.js`
+
 ## Places, and why they are called that
 
 ### Overglass
@@ -227,6 +279,8 @@ Eleven of them remember one small thing that Ida did for them. Nobody has a seco
 - Three trams run, one every 35 seconds, and in the west they leave the street and fly over the roofs. `hub/shared/tram.js`, `folk/server/lines/north.js` (Ansel), `folk/server/lines/south.js` (Fitch)
 - The market has six stalls around a fountain. A second fountain stands on the terrace. `hub/server/city/halls.js`, `hub/server/city/lookout.js`
 - A world lights up when a coin goes in, once and for ever. Then the whole city sees its name over the roofs. `docs/BIBLE.md`, `docs/squads/L07.md`
+- Everybody finds one small parcel a day that is only good for somebody else, and nobody in the city says where the parcels come from. `economy/shared/presents.js`
+- In a parcel may lie a paper star that was a tram timetable before, a moon badge with the other half of its moon on the back, or a small music box that plays eight notes made from the name of whoever gave it. `economy/shared/presents.js`
 
 ### Underglass
 
@@ -238,6 +292,11 @@ Eleven of them remember one small thing that Ida did for them. Nobody has a seco
 - It is kept as she left it, all but one corner. That corner Amalgam has tidied, and put a grey shutter before it. `hunt/shared/defs/memory.js`
 - Four doorways lead from the bench into evenings she remembered: the pier, Tansy Street, the hall after closing, the van. `hunt/shared/defs/memory.js`
 - The blurb: everything is labelled except the reason. `hunt/server/memory/world.js`
+- On her bench stands a radio with its back open and its valves still warm. The label says NEEDS A MINUTE TO WARM UP. `hunt/server/memory/hall.js`
+- A cabinet lies on trestles with a lamp in it, HAVING A LIE-DOWN, and a marquee that will say NEXT waits for its last letter: T TO FOLLOW. `hunt/client/memory/hall.js`
+- Beside the door hang her apron and an umbrella. The third peg is empty: COAT. OUT WITH ME. `hunt/shared/defs/hall.js`
+- Something stands under a sheet. The label says NOTHING UNDER HERE, and nobody knows more. `hunt/shared/defs/hall.js`
+- The window has a seat with a blanket and an open book: SOFTER THAN IT LOOKS. `hunt/server/memory/hall.js`
 
 ### The Tuppenny
 
@@ -252,12 +311,15 @@ Eleven of them remember one small thing that Ida did for them. Nobody has a seco
 - Every cart once stood in front of a shop and rocked for a coin, until somebody cut it loose. `docs/squads/L14.md`, `race/shared/defs/carts.js`
 - In the garage hang notices of owners who miss a swan and a milk float. Both stand on show a few metres away. `race/server/world/garage.js`, `race/shared/defs/carts.js`
 - The service chute is a short way beside the Mile, behind a shutter. It is still free because Fen drives it every night. `race/client/mile/fen.js`, `race/shared/defs/fen.js`
+- Fen waits 764 metres down the Mile, just behind the Coat Hook. `race/shared/defs/tracks.js`
+- The bends have names, painted on the road before them. On the Mile: the Lip, the Spoon, the Turnover, the Elbow, the Hiccup, the Coat Hook, the Paperclip, the Ladle, the Doorknob, the Last Bend. On Small Change: the Purse, the Zip, the Button, the Thimble, the Slot. `race/shared/defs/tracks.js`
+- Behind loose boards after the Purse a way leads up and over the Zip. It is called Short Change, nobody speaks of it, and whoever finds it is asked to keep it that way. No help page and no card may name it. `race/shared/defs/tracks.js`, `race/server/control.js`, `race/client/mile/flaps.js`
 - The shut chute beside the Mile has been out of order since a Tuesday. At its end stands a game by Ida. `hunt/server/nerve/world.js`, `hunt/client/nerve/hall.js`
 
 ### The other houses
 
 - The Breakers: named after the breaker yard. The Press believes that everything fits. `arena/shared/defs/yard.js`
-- The Float: named after what happens there, gravity lets go on the drop. The tape machine plays by itself, and Ida asked STOP whether it works. It does not. `docs/BIBLE.md`, `club/client/float/models.js`
+- The Float: named after what happens there, gravity lets go on the drop. The tape machine plays by itself, and Ida asked STOP whether it works. It does not. There is no bar, and a ticket costs one smile. `docs/BIBLE.md`, `club/client/float/models.js`, `hub/server/city/halls.js`
 - The Proving Stairs: Ida wanted to know what her knees could do, so she built a stairwell and never finished it. The money went only so far. `motion/shared/defs/course.js`, `motion/server/world/flights.js`
 - The Unfinished World: she left it like this on purpose, because she wanted somebody else to go on. `hunt/server/craft/world.js`, `hunt/client/craft.js`
 - First Light: a dark city with nine streets. Its lamps are not broken, they are asleep. `terrain/shared/help-light.js`

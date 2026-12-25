@@ -6,12 +6,14 @@
 //
 // The picture is drawn only while something moves: the eye, a name that fades in, or a light that breathes because people are there.
 // A frame makes no objects. Everything that needs a gradient is painted once into small pictures (sprites) and copied from there.
+import { HOUSE, houseAt } from '../../shared/house.js';
 import { COIN, arrange, chance, nextLight, view } from './layout.js';
 
 const ZOOM = [0.1, 3], START = [0.22, 1.05];    // how far out and in; and what the first look may choose. On a phone it never starts further out than SMALL
-const SMALL = 0.32;
+const SMALL = 0.32, LOW = 300;                   // LOW: a sky with fewer pixels above the roofs, a phone held sideways: names stand beside their lights there
+const SIDE = Math.max(...HOUSE.map(place => Math.abs(place.at?.[0] ?? 0)));          // the house reaches this far to both sides, and all of it is in the first look
 const NAMES = 26;                                // names written into the sky at once
-const OWN_NAMES = 8;                             // names of one's own worlds that are written whatever is in the way
+const OWN_NAMES = 8;                             // names of one's own worlds that are written before all others
 const REACH = 46, TAP = 36;                      // pixels from a light that still count as pointing at it
 const HOLD = 0.24;                               // seconds after which a held arrow stops hopping and glides
 const FLIGHT = 520;                              // ms from Enter to the page
@@ -164,10 +166,11 @@ export function createSky(app, host, { open, about }) {
   const sprite = { other: [color.paper, '#ffdcc0', '#d3dcff'].map(tone => glow(tone)), house: glow(color.bulb, { rays: true }), mine: glow(color.ember), friends: glow(color.teal), city: glow(color.ember) };
   const coin = coinPicture(color), dust = [dustPicture(color.ash, 'far', 420, 1.1), dustPicture(color.paper, 'near', 150, 1.5)];
 
-  let sky = arrange([]), kind = [], W = 0, H = 0, dpr = 1, roof = 90, midX = 0, midY = 0, air = null, roofs = null, font = '', sign = '', line = 16;
+  let sky = arrange([]), kind = [], does = [], W = 0, H = 0, dpr = 1, roof = 90, midX = 0, midY = 0, air = null, roofs = null, font = '', small = '', sign = '', line = 16, narrow = false, low = false;       // does: what one does in a world of the house, written under its name
   let born = new Float32Array(0), names = new Float32Array(0), wide = new Float32Array(0);         // when a light appeared, how visible its name is, how wide it is
   let nameX = new Float32Array(0), nameY = new Float32Array(0);                                     // where a name stands, seen from its light
-  const shown = new Uint8Array(4096), taken = new Float32Array((NAMES + OWN_NAMES + 3) * 4);                    // boxes of the names in this frame
+  const words = new Map();                                                                          // how wide the words under the names are
+  const shown = new Uint8Array(4096), taken = new Float32Array((NAMES + OWN_NAMES + HOUSE.length + 4) * 4);                    // boxes of the names in this frame
   const eye = { x: 0, y: 0, z: 1 }, want = { x: 0, y: 0, z: 1 }, edge = { x0: 0, y0: 0, x1: 0, y1: 0 };
   let raf = 0, last = 0, drawn = 0, until = 0, stopped = false, looked = false;
   let aim = 'centre', px = 0, py = 0, chosen = -1, noted = 0, tagX = 0, tagY = 0, tagW = 0, tagH = 0;                    // aim: what chooses a light, the pointer or the middle of the picture
@@ -183,22 +186,25 @@ export function createSky(app, host, { open, about }) {
     if (w !== W || hh !== H || ratio !== dpr) {
       W = w; H = hh; dpr = ratio;
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-      roof = W < 760 ? 150 : clamp(H * 0.15, 78, 128);                       // on a phone the words below need more of it
+      narrow = W < 760 && H > W;                                             // a phone held upright
+      roof = narrow ? 150 : clamp(H * 0.15, 78, 128);                        // there the words below need more of it
+      low = H - roof < LOW;
       midX = W / 2; midY = (H - roof) / 2 + 6;
       air = airPicture(W, H, color);
       roofs = roofPicture(W, roof, dpr, color);
       line = rem * 0.92;
       font = `600 ${line}px Barlow, sans-serif`;
+      small = `500 ${line * 0.88}px Barlow, sans-serif`;
       sign = `400 ${rem * 0.95}px Bungee, sans-serif`;
-      wide.fill(0);
-      if (sky.n && !looked) look();
+      wide.fill(0); words.clear();
+      if (sky.n && (!looked || atFirst())) look();                           // whoever turns the phone and has not moved yet gets the first look of the new window
     }
     if (back) { want.z = back; back = 0; }                                  // home from a page: step back again
     wake();
   }
   const watch = new ResizeObserver(resize);
   watch.observe(host);
-  document.fonts.load('600 14px Barlow').then(() => { wide.fill(0); wake(); }, () => {});
+  document.fonts.load('600 14px Barlow').then(() => { wide.fill(0); words.clear(); wake(); }, () => {});
   document.fonts.load('400 14px Bungee').then(wake, () => {});
 
   // ── time ──────────────────────────────────────────────────────────────────
@@ -273,12 +279,15 @@ export function createSky(app, host, { open, about }) {
     want.x = ax - (x - midX) / want.z; want.y = ay - (y - midY) / want.z;
     keep(); wake();
   }
-  const first = () => view(sky, W, H - roof, W < 760 ? SMALL : START[0], START[1]);
+  const first = () => view(sky, W, H - roof, narrow ? Math.min(SMALL, (W / 2 - 6) / SIDE) : START[0], START[1]), start = { x: 0, y: 0, z: 0 };
+  const atFirst = () => !back && !flight && want.x === start.x && want.y === start.y && want.z === start.z;
   function look() {
+    const again = looked;
     looked = true;
     Object.assign(want, first());
     keep();
-    eye.x = want.x; eye.y = want.y; eye.z = calm() ? want.z : want.z * 1.12;
+    Object.assign(start, want);
+    eye.x = want.x; eye.y = want.y; eye.z = calm() || again ? want.z : want.z * 1.12;
     speed = 3.2;
   }
   function home() { if (sky.hub >= 0) goTo(sky.hub, first().z); }
@@ -428,19 +437,41 @@ export function createSky(app, host, { open, about }) {
   let boxes = 0;
   function claim(x0, y0, x1, y1) { const b = boxes++ * 4; taken[b] = x0; taken[b + 1] = y0; taken[b + 2] = x1; taken[b + 3] = y1; }
   function free(x0, y0, x1, y1) { for (let b = 0; b < boxes * 4; b += 4) if (x0 < taken[b + 2] && x1 > taken[b] && y0 < taken[b + 3] && y1 > taken[b + 1]) return false; return true; }
-  const measure = i => (wide[i] ||= pen.measureText(sky.lights[i].name).width);
+  function measure(i) {
+    if (wide[i]) return wide[i];
+    let w = pen.measureText(sky.lights[i].name).width;
+    if (does[i]) w = low ? w + line * 0.4 + wordWide(does[i]) : Math.max(w, wordWide(does[i]));
+    return (wide[i] = w);
+  }
+  function wordWide(word) {
+    if (!words.has(word)) { pen.font = small; words.set(word, pen.measureText(word).width); pen.font = font; }
+    return words.get(word);
+  }
+  /** The name of a place of the house and its word in one line beside the light: away from Overglass, or towards it when something stands there. */
+  function beside(i, sx, sy, gap, tall) {
+    const half = measure(i) / 2 + 7, out = sky.x[i] < 0 ? -1 : 1, top = sy - tall / 2;
+    for (let side = out, k = 0; k < 2; k++, side = -out) {
+      const at = sx + side * (gap + half - 5);
+      if (at - half < 4 || at + half > W - 4 || !free(at - half, top, at + half, top + tall)) continue;
+      nameX[i] = at - sx; nameY[i] = top - sy; shown[i] = 1;
+      claim(at - half, top, at + half, top + tall);
+      return;
+    }
+  }
   /** Names, as many as fit without touching each other. True while one of them fades. */
   function writeNames(now, dt, z, scale, ox, oy) {
     const { n, x, y, size, order, lights, hub } = sky, tall = line * 1.15, limit = clamp(Math.round(W * H / 42000), 7, NAMES);
     const cr = coinSize(z);
     let fading = false;
     boxes = 0;
-    claim(ox - cr - 40, oy - cr - 4, ox + cr + 40, oy + cr + line * 1.9);
+    claim(ox - cr - 8, oy - cr, ox + cr + 8, oy + cr + 4);
+    claim(ox - line * 3.7, oy + cr + 4, ox + line * 3.7, oy + cr + line * 1.9);              // its name is wider than the coin
     if (chosen >= 0 && touched) claim(tagX - 4, tagY - 4, tagX + tagW + 4, tagY + tagH + 4);
     pen.textAlign = 'center'; pen.textBaseline = 'top'; pen.lineJoin = 'round';
     pen.font = font;
     if (n <= shown.length) shown.fill(0, 0, n);
     // First my own worlds, whose names I look for: they step inwards at the edge and above their light when there is no room below.
+    // Where there is no room at all the ring has to do until one comes closer: two names on each other are none.
     for (let k = 0, left = OWN_NAMES; k < n && left; k++) {
       const i = order[k], gap = (size[i] + 7) * scale;
       if (!lights[i].mine || i === chosen && touched || i >= shown.length || now < born[i] + 300) continue;
@@ -448,18 +479,22 @@ export function createSky(app, host, { open, about }) {
       if (sx < -gap || sx > W + gap || sy < -gap || sy > H - roof * 0.4) continue;
       const half = measure(i) / 2 + 7, at = clamp(sx, Math.min(half + 4, W / 2), Math.max(W - half - 4, W / 2)), below = sy + gap, above = sy - gap - tall;
       const top = above > 4 && (below + tall > H - roof * 0.62 || (!free(at - half, below, at + half, below + tall) && free(at - half, above, at + half, above + tall))) ? above : Math.max(4, below);
+      if (!free(at - half, top, at + half, top + tall)) continue;
       nameX[i] = at - sx; nameY[i] = top - sy;
       shown[i] = 1; left--;
       claim(at - half, top, at + half, top + tall);
     }
-    for (let k = 0; k < n && boxes <= limit; k++) {
+    for (let k = 0; k < n; k++) {
       const i = order[k];
+      if (boxes > limit && !does[i]) continue;                              // the places of the house stand far enough apart to be named on a small screen too
       if (i === hub || i === chosen || i >= shown.length || shown[i] || now < born[i] + 300) continue;
       const sx = x[i] * z + ox, sy = y[i] * z + oy + (size[i] + 7) * scale;
       if (sx < 0 || sx > W || sy < 0 || sy > H - roof) continue;
-      const half = measure(i) / 2 + 7, x0 = sx - half, x1 = sx + half, y1 = sy + tall;
+      if (low && does[i]) { beside(i, sx, sy - (size[i] + 7) * scale, (size[i] + 7) * scale, tall); continue; }
+      // a place of the house steps inwards at the edge, like one's own worlds: on a narrow screen half of them stand there
+      const half = measure(i) / 2 + 7, at = does[i] ? clamp(sx, Math.min(half + 4, W / 2), Math.max(W - half - 4, W / 2)) : sx, x0 = at - half, x1 = at + half, y1 = sy + tall * (does[i] ? 1.8 : 1);
       if (x0 < 4 || x1 > W - 4 || !free(x0, sy, x1, y1)) continue;
-      nameX[i] = 0; nameY[i] = (size[i] + 7) * scale;
+      nameX[i] = at - sx; nameY[i] = (size[i] + 7) * scale;
       shown[i] = 1;
       claim(x0, sy, x1, y1);
     }
@@ -467,12 +502,18 @@ export function createSky(app, host, { open, about }) {
       const to = shown[i] ? 1 : 0;
       if (names[i] !== to) { names[i] = calm() ? to : to ? Math.min(1, names[i] + dt * 5) : Math.max(0, names[i] - dt * 7); fading = true; }
       if (names[i] <= 0) continue;
-      const l = lights[i], sx = x[i] * z + ox + nameX[i], sy = y[i] * z + oy + nameY[i];
+      const l = lights[i], inline = low && !!does[i], tail = inline ? wordWide(does[i]) + line * 0.4 : 0, sx = x[i] * z + ox + nameX[i] - tail / 2, sy = y[i] * z + oy + nameY[i];
       // brighter with more life in it, but never too dim to read
       pen.globalAlpha = names[i] * (l.mine || l.friends || l.people ? 0.95 : l.lit ? 0.72 + 0.2 * l.glow : 0.6);
       pen.strokeStyle = color.ink; pen.lineWidth = 3; pen.strokeText(l.name, sx, sy);
       pen.fillStyle = l.friends ? color.teal : l.mine ? color.ember : l.house ? color.bulb : color.paper;
       pen.fillText(l.name, sx, sy);
+      if (!does[i]) continue;
+      pen.font = small;
+      const wx = inline ? sx + (wide[i] + line * 0.4) / 2 : sx, wy = inline ? sy + line * 0.08 : sy + line;
+      pen.strokeText(does[i], wx, wy);
+      pen.fillStyle = color.paper; pen.fillText(does[i], wx, wy);
+      pen.font = font;
     }
     if (chosen !== hub || hub < 0 || !touched) {
       pen.font = sign; pen.globalAlpha = 0.95;
@@ -610,6 +651,7 @@ export function createSky(app, host, { open, about }) {
         edge.x0 = Math.min(edge.x0, next.x[i]); edge.x1 = Math.max(edge.x1, next.x[i]); edge.y0 = Math.min(edge.y0, next.y[i]); edge.y1 = Math.max(edge.y1, next.y[i]);
       }
       kind = lights.map(l => (l.friends ? sprite.friends : l.mine ? sprite.mine : l.house ? sprite.house : sprite.other[Math.floor(chance(l.id, 9) * 3)]));
+      does = lights.map(l => (l.hub ? '' : houseAt(l.slug)?.does ?? ''));
       thick = clamp((250 / Math.max(1, next.n)) ** 0.22, 0.6, 1.35);         // few lights may be large, many must not blind
       sky = next; born = b; names = a; wide = w; nameX = dx; nameY = dy;
       chosen = -1;                                                           // choose() looks again and writes the tag anew

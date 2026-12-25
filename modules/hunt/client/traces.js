@@ -35,6 +35,8 @@ export function create(hunt) {
     } finally { asking.delete(id); }
   }
   registerTraces(hunt, { ringing: ring.striking, read });
+  // Somebody of the party has started a tape, and one stands beside it.
+  app.net.on(TRACE.heard, t => { ring.quiet(); present(t); });
 
   // ── the label on the marquee ────────────────────────────────────────────
   let stuck = null;                                      // { id, prop, lines, object, off }

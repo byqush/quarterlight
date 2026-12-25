@@ -1,13 +1,14 @@
 // Where every mark of Overglass stands: [name, x, y, z, yaw]. Other squads build on these places, so this list only grows.
+// The four marks behind the doors of The Tuppenny and The Float moved once, eleven metres towards the street, when their halls became foyers.
 export const MARKS = [
   ['underglass', 211.5, 28, 209.5, 0],
-  ['arcade', 119, 40, 227, 1.57],
-  ['arcade-door', 109.5, 40, 227, 1.57],
+  ['arcade', 126, 40, 227, 1.57],
+  ['arcade-door', 119.5, 40, 227, 1.57],
   ['arcade-front', 133.9, 40, 237.5, 1.57],
   ['arcade-front', 133.9, 40, 216.5, 1.57],
   ['arcade-front', 133.9, 40, 221, 1.57],
-  ['club', 118, 40, 160, 1.57],
-  ['club-door', 108.5, 40, 160, 1.57],
+  ['club', 125, 40, 160, 1.57],
+  ['club-door', 119.5, 40, 160, 1.57],
   ['amalgam-office', 223, 40, 126, 0],
   ['arena', 159, 40, 291, 1.57],
   ['arena-door', 140.5, 40, 291, 1.57],
@@ -16,6 +17,7 @@ export const MARKS = [
   ['race-display', 182, 40.5, 103, 2.07],
   ['repair-shop', 261.5, 40, 166, 4.71],
   ['repair-door', 265.5, 40, 166, 4.71],
+  ['repair-front', 252.4, 40, 166, 4.71],
   ['market-stall', 252, 40, 221.5, 0],
   ['market-stall', 261, 40, 221.5, 0],
   ['market-stall', 270, 40, 221.5, 0],

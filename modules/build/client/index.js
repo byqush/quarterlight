@@ -1,4 +1,4 @@
-// The build tools in the browser. Five parts, each in its own folder with one entry: create(app, core) -> { start?() } or nothing.
+// The build tools in the browser. Six parts, each in its own folder with one entry: create(app, core) -> { start?() } or nothing.
 // A part that breaks is reported and left out; the others carry on.
 import { createCore } from './core.js';
 import { bindKeys } from './keys.js';
@@ -10,6 +10,7 @@ const PARTS = {
   select: () => import('./select/index.js'),
   shelf: () => import('./shelf/index.js'),
   plans: () => import('./plans/index.js'),
+  thumbs: () => import('./thumbs/index.js'),        // last: it takes the line above the bar over on a phone
 };
 const STYLE_LIMIT = 4000;                           // ms; a slow style sheet must not hold up the platform
 const running = [];
@@ -51,6 +52,8 @@ export default {
       /** Where a place lies in the mirrors that stand now: a flat list of x, y, z, 1 and so on, the place itself first. */
       symmetry: ([x, y, z]) => (core.symmetry ? core.symmetry([x, y, z, 1]) : [x, y, z, 1]),
       /** For tools of other modules: where the crosshair rests, frames of light, handles, and edits that can be taken back. */
+      /** say('Look at the ground close to you.'): why a click did nothing, right under the crosshair. One sentence, in the voice of all tools. */
+      say: text => core.say(text),
       aim: core.aim, frames: core.frames, handles: core.handles, edit: core.edit, things: core.things, use: core.setTool,
     });
   },

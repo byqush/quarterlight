@@ -1,6 +1,6 @@
 # net
 
-Being connected: what happens when a line breaks, copies of a full world, watching somebody, and how the line and the server are doing.
+Being connected: what happens when a line breaks, the rooms of a full world (called copies in the code), watching somebody, and how the line and the server are doing.
 The design, the messages and the owners of all files, those of the kernel included, are in `docs/squads/L08.md`.
 
 ## Service `net`, server
@@ -17,7 +17,7 @@ The design, the messages and the owners of all files, those of the kernel includ
 
 | Member | What it does |
 | --- | --- |
-| `copies()` | opens the panel "World copies" |
+| `copies()` | opens the panel "Rooms of this world" |
 | `watch({ id, ids, label, onEnd })`, `unwatch()`, `watching()` | look over somebody's shoulder; `ids` are the people the arrow keys go through |
 | `line()` | `{ online, ping, jitter, late, in, out, kinds, grade }`, grade is `good`, `fair`, `poor` or `gone` |
 
@@ -34,7 +34,7 @@ Browser bus, from the kernel: `net:lost { restart }` (`restart`: the server said
 
 | Key | What it does |
 | --- | --- |
-| U | "World copies". In build mode U takes back the last step |
+| U | "Rooms of this world". In build mode U takes back the last step |
 | F3 | the performance panel, with "Your connection" under it |
 | Arrow keys, RB and LB | while watching: the next person and the one before |
 | Esc, Backspace, B | stop watching |
@@ -44,6 +44,8 @@ Browser bus, from the kernel: `net:lost { restart }` (`restart`: the server said
 A page that connects with `/ws?asks=1` asks for its place itself: `resume { room, role, size, netId, warp, at, yaw, mode, sums }`, answered with `{ way: 'back' | 'enter' }`. `back` is followed by
 `world.back` (like `world.enter`), only the chunks that differ, and `world.ready`. Without `asks=1` the server sends `world.enter` unasked.
 The answer has `gone: true` when the world was taken down meanwhile: the page says "That world is gone."
+A journey that loses the server goes on by itself when it is back, however long that takes: only time with a connection counts against its 45 seconds.
+When another tab takes the game over, the page keeps everything and only lets go of the connection. "Continue here" asks for the place in the same way.
 
 A page may wish for a place (`at` in `travel` and `resume`). It gets it only when a body could have walked there: `server/kernel/room-reach.js`.
 
@@ -65,6 +67,10 @@ The frame: `EDITS` as in `shared/protocol.js`, with its second byte 1 (sent afte
 
 ## For other modules
 
+`app.interact.add({ ..., box: { c, h, yaw } })`: middle, half size and turn of a thing. What the line under the crosshair meets, or passes within half a metre, gets the use key, whatever stands beside it.
+Somebody who is really under the crosshair wins over a thing the line only passes beside, or between the legs of. Whoever covers a machine leaves it to the one behind them.
+Without `box` the thing counts as a narrow post around `at`. Things from `props.define` have theirs already.
+
 `players._behind(player)` is how many ms ago somebody was where they are drawn. `players._stats()` is `{ delay, late }`. Both are for effects that ride on other people; nothing in the rules may depend on them.
 
 ## Tests and tools
@@ -73,6 +79,8 @@ The frame: `EDITS` as in `shared/protocol.js`, with its second byte 1 (sent afte
 
 | File | What it is for |
 | --- | --- |
+| `looked-at.test.js` | the use key takes what is under the crosshair: real neighbours from the house worlds, from ten sides each |
+| `sign.test.js` | the sign for a lost connection is there on the way to another world as well |
 | `kept.test.js` | in a real browser: the server is killed in the middle of building, and a friend builds on the same cells while the line is gone |
 | `hundred.mjs [people] [seconds]` | a full room: time per tick and bytes per person |
 | `bots.mjs` | people who walk, build, travel and lose their line, in a private server or with `--url` and `--worlds` in one that runs |

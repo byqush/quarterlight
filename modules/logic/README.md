@@ -24,6 +24,8 @@ A **gadget** is a prop with ports. A **wire** leads from an output of one to an 
 
 A gadget of another module: `reg.kind('gadgets').add({ id, title, group, icon, blurb, ins: [{ id, label, kind }], outs: [...] })` with the id of the prop type, `kind` = `pulse`, `level` or `number`.
 
+**Lamps** need nothing of that. Every prop type of the category `Lamps` or `Lights` that stands on a shelf is a gadget with one input `light`, whichever module it belongs to (`shared/defs/lamps.js`). Without a wire it shines; with a button it waits in the dark and every press flips it. A dark lamp has `{ off: true }` as its public state, a lit one none (`client/triggers/lamps.js` puts out its glass and its light). A lamp that blinks throws its light into the room at most three times in two seconds and then keeps it until it rests, because every change is work for the light of the whole room (`client/triggers/steady.js`). In the worlds of the house lamps are only lamps.
+
 ## Taking a game back
 
 Whoever put a kit down can take it back for 15 minutes, the last one first, then the one before it. Only what the kit itself wrote and nobody has changed since goes back; the answer says how many blocks stay (`kept`), how many games that were put over it (`over`) and how many of its machines (`things`). When a game goes that lies under another one, the upper one takes over the memory of the ground, so that they can go in any order. The machines of a kit go with it, except those that somebody other than its owner has set or moved since. A wire alone does not keep one. All copies of a saved world share one memory of 24 games; the oldest is forgotten first, and all of it when the world closes. Whoever stood free and would be inside something, when a kit comes or goes, is lifted out and told.
@@ -36,11 +38,13 @@ A pulse into a level flips it. A gate wants to know more: each wire that brings 
 
 ## Company
 
-Whoever begins a game at its cabinet rings for company (`server/rules/ring.js`): people within 15 m and the party, wherever it is in this world, are asked for eight seconds and join with one key (`client/rules/ring.js`, on the card of `social`). Nobody is asked who is away, plays already, has blocked the caller or takes no invitations, and nobody is asked twice within a minute by the same person. Whoever was asked may join from afar and is brought to the cabinet.
+Whoever begins a game at its cabinet rings for company (`server/rules/ring.js`): people within 15 m and the party, wherever it is in this world, are asked for eight seconds and join with one key (`client/rules/ring.js`, on the card of `social`). Nobody is asked who is away, plays already, has blocked the caller or takes no invitations, and whoever said "Not now" is left alone by the same person for a minute. Whoever only let the card run out is asked again in the next round; after three such cards in a row the minute holds for them too, and from then on after every card without an answer, until they come to a game. Whoever was asked may join from afar and is brought to the cabinet.
 
 A game waits until enough people are there. The setting `people` says how many; 0 means two for `together` and `teams` with a lobby, otherwise one. While it waits, a press on "ready" starts it with those who are there, unless `alone` is off. Reaching the goal while it waits counts too.
 
 Whether a round has teams is settled at GO: a team pad that comes or goes while it runs changes nothing, one that comes or goes in the lobby gives everybody a side or takes it away. Whoever asks for the next round and is more than 40 m from the cabinet and 12 m from every part of the game when it begins is not put into it, and is told.
+
+A round does not survive a restart of the server. Whoever was in it is told so when the connection is back, and whoever lost their place in a round that others still play is told that it went on. F5 leaves a game; the next page says so (`client/rules/offline.js`).
 
 The input `win` of a cabinet ends a game `together` for everybody at once. The input `home` is a finish line for one person: the game ends when the last one has arrived, and from the first arrival on nobody joins any more.
 
@@ -65,6 +69,7 @@ The blocks of a kit are laid by nobody: the `edit` event of a kit has no `userId
 | always | N: wires and the shelf of machines |
 | the wires are visible | click connects, right click lets go or cuts, E settings, T tries, X cuts, Q shelf |
 | something is carried | click puts it down, R turns it, right click or Q puts it away. The bar has a button for each of the three, for fingers |
+| something is carried in build mode | the keys of the build mode: it is a hidden tool there (`logic.place`), what is put down can be taken back, right click gives back the tool from before, and Q is the shelf |
 | in a game | R ready, start without more people, once more, or the run again; Backspace leaves |
 
 ## Limits

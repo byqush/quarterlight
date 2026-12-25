@@ -1,9 +1,14 @@
 // The Collectors as a player sees, hears and beats them. Owner: W19.5.
 // Meters are props, men are figures that walk by the clock, the needle is a function of the clock: this file only decides what stands before the player
 // and asks the server. Shapes are in raid/meter.js, the dial in raid/needle.js, words and counters in raid/strip.js, the letters of the office in raid/letter.js.
+// The colour that leaves the street and comes back is grey/ash.js, the first visit of a player's life grey/first.js, the evening everybody wins together great/index.js.
 import { BOLT, COLLECTOR_KEY, MSG, PROP, STATE } from '../shared/ids.js';
 import { COLLECTOR } from '../shared/people.js';
-import { REACH, TIME, meterAt, sees } from '../shared/raid.js';
+import { FIRST, REACH, TIME, atMeter, meterAt, sees } from '../shared/raid.js';
+import { GREAT } from '../shared/great.js';
+import { createGreat } from './great/index.js';
+import { createAsh } from './grey/ash.js';
+import { createFirstVisit } from './grey/first.js';
 import { every } from './lib.js';
 import { createLetter } from './raid/letter.js';
 import { createMeter } from './raid/meter.js';
@@ -53,8 +58,11 @@ function sounds(audio) {
 export function create(folk) {
   const { app } = folk, meter = createMeter(folk), needle = createNeedle(folk), strip = createStrip(folk);
   const meters = new Map(), men = new Map(), marks = new Map(), pops = [];      // meters: prop id -> { id, prop, left, at, doorAt }; pops: bulbs that will catch
-  const focus = { kind: '', id: null, at: [0, 0, 0], man: null }, spot = [0, 0, 0];
-  let raid = null, here = false, entered = 0, busy = 0, still = 0, nextOff = null, nextUntil = 0, paid = null, ended = '';
+  const focus = { kind: '', id: null, man: null }, spot = [0, 0, 0];
+  const ash = createAsh(folk), first = createFirstVisit(folk, { meters, men }), great = createGreat(folk, { men });
+  /** Are men out whose bags one may pull? */
+  const out = () => raid?.phase === 'on' || great.out();
+  let raid = null, here = false, entered = 0, busy = 0, still = 0, nextOff = null, nextUntil = 0, paid = null, ended = '', cut = false;      // cut: the line is gone, or the room is being compared after that
 
   sounds(app.audio);
   createLetter(folk);
@@ -69,13 +77,16 @@ export function create(folk) {
 
   function hang(prop) {
     if (meters.has(prop.id)) return;
-    const m = { id: prop.id, prop, left: prop.data.left, at: meterAt(prop) };
+    const m = { id: prop.id, prop, left: prop.data.left, of: prop.data.of, first: Boolean(prop.data.first), at: meterAt(prop) };
     meters.set(prop.id, m);
-    dim(m);
-    if (api.fresh()) app.audio.play('folk:hood', { at: [prop.x, prop.y + 4, prop.z] });
     marks.get(prop.id)?.();
-    const at = [prop.x, prop.y + 5.9, prop.z];
-    marks.set(prop.id, shell()?.marker?.({ id: `folk.meter:${prop.id}`, at: () => (raid?.phase === 'on' || far(prop.x, prop.z) < 60 ? at : null), label: 'Meter', kind: 'danger' }));
+    if (prop.data.post) return;                                            // at a cable of the great evening there is no door, and the whole city is dark
+    dim(m);
+    ash.hood(prop.id, [prop.x, prop.y, prop.z], api.fresh());
+    if (api.fresh()) app.audio.play('folk:hood', { at: [prop.x, prop.y + 4, prop.z] });
+    if (prop.data.first && prop.data.first === me()) return;               // a first visit leads there by itself, and one mark is enough
+    const at = [m.at[0], prop.y + 2.5, m.at[2]];                          // over the meter, not over the door: whoever walks towards it must not end up in the doorway
+    marks.set(prop.id, shell()?.marker?.({ id: `folk.meter:${prop.id}`, at: () => ((raid?.phase === 'on' || far(prop.x, prop.z) < 60) && !great.on() && !(prop.data.first && first.called()) ? at : null), label: 'Meter', kind: 'danger' }));
   }
   function fall(prop) {
     const m = meters.get(prop.id);
@@ -85,9 +96,12 @@ export function create(folk) {
     if (focus.id === prop.id) focus.kind = '';
     if (needle.id === prop.id) needle.show(null);
     if (!here || app.travel.busy) return;
-    if (far(m.at[0], m.at[2]) < REACH.bolt + 1) { still = now() + CALM_MS; set('done', prop.id, m.at[0], m.at[1], m.at[2]); }
+    if (cut) { ash.drop(prop.id, false); relight(m); return; }            // nobody has seen how it ended, or the server only has to hang it again: no victory for that
+    if (far(m.at[0], m.at[2]) < REACH.bolt + 1) { still = now() + CALM_MS; set('done', prop.id); }
+    ash.drop(prop.id, true);
     if (far(prop.x, prop.z) < 90) meter.drop(prop);
     app.audio.play('folk:hood', { at: [prop.x, prop.y + 3, prop.z] });
+    if (prop.data.post) return;
     // one bulb after the other along the edge of the marquee, then the light on the pavement
     const c = Math.cos(prop.yaw), s = Math.sin(prop.yaw), steady = !folk.flashes(), n = steady ? 5 : 13;
     for (let i = 0; i < n; i++) { const x = -1.75 + 3.5 * i / (n - 1), y = i % 2 ? 3.58 : 4.63; pops.push({ t: now() + 520 + i * (steady ? 180 : 75), i, at: [prop.x + x * c + 0.72 * s, prop.y + y, prop.z - x * s + 0.72 * c], m: i === n - 1 ? m : null }); }
@@ -101,6 +115,7 @@ export function create(folk) {
   // ── the men ─────────────────────────────────────────────────────────────
   function setMan(no, leg) {
     const man = men.get(no);
+    if (leg?.busy && !great.on()) ash.man(no, leg.p.at(-1)); else ash.drop(no, false);    // where he works, the colour goes first
     if (!leg) { if (man) { man.off?.(); man.figure.remove(); men.delete(no); if (focus.id === no) focus.kind = ''; } return; }
     if (man) {
       const { figure } = man, had = man.leg.bag;
@@ -124,26 +139,33 @@ export function create(folk) {
   }
 
   // ── what stands before me ───────────────────────────────────────────────
-  function set(kind, id, x, y, z, man = null) { focus.kind = kind; focus.id = id; focus.man = man; focus.at[0] = x; focus.at[1] = y; focus.at[2] = z; }
+  function set(kind, id, man = null) { focus.kind = kind; focus.id = id; focus.man = man; }
   const look = every(90, () => {
     const { player } = app, was = focus.kind, yaw = player.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     if ((was === 'done' || was === 'open') && now() < still) return;
     focus.kind = ''; focus.man = null;
     if (!here || player.mode === 'seat' || app.player.building || (!meters.size && !men.size)) { if (was) needle.show(null); return; }
     let best = Infinity;
-    if (raid?.phase === 'on') for (const man of men.values()) {
+    if (out()) for (const man of men.values()) {
       const p = man.figure.pose, dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz);
       if (!man.leg.bag || !p.there || d > REACH.bag || Math.abs(p.y - player.y) > 2 || (dx * fx + dz * fz) / (d || 1) < 0.35) continue;
       const seen = sees(man.leg.yaw, p.x, p.z, player.x, player.z), cost = d + (seen ? 10 : 0);
-      if (cost < best) { best = cost; set(seen ? 'talk' : 'bag', man.no, p.x, p.y + 1.15, p.z, man); }
+      if (cost < best) { best = cost; set(seen ? 'talk' : 'bag', man.no, man); }
     }
     if (focus.kind !== 'bag') {
       const watched = focus.kind === 'talk' && !focus.man.leg.busy;
-      let near = REACH.bolt;
+      let near = Infinity;
       if (!watched) for (const m of meters.values()) {
-        const dx = m.at[0] - player.x, dz = m.at[2] - player.z, d = Math.hypot(dx, dz);
-        if (d < near && Math.abs(m.prop.y - player.y) < 3 && (d < 0.7 || (dx * fx + dz * fz) / d > 0.62)) { near = d; set('meter', m.id, m.at[0], m.at[1], m.at[2]); }
+        const d = atMeter(m.at, player.x, player.z, fx, fz, m.first);
+        if (d < near && Math.abs(m.prop.y - player.y) < 3) { near = d; set('meter', m.id); }
       }
+    }
+    if (!focus.kind || focus.kind === 'meter') for (const man of men.values()) {      // a first visit: he has no bag, but one can ask him what he wants. Beside the meter only by looking at him
+      if (!man.leg.first) continue;
+      const p = man.figure.pose, dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz), ahead = (dx * fx + dz * fz) / (d || 1), m = focus.kind === 'meter' ? meters.get(focus.id) : null;
+      if (d > REACH.bag || Math.abs(p.y - player.y) > 2 || ahead < (m ? 0.9 : 0.6)) continue;
+      const to = m ? far(m.at[0], m.at[2]) : 0;                             // right at the meter the key stays with it
+      if (!m || (to > 1.6 && ahead > ((m.at[0] - player.x) * fx + (m.at[2] - player.z) * fz) / to + 0.1)) set('why', man.no, man);
     }
     needle.show(focus.kind === 'meter' ? meters.get(focus.id) : null);
   });
@@ -164,11 +186,19 @@ export function create(folk) {
     if (strip.stamped) { app.ui.toast('He is still stamping your card. One moment.', { kind: 'warn' }); return; }
     await folk.try('bag', { no });
   }
-  const LABEL = { bag: 'Pull the cord of his bag', talk: 'Speak to him', meter: 'Loosen a bolt', done: 'The door is lit again', open: 'The bag is open' };
+  async function askWhy(no) { try { await app.net.request(FIRST.talk, { no }); } catch (err) { app.ui.toast(err.message, { kind: 'warn' }); } }
+  const LABEL = { bag: 'Pull the cord of his bag', talk: 'Speak to him', why: 'Ask what he wants', meter: 'Loosen a bolt', done: 'The door is lit again', open: 'The bag is open' };
+  /** look() has decided already what the key is for. So the point lies right before the eyes: a door at the elbow must not get it because somebody glances aside. */
+  function before() {
+    if (!focus.kind) return null;
+    const eye = app.player.eye(), dir = app.player.look();
+    for (let i = 0; i < 3; i++) spot[i] = eye[i] + dir[i] * 0.5;
+    return spot;
+  }
   app.interact.add({
-    id: 'folk:raid', priority: 3, range: 4.6, at: () => { if (!focus.kind) return null; spot[0] = focus.at[0]; spot[1] = focus.at[1]; spot[2] = focus.at[2]; return spot; },
-    label: () => LABEL[focus.kind] ?? '', enabled: () => focus.kind !== '',
-    run() { if (focus.kind === 'meter') { const m = meters.get(focus.id); if (m) turnBolt(m); } else if (focus.kind === 'bag' || focus.kind === 'talk') reachFor(focus.id); },
+    id: 'folk:raid', priority: 3, range: 4.6, at: before,
+    label: () => (focus.kind === 'done' && great.on() ? 'It is off' : LABEL[focus.kind] ?? ''), enabled: () => focus.kind !== '',
+    run() { if (focus.kind === 'meter') { const m = meters.get(focus.id); if (m) turnBolt(m); } else if (focus.kind === 'bag' || focus.kind === 'talk') reachFor(focus.id); else if (focus.kind === 'why') askWhy(focus.id); },
   });
 
   // ── what happens ────────────────────────────────────────────────────────
@@ -198,7 +228,7 @@ export function create(folk) {
       const at = [p.x + Math.sin(man.leg.yaw) * 0.4, p.y + 1, p.z + Math.cos(man.leg.yaw) * 0.4];
       app.audio.play('folk:spill', { at });
       for (let i = 0; i < 4; i++) setTimeout(() => { if (here) app.fx.burst('coin', at, { count: 14 }); }, i * 140);
-      if (user === me()) { still = now() + BAG_MS; if (focus.kind !== 'meter') set('open', no, at[0], at[1], at[2]); }
+      if (user === me()) { still = now() + BAG_MS; if (focus.kind !== 'meter') set('open', no); }
       if (user === me()) app.ui.toast(eyes ? `The cord is open. ${eyes} kept him busy.` : 'The cord is open. He goes home to fill in a form.', { kind: 'good' });
       else if (eyes && eyes === app.store.get('me')?.name) app.ui.toast(`He only had eyes for you. ${by} pulled the cord.`, { kind: 'good' });
     },
@@ -236,7 +266,7 @@ export function create(folk) {
     strip.say(null);
     const did = mine ? [mine.bolts && `${mine.bolts} bolt${mine.bolts > 1 ? 's' : ''}`, mine.bags && `${mine.bags} bag${mine.bags > 1 ? 's' : ''}`, mine.looks && (mine.looks > 1 ? `kept a Collector busy ${mine.looks} times` : 'kept a Collector busy')].filter(Boolean).join(', ') : '';
     const got = paid && mine ? [paid.coins && `${paid.coins} coins`, paid.bolts && `${paid.bolts} brass bolt${paid.bolts > 1 ? 's' : ''} to keep`].filter(Boolean).join(' and ') : '', then = mine ? whatNext(won) : { text: won ? null : whatNext(false).text };
-    strip.end({ won, head: won ? 'The doors are lit' : 'They have gone home', by: helped.length ? (won ? `Relit by ${names(helped)}.` : `${names(helped)} stood up to them.`) : 'Nobody was there to stop them.', mine: did ? `You: ${did}.${got ? ` ${got[0].toUpperCase()}${got.slice(1)}.` : ''}` : '', then: then.text });
+    strip.end({ won, head: won ? 'The doors are lit' : 'They have gone home', by: helped.length ? (won ? `Relit by ${names(helped)}.` : `${names(helped)} stood up to them.`) : 'Nobody was there to stop them.', mine: did ? `You: ${did}.${got ? ` ${got[0].toUpperCase()}${got.slice(1)}.` : ''}` : '', count: great.missing(), then: great.near() ? null : then.text });
     nextOff?.(); nextOff = null;
     if (then.at) { nextOff = shell()?.marker?.({ id: 'folk.next', at: then.at, label: then.label, kind: 'goal' }) ?? null; nextUntil = now() + NEXT_MS; }
   }
@@ -283,6 +313,7 @@ export function create(folk) {
     }
   });
   app.engine.onUpdate(dt => {
+    if (here) first.update(dt);
     if (!here || (!raid && !meters.size && !men.size && !pops.length && !nextOff && !focus.kind)) return;
     look(dt); slow(dt);
     needle.update();
@@ -290,31 +321,36 @@ export function create(folk) {
     while (pops.length && now() >= pops[0].t) pop(pops.shift());
   });
 
+  app.bus.on('net:lost', () => { cut = true; });
+  app.bus.on('net:back', () => { cut = false; });
   app.bus.on('prop:add', ({ prop }) => { if (prop.type === PROP.meter) hang(prop); });
   app.bus.on('prop:update', ({ prop }) => { const m = prop.type === PROP.meter && meters.get(prop.id); if (m) m.left = prop.data.left; });
   app.bus.on('prop:remove', ({ prop }) => { if (prop.type === PROP.meter) fall(prop); });
-  app.bus.on('state', ({ key, value }) => { if (key === STATE.raid) know(value); else if (key.startsWith(COLLECTOR_KEY)) setMan(Number(key.slice(COLLECTOR_KEY.length)), value); });
-  app.bus.on('world:enter', () => {
+  app.bus.on('state', ({ key, value }) => { if (key === STATE.raid) know(value); else if (key === GREAT.state) great.know(value); else if (key === GREAT.count) great.count(value); else if (key.startsWith(COLLECTOR_KEY)) setMan(Number(key.slice(COLLECTOR_KEY.length)), value); });
+  app.bus.on('world:enter', ({ first: newcomer }) => {
     here = true; entered = now();
     for (const prop of app.props.all(PROP.meter)) hang(prop);
     const state = app.store.get('state') ?? {};
+    great.enter(state, newcomer);
     for (const [key, leg] of Object.entries(state)) if (key.startsWith(COLLECTOR_KEY)) setMan(Number(key.slice(COLLECTOR_KEY.length)), leg);
     know(state[STATE.raid] ?? null);
+    first.enter();
     const office = folk.inCity() && folk.mark('amalgam-office');
     if (!office) return;
     const sign = [office.x + Math.sin(office.yaw) * 7, office.y + 3.4, office.z + Math.cos(office.yaw) * 7];
-    shell()?.marker?.({ id: 'folk.office', at: () => (raid || far(office.x, office.z) < 9 ? null : sign), label: 'Amalgam office', kind: 'place', range: 70 });
+    shell()?.marker?.({ id: 'folk.office', at: () => (raid || first.called() || great.near() || great.on() || far(office.x, office.z) < 9 ? null : sign), label: 'Amalgam office', kind: 'place', range: 70 });
   });
   app.bus.on('world:leave', () => {
     here = false; raid = null; paid = null; nextOff = null;
     for (const man of men.values()) man.figure.remove();
     men.clear(); meters.clear(); marks.clear(); pops.length = 0; focus.kind = '';
-    needle.show(null); strip.hide(); meter.clear();
+    needle.show(null); strip.hide(); meter.clear(); ash.clear(); first.leave(); great.leave();
   });
 
   const api = {
     /** Was something hung just now, before our eyes? Then the cloth falls instead of hanging there already. */
     fresh: () => here && now() - entered > 2500,
+    ash, first, great,
   };
   return api;
 }

@@ -117,7 +117,7 @@ export function movers(app, { gadgets }) {
       view(b, prop);
       if (prop.data.hand === false) return;
       b.userData.hand = app.interact.add({
-        id: `logic.door.${prop.id}`, at: place(prop, 1.4), range: 3.8, label: () => (gadgets.stateOf(prop.id).open ? 'Close' : 'Open'), enabled: () => app.player.mode !== 'seat',
+        id: `logic.door.${prop.id}`, at: place(prop, 1.4), box: { c: place(prop, prop.data.h / 2), h: [prop.data.w / 2, prop.data.h / 2, 0.2].map(v => v * (prop.scale || 1)), yaw: prop.yaw }, range: 3.8, label: () => (gadgets.stateOf(prop.id).open ? 'Close' : 'Open'), enabled: () => app.player.mode !== 'seat',
         async run() { try { await app.props.use(prop.id); } catch (err) { app.ui.toast(err.message, { kind: 'warn' }); } },
       });
     },

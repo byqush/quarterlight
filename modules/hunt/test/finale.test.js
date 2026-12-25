@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { CITY, MSG, PROP } from '../shared/ids.js';
 import { COIN, HOLDER, THING, TRACE } from '../shared/defs/traces.js';
+import { LAST } from '../server/traces/book.js';
 import { server } from '../../../tools/testkit.mjs';
 
 const ONLY = ['core', 'hub', 'hunt', 'accounts'];
@@ -67,7 +68,8 @@ test('four quarters, two clicks: one public world, one coin, and the second pers
     // She is taken there, hears once what came out of it, and he gets next.
     await bob.c.next(TRACE.turn, null, 12000);
     const told = await ann.c.next(TRACE.done, null, 12000);
-    assert.deepEqual([told.here, told.name], [true, 'A lighthouse']);
+    assert.deepEqual([told.here, told.name, told.tape], [true, 'A lighthouse', LAST.text], 'she has the last word');
+    assert.equal((await ann.c.request(MSG.page, {})).finale.tape.text, LAST.text, 'and it can be played again');
     assert.equal(k.rooms.playerOf(ann.id).room.world.id, world.id);
 
     bob.stand();
@@ -131,6 +133,17 @@ test('the lights go out between the world and the end: it goes on, and there is 
     again.teleport(plaque.x + 2, plaque.y, plaque.z);
     assert.equal((await back.request('prop.use', { id: plaque.id })).kind, 'done');
     assert.equal(k.db.get('SELECT line FROM hunt_finale').line, 'For whoever comes late.');
+    // Her last tape is not lost with the way there: it waits in that world, and plays once.
+    assert.equal(told.tape, '');
+    await back.enter(told.world);
+    const there = await back.next(TRACE.done, null, 8000);
+    assert.deepEqual([there.here, there.tape], [true, LAST.text]);
+    assert.equal(k.use('hunt').quarters(id).length, 4);
+    await back.enter(CITY); back.clear(); await back.enter(told.world);
+    assert.equal((await back.next(TRACE.done, null, 8000)).tape, LAST.text, 'whoever was torn away in the middle hears it again');
+    await back.request(TRACE.told, {});
+    await back.enter(CITY); back.clear(); await back.enter(told.world);
+    await assert.rejects(back.next(TRACE.done, null, 3200), undefined, 'and whoever has heard it does not');
   } finally { await s.stop(); fs.rmSync(data, { recursive: true, force: true }); }
 });
 

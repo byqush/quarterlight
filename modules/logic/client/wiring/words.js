@@ -48,6 +48,13 @@ export function misfit(first, second) {
   return `${first.title} and ${second.title} both only tell. Connect one of them to something that can react, like a door or a lamp.`;
 }
 
+/** Why a click with a wire in the hand connects nothing, and what would. def: the thing one looks at that is no machine, or null for the ground and the air. */
+export function portless(def) {
+  if (!def) return 'Nothing here takes a wire. Look at a machine or a lamp.';
+  const name = def.title.replace(/^(the|an?) /i, ''), thing = name[0].toLowerCase() + name.slice(1);          // "No wire fits the pigeons", and Ida keeps her capital letter
+  return `${def.light ? 'There is no switch on' : 'No wire fits'} the ${thing}. Look at a machine or ${/lamp/i.test(name) ? 'another' : 'a'} lamp.`;
+}
+
 /** The port that T tries: what a trigger tells, what everything else does. */
 export function tryPort(def) {
   const [out] = def.outs, [input] = def.ins;

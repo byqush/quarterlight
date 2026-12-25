@@ -158,6 +158,42 @@ test('walking out pays all, being carried out pays half, each once', { timeout: 
   } finally { await stop(); }
 });
 
+test('the lift asks: who stands near goes down with one key and gets no second message, who fights or is far away is left alone', { timeout: 60000 }, async () => {
+  const { s, room, arena, ann, bob, stop } = await yard();
+  try {
+    const cat = await s.client({ name: 'Cat' }), id = await toLever(room, ann), top = room.world.marks[MARK.lever][0], run = () => room.data.arenaPit;
+    await cat.enter('breakers');
+    const b = room.players.get(bob.me.id), c = room.players.get(cat.me.id), asks = who => who.got(TELL.ask).filter(d => !d.off).length;
+    b.teleport(top.x + 6, top.y, top.z + 4);
+    bob.clear(); cat.clear();
+    await ann.request('prop.use', { id, payload: {} });
+    const card = await bob.next(TELL.ask);
+    assert.deepEqual([card.by, card.seconds], ['Ann', 8]);
+    await sleep(100);
+    assert.equal(bob.got('notice').some(d => /goes down/.test(d.text)), false, 'the card says it');
+    assert.equal(asks(cat), 0); assert.ok(cat.got('notice').some(d => /Ann goes down/.test(d.text)), 'she is far away and hears it as before');
+    await assert.rejects(cat.request(MSG.pit, { do: 'along' }), /run out/);
+    await bob.request(MSG.pit, { do: 'along' });
+    assert.equal(arena.fight.of(b).bout, run().bout);
+    assert.equal(asks(ann) + asks(cat), 0, 'a yes is no new question');
+    // Not now: a minute of peace. Meanwhile somebody else may ask.
+    run().up(b, 'left'); b.teleport(top.x + 6, top.y, top.z + 4);
+    run().up(room.players.get(ann.me.id), 'left');
+    await until(() => run().phase === 'open');
+    await toLever(room, ann); bob.clear();
+    await ann.request('prop.use', { id, payload: {} });
+    await bob.next(TELL.ask);
+    await bob.request(MSG.pit, { do: 'no' });
+    run().up(room.players.get(ann.me.id), 'left');
+    await until(() => run().phase === 'open');
+    await toLever(room, ann); bob.clear();
+    await ann.request('prop.use', { id, payload: {} });
+    await sleep(150);
+    assert.equal(asks(bob), 0);
+    assert.ok(c);
+  } finally { await stop(); }
+});
+
 test('all ten cleared is all ten cleared, also for whoever does not wait for the lift', { timeout: 60000 }, async () => {
   const { s, room, arena, ann, bob, stop } = await yard({ only: ['core', 'arena', 'economy'] });
   try {

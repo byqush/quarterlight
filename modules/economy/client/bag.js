@@ -1,7 +1,8 @@
 // W11.1: the bag, key I. On the left everything you own as pictures, on the right one thing from all sides, its story, and what you can do with it.
 // The page is kept, not drawn anew: when something changes, only the tiles that changed are replaced, so the choice, the scroll position and
 // the focus stay where they are.
-import { KINDS, POCKET, RARITIES, tradable } from '../shared/rules.js';
+import { KINDS, POCKET, RARITIES, kindOf, tradable } from '../shared/rules.js';
+import { storyOf } from '../shared/presents.js';
 import { createMoney } from './bag-money.js';
 import { onTouch } from './cards.js';
 import { createPocket } from './pocket.js';
@@ -16,18 +17,18 @@ const SORTS = [['new', 'Newest'], ['rare', 'Rarity'], ['name', 'Name']];
 /** The kinds somebody owns, in the order of KINDS: [{ kind, count }]. */
 export function kindsOf(stacks, defOf) {
   const n = new Map();
-  for (const s of stacks) { const kind = defOf(s.item)?.kind; if (kind) n.set(kind, (n.get(kind) ?? 0) + 1); }
+  for (const s of stacks) { const kind = kindOf(defOf(s.item)); if (kind) n.set(kind, (n.get(kind) ?? 0) + 1); }
   return Object.keys(KINDS).filter(kind => n.has(kind)).map(kind => ({ kind, count: n.get(kind) }));
 }
 
 /** Stacks arrive from the server with the oldest first. */
 export function arrange(stacks, defOf, { tab = ALL, search = '', sort = 'new' } = {}) {
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean), rank = s => RARITIES.indexOf(defOf(s.item)?.rarity), title = s => defOf(s.item)?.title ?? '';
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean), rank = s => RARITIES.indexOf(defOf(s.item)?.rarity), title = s => storyOf(defOf(s.item), s.meta).title ?? '';
   const out = stacks.filter(s => {
     const def = defOf(s.item);
-    if (tab !== ALL && def?.kind !== tab) return false;
+    if (tab !== ALL && kindOf(def) !== tab) return false;
     if (!words.length) return true;
-    const text = `${title(s)} ${def?.blurb ?? ''} ${KINDS[def?.kind] ?? ''} ${def?.rarity ?? ''} ${Number.isInteger(s.meta?.no) ? `no. ${s.meta.no}` : ''}`.toLowerCase();
+    const text = `${title(s)} ${def?.blurb ?? ''} ${KINDS[kindOf(def)] ?? ''} ${def?.rarity ?? ''} ${Number.isInteger(s.meta?.no) ? `no. ${s.meta.no}` : ''} ${s.meta?.from ?? ''}`.toLowerCase();
     return words.every(w => text.includes(w));
   }).reverse();
   const byName = (a, b) => title(a).localeCompare(title(b)) || (a.meta?.no ?? 0) - (b.meta?.no ?? 0);
@@ -90,7 +91,9 @@ export function create(eco) {
   function deeds(stack, act) {
     const def = defOf(stack.item), out = [];
     if (!def) return out;
-    if (def.slot === POCKET) {
+    const own = def.data?.gift ? eco.presents?.deeds?.(stack, act) : null;
+    if (own) out.push(...own);
+    else if (def.slot === POCKET) {
       const inside = stack.equipped === POCKET, wait = use.waiting(stack);
       const pocket = { id: 'pocket', label: inside ? 'Take out' : 'Put in pocket', icon: inside ? 'undo-2' : 'hand', run: () => act.equip(stack, 'economy:pocket') };
       const now = { id: 'use', label: wait > 0 ? `Ready in ${Math.ceil(wait / 1000)} s` : 'Use now', icon: wait > 0 ? 'hourglass' : 'sparkles', off: wait > 0, run: () => act.use(stack) };
@@ -104,7 +107,8 @@ export function create(eco) {
     return out;
   }
   function noteOf(stack) {
-    const def = defOf(stack.item);
+    const def = defOf(stack.item), own = def?.data?.gift ? eco.presents?.note?.(stack) : null;
+    if (own) return own;
     if (stack.equipped === POCKET) return onTouch(app) ? ['It waits in the corner of the screen while you walk around.'] : [h('kbd', null, app.input.glyph('economy.use')), 'uses it while you walk around.'];
     if (def?.kind === 'material') return ['A part. Workbenches turn parts into something new.'];
     if (def && !tradable(def)) return ['This one stays with you. It cannot be given away or sold.'];

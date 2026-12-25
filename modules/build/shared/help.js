@@ -6,19 +6,20 @@ export const HELP = [
     id: 'build:help', title: 'Your first house', group,
     body: '[[build.toggle]] starts building in a world where you may build, and ends it. The bar at the bottom holds nine things to put down: [[build.prev]] and [[build.next]] go through them, [[panel.build.shelf]] opens the shelf with everything else. Choose something there once more, or click into the world, and you build on. Every slot remembers its own shape and turn.\n\n'
       + '- [[build.main]] places a block. Hold it and look somewhere else to draw a floor or a wall in the plane you started on.\n'
-      + '- [[build.alt]] takes away, in the same way.\n'
+      + '- [[build.alt]] takes away, in the same way. A boulder, a bench or a bush goes with one click.\n'
       + '- While you draw, [[build.prev]] and [[build.next]] make it higher and lower, or thicker and thinner, and [[build.extra]] chooses between full, hollow and only the edges. A house is one hollow box: draw its floor, make it higher, make it hollow, let go. Then take two blocks out of the wall for a door.\n'
       + '- Changed your mind while drawing? Press the other one of these two, and nothing of the drawing stays.\n'
       + '- [[build.pick]] puts a block or thing like the one you look at into your hand.\n'
       + '- [[build.shape]] changes the shape, [[build.turn]] turns it, [[build.tip]] turns it upside down. Steps rise away from you, panels lie against the wall you point at.\n\n'
-      + '[[build.undo]] takes back your last step and [[build.redo]] brings it back. The line above the bar always says what the keys do right now.\n\n'
+      + '[[build.undo]] takes back your last step and [[build.redo]] brings it back, also after the page was loaded anew. The line above the bar always says what the keys do right now.\n\n'
+      + 'Without a mouse, [[build.bare.main]] places, [[build.bare.alt]] takes away and [[build.bare.pick]] picks up. Hold them to draw, just like the buttons of a mouse. [[build.bare.prev]] and [[build.bare.next]] make it higher and lower.\n\n'
       + 'With a gamepad, hold the left shoulder button for a second set of buttons: [[build.pad.shelf]] opens the shelf, [[build.pad.tool]] takes the next tool, [[build.pad.undo]] takes back, [[build.pad.redo]] brings back. [[build.pad.smaller]] and [[build.pad.larger]] change the size of the brush, of the earth and of a thing in your hand; hold them for more.\n\n'
-      + 'With fingers, a tap places a block. To draw a wall, hold "Place" above the bar with one thumb and look around with the other. Every word above the bar is a button.\n\n'
+      + 'With fingers, tap where the block shall be. For a wall or a floor, hold a finger still until the ring around it is full, then drag; with the other thumb you look around meanwhile, or make it higher and hollow. "Take away" beside "Place" turns it round. For a window, take a block out of the wall, choose glass, go back to "Place" and tap the hole. Shapes, materials and all tools lie behind the large buttons at the bottom, and "Take back" is always at the top.\n\n'
       + 'No block is set where somebody stands: room is left for them. Whoever is shut in on all sides holds [[jump]] and climbs out on top, or you open a way for them. Step aside and do the same once more, and the missing blocks come too. What you move stays where it is until there is room for all of it.',
   },
   {
     id: 'build:tools', title: 'All the tools', group,
-    body: '[[build.tool]] goes to the next tool, [[build.toolBack]] to the one before. A block from the bar brings you back to Blocks. They all work alike: [[build.main]] does it, [[build.alt]] does the opposite, [[build.turn]] turns. Where something has a size, the line above the bar or the plate beside the view says how to change it.\n\n'
+    body: '[[build.tool]] goes to the next tool, [[build.toolBack]] to the one before. A number takes that block for the tool in your hand, the same number once more goes back to Blocks. All tools work alike: [[build.main]] does it, [[build.alt]] does the opposite, [[build.turn]] turns. Where something has a size, the line above the bar or the plate beside the view says how to change it.\n\n'
       + '- Blocks: one by one, or whole walls, floors and boxes.\n'
       + '- Brush: hold and paint. [[build.extra]] chooses between adding, carving, painting and replacing, [[build.shape]] between ball, cube and disc. The plate beside it makes it larger.\n'
       + '- Select: click two corners. [[build.prev]] and [[build.next]] lift and lower the second one. Afterwards, pull the arrows on its sides to make it larger or smaller. [[build.extra]] opens the list of what can be done with it: move, turn, mirror, fill, replace, hollow out, stack. With a gamepad, up and down on the D-pad go through that list.\n'
@@ -33,8 +34,8 @@ export const HELP = [
   {
     id: 'build:plans', title: 'Blueprints and Raisings', group,
     body: 'A blueprint is a building you can carry from world to world. Some are there already, under "Ready-made". To make one, select something you have built and choose "Keep as blueprint". It stays yours alone until you switch on "Everybody may use it".\n\n'
-      + '"Put it down" hangs it in front of you: turn it, move it up or down, press [[build.main]], and it stands. With a keyboard, the line above the bar says how to keep it in your hand for another one.\n\n'
-      + '"Raise it together" sets it into the world as a ghost of light. Everybody who comes by can hold [[interact.use]] near it and pour in blocks, even people who may not build there. Blocks placed by hand count as well.\n\n'
+      + '"Put it down" hangs it in front of you: turn it, move it up or down, press [[build.main]], and it stands. With a keyboard, the line above the bar says how to keep it in your hand for another one. Where it turns red, the marquee is in the way.\n\n'
+      + '"Raise it together" sets it into the world as a ghost of light. Everybody who comes by can hold [[interact.use]] near it and pour in blocks, even people who may not build there. Blocks placed by hand count as well. A red frame on the ground means that somebody stands where blocks belong. The last few that are missing are framed in yellow.\n\n'
       + 'With the last block the whole building rises in light, layer by layer, and a cornerstone keeps the names of all who helped. A Raising stands until it is done, or until the one who started it, or the owner of the world, calls it off. If the one who started it may no longer build there, it rests: then only somebody who may build can go on with it.\n\n'
       + 'Nobody can set a cornerstone by hand. If you take one away, [[build.undo]] brings it back with all its names, as long as you stay in that world.',
   },

@@ -3,16 +3,20 @@ import { QUARTERS } from '../shared/ids.js';
 import { COIN, HOLDER, TRACE } from '../shared/defs/traces.js';
 import { quarterDrawing } from './coin.js';
 import { createScene } from './finale/scene.js';
+import { registerPlace } from './finale/place.js';
 import { registerThings } from './finale/things.js';
 import { nth } from './journal/place.js';
 
 const NEXT_MS = 25000;                     // how long the next thing stands on the screen
-const TITLE_MS = 5200;
+const TITLE_MS = 5200, TAPE_MS = 700;      // both names; then a breath before she speaks
+const REST_MS = 4200;                      // after her last word nothing is awarded or asked for a while. One turn in the line of the signs has 30 seconds, and she needs 25
 
 export function create(hunt) {
   const { app } = hunt, { h, icon } = app.ui;
   let asking = false;
   const things = registerThings(hunt, { use, typed: () => scene.typed() }), scene = createScene(hunt);
+  let speaking = false;                    // her tape at the first arrival: the recorder does not talk over it
+  registerPlace(hunt, { speaking: () => speaking });
 
   // ── the plaque ──────────────────────────────────────────────────────────
   async function use(prop) {
@@ -59,17 +63,32 @@ export function create(hunt) {
   app.net.on(TRACE.turn, () => { app.ui.toast('The last cabinet is free. Look at the four slots, and it comes up for you.', { ms: 7000 }); app.audio.play('ui:confirm'); });
 
   // ── the new world ───────────────────────────────────────────────────────
-  let off = null, timer = 0, edits = null;
-  function clear() { off?.(); off = null; edits?.(); edits = null; clearTimeout(timer); }
+  let off = null, timer = 0, edits = null, turn = null, visit = 0;
+  function clear() { speaking = false; off?.(); off = null; edits?.(); edits = null; clearTimeout(timer); visit++; turn?.(); turn = null; }
   function line(text, opts) { off?.(); off = app.tryUse('shell')?.objective?.(text, { id: 'hunt.answer', priority: 12, ...opts }) ?? null; }
-  /** One thing after the other: the first block, then whatever the journal says. */
+  /** One thing after the other: both names, her last tape, the first block, then whatever the journal says. Whoever builds at once is not told to.
+   *  The tape waits in the line of the signs: none of them hangs over her words, however many the server has in store for this evening. */
   function arrive(r) {
     clear();
+    const now = visit;
     app.ui.banner(r.name, { sub: `Ida Arkwright and ${app.store.get('me')?.name ?? 'you'}`, tone: 'teal', ms: TITLE_MS });
-    line('The rest is empty. Place the first block.', { keys: ['build.toggle'] });
+    const first = () => { if (now === visit && edits) line('The rest is empty. Place the first block.', { keys: ['build.toggle'] }); };
+    speaking = !!r.tape;
+    turn = app.ui.banner(({ end }) => {
+      timer = setTimeout(() => {
+        const over = () => { if (now === visit) { speaking = false; end(); first(); } };
+        if (!r.tape) { over(); return; }
+        hunt.say(r.tape, { after() {
+          if (now !== visit) return;
+          app.net.request(TRACE.told).catch(err => app.log.warn('Her last tape will play once more:', err.message));
+          timer = setTimeout(over, REST_MS);
+        } });
+      }, TAPE_MS);
+    });
     edits = app.voxels.onEdit(e => {
       if (!e.mine) return;
       edits(); edits = null;
+      if (!off) return;                    // she is still speaking, or has not begun: what comes next stands in the journal
       app.audio.play('game:success');
       const next = hunt.page?.next?.text;
       if (!next) { clear(); return; }

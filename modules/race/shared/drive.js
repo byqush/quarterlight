@@ -12,6 +12,7 @@ const HOLD = 0.9;                            // a road that bends away from the 
 const RAISE = 24;                            // a cart that comes in below the edge of a road is lifted onto it this quickly, per second
 const RIM_LOW = -2.1;                        // for somebody on the ground outside: where a bend rises, its rim stands this far above the yard, and nobody slips in below it
 const WALL_HIGH = 2.4;                       // so far above the road its walls still keep somebody in
+const LEAN = 0.14;                           // seconds: a cart that slides along a wall leaves it by a finger every few steps, and still leans on it
 const GROUND = { x: 0, y: 0, z: 0, width: 0.6, height: 0.5 };
 const FRONT = 0.85, SIDE = 0.5;              // metres from the middle to where the ground is felt
 
@@ -34,6 +35,7 @@ export function createCart() {
     on: 'air',                               // 'road' | 'world' | 'air'
     s: -1, u: 0, ribbon: null,               // place on the road, when on one
     landed: 0, bump: 0,                      // hardness of a landing or a hit in this very step, metres per second
+    rub: 0, rubs: 0, lean: 0,                // 0 .. 1 how hard it grinds along a wall; the side it does that on, -1 left, 1 right; seconds since a touch that still count as one
     spun: 0,                                 // seconds of a spin-out left: no steering, no gas
     spot: { ribbon: null, i: 0 },            // the last answer of Road.near
     gave: '',                                // what began to push in this very step: 'drift' | 'pad' | 'tow' | 'start'
@@ -68,6 +70,21 @@ const NONE = [0, 0, 0];
 const axes = {};
 // The cart in the middle of a step: forward and up. Kept here, so that no step makes new objects.
 let fx = 0, fy = 0, fz = 0, ux = 0, uy = 1, uz = 0;
+
+/** It leans on a wall that lies towards (x, y, z). */
+function lean(c, x, y, z) {
+  c.rubs = (fy * uz - fz * uy) * x + (fz * ux - fx * uz) * y + (fx * uy - fy * ux) * z < 0 ? -1 : 1;
+  c.lean = LEAN;
+}
+/** The wall takes speed for as long as somebody leans on it. */
+function grind(c, dt) {
+  if (!c.lean && !c.rub) return;
+  c.rub += ((c.lean ? Math.min(1, Math.hypot(c.vx, c.vy, c.vz) / 14) : 0) - c.rub) * ease(14, dt);
+  c.lean = Math.max(0, c.lean - dt);
+  if (c.rub < 0.01) { c.rub = 0; return; }
+  const k = 1 - FEEL.wall * c.rub * dt;
+  c.vx *= k; c.vy *= k; c.vz *= k;
+}
 
 /** Ends a drift without paying for it. */
 function drop(c) { c.drift = 0; c.charge = 0; }
@@ -106,6 +123,7 @@ export function stepCart(c, input, road, space, dt) {
   if (space && c.n[1] > 0.5) { const k = blocks(c, space, dx, dy, dz); dx *= k.x; dy *= k.y; dz *= k.z; }
   c.x += dx; c.y += dy; c.z += dz;
   find(c, road, space, dt);
+  grind(c, dt);
 
   c.speed = c.vx * fx + c.vy * fy + c.vz * fz;
   const [nx, ny, nz] = c.n, k = ease(c.on === 'air' ? 3.2 : 15, dt);
@@ -222,7 +240,7 @@ function blocks(c, space, dx, dy, dz) {
   if (hard > 7) drop(c);
   if (hard > 1) {                                                                  // the nose comes round to where it can still go
     const free = Math.hypot(kx < 1 ? 0 : c.vx, kz < 1 ? 0 : c.vz);
-    if (free > 3) { fx += (kx < 1 ? 0 : c.vx) / free * 0.12; fz += (kz < 1 ? 0 : c.vz) / free * 0.12; level(c.n[0], c.n[1], c.n[2]); }
+    if (free > 3) { lean(c, kx < 1 ? dx : 0, 0, kz < 1 ? dz : 0); fx += (kx < 1 ? 0 : c.vx) / free * 0.12; fz += (kz < 1 ? 0 : c.vz) / free * 0.12; level(c.n[0], c.n[1], c.n[2]); }
   }
   return way;
 }
@@ -261,6 +279,7 @@ function onRoad(c, road, was, dt) {
       if (out > c.bump) c.bump = out;
       if (out > 7) drop(c);
       const nose = (fx * s.rx + fy * s.ry + fz * s.rz) * side * (outside ? -1 : 1);
+      lean(c, s.rx * side * (outside ? -1 : 1), s.ry * side * (outside ? -1 : 1), s.rz * side * (outside ? -1 : 1));
       if (nose > 0) { const m = nose * 0.45 * side * (outside ? -1 : 1); fx -= s.rx * m; fy -= s.ry * m; fz -= s.rz * m; level(s.nx, s.ny, s.nz); }
     }
     if (outside) return false;

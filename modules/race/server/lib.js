@@ -18,7 +18,7 @@ export function createTools(k) {
      * 'cart:move' { room, player, cart, from: {x,y,z}, to: {x,y,z}, since, now }   a believed movement of a driver, since and now in ms of the server
      * 'cart:sit'  { room, player, cart }, 'cart:leave' { room, player, cart, why: 'out' | 'gone' | 'other' | 'lost' }
      * 'cart:back' { room, player, cart }   a driver asks to be put back on the road; a listener that has done it returns true
-     * 'run:start' { room, player, run }, 'run:end' { room, player, run, why: 'finish' | 'quit' | 'time' | 'gone' }
+     * 'run:start' { room, player, run }, 'run:fork' { room, player, run, branch }, 'run:end' { room, player, run, why: 'finish' | 'quit' | 'time' | 'gone' }
      */
     on(name, fn) { if (!listeners.has(name)) listeners.set(name, []); listeners.get(name).push(fn); },
     emit(name, e) {

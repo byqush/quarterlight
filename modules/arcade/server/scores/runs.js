@@ -26,6 +26,7 @@ export function createRuns(k) {
       return db.run('INSERT INTO arcade_runs (run, user_id, game, day, score, at, board) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', run, userId, game, today(), score, k.now(), board ? 1 : 0).changes > 0;
     },
     get: (run, userId) => db.get('SELECT * FROM arcade_runs WHERE run = ? AND user_id = ?', run, userId) ?? null,
+    played: (userId, game) => !!db.get('SELECT 1 AS yes FROM arcade_runs WHERE user_id = ? AND game = ? LIMIT 1', userId, game),
     markRecord(run, userId) { db.run('UPDATE arcade_runs SET record = 1 WHERE run = ? AND user_id = ?', run, userId); },
     /** Whether somebody else in this run has set the record with it already: a run together is one record for both. */
     isRecord: run => !!db.get('SELECT 1 AS yes FROM arcade_runs WHERE run = ? AND record = 1', run),

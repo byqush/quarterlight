@@ -34,9 +34,9 @@ test('no road enters the yard, and none passes so low over another that a driver
     if (a.r === b.r && (Math.abs(a.i - b.i) < 40 || a.r.closed && a.r.count - Math.abs(a.i - b.i) < 40)) continue;
     const high = b.r.py[b.i] - a.r.py[a.i];
     if (high < 0 || high > 6 || Math.hypot(a.r.px[a.i] - b.r.px[b.i], a.r.pz[a.i] - b.r.pz[b.i]) > a.r.half[a.i] + b.r.half[b.i]) continue;
-    // Only the chute touches the Mile, and only at its two ends.
-    const s = a.r.id === 'short' ? a.i : b.r.id === 'short' ? b.i : -1;
-    assert.ok(a.r !== b.r && s >= 0 && (s < 45 || s > mile.branches[0].ribbon.length - 45), `${a.r.id} ${a.i} and ${b.r.id} ${b.i}`);
+    // Only a branch touches the road it leaves, and only at its two ends.
+    const [side, on] = a.r.id === 'short' || a.r.id === 'over' ? [a, b] : [b, a], [track, end] = side.r.id === 'short' ? [mile, 45] : [change, 34];
+    assert.ok(side.r === track.branches[0].ribbon && on.r === track.ribbon && (side.i < end || side.i > side.r.length - end), `${a.r.id} ${a.i} and ${b.r.id} ${b.i}`);
   }
 });
 

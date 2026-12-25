@@ -60,6 +60,39 @@ Independent agents that did not build the thing play it and look at it. Same que
 
 (newest first)
 
+### 2026-12-25, after "Alone is not empty" (21 modules), measured by the director on a quiet machine
+
+| Overglass, 1600x900 | median ms | 95th percentile | JavaScript | graphics chip | draw calls | triangles |
+| --- | --- | --- | --- | --- | --- | --- |
+| quality 1, ahead | 8.2 | 9.7 | 3.1 | 5.1 | 237 | 539,000 |
+| quality 2, ahead | 8.0 | 9.6 | 3.1 | 5.0 | 241 | 595,000 |
+| quality 2, left | 10.4 | 12.0 | 2.8 | 6.6 | 170 | 379,000 |
+| quality 2, behind | 8.4 | 10.0 | 2.4 | 5.0 | 92 | 219,000 |
+| quality 2, right | 9.5 | 11.3 | 2.6 | 6.1 | 130 | 330,000 |
+| quality 2, above | 7.8 | 9.2 | 3.2 | 5.0 | 209 | 596,000 |
+| quality 3, ahead | 8.4 | 10.0 | 3.4 | 5.3 | 240 | 595,000 |
+
+| Measure | Result | Target |
+| --- | --- | --- |
+| Server tick, 40 bots, 95th percentile | 0.96 ms | 8 ms |
+| Traffic to one client | 15.1 kB/s | 60 kB/s |
+| To the title / PRESS START to the city / into a new world | 1.6 / 3.5 / 2.5 s | 6 s each |
+| Block placed: to me / to a friend, median | 15.1 / 10.3 ms | 50 / 150 ms |
+| Page memory after ten world changes | 1.02 times | 1.3 times |
+| Blocks lost: server stopped / killed | 0 of 59 / 5 of 60, the oldest 0.4 s old | 0 / the last 2 s |
+
+The city holds people in the streets, a telephone, shops one can look into and an evening of its own since the last measurement, and costs the same. New in this table's shadow: what happens in the first second behind a door, which no average shows.
+Time by which pictures of more than 24 ms were too long, in the first three seconds after the curtain, before and after the cure:
+
+| | before | now |
+| --- | --- | --- |
+| Title to the city, a browser that was never here | 534 ms | about 300 ms |
+| The same browser on its third visit | not measured | 0 |
+| City to The Tuppenny | one picture of 250 ms | 0 |
+| Back to the city | one picture of 134 ms | 0 |
+
+The six journeys: Newcomer, Friends, Maker, Player, Seeker (the whole Hunt in 491 s) and Trouble run from beginning to end.
+
 ### 2026-12-24, judges, round 1: the whole platform played by ten
 
 Ten agents, each in a part of its own: somebody who has long wished for such a place, two newcomers in one, a player, a seeker, three friends, a builder, an art director, somebody on a phone, a gamepad and a keyboard alone, one who breaks things, and a host. None of them had built anything.

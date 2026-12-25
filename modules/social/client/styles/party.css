@@ -12,6 +12,10 @@
 .social-party-seats > i.is-lit { background: var(--bulb); box-shadow: 0 0 9px rgba(255, 210, 122, 0.65); }
 
 .social-party-lead { gap: 0.25rem; flex: none; }
+/* on a narrow screen the buttons go below the name, before the name gives way to them */
+.social-party-page .social-person { flex-wrap: wrap; }
+.social-party-page .social-person > .item-main { flex-basis: 9rem; }
+.social-party-page .social-person > .social-actions { margin-left: auto; }
 .social-party-note { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s4); padding: var(--s3) var(--s4); border-radius: var(--corner); background: var(--plate); color: var(--paper-dim); line-height: 1.35; }
 .social-party-note > .icon { color: var(--bulb); }
 .social-party-note b { display: block; color: var(--paper); }

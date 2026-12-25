@@ -65,6 +65,26 @@
 .folk-letter.is-leaving { opacity: 0; transition: opacity 180ms; }
 @keyframes folk-letter { from { opacity: 0; transform: translate(-50%, 1.2rem); } }
 .calm .folk-letter { animation: none; }
+/* The plaque at the coin is read the same way, but it is brass, and warm. */
+.folk-plaque { background: linear-gradient(160deg, #e8b765, #c98b4a); color: #2b1d12; text-align: center; }
+.folk-plaque h2 { margin: 0 0 0.8rem; font: 400 1.35rem/1.2 var(--font-sign); }
+.folk-plaque h3 { margin: 0 0 0.1rem; font: 700 0.95rem/1.2 var(--font-tight); letter-spacing: 0.05em; }
+.folk-plaque small { margin-top: 0.6rem; border-top-color: #8a5a2a; color: #2b1d12; }
+
+/* ── every lamp at once ──────────────────────────────────────────────────────────────────────────────────
+   In the one minute the interface goes away, all but the words of Odile Wick. The dial for everybody stands at the right, out of the way of the needle on the coin. */
+.folk-minute .hud-part:not([data-hud='shell.captions']), .folk-minute .shell-pins { opacity: 0; transition: opacity 900ms; }
+.folk-great-dial { left: auto; right: 3.2rem; top: 42%; width: 14rem; }
+#ui[data-device=touch] .folk-great-dial { pointer-events: auto; }
+.folk-great-dial .folk-dial-hand { stroke-width: 6; }
+.folk-great-dial .folk-dial-foot { flex-direction: column; gap: 0.45rem; }
+.folk-great-dial.is-lit { border-top-color: var(--bulb); }
+.folk-great-dial.is-lit .folk-dial-lit { stroke: var(--bulb-hot); }
+.folk-great-hands { margin: 0.4rem 0 0; text-align: center; font: 700 1.05rem/1.2 var(--font-ui); }
+#ui[data-screen=small] .folk-great-dial { right: auto; left: calc(0.6rem + var(--safe-l, 0px)); top: 26%; width: 9.5rem; }
+#ui[data-screen=small][data-shape=tall] .folk-great-dial { top: 34%; }
+.folk-minute .folk-plate[data-kind=stranger] { visibility: hidden; }          /* the minute belongs to whoever counts it */
+
 /* On a phone the prompt is the button that puts it back, so the sheet ends above it, and a finger on the paper does the same. Upright the sheet is as wide as
    the picture and the dock makes room; held sideways it stays between the thumbs. Whoever reads in the largest letters moves the paper up with the finger. */
 #ui[data-device=touch] .folk-letter { pointer-events: auto; }
@@ -93,6 +113,7 @@
 #ui[data-screen=small] .folk-raid { max-width: 45vw; padding: 0.3rem 0.6rem; }
 #ui[data-screen=small] .folk-raid p { font-size: 0.9rem; }
 #ui[data-screen=small] .folk-dial { width: 11.5rem; padding: 0.45rem 0.5rem; }
+#ui[data-device=touch][data-screen=small][data-shape=tall] .folk-dial { scroll-margin-bottom: calc(var(--thumbs) + 6.7rem + var(--safe-b)); }          /* nothing scrolls here: raid/needle.js reads it and stays above the prompt */
 #ui[data-screen=small] .folk-card { width: 14rem; top: 50%; }
 #ui[data-screen=small] .folk-dial-foot { flex-wrap: wrap; justify-content: center; margin-top: 0.3rem; }
 #ui[data-screen=small] .folk-dial-said { margin-top: 0.3rem; }

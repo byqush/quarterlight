@@ -33,7 +33,7 @@ export function createPanes(hunt) {
     glowTimer = setTimeout(() => button.classList.remove('is-new'), GLOW_MS);
   }
   function hush() { off?.(); off = null; clearTimeout(sayTimer); }
-  /** The next thing in one line, for a while. First steps speak louder than the Hunt and win by themselves. */
+  /** The next thing in one line, for a while. It comes before the first steps, which go on when it is gone. */
   function remind() {
     hush();
     const text = hunt.page?.next?.text, shell = app.tryUse('shell');

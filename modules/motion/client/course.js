@@ -7,20 +7,22 @@ import { createHud } from './course/hud.js';
 import { defineSounds } from './course/sounds.js';
 
 const NARROW = 1000;                     // pixels: on a phone held sideways the clock needs the room beside the line, so only its first word is shown
-const AGAIN_FOR = 20000;                 // ms after the finish in which R still means "again"
+const NEARBY = 40;                       // metres around the gates of the last flight in which it can be started again, however it ended
 const WHY = {                            // two lines on a phone held sideways, where a third one would lie on a key
   fly: 'Flying stops the clock. The first gate starts it again.',
   seat: 'Sitting down stops the clock. The first gate starts it again.',
   teleport: 'You left the flight. The first gate starts the clock again.',
   time: 'Ten minutes are over. The first gate starts the clock again.',
   lost: 'You were offline. The first gate starts the clock again.',
+  page: 'Loading the page again stops the clock. The first gate starts it again.',
 };
+const NOTE = 'motion.flight';            // in the memory of this tab: the flight of somebody who presses F5
 
 export function course(app, motion) {
   const { bus, net, player, store } = app;
   /** run: what the server last said about the run, null without one. The models read it every frame. */
   const state = {
-    run: null, last: '', doneAt: -Infinity,
+    run: null, last: '',
     calm: motion.calm, records: id => hud.records(id), board: id => net.request(MSG.board, { course: id }),
   };
   let line = null;
@@ -48,6 +50,16 @@ export function course(app, motion) {
     if (next) line = app.tryUse('shell')?.objective?.(innerWidth < NARROW ? /^.*?\.(?= |$)/.exec(FLIGHT[run.course].line)[0] : FLIGHT[run.course].line, { id: 'motion.run', priority: 40, sound: null, at: [next.x, next.y + Math.min(next.data.h * 0.5, 2.6), next.z], label: next.data.last ? 'Finish' : `Gate ${next.data.n}` }) ?? null;
   }
 
+  // ── what F5 must not forget ─────────────────────────────────────────────
+  const here = () => ({ me: store.get('me')?.id, world: store.get('world')?.id });
+  function note() { if (state.last) try { sessionStorage.setItem(NOTE, JSON.stringify({ ...here(), course: state.last, runs: !!state.run })); } catch { /* a private window forgets it */ } }
+  function noted() {
+    try {
+      const was = JSON.parse(sessionStorage.getItem(NOTE)), { me, world } = here();
+      return was && was.me === me && was.world === world && Object.hasOwn(FLIGHT, was.course) ? was : null;
+    } catch { return null; }
+  }
+
   // ── what the server says ────────────────────────────────────────────────
   function off() {
     if (!state.run) return;
@@ -58,6 +70,7 @@ export function course(app, motion) {
     if (!d?.course) {
       const had = state.run;
       off();
+      if (had) note();
       if (had && d?.why && d.why !== 'again' && d.why !== 'other') { play('course-off'); if (WHY[d.why]) app.ui.toast(WHY[d.why], { kind: 'warn' }); }
       return;
     }
@@ -65,6 +78,7 @@ export function course(app, motion) {
     state.run = { ...d, against: d.against ?? before?.against ?? [] };
     state.last = d.course;
     if (fresh) {
+      note();
       hud.clear(); hud.open(state.run);
       play('gate-start');
       ghost.run(d.course, d.startedAt);
@@ -83,7 +97,7 @@ export function course(app, motion) {
   net.on(MSG.done, d => {
     off();
     state.last = d.course;
-    state.doneAt = performance.now();
+    note();
     hud.result(d);
     play(d.medal ? 'course-medal' : 'course-done');
     app.fx.burst(d.medal ? 'coin' : 'sparks', [player.x, player.y + 1.4, player.z], { count: d.medal ? 14 : 24 });
@@ -93,19 +107,36 @@ export function course(app, motion) {
 
   // ── the two keys ────────────────────────────────────────────────────────
   const ask = body => net.request(MSG.quit, body).catch(err => app.ui.toast(err.message, { kind: 'warn' }));
-  function again() { if (state.last) { hud.clear(); ask({ again: true }); } }
+  function again() { if (state.last) { hud.clear(); ask({ again: true, course: state.last }); } }
   function quit() { if (state.run) ask({}); }
   const free = () => !app.tryUse('build')?.active && !store.get('logic.game');
-  const mayAgain = () => free() && !!state.last && (!!state.run || performance.now() - state.doneAt < AGAIN_FOR);
+  /** Stopped, finished or broken off: as long as one is near the flight one ran last, the same key starts it again. */
+  let gates = [], of = '';
+  function nearby() {
+    if (of !== state.last || !gates.length) { of = state.last; gates = app.props.all('motion:gate').filter(p => p.data.course === of); }
+    for (let i = 0; i < gates.length; i++) { const g = gates[i]; if (Math.hypot(player.x - g.x, player.y - g.y, player.z - g.z) < NEARBY) return true; }
+    return false;
+  }
+  const mayAgain = () => !!state.last && free() && (!!state.run || nearby());
   app.input.action('motion.again', { label: 'Start the flight again', group: 'Moving', keys: ['KeyR'], pad: 'RB', when: mayAgain, touch: { label: 'Again', order: 40 } }, { down: again });
   app.input.action('motion.quit', { label: 'Stop the run', group: 'Moving', keys: ['Backspace'], when: () => !!state.run && free(), touch: { label: 'Stop', order: 41 } }, { down: quit });
 
   // ── coming and going ────────────────────────────────────────────────────
   bus.on('world:enter', ({ world }) => { if (world.slug === 'proving-stairs') motion.hint('stairs', 'Four gates, four flights. Walk through one and the clock runs.', { once: true, still: () => !state.run }); });
-  bus.on('world:leave', () => { off(); hud.clear(); ghost.clear(); state.last = ''; state.doneAt = -Infinity; }, { order: -50 });
+  bus.on('world:leave', () => { off(); hud.clear(); ghost.clear(); state.last = of = ''; gates = []; }, { order: -50 });
   // The server ends a run as soon as somebody is offline. While they are, another sign covers the screen: it is said when they are back.
-  let cut = false;
-  bus.on('net:lost', () => { cut ||= !!state.run; off(); });
-  bus.on('net:back', () => { if (cut) app.ui.toast(WHY.lost, { kind: 'warn' }); cut = false; });
+  let cut = false, fresh = true, broke = false;            // fresh: nothing entered yet since the page was loaded
+  bus.on('net:lost', () => { cut ||= !!state.run; broke = true; off(); });
+  bus.on('net:back', () => { if (cut) { app.ui.toast(WHY.lost, { kind: 'warn' }); note(); } cut = false; });
+  // The page was loaded again, or the world had to be entered again after a break: the flight one ran last is still the one to start again.
+  bus.on('world:enter', () => {
+    const was = (fresh || broke) && !state.last ? noted() : null;
+    if (was) {
+      state.last = was.course;
+      if (fresh && was.runs) app.ui.toast(WHY.page, { kind: 'warn' });
+      note();
+    }
+    fresh = broke = false;
+  });
   app.engine.onUpdate(() => { if (state.run) hud.tick(); }, 700);
 }

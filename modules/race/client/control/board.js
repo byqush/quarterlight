@@ -3,6 +3,7 @@ import { MSG, PROP, STATE } from '../../shared/ids.js';
 import { clock, medalOf } from '../../shared/track.js';
 import { LINES, MEDALS, MEDAL_NAMES } from '../../shared/defs/control.js';
 import { TITLES } from '../../shared/defs/tracks.js';
+import { DRIVERS } from '../../shared/defs/drivers.js';
 import { medalIcon } from './result.js';
 
 const PX = 170;                              // canvas pixels per metre
@@ -11,6 +12,7 @@ const METAL = { gold: '#ffc24d', silver: '#cfd4e2', bronze: '#d08a55' };
 const SIGN = 'Bungee', TIGHT = '"Barlow Condensed"', SCREEN = 'VT323';
 const SCREEN_AT = { sign: [3.86, 2.06, 2.24], table: [2.3, 2.14, 1.62] };      // width, height, middle
 const LINES_SHOWN = 5;
+const RESTS = 1500;                          // ms the sign takes no press after a race has put somebody before it: the one too many was meant for the way out
 const FACES = ['600 38px "Barlow Condensed"', '700 38px "Barlow Condensed"', '400 38px Bungee', '400 38px VT323'];
 
 export function createBoards(race) {
@@ -18,6 +20,8 @@ export function createBoards(race) {
   let fonts = 0;                             // goes up when the letters have arrived, and everything is painted once more
   Promise.all(FACES.map(f => document.fonts.load(f, 'A0'))).then(() => { fonts++; }, () => {});
   const stateOf = key => app.store.get('state')?.[key] ?? null;
+  let awake = 0;
+  app.bus.on('race:run', ({ run, why }) => { if (!run && why) awake = performance.now() + RESTS; });
 
   // ── painting ────────────────────────────────────────────────────────────
   function text(g, s, x, y, { font = TIGHT, px = 40, color = PAPER, align = 'left', wide = Infinity, weight = font === TIGHT ? 700 : 400 } = {}) {
@@ -48,14 +52,14 @@ export function createBoards(race) {
     g.fillStyle = INK; g.beginPath(); g.arc(gx, gz, 5, 0, Math.PI * 2); g.fill();
   }
 
-  /** What the sign says about this moment: [words, colour, share of the time that is left or null]. */
+  /** What the sign says about this moment: [words, colour]. It counts people, not the drivers of the house. */
   function news(id) {
     let best = null;
     for (const r of race.races()) if (r.track === id && r.phase !== 'done' && (!best || best.phase === 'run')) best = r;
     if (!best) return ["YOU'VE GOT NEXT", BULB];
-    if (best.phase === 'run') { const n = best.racers.filter(r => !r.ms && !r.out).length; return [`${n} OUT THERE. YOU'VE GOT NEXT`, PHOSPHOR]; }
+    if (best.phase === 'run') { const n = best.racers.filter(r => !r.ms && !r.out && !r.house).length; return [`${n} OUT THERE. YOU'VE GOT NEXT`, PHOSPHOR]; }
     const s = Math.max(0, Math.ceil((best.goAt - race.now()) / 1000));
-    return [best.phase === 'open' ? `${best.racers.length} ON THE GRID. GO IN ${s}` : `GO IN ${s}`, TEAL];
+    return [best.phase === 'open' ? `${best.racers.filter(r => !r.house).length} ON THE GRID. GO IN ${s}` : `GO IN ${s}`, TEAL];
   }
   function paintSign(g, w, hh, id, [words, color], top) {
     const track = race.track(id), wide = w * 0.47;
@@ -133,6 +137,7 @@ export function createBoards(race) {
       return view;
     },
     update: (view, prop, dt, t) => refresh(view, prop, t, readSign, paintSign),
+    use: prop => (performance.now() < awake ? null : app.props.use(prop.id)),
     dispose(view) { view.userData.map.dispose(); },
   });
 
@@ -172,14 +177,17 @@ export function createBoards(race) {
       return () => { on = false; };
     },
   });
-  function table(id, { medals, mine, top }) {
+  function table(id, { medals, won = [], mine, old = 0, top, beaten = [] }) {
     const me = app.store.get('me'), medal = ms => (medals ? medalOf({ medals }, ms) : '');
     const row = r => h('li', { class: mine && r.rank === mine.rank ? 'is-me' : '' }, h('span.race-times-n', null, String(r.rank)), h('b', null, r.initials), h('span.race-times-name', null, r.name), medals ? medalIcon(h, medal(r.ms)) : h('span'), h('span.race-times-t', null, clock(r.ms)));
     const rows = top.map(row);
     if (mine && !top.some(r => r.rank === mine.rank)) rows.push(h('li.race-times-gap', { 'aria-hidden': 'true' }), row({ ...mine, name: me?.name ?? 'You', initials: me?.initials ?? '' }));
     return [
-      medals ? h('ul.race-times-medals', { 'aria-label': 'Medals' }, MEDALS.map(m => h('li', { class: mine && mine.ms <= medals[m] ? 'is-won' : '' }, medalIcon(h, m), h('span', null, MEDAL_NAMES[m]), h('b', null, clock(medals[m]))))) : null,
+      medals ? h('ul.race-times-medals', { 'aria-label': 'Medals' }, MEDALS.map(m => h('li', { class: won.includes(m) || mine && mine.ms <= medals[m] ? 'is-won' : '' }, medalIcon(h, m), h('span', null, MEDAL_NAMES[m]), h('b', null, clock(medals[m]))))) : null,
       rows.length ? h('ol.race-times-rows', null, rows) : h('p.race-times-empty', null, 'Nobody has finished on this road yet. YOU\u2019VE GOT NEXT.'),
+      old ? h('p', null, `This road has been laid anew. Your ${clock(old)} was driven on the old one, so it is off the table. Medals stay yours.`) : null,
+      race.track(id)?.house ? h('section.race-times-crew', null, h('h3', null, 'Drivers of the house'), h('p', null, 'Come in ahead of one of them once, on this road or the other, and the horn of that cart is yours.'),
+        h('ul', null, DRIVERS.map(d => { const has = beaten.includes(d.id); return h('li', { class: has ? 'is-won' : '' }, h('i', { style: { background: d.color }, 'aria-hidden': 'true' }), h('b', null, d.name), h('span', null, d.trade), h('em', null, has ? `Beaten. You have ${d.hoot}.` : 'Not beaten yet')); }))) : null,
     ].filter(Boolean);
   }
   return { records: id => page.open(id) };

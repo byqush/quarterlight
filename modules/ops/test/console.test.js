@@ -248,6 +248,11 @@ test('the panel: keyboard, a broken tab, silence when nobody looks, and the end 
     assert.equal(await selected(), 'Now');
     await wait(() => document.querySelector('.ops-console-tile b')?.textContent !== '–');
 
+    fs.mkdirSync(deskOf(s.dataDir).dir, { recursive: true });
+    fs.writeFileSync(deskOf(s.dataDir).log, '21:04:11  kernel    warn  one tick in Studio took 31 ms\n');
+    await panel.getByRole('tab', { name: 'Trouble' }).click();
+    await panel.getByText('Lines marked warn are notes').waitFor({ timeout: 6000 });
+
     s.kernel.users.update(id, { role: 'user' });
     await panel.waitFor({ state: 'detached', timeout: 4000 });
   });

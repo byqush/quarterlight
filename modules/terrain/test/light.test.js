@@ -291,7 +291,7 @@ describe('the rules of First Light', () => {
     assert.ok(!room().state.get(STATE.streets).includes(STREETS[2].name));
     for (const l of list.slice(cut + 1)) if (!list[l.data.i - 1].data.whole) await spark(bob, l);
     await until('the whole street', () => room().state.get(STATE.streets).includes(STREETS[2].name));
-    for (const l of list) for (const who of [ann, bob]) assert.equal(who.cell(l.x, l.y, l.z) & 1023, NUM.awake + 2);
+    await until('both to see it', () => [ann, bob].every(who => list.every(l => (who.cell(l.x, l.y, l.z) & 1023) === NUM.awake + 2)));
     await until('both sparks home', () => body(ann)._extra[HELD] === 3 && body(bob)._extra[HELD] === 3);
   });
 

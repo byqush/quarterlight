@@ -18,27 +18,34 @@ export function createNeedle(folk) {
     h('div.folk-dial-foot', null, row, h('span.folk-dial-do', null, key, ' in the light')), said);
   app.ui.root.append(box);
 
-  let on = null, left = 0, glyph = '', until = 0, wide = 0;
+  let on = null, left = 0, glyph = '', until = 0, wide = 0, lowest = Infinity;
 
-  function draw(id, n) {
+  function draw({ id, left: n, of = BOLTS }) {
     left = n;
-    const [a, b] = field(id, n);
+    const [a, b] = field(id, n, of);
     lit.setAttribute('d', arc(a, b, R));
-    bolts.forEach((el, i) => el.classList.toggle('out', i >= n));
-    row.setAttribute('aria-label', `${n} of ${BOLTS} bolts left`);
+    bolts.forEach((el, i) => { el.classList.toggle('out', i >= n); el.hidden = i >= of; });
+    row.setAttribute('aria-label', `${n} of ${of} bolts left`);
+  }
+
+  /** How low it may hang: raid.css says how much room the prompt needs on a phone, where it lay over the answer to a press. */
+  function fit() {
+    const foot = parseFloat(getComputedStyle(box).scrollMarginBottom) || 0;
+    wide = box.offsetWidth;
+    lowest = foot ? innerHeight - foot - box.offsetHeight / 2 : Infinity;
   }
 
   return {
-    /** meter: { id, left, at: [x, y, z] } while somebody stands before it, else null. */
+    /** meter: { id, left, of, at: [x, y, z] } while somebody stands before it, else null. */
     show(meter) {
-      if (meter?.id === on?.id) { on = meter; if (meter && meter.left !== left) draw(meter.id, meter.left); return; }
+      const g = meter && app.input.glyph('interact.use');                    // every time: a phone answers with letters until the first finger, and hands change to a gamepad
+      if (g && g !== glyph) { key.textContent = glyph = g; if (on) fit(); }
+      if (meter?.id === on?.id) { on = meter; if (meter && meter.left !== left) draw(meter); return; }
       on = meter;
       box.hidden = !meter;
       if (!meter) return;
-      draw(meter.id, meter.left);
-      const g = app.input.glyph('interact.use');
-      if (g !== glyph) key.textContent = glyph = g;
-      wide = box.offsetWidth;
+      draw(meter);
+      fit();
       said.textContent = ''; until = 0;
     },
     /** One line under the dial. tone: 'good', 'bad' or '' */
@@ -52,7 +59,7 @@ export function createNeedle(folk) {
     /** Every frame. */
     update() {
       if (!on) return;
-      const now = folk.now(), v = needle(on.id, on.left, now);
+      const now = folk.now(), v = needle(on.id, on.left, now, on.of);
       hand.setAttribute('transform', `rotate(${((v - 0.5) * 180).toFixed(1)} ${CX} ${CY})`);
       if (until && now > until) { until = 0; said.textContent = ''; }
       folk.project(on.at[0], on.at[1], on.at[2], spot);
@@ -60,7 +67,7 @@ export function createNeedle(folk) {
       let x = spot.front ? spot.x + off : innerWidth / 2 + off;                // to the right: on the left the own body stands in the picture
       if (x > innerWidth - half) x = Math.max(half, spot.x - off);
       if (app.ui.root.dataset.screen === 'small') x = half + 8;                 // a phone shows its messages on the right
-      const y = Math.max(210, Math.min(innerHeight - 190, spot.front ? spot.y : innerHeight / 2));
+      const y = Math.max(210, Math.min(innerHeight - 190, lowest, spot.front ? spot.y : innerHeight / 2));
       box.style.transform = `translate(-50%, -50%) translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
     },
     get id() { return on?.id ?? null; },

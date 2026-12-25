@@ -22,7 +22,10 @@ const OVER = 0.42;                                 // squeezed to the middle, th
 const GLIDE = 11;                                  // metres per second at which the lens makes up for a cut, the movement of the arm itself included
 const ASIDE = [0.08, 0.16, 0.26];                  // metres it may dodge an edge that brushes it on the way
 const SIDES = [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+const STUCK = 0.3;                                 // seconds after which it gives that up and jumps
 const CUT = 0.05;                                  // metres it may be moved at once without anybody noticing
+const WORTH = 0.25;                                // metres of distance the shoulder gives in for
+const STILL = { move: 0.06, turn: 0.04 };          // metres and radians within which somebody stands still
 const FRONT = 1.3;                                 // free space the shoulder wants in front of it, or a corner would fill the picture
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -38,8 +41,13 @@ export function createBoom() {
   const now = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, then = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, speed = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
   const got = { up: 0, side: 0, back: 0, far: 0, tilt: 1, x: 0, y: 0, z: 0 };
   const late = { x: 0, y: 0, z: 0 };                 // how far the lens is still from the end of the arm, after a cut
+  let stuck = 0;                                     // seconds the lens has not come nearer: a pane it cannot pass lies between
   let moved = 0;                                     // metres the arm has changed in this step, without turning
   let up = 0, side = 0, back = 0, tilt = 1, rest = 0, room = 1, space = null, half = 0.2, low = 1, stand = 1.6, height = 1;
+
+  // Where the shoulder last had to give in, and how much of it was left. For whoever stands still there that stays true: trying again and again would shake the picture.
+  const gave = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, side: Infinity };
+  const still = () => Math.abs(now.x - gave.x) + Math.abs(now.y - gave.y) + Math.abs(now.z - gave.z) < STILL.move && Math.abs(now.yaw - gave.yaw) + Math.abs(now.pitch - gave.pitch) < STILL.turn;
 
   /** The part of a way the lens can go. It stops a hair before the wall: touching it, it would catch on every seam between two blocks. */
   function go(x, y, z, dx, dy, dz) {
@@ -104,7 +112,7 @@ export function createBoom() {
   function ask(x, y, z, yaw, pitch, t) {
     foresee(x, y, z, yaw, pitch, goal.side, t);
     const first = got.back;
-    if (first < goal.back - 0.03 && Math.abs(goal.side) > 0.12) {
+    if (first < goal.back - WORTH && Math.abs(goal.side) > 0.12) {
       for (let k = 0.7; k > 0; k -= 0.23) {
         foresee(x, y, z, yaw, pitch, goal.side * k, t);
         if (got.back >= goal.back - 0.03 || got.back > first + 1.2) { heed(t); return; }
@@ -135,9 +143,10 @@ export function createBoom() {
     const dx = now.x + c * s + n * level - got.x, dy = now.y + stand + u - Math.sin(now.pitch) * b * v - got.y, dz = now.z - n * s + c * level - got.z;
     if (Math.hypot(dx, dy, dz) > CUT) { late.x += dx; late.y += dy; late.z += dz; }
     const d = Math.hypot(late.x, late.y, late.z);
-    if (d === 0) return;
+    if (d === 0) { stuck = 0; return; }
     const { x, y, z } = late, step = Math.max(2, GLIDE - moved / Math.max(dt, 1e-3)) * dt;
-    for (let left = d - step; left > 0.02; left -= 0.1) if (settle(x * left / d, y * left / d, z * left / d)) return;
+    if (stuck < STUCK) for (let left = d - step; left > 0.02; left -= 0.1) if (settle(x * left / d, y * left / d, z * left / d)) { stuck = Math.hypot(late.x, late.y, late.z) > d - step / 4 ? stuck + dt : 0; return; }
+    stuck = 0;
     late.x = late.y = late.z = 0;
   }
 
@@ -168,7 +177,7 @@ export function createBoom() {
       low = Math.min(stand * 0.7, from.height - 0.35);
       now.x = from.x; now.y = from.y; now.z = from.z; now.yaw = from.yaw; now.pitch = from.pitch;
       if (cut) {
-        up = want.up; side = want.side; back = want.back; tilt = 1; rest = 0; room = 1;
+        up = want.up; side = want.side; back = want.back; tilt = 1; rest = 0; room = 1; gave.side = Infinity;
         late.x = late.y = late.z = 0;
         for (const k in speed) speed[k] = 0;
       } else if (dt > 0) {
@@ -217,6 +226,8 @@ export function createBoom() {
     rest = Math.max(0, rest - dt);
     goal.up = towards(up, want.up + OVER * pushed * pushed, EASE.up, SLOW.up, dt);
     goal.side = towards(side, wide, EASE.side, SLOW.side, dt);
+    if (gave.side < Infinity && (!still() || side * want.side <= 0)) gave.side = Infinity;
+    if (Math.abs(goal.side) > gave.side && Math.abs(goal.side) > Math.abs(side)) goal.side = side;
     goal.back = want.back < back ? towards(back, want.back, EASE.back, FAST.back, dt) : rest > 0 ? back : towards(back, want.back, EASE.back, SLOW.back, dt);
 
     height = Math.max(0.3, Math.abs(Math.sin(pitch)) * back);                      // metres the tilt stands for
@@ -253,7 +264,9 @@ export function createBoom() {
     // What was foreseen shortens the arm quickly but evenly. Only reach() of this very moment may cut.
     const u = Math.max(goal.up - up, -FAST.up * dt), v = Math.max(goal.tilt - tilt, -FAST.up * dt / height), s = clamp(goal.side - side, -FAST.side * dt, FAST.side * dt), b = Math.max(goal.back - back, -FAST.back * dt);
     const k = Math.min(1, FAST.all * dt / Math.max(1e-6, Math.hypot(Math.abs(u) + Math.abs(v) * height, s, b)));
+    const had = Math.abs(side);
     up += u * k; tilt += v * k; side += s * k; back += b * k;
+    if (Math.abs(side) < had - 1e-3 && Math.abs(wide) >= had) { gave.x = x; gave.y = y; gave.z = z; gave.yaw = yaw; gave.pitch = pitch; gave.side = Math.abs(side); }
   }
 
   return boom;

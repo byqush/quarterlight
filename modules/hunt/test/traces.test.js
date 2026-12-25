@@ -6,7 +6,8 @@ import path from 'node:path';
 import { CITY, MSG, PROP, TRIALS } from '../shared/ids.js';
 import { TRACE } from '../shared/defs/traces.js';
 import { phrasesOf, planOf, syllablesOf } from '../client/traces/words.js';
-import { TRACES, book } from '../server/traces/book.js';
+import { createRing } from '../client/traces/ring.js';
+import { LAST, TRACES, book } from '../server/traces/book.js';
 import { PLACES, machineAt } from '../server/traces/places.js';
 import { server } from '../../../tools/testkit.mjs';
 
@@ -29,7 +30,7 @@ test('no line of the traces stands in a file that a browser can load', () => {
   const served = [];
   const walk = dir => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name); if (e.isDirectory()) walk(f); else served.push(f); } };
   walk(path.join(HUNT, 'client')); walk(path.join(HUNT, 'shared'));
-  const lines = TRACES.filter(t => t.id !== 'lit').flatMap(t => t.text.split(/(?<=[.?!])\s+/)).filter(s => s.length > 16);
+  const lines = [...TRACES, LAST].filter(t => t.id !== 'lit').flatMap(t => t.text.split(/(?<=[.?!])\s+/)).filter(s => s.length > 16);
   for (const f of served.filter(f => /\.(js|css|json)$/.test(f))) {
     const text = fs.readFileSync(f, 'utf8');
     for (const line of lines) assert.ok(!text.includes(line), `${path.relative(HUNT, f)} holds "${line}"`);
@@ -37,7 +38,7 @@ test('no line of the traces stands in a file that a browser can load', () => {
 });
 
 test('the voice says every word, in phrases one can read, in about the planned time', () => {
-  for (const t of TRACES) {
+  for (const t of [...TRACES, LAST]) {
     const planned = 1.6 + t.text.length * 0.055, plan = planOf(t.text, planned), said = plan.lines.map(l => l.text).join(' ');
     assert.equal(said.replace(/[^a-z0-9]/gi, ''), t.text.replace(/[^a-z0-9]/gi, ''), t.id);
     assert.ok(plan.lines.every(l => l.text.length <= 104), t.id);
@@ -84,6 +85,52 @@ test('the first trace is written once however often it is played, and only for w
     assert.equal(page.of, 13);
     assert.deepEqual(page.traces.map(t => [t.id, t.text]), [['first', a.text]]);
   } finally { await s.stop(); }
+});
+
+test('a tape plays for everybody of the party who stands around it, and is found by all of them', async () => {
+  const s = await server({ only: ['core', 'hub', 'hunt', 'social'] }), k = s.kernel;
+  try {
+    const [ann, bob, cid, dan] = await Promise.all(['Ann', 'Bob', 'Cid', 'Dan'].map(name => s.client({ name }))), id = name => k.users.byName(name).id, who = name => k.rooms.playerOf(id(name));
+    for (const c of [ann, bob, cid, dan]) await c.enter(CITY);
+    const [m] = who('Ann').room.props.all(PROP.machine), members = ['Ann', 'Bob', 'Cid'].map(id);
+    k.use('social').party = userId => (members.includes(userId) ? { id: 'p', leader: members[0], members } : null);
+    who('Ann').teleport(m.x + 1.2, m.y, m.z); who('Bob').teleport(m.x + 8, m.y, m.z); who('Cid').teleport(m.x + 13, m.y, m.z); who('Dan').teleport(m.x + 2, m.y, m.z);
+    let count = 0;
+    const heard = bob.next(TRACE.heard, null, 5000).then(d => { count++; return d; });
+    await ann.request('prop.use', { id: m.id });
+    assert.deepEqual([(await heard).text, count], [book.get('first').text, 1]);
+    const found = name => k.db.all('SELECT trace FROM hunt_traces WHERE user_id = ?', id(name)).map(r => r.trace);
+    assert.deepEqual([found('Ann'), found('Bob')], [['first'], ['first']]);
+    assert.deepEqual([found('Cid'), found('Dan')], [[], []], 'not from far away, and not for strangers');
+    await assert.rejects((async () => { bob.clear(); await ann.request('prop.use', { id: m.id }); await bob.next(TRACE.heard, null, 400); })(), undefined, 'a second press does not start it anew for the others');
+  } finally { await s.stop(); }
+});
+
+test('the telephone rings three rounds, then it is quiet, and rings at once for whoever walks up to it', t => {
+  let clock = 1000, frame = null, rings = 0, marks = 0;
+  const real = performance.now;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  performance.now = () => clock;
+  t.after(() => { performance.now = real; });
+  const player = { x: 9, y: 0, z: 0 }, none = { contains: () => false };
+  const app = {
+    player, store: { get: () => 'play' }, travel: {}, ui: { anyOpen: () => false, root: { classList: none } }, bus: { on() {} }, settings: { get: () => 'speech' },
+    engine: { onUpdate(fn) { frame = fn; } }, props: { all: () => [{ x: 0, y: 0, z: 0, data: { trace: 'first' } }] }, audio: { play: id => { if (id === 'hunt:ring') rings++; } },
+    tryUse: () => ({ marker() { marks++; return () => { marks--; }; }, caption() {}, hint() {} }),
+  };
+  createRing({ app, page: { traces: [] }, inWorld: () => true }, { speaking: false });
+  const go = s => { for (let i = 0; i < s * 5; i++) { clock += 200; t.mock.timers.tick(200); frame(); } };
+  go(40);
+  assert.equal(rings, 6, 'three times two rings');
+  go(60);
+  assert.deepEqual([rings, marks], [6, 1], 'then nobody is pressed any longer, but the mark stays');
+  player.x = 2; go(1);
+  assert.ok(rings > 6, 'whoever walks up to it hears it');
+  go(40);
+  const after = rings;
+  go(100); assert.equal(rings, after, 'and has their peace again beside it');
+  player.x = 9; go(100);
+  assert.ok(rings > after, 'after three minutes it tries once more');
 });
 
 test('every world of the house that has one gets exactly one, on ground where one can stand', async () => {

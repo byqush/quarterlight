@@ -49,7 +49,11 @@ export const MESSAGES = {
   'social.party.follow': { schema: { on: 'bool' }, rate: [10, 10] },         // travel along with the leader, on by default
   'social.party.stay': { schema: none, rate: [10, 10] },                     // not this time
   'social.party.go': { schema: none, rate: [10, 10] },                       // at once, without the rest of the six seconds
-  'social.party.back': { schema: none, rate: [6, 10] },                      // my place was lost while I was away: back in, or everybody asked again
+  'social.party.bring': { schema: { id: user }, rate: [16, 10] },            // the leader: this one of us to me, with the usual six seconds
+  'social.party.take': { schema: none, rate: [6, 10] },                      // a member: me to the leader, now
+  'social.party.knock': { schema: { to: user }, rate: [6, 30] },             // may I come along with the party this person is in?
+  'social.party.let': { schema: { id: user, yes: 'bool' }, rate: [20, 10] }, // the answer of its leader
+  'social.party.back': { schema: none, rate: [6, 10] },                    // my place was lost while I was away: back in, or everybody asked again
   'social.party.check': { schema: none, rate: [4, 30] },                     // the leader asks: everybody ready?
   'social.party.ready': { schema: { yes: 'bool' }, rate: [10, 10] },
 

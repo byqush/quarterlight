@@ -319,7 +319,7 @@ export interface App {
     picture(type: string): Promise<string>;         // the same picture without waiting for the graphics card: use it for lists
     outline(ids: string | string[] | null, color?: string): void; kit: PropKit;     // outline marks props as selected, null clears
   };
-  interact: { add(t: { id: string; at: XYZ | (() => XYZ | null); range?: number; label: string | (() => string); action?: string; enabled?: () => boolean; run(): void; priority?: number }): Off; current(): { id: string; label: string; at: XYZ } | null; };   // one shared E prompt for the whole platform
+  interact: { add(t: { id: string; at: XYZ | (() => XYZ | null); range?: number; label: string | (() => string); action?: string; enabled?: () => boolean; run(): void; priority?: number; box?: { c: XYZ; h: XYZ; yaw?: number } /* middle, half size and turn: what the line of sight has to meet. Without it a narrow post around at */ }): Off; current(): { id: string; label: string; at: XYZ } | null; };   // one shared E prompt for the whole platform
   travel: { to(worldId: string, opts?: { instance?: string; at?: XYZ; yaw?: number; pitch?: number }): Promise<void>; home(): Promise<void>; busy: boolean; transition(t: { leave(info: any): Promise<void>; arrive(info: any): Promise<void> }): void; };   // hub slug is 'overglass'
   ui: Ui; audio: Audio;
 }
@@ -338,7 +338,7 @@ export interface Ui {
   hud(d: { id: string; slot: 'top-left' | 'top' | 'top-right' | 'left' | 'right' | 'bottom-left' | 'bottom' | 'bottom-right' | 'center'; order?: number; modes?: string[]; mount(el: HTMLElement): (() => void) | void }): { show(on: boolean): void; remove(): void };
   toast(text: string, opts?: { kind?: 'info' | 'good' | 'warn' | 'bad' | 'coin'; icon?: string; ms?: number; instead?: string /* the text of a message still on the screen that this one replaces */ }): void;
   banner(title: string, opts?: { sub?: string; tone?: 'bulb' | 'ember' | 'rose' | 'teal' | 'ash'; ms?: number }): void;
-  banner(run: (turn: { layer: HTMLElement; end(): void }) => void): Off;             // a sign of one's own in the same line. All of them wait while somebody reads a panel
+  banner(run: (turn: { layer: HTMLElement; end(): void; hold(): void }) => void): Off;             // a sign of one's own in the same line. All of them wait while somebody reads a panel
   help(page?: string): void;                                                        // F1, at a page such as 'shell:start'
   dialog(d: { title: string; body?: string | HTMLElement; fields?: { key: string; label: string; type: 'text' | 'textarea' | 'password' | 'number' | 'choice' | 'toggle' | 'color'; value?: any; options?: any[]; max?: number; placeholder?: string; autocomplete?: string; error?: string /* stands under the field and takes the focus */ }[]; actions?: { id: string; label: string; primary?: boolean; danger?: boolean }[] }): Promise<{ action: string; values: any } | null>;
   confirm(text: string, opts?: { yes?: string; no?: string; danger?: boolean }): Promise<boolean>;

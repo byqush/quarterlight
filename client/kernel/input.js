@@ -41,7 +41,7 @@ export function createInput(app) {
   const { canvas } = app.engine;
   const actions = new Map(), byCode = new Map(), down = new Map(), captures = [], onGlass = [], fresh = new Set(), warned = new Set();
   const move = { x: 0, z: 0 }, look = { x: 0, y: 0 }, mouse = { x: 0, y: 0 }, turned = { x: 0, y: 0 }, keyed = { x: 0, y: 0, ms: 0 }, waiting = new Set(), doubtful = new Set();
-  let dirty = true, serial = 0, device = 'keys', locked = false, ours = false, wanted = false, lostAt = -Infinity, wasOpen = false, dragging = false, failures = 0, padRun = false, asking = false;
+  let dirty = true, serial = 0, device = globalThis.matchMedia?.('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'keys', locked = false, ours = false, wanted = false, lostAt = -Infinity, wasOpen = false, dragging = false, failures = 0, padRun = false, asking = false;
 
   // ── actions and their keys ────────────────────────────────────────────
   const overrides = () => { const all = app.settings.get(SAVED); return all && typeof all === 'object' ? all : {}; };
@@ -334,6 +334,7 @@ export function createInput(app) {
   // ── touch ─────────────────────────────────────────────────────────────
   const touchEvent = { type: 'touch' };
   const touch = createTouch(app, {
+    unlock: () => unlock(),
     active: () => { const on = active(); if (on) device = 'touch'; return on; },
     press(id) { const rec = actions.get(id); device = 'touch'; if (rec && wants(rec)) press(`Touch:${id}`, touchEvent, rec); },
     release: id => release(`Touch:${id}`, touchEvent),

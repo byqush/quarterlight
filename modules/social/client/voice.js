@@ -200,7 +200,7 @@ export function createVoice(c) {
     look();
   }
   app.bus.on('net:lost', () => { joined = false; });          // lines that stand go on; nothing new is begun until the server knows us again
-  app.bus.on('net:back', () => { if (active) join(); });
+  app.bus.on('net:back', () => { if (active) join(); else if (here && app.settings.get(ON)) start(false); });      // not active: another tab played meanwhile, and this one was taken back
   /** Lets go of everything: lines, sound, microphone. */
   function stop() {
     if (!active) return;

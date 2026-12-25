@@ -20,7 +20,7 @@ export const HELP = [
   },
   {
     id: 'avatars:emotes', title: 'Say it without typing', group: 'People',
-    body: 'Hold [[avatars.emotes]], point at a move and let go. A short tap repeats the last one. Four rings: Say it, Act, Dance, Together.\n\n'
+    body: 'Hold [[avatars.emotes]], point at a move and let go. A short tap repeats the last one. Four rings: Say it, Act, Dance, Together. On a phone, tap Emotes at the end of the keys on the right.\n\n'
       + 'High five, handshake, hug and swing dance take two. Stand close to somebody and offer one. It only starts when the other person says yes.\n\n'
       + 'When somebody asks you: [[avatars.yes]] is yes, [[avatars.no]] is no, and saying nothing is a no as well.\n\n'
       + 'Dances go on until you walk away. If holding a key is uncomfortable, Settings has a wheel that stays open.',

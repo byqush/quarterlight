@@ -3,15 +3,12 @@
 import { Frame, SHAPE } from './frame.js';
 import { G } from './ground.js';
 
-export const VERSION = 2;
+export const VERSION = 4;
 
 const facing = dir => dir * Math.PI / 2;
 
 /** Puts a mark in terms of the house; turned is true for things that look into the house. */
-function mark(f, name, u, v, data = {}, turned = false) {
-  const cx = f.x + 0.5 - f.rx * 0.5 - f.vx * 0.5 + f.rx * u + f.vx * v, cz = f.z + 0.5 - f.rz * 0.5 - f.vz * 0.5 + f.rz * u + f.vz * v;
-  f.w.mark(name, cx, G, cz, { yaw: facing(f.dir) + (turned ? Math.PI : 0), ...data });
-}
+const mark = (f, name, u, v, data, turned) => f.mark(name, u, v, data, turned);
 
 /** The name over the door. All names of the city are drawn with one call, see hub:sign. */
 const name = (f, u, y, v, scale, data) => f.prop('hub:sign', u, y, v, { scale, data });
@@ -38,9 +35,43 @@ function stage(f, w, d, h, cloth, bulbs) {
   f.box(mid - half - 1, G + h + 1, d - 3, mid + half, G + h + 1, d - 2, f.cell(bulbs));
 }
 
-/** The Tuppenny: an arcade palace with a curved crown, bulbs around everything and a dark patterned carpet inside. */
+/**
+ * The foyer of a big house: smaller than the house, so that the door at its end fills the view. The rest of the house is solid, which nobody sees and which costs nothing.
+ * wide: metres from wall to wall, high: to the ceiling, deep: down to the row of the wall in which the door stands. Returns the first and the last free column.
+ */
+function foyer(f, { w, d, h }, { wide, high, deep, wall, base, ceiling }) {
+  const a = (w - wide) >> 1, b = a + wide - 1;
+  f.box(1, G, 1, w - 2, G + h - 1, d - 2, f.cell('concrete-dark'));
+  f.box(a - 1, G, 1, b + 1, G + high - 1, deep, f.cell(wall));
+  f.box(a - 1, G, 1, b + 1, G, deep, f.cell(base));
+  f.box(a, G + high, 1, b, G + high, deep, f.cell(ceiling));
+  f.box(a, G, 1, b, G + high - 1, deep - 1, 0);
+  return [a, b];
+}
+
+/** A curtain in the back wall, and around it arches that step out towards whoever comes in, each a little larger than the one behind it. */
+function proscenium(f, w, deep, high, cloth, arches) {
+  const mid = w >> 1;
+  f.box(mid - 3, G, deep, mid + 2, G + high - 1, deep, f.cell(cloth));
+  arches.forEach(([id, shape], i) => {
+    const half = 3 + i, v = deep - 1 - i, c = f.cell(id, shape ?? 0);
+    for (const u of [mid - half - 1, mid + half]) f.box(u, G, v, u, G + high - 1, v, c);
+    if (i) f.box(mid - half, G + high - 1, v, mid + half - 1, G + high - 1, v, c);
+  });
+}
+
+/** What lies behind the glass beside the door: a prize on a plinth under a lamp, larger than anybody could carry home. */
+function prize(f, [a, b], kind, scale) {
+  f.box(a, G + 1, 1, b, G + 4, 2, 0);
+  f.box(a, G + 1, 3, b, G + 4, 3, f.cell('velvet-red'));
+  for (let u = a; u <= b; u++) f.set(u, G + 4, 1, f.cell('lamp-warm', SHAPE.SLAB, 0, true));
+  f.prop('hub:goods', (a + b + 1) / 2, G + 1, 1.7, { scale, data: { kind } });
+}
+
+/** The Tuppenny: an arcade palace with a curved crown and bulbs around everything. Inside, two rows of lit machines lead to the door of the hall. */
 export function tuppenny(w, plan, { x, z, dir }) {
-  const W = 28, D = 26, H = 15, f = new Frame(w, x, z, dir), u0 = shell(f, { w: W, d: D, h: H, wall: 'plaster-dusk', base: 'marble-black', floor: 'carpet-arcade', ceiling: 'velvet-ink', roof: 'roof-plum', door: 8 });
+  const W = 28, D = 26, H = 15, DEEP = 14, HIGH = 7, f = new Frame(w, x, z, dir), u0 = shell(f, { w: W, d: D, h: H, wall: 'plaster-dusk', base: 'marble-black', floor: 'carpet-arcade', ceiling: 'velvet-ink', roof: 'roof-plum', door: 8 });
+  const [a, b] = foyer(f, { w: W, d: D, h: H }, { wide: 16, high: HIGH, deep: DEEP, wall: 'fans-night', base: 'marble-black', ceiling: 'velvet-ink' });
   f.box(0, G + H + 1, 0, W - 1, G + H + 1, 0, f.cell('brass', SHAPE.SLAB));
   for (let u = 2; u < W - 2; u++) {                                         // stepped crown
     const k = Math.round(6 * Math.sqrt(Math.max(0, 1 - ((u - W / 2 + 0.5) / (W / 2 - 1.5)) ** 2)));
@@ -48,27 +79,34 @@ export function tuppenny(w, plan, { x, z, dir }) {
     f.set(u, G + H + k + 1, 0, f.cell('bulbs-chase', SHAPE.SLAB)); f.set(u, G + H + k + 1, 1, f.cell('bulbs-chase', SHAPE.SLAB));
   }
   for (const u of [1, 6, W - 7, W - 2]) { f.box(u, G + 1, -1, u, G + H, -1, f.cell('enamel-rose', SHAPE.POST)); f.box(u, G + 7, -1, u, G + H - 1, -1, f.cell('bulbs')); }
-  for (const [a, b] of [[2, 5], [W - 6, W - 3]]) { f.box(a, G + 1, 0, b, G + 4, 0, f.cell('glass')); f.box(a, G + 8, 0, b, G + 13, 0, f.cell('glass-amber')); }
+  for (const [i, [p, q]] of [[2, 4], [W - 5, W - 3]].entries()) {
+    prize(f, [p, q], ['pinball-table', 'steel-balls'][i], 2);
+    f.box(p, G + 8, 1, q, G + 13, 2, 0); f.box(p, G + 8, 3, q, G + 13, 3, f.cell('fans-red')); f.box(p, G + 8, 2, q, G + 8, 2, f.cell('lamp-warm', SHAPE.SLAB));
+    f.box(p, G + 1, 0, q, G + 4, 0, f.cell('glass')); f.box(p, G + 8, 0, q, G + 13, 0, f.cell('glass-amber'));
+  }
   f.box(u0 - 1, G + 5, -3, u0 + 8, G + 5, -1, f.cell('enamel-ink')); f.box(u0 - 1, G + 6, -3, u0 + 8, G + 6, -3, f.cell('bulbs-chase'));
   for (let u = u0; u < u0 + 8; u += 2) f.set(u, G + 5, -2, f.cell('lamp-warm'));
   name(f, W / 2, G + 8, -0.02, 3.2, { text: 'THE TUPPENNY', look: 'board', color: '#241a38', back: '#ffd27a', frame: '#ff4f7b' });
   f.w.prop('core:flag', ...at(f, 1.5, 1.5, G + H + 1)); f.w.prop('core:flag', ...at(f, W - 1.5, 1.5, G + H + 1));
-  for (const u of [5, W - 6]) for (let v = 6; v < D - 4; v += 6) { f.box(u, G, v, u, G + H - 2, v, f.cell('velvet-red')); f.box(u, G + 5, v, u, G + 5, v, f.cell('lamp-rose')); }
-  for (let v = 4; v < D - 3; v += 4) for (let u = 3; u < W - 3; u += 3) f.set(u, G + H - 2, v, f.cell('lamp-warm', SHAPE.SLAB, 0, true));
-  f.box(1, G + 9, 2, 1, G + 9, D - 3, f.cell('neon-rose', SHAPE.SLAB)); f.box(W - 2, G + 9, 2, W - 2, G + 9, D - 3, f.cell('neon-teal', SHAPE.SLAB));
-  for (const v of [8, 14]) { f.prop('core:bench', 2.2, G, v, { yaw: -Math.PI / 2, data: { color: '#a5532f' } }); f.prop('core:bench', W - 2.2, G, v, { yaw: Math.PI / 2, data: { color: '#a5532f' } }); }
-  stage(f, W, D, 8, 'velvet-red', 'bulbs');
-  mark(f, 'arcade', W / 2, D / 2, { w: 14, h: H - 2, d: D - 8 });
-  mark(f, 'arcade-door', W / 2, D - 3.5, { w: 8, h: 8, d: 3 });
+  // two lines of bulbs along the ceiling run to the door, a tube over each row of machines
+  for (const u of [a + 3, b - 3]) f.box(u, G + HIGH - 1, 1, u, G + HIGH - 1, DEEP - 3, f.cell('bulbs-chase', SHAPE.SLAB, 0, true));
+  f.box(a, G + 4, 1, a, G + 4, DEEP - 3, f.cell('neon-rose', SHAPE.SLAB)); f.box(b, G + 4, 1, b, G + 4, DEEP - 3, f.cell('neon-teal', SHAPE.SLAB));
+  proscenium(f, W, DEEP, HIGH, 'velvet-red', [['bulbs'], ['velvet-red'], ['bulbs-chase']]);
+  for (let i = 0; i < FOYER_CABINETS; i++) { const left = i % 2 === 0; f.mark('foyer-cabinet', left ? a + 0.7 : b + 0.3, 2.6 + (i >> 1) * 2.7, { w: 1, h: 2.2, d: 2, yaw: facing(dir) + (left ? 1 : -1) * Math.PI / 2 }); }
+  mark(f, 'arcade', W / 2, 6, { w: 8, h: HIGH - 1, d: 8 });
+  mark(f, 'arcade-door', W / 2, DEEP - 1.5, { w: 6, h: HIGH - 1, d: 3 });
   for (const u of [3.5, W - 3.5, W - 8]) mark(f, 'arcade-front', u, -1.9, { w: 2, h: 3, d: 1.6 });
 }
+/** Machines that stand in the foyer, three on each side; server/rooms.js puts them there. */
+export const FOYER_CABINETS = 6;
 
 const at = (f, u, v, y) => { const cx = f.x + 0.5 - f.rx * 0.5 - f.vx * 0.5, cz = f.z + 0.5 - f.rz * 0.5 - f.vz * 0.5; return [cx + f.rx * u + f.vx * v, y, cz + f.rz * u + f.vz * v]; };
 
-/** The Float: a low dark club under a big glowing globe that hangs a hand's breadth above its roof. */
+/** The Float: a low dark club under a big glowing globe that hangs a hand's breadth above its roof. Inside a ticket desk, and frames of light that beat with what goes on behind the door. */
 export function float(w, plan, { x, z, dir }) {
-  const W = 26, D = 26, H = 9, f = new Frame(w, x, z, dir);
+  const W = 26, D = 26, H = 9, DEEP = 13, HIGH = 6, f = new Frame(w, x, z, dir), wall = facing(1);
   shell(f, { w: W, d: D, h: H, wall: 'paint-ink', base: 'steel-dark', floor: 'terrazzo-night', ceiling: 'paint-ink', roof: 'concrete-dark', door: 6, doorHeight: 4 });
+  const [a, b] = foyer(f, { w: W, d: D, h: H }, { wide: 14, high: HIGH, deep: DEEP, wall: 'velvet-ink', base: 'steel-dark', ceiling: 'paint-ink' });
   for (let i = 0; i < 3; i++) f.box(0, G + 2 + i * 3, -1, W - 1, G + 2 + i * 3, -1, f.cell(['neon-teal', 'neon-sky', 'neon-rose'][i], SHAPE.SLAB));
   f.box(9, G, -1, 16, G + 6, -1, 0);
   f.box(9, G + 4, -2, 16, G + 4, -1, f.cell('chrome'));
@@ -77,14 +115,20 @@ export function float(w, plan, { x, z, dir }) {
   w.sphere(gx, G + H + 9, gz, 7, f.cell('glass-teal'), { hollow: 1 });
   w.sphere(gx, G + H + 9, gz, 3.4, f.cell('neon-teal'));
   for (const [du, dv] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) { const [ax, , az] = at(f, W / 2 - 0.5 + du, D / 2 - 0.5 + dv, 0); w.line([ax, G + H + 1, az], [ax + (gx - ax) * 0.4, G + H + 5, az + (gz - az) * 0.4], 0, f.cell('chrome')); }
-  f.box(4, G - 1, 5, W - 5, G - 1, D - 7, f.cell('glass-smoke'));
-  for (let u = 4; u < W - 4; u++) for (let v = 5; v < D - 6; v++) f.set(u, G - 2, v, f.cell((u + v) % 6 === 0 ? 'neon-teal' : (u - v + 60) % 6 === 0 ? 'neon-rose' : 'paint-ink'));
-  for (let v = 4; v < D - 4; v += 3) for (const u of [6, 12, 13, W - 7]) f.set(u, G + H - 2, v, f.cell(u % 2 ? 'lamp-rose' : 'neon-teal', SHAPE.SLAB, 0, true));
-  f.box(2, G, 6, 2, G, 17, f.cell('chrome')); f.box(1, G + 1, 6, 1, G + 4, 17, f.cell('glass-violet'));      // the bar
-  for (let v = 7; v < 18; v += 2.4) f.prop('core:chair', 3.8, G, v, { yaw: Math.PI / 2, data: { color: '#ff4f7b' } });
-  stage(f, W, D, 6, 'velvet-ink', 'neon-teal');
-  mark(f, 'club', W / 2, D / 2, { w: W - 8, h: H - 2, d: D - 10 });
-  mark(f, 'club-door', W / 2, D - 3.5, { w: 8, h: 6, d: 3 });
+  f.box(10, G - 1, 2, 15, G - 1, DEEP - 3, f.cell('glass-smoke'));                                      // light under glass, a path to the door
+  for (let u = 10; u < 16; u++) for (let v = 2; v < DEEP - 2; v++) f.set(u, G - 2, v, f.cell((u + v) % 6 === 0 ? 'neon-teal' : (u - v + 60) % 6 === 0 ? 'neon-rose' : 'paint-ink'));
+  // the ticket desk, left: a lit hatch in the wall, a counter with the till, and the price
+  f.box(a, G, 3, a, G, 7, f.cell('chrome')); f.box(a - 1, G + 1, 3, a - 1, G + 2, 7, f.cell('glass-violet')); f.box(a - 2, G + 1, 3, a - 2, G + 2, 7, f.cell('neon-violet'));
+  f.prop('hub:goods', a + 0.5, G + 1, 4.2, { yaw: wall, data: { kind: 'till' } }); f.prop('hub:goods', a + 0.5, G + 1, 6, { yaw: wall, data: { kind: 'tickets' } });
+  f.prop('hub:sign', a + 0.02, G + 3.3, 5.5, { yaw: wall, scale: 0.95, data: { text: 'TICKETS: ONE SMILE', inside: true, look: 'board', color: '#241a38', back: '#ffd27a', frame: '#38d6c4' } });
+  // the bench of the tired, right
+  for (const v of [3.4, 4.6, 5.8, 7]) f.prop('core:chair', b + 0.5, G, v, { yaw: -wall, data: { color: '#ff4f7b' } });
+  f.prop('hub:sign', b + 0.98, G + 2.4, 5.2, { yaw: -wall, scale: 0.95, data: { text: 'MIND THE CEILING', inside: true, look: 'neon', color: '#ff4f7b', back: '#141726', frame: '#6aa8ff' } });
+  for (const u of [a + 1, b - 1]) f.set(u, G + HIGH - 1, 5, f.cell('lamp-rose', SHAPE.SLAB, 0, true));
+  proscenium(f, W, DEEP, HIGH, 'velvet-ink', [['neon-teal']]);
+  for (const [i, v] of [DEEP - 3, DEEP - 5.4, DEEP - 7.8].entries()) f.prop('hub:goods', W / 2, G, v, { scale: 1 + i * 0.09, data: { kind: 'beat-frame' } });
+  mark(f, 'club', W / 2, 6, { w: 8, h: HIGH - 1, d: 7 });
+  mark(f, 'club-door', W / 2, DEEP - 1.5, { w: 6, h: HIGH - 1, d: 3 });
 }
 
 /** The Breakers: the gate of the breaker yard, an open pit with stands and scrap towers under floodlights. */
@@ -154,15 +198,14 @@ function chimney(f, y) {
   for (const u of [2, 4]) f.set(u, y + 9, 6, f.cell('roof-clay', SHAPE.POST));
 }
 
-/** The back of the shop is what people see first who come down the stairs: a door with a lamp, and Ida's arrow, because everybody asked her the way. */
+/** The back of the shop is what people see first who come down the stairs: no door, not even a painted one, a plate that says where it is, and Ida's arrow, because everybody asked her the way. */
 function backDoor(f, D) {
   const wall = D - 1, lit = f.cell('bulbs'), paint = f.cell('enamel-ink');
   f.box(9, G + 2, wall, 14, G + 4, wall, lit); f.box(10, G + 3, wall, 14, G + 3, wall, paint);
   for (let k = 0; k < 3; k++) f.box(15 + k, G + 1 + k, wall, 15 + k, G + 5 - k, wall, lit);                 // it points along the house, to the street that leads to the Glass
   const out = { yaw: Math.PI };
   f.prop('hub:sign', 12, G + 2.62, D + 0.02, { ...out, scale: 1.2, data: { text: 'TO THE GLASS', look: 'enamel', color: '#241a38', back: '#ffd27a', frame: '#2f6f6d' } });
-  f.prop('hub:door', 7, G, D + 0.02, { ...out, data: { color: '#2f6f6d' } });
-  f.prop('core:lamp-wall', 5.6, G + 2.5, D, out);
+  f.prop('hub:sign', 7, G + 1.5, D + 0.02, { ...out, scale: 0.84, data: { text: 'DOOR ROUND THE FRONT', look: 'enamel', color: '#241a38', back: '#ffe2b0', frame: '#2f6f6d' } });
   f.prop('core:crate', 1.2, G, D + 0.9, { yaw: 0.3, data: { label: 'OLD FUSES' } }); f.prop('core:barrel', 2.4, G, D + 0.8);
 }
 
@@ -189,6 +232,7 @@ export function repairShop(w, plan, { x, z, dir }) {
   stage(f, W, D, 5, 'velvet-teal', 'lamp-old');
   mark(f, 'repair-shop', W / 2, D / 2, { w: 10, h: H - 2, d: 8 });
   mark(f, 'repair-door', W / 2, D - 3.5, { w: 8, h: 5, d: 3 });
+  mark(f, 'repair-front', W / 2, -1.6, { w: 4, h: 3, d: 3 });              // where one is led: before the open front, because from behind the house nobody gets in
 }
 
 /** The office of Amalgamated Amusements: grey, correct, the only front without a single bulb. */

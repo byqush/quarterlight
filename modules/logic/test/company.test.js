@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sleep } from '../../../tools/testkit.mjs';
 import { headline } from '../client/rules/moments.js';
+import { offline } from '../client/rules/offline.js';
 import { reachesInto } from '../shared/kit.js';
 import { names } from '../shared/names.js';
 import { stage, stagePlay } from './stage.js';
@@ -83,7 +84,33 @@ test('a round with room for more lets those who were asked answer, and a "not no
   await st.until(() => !stateOf(st, cab));
   bob.clear();
   await ann.request('logic.join', { id: cab.id });
-  await assert.rejects(bob.next('logic.ring', () => true, 400), 'nobody is asked twice in a minute');
+  await assert.rejects(bob.next('logic.ring', () => true, 400), 'whoever said "not now" is left alone for a minute');
+}));
+
+test('whoever let the card run out is asked again in the next round, and after three of them left alone for a while', () => withStage(async st => {
+  const { ann } = st, bob = await guest(st, 'Bob', 62, 62), cab = st.put('logic:game', 60, Y, 60, { data: HAND });
+  await st.walk(ann, 60, Y, 62);
+  await st.tick(3);
+  const begin = () => ann.request('logic.join', { id: cab.id }), stop = async () => { await ann.request('logic.quit', {}); await st.until(() => !stateOf(st, cab)); bob.clear(); };
+  await begin();
+  await bob.next('logic.ring');
+  await st.until(() => stateOf(st, cab)?.asked, 2000, 'the game to say whom it waits for');
+  await st.until(() => !stateOf(st, cab).asked, 10000, 'the card to run out');
+  await stop();
+  const card = d => !d.off;                                        // a card that is taken back says so too
+  for (const nth of ['second', 'third']) { await begin(); assert.equal((await bob.next('logic.ring', card)).by, 'Ann', `the ${nth} card`); await stop(); }
+  await begin();
+  await assert.rejects(bob.next('logic.ring', card, 400), 'three cards without an answer are an answer');
+  await stop();
+  for (const r of st.room.data.logicHall.rests.values()) r.until = 0;                               // a minute later
+  await begin(); assert.equal((await bob.next('logic.ring', card)).by, 'Ann'); await stop();
+  await begin();
+  await assert.rejects(bob.next('logic.ring', card, 400), 'one card a minute from then on, not three');
+  await bob.request('logic.join', { id: cab.id });                 // the cabinet is open to him all the same, and from then on he is asked again
+  await bob.request('logic.quit', {});
+  await stop();
+  await begin();
+  assert.equal((await bob.next('logic.ring', card)).by, 'Ann');
 }));
 
 test('the party is asked wherever it is in this world and brought to the cabinet; whoever has blocked is not asked', () => withStage(async st => {
@@ -193,6 +220,55 @@ test('a whole game clears what reaches into it, not only what stands in it, and 
   const { reg } = st.kernel;
   for (const id of ['logic:door', 'logic:shutter']) assert.deepEqual([reg.props.get(id).category, reg.kind('gadgets').get(id).group], ['Doors', 'Movers']);
 }));
+
+test('a round that did not survive the break of the line says so, one that did, or that was over, says nothing', () => {
+  const NOTHING = { id: null, game: null, me: null }, on = { id: 'c', game: { kind: 'round', phase: 'on' }, me: { state: 'run' } };
+  /** What a player reads who was there when the line broke, and here when it is back. */
+  function said(there, here, cabinet = true, breaks = 1, games = new Map()) {
+    const fns = {}, out = [], now = { mine: there, games };
+    offline({ bus: { on: (e, fn) => { fns[e] = fn; } }, props: { get: () => (cabinet ? {} : null) }, ui: { toast: t => out.push(t) } }, now);
+    for (let i = 0; i < breaks; i++) { fns['net:lost']({}); now.mine = here; }
+    fns['net:back']({}); fns['net:back']({});
+    return out;
+  }
+  const ROUND = 'The round ended while you were offline. Start it again at the cabinet.';
+  assert.deepEqual(said(on, NOTHING), [ROUND]);
+  assert.deepEqual(said(on, NOTHING, true, 3), [ROUND], 'broken again before it was back');
+  assert.deepEqual(said({ ...on, game: { kind: 'run', phase: 'idle' } }, NOTHING), ['Your run ended while you were offline. Start it again at the cabinet.']);
+  assert.deepEqual(said(on, NOTHING, false), ['The round ended while you were offline.'], 'nobody is sent to a cabinet that is gone');
+  const long = { ...on, game: { ...on.game, t0: 5 } }, others = t0 => new Map([['c', { kind: 'round', phase: 'on', t0 }]]);
+  assert.deepEqual(said(long, NOTHING, true, 1, others(5)), ['The round went on without you. Join it again at the cabinet.'], 'the others are still at it');
+  assert.deepEqual(said(long, NOTHING, true, 1, others(9)), [ROUND], 'and that is the next one already');
+  assert.deepEqual([said(on, on), said(NOTHING, NOTHING), said({ ...on, game: { kind: 'round', phase: 'over' } }, NOTHING), said({ ...on, me: { state: 'done' } }, NOTHING)], [[], [], [], []]);
+});
+
+test('F5 in the middle of a round leaves it, and the next page says so once, to the same person in the same world', () => {
+  const store = new Map(), NOTHING = { id: null, game: null, me: null }, on = { id: 'c', game: { kind: 'run', phase: 'on' }, me: { state: 'run' } };
+  /** One page: who looks at which world, and what they read there. leave: the page is closed. */
+  function page(mine, who = 'ann', world = 'w') {
+    const fns = {}, out = [], now = { mine: NOTHING, games: new Map() }, at = { me: { id: who }, world: { id: world } };
+    globalThis.window = { addEventListener: (e, fn) => { fns[e] = fn; } };
+    offline({ bus: { on: (e, fn) => { fns[e] = fn; } }, props: { get: () => ({}) }, store: { get: k => at[k] }, ui: { toast: t => out.push(t) } }, now);
+    now.mine = mine;
+    fns['world:enter']({}); fns['world:enter']({});
+    return { out, leave: () => fns.pagehide({}) };
+  }
+  const had = globalThis.sessionStorage;
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) } });
+  try {
+    page(on).leave();
+    assert.deepEqual(page(NOTHING).out, ['You left the page, and with it your run. Start it again at the cabinet.']);
+    assert.deepEqual(page(NOTHING).out, [], 'once');
+    page(on).leave();
+    assert.deepEqual(page(on).out, [], 'still in it: nothing was lost');
+    page(on).leave();
+    assert.deepEqual(page(NOTHING, 'bob').out, [], 'somebody else at this computer');
+    page(on).leave();
+    assert.deepEqual(page(NOTHING, 'ann', 'elsewhere').out, []);
+    page(NOTHING).leave();
+    assert.equal(store.size, 0);
+  } finally { delete globalThis.window; Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, writable: true, value: had }); }
+});
 
 test('several people in one line', () => {
   assert.deepEqual([[], ['Ann'], ['Ann', 'Bob'], ['Ann', 'Bob', 'Cid'], ['Ann', 'Bob', 'Cid', 'Dan', 'Eve']].map(l => names(l)), ['', 'Ann', 'Ann and Bob', 'Ann, Bob and Cid', 'Ann, Bob and 3 more']);

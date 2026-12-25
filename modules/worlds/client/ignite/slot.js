@@ -9,7 +9,7 @@ const DARK = -1, LIT = 1e9;
 
 const IRON = '#23252f', BRASS = '#b98a45', WELL = '#120e1c';
 const GLASS = [0.05, 0.04, 0.065], WARM = [1, 0.62, 0.2];
-const UNLIT = '#8d86a0';
+const UNLIT = '#c8c1d2';
 export const SLOT_AT = [-0.17, 1.36, 0.31];        // where the coin goes in, relative to the prop
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

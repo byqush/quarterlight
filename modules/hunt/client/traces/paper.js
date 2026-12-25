@@ -38,6 +38,12 @@ export function createPaper(hunt) {
     }, LOOK_MS);
   }
   app.bus.on('world:leave', close);
+  // Escape puts away what is in front of one's eyes, and only the next one opens the menu. Heard on the way down, before the interface hears it.
+  window.addEventListener('keydown', e => {
+    if (!el || e.key !== 'Escape' || e.isComposing || app.ui.anyOpen() || document.activeElement?.matches('input, textarea')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!e.repeat) close();
+  }, true);
   return {
     open, close,
     /** Is this one being read? Then a second press puts it back; not the same press that opened it. */

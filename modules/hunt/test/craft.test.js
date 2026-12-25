@@ -11,12 +11,15 @@ import core from '../../core/shared/index.js';
 import hunt from '../shared/index.js';
 import { MSG, SLUG } from '../shared/ids.js';
 import { STATE, THING } from '../shared/defs/craft.js';
+import { AWARD_MS } from '../server/craft.js';
 import { SOLUTION } from '../server/craft/answer.js';
 import { MOST_BLOCKS, pack, unpack } from '../server/craft/keep.js';
-import { EAST, GAPS, HOME, LAMPS, NORTH, WAY, WEST, codeOf, gapAt, gapOver, wayAt } from '../server/craft/plan.js';
+import { DIRS, EAST, GAPS, HOME, LAMPS, NORTH, WAY, WEST, codeOf, gapAt, gapOver, wayAt } from '../server/craft/plan.js';
 import { roll } from '../server/craft/roll.js';
-import { unfinished } from '../server/craft/world.js';
+import { BEYOND, sentence } from '../server/craft/say.js';
+import { RUNGS, unfinished } from '../server/craft/world.js';
 import { endOf, poseAt } from '../client/craft/coin.js';
+import { createFall } from '../client/craft/fall.js';
 import { litBySpot } from '../client/craft/paint.js';
 import { server, sleep } from '../../../tools/testkit.mjs';
 
@@ -146,6 +149,50 @@ for (const [n, ways] of Object.entries(WAYS)) {
     }
   });
 }
+test('where it was lost the strip says what was wrong, so that one block less or more is enough', () => {
+  const said = (gap, cells) => sentence(tryOut([...SOLUTION.slice(0, gap - 1), cells], GAPS[gap - 1].lamp), () => true);
+  assert.equal(said(1, []), 'Too deep here. It survives a fall of three blocks.');
+  assert.equal(sentence(tryOut([])), 'Nothing under it here.');
+  assert.equal(said(1, run([56, 26, 98], [60, 26, 98])), 'One too low.');
+  assert.equal(said(1, run([56, 25, 98], [60, 25, 98])), 'Two too low.');
+  assert.equal(said(1, [...run([56, 27, 98], [57, 27, 98]), ...run([57, 27, 97], [60, 27, 97]), ...put(WOOD, [58, 28, 98], [57, 28, 99], [57, 28, 96])]), 'Too far to the side.');
+  // The coin does not climb onto a block that is too high, it turns away before it: the first mistake most people make, at the edge of each frame and in the middle.
+  assert.equal(said(1, run([56, 28, 98], [60, 28, 98])), 'One too high.');
+  assert.equal(said(1, [...run([56, 27, 98], [59, 27, 98]), ...put(WOOD, [60, 28, 98])]), 'One too high.');
+  assert.equal(said(2, run([78, 25, 98], [81, 25, 98])), 'One too high.');
+  assert.equal(said(3, run([50, 17, 69], [50, 17, 67])), 'One too high.');
+  assert.equal(sentence(tryOut([...SOLUTION.slice(0, 1), [...run([78, 24, 98], [81, 24, 98]), ...put(WOOD, [82, 25, 98])]], GAPS[1].lamp)), 'Nothing under it here.', 'a wall she needs is not called too high');
+  assert.equal(said(2, run([78, 24, 98], [84, 24, 98])), 'Too far to the side.');
+  assert.equal(said(3, [...run([50, 16, 69], [50, 16, 67]), ...run([47, 16, 67], [49, 16, 67]), ...put(WOOD, [46, 17, 67]), ...run([47, 14, 66], [47, 14, 64]), ...run([47, 12, 63], [47, 12, 61])]), 'One too low.');
+  assert.equal(sentence({ end: 'lost', why: 'nothing', at: [61, 32, 98], steps: [{ x: 60, z: 98, h: 64, dir: EAST }] }), 'One too high.');
+  assert.equal(sentence({ end: 'lost', why: 'nothing', at: [61, 31, 98], steps: [{ x: 60, z: 98, h: 63, dir: EAST }] }), 'Half a block too high.');
+  for (const goal of BEYOND) assert.ok(wayAt(goal.x, goal.z), `rails behind gap ${goal.n}`);
+});
+
+test('whoever falls into a cut or into the harbour finds rungs to the place where that gap is worked on', () => {
+  const rung = makeCell(473) & 1023, floorOf = (x, z) => { let y = 40; while (y && !(w.get(x, y - 1, z) && !w.get(x, y, z))) y--; return y; };
+  assert.equal(RUNGS.length, GAPS.length * 2, 'two wide at each of them');
+  RUNGS.forEach(({ x, z, wall }, n) => {
+    const i = n >> 1, [dx, dz] = DIRS[wall], top = floorOf(x + dx, z + dz), { min, max } = GAPS[i], bottom = i === 2 ? 7 : min[1];
+    assert.ok(Math.max(min[0] - x, x - max[0], min[2] - z, z - max[2]) > 0, 'beside the frame, so nobody has to build around them');
+    for (let y = bottom; y < top; y++) assert.equal(w.get(x, y, z) & 1023, rung, `gap ${i + 1}, level ${y}`);
+    assert.equal(w.get(x, top, z), 0, 'free above, one steps off there');
+    assert.ok(w.get(x, bottom - 1, z), 'they begin on the ground');
+  });
+});
+
+test('whoever comes to stand at the bottom of a cut is noticed once, whether they fell or glided, and nobody else', () => {
+  const played = frames => { const f = createFall(); return frames.map(([mode, grounded, y]) => f.landed({ mode, grounded, y })).filter(Boolean).length; };
+  const from = ['walk', true, 28], down = ['walk', true, 20];
+  assert.equal(played([from, ['air', false, 24], down, down]), 1);
+  assert.equal(played([from, ['walk', false, 28], ['air', false, 24], down]), 1, 'the frame in which one still walks and has no ground any more');
+  assert.equal(played([from, ['air', false, 27], ['glide', false, 23], down]), 1);
+  assert.equal(played([from, ['fly', false, 24], ['air', false, 21], down]), 0, 'whoever has flown knows it');
+  assert.equal(played([from, ['climb', false, 24], down]), 0);
+  assert.equal(played([['walk', true, 36], ['air', false, 33], ['walk', true, 31]]), 0, 'a jump from her books is no fall');
+  assert.equal(played([['air', false, 40], down]), 0, 'nor is an arrival');
+});
+
 test('straight at the funnel is not a way', () => {
   const r = tryOut([...SOLUTION.slice(0, 2), run([50, 16, 69], [50, 16, 67])]);
   assert.equal(r.end, 'lost'); assert.equal(gapOver(r.at[0], r.at[2])?.n, 3);
@@ -199,7 +246,7 @@ test('building, refusing, rolling, earning and coming back', { timeout: 60000 },
     // the first run stops at the first gap and says why
     goTo(s, 'Ann', leverOf(room, 0)); await sleep(120);
     await ann.request('prop.use', { id: leverOf(room, 0).id });
-    assert.equal(state().say, 'Nothing under it here.'); assert.equal(state().gap, 1); assert.equal(state().run, 1);
+    assert.equal(state().say, '', 'what was wrong is said when it is over, not when it begins'); assert.equal(state().gap, 1); assert.equal(state().run, 1);
     await assert.rejects(ann.request('prop.use', { id: leverOf(room, 0).id }), /still rolling/);
 
     // Bob comes along and closes the gap while it rolls: the way is thought over again, for everybody
@@ -210,12 +257,16 @@ test('building, refusing, rolling, earning and coming back', { timeout: 60000 },
     assert.equal(state().run, 1);
     await toTheEnd(room);
     assert.equal(room.data.craft.lamp, 2);
+    assert.equal(state().say, 'Nothing under it here.');
+    await ann.edit(SOLUTION[1].slice(0, 4)); await sleep(120);
+    assert.equal(state().say, '', 'nobody reads what is no longer true');
     goTo(s, 'Ann', leverOf(room, 3)); await sleep(120);
     await assert.rejects(ann.request('prop.use', { id: leverOf(room, 3).id }), /second gap/);
     await ann.edit(SOLUTION[1]); await ann.edit(SOLUTION[2]);
     await ann.request('prop.use', { id: leverOf(room, 3).id });
     assert.equal(state().end, 'home'); assert.equal(state().path[0][0], LAMPS[6].x);
     assert.deepEqual(s.kernel.use('hunt').quarters(idOf('Ann')), []);
+    assert.ok(AWARD_MS >= 300 + 2600 + 1600 + 59 * 55 + 6000, 'marquee, her line of 59 letters, six free seconds, and only then the quarter');
     await toTheEnd(room);
     assert.deepEqual(s.kernel.use('hunt').quarters(idOf('Ann')), ['craft']);
     assert.deepEqual(s.kernel.use('hunt').quarters(idOf('Bob')), ['craft'], 'his part lies before the lamp the coin came from');

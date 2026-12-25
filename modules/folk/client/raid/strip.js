@@ -46,15 +46,16 @@ export function createStrip(folk) {
       pips(hoods, 'Doors', raid.doors.filter(d => !d.done).length, raid.doors.length);
       pips(bags, 'Bags', raid.bags, raid.men);
     },
-    /** The end: a line in lights, who did it, what one got, and one next thing. */
-    end({ won, head, by, mine, then }) {
+    /** The end: a line in lights, who did it, what one got, how many doors are missing until the great evening, and one next thing. */
+    end({ won, head, by, mine, count, then }) {
       show(true);
       drawn = '';
       box.dataset.phase = won ? 'won' : 'gone';
       title.textContent = head;
       clock.hidden = hoods.hidden = bags.hidden = true;
       line.hidden = false; line.textContent = [by, mine].filter(Boolean).join(' ');
-      next.hidden = !then; next.textContent = then ?? '';
+      const more = [count, then].filter(Boolean).join(' ');
+      next.hidden = !more; next.textContent = more;
     },
     hide() { show(false); say(null); drawn = ''; line.hidden = true; next.hidden = true; },
     /** Every frame while a raid runs; writes once a second. */

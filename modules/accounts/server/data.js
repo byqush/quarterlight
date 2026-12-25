@@ -138,7 +138,7 @@ export function createData(k) {
     settle: (id, by, outcome, note = '') => db.run('UPDATE accounts_reports SET done_at = ?, done_by = ?, outcome = ?, note = ? WHERE id = ? AND done_at IS NULL', now(), by.name, outcome, note, id).changes === 1,
   };
 
-  // ── the log: every act of staff, for ever ───────────────────────────────
+  // ── the log: every act of staff. It only grows, and when a copy takes it back turned.js says so ──
   const log = {
     /** by: a user, or null for the house. target: { id, name } or null. */
     note: (by, action, target, detail = '') => {

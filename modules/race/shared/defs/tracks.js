@@ -1,7 +1,11 @@
 // The two house tracks: the Unwinding Mile and Small Change. Owner: W14.2.
 //
-// Both are written down as a walk: so many metres ahead, so many degrees to the right, so many metres down. The walk of the Mile is then moved as a whole until its end lies
-// where shared/site.js wants it, in front of the yard. So a bend can be changed without counting anything else again: only LONG must hold the rest of the 1,609 metres.
+// The Mile is written down as a walk: so many metres ahead, so many degrees to the right, so many metres down. The walk is then moved as a whole until its end lies where
+// shared/site.js wants it, in front of the yard. Small Change is written down as corners with a radius. Bends have names (`name`), and a name owns the road until the next one:
+// they are painted on the road before the bend, and the card after a race says in which of them most was lost.
+//
+// What makes a line worth learning: bends as tight as a drift holds and a wheel does not, with room on the inside and a pad where only the good line passes. The numbers behind it
+// come from test/pilot.js; the tests keep the distance between a first evening and a master at 8 to 12 seconds.
 import { Ribbon, Road } from '../ribbon.js';
 import { ribbonTrack } from '../track.js';
 import { FRONT, G } from '../site.js';
@@ -15,9 +19,9 @@ const EVERY = 9;                             // metres between two points of a w
 const RAD = Math.PI / 180;
 
 /** Where the stranded racer waits: metres on the ribbon of the Mile, and metres to the right of its middle. The road is wider there. */
-export const FEN = { s: 806, u: 6.3 };
+export const FEN = { s: 804, u: 6.3 };
 /** The service chute: where it leaves the Mile and comes back, metres on the ribbon of the Mile. Until somebody opens it, a shutter stands along the edge of the Mile. */
-export const CHUTE = { from: 836, to: 1424, shutter: [8, 46] };
+export const CHUTE = { from: 834, to: 1418, shutter: [8, 46] };
 
 /**
  * Things that move across the Mile. Where they are is worked out from the clock of the server alone, see at() in client/mile/obstacles.js.
@@ -25,14 +29,15 @@ export const CHUTE = { from: 836, to: 1424, shutter: [8, 46] };
  * s, u: metres on the ribbon; every: ms from one round to the next; shift: ms by which it runs late.
  */
 export const OBSTACLES = [
-  { id: 'coin-1', kind: 'coin', s: 596, every: 4200, shift: 0 },
-  { id: 'coin-2', kind: 'coin', s: 624, every: 4200, shift: 2100 },
-  { id: 'bob-1', kind: 'bob', s: 1104, every: 3600, shift: 0 },
-  { id: 'bob-2', kind: 'bob', s: 1134, every: 3600, shift: 1200 },
-  { id: 'punch-1', kind: 'punch', s: 1264, every: 3200, shift: 0 },
-  { id: 'punch-2', kind: 'punch', s: 1292, every: 3200, shift: 1600 },
+  { id: 'coin-1', kind: 'coin', s: 592, every: 4200, shift: 0 },
+  { id: 'coin-2', kind: 'coin', s: 620, every: 4200, shift: 2100 },
+  { id: 'bob-1', kind: 'bob', s: 1108, every: 3600, shift: 0 },
+  { id: 'bob-2', kind: 'bob', s: 1138, every: 3600, shift: 1200 },
+  { id: 'punch-1', kind: 'punch', s: 1262, every: 3200, shift: 0 },
+  { id: 'punch-2', kind: 'punch', s: 1290, every: 3200, shift: 1600 },
 ];
 
+// ── how a road is written down ──────────────────────────────────────────────
 /**
  * A walk from (0, 0, 0) towards +X. Steps: { m: metres, turn: degrees to the right, down: metres, ...what a point of a ribbon may say }. loop: radius of a loop, aside: metres
  * it ends beside its beginning. lean: how far the road leans into a bend.
@@ -67,34 +72,66 @@ function landAt({ points, end }, x, y, z, a) {
   return points.map(p => { const dx = p.x - end.x, dz = p.z - end.z; return { ...p, x: x + dx * c - dz * s, y: y + p.y - end.y, z: z + dx * s + dz * c }; });
 }
 
-const LONG = 129;                            // the straight before the hairpins holds what is left of the mile
+/** A closed way through corners: { x, z, r: radius of the bend there, ...what a point of a ribbon may say }. Straight between them. */
+function rounded(corners, y) {
+  const n = corners.length, points = [];
+  corners.forEach(({ x, z, r, name, at, paint, long, ...say }, i) => {
+    const a = corners[(i + n - 1) % n], b = corners[(i + 1) % n], ax = a.x - x, az = a.z - z, bx = b.x - x, bz = b.z - z, run = Math.hypot(ax, az);
+    const from = Math.atan2(-az, -ax), to = Math.atan2(bz, bx) - from, turn = Math.atan2(Math.sin(to), Math.cos(to)), side = Math.sign(turn);
+    const cut = r * Math.tan(Math.abs(turn) / 2), steps = Math.max(2, Math.ceil(r * Math.abs(turn) / 7)), cx = x + ax / run * cut - Math.sin(from) * r * side, cz = z + az / run * cut + Math.cos(from) * r * side;
+    for (let k = 0; k <= steps; k++) { const o = from + turn * k / steps; points.push({ x: cx + Math.sin(o) * r * side, y, z: cz - Math.cos(o) * r * side, bank: 0, ...say, ...(k ? null : { name, at, paint, long }) }); }
+  });
+  return points;
+}
+
+/** Metres on a ribbon nearest to a point; y may be left out on level ground. */
+function along(ribbon, { x, y = null, z }) {
+  let best = 0, least = Infinity;
+  for (let i = 0; i < ribbon.count; i++) { const d = (ribbon.px[i] - x) ** 2 + (y === null ? 0 : (ribbon.py[i] - y) ** 2) + (ribbon.pz[i] - z) ** 2; if (d < least) { least = d; best = i; } }
+  return best * ribbon.step;
+}
+const PAINT = -30;                           // metres from where a name begins to the middle of its letters on the road: a second to read them, a second to do something about it
+const LETTERS = 24;                          // metres a letter is long where the road lies flat: from a cart it looks as high as it is wide forty metres ahead. Shorter where the road rises towards the eye
+/** Where the names begin: [{ name, at: the word before it, s, paint: where its letters lie, or null, long }], metres on the ribbon. Letters keep off pads, stripes and the gap. */
+const namesOn = (ribbon, points) => points.filter(p => p.name).map(({ name, at = 'in', paint = PAINT, long = LETTERS, ...p }) => { const s = along(ribbon, p); return { name, at, s, paint: paint === null ? null : s + paint, long }; });
+
+// ── the Mile ────────────────────────────────────────────────────────────────
+const LONG = [90.6, 41.74, 102.63];          // three straights hold what is left: with these the tower stands where the land has it, and the walk is 40 + 1,609 + 62 metres long
 
 const COURSE = [
   { m: LEAD + 50, down: 8, curl: 0.25, w: 12 },                                     // the top of the winding tower, over the edge towards the yard
-  { m: 56, turn: 90, down: 8, curl: 0.8 },
-  { m: 34, down: 5, curl: 0.5 },
-  { m: 116, turn: -180, down: 17, curl: 0.9 },
-  { m: 66, down: 8, curl: 0.25, w: 11 },
-  { loop: 10, aside: -15, curl: 0.3, w: 10.5 },                                     // on its head, seen from the yard
-  { m: 75, down: 5, curl: 0.1, w: 12, rim: false },                                 // the first open edge, eighty metres over the yard
-  { m: 74, turn: -90, down: 5, curl: 0.8, rim: true },
-  { m: 66, down: 3, curl: 0.75 },                                                   // the coins roll here
-  { m: 24, down: -1.4, curl: 0 },                                                   // up a little, and then there is no road
+  { m: 56, turn: 90, down: 8, curl: 0.8, w: 13, name: 'the Lip', at: 'at' },
+  { m: 34, down: 5, curl: 0.5, w: 14, name: 'the Spoon', paint: 4 },                          // wide, and tight on the inside
+  { m: 66, turn: -90, down: 9.5, curl: 0.9, w: 18 },
+  { m: 50, turn: -90, down: 7.5, curl: 0.9, w: 17 },
+  { m: 56, down: 8, curl: 0.25, w: 11 },
+  { loop: 10, aside: -15, curl: 0.3, w: 10.5, name: 'the Turnover', long: 13 },               // on its head, seen from the yard
+  { m: LONG[0], down: 5, curl: 0.1, w: 12, rim: false },                            // the first open edge, eighty metres over the yard
+  { m: 12, down: 0.8, rim: true, w: 14, name: 'the Elbow', at: 'at' },
+  { m: 47, turn: -90, down: 3.6, curl: 0.8, w: 16 },
+  { m: 5, down: 0.4, w: 13 },
+  { m: 66, down: 3, curl: 0.75, w: 12 },                                            // the coins roll here
+  { m: 24, down: -1.4, curl: 0, name: 'the Hiccup', at: 'at', paint: -6, long: 13 },                     // up a little, and then there is no road
   { m: 9, down: 0.5, w: 13 }, { m: 9, down: 2.2 }, { m: 14, down: 3 },
-  { m: 74, turn: -90, down: 4, curl: 0.8, w: 12 },
-  { m: 20, down: 0.6, curl: 0.1, w: 17 },                                           // the lay-by where somebody waits, at the foot of the tower
+  { m: 33, down: 1.4, w: 14, name: 'the Coat Hook', at: 'on', paint: 5 },
+  { m: 42, turn: -90, down: 3, curl: 0.8, w: 16 },
+  { m: 20, down: 0.8, curl: 0.1, w: 17 },
+  { m: 20, down: 0.6, curl: 0.1, w: 17, name: 'the lay-by', at: 'after', paint: null },        // where somebody waits, at the foot of the tower
   { m: 40, down: 1.2, w: 17 },
   { m: 24, down: 0.8, w: 12 },
-  { m: LONG - 74, down: 2, curl: 0.15 },
+  { m: LONG[1], down: 2, curl: 0.15 },
   { m: 74, down: 3, curl: 0, rim: false },                                          // the second open edge
-  { m: 100, turn: -180, down: 5, curl: 0.9, rim: true },
-  { m: 62, down: 2.6, curl: 0.35 },                                                 // the bobs
-  { m: 100, turn: 180, down: 5, curl: 0.9 },
-  { m: 56, down: 2.6, curl: 0.1 },                                                  // the punches
-  { m: 60, turn: -90, down: 3, curl: 0.5 },
-  { m: 80, down: 3.4, curl: 0.15 },
-  { m: 64, turn: -90, down: 3, curl: 0.8 },
-  { m: 34, down: 0.8, curl: 0.2 },
+  { m: 34.6, turn: -90, down: 1.7, curl: 0.9, rim: true, w: 15, name: 'the Paperclip' },
+  { m: 20, down: 1, w: 14 },
+  { m: 34.6, turn: -90, down: 2, w: 15 },
+  { m: 62, down: 2.6, curl: 0.35, w: 12 },                                          // the bobs
+  { m: 100, turn: 180, down: 5, curl: 0.9, w: 19, name: 'the Ladle', paint: -7 },
+  { m: 56, down: 2.6, curl: 0.1, w: 12 },                                           // the punches
+  { m: 15, down: 0.6, w: 14, name: 'the Doorknob', at: 'at', paint: -5 },
+  { m: 38, turn: -90, down: 2.4, curl: 0.6, w: 15 },
+  { m: LONG[2], down: 3.4, curl: 0.15, w: 12 },
+  { m: 50, turn: -90, down: 2.6, curl: 0.8, w: 16, name: 'the Last Bend' },
+  { m: 40, down: 1.2, curl: 0.2, w: 12 },
   { m: 70, down: 11.8, curl: 0.2 },                                                 // down over Small Change into the last straight
   { m: 92 },
 ];
@@ -117,22 +154,58 @@ function shortcut(main) {
   return new Ribbon({ id: 'short', points: [before, ...points, after], width: a.w, pads: [{ s: 96, u: 0, w: 4.5, l: 7 }, { s: long - 110, u: 0, w: 4.5, l: 7 }] });
 }
 
-const MILE_PADS = [{ s: 338, u: 0, w: 6, l: 8 }, { s: 636, u: 0, w: 6, l: 8 }, { s: 912, u: -3.2, w: 3.6, l: 7 }, { s: 952, u: 3.2, w: 3.6, l: 7 }, { s: 1330, u: 0, w: 4, l: 7 }];
-const JUMP = [670, 687];
-
-let made = null;
+// Two pads lie in the middle, for everybody. The others lie where the good line runs: out of the Spoon, along the open edges, out of the Ladle and out of the Last Bend.
+const MILE_PADS = [
+  { s: 285, u: -5, w: 3.6, l: 7 }, { s: 338, u: 0, w: 6, l: 8 }, { s: 632, u: 0, w: 6, l: 8 }, { s: 912, u: -3.2, w: 3.6, l: 7 }, { s: 952, u: 3.2, w: 3.6, l: 7 },
+  { s: 1248, u: 5.4, w: 3.6, l: 7 }, { s: 1524, u: -3.4, w: 3.4, l: 7 },
+];
+const JUMP = [666, 683];
 
 function mile() {
   const points = landAt(walk(COURSE), FRONT.x + TAIL, FRONT.y, FRONT.mile, 0);
   const ribbon = new Ribbon({ id: 'mile', points, width: 12, pads: MILE_PADS, gaps: [JUMP] });
-  return ribbonTrack({ id: 'mile', title: TITLES.mile, ribbon, start: LEAD, finish: LEAD + MILE, medals: { gold: 57000, silver: 66000, bronze: 82000 }, branches: [{ id: 'short', ribbon: shortcut(ribbon), from: CHUTE.from - 6, to: CHUTE.to + 6, need: 'helped' }] });
+  return ribbonTrack({
+    id: 'mile', title: TITLES.mile, ribbon, start: LEAD, finish: LEAD + MILE, medals: { gold: 52000, silver: 61000, bronze: 78000 }, names: namesOn(ribbon, points),
+    branches: [{ id: 'short', ribbon: shortcut(ribbon), from: CHUTE.from - 6, to: CHUTE.to + 6, need: 'helped' }],
+  });
+}
+
+// ── Small Change ────────────────────────────────────────────────────────────
+const RING = [
+  { x: 256, z: FRONT.z, r: 1e-3, w: 14, curl: 0.2 },
+  { x: 412, z: FRONT.z, r: 42, w: 17, curl: 0.5, name: 'the Purse' }, { x: 412, z: 290, r: 24, w: 17, curl: 0.5 },                                        // it closes: the second half is tighter
+  { x: 368, z: 290, r: 30, w: 16, curl: 0, name: 'the Zip', at: 'on', paint: 5 }, { x: 334, z: 269, r: 26, w: 16 }, { x: 275, z: 312, r: 30, w: 16 }, { x: 238, z: 298, r: 60, w: 16 },   // wide enough for a straight line through it
+  { x: 196, z: 298, r: 20, w: 14, curl: 0.4, name: 'the Button', at: 'at' },
+  { x: 196, z: 226, r: 17, w: 16, curl: 0.6, name: 'the Thimble', paint: -20 }, { x: 162, z: 226, r: 17, w: 16, curl: 0.6 },
+  { x: 162, z: FRONT.z, r: 26, w: 14, curl: 0.5, name: 'the Slot' },
+];
+
+/**
+ * Short Change, the way nobody tells about: up holds [x, metres above the ground, z, width]. It goes straight on where the road bends into the Zip, climbs, jumps over the Zip and comes
+ * down before the Button. Its mouth begins only behind the place where people slide wide out of the Purse: 10 m of edge, x 362 to 352, that whoever takes the road does not touch. from: x of
+ * the gate before it, far enough away to turn towards it. The pad on the ramp is narrow, and without its push the jump falls short, onto the road below.
+ */
+const OVER = {
+  z: 295.4, from: 376, gap: [312.5, 295], pads: [334, 284], gate: 288,
+  up: [[362, 0, 296.2, 5], [357, 0, 295.9, 7], [352, 0, 295.6, 11], [346, 0.35, 295.4, 12], [340, 1.5, 295.4, 5.6], [330, 3.4], [320, 5.4], [313, 6.7], [306, 7], [299, 6.8], [292, 6.4], [282, 6.2], [274, 5.2], [264, 3], [254, 1.2], [246, 0.25], [238, 0], [230, 0]],
+};
+/** Metres on it at which x is reached. */
+const across = (ribbon, x) => ribbon.px.findIndex(v => v <= x) * ribbon.step;
+function over() {
+  const { z, up, gap: [lip, land], pads: [push, more] } = OVER;
+  const points = up.map(([x, h, aside = z, w = 5.4]) => ({ x, y: G + 0.2 + h, z: aside, rim: x > 340 || x < 250, w, curl: 0, bank: 0 })), lay = more => new Ribbon({ id: 'over', points, width: 5.4, ...more });
+  const bare = lay({}), at = x => across(bare, x);
+  return lay({ pads: [{ s: at(push), u: 0, w: 2.6, l: 6 }, { s: at(more), u: 0, w: 4, l: 7 }], gaps: [[at(lip), at(land) + 0.5]] });
 }
 
 function change() {
-  const y = G + 0.2, z = FRONT.z, w = 14, bend = 0.55, easy = 0.2;
-  const at = [[256, z, easy], [314, z, easy], [362, 346, bend], [391, 314, bend], [380, 276, bend], [340, 258, bend], [300, 272, easy], [262, 288, easy], [224, 274, easy], [196, 246, bend], [160, 236, bend], [132, 258, bend], [132, 300, bend], [152, 338, bend], [190, 354, easy], [222, z, easy]];
-  const ribbon = new Ribbon({ id: 'change', closed: true, width: w, points: at.map(([x, pz, curl]) => ({ x, y, z: pz, bank: 0, curl })), pads: [{ s: 46, u: 0, w: 5, l: 7 }, { s: 262, u: -3.4, w: 4, l: 7 }, { s: 330, u: 3.4, w: 4, l: 7 }] });
-  return ribbonTrack({ id: 'change', title: TITLES.change, ribbon, laps: 3, start: 0, medals: { gold: 66000, silver: 75000, bronze: 92000 } });
+  const points = rounded(RING, G + 0.2), high = over(), lay = pads => new Ribbon({ id: 'change', closed: true, width: 14, points, pads });
+  // The pad of the Zip lies on the straight line through it, wherever the middle of the road is there.
+  const bare = lay([]), zip = { x: 306, z: 291 }, s = along(bare, zip), f = bare.at(s, {}), ribbon = lay([{ s: 46, u: 0, w: 5, l: 7 }, { s, u: (zip.x - f.x) * f.rx + (zip.z - f.z) * f.rz, w: 4, l: 7 }]);
+  return ribbonTrack({
+    id: 'change', title: TITLES.change, ribbon, laps: 3, start: 0, medals: { gold: 69000, silver: 80000, bronze: 95000 }, names: namesOn(ribbon, points),
+    branches: [{ id: 'over', ribbon: high, from: along(ribbon, { x: OVER.from, z: 290 }), to: along(ribbon, { x: OVER.up.at(-1)[0], z: 298 }), alone: true, gates: [across(high, OVER.gate)] }],
+  });
 }
 
 /** Mouths of chutes in the wall around the land: the generator cuts them, in the browser coins fall out of them. side: the wall it is in, at: metres along it, y: its middle, r: radius. */
@@ -142,7 +215,7 @@ export const MOUTHS = [
   { side: 'E', at: 120, y: 44, r: 7, lamp: 'neon-ember' }, { side: 'E', at: 262, y: 34, r: 6, lamp: 'neon-rose' }, { side: 'E', at: 390, y: 46, r: 7, lamp: 'neon-teal' },
 ];
 
-let posts = null;
+let made = null, posts = null;
 /**
  * The columns that carry the roads: [{ id: ribbon, s, x, z, top, u }]. (x, z) is where one stands, top the height at which it meets the arm under the road, u how far beside the middle
  * of the road that is. Worked out once, the same on both sides: the generator puts the columns up, the browser hangs the cradles under the road.
@@ -180,6 +253,7 @@ export const TRACK_HELP = [{
     + 'In front of the yard stand two orange signs. Drive or walk up to one and press [[interact.use]].\n\n'
     + '- **Small Change**: three laps around the yard, a little over a minute. A good place to learn how to drift.\n'
     + '- **The Unwinding Mile**: one mile of road from the top of the tower down to the yard. It rolls out in front of you and winds itself up behind you. There is a loop, a gap and an edge or two without a wall.\n\n'
+    + 'The bends have names, painted on the road before them. From your second race on, the clock tells you at the end of each one what it has cost you against your best run, and after a race the card tells you in which one you lost most.\n\n'
     + 'Fallen off? [[race.back]] puts you back, and so does waiting a moment.\n\n'
     + 'Somebody waits beside the Mile with cart 13, which has stopped again. You may drive past. You may also stop.',
 }];

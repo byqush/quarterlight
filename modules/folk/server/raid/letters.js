@@ -34,6 +34,16 @@ export const LETTERS = {
     text: 'We have covered what was too bright. Please try a covered door: it still opens. We only took the light.\n\nI walked past one this evening. For once no sign called me and no bulb blinked. I could hear my own steps. Please do the same, slowly, before you take the cover off.',
   },
 
+  // The great evening (server/great/): a few doors before it, and after it. He was there.
+  larger: {
+    to: 'Dear citizens,',
+    text: 'Many small meters have come back to us, and most of them without their bolts. I do not blame anybody. But there are many doors here, and there is only one coin.\n\nIt would be tidier to hang one meter, once, where everybody can see it. It has been ordered. It is rather large.',
+  },
+  lights: {
+    to: 'Dear citizens,',
+    text: 'I came to read the large meter myself. There is a line for the number of lights. I began on the left. After a while I noticed that I had stopped.\n\nNobody interrupted me. We counted the minute twice, and it was one minute. The other line is still empty. I have signed the form as it is.',
+  },
+
   // To the owner of a door: a meter hangs on it, or it was taken off again.
   hooded: {
     to: 'To the owner of {world},',
@@ -48,5 +58,8 @@ export const LETTERS = {
 /**
  * What lies in the tray for one reader, the letter for this moment on top; whoever puts it back finds the next one under it.
  * own: 'hooded' or 'freed' when it is about a door of their own. held: the last visit was beaten, not long ago. hoods: covers hang in the city, and nobody is out any more.
+ * great: 'soon' when only a few doors are missing until the great evening, 'now' when it was not long ago, 'once' when there has been one at all.
  */
-export const pile = ({ own, held, hoods, rung }) => [own, held ? 'held' : hoods && 'hoods', !rung && 'bell', 'coins', 'minute'].filter(Boolean);
+export const pile = ({ own, held, hoods, rung, great }) => [
+  great === 'now' && 'lights', own, great === 'soon' && 'larger', held ? 'held' : hoods && 'hoods', !rung && 'bell', 'coins', 'minute', great === 'once' && 'lights',
+].filter(Boolean);

@@ -100,13 +100,23 @@ export function createScene(hunt) {
       }
     }
     el.append(h('form.hunt-finale-ask', { onsubmit: send, 'aria-labelledby': 'hunt-finale-title' },
-      h('h2', { id: 'hunt-finale-title' }, QUESTION), h('label', null, 'Its name', name), h('label', null, 'A line about it', line), error,
-      h('p.hunt-finale-note', null, 'It becomes a world that is open to everybody, with her name and yours on it. Everything in it can be changed later, by you.'),
+      h('h2', { id: 'hunt-finale-title' }, QUESTION), h('label', null, 'Its name', name), h('label', null, 'A line about it', line),
+      // Both have the same place: a message that comes moves no field.
+      h('div.hunt-finale-below', null, error, h('p.hunt-finale-note', null, 'It becomes a world that is open to everybody, with her name and yours on it. Everything in it can be changed later, by you.')),
       h('div.hunt-finale-row', null, go, back)));
     // Escape steps back and loses nothing. While the world is being built there is nothing to step back from.
     const escape = e => { e.preventDefault(); if (!go.disabled) leave(); };
     el.addEventListener('escape', escape);
-    return () => el.removeEventListener('escape', escape);
+    // A click beside the fields takes the cursor out of them. Whoever goes on typing means the name, and not the panels those keys open elsewhere.
+    const letters = e => {
+      const at = document.activeElement;
+      if (e.key.length !== 1 || e.ctrlKey || e.metaKey || (e.altKey && !e.getModifierState('AltGraph')) || at === name || at === line || name.readOnly) return;
+      if (e.key === ' ' && el.contains(at) && at.matches('button')) return;
+      name.focus();
+      name.setSelectionRange(name.value.length, name.value.length);
+    };
+    window.addEventListener('keydown', letters, true);
+    return () => { el.removeEventListener('escape', escape); window.removeEventListener('keydown', letters, true); };
   }
 
   /** The tube shows the name. The server opens the door in a moment. */

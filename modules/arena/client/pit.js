@@ -13,7 +13,7 @@ const clamp01 = v => Math.min(1, Math.max(0, v));
 
 export function create(arena) {
   const { app } = arena, { h, icon } = app.ui;
-  let state = NONE, take = 0, result = null, out = 0, wasIn = false, timer = 0, unmark = null;
+  let state = NONE, take = 0, result = null, out = 0, wasIn = false, kept = false, timer = 0, unmark = null;      // kept: the take came before this page knew that it is down there
 
   const inPit = () => { const me = arena.me(); return !!me.bout && me.kind === 'pit'; };
   const watching = () => arena.inYard() && !arena.me().bout && Math.hypot(app.player.x - PIT.cx, app.player.z - PIT.cz) < SEEN;
@@ -94,7 +94,8 @@ export function create(arena) {
     draw();
   }
   app.net.on(TELL.pit, d => {
-    if (d.what === 'take') { take = d.n; app.audio.play('arena:pit-coin'); app.fx.label(`+${d.got}`, [app.player.x, app.player.y + 2.1, app.player.z], { color: '#ffd27a', size: 0.34 }); draw(); pop(purse); }
+    if (d.what === 'take' && !d.got) { take = d.n; kept = !wasIn; draw(); }
+    else if (d.what === 'take') { take = d.n; app.audio.play('arena:pit-coin'); app.fx.label(`+${d.got}`, [app.player.x, app.player.y + 2.1, app.player.z], { color: '#ffd27a', size: 0.34 }); draw(); pop(purse); }
     else if (d.what === 'plate') rise(d.until);
     else if (d.what === 'result') { result = d; if (d.how !== 'out' && arena.inYard() && (d.wave || d.broke)) { clearTimeout(timer); timer = setTimeout(show, CARD_MS); } }
   });
@@ -103,7 +104,8 @@ export function create(arena) {
   function moved(is) {
     wasIn = is;
     if (is) {
-      take = 0; result = null;
+      if (!kept) take = 0;
+      kept = false; result = null;
       clearTimeout(timer);
       app.ui.closeAll();
       app.audio.play('arena:pit-lift');
@@ -122,7 +124,7 @@ export function create(arena) {
     if (state.phase !== 'open' || on) draw();
   }, 720);
   app.bus.on('world:enter', () => { changed(app.store.get('state')?.[STATE.pit], true); });
-  app.bus.on('world:leave', () => { clearTimeout(timer); if (card.isOpen) card.close(); state = NONE; take = 0; out = 0; result = null; unmark = null; wasIn = false; hud.show(on = false); });
+  app.bus.on('world:leave', () => { clearTimeout(timer); if (card.isOpen) card.close(); state = NONE; take = 0; out = 0; result = null; unmark = null; wasIn = kept = false; hud.show(on = false); });
 
   // ── what one goes home with ─────────────────────────────────────────────
   /** What the coins of this visit became, in a sentence. */
@@ -136,9 +138,9 @@ export function create(arena) {
   function ahead(d) {
     if (d.others) return `${d.others === 1 ? 'Somebody is' : `${d.others} people are`} still down there. The lift takes you back to them.`;
     if (d.how === 'won') return 'Bring somebody next time. More people, more machines, and everybody has a take of their own.';
+    if (d.late) return d.wave < 10 ? 'Wave 10 is the Press.' : 'The machines are already being put together again.';        // where one may begin stands on the button
     if (d.wave < 3) return 'After wave 3 the plate in the middle is lit. Then you may walk out with everything.';
-    if (d.wave < 5) return 'Wave 5 is the Magnet.';
-    return d.wave < 10 ? 'Wave 10 is the Press. You may begin at wave 6 now.' : 'The machines are already being put together again.';
+    return 'Wave 5 is the Magnet.';
   }
   const again = from => async () => { app.ui.closeAll(); await send(from ? { do: 'down', from } : { do: 'down' }); };
   const card = app.ui.panel({ id: 'arena.pit', title: 'The Pit', icon: 'coins', size: 'sm', bare: true, mount(el) {
@@ -153,13 +155,28 @@ export function create(arena) {
         pays ? h('p', null, pays) : null,
         h('div.arena-pit-facts', null, row('Machines broken by you', String(d.broke)), row(d.record ? 'New best' : 'Your best', d.best ? `wave ${d.best}` : 'none yet', d.record ? 'is-record' : '')),
         h('p.arena-pit-next', null, icon('arrow-right', 20), h('span', null, ahead(d))),
-        h('div.arena-pit-buttons', null, h('button.ghost', { onclick: () => app.ui.closeAll() }, 'Stay up'), d.late && !d.others ? h('button', { onclick: again(WAVES.late) }, `From wave ${WAVES.late}`) : null, h('button.primary', { onclick: again(), data: { autofocus: '' } }, d.others ? 'Back down' : 'Go down again')))));
+        h('div.arena-pit-buttons', null, h('button.ghost', { onclick: () => app.ui.closeAll() }, 'Stay up'), d.late && !d.others ? h('button', { onclick: again(WAVES.late) }, `From wave ${WAVES.late}`) : null, h('button.primary', { onclick: again(), data: { autofocus: '' } }, d.others ? 'Back down' : d.late ? 'From wave 1' : 'Go down again')))));
   } });
   function show() {
     if (!result || arena.me().bout || !arena.inYard()) return;
     if (app.ui.root.classList.contains('has-banner') || app.ui.root.classList.contains('cinema') || app.ui.anyOpen()) { timer = setTimeout(show, 300); return; }
     card.open();
   }
+
+  // ── somebody goes down, and you? ────────────────────────────────────────
+  let asked = null;
+  const unask = () => { const off = asked; asked = null; off?.(); };
+  app.net.on(TELL.ask, d => {
+    unask();
+    if (d.off || inPit()) return;
+    const title = `${d.by} goes down into the Pit`, social = app.tryUse('social');
+    if (!social?.ask) { app.ui.toast(`${title}. The red lever takes you there too, at any time.`, { icon: 'swords', ms: d.seconds * 1000 }); return; }
+    asked = social.ask({
+      id: 'arena.pit.ask', icon: 'swords', tone: 'bulb', title, text: `Go down with ${d.by}?`, yes: 'Go down', no: 'Not now', seconds: d.seconds,
+      onYes() { asked = null; return send({ do: 'along' }); }, onNo() { asked = null; return send({ do: 'no' }, true); }, onGone() { asked = null; },
+    });
+  });
+  app.bus.on('world:leave', unask);
 
   // ── the lift ────────────────────────────────────────────────────────────
   /** For somebody who has beaten the Magnet once, the lever asks first. */
@@ -258,7 +275,8 @@ export function create(arena) {
         const d = result;
         if (!d) return { text: 'The lift stands ready, and so do the machines.', label: 'Go down again', run: () => app.net.request(MSG.pit, { do: 'down' }) };
         const told = [d.wave ? `${count(d.wave, 'wave')} cleared${d.record ? ', your best so far' : ''}.` : '', money(d), ahead(d)].filter(Boolean).join(' ');
-        return { text: told, label: d.others ? 'Back down' : 'Go down again', run: () => app.net.request(MSG.pit, { do: 'down' }) };
+        const late = d.late && !d.others ? { label: `From wave ${WAVES.late}`, run: () => app.net.request(MSG.pit, { do: 'down', from: WAVES.late }) } : null;
+        return { text: told, label: d.others ? 'Back down' : late ? 'From wave 1' : 'Go down again', run: () => app.net.request(MSG.pit, { do: 'down' }), other: late };
       });
     },
   };

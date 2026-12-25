@@ -1,6 +1,6 @@
 // Every mark there is, and the ones that hang in the world as small signs. Owner: W18.1. The strip at the top reads the same list.
 //
-// A mark: { id, at, label, kind, range, compass, world }. `at` is the exact point the tip of the sign touches, [x, y, z] or { x, y, z }, or a
+// A mark: { id, at, label, kind, range, near, compass, world }. `at` is the exact point the tip of the sign touches, [x, y, z] or { x, y, z }, or a
 // function that returns one or null: for a thing on the ground add its height. A function is called every frame, so it should not build
 // new things each time.
 import { ORDER } from '../../../../shared/constants.js';
@@ -37,7 +37,7 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 /** Far distances in steps of ten: a number that never stands still cannot be read. */
 export const far = d => metres(d < 150 ? d : Math.round(d / 10) * 10);
 /** How much of a sign is left this close to its thing: 0 gone, 1 whole. */
-export const nearness = d => clamp((d - NEAR[0]) / (NEAR[1] - NEAR[0]), 0, 1);
+export const nearness = (d, [gone, whole] = NEAR) => clamp((d - gone) / (whole - gone), 0, 1);
 
 export function createMarks(shell) {
   const { app, project, calm } = shell, { h } = app.ui, { camera } = app.engine;
@@ -61,12 +61,12 @@ export function createMarks(shell) {
 
   // ── the list ──────────────────────────────────────────────────────────
   /** Beyond the public fields: lift (metres above the point), plain (never waits at the edge of the screen), labelFrom (metres from which on the name is shown). */
-  function add({ id, at, label = '', kind = 'place', range = Infinity, compass = true, world = true, lift = 0, plain = false, labelFrom = 0 }) {
+  function add({ id, at, label = '', kind = 'place', range = Infinity, near = NEAR, compass = true, world = true, lift = 0, plain = false, labelFrom = 0 }) {
     if (typeof id !== 'string' || !id || !at) throw new Error('shell.marker needs id and at');
     drop(byId.get(id));
     const m = {
-      id, at, label: String(label ?? ''), kind: Object.hasOwn(MARKS, kind) ? kind : 'place', range: range > 0 ? range : Infinity, compass, world, lift, plain, labelFrom,
-      live: typeof at === 'function', here: false, x: 0, y: 0, z: 0, d: 0, near: 0,
+      id, at, label: String(label ?? ''), kind: Object.hasOwn(MARKS, kind) ? kind : 'place', range: range > 0 ? range : Infinity, near: 0, close: near, compass, world, lift, plain, labelFrom,
+      live: typeof at === 'function', here: false, x: 0, y: 0, z: 0, d: 0,
       pin: null, side: '', state: '', shown: false, alpha: -1, px: NaN, py: NaN, ox: 0, oy: 0, nudge: 0, nudgeTo: 0, w: 0, h: 0, dist: null,
       tick: null, rel: 0, bearing: 0, lead: null, count: 1,          // these belong to the compass
     };
@@ -99,7 +99,7 @@ export function createMarks(shell) {
     const dx = m.x - app.player.x, up = m.y - app.player.y, dy = up > REACH ? up - REACH : up < 0 ? up : 0, dz = m.z - app.player.z;
     m.d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     m.here = m.d <= m.range;                                          // false for NaN too
-    m.near = nearness(m.d);
+    m.near = nearness(m.d, m.close);
     return true;
   }
 

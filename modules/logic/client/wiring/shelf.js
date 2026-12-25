@@ -3,9 +3,9 @@ import { createPlan } from '../../shared/kit.js';
 import { maquette } from './maquette.js';
 import { matches } from './words.js';
 
-const GROUPS = ['Triggers', 'Answers', 'Movers', 'Circuits', 'Games'];       // machines of other squads follow
+const GROUPS = ['Triggers', 'Answers', 'Lamps', 'Movers', 'Circuits', 'Games'];       // machines of other squads follow
 const HINTS = {
-  Triggers: 'They notice people', Answers: 'Light, sound and words', Movers: 'Doors, lifts and moving ground', Circuits: 'Little boxes that think', Games: 'Rules, points and finish lines',
+  Triggers: 'They notice people', Answers: 'Light, sound and words', Lamps: 'They shine until a wire says otherwise', Movers: 'Doors, lifts and moving ground', Circuits: 'Little boxes that think', Games: 'Rules, points and finish lines',
 };
 const PICTURE = [440, 260];
 const REST_MS = 1000;                      // a button that names another game now is not pressed by the second half of a double click

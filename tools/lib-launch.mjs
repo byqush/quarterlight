@@ -69,35 +69,71 @@ const askWindows = (file, args, timeout = 4000) => new Promise(done => {
   execFile(file, args, { timeout, windowsHide: true }, (err, out) => done(err ? '' : String(out)));
 });
 
+/** The number of the program that listens on a port, or 0. */
+async function pidOn(port) {
+  const line = (await askWindows('netstat', ['-ano', '-p', 'tcp'])).split(/\r?\n/).map(l => l.trim().split(/\s+/)).find(c => c[1]?.endsWith(`:${port}`) && /:0$/.test(c[2] ?? ''));
+  return Number(line?.at(-1)) || 0;
+}
+
 /** The name of the program that listens on a port, or ''. */
 export async function programOn(port) {
-  const line = (await askWindows('netstat', ['-ano', '-p', 'tcp'])).split(/\r?\n/).map(l => l.trim().split(/\s+/)).find(c => c[1]?.endsWith(`:${port}`) && /:0$/.test(c[2] ?? ''));
-  const pid = Number(line?.at(-1));
+  const pid = await pidOn(port);
   if (!pid) return '';
   return /^"([^"]+)"/.exec(await askWindows('tasklist', ['/fi', `PID eq ${pid}`, '/fo', 'csv', '/nh']))?.[1] ?? '';
 }
+
+/** The folder in a command line of server/main.js, or ''. */
+export function dataIn(command) {
+  const [, quoted, bare] = /\s--data(?:\s+|=)(?:"([^"]+)"|(\S+))/.exec(command) ?? [], dir = quoted ?? bare ?? '';
+  return path.isAbsolute(dir) ? dir : '';
+}
+const samePlace = (a, b) => {
+  const [x, y] = [a, b].map(dir => { try { return fs.realpathSync.native(dir); } catch { return path.resolve(dir); } });
+  return process.platform === 'win32' ? x.toLowerCase() === y.toLowerCase() : x === y;
+};
+/**
+ * For a port on which a Quarterlight answers: null when it has the worlds of dataDir, otherwise { dir }, its folder, '' when that cannot be read.
+ * The server does not tell its folder, and one of an older version never will. So we read how it was started: in base64, because Windows bends the
+ * umlauts of a path. Started by hand it may name no folder; then our own database shows whether somebody has it open.
+ */
+export async function otherWorlds(port, dataDir) {
+  const pid = await pidOn(port);
+  const line = pid ? await askWindows('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+    `[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine))`], 9000) : '';
+  const dir = dataIn(Buffer.from(line.trim(), 'base64').toString('utf8'));
+  if (dir) return samePlace(dir, dataDir) ? null : { dir };
+  return fs.existsSync(`${databaseOf(dataDir)}-wal`) ? null : { dir };
+}
+export const elsewhere = (port, { dir }) => bad('Port', `Another Quarterlight is running on port ${port}${dir ? `. Its worlds are in ${dir}` : ', with other worlds'}.`, 'Close its window, then start this one again.');
 
 export async function otherPort(taken) {
   for (const port of OTHER_PORTS) if (port !== taken && await isFree(port)) return port;
   return null;
 }
 
-/** running: this server answers there itself, which is fine. */
-export async function checkPort(port) {
-  const who = await whoAnswers(port);
+/** running: this server answers there itself, which is fine, as long as it has the worlds of dataDir. */
+export async function checkPort(port, dataDir = null) {
+  const who = await whoAnswers(port), others = who === 'ours' && dataDir ? await otherWorlds(port, dataDir) : null;
+  if (others) return elsewhere(port, others);
   if (who === 'ours') return { ...good('Port', `Quarterlight is running on port ${port} right now.`), running: true };
   if (!who && await isFree(port)) return good('Port', `Port ${port} is free.`);
   const name = await programOn(port), other = await otherPort(port);
   return bad('Port', `Port ${port} is used by ${name ? `another program (${name})` : 'another program'}.`,
-    other ? `Close that program, or use another port: START.bat --port ${other}` : 'Close that program, then start again.', { other });
+    other ? `Close that program, or use another port: .\\START.bat --port ${other}` : 'Close that program, then start again.', { other });
 }
 
-export function checkDisk(dir) {
-  let at = path.resolve(dir);
+/** root: the folder of Quarterlight. Whoever keeps the worlds somewhere else need not move it. */
+export function checkDisk(dir, root = null) {
+  const full = path.resolve(dir), { root: drive } = path.parse(full), own = root !== null && !/^\.\.|:|^\\/.test(path.relative(root, full));
+  let at = full;
   while (!fs.existsSync(at) && path.dirname(at) !== at) at = path.dirname(at);        // the folder may not exist before the first start
+  if (!fs.existsSync(at)) {
+    return bad('Disk', /^\w:/.test(drive) ? `There is no drive ${drive.slice(0, 2)}.` : `${drive} cannot be reached.`, 'Connect it and start again, or name another folder after --data.');
+  }
+  if (!fs.statSync(at).isDirectory()) return bad('Disk', `${at} is a file, not a folder.`, 'Name a folder after --data.');
   let free;
   try { const s = fs.statfsSync(at); free = s.bavail * s.bsize; fs.accessSync(at, fs.constants.W_OK); } catch {
-    return bad('Disk', `Nothing can be saved in ${at}.`, 'Move the Quarterlight folder to a place where you may write, such as your desktop.');
+    return bad('Disk', `Nothing can be saved in ${at}.`, own ? 'Move the Quarterlight folder to a place where you may write, such as your desktop.' : 'Name another folder after --data, one where you may write.');
   }
   if (free < DISK_BAD) return bad('Disk', `Only ${bytes(free)} are free on this disk. Worlds could not be saved.`, 'Empty the recycle bin or delete something large, then start again.');
   if (free < DISK_LOW) return watch('Disk', `Only ${bytes(free)} are free on this disk.`, 'Make some room soon: worlds and their copies grow.');

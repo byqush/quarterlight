@@ -2,6 +2,7 @@
 //
 // What they show (room state of the gadget):
 //   lamp                  { on }
+//   lamps of the shelf    { off: true } while a wire keeps them dark, otherwise nothing (shared/defs/lamps.js)
 //   chime, confetti       { n: how often }          a browser that was already here rings when the number changes, a newcomer hears nothing
 //   announcer             { n: how often }          the words travel as logic.say { text }, only to those who are meant
 //   number screen         { v: number }
@@ -13,6 +14,9 @@ export function answers(k, { engine }) {
   // ── lamp ────────────────────────────────────────────────────────────────
   const light = g => { const on = g.on('light', g.data.start); if (on !== g.pub.on) g.show({ on }); };
   engine.gadget('logic:lamp', { setup: light, input: light, changed: light });
+  // The lamps of the shelf are lit by themselves. Most of them never see a wire, and of those nobody has to be told anything.
+  const shine = g => { const off = !g.on('light', true); if (off !== !!g.pub.off) g.show({ off: off || null }); };
+  for (const { id, lamp } of k.reg.kind('gadgets').all()) if (lamp) engine.gadget(id, { setup: shine, input: shine });
 
   // ── once, for everybody nearby ──────────────────────────────────────────
   const last = new WeakMap();            // gadget -> when it last did something

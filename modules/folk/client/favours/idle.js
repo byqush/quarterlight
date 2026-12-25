@@ -37,7 +37,7 @@ export function createIdle(folk, favours) {
     if (folk.talk?.with?.()) return 'talking';
     if (guided()) return 'has a goal';
     if (app.store.get('logic.game') || root.querySelector('.social-ask')) return 'another question';
-    if (app.store.get('state')?.['folk.raid']) return 'a raid';
+    if (app.store.get('state')?.['folk.raid'] || root.classList.contains('folk-called')) return 'a raid';
     return '';
   }
 

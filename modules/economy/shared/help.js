@@ -1,6 +1,7 @@
 // Pages for the handbook. An empty line starts a new paragraph, "- " a line of a list, [[action.id]] becomes the key of that action.
 // The numbers come from the rules, so the handbook cannot be wrong about them.
 import { BOARD_FEE, DAY_CAP, EARN_FIRST, EARN_HOW, EARN_NOT_TEXT, OFFERS, PAY } from './rules.js';
+import { THINGS } from './presents.js';
 
 const GROUP = 'Things and coins', fmt = n => n.toLocaleString('en-US');
 
@@ -24,9 +25,16 @@ export const HELP = [
   },
   {
     id: 'economy:deals', title: 'Selling and trading', group: GROUP,
-    body: `You can buy from others once you have earned ${EARN_FIRST} coins here. ${EARN_NOT_TEXT} ${EARN_HOW} To hand something over, your name also needs a password, so that nobody else can come in under it and take your things. Whoever cannot give yet can still be given something.\n\n`
+    body: `You can buy from others once you have earned ${EARN_FIRST} coins here. ${EARN_NOT_TEXT} ${EARN_HOW} To hand something over, your name also needs a password, so that nobody else can come in under it and take your things. Whoever cannot give yet can still be given something, and everybody has one present a day to give away.\n\n`
       + `- Face to face: walk up to somebody, press [[interact.use]] and choose Trade. Both see the same table, and nothing moves until both have agreed to it\n- Swap board: put up to ${OFFERS.board} offers on it for everybody. When something sells, the board keeps ${BOARD_FEE} percent, at least 1 coin\n- Your own shop: put a Shop counter in your world and stock it from your bag. It sells while you are away and keeps nothing for itself\n\n`
       + 'What you offer stays in your bag until somebody pays. If you give it away or dye it before that, the offer disappears.',
+  },
+  {
+    id: 'economy:presents', title: 'One present a day', group: GROUP,
+    body: 'Every morning a small parcel lies in your bag, for guests too. It is for somebody else: you cannot open it, sell it, trade it or put it down. Yesterday\'s does not pile up.\n\n'
+      + 'Walk up to somebody, press [[interact.use]] and choose Give your present. They may take it or say not now, and then you keep it. Nobody knows what is in it until the paper is off.\n\n'
+      + `Inside is one of ${THINGS.length} small things that are worth no coins and help in no game. Some are worn, some are let off, some are put up in a world of your own. The bag tells you for good who gave it to you and when. What you were given stays with you.\n\n`
+      + 'Between the same two people it is one a day, whoever gives. The quarter of the Hunt is another matter: that one has its own button.',
   },
   {
     id: 'economy:artifacts', title: 'Artifacts', group: GROUP,

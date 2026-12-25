@@ -1,6 +1,623 @@
 {
  "runs": [
   {
+   "at": "2026-12-25T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "load": 0.27,
+    "browsers": 1,
+    "busy": true,
+    "why": "27% of the processor was at work for others, 1 other browser was drawing"
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "seeker",
+   "title": "5. Seeker",
+   "state": "passed",
+   "clean": true,
+   "ms": 491153,
+   "steps": [
+    {
+     "id": "arrival",
+     "title": "Arrives in the city Ida left behind",
+     "state": "passed",
+     "ms": 8626,
+     "proofs": [
+      "Ann is counted as a visitor of Overglass"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/001-arrival.jpg",
+       "label": "Ann: arrival"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "trace",
+     "title": "Finds a trace of Ida",
+     "state": "passed",
+     "ms": 5523,
+     "proofs": [
+      "the first trace is written down for Ann",
+      "it is written down once, also when she listens again"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/002-the-tape.jpg",
+       "label": "Ann: the tape"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "journal",
+     "title": "Opens the journal and reads it there",
+     "state": "passed",
+     "ms": 14597,
+     "proofs": [
+      "the journal says \"[button] One new message | Overglass, the terrace  @804,233 (open)\", and that is the only trace the server knows of her"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/003-the-journal.jpg",
+       "label": "Ann: the journal"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "memory",
+     "title": "Solves the trial of memory",
+     "state": "passed",
+     "ms": 114878,
+     "proofs": [
+      "nobody gets past the shutter who has not been in the four rooms",
+      "Ann has earned the quarter of memory"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/004-the-shutter-stays-down.jpg",
+       "label": "Ann: the shutter stays down"
+      },
+      {
+       "file": ".tmp/journeys/seeker/005-the-grey-corner.jpg",
+       "label": "Ann: the grey corner"
+      },
+      {
+       "file": ".tmp/journeys/seeker/006-as-it-was.jpg",
+       "label": "Ann: as it was"
+      },
+      {
+       "file": ".tmp/journeys/seeker/007-the-quarter-of-memory.jpg",
+       "label": "Ann: the quarter of memory"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "craft",
+     "title": "Solves the trial of craft",
+     "state": "passed",
+     "ms": 77823,
+     "proofs": [
+      "5 blocks of Ann are kept, up to gap 1",
+      "14 blocks of Ann are kept, up to gap 2",
+      "27 blocks of Ann are kept, up to gap 3",
+      "Ann has earned the quarter of craft"
+     ],
+     "marks": {},
+     "notes": [
+      "How the wood is laid by hand is played in the journey of the maker. Here it goes through the same door, app.voxels.edit, and the server checks it like every other block."
+     ],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/008-the-way-that-is-missing.jpg",
+       "label": "Ann: the way that is missing"
+      },
+      {
+       "file": ".tmp/journeys/seeker/009-the-first-gap-is-closed.jpg",
+       "label": "Ann: the first gap is closed"
+      },
+      {
+       "file": ".tmp/journeys/seeker/010-the-coin-is-home.jpg",
+       "label": "Ann: the coin is home"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "nerve",
+     "title": "Solves the trial of nerve",
+     "state": "passed",
+     "ms": 175508,
+     "proofs": [
+      "Ann has driven the Mile in 62.2 s, and stopped on the way",
+      "Ann has earned the quarter of nerve"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/011-across-the-line.jpg",
+       "label": "Ann: across the line"
+      },
+      {
+       "file": ".tmp/journeys/seeker/012-the-hatch.jpg",
+       "label": "Ann: the hatch"
+      },
+      {
+       "file": ".tmp/journeys/seeker/013-the-end-of-the-chute.jpg",
+       "label": "Ann: the end of the chute"
+      },
+      {
+       "file": ".tmp/journeys/seeker/014-the-quarter-of-nerve.jpg",
+       "label": "Ann: the quarter of nerve"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "fourth",
+     "title": "Is given the fourth quarter by somebody else",
+     "state": "passed",
+     "ms": 66938,
+     "proofs": [
+      "Bob has found the first trace, too",
+      "with three quarters nothing begins",
+      "Ann has a fourth quarter, and the name on it is Bob",
+      "Bob has given his away, once and for good"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/015-three-of-four.jpg",
+       "label": "Ann: three of four"
+      },
+      {
+       "file": ".tmp/journeys/seeker/016-what-it-means-to-give-it.jpg",
+       "label": "Bob: what it means to give it"
+      },
+      {
+       "file": ".tmp/journeys/seeker/017-a-quarter-is-held-out.jpg",
+       "label": "Ann: a quarter is held out"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "finale",
+     "title": "Starts the last cabinet",
+     "state": "passed",
+     "ms": 27260,
+     "proofs": [
+      "what Ann answered is a world of her own now",
+      "it is called \"The Long Way Home\" and belongs to her"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/018-one-after-the-other.jpg",
+       "label": "Ann: one after the other"
+      },
+      {
+       "file": ".tmp/journeys/seeker/019-the-question.jpg",
+       "label": "Ann: the question"
+      },
+      {
+       "file": ".tmp/journeys/seeker/020-the-long-way-home.jpg",
+       "label": "Ann: the long way home"
+      }
+     ],
+     "troubles": []
+    }
+   ]
+  },
+  {
+   "at": "2026-12-25T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "load": 0.12,
+    "browsers": 0,
+    "busy": false,
+    "why": null
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "seeker",
+   "title": "5. Seeker",
+   "state": "failed",
+   "clean": true,
+   "ms": 100248,
+   "steps": [
+    {
+     "id": "arrival",
+     "title": "Arrives in the city Ida left behind",
+     "state": "passed",
+     "ms": 6993,
+     "proofs": [
+      "Ann is counted as a visitor of Overglass"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/001-arrival.jpg",
+       "label": "Ann: arrival"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "trace",
+     "title": "Finds a trace of Ida",
+     "state": "passed",
+     "ms": 5530,
+     "proofs": [
+      "the first trace is written down for Ann",
+      "it is written down once, also when she listens again"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/002-the-tape.jpg",
+       "label": "Ann: the tape"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "journal",
+     "title": "Opens the journal and reads it there",
+     "state": "passed",
+     "ms": 14593,
+     "proofs": [
+      "the journal says \"[button] One new message | Overglass, the terrace  @804,233 (open)\", and that is the only trace the server knows of her"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/003-the-journal.jpg",
+       "label": "Ann: the journal"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "memory",
+     "title": "Solves the trial of memory",
+     "state": "failed",
+     "ms": 73132,
+     "proofs": [
+      "nobody gets past the shutter who has not been in the four rooms"
+     ],
+     "marks": {},
+     "notes": [
+      "Ann saw: The Repair Shop | 80 | E | S | W | N | E | S | W | [button] Open the journal  @1235,80 | They tidied her room. Put five things back as she had them, then pull the switch beside the door. | [button] E | Light the bench lamp  @640,639"
+     ],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/004-the-shutter-stays-down.jpg",
+       "label": "Ann: the shutter stays down"
+      },
+      {
+       "file": ".tmp/journeys/seeker/005-the-grey-corner.jpg",
+       "label": "Ann: the grey corner"
+      },
+      {
+       "file": ".tmp/journeys/seeker/006-memory-FAILED.jpg",
+       "label": "Ann: memory FAILED"
+      }
+     ],
+     "troubles": [],
+     "error": "Ann does not see it after 8 s: the sign of hunt:evening-cups"
+    },
+    {
+     "id": "craft",
+     "title": "Solves the trial of craft",
+     "state": "unreached",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": []
+    },
+    {
+     "id": "nerve",
+     "title": "Solves the trial of nerve",
+     "state": "unreached",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": []
+    },
+    {
+     "id": "fourth",
+     "title": "Is given the fourth quarter by somebody else",
+     "state": "unreached",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": []
+    },
+    {
+     "id": "finale",
+     "title": "Starts the last cabinet",
+     "state": "unreached",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": []
+    }
+   ]
+  },
+  {
+   "at": "2026-12-25T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "load": 0.2,
+    "browsers": 1,
+    "busy": true,
+    "why": "1 other browser was drawing"
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "seeker",
+   "title": "5. Seeker",
+   "state": "passed",
+   "clean": true,
+   "ms": 474768,
+   "steps": [
+    {
+     "id": "arrival",
+     "title": "Arrives in the city Ida left behind",
+     "state": "passed",
+     "ms": 7015,
+     "proofs": [
+      "Ann is counted as a visitor of Overglass"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/001-arrival.jpg",
+       "label": "Ann: arrival"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "trace",
+     "title": "Finds a trace of Ida",
+     "state": "passed",
+     "ms": 5516,
+     "proofs": [
+      "the first trace is written down for Ann",
+      "it is written down once, also when she listens again"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/002-the-tape.jpg",
+       "label": "Ann: the tape"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "journal",
+     "title": "Opens the journal and reads it there",
+     "state": "passed",
+     "ms": 14585,
+     "proofs": [
+      "the journal says \"[button] One new message | Overglass, the terrace  @804,233 (open)\", and that is the only trace the server knows of her"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/003-the-journal.jpg",
+       "label": "Ann: the journal"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "memory",
+     "title": "Solves the trial of memory",
+     "state": "passed",
+     "ms": 103238,
+     "proofs": [
+      "nobody gets past the shutter who has not been in the four rooms",
+      "Ann has earned the quarter of memory"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/004-the-shutter-stays-down.jpg",
+       "label": "Ann: the shutter stays down"
+      },
+      {
+       "file": ".tmp/journeys/seeker/005-the-grey-corner.jpg",
+       "label": "Ann: the grey corner"
+      },
+      {
+       "file": ".tmp/journeys/seeker/006-as-it-was.jpg",
+       "label": "Ann: as it was"
+      },
+      {
+       "file": ".tmp/journeys/seeker/007-the-quarter-of-memory.jpg",
+       "label": "Ann: the quarter of memory"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "craft",
+     "title": "Solves the trial of craft",
+     "state": "passed",
+     "ms": 75897,
+     "proofs": [
+      "5 blocks of Ann are kept, up to gap 1",
+      "14 blocks of Ann are kept, up to gap 2",
+      "27 blocks of Ann are kept, up to gap 3",
+      "Ann has earned the quarter of craft"
+     ],
+     "marks": {},
+     "notes": [
+      "How the wood is laid by hand is played in the journey of the maker. Here it goes through the same door, app.voxels.edit, and the server checks it like every other block."
+     ],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/008-the-way-that-is-missing.jpg",
+       "label": "Ann: the way that is missing"
+      },
+      {
+       "file": ".tmp/journeys/seeker/009-the-first-gap-is-closed.jpg",
+       "label": "Ann: the first gap is closed"
+      },
+      {
+       "file": ".tmp/journeys/seeker/010-the-coin-is-home.jpg",
+       "label": "Ann: the coin is home"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "nerve",
+     "title": "Solves the trial of nerve",
+     "state": "passed",
+     "ms": 172434,
+     "proofs": [
+      "Ann has driven the Mile in 61.9 s, and stopped on the way",
+      "Ann has earned the quarter of nerve"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/011-across-the-line.jpg",
+       "label": "Ann: across the line"
+      },
+      {
+       "file": ".tmp/journeys/seeker/012-the-hatch.jpg",
+       "label": "Ann: the hatch"
+      },
+      {
+       "file": ".tmp/journeys/seeker/013-the-end-of-the-chute.jpg",
+       "label": "Ann: the end of the chute"
+      },
+      {
+       "file": ".tmp/journeys/seeker/014-the-quarter-of-nerve.jpg",
+       "label": "Ann: the quarter of nerve"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "fourth",
+     "title": "Is given the fourth quarter by somebody else",
+     "state": "passed",
+     "ms": 69080,
+     "proofs": [
+      "Bob has found the first trace, too",
+      "with three quarters nothing begins",
+      "Ann has a fourth quarter, and the name on it is Bob",
+      "Bob has given his away, once and for good"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/015-three-of-four.jpg",
+       "label": "Ann: three of four"
+      },
+      {
+       "file": ".tmp/journeys/seeker/016-what-it-means-to-give-it.jpg",
+       "label": "Bob: what it means to give it"
+      },
+      {
+       "file": ".tmp/journeys/seeker/017-a-quarter-is-held-out.jpg",
+       "label": "Ann: a quarter is held out"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "finale",
+     "title": "Starts the last cabinet",
+     "state": "passed",
+     "ms": 27003,
+     "proofs": [
+      "what Ann answered is a world of her own now",
+      "it is called \"The Long Way Home\" and belongs to her"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/seeker/018-one-after-the-other.jpg",
+       "label": "Ann: one after the other"
+      },
+      {
+       "file": ".tmp/journeys/seeker/019-the-question.jpg",
+       "label": "Ann: the question"
+      },
+      {
+       "file": ".tmp/journeys/seeker/020-the-long-way-home.jpg",
+       "label": "Ann: the long way home"
+      }
+     ],
+     "troubles": []
+    }
+   ]
+  },
+  {
    "at": "2026-12-24T12:00:00.000Z",
    "machine": {
     "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
@@ -1655,441 +2272,6 @@
      "notes": [],
      "pictures": [],
      "troubles": []
-    }
-   ]
-  },
-  {
-   "at": "2026-12-24T12:00:00.000Z",
-   "machine": {
-    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
-    "cores": 16,
-    "memoryGb": 30,
-    "system": "Windows_NT 10.0",
-    "node": "v24.13.1",
-    "load": 0.6,
-    "browsers": 2,
-    "busy": true,
-    "why": "60% of the processor was at work for others, 2 other browsers were drawing"
-   },
-   "size": [
-    1280,
-    720
-   ],
-   "quality": 2,
-   "only": null,
-   "id": "seeker",
-   "title": "5. Seeker",
-   "state": "failed",
-   "clean": true,
-   "ms": 111611,
-   "steps": [
-    {
-     "id": "arrival",
-     "title": "Arrives in the city Ida left behind",
-     "state": "passed",
-     "ms": 6747,
-     "proofs": [
-      "Ann is counted as a visitor of Overglass"
-     ],
-     "marks": {},
-     "notes": [],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/seeker/001-arrival.jpg",
-       "label": "Ann: arrival"
-      }
-     ],
-     "troubles": []
-    },
-    {
-     "id": "trace",
-     "title": "Finds a trace of Ida",
-     "state": "passed",
-     "ms": 5532,
-     "proofs": [
-      "the first trace is written down for Ann",
-      "it is written down once, also when she listens again"
-     ],
-     "marks": {},
-     "notes": [],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/seeker/002-the-tape.jpg",
-       "label": "Ann: the tape"
-      }
-     ],
-     "troubles": []
-    },
-    {
-     "id": "journal",
-     "title": "Opens the journal and reads it there",
-     "state": "passed",
-     "ms": 14573,
-     "proofs": [
-      "the journal says \"[button] One new message | Overglass, the terrace  @804,233 (open)\", and that is the only trace the server knows of her"
-     ],
-     "marks": {},
-     "notes": [],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/seeker/003-the-journal.jpg",
-       "label": "Ann: the journal"
-      }
-     ],
-     "troubles": []
-    },
-    {
-     "id": "memory",
-     "title": "Solves the trial of memory",
-     "state": "failed",
-     "ms": 84759,
-     "proofs": [
-      "nobody gets past the shutter who has not been in the four rooms"
-     ],
-     "marks": {},
-     "notes": [
-      "Ann saw: The Repair Shop | 80 | W | N | E | S | W | [button] Open the journal  @1235,80 | 4/7 | Make a world | M"
-     ],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/seeker/004-the-shutter-stays-down.jpg",
-       "label": "Ann: the shutter stays down"
-      },
-      {
-       "file": ".tmp/journeys/seeker/005-the-grey-corner.jpg",
-       "label": "Ann: the grey corner"
-      },
-      {
-       "file": ".tmp/journeys/seeker/006-memory-FAILED.jpg",
-       "label": "Ann: memory FAILED"
-      }
-     ],
-     "troubles": [],
-     "error": "Ann does not see it after 8 s: the sign of hunt:switch"
-    },
-    {
-     "id": "craft",
-     "title": "Solves the trial of craft",
-     "state": "unreached",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": []
-    },
-    {
-     "id": "nerve",
-     "title": "Solves the trial of nerve",
-     "state": "unreached",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": []
-    },
-    {
-     "id": "fourth",
-     "title": "Is given the fourth quarter by somebody else",
-     "state": "unreached",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": []
-    },
-    {
-     "id": "finale",
-     "title": "Starts the last cabinet",
-     "state": "unreached",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": []
-    }
-   ]
-  },
-  {
-   "at": "2026-12-24T12:00:00.000Z",
-   "machine": {
-    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
-    "cores": 16,
-    "memoryGb": 30,
-    "system": "Windows_NT 10.0",
-    "node": "v24.13.1",
-    "load": 0.13,
-    "browsers": 2,
-    "busy": true,
-    "why": "2 other browsers were drawing"
-   },
-   "size": [
-    1280,
-    720
-   ],
-   "quality": 2,
-   "only": null,
-   "id": "seeker",
-   "title": "5. Seeker",
-   "state": "failed",
-   "clean": true,
-   "ms": 82300,
-   "steps": [
-    {
-     "id": "arrival",
-     "title": "Arrives in the city Ida left behind",
-     "state": "passed",
-     "ms": 6122,
-     "proofs": [
-      "Ann is counted as a visitor of Overglass"
-     ],
-     "marks": {},
-     "notes": [],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/seeker/001-arrival.jpg",
-       "label": "Ann: arrival"
-      }
-     ],
-     "troubles": []
-    },
-    {
-     "id": "trace",
-     "title": "Finds a trace of Ida",
-     "state": "passed",
-     "ms": 5501,
-     "proofs": [
-      "the first trace is written down for Ann",
-      "it is written down once, also when she listens again"
-     ],
-     "marks": {},
-     "notes": [],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/seeker/002-the-tape.jpg",
-       "label": "Ann: the tape"
-      }
-     ],
-     "troubles": []
-    },
-    {
-     "id": "journal",
-     "title": "Opens the journal and reads it there",
-     "state": "passed",
-     "ms": 14599,
-     "proofs": [
-      "the journal says \"[button] One new message | Overglass, the terrace  @804,233 (open)\", and that is the only trace the server knows of her"
-     ],
-     "marks": {},
-     "notes": [],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/seeker/003-the-journal.jpg",
-       "label": "Ann: the journal"
-      }
-     ],
-     "troubles": []
-    },
-    {
-     "id": "memory",
-     "title": "Solves the trial of memory",
-     "state": "failed",
-     "ms": 56078,
-     "proofs": [
-      "nobody gets past the shutter who has not been in the four rooms"
-     ],
-     "marks": {},
-     "notes": [
-      "Ann saw: The Repair Shop | 80 | S | W | N | E | S | W | [button] Open the journal  @1235,80 | Now one of your own. All it needs is a name. | 4/7 | M | [button] E | Lift the shutter  @640,639"
-     ],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/seeker/004-the-shutter-stays-down.jpg",
-       "label": "Ann: the shutter stays down"
-      },
-      {
-       "file": ".tmp/journeys/seeker/005-memory-FAILED.jpg",
-       "label": "Ann: memory FAILED"
-      }
-     ],
-     "troubles": [],
-     "error": "Ann, walk 128.00 64.42: stopped 1.5 m short of the point: something is in the way"
-    },
-    {
-     "id": "craft",
-     "title": "Solves the trial of craft",
-     "state": "unreached",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": []
-    },
-    {
-     "id": "nerve",
-     "title": "Solves the trial of nerve",
-     "state": "unreached",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": []
-    },
-    {
-     "id": "fourth",
-     "title": "Is given the fourth quarter by somebody else",
-     "state": "unreached",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": []
-    },
-    {
-     "id": "finale",
-     "title": "Starts the last cabinet",
-     "state": "unreached",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": []
-    }
-   ]
-  },
-  {
-   "at": "2026-12-23T12:00:00.000Z",
-   "machine": {
-    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
-    "cores": 16,
-    "memoryGb": 30,
-    "system": "Windows_NT 10.0",
-    "node": "v24.13.1",
-    "load": 0.94,
-    "browsers": 3,
-    "busy": true,
-    "why": "94% of the processor was at work for others, 3 other browsers were drawing"
-   },
-   "size": [
-    1280,
-    720
-   ],
-   "quality": 2,
-   "only": null,
-   "id": "seeker",
-   "title": "5. Seeker",
-   "state": "incomplete",
-   "clean": true,
-   "ms": 5741,
-   "steps": [
-    {
-     "id": "arrival",
-     "title": "Arrives in the city Ida left behind",
-     "state": "passed",
-     "ms": 5741,
-     "proofs": [
-      "Ann is counted as a visitor of Overglass"
-     ],
-     "marks": {},
-     "notes": [],
-     "pictures": [
-      {
-       "file": ".tmp/journeys/seeker/001-arrival.jpg",
-       "label": "Ann: arrival"
-      }
-     ],
-     "troubles": []
-    },
-    {
-     "id": "trace",
-     "title": "Finds a trace of Ida",
-     "state": "absent",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": [],
-     "error": "Missing: the service \"hunt\". Not written: where the first trace lies. The proof has to be hunt:clue for Ann, once and never twice."
-    },
-    {
-     "id": "journal",
-     "title": "Opens the journal and reads it there",
-     "state": "absent",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": [],
-     "error": "Missing: the service \"hunt\". Not written: what the journal (key J) shows of a clue."
-    },
-    {
-     "id": "nerve",
-     "title": "Solves the trial of nerve",
-     "state": "absent",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": [],
-     "error": "Missing: the service \"hunt\", the service \"race\", the world \"chutes\". Not written: how it is solved. The proof has to be hunt:quarter for Ann, after a race:mile."
-    },
-    {
-     "id": "memory",
-     "title": "Solves the trial of memory",
-     "state": "absent",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": [],
-     "error": "Missing: the service \"hunt\", the world \"repair-shop\". Not written: how it is solved. The proof has to be hunt:quarter for Ann."
-    },
-    {
-     "id": "craft",
-     "title": "Solves the trial of craft",
-     "state": "absent",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": [],
-     "error": "Missing: the service \"hunt\", the world \"unfinished\". Not written: how it is solved. The proof has to be hunt:quarter for Ann."
-    },
-    {
-     "id": "fourth",
-     "title": "Is given the fourth quarter by somebody else",
-     "state": "absent",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": [],
-     "error": "Missing: the service \"hunt\". Not written: how it is handed over. The proof has to be hunt:given from Bob to Ann, and that Ann could not use her own."
-    },
-    {
-     "id": "finale",
-     "title": "Starts the last cabinet",
-     "state": "absent",
-     "ms": 0,
-     "proofs": [],
-     "marks": {},
-     "notes": [],
-     "pictures": [],
-     "troubles": [],
-     "error": "Missing: the service \"hunt\". Not written: where it stands. The proof has to be hunt:finale for Ann, and refused with three quarters."
     }
    ]
   }

@@ -3,6 +3,7 @@
 // when the hand lets go or rests. So a friend who moves or removes the same thing can never leave two truths behind.
 import { BODY } from '../../../../shared/constants.js';
 import { FAR, TONE } from '../../shared/ids.js';
+import { forGlass } from '../place/signs.js';
 import { AXIS_TONE } from '../handles.js';
 import { createJoin } from './join.js';
 import { createRow } from './row.js';
@@ -16,6 +17,7 @@ const OVER = 1.006;                    // the ghost is a little larger than what
 const KEYS = ['x', 'y', 'z', 'yaw', 'scale'];
 const AS_NEW = Object.freeze({ data: Object.freeze({}), scale: 1 });        // one object, so that a ghost at rest is seen to be the same
 const AXES = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+const SOLID = { solid: true };         // for a ray that looks for something to stand on
 
 const percent = v => `${Math.round(v * 100)} %`;
 
@@ -27,17 +29,17 @@ export function createThings(app, core, { looks, tag, form, plate }) {
   const titleOf = type => reg.props.get(type)?.title ?? 'Thing';
   const inHand = () => { const s = core.selected(); return s?.kind === 'prop' ? s : null; };
   const lookOf = type => looks.get(type) ?? AS_NEW;
-  const onTop = () => app.input.held('sprint');
+  let stack = false;                                                          // with fingers, which have no key to hold: chosen in the line of buttons
+  const onTop = () => app.input.held('sprint') || (stack && core.glass);
   const bounds = () => app.voxels.world.size;
   const inside = (x, y, z) => { const [sx, sy, sz] = bounds(); return x >= 0 && y >= 0 && z >= 0 && x < sx && y < sy && z < sz; };
-  /** The ground below a point. What one can walk through carries nothing, so there the blocks below it count. */
+  /** The ground below a point. What one can walk through carries nothing, so there whatever is solid below it counts: a floor, or a table. */
   function floor(x, y, z, far) {
-    let hit = app.physics.ray([x, y, z], [0, -1, 0], far);
-    if (hit?.prop && reg.props.get(hit.prop.type)?.colliders === 'none') hit = app.physics.ray([x, y, z], [0, -1, 0], far, { props: false });
+    const hit = app.physics.ray([x, y, z], [0, -1, 0], far, SOLID);
     return hit ? hit.point[1] : null;
   }
   const stateOf = p => ({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, scale: p.scale });
-  const refuse = text => { audio.play('build:no'); tag.say(text, true, SAY); };
+  const refuse = text => { audio.play('build:no'); tag.say(forGlass(core, text), true, SAY); };
 
   /** The kernel compares the whole description of a ghost each time, so it is asked only when something is different. */
   function ghost(type, p, scale, data, ok) {
@@ -270,6 +272,8 @@ export function createThings(app, core, { looks, tag, form, plate }) {
   const SELECTED = new Set(['turn', 'turnBack', 'shape', 'remove', 'all', 'copy', 'left', 'right', 'further', 'closer', 'up', 'down']);
   const tool = {
     id: 'things', title: 'Things', icon: 'armchair', order: 40, takes: 'prop',
+    // With fingers a fence is drawn, and everything else is carried until the finger lets go.
+    glass: { ways: ['Put down', 'Take away'], hold: () => { const hand = inHand(); return core.way === 'main' && hand && aim.kind !== 'prop' && row.step(hand.def, 1) ? 'draw' : 'carry'; }, tells: way => (way === 'alt' ? 'Tap a thing to take it away.' : sel !== null ? 'Pull an arrow, or turn the ring.' : inHand() ? 'Tap to put it down. Tap a thing to change it.' : 'Choose a thing on the shelf, or tap one to change it.') },
     enter() { hover = null; spot.ok = false; },
     exit() { row.cancel(); join.clear(); letGo(); ghost(null); light(null); hover = null; tag.hide(); },
     arrows: () => sel !== null,
@@ -288,7 +292,7 @@ export function createThings(app, core, { looks, tag, form, plate }) {
         putDown();
       } else if (!e.down) return;
       else if (e.button === 'pick') { if (core.pick?.()) audio.play('ui:tab'); } else if (over) takeAway(over);
-      else if (sel !== null) { audio.play('ui:close'); letGo(); }
+      else if (sel !== null) { audio.play('ui:close'); letGo(); } else refuse('There is no thing to take away.');
     },
     wheel(step, e) {
       if (!e.shift) return false;
@@ -310,17 +314,17 @@ export function createThings(app, core, { looks, tag, form, plate }) {
     hud() {
       if (form.isOpen) return [];                                              // the keys belong to the form now
       if (row.on) return [{ keys: [], text: 'Let go to put down', press: 'build.main' }, { keys: ['build.alt'], text: 'Cancel' }];
-      const grid = { keys: ['build.extra'], text: snapWord() }, size = app.input.device === 'touch' ? [] : [{ keys: ['Shift', 'Wheel'], text: 'Size' }];
+      const grid = { keys: ['build.extra'], text: snapWord() }, size = [{ keys: ['Shift', 'Wheel'], text: 'Size' }], top = core.glass ? [{ keys: [], text: 'Put on top', on: stack, run: () => { stack = !stack; } }] : [];
       if (dragging) return [{ keys: [], text: 'Let go to leave it there', press: 'build.main' }, grid];
       const pad = app.input.device === 'pad';
       if (sel !== null) {
         // A gamepad has one button for both: on a thing it takes away, beside it it lets go.
-        const end = pad ? [{ keys: ['build.alt'], text: aim.kind === 'prop' ? 'Take away' : 'Unselect' }] : [{ keys: ['build.remove'], text: 'Take away' }, { keys: ['build.all'], text: 'Unselect' }];
+        const end = pad ? [{ keys: ['build.alt'], text: aim.kind === 'prop' ? 'Take away' : 'Unselect' }] : [...(core.glass ? [] : [{ keys: ['build.remove'], text: 'Take away' }]), { keys: ['build.all'], text: 'Unselect' }];          // the switch for thumbs says it already
         return [handles.hover ? { keys: ['build.main'], text: 'Hold and look' } : { keys: ['build.shape'], text: 'Change it' }, { keys: ['build.turn'], text: 'Turn' }, ...size, grid, ...end];
       }
-      if (aim.kind === 'prop') return [{ keys: ['build.main'], text: 'Select' }, { keys: ['build.alt'], text: 'Take away' }, { keys: ['build.pick'], text: 'Take one like this' }, ...(pad && !onTop() ? size : []), ...(app.input.device === 'touch' ? [] : [{ keys: ['sprint'], text: 'Put on top' }])];
+      if (aim.kind === 'prop') return [{ keys: ['build.main'], text: 'Select' }, { keys: ['build.alt'], text: 'Take away' }, { keys: ['build.pick'], text: 'Take one like this' }, ...(pad && !onTop() ? size : []), ...(core.glass ? [] : [{ keys: ['sprint'], text: 'Put on top' }])];
       if (!inHand()) return [{ keys: ['panel.build.shelf'], text: 'Choose a thing' }];
-      return [{ keys: ['build.main'], text: join.on ? 'Put down and join' : row.step(inHand().def, 1) ? 'Put down, hold for a row' : 'Put down' }, { keys: ['build.turn'], text: 'Turn' }, ...size, grid];
+      return [{ keys: ['build.main'], text: join.on ? 'Put down and join' : row.step(inHand().def, 1) ? 'Put down, hold for a row' : 'Put down' }, { keys: ['build.turn'], text: 'Turn' }, ...size, grid, ...top];
     },
   };
 

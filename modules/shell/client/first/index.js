@@ -2,12 +2,13 @@
 // The server knows which steps are taken. This file listens, waits for a quiet moment, and speaks through the objective line and big().
 import { ORDER } from '../../../../shared/constants.js';
 import { MSG, TOLD } from '../../shared/ids.js';
-import { OWN_DOOR, PRIZE, VISIT, stepOf } from '../../shared/steps.js';
+import { OWN_DOOR, PRIZE, stepOf } from '../../shared/steps.js';
 import { inRound } from '../lib.js';
 import { createGuide, services } from './guide.js';
 import { createPanel } from './panel.js';
+import { watchUse } from './using.js';
 
-const LINE = 'shell.first', PRIORITY = 10;
+const LINE = 'shell.first', PRIORITY = -1;       // below everybody: the journal, the lever of the machine, whatever somebody has begun. The guide goes on when they are done
 const EVERY = 8;                  // frames between two looks at what is going on
 const WALKED = 8;                 // metres that count as having walked
 const ARRIVED = 2.8;              // or this close to where the mark points, after at least a few steps
@@ -20,8 +21,12 @@ const AFTER_FINALE_MS = 3500;     // after the last sign: modules/worlds asks wh
 const REST_MS = 8000;             // of quiet after the last sign, before the badge for the whole tour may come
 const RETRY_MS = 5000;
 const READ_MS = 10000;            // after this long the line has been read and draws back
-const VISIT_MS = 40000;           // of looking around in a world of somebody else, before the guide goes on
-const AT_HAND = 7;                // metres: with a use sign on the screen, whoever is this close has found it, and the mark would lie on its name
+const VISIT_MS = 20000;           // in a world of somebody else before the guide goes on, whether its sentence about looking around could be seen or not. Whoever uses or plays something there has looked
+const INDOORS = 12;               // metres from the way in of the Repair Shop: its doorways stand behind that
+// Races, fights, courses and letters say so on the root. A cart that only stands around counts as well: whoever sits in it wants the road.
+const HANDS_FULL = '.is-racing, .race-drive-on, .arena-fights, .arena-asks, .motion-runs, .hunt-traces-reading';
+const COVERS = ['.social-ask', '[data-hud="shell.hint.small"]'];
+const AT_HAND = 7;               // metres: with a use sign on the screen, whoever is this close has found it, and the mark would lie on its name
 const STOOD = 6;                  // metres from one's own door that count as having stood in front of it
 const DOOR_MS = 6500;             // for the one sentence that is said there
 const PRAISED_MS = 4800;          // after a step whose badge is the praise: first its sign, then the next sentence
@@ -34,10 +39,13 @@ export function create(shell) {
   const cheers = [];              // steps done that have not been praised yet: { id, at }
   let finale = false, closing = false, resting = false, noise = 0, quietAt = 0, cheerEnds = 0, shown = '', frame = 0;
   let px = NaN, pz = NaN, sampled = 0, walked = 0, walkSent = -Infinity;
+  let telling = false;            // the server is hearing of the first thing used
   let waiting = false;            // for the first word of the server after an arrival: what it said before was about another place
   let news = '', readFor = 0, spoke = 0;                     // what the line is about, how long it has stood there in full, when it was last looked at
-  let arrived = 0, rang = -Infinity, ringing = -Infinity;    // since when nothing else has the ear, when the telephone began, when its mark was last seen
-  let place = '', visitFor = 0, stood = false;               // the world we are in, how long we have been asked to look around in it
+  let arrived = 0, rang = null, ringing = -Infinity;    // since when nothing else has the ear, when the telephone began, when its mark was last seen
+  let place = '', visitFor = 0, visitAt = 0, stood = false;  // the world we are in, how long we have been in it, when that was last counted
+  let came = null;                // [x, z] where we came in
+  let call = false;               // the line speaks of the telephone
 
   /** One celebration at a time: a badge comes with a sign of its own. */
   const pinned = step => !!step.pin && !!app.tryUse('accounts') && !!app.reg.kind?.('badges')?.has(step.pin);
@@ -64,6 +72,12 @@ export function create(shell) {
   const did = step => app.net.request(MSG.did, { step }).then(hear, err => { if (!err.offline) app.log.warn(`"${step}" was not counted:`, err.message); });
   const turn = on => app.net.request(MSG.tour, { on }).then(hear);
   const panel = createPanel(shell, { guide, turn });
+  const using = watchUse(app, () => {
+    visitFor = Infinity;
+    if (!shell.tour || shell.tour.done.includes('use') || telling) return;
+    telling = true;
+    did('use').finally(() => { telling = false; });
+  });
 
   // ── the line on the screen ──────────────────────────────────────────────
   function say(text, more = {}) {
@@ -85,13 +99,14 @@ export function create(shell) {
     const mode = app.store.get('mode'), passed = Math.min(1000, now - spoke);
     spoke = now;
     if (making) return 'full';
-    if (mode !== 'play' || app.player.mode === 'seat' || app.interact.current()) return 'dots';
-    if (!app.ui.root.querySelector('.social-ask')) readFor += passed;                       // a question is read first, and on a phone held sideways it hides the line
+    if (mode !== 'play' || app.player.mode === 'seat' || (app.interact.current() && step.id !== 'walk')) return 'dots';      // people stand where one arrives, and their sign may not swallow the very first sentence
+    if (!COVERS.some(q => app.ui.root.querySelector(q))) readFor += passed;                 // a question or a hint is read first, and on a small screen it hides the line
     if (step.id === 'walk' || readFor < READ_MS) return 'full';                             // whoever has not walked yet still needs the keys
     return at ? 'dots' : 'short';
   }
 
   function tell(step, now, lamps) {
+    if (called()) { call = true; say(step.ring, { keys: step.keys, step: lamps }); return; }
     const { text, short, label, keys, at, making } = guide.line(step, now, shell.tour.home);
     const found = at && app.interact.current() && guide.distance() < AT_HAND;
     say(text, { label, keys, at: found ? null : at, short, form: formOf(step, at, now, making), step: lamps });
@@ -133,9 +148,9 @@ export function create(shell) {
 
   /** One celebration at a time: the badge for the tour comes when signs, questions and messages have been away for a while. */
   function rest(now) {
-    const { floor } = shell, { ui, store } = app;
+    const { floor } = shell, { ui } = app;
     floor.look();
-    if (ui.anyOpen() || ui._filming?.() || ui.root.classList.contains('has-banner') || store.get('logic.game') || inRound(shell) || now < cheerEnds) noise = now;
+    if (ui.anyOpen() || ui._filming?.() || ui.root.classList.contains('has-banner') || busy() || now < cheerEnds) noise = now;
     if (now - noise < REST_MS || !floor.free(REST_MS)) return;
     resting = false;
     did(TOLD.rest);
@@ -145,15 +160,21 @@ export function create(shell) {
   function outspoken(now) {
     if (shell.floor.speaking) return true;
     if (shell.marked(PHONE.mark)) {
-      if (now - ringing > PHONE.rings) rang = now;
+      rang ??= now;                                            // once for each arrival: a page that was read for a while does not make it a new call
       ringing = now;
-      return now - rang < PHONE.rings || phone(PHONE.at);
+      return (now - rang < PHONE.rings && !called()) || (phone(PHONE.at) && !elsewhere());
     }
     if (now - ringing < PHONE.after) return true;              // picked up: the voice needs a moment to begin
     return now - arrived < PHONE.first && ringing < arrived && shell.tour.done.length <= PHONE.new && phone(PHONE.near);       // it needs a moment to ring for somebody new
   }
   /** Does the machine that rings stand so close? */
   const phone = metres => app.props.all(PHONE.prop).some(p => p.data?.trace === PHONE.trace && Math.hypot(p.x - app.player.x, p.y - app.player.y, p.z - app.player.z) < metres);
+
+  /** It rings, and somebody who has not walked yet stands a few metres away: then the first sentence is the way to it, with the keys that walk. */
+  const called = () => shell.tour.state === 'on' && shell.tour.step === 'walk' && shell.marked(PHONE.mark) && phone(PHONE.near) && (!phone(PHONE.at) || elsewhere());
+
+  /** Beside the telephone stands a telescope: whoever has that at hand is not about to pick up. */
+  function elsewhere() { const id = app.interact.current()?.id; return !!id && app.props.get(id.replace('prop:', ''))?.type !== PHONE.prop; }
 
   /** Praise grows old only while it could have been said. */
   const fresh = now => { for (const c of cheers) c.at = now; };
@@ -162,6 +183,7 @@ export function create(shell) {
     const { tour } = shell;
     if (now < cheerEnds) return;
     closing = false;
+    if (call && !called()) { call = false; silence(); }      // whoever stands before it, or has picked it up, needs no more words about it
     if (outspoken(now) && (!shown || cheers.length)) return;
     while (cheers.length && now - cheers[0].at > STALE_MS) cheers.shift();
     if (cheers.length) { cheer(stepOf(cheers.shift().id), now); return; }
@@ -169,8 +191,7 @@ export function create(shell) {
     if (tour.state !== 'skipped' && !tour.seen && !shell.goal && guide.ownDoor(now)) { if (shell.marked(RING_DOOR)) silence(); else showDoor(now); return; }       // one mark for one door
     const step = tour.state === 'on' ? stepOf(tour.step) : null;
     if (!step) { silence(); return; }
-    if (guide.visiting() && !tour.liked && visitFor < VISIT_MS && typeof app.tryUse('worlds')?.page === 'function') {
-      visitFor += news === VISIT.id ? Math.min(1000, now - spoke) : 0;
+    if (foyer() || (guide.visiting() && !tour.liked && visitFor < VISIT_MS && typeof app.tryUse('worlds')?.page === 'function')) {
       tell(guide.visit(), now, count(tour));
       return;
     }
@@ -183,7 +204,8 @@ export function create(shell) {
     px = x; pz = z; sampled = now;
     if (!(d > 0) || dt <= 0 || d / dt > TOO_FAST || mode === 'seat' || alive === false) return;
     walked += d;
-    if ((walked < WALKED && !(walked > 3 && shell.tour.step === 'walk' && guide.distance() < ARRIVED)) || now - walkSent < RETRY_MS) return;
+    const there = shell.tour.step === 'walk' && ((walked > 3 && guide.distance() < ARRIVED) || (walked > 0.8 && shell.marked(PHONE.mark) && phone(PHONE.at)));
+    if ((walked < WALKED && !there) || now - walkSent < RETRY_MS) return;
     walkSent = now;
     did('walk');
   }
@@ -191,8 +213,10 @@ export function create(shell) {
   function arrive() {
     const id = app.store.get('world')?.id ?? '';
     if (id !== place) { place = id; visitFor = 0; }
+    visitAt = performance.now();
     quietAt = performance.now() + SETTLE_MS;
     arrived = performance.now();
+    rang = came = null;
     cheers.splice(0, cheers.length - 1);
     fresh(quietAt);
     px = pz = NaN;
@@ -201,19 +225,32 @@ export function create(shell) {
     if (stood) did(OWN_DOOR.id);                             // perhaps the line was gone when we stood there
   }
 
+  /** Just come into the Repair Shop, and not yet through one of its doorways. Nothing has begun there, and nobody else says a word. */
+  const foyer = () => guide.workshop() && visitFor < VISIT_MS && !!came && Math.hypot(app.player.x - came[0], app.player.z - came[1]) < INDOORS;
+
+  /** Something has begun that has its own words: a game, a race, a fight, a course, a letter in the hand, a trial of the Hunt. */
+  const busy = () => !!app.store.get('logic.game') || (foyer() ? shell.held() : inRound(shell)) || app.ui.root.matches(HANDS_FULL);
+
   const playing = () => { const mode = app.store.get('mode'); return !!mode && mode !== 'title' && mode !== 'travel' && !app.travel.busy; };
 
   function tick() {
-    if (++frame % EVERY || !shell.tour || !playing()) return;
+    using.key();
+    if (++frame % EVERY) return;
+    using.look();
+    if (!shell.tour || !playing()) return;
     const { tour } = shell, now = performance.now();
+    visitFor += Math.min(1000, now - visitAt);
+    visitAt = now;
+    came ??= [app.player.x, app.player.z];
     if (!tour.done.includes('walk') && tour.state !== 'finished') watchWalk(now);
     if (resting) rest(now);
-    if (app.store.get('logic.game') || inRound(shell)) { fresh(now); quietAt = Math.max(quietAt, now + AFTER_SIGN_MS); if (shown) silence(); return; }       // a game has its own goal, and so has a trial, a race or a fight
+    if (busy()) { visitFor = Infinity; fresh(now); quietAt = Math.max(quietAt, now + AFTER_SIGN_MS); if (shown) silence(); return; }
     if (tour.state !== 'on' && !finale && !cheers.length && now >= cheerEnds && (tour.state === 'skipped' || tour.seen || shell.goal || !guide.ownDoor(now))) { if (shown) silence(); return; }
     if (app.ui._filming?.() || app.ui.anyOpen() || app.ui.root.classList.contains('has-banner')) arrived = Math.max(arrived, now);       // the telephone holds back for the same things
     if (app.ui._filming?.()) { fresh(now); quietAt = Math.max(quietAt, now + AFTER_SIGN_MS); cheerEnds = 0; if (shown) silence(); return; }       // a scene, or a look through the telescope: what was said before is over
     if (app.ui.root.classList.contains('has-banner')) { quietAt = Math.max(quietAt, now + (closing ? AFTER_FINALE_MS : AFTER_SIGN_MS)); if (now < cheerEnds) cheerEnds = Math.max(cheerEnds, now + CHEER_MS / 2); else cheers.length = 0; return; }      // a sign hides the line: nothing is said behind it
-    if (now >= quietAt && !waiting && !app.ui.anyOpen()) speak(now);
+    if (app.ui.anyOpen()) fresh(now);                        // whoever reads for a minute what a thing opened is still told that it counted
+    else if (now >= quietAt && !waiting) speak(now);
   }
 
   shell.praising = () => finale || cheers.length > 0 || performance.now() < cheerEnds;

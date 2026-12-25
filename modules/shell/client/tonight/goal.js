@@ -2,6 +2,7 @@
 // first stands before its entrance, and moves on to the door in there once somebody is close. Arriving takes it away; the field stays open.
 import { STEPS, VISIT } from '../../shared/steps.js';
 import { fieldOf } from '../../shared/tonight.js';
+import { createSight } from '../first/sight.js';
 import { actionOn } from '../lib.js';
 
 const LINE = 'shell.tonight', PRIORITY = 11;       // above the guide, below whatever happens right now
@@ -32,7 +33,7 @@ export function throughHouse(door, hall) {
 }
 
 export function createGoal(shell, { card }) {
-  const { app, api, memory } = shell, at = [0, 0, 0];
+  const { app, api, memory } = shell, at = [0, 0, 0], sight = createSight(app);
   let goal = null;                 // { id, path: [[x, y, z]], leg, text, short, label, keys, since, looked, end: when the last sentence goes }
   let drawn = '';
 
@@ -54,7 +55,7 @@ export function createGoal(shell, { card }) {
   // ── where a field is ────────────────────────────────────────────────────
   /** A door into the world of somebody else. Worlds of people before those of the house: somebody is waiting for that heart. */
   function doorOfOthers() {
-    const mine = shell.tour?.novisit ?? [], doors = app.props.all('core:portal').filter(p => p.data?.world && !mine.includes(p.data.world));
+    const mine = shell.tour?.novisit ?? [], doors = app.props.all('core:portal').filter(p => p.data?.world && !mine.includes(p.data.world) && !sight.hooded(p));
     const { house = [] } = card(), people = doors.filter(p => p.data.world.startsWith('w_') && !house.includes(p.data.world));
     return nearest(people.length ? people : doors.filter(p => p.data.world.startsWith('show:') || house.includes(p.data.world)));
   }

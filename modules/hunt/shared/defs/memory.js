@@ -40,7 +40,12 @@ const SHAPES = {
   lamp: { size: [0.7, 1.8, 0.7], colliders: 'none', data: { kind: 'bench', on: false }, schema: { kind: ['bench', 'standing', 'ceiling'], on: yes } },
 };
 const BURN = { bench: 'Light the bench lamp', standing: 'Light the standing lamp', ceiling: 'Light the ceiling lamp' };
-const touch = (shape, use, range = 2.6) => ({ ...SHAPES[shape], use, range });
+/**
+ * Metres within which everything in the last room can be used, the same for all of them. The room is small: with a shorter arm one looked at the chair from the
+ * middle of it, the chair was just out of reach, and E turned the hands of the clock.
+ */
+export const REACH = 3.8;
+const touch = (shape, use) => ({ ...SHAPES[shape], use, range: REACH });
 
 export const PROPS = [
   // ── the workshop ────────────────────────────────────────────────────────
@@ -49,7 +54,7 @@ export const PROPS = [
   still('tools', 'Tools in their outlines', [2.6, 1.5, 0.14], { ...wall, data: { board: '#3b7672' }, schema: { board: color } }),
   still('odds', 'Shelf of things to be mended', [2.8, 2.3, 0.6], { colliders: [{ c: [0, 1.15, 0.3], h: [1.4, 1.15, 0.3] }], mount: 'wall' }),
   still('kettle', 'Kettle', [0.36, 0.36, 0.3], { colliders: 'none' }),
-  still('shade', 'Lamp over the bench', [1.1, 3, 1.1], { colliders: 'none', light: { rgb: [15, 11, 6], at: [0, -0.4, 0] } }),
+  still('shade', 'Lamp over the bench', [1.1, 3, 1.1], { colliders: 'none', light: { rgb: [12, 9, 6], at: [0, -0.4, 0] } }),
   moving('screen-door', 'Doorway of a memory', [4.2, 4.6, 0.8], {
     colliders: [{ c: [-1.75, 1.6, 0.2], h: [0.3, 1.6, 0.3] }, { c: [1.75, 1.6, 0.2], h: [0.3, 1.6, 0.3] }, { c: [0, 3.75, 0.2], h: [2.05, 0.6, 0.35] }],
     data: { room: '', title: '', color: '#ff9a52' }, schema: { room: text, title: text, color },
@@ -79,16 +84,16 @@ export const PROPS = [
   still('tape', 'Tape recorder', [0.46, 0.2, 0.34], { colliders: 'none', use: 'Play the tape', range: 2.6 }),
 
   // ── the last room ───────────────────────────────────────────────────────
-  still('evening-clock', 'Clock', SHAPES.clock.size, touch('clock', 'Turn the hands', 3)),
+  still('evening-clock', 'Clock', SHAPES.clock.size, touch('clock', 'Turn the hands')),
   still('evening-cups', 'Tray', SHAPES.cups.size, touch('cups', 'Set out the cups')),
   still('evening-seat', 'Chair', SHAPES.seat.size, touch('seat', 'Turn the chair')),
   still('evening-lamp', 'Lamp', SHAPES.lamp.size, touch('lamp', prop => BURN[prop?.data?.kind] ?? 'Light this lamp')),
-  still('evening-coin', 'Coin', [0.16, 0.16, 0.16], { colliders: 'none', use: 'Move the coin', range: 2.6, data: { hang: 0 }, schema: { hang: 'int:0..2' } }),
+  still('evening-coin', 'Coin', [0.16, 0.16, 0.16], { colliders: 'none', use: 'Move the coin', range: REACH, data: { hang: 0 }, schema: { hang: 'int:0..2' } }),
   still('corner-bits', 'Cash box and hook', [1.6, 1.2, 0.5], { ...wall }),
   still('tag', 'Inventory tag', [0.24, 0.3, 0.05], { colliders: 'none', data: { text: 'ITEM 0417' }, schema: { text } }),
   moving('tube', 'Regulation light', [2.4, 0.2, 0.3], { colliders: 'none', light: { rgb: [7, 10, 13], at: [0, -0.4, 0] } }),
   still('order', 'Notice of Amalgamated Amusements', [1.3, 0.9, 0.06], wall),
-  still('switch', 'Light switch', [0.3, 0.44, 0.16], { ...wall, use: 'Pull the switch', range: 2.4 }),
+  still('switch', 'Light switch', [0.3, 0.44, 0.16], { ...wall, use: 'Pull the switch', range: REACH }),
   moving('left-quarter', 'The quarter of Memory', [0.3, 0.3, 0.3], { colliders: 'none', light: { rgb: [14, 10, 4], at: [0, 0.3, 0] } }),
 ];
 export const BLOCKS = [];
@@ -96,7 +101,7 @@ export const ITEMS = [];
 export const HELP = [
   {
     id: 'hunt:repair-shop', title: 'The Repair Shop', group: 'The Hunt',
-    body: 'Below the terrace of Overglass stands the lowest house of the city: the workshop of Ida Arkwright, kept as she left it, all but one room.\n\nFour doorways near the bench lead into her memories. Behind the grey shutter is her own room, which Amalgam has tidied. The shutter opens for you once you have been in all four memories.\n\nYou can go in alone. If a friend stands beside you when you lift the shutter, they are asked to come along, and what one of you moves the other sees.',
+    body: 'Below the terrace of Overglass stands the lowest house of the city: the workshop of Ida Arkwright, kept as she left it, all but one room.\n\nFour doorways near the bench lead into her memories, and the pale boards run past all of them. Behind the grey shutter is her own room, which Amalgam has tidied. The shutter opens for you once you have been in all four memories.\n\nYou can go in alone. If a friend stands beside you when you lift the shutter, they are asked to come along, and what one of you moves the other sees.',
   },
 ];
 export const GREY = TAPE.ash;

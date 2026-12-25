@@ -3,7 +3,7 @@
 //   c.on(what, fn)           what the server tells on its own, names in TELL of shared/messages.js
 //   c.mini                   miniatures: mesh, show, still (view.js)
 //   c.thumb(idOrCard)        -> Promise<url> of a 16:9 picture: the owner's cover, the poster of a house world (posters.js), or a miniature in the world's own light
-//   c.picture(card, attrs)   an element that shows this picture as soon as it can be seen
+//   c.picture(card, attrs)   an element that shows this picture as soon as it can be seen. A poster is painted right into it, sharp in every size and without a wait
 //   c.heart(card)            the like button
 //   c.go(card)               closes everything and travels there
 //   c.changed(card)          tell the others that a card has news: bus event 'worlds:card' { card }
@@ -23,8 +23,8 @@ const PICTURES = 160;
 const freeMoment = () => new Promise(go => { if (globalThis.requestIdleCallback) requestIdleCallback(go, { timeout: 400 }); else setTimeout(go, 30); });
 
 export function createCore(app) {
-  const { ui } = app, { h, icon } = ui, pictures = new Map(), queue = [];
-  let drawing = false, eyes = null;
+  const { ui } = app, { h, icon } = ui, pictures = new Map(), queue = [], posters = [];
+  let drawing = false, eyes = null, hanging = false;
 
   const c = {
     app, parts: {}, mini: createMini(app),
@@ -107,9 +107,22 @@ export function createCore(app) {
   }
   c.thumb = async ref => thumbOf(typeof ref === 'string' ? (await c.ask('card', { world: ref })).card : ref);
 
+  /** Posters that can be seen: as many as fit into a few milliseconds at once, the rest with the next frames. */
+  function hang() {
+    hanging = false;
+    const end = performance.now() + 6;
+    while (posters.length && performance.now() < end) posters.shift()();
+    if (posters.length) { hanging = true; requestAnimationFrame(hang); }
+  }
+  function posterInto(el, canvas, paint) {
+    const wide = Math.round(Math.min(1600, Math.max(160, el.clientWidth * (globalThis.devicePixelRatio || 1))));
+    canvas.width = wide; canvas.height = Math.round(wide * COVER.h / COVER.w);
+    paint(canvas.getContext('2d'), canvas.width, canvas.height);
+  }
+
   c.picture = (card, attrs = {}) => {
-    const { zenith, horizon, ground } = card.sky;
-    const img = h('img', { alt: '', draggable: false }), el = h('div.worlds-picture', { ...attrs, style: { background: `linear-gradient(${zenith}, ${horizon} 72%, ${ground} 73%)`, ...attrs.style } }, img);
+    const { zenith, horizon, ground } = card.sky, paint = card.cover ? null : posterOf(card);
+    const img = paint ? h('canvas', { 'aria-hidden': 'true' }) : h('img', { alt: '', draggable: false }), el = h('div.worlds-picture', { ...attrs, style: { background: `linear-gradient(${zenith}, ${horizon} 72%, ${ground} 73%)`, ...attrs.style } }, img);
     img.addEventListener('load', () => el.classList.add('is-there'));
     eyes ??= new IntersectionObserver(seen => {
       for (const e of seen) {
@@ -118,7 +131,8 @@ export function createCore(app) {
         e.target.worldsShow?.();
       }
     }, { rootMargin: '120px' });
-    el.worldsShow = () => thumbOf(card).then(url => { img.src = url; }, () => {});                    // the sky of the world stays, which is a picture too
+    el.worldsShow = paint ? () => { posters.push(() => posterInto(el, img, paint)); if (!hanging) hang(); }
+      : () => thumbOf(card).then(url => { img.src = url; }, () => {});                    // the sky of the world stays, which is a picture too
     eyes.observe(el);
     return el;
   };
