@@ -31,6 +31,11 @@ test('a name that looks like another one is that name', async t => {
   for (const name of ['KerneI', 'lda', 'Adm1n', 'M0derator 3', 'GM', '\u041C\u041E\u0500', '\u13C0\u13B7']) assert.match((await guest(name)).json.error, /reserved/, name);
   for (const name of ['Captain Lull', 'Captain LuII', 'Captain LuII 2', 'Bo LarkIn', 'lmani Vesper']) assert.match((await guest(name)).json.error, /reserved/, `${name}: somebody who lives in the city`);
   for (const name of ['Lan', 'Lill', 'Luke', 'Paul L', 'Elia', 'Ella', 'KAI', 'Kal', 'Leila', 'Lella', 'Ali', 'All', 'Max 0', 'Max10', 'Boss 3']) assert.equal((await guest(name)).json.me?.name, name);
+  // Nor is a 1 between letters anything else than the letter it looks like. Behind a name it stays a number, unless that very name is there.
+  await s.client({ name: 'Carl', password: PASS });
+  await s.client({ name: 'Mira', password: PASS });
+  for (const [name, taken] of [['Car1', 'Carl'], ['M1ra', 'Mira'], ['1an', 'Ian'], ['Pau1', 'Paul'], ['C a r 1', 'Carl']]) assert.equal((await guest(name)).json.taken, taken, name);
+  for (const name of ['Bob 1', 'Room 12', 'Max 1', 'R2D1', 'Unit 1b']) assert.equal((await guest(name)).json.me?.name, name);
   const cat = await s.client({ name: 'Cat' });
   await assert.rejects(cat.request('me.update', { name: 'Boss\u{E0102}' }), /already has that name/);
   await assert.rejects(cat.request('me.update', { initials: '\u3164\u3164\u3164' }), /exactly three/);

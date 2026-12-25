@@ -11,6 +11,8 @@ import { reaches } from './room-reach.js';
 const MOST_INSTANCES = 50;
 const NEAR_MARK = 12, NEAR_SPAWN = 24;   // metres; see spotFor
 const KEEP_MS = 20000;                   // a kept place nobody came to is given away: TIME.reserve of modules/net, a test compares the two
+/** The same words for both: whoever guesses at addresses is not told what somebody calls a world they keep to themselves. Nobody guesses an id, so whoever asks for one hears which of the two it is. */
+const HIDDEN = 'That world is not here, or it is private. Its owner can invite you.';
 export const OPEN = /^main(-\d+)?$/;     // instances that fill up one after another
 
 export function createTravel(kernel, r) {
@@ -86,10 +88,10 @@ export function createTravel(kernel, r) {
 
   /** The room of a world somebody asked for, by id or by name in the address, after every check. Whoever asks twice gets only the last one. */
   async function route(user, ref, instance) {
-    const world = worlds.get(ref) ?? worlds.bySlug(ref) ?? fail('That world does not exist.');
+    const known = String(ref).startsWith('w_'), world = worlds.get(ref) ?? worlds.bySlug(ref) ?? fail(known ? 'That world does not exist.' : HIDDEN);
     const invited = instance && rooms.get(`${world.id}:${instance}`)?.members?.has(user.id);
     if (!invited && !worlds.can(user, world, 'visit', { instance })) {
-      fail(worlds._why() || (worlds.role(user.id, world.id) === 'banned' ? 'You are not welcome in this world any more.' : 'This world is private. Its owner can invite you.'));
+      fail(worlds._why() || (worlds.role(user.id, world.id) === 'banned' ? 'You are not welcome in this world any more.' : known ? 'This world is private. Its owner can invite you.' : HIDDEN));
     }
     // Whoever is in one copy and wishes for another one that is full stays, instead of arriving anew where they are.
     const here = r.where.get(user.id), wished = instance && OPEN.test(instance) ? rooms.get(`${world.id}:${instance}`) : null;

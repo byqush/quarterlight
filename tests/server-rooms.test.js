@@ -280,9 +280,10 @@ test('full rooms open another one, private rounds need an invitation, worlds can
   const home = await cat.next('world.enter', d => d.world.slug === 'overglass');
   assert.equal(home.role, 'visitor');
 
-  await assert.rejects(cat.enter('nowhere-at-all'), /does not exist/);
+  const nowhere = await cat.enter('nowhere-at-all').then(() => 'let in', err => err.message);
   worlds.update(world.id, { visibility: 'private' });
-  await assert.rejects(cat.enter(world.id), /private/);
+  assert.match(nowhere, /not here, or it is private/); assert.equal(await cat.enter(world.slug).then(() => 'let in', err => err.message), nowhere, 'the answer does not tell that there is such a world');
+  await assert.rejects(cat.enter(world.id), /This world is private/, 'nobody guesses an id'); await assert.rejects(cat.enter('w_nothing'), /does not exist/);
   worlds.setRole(world.id, cat.me.id, 'editor');
   await cat.enter(world.id, { at: [21, GROUND, 21] });
   assert.equal(cat.you.x, 21, 'near a mark');

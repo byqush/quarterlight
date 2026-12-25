@@ -80,6 +80,9 @@ function plainStrokesOf(name) {
   }).join('').replace(/[\s_-]+/g, '');
   return (/\p{L}/u.test(line) ? line.replace(/(?<!\p{Nd})0(?!\p{Nd})/gu, 'o').replace(/(?<=\p{Nd})[oO]+(?!\p{L})/gu, o => '0'.repeat(o.length)) : line).toLowerCase();       // and "1O" is 10
 }
+/** A single 1 among letters is read as an l or as an i: Car1 is Carl, M1ra is Mira. Every way in which such a name can be read, the name itself first. */
+const ONE = /(?<=\p{L}[\s_-]*)1(?!\p{Nd})|(?<!\p{Nd}[\s_-]*)1(?=[\s_-]*\p{L})/gu;
+const readings = name => { const text = bare(String(name)); return ONE.test(text) ? [name, text.replace(ONE, 'l'), text.replace(ONE, 'i')] : [name]; };
 /** One word out of Latin letters and signs of an alphabet that has the same ones. Nobody writes like that by accident. */
 const mixes = name => bare(name).replaceAll('\u03bc', '').split(/[\s_-]+/).some(word => /\p{Script=Latin}/u.test(word) && LOOKALIKE.test(word));       // the micro sign may stay
 const READ_AS = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's' };
@@ -169,6 +172,10 @@ export function createUsers(kernel) {
   const byName = name => live(rowByName(String(name)));
   /** Whoever would be mistaken for somebody of this name: accounts first. besides: the id of the person who wants it. Names from before may share a look, so there can be several. */
   function rowLike(name, besides = '') {
+    for (const reading of readings(name)) { const row = rowRead(reading, besides); if (row) return row; }
+    return null;
+  }
+  function rowRead(name, besides) {
     const { name_key: key, look, strokes, plain, plain_strokes: bars } = keysOf(name);
     return db.get(`SELECT * FROM users WHERE (name_key = ?1 OR look = ?2 OR strokes = ?3 OR plain = ?4 OR plain_strokes = ?5) AND gone IS NULL AND id <> ?6
       ORDER BY role = 'guest', name_key = ?1 DESC, plain = ?4 DESC, created LIMIT 1`, key, look, strokes, plain, bars, besides);
