@@ -51,7 +51,7 @@ It looks at everything, changes nothing, and names one thing to do.
 | The server crashed | It starts again by itself. After three crashes in five minutes it stops and offers the newest good copy |
 | It cannot save | The game and the window say why: the disk is full, or another program holds the file with the worlds. Put that right, and leave the server running until it says that it saves again |
 
-You need Windows 10 or 11, [Node.js](https://nodejs.org) 22.16 or newer, and a current browser. The graphics of an ordinary laptop are enough.
+You need Windows 10 or 11, [Node.js](https://nodejs.org) 22.16 or newer, and a current browser. The graphics of an ordinary laptop are enough. The page takes two to three gigabytes of memory: with 8 GB, close what you do not need.
 
 **[The guide](docs/GUIDE.md)** explains playing, building and looking after a server. In the game, **F1** has all keys and a handbook.
 

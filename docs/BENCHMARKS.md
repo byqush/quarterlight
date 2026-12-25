@@ -91,6 +91,9 @@ Time by which pictures of more than 24 ms were too long, in the first three seco
 | City to The Tuppenny | one picture of 250 ms | 0 |
 | Back to the city | one picture of 134 ms | 0 |
 
+Memory, measured for the first time. What the page lays on the graphics card, at 1600x900 and quality 2: 149 MB at the title, 373 MB in the city, 277 MB in The Tuppenny, 454 MB in The Chutes. The largest pieces are the pictures of the blocks (88 MB) and the light of the
+world (90 MB in the city, 160 MB in the largest worlds). On a computer whose graphics chip has no memory of its own, the browser needs two to three gigabytes for one page in all, most of it in its process for graphics. Ten pages at once fill a machine with 32 GB.
+
 The six journeys: Newcomer, Friends, Maker, Player, Seeker (the whole Hunt in 491 s) and Trouble run from beginning to end.
 
 ### 2026-12-24, judges, round 1: the whole platform played by ten

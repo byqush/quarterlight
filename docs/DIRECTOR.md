@@ -218,6 +218,6 @@ the director looks at it and saves a version in git.
 
 ### The last jury and the readers of the new code (started 2026-12-25, from commit c27e17a)
 
-- On the copy `.tmp/frozen/w4`. Jury: `.tmp/judges2-run.js` (script `.tmp/judges1.js`, arguments `.tmp/judges2-args.json`): the same ten characters as in round 1, played by agents who have seen none of it, then an editor.
+- On the copy `.tmp/frozen/w4`. Jury: `.tmp/judges2-run.js` (script `.tmp/judges1.js`, arguments `.tmp/judges2-args.json`; a first start with ten at once was stopped after eight minutes: their pages filled the memory of the machine, now five play at a time): the same ten characters as in round 1, played by agents who have seen none of it, then an editor.
 - Readers: `.tmp/readers4.js`: six read everything that was written or changed since commit 782d799, and an opponent for each tries to refute every finding by trying it out.
 - Afterwards one last round of repairs with `.tmp/round5.js`, then the final checks. Nothing new is built any more.

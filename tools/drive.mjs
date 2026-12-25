@@ -55,11 +55,16 @@ const side = deg => Math.abs(deg) < 8 ? 'ahead' : Math.abs(deg) > 172 ? 'behind'
 export const where = p => p.page.evaluate(() => window.__drive.where());
 
 export async function moveBy(p, dx, dy) {
-  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 40));
-  await p.page.evaluate(() => { window.__drive.ours = true; });
-  p.mouse = [p.mouse[0] + dx, p.mouse[1] + dy];
-  await p.page.mouse.move(...p.mouse, { steps });
-  await p.page.evaluate(() => { window.__drive.ours = false; });
+  // Firefox takes no movement beyond the edge of its window: there the hand goes in strokes and is put back in between, which the game does not see.
+  const strokes = p.edges ? Math.ceil(Math.max(Math.abs(dx) / p.size[0], Math.abs(dy) / p.size[1]) / 0.45) || 1 : 1;
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / strokes / 40));
+  for (let i = 0; i < strokes; i++) {
+    if (p.edges) await p.page.mouse.move(...(p.mouse = [p.size[0] / 2, p.size[1] / 2]));
+    await p.page.evaluate(() => { window.__drive.ours = true; });
+    p.mouse = [p.mouse[0] + dx / strokes, p.mouse[1] + dy / strokes];
+    await p.page.mouse.move(...p.mouse, { steps });
+    await p.page.evaluate(() => { window.__drive.ours = false; });
+  }
 }
 
 /** Catches the mouse like a person who clicks into the world. */
@@ -315,7 +320,7 @@ export async function enter(s, name, { as, world } = {}) {
   if (s.players.has(name)) throw new Error(`${name} is here already`);
   const { opts } = s, [width, height] = opts.size, t0 = Date.now();
   const context = await s.browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: opts.calm ? 'reduce' : 'no-preference', ...(opts.touch && { hasTouch: true, isMobile: true }) });
-  const page = await context.newPage(), p = { name, context, page, size: [width, height], mouse: [width / 2, height / 2], touch: opts.touch, fingers: new Map(), pads: new Set(), errors: [] };
+  const page = await context.newPage(), p = { name, context, page, size: [width, height], mouse: [width / 2, height / 2], edges: context.browser().browserType().name() === 'firefox', touch: opts.touch, fingers: new Map(), pads: new Set(), errors: [] };
   page.on('pageerror', err => p.errors.push(`uncaught ${err.stack || err.message}`));
   page.on('crash', () => p.errors.push('the page crashed'));
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') p.errors.push(`${m.type()}: ${m.text()}`); });

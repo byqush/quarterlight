@@ -1,7 +1,7 @@
 // One hidden browser that really uses the graphics chip, and players inside it.
 import fs from 'node:fs';
 import path from 'node:path';
-import { chromium } from 'playwright-core';
+import { chromium, firefox } from 'playwright-core';
 import { TMP, rel, sleep } from './lib-args.mjs';
 import { lockOneOf } from './lib-lock.mjs';
 
@@ -17,9 +17,13 @@ export const takeTurn = onWait => lockOneOf('browser', MAX_BROWSERS, {
   onWait: onWait ?? (() => console.error(`${MAX_BROWSERS} browsers are already running on this machine, waiting for a free place ...`)),
 });
 
-/** Starts Edge, or Chrome when there is no Edge, without waiting for a place: whoever calls this takes a turn while it draws. */
+/**
+ * Starts Edge, or Chrome when there is no Edge, without waiting for a place: whoever calls this takes a turn while it draws.
+ * Another browser for once: QL_BROWSER=C:/path/firefox.exe node tools/drive.mjs open me. A Firefox has no fingers and no gamepad here, only keys and mouse.
+ */
 export async function launch({ uncapped = false } = {}) {
-  const args = uncapped ? [...FLAGS, ...UNCAPPED] : FLAGS, problems = [];
+  const args = uncapped ? [...FLAGS, ...UNCAPPED] : FLAGS, problems = [], other = process.env.QL_BROWSER;
+  if (other) return /firefox/i.test(path.basename(other)) ? firefox.launch({ channel: 'moz-firefox', executablePath: other, headless: true }) : chromium.launch({ executablePath: other, headless: true, args });
   for (const channel of ['msedge', 'chrome']) {
     try { return await chromium.launch({ channel, headless: true, args }); } catch (err) { problems.push(`${channel}: ${err.message.split('\n')[0]}`); }
   }
