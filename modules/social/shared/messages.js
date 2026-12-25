@@ -6,7 +6,7 @@ export const CHANNELS = ['here', 'party', 'row', 'whisper'];
 export const RANKS = ['captain', 'keeper', 'member'];      // of a Row, highest first
 
 export const MOST = {
-  chat: 280, friends: 200, asks: 50, party: 8, rowMembers: 100, rowWorlds: 6, letters: 60, letterText: 600, gifts: 3, coins: 1000, voicePeers: 8,
+  chat: 280, friends: 200, asks: 50, party: 8, rowMembers: 100, rowWorlds: 6, letters: 60, letterText: 600, gifts: 3, coins: 1000, voicePeers: 8, elsewhere: 40,
 };
 
 export const TIME = {
@@ -35,7 +35,8 @@ export const MESSAGES = {
   'social.friend.cancel': { schema: { to: user }, rate: [20, 10] },
   'social.friend.drop': { schema: { id: user }, rate: [20, 10] },
   'social.friend.find': { schema: { name: 'string:2..20' }, rate: [10, 10] },
-  'social.join': { schema: { id: user }, rate: [6, 10] },                    // take me to this friend, party member or Row member
+  'social.elsewhere': { schema: none, rate: [10, 10] },                      // who is online in other worlds
+  'social.join': { schema: { id: user, yes: 'bool?' }, rate: [6, 10] },      // take me to this friend, party member or Row member. yes: they have asked me to come
   'social.call': { schema: { id: user }, rate: [10, 30] },                   // ask a friend to come here, or a whole party one after the other
   'social.share': { schema: { on: 'bool' }, rate: [10, 10] },                // may friends see which world I am in
 

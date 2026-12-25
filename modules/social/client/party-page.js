@@ -8,7 +8,9 @@ const SETTLE = 60;                       // ms: news that arrive together redraw
 export function createPartyPage(c, party) {
   const { app, kit } = c, { h, icon } = app.ui;
 
-  const placeText = p => ({ here: 'here with you', offline: 'lost the connection, the place is kept for a while' })[p.place.state] ?? (p.place.world ? `in ${p.place.world.name}` : 'in another world');
+  /** Somebody who travels is on the way, whatever the server still knows of the place they come from. The same while they are in this room and not yet in the picture. */
+  const placeText = p => (p.coming || (p.place.state === 'here' && !app.players.get(p.id)) ? 'on the way'
+    : ({ here: 'here with you', offline: 'lost the connection, the place is kept for a while' })[p.place.state] ?? kit.whereText(p.place));
   const markOf = p => ({ here: 'here', offline: 'off' })[p.place.state] ?? 'on';
   const capital = text => text[0].toUpperCase() + text.slice(1);
 
@@ -18,8 +20,8 @@ export function createPartyPage(c, party) {
     const call = () => c.friends.call(m.id, m.name), join = () => c.friends.join(m.id), here = `Ask ${m.name} to come here`;
     const ask = () => kit.button(null, call, { icon: 'megaphone', kind: 'ghost', title: here });
     if (leads) return [kit.button(`Take me to ${m.name}`, party.take, { kind: 'good' }), ask()];
+    if (m.coming) return [];                                    // their line says it
     if (!mine) return [m.place.join ? kit.button('Join', join, { kind: 'good', title: `Go to ${m.name}` }) : ask()];
-    if (m.coming) return [h('span.badge.warn', null, icon('footprints', 13), 'On the way')];
     const out = [m.follow ? kit.button('Bring here', () => party.request('bring', { id: m.id }), { kind: 'good', title: `Bring ${m.name} here` }) : kit.button('Ask to come', call, { title: here })];
     if (m.place.join) out.push(kit.button(null, join, { icon: 'door-open', kind: 'ghost', title: `Go to ${m.name}` }));
     return out;
@@ -44,7 +46,7 @@ export function createPartyPage(c, party) {
 
   function head(p, me) {
     const leader = p.members.find(m => m.id === p.leader), here = p.members.filter(m => m.place.state === 'here').length, left = MOST.party - p.members.length, mine = p.leader === me;
-    const together = here === p.members.length ? 'Everybody is here.' : here > 1 ? `${here} of ${p.members.length} are here with you.` : 'Everybody is somewhere else.';
+    const together = here === p.members.length ? 'Everybody is here.' : here > 1 ? `${here} of ${p.members.length} are here with you.` : p.members.some(m => m.id !== me && m.coming) ? 'Nobody else is here yet.' : 'Everybody is somewhere else.';
     const keep = (el, key) => { el.dataset.keep = key; return el; };
     return h('header.social-party-head', null,
       h('div.grow', null,

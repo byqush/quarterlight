@@ -4,6 +4,8 @@
 //   of(userId)        { id, leader, members: [userId] } or null
 //   together(a, b)    true when both are in the same party
 //   coming(userId)    the room this person is on the way to with the party, or null
+//   takes(host, guest)      id of the party of the host if this guest would join it by coming to them, or null: it is full, they travel with others, or a block stands in between
+//   along(host, guest, id)  the guest has come, and joins that party. When it does not take them any more, they are told, and stay beside the host
 //
 // A party is a thing of one evening. It lives in memory, and party-keep.js writes down who belongs to it, so that a restart separates nobody.
 // Each member has at most one trip on the way, and each timer belongs to a member, an invitation, a check or a party, so that whatever ends
@@ -395,15 +397,32 @@ export function createParty(s) {
     if (there && full(there)) fail('That party is full by now.');
     admit(there, me, i);
   }
-  /** They leave their old party, belong to this one, and are brought to its leader. p: null when it begins with this yes, to the invitation i. */
-  function admit(p, me, i = null) {
+  /**
+   * They leave their old party, belong to this one, and are brought to its leader. p: null when it begins with this yes, to the invitation i.
+   * brought: false for somebody who has just come to one of the party, and shall not be taken away from there again.
+   */
+  function admit(p, me, i = null, brought = true) {
     const { name } = k.users.get(me), before = mine.get(me);
     if (before) { knocks.met(p ? ids(p) : [i.from], p ? p.leader : i.from, me, before); remove(before, me, `${name} left the party.`); }
     p ??= begin(i.party, i.from);
     say(p, `${name} joined the party.`);
     enlist(p, me);
     changed(p);
-    fetch(p, me);
+    if (brought) fetch(p, me);
+  }
+  function takes(host, guest) {
+    const p = mine.get(host);
+    return p && !mine.has(guest) && !full(p) && !ids(p).some(id => s.blocked(id, guest)) ? p.id : null;
+  }
+  function along(host, guest, id) {
+    if (takes(host, guest) !== id) {                         // the card had said that the party is part of it
+      if (!mine.has(guest)) s.note(guest, `You came to ${s.nameOf(host)}, but not into the party: it has ended or changed since they asked.`);
+      return;
+    }
+    const p = parties.get(id), i = asked.get(`${id}>${guest}`);
+    if (i) withdraw(i);                                      // the same question a second time, and it is answered by now
+    knocks.take(p, guest);
+    admit(p, guest, null, false);
   }
   const knocks = createKnocks(s, {
     of: userId => mine.get(userId), by: id => parties.get(id), ids, full, invite, admit,
@@ -586,5 +605,6 @@ export function createParty(s) {
     of(userId) { const p = mine.get(userId); return p ? { id: p.id, leader: p.leader, members: ids(p) } : null; },
     together: (a, b) => mine.has(a) && mine.get(a) === mine.get(b),
     coming: userId => mine.get(userId)?.members.get(userId)?.trip?.room ?? null,
+    takes, along,
   };
 }

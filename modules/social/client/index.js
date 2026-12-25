@@ -3,6 +3,7 @@ import { createChat } from './chat.js';
 import { createFriends } from './friends.js';
 import { createKit, loadStyles } from './kit.js';
 import { createLetters } from './letters.js';
+import { createMutes } from './mutes.js';
 import { createParty } from './party.js';
 import { createPeople } from './people.js';
 import { createRows } from './rows.js';
@@ -14,6 +15,7 @@ export default {
 
     // c is shared by all parts. Use each other only inside handlers, never while loading: the later parts do not exist yet.
     const kit = createKit(app), c = { app, kit, ask: createAsks(app, kit), people: createPeople(app) };
+    c.mutes = createMutes(c);
     c.chat = createChat(c);
     c.friends = createFriends(c);
     c.party = createParty(c);

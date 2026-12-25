@@ -238,7 +238,7 @@ export function createVoice(c) {
     const near = app.players.all().filter(speaks).map(p => ({ id: p.id, d: far(p) })).filter(p => p.d <= NEAR.voice + (peers.has(p.id) ? LINGER : 0))
       .sort((a, b) => a.d - b.d).slice(0, MOST.voicePeers);
     peers.want(near.map(p => p.id));
-    const quiet = silenced();
+    const quiet = [...silenced(), ...c.mutes.list()];
     peers.each(p => peers.silence(p, quiet.includes(p.id)));
   }
 
@@ -261,7 +261,7 @@ export function createVoice(c) {
   // Somebody talks and we do not hear it: say once how to join in.
   setInterval(() => {
     if (hinted || active || !here || app.ui.anyOpen()) return;
-    const p = app.players.all().find(x => speaks(x) && x.flags & FLAGS.TALKING && far(x) < NEAR.voice / 2);
+    const p = app.players.all().find(x => speaks(x) && !c.mutes.has(x.id) && x.flags & FLAGS.TALKING && far(x) < NEAR.voice / 2);
     if (!p) return;
     hinted = true;
     if (kit.byTouch()) offer(p.name); else app.ui.toast(`${p.name} is talking. Press ${glyph()} to switch voice on.`, { icon: 'ear', ms: 7000 });
@@ -307,7 +307,7 @@ export function createVoice(c) {
 
   // ── not this person ─────────────────────────────────────────────────────
   app.ui.playerMenu({
-    id: 'social.voice', order: 60, icon: 'volume-x', when: p => p.extra?.voice === true || silenced().includes(p.id),
+    id: 'social.voice', order: 60, icon: 'volume-x', when: p => !c.mutes.has(p.id) && (p.extra?.voice === true || silenced().includes(p.id)),
     label: p => (silenced().includes(p.id) ? `Hear ${p.name} again` : `Do not hear ${p.name}`),
     run(p) {
       const list = silenced(), was = list.includes(p.id);
@@ -316,6 +316,8 @@ export function createVoice(c) {
       app.ui.toast(was ? `You hear ${p.name} again.` : `You no longer hear ${p.name}. They are not told.`, { icon: was ? 'volume-2' : 'volume-x' });
     },
   });
+
+  c.mutes.watch(look);
 
   return {};
 }

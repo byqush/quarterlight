@@ -23,13 +23,16 @@ export function groundUnder(room, { x, y, z }) {
   return hit ? y + 0.2 - hit.t : null;
 }
 
+/** Whether somebody stands so close to this place that another one would be inside them. */
+export const isTaken = (room, x, y, z) => room.list.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < ELBOW ** 2 && Math.abs(p.y - y) < 2.5);
+
 /** A free place on the ground around a point, looking at it, where nobody stands yet. null when there is none. */
 export function placeAround(room, { x, y, z }, from = 1.5) {
-  const v = room.voxels, people = [...room.players.values()];
+  const v = room.voxels;
   const solid = (a, b, c) => v.solid(Math.floor(a), Math.floor(b), Math.floor(c));
   for (let i = 0; i < RINGS; i++) {
     const r = from + 0.5 * Math.sqrt(i), dx = Math.cos(i * TURN) * r, dz = Math.sin(i * TURN) * r, px = x + dx, pz = z + dz;
-    if (people.some(p => (p.x - px) ** 2 + (p.z - pz) ** 2 < ELBOW ** 2 && Math.abs(p.y - y) < 2.5)) continue;
+    if (isTaken(room, px, y, pz)) continue;
     for (const step of LEVELS) {
       const py = Math.floor(y + 0.05) + step;
       if (solid(px, py, pz) || solid(px, py + 1, pz) || !solid(px, py - 1, pz)) continue;

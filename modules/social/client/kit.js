@@ -6,6 +6,8 @@ const DEEP = -50000;                      // whoever stands below this is hidden
 const STYLE_LIMIT = 4000;                // ms; a slow style sheet must not hold up the platform
 const OFFICE = { mod: 'Moderator', admin: 'Runs this place' };       // the words of the profile card
 
+const WHY = { way: 'on the way', round: 'in a private round', private: 'in a private world', closed: 'in a world that is closed to you', hidden: 'online, but the place is not shown' };
+
 /** Loads style sheets from client/styles and waits until they apply. */
 export function loadStyles(app, names) {
   return Promise.all(names.map(name => new Promise(done => {
@@ -134,6 +136,9 @@ export function createKit(app) {
     return say(Math.floor(min / 43200), 'month');
   }
 
+  /** Where somebody online is who is not in this room, as part of a sentence: the world, or why none can be named. place: see whereIs in server/common.js. */
+  const whereText = place => (place.world ? `in ${place.world.name}` : WHY[place.why] ?? 'online');
+
   /** Nothing here yet: an icon, one sentence, and what to do about it. */
   const empty = (name, text, ...actions) => h('div.empty', null, icon(name), h('p', null, text), actions.length ? h('div.row.wrap', null, actions) : null);
 
@@ -144,5 +149,5 @@ export function createKit(app) {
     app.bus.on('net:back', run);
   }
 
-  return { hidden, around, face, tag, office, personOf, personRow, openPerson, button, keepFocus, byTouch, toPeople, ago, empty, whenOnline, me: () => app.store.get('me')?.id ?? null };
+  return { hidden, around, face, tag, office, personOf, personRow, openPerson, button, keepFocus, byTouch, toPeople, ago, whereText, empty, whenOnline, me: () => app.store.get('me')?.id ?? null };
 }

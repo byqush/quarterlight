@@ -9,6 +9,9 @@ Talking, friends, parties, Rows, the Rally, letters and voice. The design, the m
 | `friends(userId)` | ids of the friends |
 | `party(userId)` | `{ id, leader, members: [userId] }` or null |
 | `coming(userId)` | id of the world the party takes this person to within the next seconds, or null. Whoever asks people into a world leaves them out: nobody is asked twice for the same journey |
+| `beside(room, player)` | `[x, y, z, yaw]`: the nearest place next to them where nobody stands. For everybody who is brought to somebody |
+| `takes(hostId, guestId)` | id of the party this guest would join by coming to the host, or null: no party, a full one, the guest has their own, or a block stands in between |
+| `along(hostId, guestId, partyId)` | the guest has said yes and stands beside the host: they join that party without a second journey. If it does not take them any more, they are told, and stay beside the host |
 | `row(userId)` | `{ id, name, tag, color }` or null |
 | `shows(viewerId, userId)` | whether this person lets the viewer know where they are. The one answer for every list of the platform |
 | `system(target, text)` | a line in the chat without a speaker. target: a room, a user id or `'all'` |
@@ -44,12 +47,16 @@ An invitation to a party and "would like to come along" also stand on the page P
 
 One function decides: `s.shows(viewer, id)` in `server/common.js`. Friends see it if the switch on the page Friends and the privacy page of the account allow it; people in the same party or Row see it too, unless the switch is off.
 Blocked people never do, and a world that is closed to the viewer is never named. The id of the world is not part of `s.person`.
+Where no world can be named, `place.why` says the reason (`s.whereIs`), and `c.kit.whereText(place)` puts it into words: on the way, in a private world, the place is not shown.
+The page Here also lists who is online in other worlds (`social.elsewhere`, asked every five seconds while the page is open): friends, party and Row always, others only if they let everybody know where they are. The rest is only counted.
 A leader who hides their place is still followed by the party. That is what a party is for.
 
 ## Through every door together
 
 - Six seconds after the leader has arrived somewhere the others follow, unless they stay. A private world opens for them when the leader may build there: `s.refusal(host, guest, world)` in
-  `server/common.js` asks `bring` of the service `worlds`, and without that module the roles of the world. The same rule holds for a call to a friend (it goes through `worlds.call`) and for a Rally.
+  `server/common.js` asks `bring` of the service `worlds`, and without that module the roles of the world. The same rule holds for a call to a friend (it goes through `worlds.call`, unless the yes joins a party too) and for a Rally.
+- One yes for both: whoever is asked to come by somebody in a party joins that party as they arrive, and the card says so before. Whoever travels with others already stays with them.
+  Only the yes on the card counts (`yes` in `social.join`), and only for the party the card spoke of.
 - Whoever says yes to a party is brought to its leader with the same six seconds (`fetch` in `server/party.js`), also into the leader's private world. A closed world, a private round, a race or a broken line: both
   sides read it at once, and whoever waits for the leader follows when the round is over or the leader is back. That somebody races is what `busy(userId)` of the service `race` says; without it a race is not noticed.
 - On the page Party the leader has "Bring here" (`social.party.bring`, an offer of six seconds; refused for a minute after a "Stay", and for those who do not follow), a member "Take me to Ada" (`social.party.take`, at once).
@@ -63,6 +70,11 @@ A leader who hides their place is still followed by the party. That is what a pa
   A server that was away for more than ten minutes begins without parties. Whoever loses their place while they are away hears it once (`social.party.over { text, going, who }`), with "Go back in" or
   "Form it again" (`social.party.back`). Whoever was sent out of the party meanwhile reads that instead, and no way leads back in without an invitation.
 - A block ends the shared party: the leader stays and the other one is out, anybody else who blocks leaves. The word is never said.
+
+## Mute for me
+
+`client/mutes.js`: a list in this browser (`social.muted`), nothing on the server, so nobody can find out. Lines of a muted person wait hidden in the log and are back when the mute is taken back; no sign above the head, no sound, no voice.
+Friendship, party, questions and letters go on. The way back is in the same menu, and beside their name on the pages Friends and Here. The mute of the accounts module is another thing: it stops somebody from writing to anybody.
 
 ## Words keep their addressee
 
@@ -103,7 +115,7 @@ Server: nothing runs per tick apart from timers. One line said to 30 people take
 
 ## Tests
 
-`node tools/test.mjs social` and `node tools/check.mjs social`. One file per part, `party-keep.test.js` for the restart, `party-yes.test.js` for everybody who says yes and every place they may be in, `words.test.js` for one real browser that writes, loses its line and comes back (addressees, letters, voice, focus), `voice-sound.test.js` for two real browsers that hear each other (a made-up microphone, no sound from the loudspeaker), and `house.test.js` for the rules that hold between the parts: places, the switch, muted people.
+`node tools/test.mjs social` and `node tools/check.mjs social`. One file per part, `party-keep.test.js` for the restart, `party-yes.test.js` for everybody who says yes and every place they may be in, `together.test.js` for coming to each other (free places, one yes for both, who is elsewhere), `words.test.js` for one real browser that writes, loses its line and comes back (addressees, letters, voice, focus), `voice-sound.test.js` for two real browsers that hear each other (a made-up microphone, no sound from the loudspeaker), and `house.test.js` for the rules that hold between the parts: places, the switch, muted people.
 
 ## Limits
 

@@ -134,6 +134,37 @@ test('words keep their addressee, and nothing is said to be over, on or delivere
       assert.deepEqual([marks['the lamps are on'], marks['so they are']], ['Runs this place', null]);
     });
 
+    await t.test('somebody who is muted for me is not read until I take it back, is not told, and stays in the party', async () => {
+      const shown = () => app(() => [...document.querySelectorAll('.social-line[data-by]')].filter(p => !p.hidden).map(p => p.querySelector('.social-said')?.textContent));
+      const more = async words => {
+        await app((a, id) => a.bus.emit('ui:player', { id }), bob.me.id);
+        await page.locator('button', { hasText: 'More' }).click();
+        await page.locator('button', { hasText: words }).click();
+      };
+      await bob.request('social.party.invite', { to: me });
+      await wait(() => document.querySelector('.social-ask'));
+      await sleep(500);
+      await key('y');
+      await wait(a => a.use('social').inParty());
+      await bob.request('social.say', { channel: 'here', text: 'loud before' });
+      await wait(() => /loud before/.test(document.querySelector('.social-lines').textContent));
+      bob.clear();
+      await more('Mute for me');
+      await bob.request('social.say', { channel: 'party', text: 'loud in the party' });
+      await bob.request('social.say', { channel: 'whisper', to: me, text: 'loud in secret' });
+      await cat.request('social.say', { channel: 'here', text: 'quiet evening' });
+      await wait(() => /quiet evening/.test(document.querySelector('.social-lines').textContent));
+      const read = await shown();
+      assert.ok(read.includes('quiet evening') && !read.some(text => /loud/.test(text)), read.join(', '));
+      assert.equal(await app(a => a.use('social').inParty()), true);
+      assert.equal(bob.got('notice').length, 0, 'he is told nothing');
+      await more('Take the mute back');
+      assert.equal((await shown()).filter(text => /loud/.test(text)).length, 3, 'and what he said meanwhile is there');
+      await bob.request('social.party.leave');
+      await wait(a => !a.use('social').inParty());
+      await app(a => a.ui.closeAll());
+    });
+
     const write = async c => { await app((a, id) => a.use('social').write(id), c.me.id); await page.waitForSelector(SHEET); };
     const sheet = () => app(() => [document.querySelector('.social-paper-dear').innerText, document.querySelector('.social-paper.is-blank textarea').value, document.querySelector('.social-tray input[type=number]').value]);
 

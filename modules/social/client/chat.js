@@ -13,7 +13,7 @@ const ICONS = { here: 'message-circle', party: 'users-round', row: 'flag', whisp
 
 export function createChat(c) {
   const { app } = c, { h, icon } = app.ui, { input } = app;
-  const bubbles = createBubbles(c), log = createLog(c, { onName: id => c.kit.openPerson(id) });
+  const bubbles = createBubbles(c), log = createLog(c, { onName: id => c.kit.openPerson(id), isMuted: id => c.mutes.has(id) });
 
   let part = null, field = null, chip = null, left = null, hint = null, go = null;
   // to: whom the open line is for. A person for a whisper, the party or the Row for these two, null for everybody here. whom: the person of a whisper while the line
@@ -224,6 +224,7 @@ export function createChat(c) {
   // ── what arrives ────────────────────────────────────────────────────────
   app.net.on('social.line', line => {
     log.add(line);
+    if (line.from && c.mutes.has(line.from.id)) return;                               // no sign, no sound, and no whisper to answer: it only waits in the log
     bubbles.show(line);
     if (line.channel !== 'whisper') { if (line.channel !== 'here' && line.from?.id !== c.kit.me()) app.audio.play('social:line'); return; }
     const mine = line.from.id === c.kit.me();
@@ -231,6 +232,7 @@ export function createChat(c) {
     if (!mine) app.audio.play('social:whisper');
   });
   app.net.on('accounts.blocked', ({ ids }) => { if (ids?.length) { log.without(ids); bubbles.without(ids); } });
+  c.mutes.watch(() => { log.sift(); bubbles.without(c.mutes.list()); });
 
   app.bus.on('world:leave', () => close(false));
   app.bus.on('world:enter', ({ world }) => {

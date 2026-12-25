@@ -1,8 +1,9 @@
 // What every part of this module needs on the server: checked messages, people as others may see them, and the way to somebody's side.
 import { MESSAGES } from '../shared/messages.js';
+import { groundUnder, isTaken, placeAround } from './rally.js';
 
 const OPEN_ROOM = /^main(-\d+)?$/;       // instances anybody may walk into; others are private rounds
-const BESIDE = [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4], [1.1, 1.1], [-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1]];
+const RINGS = [1.4, 2.4], AROUND = 8;    // metres from somebody who floats, swims or flies, and the places on each ring
 
 export function createCommon(k) {
   const accounts = () => k.tryUse('accounts');
@@ -75,25 +76,32 @@ export function createCommon(k) {
 
   /**
    * Where somebody is, as far as the viewer may know. For friends, party and Row lists.
-   * { state: 'offline' | 'online' | 'here', seen, world: { id, name } | null, join: boolean }
+   * { state: 'offline' | 'online' | 'here', seen, world: { id, name } | null, join: boolean, why? }
+   * why: the reason when no world is named: 'way' between two worlds, 'round' a private round, 'private', 'closed' to the viewer, or 'hidden', because they do not show it.
    */
   function whereIs(viewerId, id) {
     const seen = k.users.get(id)?.seen ?? 0;
     if (!k.users.isOnline(id)) return { state: 'offline', seen, world: null, join: false };
     const room = k.rooms.ofUser(id);
     if (room && room === k.rooms.ofUser(viewerId)) return { state: 'here', seen, world: { id: room.world.id, name: room.world.name }, join: false };
-    if (!room || !shows(viewerId, id) || !mayEnter(viewerId, room)) return { state: 'online', seen, world: null, join: false };
+    const why = !shows(viewerId, id) ? 'hidden' : !room ? 'way' : !isOpen(room) ? 'round' : mayEnter(viewerId, room) ? null : room.world.visibility === 'private' ? 'private' : 'closed';
+    if (why) return { state: 'online', seen, world: null, join: false, why };
     return { state: 'online', seen, world: { id: room.world.id, name: room.world.name }, join: true };
   }
 
-  /** A free place next to a player, on the same ground, or the very same place when everything around is taken. */
+  /**
+   * The nearest free place next to a player, looking at them: on the ground where nobody stands yet, or at the same height beside somebody who has no ground under them.
+   * Under somebody who flies it is the ground below: whoever comes may not be able to fly. The very same place only when there is no other, for example in a chamber as small as one person.
+   */
   function beside(room, p) {
-    const v = room.voxels, free = (x, y, z) => !v.solid(Math.floor(x), Math.floor(y), Math.floor(z));
-    for (const [dx, dz] of BESIDE) {
-      const x = p.x + dx, z = p.z + dz, y = p.y + 0.05;
-      if (free(x, y + 0.1, z) && free(x, y + 1.6, z) && !free(x, y - 0.6, z)) return [x, y, z, Math.atan2(dx, dz)];     // looking at them
+    const at = { x: p.x, y: (p.mode === 'fly' && groundUnder(room, p)) || p.y, z: p.z }, ground = placeAround(room, at) ?? placeAround(room, at, 0.95), v = room.voxels, solid = (x, y, z) => v.solid(Math.floor(x), Math.floor(y), Math.floor(z));
+    if (ground) return ground;
+    const y = p.y + 0.05;
+    if (!solid(p.x, p.y - 0.6, p.z)) for (const r of RINGS) for (let i = 0; i < AROUND; i++) {
+      const a = i / AROUND * Math.PI * 2, dx = Math.cos(a) * r, dz = Math.sin(a) * r, x = p.x + dx, z = p.z + dz;
+      if (!isTaken(room, x, y, z) && !solid(x, y + 0.1, z) && !solid(x, y + 1.6, z) && !v.raycast([p.x, y + 1, p.z], [dx / r, 0, dz / r], r)) return [x, y, z, Math.atan2(dx, dz)];
     }
-    return [p.x, p.y + 0.05, p.z, p.yaw];
+    return [p.x, y, p.z, p.yaw];
   }
 
   /**

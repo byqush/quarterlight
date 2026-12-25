@@ -64,5 +64,9 @@ button.social-talk, button.social-send { display: none; }
   .social-chat.is-open > .social-keys { display: none; }
 }
 
+/* Upright, whoever writes gets the whole width. The page does not always learn that a keyboard has come, and then the dock stayed and lay on Send: so it goes whenever the line is open, and Emotes with it. */
+#ui[data-device=touch][data-screen=small][data-shape=tall]:has(.social-chat.is-open) :is([data-hud='shell.dock'], [data-hud='avatars.emotes']) { visibility: hidden; }
+#ui[data-device=touch][data-screen=small][data-shape=tall] .hud-slot.at-bottom-left:has(.social-chat.is-open) { width: auto; }
+
 /* on a phone the open chat needs the place where the guide speaks; what it wanted to say comes again */
 #ui[data-screen=small]:has(.social-chat.is-open) [data-hud='shell.hint'] { visibility: hidden; }

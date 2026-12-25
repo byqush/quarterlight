@@ -72,5 +72,11 @@ test('a voice arrives beside its speaker, fades with the distance, and is sent o
     assert.ok(near > 0.03, `beside each other the voice arrives: ${near}`);
     assert.ok(silent < near / 20, `nothing is sent while the key is up: ${silent}`);
     assert.ok(away > near / 20 && away < near * 0.7, `at 16 metres it is quieter: ${away} after ${near}`);
+    await bob.app((app, id) => { app.settings.set('social.muted', [id]); }, a);              // "Mute for me", see client/mutes.js
+    const muted = await heard(2);
+    assert.ok(muted < near / 20, `somebody who is muted here is not heard: ${muted}`);
+    await bob.app(app => { app.settings.set('social.muted', []); });
+    const again = await heard(2);
+    assert.ok(again > near / 2, `and is heard again afterwards: ${again}`);
   });
 });

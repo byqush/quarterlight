@@ -102,7 +102,8 @@ export function createRowPage(c, rows) {
     if (m.id === kit.me()) return 'You';
     if (m.place.state === 'here') return 'Here with you';
     if (m.place.state === 'offline') return `Last online ${kit.ago(m.place.seen)}`;
-    return m.place.world ? `In ${m.place.world.name}` : 'Online';
+    const where = kit.whereText(m.place);
+    return where[0].toUpperCase() + where.slice(1);
   }
   const markOf = m => ({ here: 'here', offline: 'off' })[m.place.state] ?? 'on';
   const keep = (el, key) => { el.dataset.keep = key; return el; };

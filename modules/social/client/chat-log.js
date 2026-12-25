@@ -1,6 +1,6 @@
 // The lines of the chat: the last few appear over the picture and fade, all of them are there while you type. Owner: W10.1.
 //
-// createLog(c, { onName }) returns
+// createLog(c, { onName, isMuted }) returns
 //   el                  the element with the lines
 //   add(line, { old })  shows a LINE of the server. old: it was said before you came, so it does not pop up
 //   note(text, tone)    a line of our own, only for this player. tone: 'bad' for something that did not work
@@ -8,6 +8,7 @@
 //   open(on)            on: everything, scrollable. off: only what is fresh
 //   scroll(pages)       up (negative) or down
 //   without(ids)        takes away what these people said
+//   sift()              hides what muted people said, and shows it again once the mute was taken back
 
 const KEEP = 200;                    // lines in the history
 const SHOWN = 6;                     // lines over the picture at once
@@ -16,7 +17,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 const clock = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-export function createLog(c, { onName }) {
+export function createLog(c, { onName, isMuted }) {
   const { app, kit } = c, { h, icon } = app.ui;
   const el = h('div.social-lines', { role: 'log', 'aria-label': 'What was said', 'aria-live': 'polite' });
   const known = new Set(), fresh = [];         // ids on the list; elements that are shown over the picture, oldest first
@@ -72,6 +73,7 @@ export function createLog(c, { onName }) {
           : [channel === 'whisper' ? ': ' : ' ', h('i.social-said', null, line.text)];
       out = row(kind, mark, mark ? ' ' : null, who, channel === 'whisper' && mine ? null : kit.office(from.role), kit.tag(from.row && !(mine && channel === 'whisper') ? from.row : null), said);
       out.dataset.by = from.id;
+      if (isMuted(from.id)) { out.hidden = true; old = true; }
     }
     out.dataset.channel = channel;
     out.dataset.line = line.id;
@@ -89,5 +91,11 @@ export function createLog(c, { onName }) {
     },
     scroll(pages) { el.scrollBy({ top: pages * el.clientHeight * 0.8 }); },
     without(ids) { for (const out of [...el.children]) if (ids.includes(out.dataset.by)) drop(out); },
+    sift() {
+      for (const out of el.children) {
+        out.hidden = Boolean(out.dataset.by) && isMuted(out.dataset.by);
+        if (out.hidden) hide(out);
+      }
+    },
   };
 }

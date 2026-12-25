@@ -1,7 +1,7 @@
 // The pages "Friends" and "Here" of the People panel. Rows are changed in place, so nothing jumps while somebody comes, goes or walks. Owner: W10.2.
 import { FLAGS } from '../../../shared/constants.js';
 
-const CLOCK = 20000, STEPS = 500;        // ms between two looks at "5 minutes ago", and at the distances
+const CLOCK = 20000, STEPS = 500, NEWS = 5000;       // ms between two looks at "5 minutes ago", at the distances, and at who is in other worlds
 const BESIDE = 3, CLOSE = 'Right beside you';      // metres: closer than this needs no number
 
 const byName = (a, b) => a.name.localeCompare(b.name);
@@ -64,6 +64,8 @@ function createSections(h, page, ids) {
   };
 }
 
+const capital = text => text[0].toUpperCase() + text.slice(1);
+
 export function createFriendPages(c, f) {
   const { app, kit } = c, { h, icon } = app.ui;
 
@@ -78,6 +80,10 @@ export function createFriendPages(c, f) {
   const end = p => { const el = small('end', 'user-minus', `End the friendship with ${p.name}`, () => f.drop(p.id)); el.classList.add('social-friend-end'); return el; };
   const goTo = (p, label) => button('join', label, () => f.join(p.id), { kind: 'good', title: `Stand next to ${p.name}` });
 
+  const askOver = p => button('call', 'Ask to come', () => f.call(p.id, p.name), { title: `Ask ${p.name} to come here` });
+  /** Only beside somebody who is muted: the way back, also when they are in another world. In words, because an ear without a stroke stands beside it and means whispering. */
+  const unmute = p => (c.mutes.has(p.id) ? button('unmute', 'Take the mute back', () => c.mutes.set(p, false), { kind: 'ghost', title: `${p.name} is muted for you` }) : null);
+
   /** What one can do with somebody who is not a friend yet. */
   const approach = (p, bond) => (bond === 'asks'
     ? [button('yes', 'Accept', () => f.answer(p.id, true), { kind: 'good' }), button('no', 'No thanks', () => f.answer(p.id, false), { kind: 'ghost' })]
@@ -90,7 +96,7 @@ export function createFriendPages(c, f) {
     if (!recipes.has(avatar)) recipes.set(avatar, JSON.stringify(avatar));
     return recipes.get(avatar);
   }
-  const looks = p => [p.id, p.name, p.color, p.initials, p.row?.tag, p.row?.color, recipe(p.avatar)].join('|');
+  const looks = p => [p.id, c.mutes.has(p.id), p.name, p.color, p.initials, p.row?.tag, p.row?.color, recipe(p.avatar)].join('|');
   const row = (key, p, sub, mark, extra, actions) => ({ key, sig: `${looks(p)}|${sub}|${mark}|${extra}`, make: () => kit.personRow(p, { sub, mark, actions: actions() }) });
 
   // ── the page "Friends" ──────────────────────────────────────────────────
@@ -101,14 +107,14 @@ export function createFriendPages(c, f) {
   }
 
   const friendRow = p => {
-    const { state, world, join, seen } = p.place;
+    const { state, join, seen } = p.place;
     if (state === 'here') {
       const way = nearby(p.id);
-      return row(p.id, p, way, 'here', state, () => [way === CLOSE ? null : goTo(p, 'Go there'), whisper(p), end(p)]);
+      return row(p.id, p, way, 'here', state, () => [way === CLOSE ? null : goTo(p, 'Go there'), unmute(p), whisper(p), end(p)]);
     }
     if (state === 'online') {
-      return row(p.id, p, world ? `In ${world.name}` : 'Online', 'on', `${state}${join}`,
-        () => [join ? goTo(p, 'Join') : null, small('call', 'megaphone', `Ask ${p.name} to come here`, () => f.call(p.id)), whisper(p), end(p)]);
+      return row(p.id, p, capital(kit.whereText(p.place)), 'on', `${state}${join}`, () => [
+        ...(join ? [goTo(p, 'Join'), small('call', 'megaphone', `Ask ${p.name} to come here`, () => f.call(p.id))] : [askOver(p)]), unmute(p), whisper(p), end(p)]);
     }
     return row(p.id, p, seen ? `Last online ${kit.ago(seen)}` : 'Not online', 'off', state, () => [letter(p), end(p)]);
   };
@@ -130,7 +136,7 @@ export function createFriendPages(c, f) {
       toggle.checked = f.share();
     } });
     el.append(h('div.social-friend-foot', null, h('label', { for: 'social-friend-share' }, h('strong', null, 'Friends may see where I am'),
-      h('span', null, 'This counts for your party and your Row too. They see the name of the world and can join you. A private world shows only to people who may enter it.')), toggle));
+      h('span', null, 'This counts for your party and your Row too. They see the name of the world and can join you. The name of a private world shows only to people who may enter it.')), toggle));
 
     async function search(e) {
       e.preventDefault();
@@ -179,7 +185,8 @@ export function createFriendPages(c, f) {
     const order = new Map(), title = h('h3.social-here-title'), count = h('p.social-here-count'), list = h('div'), nobody = h('div');
     el.classList.add('social-here-page');
     el.append(h('header', null, title, count), list, nobody);
-    const sections = createSections(h, list, ['friends', 'others']);
+    const sections = createSections(h, list, ['friends', 'others', 'away']);
+    let far = { people: [], more: 0 }, closed = false, asking = false, told = false;       // told: the server has answered since somebody left, so "nobody" is true
 
     const hereRow = p => {
       const person = kit.personOf(p), bond = f.bond(p.id), party = !c.party.has(p.id);
@@ -187,11 +194,26 @@ export function createFriendPages(c, f) {
         mark: bond === 'friend' ? 'on' : null,
         sub: h('span.social-here-way', null, h('i', { 'aria-hidden': 'true' }, icon('arrow-up', 14)), h('span')),
         actions: [
-          ...(bond === 'friend' ? [goTo(p, 'Go there')] : approach(p, bond)), whisper(p),
+          ...(bond === 'friend' ? [goTo(p, 'Go there')] : approach(p, bond)), unmute(p), whisper(p),
           party ? small('party', 'users-round', `Invite ${p.name} into your party`, () => c.party.invite(p.id)) : null,
         ],
       }) };
     };
+
+    /** Somebody online in another world. Who belongs to me can be joined where the door is open, and a friend or somebody of the party can be asked over. */
+    const farRow = p => {
+      const bond = f.bond(p.id), mine = bond === 'friend' || c.party.has(p.id), join = (p.close || bond === 'friend') && p.place.join;
+      return row(p.id, p, capital(kit.whereText(p.place)), 'on', `far${bond}${mine}${join}`,
+        () => [join ? goTo(p, 'Join') : null, mine ? askOver(p) : null, ...(bond === 'friend' ? [] : approach(p, bond)), unmute(p), whisper(p)]);
+    };
+    async function look() {
+      if (asking) return;
+      asking = true;
+      try { far = await f.elsewhere(); } catch { /* the line is down: what stands there stays, and it is asked again */ }
+      asking = false;
+      told = true;
+      if (!closed) draw();
+    }
 
     /** Which way and how far, seen from where you look. */
     function ways(people) {
@@ -212,25 +234,29 @@ export function createFriendPages(c, f) {
       // The order is made once and new people join at their place in it: a list that sorts itself under the pointer cannot be used.
       for (const p of people) if (!order.has(p.id)) order.set(p.id, away(p));
       people.sort((a, b) => order.get(a.id) - order.get(b.id));
-      const mine = people.filter(p => f.bond(p.id) === 'friend');
+      const mine = people.filter(p => f.bond(p.id) === 'friend'), friends = new Map(f.friends().map(p => [p.id, p.place]));       // of friends the news arrive by themselves
+      const there = far.people.map(p => ({ ...p, place: friends.get(p.id) ?? p.place })).filter(p => p.place.state === 'online' && !people.some(q => q.id === p.id)), sum = there.length + far.more;
       title.textContent = world?.name ?? 'Here';
-      count.textContent = n ? `${n + 1} people here, you included` : 'Just you here';
+      count.textContent = `${n ? `${n + 1} people here, you included` : 'Just you here'}${sum ? `, ${sum} in other worlds` : ''}`;
       sections.draw([
         { id: 'friends', title: 'Friends', rows: mine.map(hereRow) },
         { id: 'others', title: mine.length ? 'Everybody else' : 'Near you', rows: people.filter(p => !mine.includes(p)).map(hereRow) },
+        { id: 'away', title: 'In other worlds', rows: there.map(farRow) },
       ]);
       ways(people);
-      if (!n && !nobody.firstChild) {
+      const empty = told && !n && !there.length;
+      if (empty && !nobody.firstChild) {
         nobody.append(world?.slug === 'overglass'
           ? kit.empty('footprints', 'The streets are yours right now. Ask a friend to come over.', button('friends', 'Friends', () => c.people.open('friends'), { icon: 'heart-handshake' }))
           : kit.empty('footprints', 'Nobody else is here right now. In the city you are most likely to meet somebody.', button('home', 'Go to Overglass', () => app.travel.home(), { icon: 'house' })));
-      } else if (n && nobody.firstChild) nobody.replaceChildren();
+      } else if (!empty && nobody.firstChild) nobody.replaceChildren();
     }
 
     draw();
-    const offs = [f.watch(draw), app.bus.on('player:join', draw), app.bus.on('player:leave', () => queueMicrotask(draw)), app.bus.on('player:update', draw)];
-    const timer = setInterval(draw, STEPS);
-    return () => { clearInterval(timer); for (const off of offs) off(); };
+    look();
+    const offs = [f.watch(draw), app.bus.on('player:join', draw), app.bus.on('player:leave', () => queueMicrotask(() => { told = false; draw(); look(); })), app.bus.on('player:update', draw)];
+    const timer = setInterval(draw, STEPS), news = setInterval(look, NEWS);
+    return () => { closed = true; clearInterval(timer); clearInterval(news); for (const off of offs) off(); };
   }
 
   c.people.tab({ id: 'friends', title: 'Friends', icon: 'heart-handshake', order: 10, mount: mountFriends });

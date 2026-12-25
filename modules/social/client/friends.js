@@ -84,11 +84,11 @@ export function createFriends(c) {
   }
 
   const calls = new Map();                             // who asks -> { world, close }
-  function called({ from, world }) {
+  function called({ from, world, party }) {
     const here = app.store.get('world')?.id === world.id, done = () => { calls.delete(from.id); };
     const close = c.ask({
-      id: `call:${from.id}`, face: kit.face(from, 44), title: `${from.name} asks you to come`, text: here ? 'They are in another room of this world.' : `They are in ${world.name}.`,
-      tone: 'bulb', yes: 'Go', no: 'Not now', seconds: CALL, sound: 'social:called', onYes: () => { done(); return join(from.id); }, onNo: done, onGone: done,
+      id: `call:${from.id}`, face: kit.face(from, 44), title: `${from.name} asks you to come${party ? ' and join the party' : ''}`, text: here ? 'They are in another room of this world.' : `They are in ${world.name}.`,
+      tone: 'bulb', yes: 'Go', no: 'Not now', seconds: CALL, sound: 'social:called', onYes: () => { done(); return join(from.id, true); }, onNo: done, onGone: done,
     });
     calls.set(from.id, { world: world.id, close });
   }
@@ -116,8 +116,9 @@ export function createFriends(c) {
     await net.request('social.friend.drop', { id });
     ui.toast(`${name} is no longer on your list.`);
   }
-  async function join(id) {
-    await net.request('social.join', { id }, { timeout: 45000 });                          // a sleeping world has to be woken first
+  /** yes: the answer to somebody who has asked me to come. */
+  async function join(id, yes = false) {
+    await net.request('social.join', { id, yes }, { timeout: 45000 });                          // a sleeping world has to be woken first
     ui.closeAll();
   }
   async function call(id, name = nameOf(id)) {
@@ -141,9 +142,12 @@ export function createFriends(c) {
     async setShare(on) { share = (await net.request('social.share', { on })).share; },
     find: async name => (await net.request('social.friend.find', { name })).person,
     ask, answer, cancel, drop, join, call,
+    elsewhere: () => net.request('social.elsewhere'),
     /** Runs fn after every change until the returned function is called. */
     watch(fn) { watchers.add(fn); return () => watchers.delete(fn); },
   });
+
+  c.mutes.watch(tellPages);
 
   return { list: () => [...friends.values()], is: id => friends.has(id), ask, call, join };
 }

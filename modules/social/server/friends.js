@@ -28,7 +28,7 @@ export function createFriends(s) {
 
   // ── what one person may know ────────────────────────────────────────────
   const told = new Map();                            // viewer -> Map(friend -> the place they were told last), only for those who have asked for their list
-  const keyOf = p => `${p.state}|${p.world?.id ?? ''}|${p.world?.name ?? ''}|${p.join}${p.state === 'offline' ? `|${p.seen}` : ''}`;
+  const keyOf = p => `${p.state}|${p.world?.id ?? ''}|${p.world?.name ?? ''}|${p.join}|${p.why ?? ''}${p.state === 'offline' ? `|${p.seen}` : ''}`;
 
   function stateFor(userId) {
     const mine = new Map(), reachable = id => k.users.get(id) && !s.blocked(userId, id);
@@ -181,12 +181,28 @@ export function createFriends(s) {
     return { person: person(user.id) };
   });
 
+  // ── who is online in other worlds ───────────────────────────────────────
+  /** For the page Here. Friends, party and Row first, then whoever lets everybody know where they are. The others are only counted; people behind a block are not. */
+  s.on('social.elsewhere', ctx => {
+    const me = ctx.user.id, row = s.rows.of(me)?.id, friends = new Set(list(me)), near = [], far = [];
+    let more = 0;
+    for (const { id } of k.users.online()) {
+      if (id === me || (ctx.room && k.rooms.ofUser(id) === ctx.room) || s.blocked(me, id)) continue;
+      const close = friends.has(id) || s.party.together(me, id) || Boolean(row && row === s.rows.of(id)?.id);
+      if (!close && !s.shows(me, id)) more++;
+      else (close ? near : far).push({ id, close });
+    }
+    const all = [...near, ...far];
+    return { people: all.slice(0, MOST.elsewhere).map(({ id, close }) => ({ ...person(id), place: whereIs(me, id), close })), more: more + Math.max(0, all.length - MOST.elsewhere) };
+  });
+
   // ── going to each other ─────────────────────────────────────────────────
-  const calls = new Map();                           // 'from to' -> { at: when it was made, world: where to }
+  const calls = new Map();                           // 'from to' -> { at: when it was made, world: where to, party: the one that a yes joins too, or null }
   const callAge = (from, to) => k.now() - (calls.get(`${from} ${to}`)?.at ?? -Infinity);
 
-  s.on('social.join', async (ctx, { id }) => {
-    const me = ctx.user.id, name = s.nameOf(id);
+  /** yes: they press Go on the card of a call, and that card may have said that the party is part of it. */
+  s.on('social.join', async (ctx, { id, yes = false }) => {
+    const me = ctx.user.id, name = s.nameOf(id), call = calls.get(`${id} ${me}`);
     s.mayReach(me, id);
     const together = s.party.together(me, id), row = s.rows.of(me)?.id;
     if (!are(me, id) && !together && !(row && row === s.rows.of(id)?.id)) k.fail('You can only join friends, your party and your Row.');
@@ -195,8 +211,9 @@ export function createFriends(s) {
     if (there && there === k.rooms.ofUser(me)) {
       if (!s.mayEnter(me, there)) k.fail(`In a private round you have to go to ${name} on foot.`);
     } else if (!together && !called && !s.shows(me, id)) k.fail(`${name} does not show where they are. But they can ask you to come.`);
-    const trip = await s.visit(me, id, { called: called && calls.get(`${id} ${me}`).world === there?.world.id });
+    const trip = await s.visit(me, id, { called: called && call.world === there?.world.id });
     calls.delete(`${id} ${me}`);
+    if (yes && called && call.party) s.party.along(id, me, call.party);
     const now = k.rooms.ofUser(id);
     if (now && now === there && k.rooms.ofUser(me) !== now) s.note(me, `There was no space left beside ${name}, so this is another room of ${trip.world.name}.`);
     return trip;
@@ -214,14 +231,15 @@ export function createFriends(s) {
     if (s.party.coming(id) === room) k.fail(`${name} is on the way already.`);          // nobody is asked twice for the same journey
     const no = s.refusal(me, id, room.world);
     if (no) k.fail(no);
-    if (!k.worlds.can(s.known(id), room.world, 'visit')) {                             // one's own private world: the call that opens doors belongs to modules/worlds
+    const party = s.party.takes(me, id);                                               // one yes for both: whoever comes to somebody in a party belongs to it afterwards
+    if (!party && !k.worlds.can(s.known(id), room.world, 'visit')) {                   // one's own private world: the call that opens doors belongs to modules/worlds
       const worlds = k.tryUse('worlds');
       if (worlds?.call) { await worlds.call(room.world.id, me, id); return {}; }
     }
     if (callAge(me, id) < CALL_REST) k.fail(`You asked ${name} a moment ago. Give them time to answer.`);
     if (calls.size > 500) for (const [key, { at }] of calls) if (k.now() - at > CALL) calls.delete(key);
-    calls.set(`${me} ${id}`, { at: k.now(), world: room.world.id });
-    s.tell(id, 'social.called', { from: person(me), world: { id: room.world.id, name: room.world.name } });
+    calls.set(`${me} ${id}`, { at: k.now(), world: room.world.id, party });
+    s.tell(id, 'social.called', { from: person(me), world: { id: room.world.id, name: room.world.name }, party: Boolean(party) });
     return {};
   });
 
