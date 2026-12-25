@@ -10,7 +10,7 @@ import { MSG, PROP, RULES, STATE, boardOf } from '../shared/ids.js';
 import { houseTracks } from '../shared/defs/tracks.js';
 import { gateOn, nextGate } from '../shared/track.js';
 import { network, openEnds, snapPiece } from '../shared/defs/kit.js';
-import { giveUpText, layoutOf, nextOf, packPath, payFor, placeText, unpackPath, verdict } from '../shared/defs/control.js';
+import { giveUpText, keptText, layoutOf, nextOf, packPath, payFor, placeText, unpackPath, verdict } from '../shared/defs/control.js';
 import { everText, orderOf } from '../client/control/result.js';
 import { FASTEST } from '../server/control/limits.js';
 import { server, sleep } from '../../../tools/testkit.mjs';
@@ -72,8 +72,8 @@ test('words, numbers and ways', () => {
   assert.match(nextOf({ ...base, before: m.silver + 1500 }, m).text, /Your best is 1\.50 s from silver/, 'the best counts, not the bad day');
   assert.equal(nextOf({ ...base, medal: 'gold', ms: m.gold - 1 }, m).id, 'mile'); assert.equal(nextOf({ ...base, track: 'mile', medal: 'gold', ms: 1 }, m).id, 'garage');
   assert.equal(nextOf({ ...base, before: 5 }, null).id, 'again', 'a road without medals');
-  assert.match(verdict({ ms: 1000, before: 1840 }), /0\.84 s faster/); assert.match(verdict({ ms: 1840, before: 1000 }), /0\.84 s behind/); assert.match(verdict({ ms: 1, before: 0 }), /first/);
-  assert.deepEqual([{ best: true, rank: 1 }, { best: true, rank: 2 }, { best: false, rank: 3 }].map(everText), ['Best time of all visitors', '2nd best time of all visitors', 'Your best is 3rd of all visitors'], 'never to be mixed up with the place in this race');
+  assert.match(verdict({ ms: 1000, before: 1840 }), /0\.84 s faster/); assert.match(verdict({ ms: 1840, before: 1000 }), /0\.84 s behind/); assert.match(verdict({ ms: 1, before: 0 }), /first/); assert.equal(verdict({ ms: 1, before: 0, kept: 'bo' }), 'Your first race here, so Bo Larkin waited for you.'); assert.equal(keptText({ kept: '' }), '');
+  assert.deepEqual([{ best: true, rank: 1, place: 1 }, { best: true, rank: 1, place: 3 }, { best: true, rank: 2 }, { best: false, rank: 3 }].map(everText), ['Fastest visitor so far', 'Fastest visitor so far, drivers of the house not counted', '2nd best time of all visitors', 'Your best is 3rd of all visitors'], 'never to be mixed up with the place in this race');
   assert.match(verdict({ ms: 1840, before: 1000, helped: true, chute: true }), /^You stopped for Fen, .*chute\.$/); assert.doesNotMatch(verdict({ ms: 1840, before: 1000, helped: true }), /behind/); assert.equal(verdict({ ms: 1000, before: 1840, helped: true }), 'You stopped for Fen, and were 0.84 s faster than ever.');
   assert.equal(giveUpText('E', 'Y'), 'Press E once more to give up this race. Then Y starts it again.'); assert.doesNotMatch(giveUpText('Out', ''), /  |\bY\b|Then  /, 'a phone has no key for it, but a button on the card');
   // The result comes before the state of the room: the own row has a place and a time all the same.

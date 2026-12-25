@@ -55,6 +55,7 @@ The first medal of each kind on each flight pays coins through `economy.reward`,
 - `physics.ray(..., { plants: true })` also stops at what one walks through, `{ solid: true }` looks through rings and gates (`shared/physics-plants.js`, `test/rays.test.js`).
 - `client/air`, `client/lines`, `client/weight`, `client/view`, `client/course` are the five parts. `client/tools.js` is what they share, `client/synth.js` what their sounds are made of.
 - The clock of a flight runs on the server (`server/course/runs.js`): gates count in order, and only when the way between two reports passes through the opening. The page notes the flight in the memory of its tab: after F5 it says that the clock has stopped, and R still starts that flight again, also on a server that was restarted.
+- The mark of a flight hangs in the next gate, but behind the gates named in `wind` and `gaps` of `FLIGHT` (`shared/defs/course.js`) it first stands in the wind ("Wind", and "Up" once one is in it) or in the gap of the floor (`client/course/way.js`), because the gate itself cannot be reached in a straight line from there. The pilot of `flights.test.js` flies at nothing but this mark, a second late, and must come through the first time.
 - The world is `server/world/stairs.js` and `flights.js`. Gates, falls and the ways between them are all in the table `GATES`. Raise `version` after changing it.
 
 ## Tests

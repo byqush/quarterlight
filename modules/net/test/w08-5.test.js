@@ -80,6 +80,8 @@ test('the worst side of the line is what the sign speaks of', () => {
   assert.match(complaint({ ping: 800, jitter: 160, late: 0 }), /slow/);
   assert.match(complaint({ ping: 90, jitter: 200, late: 0 }), /unsteady/);
   assert.match(complaint({ ping: 90, jitter: 10, late: 0.5 }), /unsteady/);
+  assert.equal(complaint({ ping: 800, jitter: 160, late: 0 }, true), 'Your connection is slow.', 'no word about others where nobody else is');
+  assert.equal(complaint({ ping: 90, jitter: 200, late: 0.5 }, true), '');
 });
 
 test('kinds are told in plain words, and the same words count together', () => {

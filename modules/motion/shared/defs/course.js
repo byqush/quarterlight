@@ -31,13 +31,15 @@ export const courseFields = {
 const LIFT = 'Up now. Glide into the wind and it carries you.';
 /**
  * What the flights are called, in which light they stand, and what Ida wrote under the name. at: what the line says instead behind these gates, because the way
- * turns up there; these gates carry an arrow.
+ * turns up there; these gates carry an arrow. wind: behind these gates a wind has to be found first. gaps: gate -> the middle of the gap in the floor that lies between it and the next one.
+ * Until one is high enough, or through, the mark stands there and not in the gate, see client/course/way.js.
  */
 export const FLIGHT = {
   stairs: { name: 'Stairs', color: '#ff7a3d', line: 'Up. On foot. The lift was never delivered.' },
-  drop: { name: 'Drop', color: '#6aa8ff', line: 'Down. Hold jump, and look where you want to land.', at: { 4: LIFT, 7: LIFT } },
+  drop: { name: 'Drop', color: '#6aa8ff', line: 'Down. Hold jump, and look where you want to land.', at: { 4: LIFT, 7: LIFT }, wind: [4, 7] },
   wires: { name: 'Wires', color: '#ffd27a', line: 'Across. Whatever hangs, holds. I checked it twice.' },
-  hollow: { name: 'Hollow', color: '#d58bff', line: 'Neither up nor down. The builders left the middle out.' },
+  hollow: { name: 'Hollow', color: '#d58bff', line: 'Neither up nor down. The builders left the middle out.',
+    gaps: { 1: [116, 76, 95.5], 2: [116, 88, 117], 3: [116, 100, 95.5], 4: [132, 100, 117], 5: [132, 88, 95.5], 6: [132, 76, 117], 7: [132, 63, 95.5], 8: [124, 51, 117], 9: [124, 39, 95.5], 10: [124, 27, 117] } },
 };
 
 /**
@@ -98,7 +100,7 @@ export const COURSE_HELP = [
       + '- Drop: down on the awning. Hold [[jump]] in the air, look down for speed and up for height. Wind lifts, rings push.\n'
       + '- Wires: along rails and zip lines, and across the gaps on the coin line.\n'
       + '- Hollow: weightless, through the round shaft beside the stairs.\n\n'
-      + 'The clock starts in the first gate and stops in the last. In between take them in order: the mark with the metres always hangs in the next one. Whoever falls stands in the last gate again, and the clock goes on. Flying ends a run.\n\n'
+      + 'The clock starts in the first gate and stops in the last. In between take them in order: the mark with the metres hangs in the next one, or in the wind or the gap that leads to it. Whoever falls stands in the last gate again, and the clock goes on. Flying ends a run.\n\n'
       + `Bronze, silver and gold are fixed times. On each flight your first bronze pays ${PRIZES.bronze} coins, silver ${PRIZES.silver} and gold ${PRIZES.gold}. From your second run on, your ghost runs with you: a pale figure, on your best run. Nobody else ever sees it.\n\n`
       + '[[motion.again]] starts the flight again, also after you have stopped or finished, as long as you are near it. [[motion.quit]] ends the run. The wind in the corner of the ground floor carries you back up to the landing.',
   },

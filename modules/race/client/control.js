@@ -213,12 +213,13 @@ export function create(race) {
     ui.closeAll();
     if (id === 'garage' && race.garage.open) race.garage.open(); else race.ask(MSG.open, { track: id === 'mile' ? 'mile' : from });
   }
-  /** The card has gone, and the way back into the race stays as a small line. */
-  function stay({ id, label }, from) {
+  /** The card has gone, and the way back into this race stays as a small line. The other next things were on the card: whoever has put it away did not want them. */
+  function stay(from) {
     const road = race.track(from);
-    if (road && !race.run && !off) line.offer(id === 'again' ? `${road.title} again` : label, road, () => follow(id, from));
+    if (road && !race.run && !off) line.offer(`${road.title} again`, road, () => follow('again', from));
   }
   input.action('race.next', { label: 'What comes after a race', group: 'Driving', keys: ['KeyY'], pad: 'Right', priority: -8, when: () => (result.open || line.open) && !ui.anyOpen() }, { down: () => (result.open ? result.next() : line.go()) });
+  input.action('race.shut', { label: 'Put the result of a race away', group: 'Driving', keys: ['KeyN'], pad: 'Left', priority: -8, when: () => result.holds && !ui.anyOpen() }, { down: () => result.shut() });
 
   // ── coming and going ────────────────────────────────────────────────────
   app.bus.on('world:leave', () => {

@@ -53,7 +53,7 @@ export const SCHEMA = {
  * RUN: { race, track, startAt, lap (1..), laps, gate (last one passed, counted on `branch`), branch ('' = main road), gates, splits: [ms], lapAt (ms at which this lap began), best (ms of my best run or 0),
  *        against: [ms] (when it passed the same gates, 0: it did not), helped, falls }
  * RESULT: { race, track, ms, place, count, best (true: my best ever), before (ms or 0), rank, medal ('gold'|'silver'|'bronze'|''), splits, helped, coins, lost (where most was lost, see lostIn in places.js, or null),
- *           old (first time on a road that was laid anew: my best on the old one, or 0), beat: [id] (drivers of the house I came in ahead of for the first time, see defs/drivers.js), left (how many of them are still to be beaten after that), chute (true: they came down the service chute) }
+ *           old (first time on a road that was laid anew: my best on the old one, or 0), beat: [id] (drivers of the house I came in ahead of for the first time, see defs/drivers.js), left (how many of them are still to be beaten after that), kept (id of the driver of the house who has waited for me in my very first race and is only therefore behind me, or ''), chute (true: they came down the service chute) }
  *         place and count are those of everybody on the road, drivers of the house included. 'race:finish' on the bus says the same as soon as another person was in the race, and 1 of 1 for whoever drove without one.
  *
  * Room state, seen by everybody in the room and there for late arrivals:

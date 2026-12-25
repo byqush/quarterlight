@@ -22,7 +22,18 @@ export const START = { mile: 2267, change: 1533 };
 const LEAST = 0.8, RISES = 0.9;              // the part of FASTEST, and of START, nobody stays under
 const OVER = 3000;                           // ms in FASTEST a stretch must have before it is looked at: a shorter one says little
 const EVEN = 100;                            // ms between two reports of a good line. A longer pause may have moved the time of a gate by as much, and that is given back
+const QUEUED = 250;                          // ms in which everything that stood in a queue has come in
 const FAR = 200, SAYS = 0.5;                 // metres from which the speed the cart has told is held against the way it went, and the part of it that has to be there
+
+/**
+ * How long nothing had been heard when a report came in, ms. What was held up arrives in one breath: only the first report shows the silence in its own clock, but every gate
+ * in that queue has been waited for. line keeps the last silence.
+ */
+export function silence(line, since, now) {
+  const gap = now - since;
+  if (gap > QUEUED) { line.gap = gap; line.gapAt = now; }
+  return now - (line.gapAt ?? -Infinity) < QUEUED ? Math.max(gap, line.gap) : gap;
+}
 
 const legs = new Map();
 /** Name of a stretch -> ms, for a track. */

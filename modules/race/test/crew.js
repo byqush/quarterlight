@@ -6,7 +6,7 @@ import { createCart, meetCarts, placeCart, pushCart, stepCart } from '../shared/
 import { createPilot } from '../shared/pilot.js';
 import { backAt, crosses, isFinish, metres, nextGate } from '../shared/track.js';
 import { DT, createDriver } from '../server/control/driver.js';
-import { FOLLOWS, castOf, followed, levelOf, needsBest, planOf } from '../server/control/pace.js';
+import { FOLLOWS, castOf, followed, levelOf, needsBest, planOf, unasked } from '../server/control/pace.js';
 
 const { road } = houseTracks(), SPOTS = [[3.5, 3], [-5, 1.2], [0.9, 1.2]];
 /** Numbers that look like chance and are the same every time. */
@@ -44,15 +44,15 @@ export function solo(track, who, aim, seed = 1, setup = null) {
 
 /** A race. hands: 'held', 'stood' (held, but only ten seconds after GO), 'new' (steers, and every six seconds the wheel goes into a wall for a
  *  moment) or the skill of the pilot. Answers { ms, place (of the person), order: [id], swaps, bumps, near: the part of the way with
- *  a driver within 40 metres, never: drivers who did not arrive }. */
+ *  a driver within 40 metres, never: drivers who did not arrive, kept: id of the driver who is behind only because they have waited, or '' }. */
 export function against(track, hands, best, last, rnd) {
-  const level = levelOf(best, last), people = [{ level, best }], crew = [...DRIVERS].sort(() => rnd() - 0.5), sable = crew.findIndex(d => d.id === 'sable');
+  const level = levelOf(best, last), people = [{ level, best, first: !best && !last }], crew = [...DRIVERS].sort(() => rnd() - 0.5), sable = crew.findIndex(d => d.id === 'sable');
   if (needsBest(track, people)) crew.unshift(...crew.splice(sable, 1));
   crew.length = 3;
   const cast = castOf(track, people, crew, rnd), plan = planOf(track, road), total = track.length * track.laps, me = placeCart(createCart(), track.grid[0]), run = { gate: 0, lap: 1, branch: '' };
   const fresh = hands === 'new', pilot = fresh ? createPilot(track, { skill: 0.1, drift: false }) : typeof hands === 'string' ? null : createPilot(track, { skill: hands, drift: hands >= 0.8 }), form = pilot ? rnd() * 0.09 : 0, drivers = crew.map((who, i) => createDriver({ who, track, road, pose: place(track, i), rnd })), wish = { gas: 1, steer: 0, drift: false };
   const times = new Map(), was = [{}, {}, {}, {}], all = [me, ...drivers.map(d => d.cart)], start = 1e6 + rnd() * 1e5;
-  let slips = 0, side = 1, settled = 0, ms = 0, lost = 0, bumps = 0, swaps = 0, before = 0, lift = 0, looks = 0, near40 = 0;
+  let slips = 0, side = 1, settled = 0, ms = 0, lost = 0, bumps = 0, swaps = 0, before = 0, lift = 0, looks = 0, near40 = 0, usual = 0;
   for (const d of drivers) d.aim(cast.get(d.who.id).ms);
   me.person = true;
   if (hands >= 0.8) pushCart(me, FEEL.start, 'start');
@@ -76,7 +76,11 @@ export function against(track, hands, best, last, rnd) {
     const far = metres(track, run, me), done = far / total, near = ms ? out : [me, ...out];
     drivers.forEach((d, n) => {
       if (times.has(d)) return;
-      if (!ms && i % 30 === 0 && done < FOLLOWS) d.aim(followed(cast.get(d.who.id), track, { level, pace: t * 1000 * plan.total / Math.max(1, plan.at(far)), done }));
+      if (!ms && i % 30 === 0 && done < FOLLOWS) {
+        const role = cast.get(d.who.id), how = { level, pace: t * 1000 * plan.total / Math.max(1, plan.at(far)), done };
+        d.aim(followed(role, track, how));
+        if (role.company) usual = unasked(role, track, how);
+      }
       d.step(t, start + t * 1000, near);
       if (through(track, d.run, was[n + 1], d.cart)) { times.set(d, t * 1000); d.park(20 + n * 8, n % 2 ? 1 : -1); }
     });
@@ -85,7 +89,7 @@ export function against(track, hands, best, last, rnd) {
     if (!ms && t > 3) { looks++; if (drivers.some(d => !d.finished && Math.abs(d.far - far) < 40)) near40++; }
   }
   const list = [['me', ms || Infinity], ...drivers.map(d => [d.who.id, times.get(d) ?? Infinity])].sort((a, b) => a[1] - b[1]);
-  return { ms, place: list.findIndex(([id]) => id === 'me') + 1, order: list.map(([id]) => id), times: list.map(([, v]) => v), swaps, bumps, near: near40 / Math.max(1, looks), never: list.filter(([, v]) => v === Infinity).map(([id]) => id) };
+  return { ms, place: list.findIndex(([id]) => id === 'me') + 1, order: list.map(([id]) => id), times: list.map(([, v]) => v), swaps, bumps, near: near40 / Math.max(1, looks), never: list.filter(([, v]) => v === Infinity).map(([id]) => id), kept: usual && ms > usual ? drivers.find(d => cast.get(d.who.id).company && times.get(d) > ms)?.who.id ?? '' : '' };
 }
 
 /** So many races of one person, who gets better or worse and is remembered by it. */

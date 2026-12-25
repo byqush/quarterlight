@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { CART, MSG, RULES, STATE, boardOf } from '../shared/ids.js';
-import { placeText } from '../shared/defs/control.js';
+import { placeText, verdict } from '../shared/defs/control.js';
 import { DRIVE } from '../shared/defs/drive.js';
 import { HORNS } from '../shared/defs/carts.js';
 import { DRIVERS, HOUSE, driverOf, partFor } from '../shared/defs/drivers.js';
@@ -66,12 +66,13 @@ test('one a little slower, one about equal, one a little faster, and Sable Quill
   for (let i = 0; i < 200; i++) {
     const level = gold * (1.05 + rnd() * 0.3), cast = [...castOf(change, [{ level, best: level }], crew, rnd).values()].sort((a, b) => a.ms - b.ms);
     assert.deepEqual(cast.map(c => c.role).sort(), ['even', 'fast', 'slow']); assert.equal(cast[2].role, 'slow');
+    assert.ok(cast.every(c => !c.company), 'nobody waits for somebody who knows the place');
     assert.ok(cast[0].ms < level * 1.02 && cast[0].ms > level * 0.93 && cast[2].ms > level * 1.03 && cast[2].ms < level * 1.12, `${cast.map(c => (c.ms / level).toFixed(3))}`);
     for (const c of castOf(change, [{ level: gold * 0.7, best: gold * 0.7 }], crew, rnd).values()) assert.ok(c.ms >= gold * TIMES.best, 'nobody is asked for what cannot be done');
     const first = [...castOf(change, [{ level: 0, best: 0 }], crew, rnd).values()];
     assert.ok(first.some(c => c.ms > gold * 1.5), 'one of them can be beaten on the first evening');
   }
-  for (const c of castOf(change, [{ level: gold * 1.7, best: gold * 1.7 }], crew, rnd).values()) assert.ok(c.role === 'slow' ? c.ms > gold * 1.6 : c.ms < gold * 1.6, `one waits for whoever is very slow, and only one: ${c.role} ${c.ms}`);
+  for (const c of castOf(change, [{ level: gold * 1.7, best: gold * 1.7 }], crew, rnd).values()) assert.ok(c.role === 'slow' ? c.ms > gold * 1.6 : c.ms < gold * 1.6, `the slow one is slower for whoever is very slow, and only that one: ${c.role} ${c.ms}`);
   assert.equal(levelOf(0, 0), 0); assert.equal(levelOf(70000, 80000), 75000); assert.equal(levelOf(70000, 300000), 77000, 'one bad evening says little');
 });
 
@@ -87,11 +88,20 @@ test('ten races at each of three levels: never the same every time, never hopele
   }
 });
 
-test('the pedal alone wins nothing: third at best and no medal, held from GO or after a nap of ten seconds, on the first evening and after a slow one', () => {
+test('the pedal alone wins nothing: no medal, and the last place, held from GO or after a nap of ten seconds. Only in the very first race somebody waits, and that is said', () => {
   for (const track of [change, mile]) for (const hands of ['held', 'stood']) {
-    const rnd = dice(3), all = [...evening(track, hands, 6, 11), ...[1.4, 1.7, 2.2].flatMap(slow => [1, 2, 3].map(() => against(track, hands, track.medals.gold * slow, track.medals.gold * slow, rnd)))], who = `${track.id}, ${hands}: ${all.map(r => `${r.place} (${(r.ms / 1000).toFixed(1)})`).join(' ')}`;
-    assert.ok(all.every(r => r.place >= 3), who);
-    assert.ok(all.every(r => r.ms > track.medals.bronze), who);
+    const rnd = dice(3), [first, ...later] = evening(track, hands, 6, 11), all = [...later, ...[1.4, 1.7, 2.2].flatMap(slow => [1, 2, 3].map(() => against(track, hands, track.medals.gold * slow, track.medals.gold * slow, rnd)))], who = `${track.id}, ${hands}: ${all.map(r => `${r.place} (${(r.ms / 1000).toFixed(1)})`).join(' ')}`;
+    assert.equal(first.place, 3, 'the first time somebody keeps them company'); assert.equal(first.kept, first.order[3], 'and the card can name them');
+    assert.ok(all.every(r => r.place === 4 && !r.kept), who);
+    assert.ok([first, ...all].every(r => r.ms > track.medals.bronze), who);
+  }
+});
+
+test('a better drive is a better place, also for somebody whose last time was very slow', () => {
+  const mean = (track, hands, level) => { const rnd = dice(17); return Array.from({ length: 6 }, () => against(track, hands, level, level, rnd).place).reduce((a, p) => a + p, 0) / 6; };
+  for (const track of [change, mile]) for (const slow of [1.3, 1.9]) {
+    const at = ['held', 'new', 0.5].map(hands => mean(track, hands, track.medals.gold * slow)), who = `${track.id} after ${slow} of gold: ${at.map(p => p.toFixed(1)).join(', ')}`;
+    assert.ok(at[0] === 4 && at[1] < 3.7 && at[2] < 2 && at[2] < at[1], who);
   }
 });
 
@@ -202,7 +212,8 @@ test('friends in one race with a driver ahead: the word Won, the badge and the t
       await Promise.all([[ann, fast], [ben, slow]].map(([c, v], i) => drive(s, c, { ...seats[i], hold: goAt }, v)));
       return [await ann.next(MSG.done), await ben.next(MSG.done)];
     }, reasonOf = c => db.all('SELECT reason FROM ledger WHERE user_id = ? ORDER BY id', c.me.id).map(r => r.reason).filter(r => /^(Won|Drove|\d)/.test(r)).at(-1);
-    const [a, b] = await round(20, 18);                                            // drivers of the house are quicker than that
+    const [a, b] = await round(20, 14.5);                                          // drivers of the house are quicker than that, and in a first race one of them waits for the last
+    assert.ok(DRIVERS.some(d => d.id === b.kept) && verdict(b).includes(driverOf(HOUSE + b.kept).name), `Ben hears who has waited for him: ${b.kept}`); assert.equal(a.kept, '');
     assert.ok(a.place > 1 && b.place > a.place, `${a.place} ${b.place}`);
     assert.deepEqual([reasonOf(ann), reasonOf(ben)], [a, b].map(d => `${placeText(d.place)} of 4 on Small Change`));
     assert.deepEqual(heard.map(e => [e.userId, e.place, e.count]), [[ann.me.id, a.place, 4], [ben.me.id, b.place, 4]]);
@@ -211,7 +222,8 @@ test('friends in one race with a driver ahead: the word Won, the badge and the t
     await sleep(1500);
     const won = () => db.all('SELECT badge FROM accounts_badges WHERE user_id = ?', ann.me.id).some(r => r.badge === 'accounts:race-won');
     assert.ok(!won(), 'first of two people behind a driver has won nothing');
-    const [c] = await round(37, 30);
+    const [c, d] = await round(37, 30);
+    assert.deepEqual([c.kept, d.kept], ['', ''], 'only in the very first race');
     assert.equal(c.place, 1); assert.equal(reasonOf(ann), 'Won Small Change'); assert.ok(c.medal && c.beat.length >= 1, 'and a horn');
     await sleep(1500);
     assert.ok(won());

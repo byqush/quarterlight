@@ -51,7 +51,9 @@
 .race-end-head { display: flex; align-items: center; gap: 0.9rem; padding: 0.55rem 0.5rem 0.2rem 1.2rem; font: 400 1.05rem/1.2 var(--font-sign); color: var(--bulb); }
 .race-end-head > span { flex: 1; min-width: 0; }
 .race-end-coins { display: flex; align-items: center; gap: 0.35rem; font: 400 1.25rem/1 var(--font-sign); }
-#ui .race-end-shut { min-width: 2.4rem; min-height: 2.4rem; margin: 0; padding: 0; }
+#ui .race-end-shut { min-width: 2.4rem; min-height: 2.4rem; margin: 0; padding: 0 0.3rem; }
+.race-end-cross { display: grid; place-items: center; }
+#ui .race-end-shut[hidden], .race-end-shut [hidden] { display: none; }
 .race-end-main { display: flex; align-items: center; gap: 1.1rem; padding: 0.1rem 1.2rem 0.9rem; }
 .race-end-time { flex: 1; min-width: 0; }
 .race-end-time strong { display: block; font: 400 4.7rem/0.86 var(--font-screen); color: var(--phosphor-hi); font-variant-numeric: tabular-nums; }

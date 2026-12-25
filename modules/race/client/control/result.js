@@ -2,11 +2,13 @@
 // A race that ended without a finish has the same card. Owner: W14.4.
 import { RULES, STATE } from '../../shared/ids.js';
 import { clock } from '../../shared/track.js';
-import { MEDAL_NAMES, lostText, nextOf, placeText, verdict } from '../../shared/defs/control.js';
+import { MEDAL_NAMES, keptText, lostText, nextOf, placeText, verdict } from '../../shared/defs/control.js';
 import { DRIVERS, driverOf } from '../../shared/defs/drivers.js';
 import { TITLES } from '../../shared/defs/tracks.js';
 
 const STAYS = 20000;                         // ms, longer while somebody points at it, and after a finish while the others are still out there
+const SEEN = 2000, ROLLS = 11000;            // ms: from here on a new press on the pedal closes it, and so long it stays for whoever has never let go of it: a first card has some thirty words
+const RESTS = 800;                           // ms after it has gone in which its key does nothing else
 
 export const medalIcon = (h, medal, big = false) => h('span', { class: `race-medal is-${medal || 'none'}${big ? ' is-big' : ''}`, 'aria-hidden': 'true' }, h('i'));
 
@@ -17,8 +19,8 @@ const ENDED = {
   gone: ['OFFLINE', 'Your race ended while you were offline. It does not count.', 'You stand before the start again.'],
   odd: ['NOT COUNTED', 'No cart drives this road like that, so the time is not written down and pays nothing.', 'If it was only the connection, just drive again.'],
 };
-/** The place in the table of all times, which has nothing to do with the place in this race: no driver of the house stands in it. */
-export const everText = d => (d.best ? (d.rank === 1 ? 'Best time of all visitors' : `${placeText(d.rank)} best time of all visitors`) : `Your best is ${d.rank === 1 ? 'first' : placeText(d.rank)} of all visitors`);
+/** The place in the table of all times, which has nothing to do with the place in this race: no driver of the house stands in it. Whoever is first there and not here reads why. */
+export const everText = d => (d.best ? (d.rank === 1 ? `Fastest visitor so far${d.place > 1 ? ', drivers of the house not counted' : ''}` : `${placeText(d.rank)} best time of all visitors`) : `Your best is ${d.rank === 1 ? 'first' : placeText(d.rank)} of all visitors`);
 
 /** Ahead of drivers of the house for the first time, what that is worth, and how many are left. beat: [id]. */
 export function beatText(beat, left = 0) {
@@ -37,10 +39,11 @@ export function orderOf(racers, me, d) {
   return racers.map(r => (r.id === me && d?.ms ? { ...r, ms: d.ms, place: d.place, out: '' } : r)).sort((a, b) => order(a) - order(b));
 }
 
-/** follow(id, track): the next thing was chosen. stay(next, track): the card has gone without that. */
+/** follow(id, track): the next thing was chosen. stay(track): the card has gone without that. */
 export function createResult(race, { follow, stay }) {
   const { app } = race, { ui } = app, { h, icon } = ui;
   let sign = null;                           // { gone, close, redraw, next }: waiting in line or on the screen
+  let closedAt = -Infinity;
 
   const WORDS = { gone: 'offline', quit: 'gave up', time: 'ran out of time', road: 'the road changed', left: 'left', odd: 'does not count' };
   function rows(state, d) {
@@ -58,10 +61,10 @@ export function createResult(race, { follow, stay }) {
     let state = race.raceOf(d.race);
     ui.banner(turn => { if (pause) setTimeout(put, pause, turn); else put(turn); });
     function put({ layer, end, hold }) {
-      if (mine.gone) { end(); if (pause) stay(next, d.track); return; }        // whoever opens something in that moment wants to go on, and finds the way back in the small line
+      if (mine.gone) { end(); if (pause) stay(d.track); return; }        // whoever opens something in that moment wants to go on, and finds the way back in the small line
       state = race.raceOf(d.race) ?? state;                                   // while the card waited, the others have come in
-      const title = track?.title ?? TITLES[d.track] ?? 'The race', key = h('kbd', { 'aria-hidden': 'true' }), lost = cut ? '' : beatText(d.beat, d.left) || (d.helped ? '' : lostText(d.lost)), list = h('ol.race-end-list'), many = () => (state?.racers?.length ?? 1) > 1;
-      const go = h('button.primary', { type: 'button', onclick: () => leave(true) }, key, next.label), shut = h('button.ghost.race-end-shut', { type: 'button', 'aria-label': 'Close', onclick: () => leave(false) }, icon('x', 18));
+      const title = track?.title ?? TITLES[d.track] ?? 'The race', key = h('kbd', { 'aria-hidden': 'true' }), lost = cut ? '' : beatText(d.beat, d.left) || (d.helped ? keptText(d) : lostText(d.lost)), list = h('ol.race-end-list'), many = () => (state?.racers?.length ?? 1) > 1;
+      const go = h('button.primary', { type: 'button', onclick: () => leave(true) }, key, next.label), shutKey = h('kbd', { 'aria-hidden': 'true' }), word = h('span', null, 'Close'), cross = h('span.race-end-cross', null, icon('x', 18)), shut = h('button.small.ghost.race-end-shut', { type: 'button', 'aria-label': 'Close', onclick: () => leave(false) }, shutKey, word, cross);
       const place = cut ? null : h('p.race-end-place', null, d.count > 1 ? [h('b', null, placeText(d.place)), ` of ${d.count}`] : d.medal ? h('b', null, MEDAL_NAMES[d.medal]) : null);
       const el = h('section.race-end', { role: 'status', 'aria-label': `Result of ${title}`, class: d.medal ? `is-${d.medal}` : '' },
         h('header.race-end-head', null, h('span', null, title), d.coins ? h('strong.race-end-coins', { 'aria-label': `${d.coins} coins` }, h('span.coins', { 'aria-hidden': 'true' }), `+${d.coins}`) : null, shut),
@@ -71,28 +74,45 @@ export function createResult(race, { follow, stay }) {
         list,
         h('footer.race-end-next', null, h('p.grow', null, next.text), go));
       const draw = () => { list.hidden = !many(); list.classList.toggle('is-few', (state?.racers?.length ?? 0) <= 4); if (many()) list.replaceChildren(...rows(state, d)); };
-      let left = STAYS, last = performance.now(), over = false;
+      let left = STAYS, last = performance.now(), over = false, gas = true, rolls = 0;
+      const born = last;
+      /** In a cart the mouse belongs to the game: there the key stands on the button, and without a key and a free pointer there is no button. */
+      function keys() {
+        const { input } = app, touch = input.device === 'touch', wins = input.wins('race.next'), shuts = !touch && input.wins('race.shut');
+        key.hidden = !wins || touch;
+        if (wins) key.textContent = input.glyph('race.next');
+        shutKey.hidden = word.hidden = !shuts; cross.hidden = shuts; shut.hidden = !shuts && input.locked;
+        if (shuts) shutKey.textContent = input.glyph('race.shut');
+      }
+      /** Whoever drives on has seen it. The foot that was still down at the line gets a little longer. */
+      function drivesOn(now, dt) {
+        const was = gas;
+        gas = race.drive.active && race.drive.cart.gas > 0.5;
+        rolls = gas ? rolls + dt : 0;
+        return gas && (!was && now - born > SEEN || rolls > ROLLS);
+      }
       const tick = setInterval(() => {
-        const now = performance.now(), wins = app.input.wins('race.next');
+        const now = performance.now(), dt = now - last;
         hold();                              // it may stand there for a minute, while the others are still on the road
-        if (!el.matches(':hover, :focus-within') && (cut || !(state?.phase === 'run' && many()))) left -= now - last;      // whoever is out of it does not wait for the others
+        if (!el.matches(':hover, :focus-within') && (cut || !(state?.phase === 'run' && many()))) left -= dt;      // whoever is out of it does not wait for the others
         last = now;
-        key.hidden = !wins || app.input.device === 'touch';
-        if (wins) key.textContent = app.input.glyph('race.next');
-        if (left <= 0) leave(false);
+        keys();
+        if (left <= 0 || drivesOn(now, dt)) leave(false);
       }, 150);
       function leave(yes) {
         if (over) return;
         over = true;
         clearInterval(tick);
+        closedAt = performance.now();
         if (sign === mine) sign = null;
         el.classList.add('is-leaving');
         setTimeout(() => { el.remove(); end(); }, 240);
-        if (yes) follow(next.id, d.track); else stay(next, d.track);
+        if (yes) follow(next.id, d.track); else stay(d.track);
       }
       mine.close = leave;
       mine.redraw = s => { if (s) state = s; draw(); };
       draw();
+      keys();
       layer.append(el);
     }
   }
@@ -104,7 +124,10 @@ export function createResult(race, { follow, stay }) {
     show(d, pause) { raceId = d.race; show(d, pause); },
     clear,
     get open() { return !!sign?.close; },
+    /** Does the key that closes it belong to it? Also for a moment afterwards, so that the second press opens nothing. */
+    get holds() { return !!sign?.close || performance.now() - closedAt < RESTS; },
     /** The key for the next thing. */
     next() { sign?.close?.(true); },
+    shut() { sign?.close?.(false); },
   };
 }

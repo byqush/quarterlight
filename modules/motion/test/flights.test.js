@@ -10,7 +10,7 @@ import { CHUNK_CELLS, ORDER } from '../../../shared/constants.js';
 import { VoxelWorld } from '../../../shared/voxel.js';
 import { WorldBuilder } from '../../../server/kernel/builder.js';
 import { MSG } from '../shared/ids.js';
-import { TIMES, clockText, medalOf } from '../shared/defs/course.js';
+import { FLIGHT, TIMES, clockText, medalOf } from '../shared/defs/course.js';
 import { provingStairs } from '../server/world/stairs.js';
 import { E, GATES } from '../server/world/flights.js';
 import { air } from '../server/air.js';
@@ -21,6 +21,7 @@ import { glideMode, ringWatch } from '../client/air/mode.js';
 import { createRide } from '../client/lines/ride.js';
 import { createLine } from '../client/weight/rope.js';
 import { zeroMode } from '../client/weight/zero.js';
+import { createWay } from '../client/course/way.js';
 import { bench } from './bench.js';
 
 const LOUD = process.env.PILOT === '1', DT = 1 / 60;
@@ -174,19 +175,51 @@ test('Stairs: up the shaft on foot, by trampoline and between two walls', () => 
 });
 
 test('Drop: three times around the shaft on the awning', () => {
-  const b = stairwell(), list = GATES.drop;
+  const b = stairwell(), list = GATES.drop, way = createWay(() => b.props.filter(p => p.type === 'motion:updraft')), mark = n => way.first({ course: 'drop', startedAt: 1, gate: n - 1 }, list[n], b.p, b.now);
   b.start('drop');
   b.walk(72, 104.2, { r: 0.4 });
   for (let n = 1; n < list.length; n++) {
     const g = list[n], h = g.h * 0.45, back = [g.x + Math.sin(g.yaw) * 5, g.z + Math.cos(g.yaw) * 5];
     if (n === 5 || n === 8) {
-      const [wx, wz] = n === 5 ? [90.5, 82.5] : [97.5, 130.5];
-      b.glide(wx, 14, wz, { r: 1.6, what: `to the wind before ${n}` });
-      b.go(12, p => { b.face(p, wx + 0.01, wz); b.app.input.move.z = 0; b.press('jump', true); return p.y > g.y + 4.5; }, 'up the wind');
+      // Whoever flies at nothing but the mark, never lets go and sees it move only a second later finds the wind, stays in it and comes through the gate, the first time.
+      const seen = [], falls = b.runs.runOf(b.them).falls;
+      b.go(15, p => {
+        seen.push(mark(n) ?? { x: g.x, y: g.y + 2.6, z: g.z });
+        const at = seen[Math.max(0, seen.length - 61)];
+        b.face(p, at.x, at.z); p.pitch = Math.max(-1.3, Math.min(0.9, Math.atan2(at.y - p.y - 1, Math.hypot(at.x - p.x, at.z - p.z))));
+        b.press('jump', p.mode === 'glide' || p.vy < -1 || p.mode === 'walk');
+        return b.gate() >= n;
+      }, `after the mark to ${n}`);
+      assert.equal(b.runs.runOf(b.them).falls, falls);
+      continue;
     } else if (n !== 1) b.glide(back[0], g.y + h, back[1], { r: 5, what: `line up for ${n}` });
     b.glide(g.x - Math.sin(g.yaw) * 2, g.y + h - 0.5, g.z - Math.cos(g.yaw) * 2, { until: b.past(n), what: `gate ${n}` });
   }
   arrived(b, 'drop');
+});
+
+test('the mark never points through a floor: to the gap or the wind and on to the gate the way is open', () => {
+  const b = stairwell(), way = createWay(() => b.props.filter(p => p.type === 'motion:updraft')), above = 1.5;
+  const open = (p, q) => { const d = [q.x - p.x, q.y - p.y, q.z - p.z], far = Math.hypot(...d); return !b.voxels.raycast([p.x, p.y, p.z], d.map(v => v / far), far - 0.5); };
+  for (const [id, seen] of [['drop', [4, 7]], ['hollow', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]]]) {
+    const list = GATES[id], found = [];
+    for (let n = 0; n < list.length - 1; n++) {
+      const g = list[n], next = list[n + 1], run = { course: id, startedAt: n, gate: n }, body = { x: g.x - Math.sin(g.yaw), y: g.y, z: g.z - Math.cos(g.yaw) }, first = way.first(run, next, body, 0);
+      if (!first) continue;
+      found.push(n);
+      assert.ok(open({ ...body, y: body.y + above }, first), `${id} ${n}: from the gate to "${first.label}"`);
+      if (id === 'hollow') assert.ok(open({ ...first, y: first.y + Math.sign(next.y - first.y) }, { ...next, y: next.y + next.h / 2 }) && !open({ ...body, y: body.y + above }, { ...next, y: next.y + next.h / 2 }), `hollow ${n}: on to the gate, which one cannot see before`);
+      if (id === 'drop') {
+        const high = way.first(run, next, first, 50), aside = { ...first, x: first.x - 12 };
+        assert.ok(high.label === 'Up' && high.y > next.y && high.x === first.x && high.z === first.z, `${id} ${n}: in the wind it stays in the wind, and above`);
+        assert.equal(way.first(run, next, aside, 600).label, 'Up', 'a turn outside of the wind does not move it'); assert.equal(way.first(run, next, aside, 1000).label, 'Wind');
+      }
+      assert.equal(way.first(run, next, id === 'drop' ? { ...first, y: next.y + 2 } : { ...first, y: first.y + Math.sign(next.y - first.y) * 2 }, 1100), null, `${id} ${n}: then the gate`);
+      assert.equal(way.first(run, next, body, 5000)?.label, first.label, `${id} ${n}: and back when the way is lost`);
+    }
+    assert.deepEqual(found, seen);
+    assert.deepEqual([...FLIGHT[id].wind ?? [], ...Object.keys(FLIGHT[id].gaps ?? {}).map(Number)], seen);
+  }
 });
 
 test('Wires: rail, wire, across the gap, rail, wire, rail', () => {

@@ -10,7 +10,7 @@
 import { MSG, RULES, STATE } from '../../shared/ids.js';
 import { splitKey } from '../../shared/places.js';
 import { createCrews } from './drivers.js';
-import { impossible } from './limits.js';
+import { impossible, silence } from './limits.js';
 import { backAt, crosses, forks, isFinish, metres, nextGate } from '../../shared/track.js';
 
 const SETTLE = 300;                          // ms a finish waits for reports that are still on their way, so that the places are right; no report counts for longer either
@@ -200,7 +200,7 @@ export function createRaces(race, starts, hooks) {
     if (g.phase === 'open') shut(g);
     if (g.phase === 'count') go(g);
     record(r, cart, from, to, since, now);
-    r.pause = Math.max(r.pause, now - since);
+    r.pause = Math.max(r.pause, silence(r, since, now));
     run.way += Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z); run.told += speed * (now - since) / 1000;
     const passed = run.splits.length;
     if (through(g, r, from, to, since, now, branch => race.emit('run:fork', { room, player, run, branch }))) hooks.tell(player, r);
@@ -424,7 +424,7 @@ export function createRaces(race, starts, hooks) {
   });
 
   const api = {
-    open, join, ready, decline, alone, warm: crews.warm, noteLast: crews.noteLast,
+    open, join, ready, decline, alone, warm: crews.warm, noteLast: crews.noteLast, waited: crews.waited,
     quit(userId) { const r = mine.get(userId); if (!running(r)) return false; drop(r, 'quit'); return true; },
     /** Somebody has built in this room. lies(track): is that road still as it was? */
     changed(room, lies) { for (const g of [...rooms.get(room)?.games ?? []]) if (!lies(g.track)) for (const r of list(g)) drop(r, 'road'); },

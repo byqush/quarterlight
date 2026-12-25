@@ -5,6 +5,7 @@ import { gateModel, recordsModel, trampolineModel } from './course/gates.js';
 import { createGhost } from './course/ghost.js';
 import { createHud } from './course/hud.js';
 import { defineSounds } from './course/sounds.js';
+import { createWay } from './course/way.js';
 
 const NARROW = 1000;                     // pixels: on a phone held sideways the clock needs the room beside the line, so only its first word is shown
 const NEARBY = 40;                       // metres around the gates of the last flight in which it can be started again, however it ended
@@ -25,7 +26,7 @@ export function course(app, motion) {
     run: null, last: '',
     calm: motion.calm, records: id => hud.records(id), board: id => net.request(MSG.board, { course: id }),
   };
-  let line = null;
+  let line = null, stands = '';                             // stands: what the mark of the line is called now
 
   defineSounds(app);
   const play = (id, opts) => app.audio.play(`motion:${id}`, opts);
@@ -42,12 +43,25 @@ export function course(app, motion) {
 
   // ── the way on ──────────────────────────────────────────────────────────
   const gateAt = (id, n) => app.props.all('motion:gate').find(p => p.data.course === id && p.data.n === n);
-  /** The line at the top and its mark in the next gate, for as long as the clock runs. Whatever else wants to say something there waits. */
+  const way = createWay(() => app.props.all('motion:updraft'));
+  /** The line at the top and its mark on the way to the next gate, for as long as the clock runs. Whatever else wants to say something there waits. */
   function point() {
     line?.();
-    line = null;
+    line = null; stands = '';
     const { run } = state, next = run && gateAt(run.course, run.gate + 1), says = next && (FLIGHT[run.course].at?.[run.gate] ?? FLIGHT[run.course].line);
-    if (next) line = app.tryUse('shell')?.objective?.(innerWidth < NARROW ? /^.*?\.(?= |$)/.exec(says)[0] : says, { id: 'motion.run', priority: 40, sound: null, at: [next.x, next.y + Math.min(next.data.h * 0.5, 2.6), next.z], label: next.data.last ? 'Finish' : `Gate ${next.data.n}` }) ?? null;
+    if (!next) return;
+    const first = way.first(run, next, player, performance.now()), at = first ? [first.x, first.y, first.z] : [next.x, next.y + Math.min(next.data.h * 0.5, 2.6), next.z];
+    stands = first?.label ?? '';
+    line = app.tryUse('shell')?.objective?.(innerWidth < NARROW ? /^.*?\.(?= |$)/.exec(says)[0] : says, { id: 'motion.run', priority: 40, sound: null, at, label: first?.label ?? (next.data.last ? 'Finish' : `Gate ${next.data.n}`) }) ?? null;
+  }
+  /** Carried high enough by the wind, or through the gap: the mark goes on to the gate, and back when somebody has lost the way again. */
+  let looked = 0;
+  function follow() {
+    const { run } = state, now = performance.now(), flight = FLIGHT[run.course];
+    if (now - looked < 100 || !flight.wind?.includes(run.gate) && !flight.gaps?.[run.gate]) return;
+    looked = now;
+    const next = gateAt(run.course, run.gate + 1);
+    if (next && (way.first(run, next, player, now)?.label ?? '') !== stands) point();
   }
 
   // ── what F5 must not forget ─────────────────────────────────────────────
@@ -138,5 +152,5 @@ export function course(app, motion) {
     }
     fresh = broke = false;
   });
-  app.engine.onUpdate(() => { if (state.run) hud.tick(); }, 700);
+  app.engine.onUpdate(() => { if (state.run) { hud.tick(); follow(); } }, 700);
 }

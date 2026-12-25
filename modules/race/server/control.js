@@ -94,9 +94,9 @@ export function create(race) {
     const { best, rank } = track.house ? k.scores.submit(boardOf(track.id), id, ms, meta) : note(g, id, ms);
     if (!before || ms < before) ghosts.keep(id, g, { ms, splits: run.splits, keys: run.keys, rec: r.rec });
     const coins = track.house ? pay(g, r, medal) : 0, lost = lostIn(track, { keys: run.keys, splits: run.splits, helped: run.helped, medal }, r.best);
-    // A horn is for a race that was driven, and not for the last place of three after a nap: the time has to be worth a medal.
-    const beat = (medal && race.garage.give?.(id, [...g.house.values()].filter(h => !h.ms || h.ms > ms).map(h => h.id)) || []).map(part => part.id.split(':')[1]);
-    const result = { race: g.id, track: track.id, ms, place, count, best: !before || ms < before, before, rank, medal, splits: run.splits, helped: run.helped, chute: run.keys.some(key => key.includes('short')), coins, lost, beat, left: beat.length ? DRIVERS.length - beatenBy(id).length : 0, old: before ? 0 : oldBest(id, track) };
+    // A horn is for a race that was driven, and not for the last place of three after a nap: the time has to be worth a medal. Whoever has waited for somebody is not beaten.
+    const kept = races.waited(g, r), beat = (medal && race.garage.give?.(id, [...g.house.values()].filter(h => (!h.ms || h.ms > ms) && h.driver.who.id !== kept).map(h => h.id)) || []).map(part => part.id.split(':')[1]);
+    const result = { race: g.id, track: track.id, ms, place, count, best: !before || ms < before, before, rank, medal, splits: run.splits, helped: run.helped, chute: run.keys.some(key => key.includes('short')), coins, lost, kept, beat, left: beat.length ? DRIVERS.length - beatenBy(id).length : 0, old: before ? 0 : oldBest(id, track) };
     if (track.house) races.noteLast(id, track, ms);
     if (!k.net.toUser(id, MSG.done, result)) missed.set(id, result);
     k.metrics.count(`race.finish.${track.house ? track.id : 'built'}`);

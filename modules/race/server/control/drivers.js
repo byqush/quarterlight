@@ -7,7 +7,7 @@ import { DRIVERS, HOUSE } from '../../shared/defs/drivers.js';
 import { RULES } from '../../shared/ids.js';
 import { metres } from '../../shared/track.js';
 import { DT, createDriver } from './driver.js';
-import { FOLLOWS, castOf, followed, levelOf, needsBest, planOf } from './pace.js';
+import { FOLLOWS, castOf, followed, levelOf, needsBest, planOf, unasked } from './pace.js';
 
 const SPOTS = [[3.5, 3], [-5, 1.2], [0.9, 1.2]];     // metres to the right of the middle, and before the first place of the grid, so that one sees who has come. The last goes first
 const LAST = 350;                            // ms before GO: until then a person can take the place of one of them
@@ -66,11 +66,13 @@ export function createCrews(race) {
 
   // ── how quick ───────────────────────────────────────────────────────────
   const lastOf = (id, track) => k.store.get(scope(id), `last:${track.id}`, 0);
+  /** Has somebody ever come in on a road of the house? Old boards count as well. */
+  const known = id => !!k.db.get("SELECT 1 AS yes FROM scores WHERE board >= 'race:' AND board < 'race;' AND user_id = ? LIMIT 1", id);
   const folk = g => people(g).filter(r => r.here).map(r => ({ r, best: r.best?.ms ?? 0, level: levelOf(r.best?.ms ?? 0, lastOf(r.id, g.track)) }));
   /** GO: from the people who really stand there it follows who of them drives how. */
   function go(g) {
     if (!g.house.size) return;
-    g.folk = folk(g);
+    g.folk = folk(g).map(p => ({ ...p, first: !p.best && !known(p.r.id) }));
     g.plan = planOf(g.track, race.layout(g.room).road);
     const cast = castOf(g.track, g.folk, house(g).map(h => h.driver.who));
     for (const h of house(g)) { h.cast = cast.get(h.driver.who.id); h.driver.aim(h.cast.ms); h.clock = g.goAt; h.run.startAt = g.goAt; }
@@ -82,7 +84,10 @@ export function createCrews(race) {
       const p = g.folk[h.cast.with], r = p?.r;
       if (h.ms || !r || r.out || r.ms) continue;
       const far = metres(track, r.run, r.cart), done = far / total;
-      if (done < FOLLOWS) h.driver.aim(followed(h.cast, track, { level: p.level, pace: t * g.plan.total / Math.max(1, g.plan.at(far)), done }));
+      if (done >= FOLLOWS) continue;
+      const how = { level: p.level, pace: t * g.plan.total / Math.max(1, g.plan.at(far)), done };
+      h.driver.aim(followed(h.cast, track, how));
+      if (h.cast.company) h.usual = unasked(h.cast, track, how);
     }
   }
 
@@ -128,6 +133,8 @@ export function createCrews(race) {
   }
   /** A person comes through: whoever stands there already throws up an arm for them. */
   function greet(g) { for (const h of g.house.values()) if (h.ms && !h.cart.gone) h.cart.set({ up: Math.round(k.now()) }); }
+  /** The driver of the house who is behind this person only because they have waited, or ''. */
+  const waited = (g, r) => house(g).find(h => h.usual && g.folk[h.cast.with]?.r === r && r.ms > h.usual && !(h.ms && h.ms <= r.ms))?.driver.who.id ?? '';
   /** Is there anybody left to wait for once all people are through? */
   const rolling = (g, now) => { g.tail ??= now + ROLLS; return now < g.tail && house(g).some(h => !h.driver.parked); };
 
@@ -167,7 +174,7 @@ export function createCrews(race) {
   }
 
   return {
-    fill, go, drive, arrived, greet, rolling, away, clear,
+    fill, go, drive, arrived, greet, rolling, away, clear, waited,
     /** May a person still take a place here? */
     open: (g, now) => g.phase === 'count' && g.house.size > 0 && now < g.goAt - LAST,
     /** Do they want the road for themselves? Remembered for as long as there is somebody to remember it for. */

@@ -1,6 +1,7 @@
 // The start sign and the table of records, what a race pays, how the way of a ghost travels, and what comes after a race. Owner: W14.4.
 import { PROP, RULES } from '../ids.js';
 import { clock } from '../track.js';
+import { DRIVERS } from './drivers.js';
 
 export const CONTROL_PROPS = [
   { id: PROP.board, title: 'Start sign', category: 'Racing', hidden: true, size: [4.6, 4.2, 0.9], colliders: [{ c: [0, 1.95, -0.05], h: [2.2, 1.95, 0.22] }, { c: [0, 0.55, 0.42], h: [0.34, 0.55, 0.26] }], use: 'Race', range: 5, light: { rgb: [13, 9, 5], at: [0, 2.6, 1.2] }, data: { track: 'mile' } },
@@ -54,11 +55,14 @@ export const placeText = n => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th'
 /** The question before a race is given up. The driver reads it from drive.js, and control.js puts its answer in the same place. leave, next: what the keys are called; next: '' on a phone, where the card has a button for it. */
 export const giveUpText = (leave, next) => `Press ${leave} once more to give up this race. ${next ? `Then ${next} starts it again.` : 'Then you can start it again.'}`;
 
+/** Who has waited in somebody's very first race, or '': whoever is not last because of that shall know it. */
+export const keptText = d => { const who = DRIVERS.find(o => o.id === d.kept); return who ? `Your first race here, so ${who.name} waited for you.` : ''; };
+
 /** How the time compares with one's own best. d: RESULT of shared/ids.js. Whoever has stopped for Fen is not told that they were slow. */
 export function verdict(d) {
   if (d.helped && d.before && d.ms < d.before) return `You stopped for Fen, and were ${secondsText(d.before - d.ms)} faster than ever.`;
   if (d.helped) return d.chute ? 'You stopped for Fen, and she took you down her chute.' : 'You stopped for Fen. Cart 13 runs again.';
-  if (!d.before) return d.old ? `The road is new. On the old one your best was ${clock(d.old)}.` : 'Your first time on this road.';
+  if (!d.before) return keptText(d) || (d.old ? `The road is new. On the old one your best was ${clock(d.old)}.` : 'Your first time on this road.');
   if (d.ms < d.before) return `${secondsText(d.before - d.ms)} faster than you ever were.`;
   return d.ms === d.before ? 'Exactly your best. Twice.' : `${secondsText(d.ms - d.before)} behind your best.`;
 }

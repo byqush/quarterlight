@@ -67,9 +67,10 @@ export function createVerdict() {
     },
   };
 }
-/** The worst side of the line in one sentence. */
-export function complaint({ ping, jitter, late }) {
+/** The worst side of the line in one sentence. alone: nobody else is here, so there is no word about others, and an unsteady line is nothing one could notice: ''. */
+export function complaint({ ping, jitter, late }, alone = false) {
   const slow = ping / 350, rough = Math.max(jitter / 150, late / 0.25);
+  if (alone) return slow >= rough ? 'Your connection is slow.' : '';
   return slow >= rough ? 'Your connection is slow. The others see you late.' : 'Your connection is unsteady. The others may move in jumps.';
 }
 
@@ -207,7 +208,7 @@ export function createPanel(c) {
   // The open panel says the same in numbers, so the sign stands only where the panel does not.
   const verdict = createVerdict();
   let poor = false;
-  let words = null, keys = null, stands = false;
+  let words = null, keys = null, stands = false, alone = false;       // alone: nobody else was here when the words were chosen
   const sign = ui.hud({
     id: 'net.poor-line', slot: 'top', order: 5,
     mount(el) {
@@ -218,10 +219,12 @@ export function createPanel(c) {
   });
   sign.show(false);
   function setSign(on, line) {
-    if (on === stands) return;
-    stands = on;
+    const lone = on && !app.players.all().some(p => !p.me), text = on && (!stands || lone !== alone) ? complaint(line, lone) : null;
+    if (text === '') on = false;
+    if (on === stands && text === null) return;
+    stands = on; alone = lone;
     if (on) {
-      words.textContent = complaint(line);
+      words.textContent = text;
       const key = app.input.device === 'touch' ? '' : app.input.glyph('ui.perf');
       keys.replaceChildren(...(key ? [h('kbd', null, key)] : []));
       keys.hidden = !key;
