@@ -131,9 +131,10 @@ Whoever sits at this computer can do that for every name. They could also read a
 
 In the menu of an admin.
 
-- **Now** says in one sentence how the place is doing. Below it stand the people, the worlds that are open, and the last five minutes of the machine. Here you speak to everybody, and restart the server. Everybody is warned first.
+- **Now** says in one sentence how the place is doing. Below it stand the people, the worlds that are open, and the last five minutes of the machine. Here you speak to everybody, restart the server, or close it for tonight. Everybody is warned first.
 - **Front desk** has the reports, and the people who had to be sent away.
 - **Copies** has everything as it was an hour, a day or a week ago. Make one before something big.
+- **Townsfolk**: whether a language model on this computer may improvise small talk. Off unless you switch it on.
 - **Network** opens and closes the doors.
 - **Trouble** says what broke, with the last lines of the log.
 

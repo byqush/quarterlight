@@ -10,7 +10,7 @@ together with friends, block by block. There is no account with any company, not
 1. Double-click **`START.bat`**. A window says what it is doing, and the browser opens.
 2. Press start, give yourself a name, and go.
 
-Leave the window open while you play. To stop, close it: every world is saved.
+Leave the window open while you play. To stop, close it: every world is saved. Is somebody still playing? *Close for tonight* in the control room warns them first.
 
 The window tells you if something is missing, and asks before it installs or fetches anything. The first start takes a little longer, because the city has to be built.
 
@@ -18,7 +18,8 @@ The window tells you if something is missing, and asks before it installs or fet
 
 ## Friends
 
-Everybody in the same network can play, with a computer or a telephone. Open the menu and choose **Bring friends**, or start with **`START-LAN.bat`** instead of `START.bat`.
+Everybody in the same network can play, with a computer or a telephone. Open the menu and choose **Bring friends**: the first time it asks you to give your name a password, because then you
+look after this place. Or start with **`START-LAN.bat`** instead of `START.bat`.
 You get an address and a code to scan. A name is enough to join.
 
 Do that at home, not on public Wi-Fi: whoever is in the network can come in. Windows may ask whether Node.js may be reached. Allow it for private networks. The next `START.bat` begins with closed doors.

@@ -16,6 +16,18 @@ before(async () => {
   ann = await s.client({ name: 'Ann', password: 'a test password' });        // the first account runs the server
   gus = await s.client({ name: 'Gus' });
 });
+test('a guest at this computer hears that a password would open the way, as long as nobody runs the place', async () => {
+  const fresh = await server({ only: ['ops'] }), first = async c => (await c.request(MSG.door, {})).first;
+  try {
+    const vera = await fresh.client({ name: 'Vera' });
+    assert.equal(await first(vera), true);
+    fresh.kernel.config.host = '0.0.0.0';
+    assert.equal(await first(vera), undefined, 'open doors: whoever asks may sit at any computer');
+    fresh.kernel.config.host = '127.0.0.1';
+    const host = await fresh.client({ name: 'Ann', password: 'a test password' });
+    assert.deepEqual([await first(vera), await first(host)], [undefined, undefined]);
+  } finally { await fresh.stop(); }
+});
 after(() => s?.stop());
 
 test('closed doors: a guest learns no address, the admin sees what could be', async () => {

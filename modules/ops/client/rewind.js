@@ -7,6 +7,7 @@ const NOW = 'now';
 const WAIT_MS = 90;                      // the slider rests this long before a picture is fetched
 const LONG_MS = 180000;                  // a very large world may take a while
 const ASK_MS = 700;                      // so often a page that missed the answer asks whether the tape still runs
+const ROOM = 1.5, NEAREST = 40, MOST = 0.75;         // the map around what was built: half as much again, never fewer columns than this, and never for less than a quarter of the land
 const KINDS = { start: 'How it all began', built: 'While people were building', before: 'Kept before the tape ran back', now: 'As it stands now' };
 
 const names = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
@@ -30,6 +31,16 @@ export function whereDifferent(map, other, nx, nz) {
   return x1 < 0 ? null : { x: x0 / nx, z: z0 / nz, w: (x1 - x0 + 1) / nx, d: (z1 - z0 + 1) / nz };
 }
 
+/** The part of the land that is shown, in columns: { x, z, w, d }. areas: rectangles as above, or null. It lies around all of them with some room, in the shape of the whole land; when that is nearly everything, it is everything. */
+export function viewOf(areas, nx, nz) {
+  const known = areas.filter(Boolean), min = key => Math.min(...known.map(a => a[key])), end = (from, size) => Math.max(...known.map(a => a[from] + a[size]));
+  if (!known.length) return { x: 0, z: 0, w: nx, d: nz };
+  const x0 = min('x'), z0 = min('z'), x1 = end('x', 'w'), z1 = end('z', 'd'), part = Math.max((x1 - x0) * ROOM, (z1 - z0) * ROOM, NEAREST / Math.max(nx, nz));
+  if (part > MOST) return { x: 0, z: 0, w: nx, d: nz };
+  const w = Math.round(nx * part), d = Math.round(nz * part), into = (middle, size, all) => Math.max(0, Math.min(all - size, Math.round(middle * all - size / 2)));
+  return { x: into((x0 + x1) / 2, w, nx), z: into((z0 + z1) / 2, d, nz), w, d };
+}
+
 /** Returns { rewind(worldId) }. ops: see index.js. */
 export function createRewind(ops) {
   const { app } = ops, { ui, net, store } = app, { h, icon } = ui;
@@ -49,9 +60,9 @@ export function createRewind(ops) {
     });
     return colours;
   }
-  /** Draws columns [block, height, ...]. With `other` the places that look the same in both step back. Returns how many do not. */
-  function paint(canvas, map, nx, nz, other, only) {
-    if (canvas.width !== nx || canvas.height !== nz) { canvas.width = nx; canvas.height = nz; }
+  /** Draws columns [block, height, ...], as many as lie in the view. With `other` the places that look the same in both step back. Returns how many do not, in the whole land. */
+  function paint(canvas, map, nx, nz, view, other, only) {
+    if (canvas.width !== view.w || canvas.height !== view.d) { canvas.width = view.w; canvas.height = view.d; }
     const pen = canvas.getContext('2d'), image = pen.createImageData(nx, nz), out = image.data, table = palette();
     let low = Infinity, high = 0, different = 0;
     for (let i = 0; i < map.length; i += 2) if (map[i]) { if (map[i + 1] < low) low = map[i + 1]; if (map[i + 1] > high) high = map[i + 1]; }
@@ -69,7 +80,8 @@ export function createRewind(ops) {
       for (let k = 0; k < 3; k++) out[p + k] = table[num * 4 + k] * light + (shine ? 14 : 0);
       out[p + 3] = 255;
     }
-    pen.putImageData(image, 0, 0);
+    pen.clearRect(0, 0, view.w, view.d);
+    pen.putImageData(image, -view.x, -view.z);
     return different;
   }
 
@@ -79,12 +91,13 @@ export function createRewind(ops) {
 
   function mount(el, data) {
     const id = data?.world ?? here()?.id;
-    let gone = false, tape = null, at = 0, list = [], timer = 0, only = false;
+    let gone = false, tape = null, at = 0, list = [], timer = 0, only = false, whole = false, built = null;       // built: where the world is not as it began
     const maps = new Map();              // moment id -> Uint16Array
 
     const canvas = h('canvas.ops-tape-map', { role: 'img' }), me = h('i.ops-tape-me', { hidden: true, title: 'You are here' }), spot = h('i.ops-tape-spot', { hidden: true }), veil = h('div.ops-tape-veil', { hidden: true }), frame = h('div.ops-tape-frame', null, canvas, me, spot, veil);
     const day = h('span.ops-tape-day'), clock = h('b.ops-tape-clock.num'), kind = h('p.ops-tape-kind'), facts = h('div.ops-tape-facts'), who = h('p.ops-tape-who'), differs = h('p.ops-tape-differs', { role: 'status' });
     const compare = h('button.small', { 'aria-pressed': 'false', onclick: () => { only = !only; compare.setAttribute('aria-pressed', String(only)); draw(); } }, icon('scan-search', 17), 'Only what is different');
+    const far = h('button.small', { 'aria-pressed': 'false', hidden: true, onclick: () => { whole = !whole; far.setAttribute('aria-pressed', String(whole)); draw(); } }, icon('maximize', 17), 'The whole land');
     const slider = h('input.ops-tape-slider', { type: 'range', min: 0, step: 1, 'aria-label': 'Moment on the tape', oninput: () => go(Number(slider.value)) }), ticks = h('div.ops-tape-ticks', { 'aria-hidden': 'true' });
     const step = (by, name, label) => h('button.square', { 'aria-label': label, title: label, onclick: () => go(at + by) }, icon(name, 19)), prev = step(-1, 'step-back', 'One moment earlier'), next = step(1, 'step-forward', 'One moment later');
     const run = h('button.primary.big', { onclick: play }, icon('rewind', 20), 'Run it back to here'), hint = h('p.ops-tape-hint');
@@ -100,6 +113,7 @@ export function createRewind(ops) {
       list = [...tape.moments].reverse();
       list.push({ id: NOW, kind: NOW, at: net.now(), by: tape.since.by, guests: [], cells: tape.since.cells, things: 0 });
       maps.clear();
+      built = null;
       const last = list.length - 1;
       slider.max = last;
       ticks.replaceChildren(...list.map((m, i) => h('i', { class: `is-${m.kind}${m.guests?.length ? ' is-guest' : ''}`, style: { left: `${i / last * 100}%` } })));
@@ -108,7 +122,7 @@ export function createRewind(ops) {
         frame.style.setProperty('--shape', `${nx} / ${nz}`);
         frame.style.setProperty('--ratio', String(nx / nz));
         el.replaceChildren(
-          h('div.ops-tape-view', null, h('div.ops-tape-stage', null, frame), h('div.ops-tape-side', null, h('div', null, day, clock), kind, facts, who, h('div.ops-tape-change', null, differs, compare))),
+          h('div.ops-tape-view', null, h('div.ops-tape-stage', null, frame), h('div.ops-tape-side', null, h('div', null, day, clock), kind, facts, who, h('div.ops-tape-change', null, differs, compare, far))),
           h('div.ops-tape-deck', null, prev, h('div.ops-tape-track', null, slider, ticks, h('div.ops-tape-ends', { 'aria-hidden': 'true' }, h('span', null, 'the beginning'), h('span', null, 'now'))), next),
           h('div.foot.ops-tape-foot', null, hint, run));
       }
@@ -145,8 +159,9 @@ export function createRewind(ops) {
       return maps.get(moment);
     }
     async function fetchMap() {
-      const { id: want } = list[at];
-      try { await Promise.all([mapOf(NOW), mapOf(want)]); } catch (err) {
+      const { id: want } = list[at], [{ id: first }] = list;
+      // The beginning only says where to look. Without it the map shows the whole land.
+      try { await Promise.all([...new Set([NOW, want, first])].map(x => (x === first && x !== want ? mapOf(x).catch(() => null) : mapOf(x)))); } catch (err) {
         if (!gone && list[at]?.id === want) { veil.hidden = false; veil.replaceChildren(h('span', null, err.message)); }
         return;
       }
@@ -155,18 +170,22 @@ export function createRewind(ops) {
     function draw() {
       const m = list[at], map = maps.get(m.id), today = maps.get(NOW), [nx, , nz] = tape.world.size;
       if (!map || !today) return;
-      const now = m.kind === NOW, n = paint(canvas, map, nx, nz, now ? null : today, only && !now);
+      const now = m.kind === NOW, begun = maps.get(list[0].id), changed = now ? null : whereDifferent(map, today, nx, nz);
+      if (begun) built ??= whereDifferent(begun, today, nx, nz);
+      const near = viewOf(only && changed ? [changed] : [built, changed], nx, nz), view = whole ? viewOf([], nx, nz) : near;
+      far.hidden = near.w === nx;
+      const n = paint(canvas, map, nx, nz, view, now ? null : today, only && !now), across = x => `${(x - view.x) / view.w * 100}%`, down = z => `${(z - view.z) / view.d * 100}%`;
       veil.hidden = true;
       veil.replaceChildren();
       canvas.setAttribute('aria-label', `${tape.world.name} from above, ${now ? 'now' : when(local(app, m.at))}`);
       differs.textContent = now ? '' : n ? `${many(n, 'spot looks', 'spots look')} different from above.` : 'From above it looks the same as now. Something under a roof may still be different.';
       compare.hidden = now || !n;
-      const where = only && !now ? whereDifferent(map, today, nx, nz) : null;       // one block is less than a dot on the glass of a phone
+      const where = only ? changed : null;       // in the whole land one block is less than a dot on the glass of a phone
       spot.hidden = !where;
-      if (where) for (const [key, part] of [['left', where.x], ['top', where.z], ['width', where.w], ['height', where.d]]) spot.style[key] = `${part * 100}%`;
-      const inside = here()?.id === tape.world.id;
+      if (where) Object.assign(spot.style, { left: across(where.x * nx), top: down(where.z * nz), width: `${where.w * nx / view.w * 100}%`, height: `${where.d * nz / view.d * 100}%` });
+      const { x, z, yaw } = app.player, inside = here()?.id === tape.world.id && x >= view.x && x <= view.x + view.w && z >= view.z && z <= view.z + view.d;
       me.hidden = !inside;
-      if (inside) { me.style.left = `${app.player.x / nx * 100}%`; me.style.top = `${app.player.z / nz * 100}%`; me.style.setProperty('--turn', `${-app.player.yaw}rad`); }
+      if (inside) { me.style.left = across(x); me.style.top = down(z); me.style.setProperty('--turn', `${-yaw}rad`); }
     }
 
     async function play() {

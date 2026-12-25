@@ -29,12 +29,19 @@ test('the numbers in the pages are the real ones', () => {
   assert.ok(body('ops:room').includes(`${SECONDS_BEFORE} at least`));
 });
 
+/** The search of the handbook (client/kernel/ui-overlays.js) takes a page when every word is somewhere in it. It needs a browser, so this asks the same of the texts. */
+test('the words a frightened host types first lead to a page', () => {
+  const text = p => `${p.title} ${p.body} ${(p.words ?? []).join(' ')}`.toLowerCase();
+  for (const word of ['backup', 'restore', 'save', 'undo', 'kick', 'ban', 'wifi', 'update', 'password', 'language model']) assert.ok(HELP.some(p => word.split(' ').every(w => text(p).includes(w))), word);
+});
+
 test('a page is found by its id, by the end of it, and by words', () => {
   const pages = [...HELP, { id: 'x:odd', title: 'Odd', group: 'X', body: () => null }];
   assert.equal(bestPage(pages, 'ops:copies').id, 'ops:copies');
   assert.equal(bestPage(pages, 'Rewind').id, 'ops:rewind');
   assert.equal(bestPage(pages, 'control room').id, 'ops:room');
   assert.equal(bestPage(pages, 'telephone camera').id, 'ops:friends');
+  assert.equal(bestPage(pages, 'backup').id, 'ops:copies', 'a page may be about a word without using it');
   for (const nothing of ['', '   ', null, undefined, 'zeppelin', '...']) assert.equal(bestPage(pages, nothing), null);
   assert.equal(bestPage([], 'rewind'), null);
 });

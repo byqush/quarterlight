@@ -44,7 +44,7 @@ export default {
     {
       id: 'journal', title: 'Opens the journal and reads it there', needs: ['hunt'],
       async run(j) {
-        await calm(ann, 12000);                        // the tape plays, and the journal opens by itself when it has ended
+        await calm(ann, 12000);                        // the tape plays to its end; the journal stays shut until J
         await ann.do('key j', 'until "What I found" 8000', 'wait 500', 'press "What I found"', 'wait 600');
         const line = await ann.reads('One new message');
         await ann.picture('the journal');

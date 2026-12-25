@@ -67,25 +67,48 @@ test('a slow number is asked once a minute, not at every look', async () => {
   off();
 });
 
-test('Say reaches everybody once, cleaned', async () => {
-  const all = [olga, mod, uma, gus], lines = all.map(c => heard(c, 'social.line')), notices = all.map(c => heard(c, 'notice'));
+test('Say reaches everybody once as a sign and once as a line, cleaned, with the name of who said it', async () => {
+  const all = [olga, mod, uma, gus], lines = all.map(c => heard(c, 'social.line')), signs = all.map(c => heard(c, MSG.said));
   assert.equal((await olga.request(MSG.say, { text: '  The   shit lift\n is stuck.  ' })).heard, 4);
   await sleep(120);
   for (const got of lines) {
     assert.equal(got.length, 1);
+    assert.match(got[0].text, /^Olga, who runs this place: The s\*+ lift is stuck\.$/);
+  }
+  for (const got of signs) {
+    assert.equal(got.length, 1);
+    assert.deepEqual([got[0].id, got[0].by], [olga.me.id, 'Olga']);
     assert.match(got[0].text, /^The s\*+ lift is stuck\.$/);
   }
-  assert.ok(notices.every(n => n.length === 0));
   await assert.rejects(olga.request(MSG.say, { text: '   ' }), /empty/);
   await assert.rejects(olga.request(MSG.say, { text: 'x'.repeat(201) }));
 });
 
-test('without the chat a sentence arrives as a notice', async () => {
+test('whoever is cut off for a moment misses neither the sentence nor the seconds; somebody new is told only the seconds', async () => {
+  launcher(s);
+  try {
+    await gus.drop();
+    await olga.request(MSG.say, { text: 'Supper at eight.' });
+    await olga.request(MSG.close, { seconds: 60 });
+    const said = heard(gus, MSG.said), closing = heard(gus, MSG.closing);
+    await gus.reconnect();
+    await sleep(300);
+    assert.equal(said.at(-1)?.text, 'Supper at eight.');
+    assert.equal(closing.at(-1)?.over, true);
+    const zoe = await s.client({ name: 'Zoe' }), news = [heard(zoe, MSG.said), heard(zoe, MSG.closing)];
+    await zoe.enter('overglass');
+    await sleep(100);
+    assert.deepEqual([news[0].length, news[1].at(-1)?.over], [0, true]);
+    await zoe.close();
+  } finally { await olga.request(MSG.stay); alone(s); }
+});
+
+test('without the chat a sentence arrives all the same', async () => {
   const small = await server({ only: ['ops'], port: 9402 });
   try {
     const ann = await small.client({ name: 'Ann', password: 'a long secret' }), bob = await small.client({ name: 'Bob' });
     await ann.enter('overglass'); await bob.enter('overglass');
-    const got = [heard(ann, 'notice'), heard(bob, 'notice')];
+    const got = [heard(ann, MSG.said), heard(bob, MSG.said)];
     await ann.request(MSG.say, { text: 'Hello all.' });
     await sleep(100);
     for (const g of got) assert.deepEqual(g.map(d => d.text), ['Hello all.']);
@@ -133,6 +156,26 @@ test('Restart is announced, counts down, can be taken back, and needs the launch
   await assert.rejects(olga.request(MSG.restart, { seconds: 301 }));
 });
 
+test('Close for tonight is announced as the end, can be taken back, and asks the launcher not for a restart', async () => {
+  for (let i = 0; i < 20 && (await olga.request(MSG.now)).closing !== null; i++) await sleep(1000);      // the restart above, which no launcher answered
+  alone(s);
+  await assert.rejects(olga.request(MSG.close, { seconds: 5 }), /START\.bat/);
+  launcher(s);
+  await assert.rejects(uma.request(MSG.close, { seconds: 0 }), /not allowed/);
+  const told = heard(gus, MSG.closing);
+  await olga.request(MSG.close, { seconds: 60 });
+  await assert.rejects(olga.request(MSG.restart, { seconds: 5 }), /closes/);
+  await olga.request(MSG.stay);
+  await sleep(60);
+  assert.deepEqual(told.map(d => [d.at === null, d.over, d.why]), [[false, true, 'Olga closes Quarterlight for tonight.'], [true, false, '']]);
+  assert.equal(takeWish(s.dataDir), null);
+
+  await olga.request(MSG.close, { seconds: 0 });
+  await sleep(80);
+  await assert.rejects(olga.request(MSG.stay), /closing already/);
+  assert.equal(takeWish(s.dataDir).do, 'close');
+});
+
 test('falls and the end of the log are told as they were written', async () => {
   const { log } = deskOf(s.dataDir), long = Array.from({ length: 900 }, (_, i) => `21:04:11  race      \u001b[33mwarn  \u001b[0mline ${i} <b>bold</b>`);
   assert.deepEqual(await olga.http('GET', '/api/ops/log'), { at: null, lines: [] });
@@ -152,14 +195,19 @@ test('the sentence at the top names the worst thing', () => {
   const verdict = (m, n = now) => { const trace = []; remember(trace, sampleOf(n, metrics(), 0)); if (m || n) remember(trace, sampleOf(n, m, 2000)); return judge({ now: n, metrics: m, trace, clock }); };
   assert.equal(judge({ trace: [], clock }).tone, 'wait');
   assert.deepEqual([verdict(metrics()).tone, verdict(metrics()).text], ['good', 'All is well. 2 people are here, and the server has room to spare.']);
-  assert.equal(verdict(metrics({ step: 6 })).tone, 'warn');
-  assert.equal(verdict(metrics({ step: 30 })).tone, 'bad');
+  /** What it says after so many seconds with steps of this length, looked at every two seconds; gap: in the middle nobody looked for a while. */
+  const after = (seconds, step, gap = 0) => { const trace = [], m = metrics({ step }); remember(trace, sampleOf(now, metrics(), 0)); for (let t = 2; t <= seconds + 2; t += 2) remember(trace, sampleOf(now, m, (t + (t > seconds / 2 ? gap : 0)) * 1000)); return judge({ now, metrics: m, trace, clock }).tone; };
+  assert.deepEqual([after(0, 6), after(26, 6), after(26, 30)], ['good', 'good', 'good'], 'a moment is no news');
+  assert.deepEqual([after(30, 6), after(30, 30)], ['warn', 'bad']);
+  assert.equal(after(30, 6, 60), 'good', 'what nobody saw is not held against it');
   const off = verdict(metrics({ step: 6, modules: [{ id: 'race', title: 'Racing', on: false, reason: 'x', errors: 9 }] }));
   assert.equal(off.tone, 'bad');
   assert.match(off.text, /^Racing is switched off/);
   assert.equal(off.trouble, true);
   assert.match(verdict(metrics(), { ...now, crashes: [{ at: clock - 1000 }, { at: clock - 2000 }, { at: clock - 9e6 }] }).text, /2 times/);
   assert.match(verdict(metrics({ counters: { errors: 2 } })).text, /2 errors in the last minute/);
+  assert.equal(verdict(metrics({ counters: { 'server.lateTicks': 1 } })).tone, 'good', 'once, when somebody arrives, is no news');
+  assert.match(verdict(metrics({ counters: { 'server.lateTicks': 3 } })).text, /stood still for a moment, 3 times/);
   assert.equal(verdict(null).tone, 'warn');
   const unsaved = verdict(metrics(), { ...now, saving: { why: 'full', worlds: 1 } });
   assert.deepEqual([unsaved.tone, unsaved.text], ['bad', 'One world cannot be saved. The disk is full: make room on it. Leave the server running until it saves again.']);
@@ -230,8 +278,8 @@ test('the panel: keyboard, a broken tab, silence when nobody looks, and the end 
     assert.ok(looks() > quiet);
     assert.match(await panel.innerText(), /Good number\s+41/);
     assert.match(await panel.innerText(), /Bad number\s+–/);
-    assert.match(await panel.innerText(), /only START\.bat can start the server again/);
-    assert.equal(await panel.getByRole('button', { name: 'Restart' }).isDisabled(), true);
+    assert.match(await panel.innerText(), /START\.bat does both, and the server was started without it/);
+    for (const name of ['Restart', 'Close for tonight']) assert.equal(await panel.getByRole('button', { name }).isDisabled(), true);
 
     await panel.locator('[role=tab]').first().focus();
     await key('End');

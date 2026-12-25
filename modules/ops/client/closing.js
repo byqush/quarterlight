@@ -1,4 +1,4 @@
-// The announcement that the lights go off for a moment, with the seconds that are left. Everybody sees it. Owner: the lead.
+// The announcement that the lights go off, for a moment or for tonight, with the seconds that are left. Everybody sees it. Owner: the lead.
 import { MSG } from '../shared/ids.js';
 
 const HERE = /^(127\.0\.0\.1|localhost|\[::1\])$/;       // this browser runs on the computer of the server: closed doors do not concern it
@@ -6,7 +6,7 @@ const ASK_MS = 1000;                    // so often a browser asks whether the s
 
 export function createClosing({ app }) {
   const { ui } = app, { h } = ui;
-  let at = null, back = null, out = false, shut = false, timer = 0, part = null, seconds = null, why = null, rest = null, last = null;
+  let at = null, back = null, out = false, shut = false, final = false, over = false, timer = 0, part = null, seconds = null, why = null, rest = null, last = null;
 
   function mount(el) {
     seconds = h('b.num');
@@ -20,7 +20,7 @@ export function createClosing({ app }) {
     last = left;
     seconds.textContent = left ? String(left) : '...';
   }
-  function end() { clearInterval(timer); part?.remove(); part = null; at = last = back = null; out = false; }
+  function end() { clearInterval(timer); part?.remove(); part = null; at = last = back = null; out = final = false; }
 
   /**
    * A copy does not know anybody who came after it was made. The kernel would knock for them for ever and promise that they come back by themselves,
@@ -52,8 +52,10 @@ export function createClosing({ app }) {
     at = d.at;
     back = d.back ? { to: d.to ?? '' } : null;
     out = d.shut && !HERE.test(location.hostname);
+    final = !!d.over;
     last = null;
     const words = d.back ? 'Whatever was made after that will be gone. Whoever came later signs up again.'
+      : d.over ? 'Everything is saved. Come back when it is opened again.'
       : out ? 'Everything is saved. You can play from this device again when the doors are open.'
         : 'Everything is saved. Stay here, you come back to the same spot.';
     // The line at the top lies under an open panel. Whoever reads the atlas or a letter should not be surprised by the dark.
@@ -66,11 +68,13 @@ export function createClosing({ app }) {
     draw();
   });
   // Once the line is gone the kernel says so itself, and after it is back the announcement is over.
-  app.bus.on('net:lost', () => { const went = back; shut = out; end(); if (went) stillKnown(went.to); });
-  app.bus.on('net:back', () => { shut = false; });
+  app.bus.on('net:lost', () => { const went = back; shut = out; over = final; end(); if (went) stillKnown(went.to); });
+  app.bus.on('net:back', () => { shut = over = false; });
   return {
     get at() { return at; },
     /** The line is gone because the doors were closed for this device. The sign of the line asks, or it would promise that one comes back soon. */
     get shut() { return shut; },
+    /** The line is gone because the place was closed for tonight, as announced. */
+    get over() { return over; },
   };
 }

@@ -10,6 +10,8 @@ const LOOK_MS = 2000, TROUBLE_MS = 5000;
 export const WINDOW_MS = 300000;         // the curve shows five minutes
 const RECENT_MS = 60000, GAP_MS = 9000;  // two samples further apart than this are not joined by a line
 const STEP_BUDGET = 4, STEP_BAD = 16;    // ms; the contract allows 4 with 30 players, and a room has 50 for everything
+const SLOW_FOR_MS = 30000;               // a world that opens or people who arrive cost more for a moment. That is no news
+const LATE_OFTEN = 3;                    // so often in a minute the server has to stand still before it is news: once, when a world opens, nobody feels
 const TRAFFIC_BUDGET = 60 * 1024;        // bytes per second and person
 const JUST_NOW = 600000;                 // a fall of the last ten minutes still counts as news
 const LOG = '/api/ops/log';
@@ -56,6 +58,14 @@ export function grown(trace, key) {
   return first && last[key] !== null ? Math.max(0, last[key] - first[key]) : 0;
 }
 
+/** True when the steps of the server have taken too long without a pause for half a minute. Where nobody looked, nobody knows. */
+export function slow(trace) {
+  const end = trace.at(-1)?.t;
+  let from = end;
+  for (let i = trace.length - 1; i >= 0 && trace[i].step > STEP_BUDGET && from - trace[i].t <= GAP_MS; i--) from = trace[i].t;
+  return end - from >= SLOW_FOR_MS;
+}
+
 /** The one sentence at the top: { tone, text, trouble }. trouble: the page Trouble knows more. The worst thing wins. */
 export function judge({ now, metrics, trace, clock }) {
   const s = trace.at(-1), off = (metrics?.modules ?? []).filter(m => !m.on), falls = (now?.crashes ?? []).filter(c => clock - c.at < JUST_NOW);
@@ -63,12 +73,12 @@ export function judge({ now, metrics, trace, clock }) {
   if (!s) return say('wait', 'Asking the server how it is.');
   if (now?.saving) return say('bad', `${now.saving.worlds === 1 ? 'One world' : `${now.saving.worlds} worlds`} cannot be saved. ${UNSAVED[now.saving.why] ?? UNSAVED.other} Leave the server running until it saves again.`, now.saving.why === 'other');
   if (off.length) return say('bad', off.length === 1 ? `${off[0].title} is switched off. Everything else runs.` : `${off.length} parts are switched off: ${off.map(m => m.title).join(', ')}.`, true);
-  if (s.step > STEP_BAD) return say('bad', `The server is far too slow: a step takes ${digits(s.step)} ms, and people feel it. Close other programs on its computer.`);
-  if (now?.closing) return say('warn', 'The server stops in a moment, and everybody has been warned.');
+  if (s.step > STEP_BAD && slow(trace)) return say('bad', `The server is far too slow: a step takes ${digits(s.step)} ms, and people feel it. Close other programs on its computer.`);
+  if (now?.closing) return say('warn', 'The server stops soon, and everybody has been warned.');
   if (falls.length) return say('warn', `The server crashed ${falls.length === 1 ? 'once' : `${falls.length} times`} in the last ten minutes. It runs again.`, true);
-  if (s.step > STEP_BUDGET) return say('warn', `The server is working hard: a step takes ${digits(s.step)} ms, and ${STEP_BUDGET} would be comfortable.`);
+  if (slow(trace)) return say('warn', `The server is working hard: a step takes ${digits(s.step)} ms, and ${STEP_BUDGET} would be comfortable.`);
   const late = grown(trace, 'late'), errors = grown(trace, 'errors');
-  if (late) return say('warn', `The server stood still for a moment, ${late === 1 ? 'once' : `${late} times`} in the last minute. Perhaps another program keeps its computer busy.`);
+  if (late >= LATE_OFTEN) return say('warn', `The server stood still for a moment, ${late} times in the last minute. Perhaps another program keeps its computer busy.`);
   if (errors) return say('warn', `${many(errors, 'error')} in the last minute. Everything still runs.`, true);
   if (s.traffic > TRAFFIC_BUDGET) return say('warn', `Each person receives ${bytes(s.traffic)} per second. On a slow connection that will stutter.`);
   if (!metrics || !now) return say('warn', 'It runs, but some of the numbers did not arrive.');
@@ -157,6 +167,11 @@ function verdictBar({ h, icon }, go) {
 }
 
 // ── the page Now ──────────────────────────────────────────────────────────
+/** The two ways to stop the server. seconds: how long people are warned when nobody chooses. Before the end of the evening they want to finish something. */
+const ENDS = {
+  restart: { ask: MSG.restart, yes: 'Restart', seconds: SECONDS_BEFORE, title: 'Restart Quarterlight?', body: 'Everybody reads it first and sees the seconds run down. Nothing is lost: they come back to the same spot by themselves.' },
+  close: { ask: MSG.close, yes: 'Close for tonight', seconds: 60, title: 'Close Quarterlight for tonight?', body: 'Everybody reads it first and sees the seconds run down. Everything is saved, and the window of the server closes. To open again, double-click START.bat on its computer.' },
+};
 const trace = [];                        // survives closing the panel, so the curve is still there a moment later
 
 export function nowPage({ ops, go }, el) {
@@ -176,12 +191,13 @@ export function nowPage({ ops, go }, el) {
   const line = h('input#ops-console-say', { type: 'text', maxlength: MAX_SAY, autocomplete: 'off', placeholder: 'The city closes at midnight. Finish what you build.', oninput: () => { sayIt.disabled = !line.value.trim(); } });
   const sayIt = h('button', { type: 'submit', disabled: true }, icon('megaphone', 18), 'Say it');
   const say = h('form.ops-console-act', { onsubmit: e => { e.preventDefault(); if (line.value.trim()) speak(); } }, h('label.field-label', { for: line.id }, 'Say to everybody'), h('div.row', null, h('div.grow', null, line), sayIt),
-    h('p.field-help', null, 'It goes to everybody at once, in every world.'));
+    h('p.field-help', null, 'Everybody reads it with your name, in every world. Whoever is in a race or a fight reads it right after.'));
   const dark = h('button', { onclick: () => act(app, dark, async () => { const { text } = await app.net.request(MSG.great, {}); ui.toast(text, { kind: 'good', icon: 'lamp' }); }) }, icon('lamp', 18), 'Begin the evening');
   const evening = h('div.ops-console-act', { role: 'group', 'aria-label': 'Every lamp at once' }, h('span.field-label', null, 'Every lamp at once'), h('div.row', null, dark), h('p.field-help', null, 'The evening everybody wins together. It takes four to eight minutes, also alone.'));
-  const again = h('button.danger', { onclick: restart, disabled: true, 'aria-describedby': 'ops-console-why' }, icon('rotate-ccw', 18), 'Restart'), stay = h('button.good', { onclick: keep, hidden: true }, icon('undo-2', 18), 'Take it back');
+  const lever = (e, sign) => { const button = h('button.danger', { onclick: () => stop(e, button), disabled: true, 'aria-describedby': 'ops-console-why' }, icon(sign, 18), e.yes); return button; };
+  const again = lever(ENDS.restart, 'rotate-ccw'), shut = lever(ENDS.close, 'moon'), stay = h('button.good', { onclick: keep, hidden: true }, icon('undo-2', 18), 'Take it back');
   const why = h('p.field-help', { id: 'ops-console-why' }, 'Asking whether START.bat is there.');
-  const power = h('div.ops-console-act', { role: 'group', 'aria-label': 'Restart' }, h('span.field-label', null, 'The whole server'), h('div.row', null, again, stay), why);
+  const power = h('div.ops-console-act', { role: 'group', 'aria-label': 'Restart and close' }, h('span.field-label', null, 'The whole server'), h('div.row.wrap', null, again, shut, stay), why);
 
   el.classList.add('ops-console-now');
   el.append(verdict.bar, h('div.ops-console-tiles', null, Object.values(tiles).map(t => t.box)),
@@ -198,14 +214,14 @@ export function nowPage({ ops, go }, el) {
     line.focus();
   }
 
-  async function restart() {
+  async function stop({ ask, title, body, yes, seconds }, button) {
     const answer = await ui.dialog({
-      title: 'Restart Quarterlight?', body: 'Everybody reads it first and sees the seconds run down. Nothing is lost: they come back to the same spot by themselves.',
-      fields: [{ key: 'seconds', label: 'Warn them', type: 'choice', value: SECONDS_BEFORE, options: [{ value: SECONDS_BEFORE, label: `${SECONDS_BEFORE} s` }, { value: 60, label: '1 min' }, { value: 300, label: '5 min' }] }],
-      actions: [{ id: 'no', label: 'Leave it running' }, { id: 'yes', label: 'Restart', primary: true, danger: true }],
+      title, body,
+      fields: [{ key: 'seconds', label: 'Warn them', type: 'choice', value: seconds, options: [{ value: SECONDS_BEFORE, label: `${SECONDS_BEFORE} s` }, { value: 60, label: '1 min' }, { value: 300, label: '5 min' }] }],
+      actions: [{ id: 'no', label: 'Leave it running' }, { id: 'yes', label: yes, primary: true, danger: true }],
     });
     if (answer?.action !== 'yes') return;
-    await act(app, again, () => app.net.request(MSG.restart, { seconds: answer.values.seconds }));
+    await act(app, button, () => app.net.request(ask, { seconds: answer.values.seconds }));
     showPower();
     if (!stay.hidden && el.isConnected) stay.focus();
   }
@@ -219,23 +235,26 @@ export function nowPage({ ops, go }, el) {
   /** The button that can be used now, and why the other one sleeps. */
   function showPower() {
     const at = ops.closing.at, launcher = seen.now?.launcher;
-    again.hidden = at !== null;
+    again.hidden = shut.hidden = at !== null || ops.closing.over;
     stay.hidden = at === null;
-    again.disabled = !launcher;
+    again.disabled = shut.disabled = !launcher || !app.net.online;
     if (at !== null) {
       const left = Math.max(0, Math.ceil((at - app.net.now()) / 1000));
       put(why, left ? `The server stops in ${left < 120 ? `${left} s` : span(left)}. Until then you can take it back.` : 'The server is stopping now.');
       stay.disabled = left === 0;
-    } else put(why, seen.now === null ? 'Asking whether START.bat is there.' : launcher ? 'Everybody is warned first, and comes back by themselves.' : 'Not possible right now: only START.bat can start the server again, and it was started without it.');
+    } else if (ops.closing.over) put(why, 'Closed for tonight. Double-click START.bat on its computer to open it again.');
+    else if (!app.net.online) put(why, 'The server is away right now.');
+    else put(why, seen.now === null ? 'Asking whether START.bat is there.' : launcher ? 'Everybody is warned first, and everything is saved.' : 'Not possible right now: the window of START.bat does both, and the server was started without it.');
   }
   // After the announcement itself has been taken in by ../closing.js.
-  const offClosing = app.net.on(MSG.closing, () => queueMicrotask(showPower)), clock = setInterval(() => { if (ops.closing.at !== null) showPower(); }, 250);
+  const offs = [app.net.on(MSG.closing, () => queueMicrotask(showPower)), ...['net:lost', 'net:back'].map(event => app.bus.on(event, () => queueMicrotask(showPower)))], clock = setInterval(() => { if (ops.closing.at !== null) showPower(); }, 250);
 
   function showTiles(s) {
     const list = seen.now?.rooms ?? [], busy = list.filter(r => r.players).length;
     tiles.people.set(shown(s.people), null, seen.now ? (busy ? `in ${many(busy, 'world')}` : 'nobody is in a world') : 'the worlds are unknown');
-    tiles.step.set(s.step === null ? DASH : `${digits(s.step)} ms`, s.step === null ? null : s.step > STEP_BAD ? 'bad' : s.step > STEP_BUDGET ? 'warn' : 'good',
-      s.step === null ? 'unknown' : s.step > STEP_BUDGET ? `over the ${STEP_BUDGET} ms it may take` : `of ${STEP_BUDGET} ms it may take`);
+    const over = s.step > STEP_BUDGET, long = slow(trace);
+    tiles.step.set(s.step === null ? DASH : `${digits(s.step)} ms`, s.step === null || (over && !long) ? null : !over ? 'good' : s.step > STEP_BAD ? 'bad' : 'warn',
+      s.step === null ? 'unknown' : !over ? `of ${STEP_BUDGET} ms it may take` : long ? `over the ${STEP_BUDGET} ms it may take` : 'busy for a moment');
     tiles.traffic.set(s.traffic === null ? DASH : `${bytes(s.traffic)}/s`, s.traffic === null ? null : s.traffic > TRAFFIC_BUDGET ? 'warn' : 'good',
       s.traffic === null ? 'measuring' : s.traffic > TRAFFIC_BUDGET ? 'a lot for a slow connection' : 'easy for any connection');
     const first = trace.find(x => x.memory !== null), minutes = first ? (s.t - first.t) / 60000 : 0, more = first && s.memory !== null ? s.memory - first.memory : 0, still = Math.abs(more) < 0.1 * (first?.memory ?? 0);
@@ -263,7 +282,7 @@ export function nowPage({ ops, go }, el) {
     if (over()) return;
     if (!now && !metrics) {
       const since = seen.at ? ` What you see is from ${new Date(seen.at).toLocaleTimeString('en-GB')}.` : '';
-      verdict.show({ tone: 'bad', text: `The server does not answer.${since}` });
+      verdict.show(ops.closing.over ? { tone: 'good', text: 'Quarterlight has been closed for tonight, and everything is saved.' } : { tone: 'bad', text: `The server does not answer.${since}` });
       return;
     }
     seen.now = now;
@@ -277,7 +296,7 @@ export function nowPage({ ops, go }, el) {
   verdict.show(judge({ trace: [], clock: 0 }));
   showPower();
   chart.draw();
-  return () => { off(); offClosing(); clearInterval(clock); chart.end(); };
+  return () => { off(); for (const end of offs) end(); clearInterval(clock); chart.end(); };
 }
 
 /** The last five minutes of one measure. Point at it to read a moment. */

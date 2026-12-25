@@ -33,11 +33,15 @@ export function create(o) {
     return known;
   }
 
+  /** Behind closed doors everybody sits at this computer, and there the first name with a password runs the place (server/kernel/users.js). */
+  const couldRunIt = user => user.role === 'guest' && !isOpen() && !k.db.get("SELECT 1 FROM users WHERE role = 'admin' LIMIT 1");
+
   /** DOOR, and for those who may change it what became of the last wish. A guest behind closed doors learns no addresses. */
   o.on('door', { role: 'guest' }, async ctx => {
     const may = ctx.user.role === 'admin', open = isOpen(), last = may ? readJson(deskOf(k.config.dataDir).outcome) : null;
     return {
       open, port: k.config.port, addresses: open || may ? await addresses() : [], launcher: !!o.closing.launcher(), may,
+      ...(couldRunIt(ctx.user) && { first: true }),
       ...(last ? { last: { id: last.id, do: last.do, ok: last.ok === true, text: String(last.text ?? ''), at: last.at } } : {}),
     };
   });

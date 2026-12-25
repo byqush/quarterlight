@@ -5,6 +5,12 @@
 .ops-closing small { display: block; font-size: var(--t-sm); font-weight: 400; color: var(--paper-dim); }
 .ops-closing > b { flex: none; min-width: 2ch; font: 400 var(--t-xl)/1 var(--font-sign); color: var(--bulb); text-align: right; }
 
+/* What the host says to everybody: a sign of the kernel (.banner) in which the sentence is large and the name small. */
+.ops-said { max-width: min(92vw, 44rem); }
+.ops-said-who { display: inline-flex; align-items: center; gap: var(--s2); font: 600 var(--t-md)/1.25 var(--font-ui); }
+.ops-said-text { display: block; margin-top: 0.2rem; font: 700 1.7rem/1.15 var(--font-tight); overflow-wrap: anywhere; text-wrap: balance; }
+@media (max-width: 760px), (max-height: 520px) { .ops-said-text { font-size: 1.3rem; } }
+
 /* A sentence that explains what a choice means, with one coloured edge. */
 .ops-note { padding: var(--s3) var(--s4); background: var(--well); border-left: 3px solid var(--sky); border-radius: var(--corner); color: var(--paper-dim); line-height: 1.45; }
 .ops-note.is-warn { border-color: var(--bulb); }

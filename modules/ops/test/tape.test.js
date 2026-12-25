@@ -123,6 +123,17 @@ test('the frame around what is different holds every changed column', async () =
   assert.deepEqual([f.x * nx, f.z * nz, f.w * nx, f.d * nz].map(n => Math.round(n * 1000) / 1000), [2, 1, 3, 3]);
 });
 
+test('the map begins near what was built, in the shape of the land, and never outside of it', async () => {
+  const { viewOf } = await import('../client/rewind.js'), all = { x: 0, z: 0, w: 256, d: 128 }, at = (x, z, w, d) => ({ x: x / 256, z: z / 128, w: w / 256, d: d / 128 });
+  assert.deepEqual(viewOf([null, null], 256, 128), all, 'nothing was built');
+  assert.deepEqual(viewOf([at(0, 0, 200, 20)], 256, 128), all, 'nearly everywhere');
+  assert.deepEqual(viewOf([at(100, 60, 1, 1)], 256, 128), { x: 81, z: 51, w: 40, d: 20 }, 'one block is not blown up to a wall');
+  assert.deepEqual(viewOf([at(250, 2, 4, 4)], 256, 128), { x: 216, z: 0, w: 40, d: 20 }, 'a corner of the land');
+  const v = viewOf([at(40, 20, 30, 10), at(90, 30, 10, 20), null], 256, 128);
+  assert.ok(v.x < 40 && v.z < 20 && v.x + v.w > 100 && v.z + v.d > 50, 'everything is inside, with some room');
+  assert.equal(Math.round(v.w / v.d * 10), 20);
+});
+
 test('nobody builds while the tape runs, and nobody ends up inside a wall', async () => {
   const world = await make('Busy Corner');
   await ann.enter(world.id);

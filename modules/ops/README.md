@@ -12,6 +12,7 @@ Design, owners and shapes: `docs/squads/L20.md`. For players and hosts: `README.
 | The tape: every world remembers, and runs back | `server/tape.js`, `still.js` | `client/rewind.js` |
 | The control room: how the place is doing, in plain words | `server/pulse.js` | `client/console.js`, `console-pages.js` |
 | The announcement before the lights go off | `server/closing.js` | `client/closing.js` |
+| What the host says to everybody, as a sign with a name | `server/pulse.js` | `client/said.js` |
 | Handbook pages, and finding the right one | | `shared/help.js`, `client/handbook.js` |
 
 A part that breaks is reported and left out, the others go on. The same is true for a tab that another squad puts into the control room.
@@ -32,11 +33,11 @@ On the server, `k.tryUse('ops')`: `stat(name, fn)`, a number or a short text. `f
 
 ## Messages and events
 
-All messages, what they answer, and who may send them: `shared/ids.js`. Two are told to everybody without being asked: `ops.closing` (the lights go off at this time) and `ops.rewinding` (the tape of this world runs).
+All messages, what they answer, and who may send them: `shared/ids.js`. Three are told to everybody without being asked: `ops.closing` (the lights go off at this time; `over: true`: and stay off until somebody opens again), `ops.said` (what the host has just said; the sign waits for the end of a race, a round or a fight, and the words also stand in the chat; whoever was cut off when it came gets it again within five minutes, once) and `ops.rewinding` (the tape of this world runs).
 
 A copy does not know anybody who came after it was made. When the line breaks after an announcement with `back: true`, `client/closing.js` asks `/api/boot` until the server answers; whoever is not known any more reads what happened and gets a button to the title.
 
-While worlds cannot be saved (full disk, another program holds the file) a restart and a change of the doors are refused, also at the end of the countdown, and the page Now says what to do.
+While worlds cannot be saved (full disk, another program holds the file) a restart, closing for tonight and a change of the doors are refused, also at the end of the countdown, and the page Now says what to do.
 The kernel tells the people in the worlds and the admins by itself, see `SaveWatch` in `server/kernel/room-save.js`.
 
 A moment goes on the tape after five minutes of building, when the last person leaves, and before the first stroke of somebody who had no part in it ("Before Tom began to build").
@@ -60,6 +61,7 @@ Keys: none. Everything is in the menu: *Control room*, *Bring friends*, *Rewind 
 `START.bat` runs `tools/lib-start.mjs`, a process of its own, and that one runs the server. A server cannot restart itself or swap its own database, so it writes a wish and the launcher carries it out.
 Both talk through small files in `<data>/ops/`, see `server/files.js`. Started without the launcher (`npm start`, tools, tests), the buttons that need it say so.
 
+- The wish `close` ends like a closed window: everything is saved, nothing is started again, and the window closes by itself.
 - A held file or a full disk is no fall. The launcher says once what to do, tries again every ten seconds, and offers no copy: nothing is wrong with the worlds.
 - `launcher.json` has `want: true` when START-LAN.bat was used and nobody runs the place yet. The first account made on this computer is then asked in the game, with 30 seconds to say no.
 - Nothing here opens the network unless a person has just said so, in the window or in the game.

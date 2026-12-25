@@ -123,12 +123,18 @@ export function create(ops) {
 
   const panel = ui.panel({
     id: 'ops.doors', title: 'Bring friends', icon: 'door-open', size: 'md', menu: { label: 'Bring friends', order: 60, group: 'people' },
-    when: () => !!door && (door.open || door.may),
+    when: () => !!door && (door.open || door.may || !!door.first),
     mount(el) {
       helpButton(app, el, () => 'ops:friends');
       return live(el, () => {
         if (door.open && door.addresses.length) return [[share()], () => {}];
         if (door.open) return [[note('is-warn', h('b', null, 'The doors are open, but nobody can reach them. '), 'The computer Quarterlight runs on is not in a home network right now. Connect it to the Wi-Fi, then open this again.')], () => {}];
+        if (door.first) {
+          const { you } = app.tryUse('accounts') ?? {};
+          return [[h('div.ops-doors-closed', null, icon('door-closed', 56), h('h3', null, 'Only this computer can play'),
+            h('p.sub', null, 'Give your name a password first. Then you look after this place, and can open the doors for friends at home.'),
+            you ? h('button.primary', { onclick: () => you('account') }, icon('key-round', 18), 'Give your name a password') : null)], () => {}];
+        }
         if (!door.may) return [[h('div.empty', null, icon('door-closed', 40), h('p', null, 'The doors are closed right now. Whoever runs this place can open them.'))], () => {}];
         const [button, end] = lever();
         return [[h('div.ops-doors-closed', null, icon('door-closed', 56), h('h3', null, 'Only this computer can play'),

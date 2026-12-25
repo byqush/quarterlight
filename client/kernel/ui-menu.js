@@ -10,6 +10,7 @@ const MANY = 14;                // entries from which the cabinet gets wider and
 const LOW = 40;                 // fewer lines of text than this fit on the screen, because it is small or the text is big: the list needs the room of the sign
 const fits = name => name.length <= 16 && name.split(' ').every(word => word.length <= 8);        // on two lines under a round button of a phone
 const DEVICE_LOOK = 400;        // ms between two looks at what the player holds in the hands
+const LIST_LOOK = 1000;         // and at what belongs into the list
 const TRAIL = 'ql.trail';       // the way back survives F5, but not the tab
 
 export function createMenu(app, ui, panels) {
@@ -111,7 +112,7 @@ export function createMenu(app, ui, panels) {
     return () => sizes.disconnect();
   }
 
-  function mount(el) {
+  function fill(el) {
     const me = app.store.get('me'), world = app.store.get('world'), here = app.players?.all?.().length ?? 1;
     const hello = new Date().getHours() < 5 ? 'STILL UP' : 'YOU\'VE GOT NEXT', phone = Math.min(innerWidth, innerHeight) <= 480;         // on a phone, upright or not, a long name has no room beside other words
     const groups = new Map(GROUPS.map(([id, title]) => [id, { title, items: [] }]));
@@ -153,6 +154,22 @@ export function createMenu(app, ui, panels) {
     const look = () => { const now = deviceOf(app); if (now !== device) { device = now; for (const show of keys) show(now); } };
     look();
     const watch = setInterval(look, DEVICE_LOOK), off = moreSign(el.querySelector('.cab-groups'));
+    return () => { clearInterval(watch); off(); };
+  }
+  /** What stands in it may change while it is open, also behind another page: whoever has just given their name a password looks after the place, and finds the control room. */
+  function mount(el) {
+    const list = () => panels.menuEntries().map(e => e.id).join(' ');
+    let were = list(), off = fill(el);
+    const watch = setInterval(() => {
+      const now = list();
+      if (now === were) return;
+      const on = el.contains(document.activeElement) ? document.activeElement.dataset.panel : null;
+      were = now;
+      off();
+      el.replaceChildren();
+      off = fill(el);
+      if (on) el.querySelector(`[data-panel="${on}"]`)?.focus();
+    }, LIST_LOOK);
     return () => { clearInterval(watch); off(); };
   }
 

@@ -4,7 +4,7 @@ const wordsOf = text => String(text ?? '').toLowerCase().split(/[^\p{L}\p{N}]+/u
 
 /**
  * The page that says most about a topic, or null. topic: the id of a page ('ops:rewind'), its last part ('rewind'), or a few words.
- * An id counts most, then a title, then how often a page speaks of it. Every word has to be there somewhere.
+ * An id counts most, then a title and the search words of the page (words: ['backup']), then how often it speaks of it. Every word has to be there somewhere.
  */
 export function bestPage(pages, topic) {
   const wanted = String(topic ?? '').trim().toLowerCase(), words = wordsOf(wanted);
@@ -13,7 +13,7 @@ export function bestPage(pages, topic) {
   if (exact) return exact;
   let best = null, most = 0;
   for (const page of pages) {
-    const id = wordsOf(page.id), title = wordsOf(page.title), body = wordsOf(typeof page.body === 'string' ? page.body : '');
+    const id = wordsOf(page.id), title = wordsOf([page.title, ...page.words ?? []].join(' ')), body = wordsOf(typeof page.body === 'string' ? page.body : '');
     let points = 0;
     for (const word of words) {
       const own = (id.includes(word) ? 60 : 0) + (title.some(t => t.startsWith(word)) ? 40 : 0) + Math.min(10, body.filter(b => b.startsWith(word)).length);

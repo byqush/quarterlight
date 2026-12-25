@@ -68,6 +68,27 @@ test('when the doors close, only the computer of the server reads that it comes 
   } finally { delete globalThis.location; }
 });
 
+test('at the end of the evening nobody is asked to stay', () => {
+  globalThis.location = { hostname: 'localhost' };
+  try {
+    const p = page({});
+    p.say({ at: Date.now() + 5000, why: 'Marta closes Quarterlight for tonight.', back: false, shut: false, over: true, to: '' });
+    const { textContent } = p.log.nodes.find(n => n.tag === 'small');
+    assert.match(textContent, /saved.*opened again/);
+    assert.doesNotMatch(textContent, /Stay|same spot/);
+    p.lose();
+    assert.equal(p.closing.over, true, 'the control room does not call it a fault');
+    p.back();
+    p.lose();
+    assert.equal(p.closing.over, false, 'opened again, a broken line is a broken line');
+    p.back();
+    p.say({ at: Date.now() + 5000, why: 'Marta closes Quarterlight for tonight.', back: false, over: true, to: '' });
+    p.say({ at: null, why: '', back: false, over: false, to: '' });              // taken back, and the clock of the sign stops
+    p.lose();
+    assert.equal(p.closing.over, false);
+  } finally { delete globalThis.location; }
+});
+
 test('who is in the copy, and everybody at an ordinary restart, is left alone', async () => {
   const gus = page({ boot: [{ me: { id: 'u1' } }] });
   gus.say(goingBack);

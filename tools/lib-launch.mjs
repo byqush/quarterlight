@@ -332,6 +332,12 @@ export function createSupervisor(o) {
   async function grant(wish) {
     const who = plain(wish.by) || 'Somebody', was = open;
     let done;
+    if (wish.do === 'close') {           // as if the window had been closed: run() saves, stops and starts nothing again
+      say('', `${who} closes Quarterlight for tonight. Saving the worlds ...`);
+      leaving = true;
+      left();
+      return;
+    }
     say('', { restart: `${who} asked for a restart. Saving the worlds ...`, network: `${who} wants to ${wish.open ? 'open' : 'close'} the doors. Saving the worlds ...`, restore: `${who} wants to go back to an earlier copy. Saving the worlds ...` }[wish.do]);
     await halt(true);
     if (wish.do === 'restart') done = { ok: await bring(was), text: 'Quarterlight was restarted.' };

@@ -3,8 +3,8 @@
 //
 //   launcher.json   written by the launcher every BEAT_MS: { v, pid, at, started, open, want, port, crashes: [{ at, code, tail }] }
 //                   want: the doors shall open as soon as this server has an owner
-//   wish.json       written by the server, read and deleted by the launcher: { id, do: 'restart' | 'network' | 'restore', open?, file?, by, at }
-//   outcome.json    written by the launcher when a wish is done: { id, do, ok, text, at }
+//   wish.json       written by the server, read and deleted by the launcher: { id, do: 'restart' | 'network' | 'restore' | 'close', open?, file?, by, at }
+//   outcome.json    written by the launcher when a wish is done: { id, do, ok, text, at }. Not after 'close': nobody is left to read it
 //   log.txt         the last warnings and errors of the server, kept by the launcher
 import fs from 'node:fs';
 import os from 'node:os';

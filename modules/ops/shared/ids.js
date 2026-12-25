@@ -8,10 +8,12 @@ export const MSG = {
   // the control room (console)
   now: 'ops.now',              // { past? } -> NOW            admin; past: with the last five minutes, for somebody who has just come in
   say: 'ops.say',              // { text } -> { heard }       admin: one sentence for everybody
+  said: 'ops.said',            // told to everybody: { id, by, text, at } what somebody who runs this place has just said to all
   restart: 'ops.restart',      // { seconds } -> { at }       admin
+  close: 'ops.close',          // { seconds } -> { at }       admin: closed for tonight, nobody starts it again by itself
   great: 'ops.great',          // {} -> { text }              admin: the evening of every lamp begins, see folk/server/great
-  stay: 'ops.stay',            // {} -> {}                    admin: takes an announced restart back
-  closing: 'ops.closing',      // told to everybody: { at, why, back, shut, to } the lights go off at this server time; at null: they stay on; shut: the doors close, other devices are out afterwards; back: what is not in the copy will be gone, to: the moment it is from, in words
+  stay: 'ops.stay',            // {} -> {}                    admin: takes an announced restart, or the end of the evening, back
+  closing: 'ops.closing',      // told to everybody: { at, why, back, shut, to, over } the lights go off at this server time; at null: they stay on; over: and stay off until somebody opens again; shut: the doors close, other devices are out afterwards; back: what is not in the copy will be gone, to: the moment it is from, in words
   // copies of everything (vault)
   vault: 'ops.vault',          // {} -> VAULT                 admin
   keep: 'ops.keep',            // { label } -> VAULT          admin: a copy now
@@ -22,7 +24,7 @@ export const MSG = {
   rewind: 'ops.rewind',        // { world, moment } -> { cells, things, unsaved? }   answered when it is on the disk; unsaved: true when that did not work in time
   rewinding: 'ops.rewinding',  // told to everybody in the room: { on, by, at, ms } while the tape runs back
 };
-// DOOR   = { open, port, addresses: ['192.168.1.20'], launcher: boolean, may: boolean, last?: { id, do, ok, text, at } }   may: this person can change it; only they get last, what became of the last wish
+// DOOR   = { open, port, addresses: ['192.168.1.20'], launcher: boolean, may: boolean, first?: true, last?: { id, do, ok, text, at } }   may: this person can change it; only they get last, what became of the last wish; first: nobody runs the place yet, and a password would make this guest the one
 // NOW    = { at, uptime, online, rooms: [{ key, name, slug, players, instance }], numbers: [{ name, value }], launcher, crashes: [{ at, code, tail }], closing: at | null, saving: null | { why: 'full' | 'locked' | 'other', worlds } that cannot be saved, past?: [LOOK] oldest first }
 // LOOK   = { ago: ms, uptime, online, memory: { rss }, counters, timings }   the same shape as /metrics, only the few numbers of the curve
 // COPY   = { file, at, bytes, kind: 'hourly' | 'daily' | 'hand' | 'before', label, worlds, people, damaged }   damaged: nobody can go back to it
@@ -34,7 +36,7 @@ export const MSG = {
 const SECONDS = 'int:0..300';
 export const SCHEMA = {
   door: {}, network: { open: 'bool' },
-  now: { past: 'bool?' }, say: { text: 'string:1..200' }, restart: { seconds: SECONDS }, stay: {}, great: {},
+  now: { past: 'bool?' }, say: { text: 'string:1..200' }, restart: { seconds: SECONDS }, close: { seconds: SECONDS }, stay: {}, great: {},
   vault: {}, keep: { label: 'string:0..60' }, drop: { file: 'string:1..80' }, back: { file: 'string:1..80', seconds: SECONDS },
   tape: { world: 'id' }, rewind: { world: 'id', moment: 'id' },
 };
@@ -43,7 +45,7 @@ export const SCHEMA = {
 export const TAPE_MAP = '/api/ops/tape';
 
 /** What the launcher understands. */
-export const WISHES = ['restart', 'network', 'restore'];
+export const WISHES = ['restart', 'network', 'restore', 'close'];
 
 export const SECONDS_BEFORE = 10;        // the usual warning before the lights go off
 

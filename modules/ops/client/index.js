@@ -1,6 +1,7 @@
 // Operations in the browser. Four parts, one file each: create(ops) -> { api?, start? }. A part that breaks is reported and left out.
 import { createClosing } from './closing.js';
 import { loadStyles } from './lib.js';
+import { createSaid } from './said.js';
 
 const PARTS = { console: () => import('./console.js'), doors: () => import('./doors.js'), vault: () => import('./vault.js'), handbook: () => import('./handbook.js') };
 const running = [];
@@ -34,6 +35,7 @@ export default {
       onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     };
     ops.closing = createClosing(ops);
+    createSaid(ops);
     running.length = 0;
     names.forEach((name, i) => {
       try {

@@ -4,6 +4,7 @@
 // GET /api/ops/log gives the end of the log the launcher keeps. Nothing here runs unless an admin asks, except one look every five seconds:
 // whoever hears "it was slow a minute ago" and opens the control room should be able to see that minute.
 import fs from 'node:fs';
+import { MSG } from '../shared/ids.js';
 import { deskOf } from './files.js';
 
 const PATIENCE_MS = 250;                 // a number that takes longer is unknown this time
@@ -14,6 +15,7 @@ const TAIL_BYTES = 24576, TAIL_LINES = 120;
 const CRASHES = 10;
 const PAST_EVERY = 5000, PAST_LOOKS = 60;         // five minutes, as long as the curve
 const PAST_COUNTERS = ['net.bytesOut', 'errors', 'client.errors', 'server.lateTicks'];
+const AGAIN_MS = 5 * 60000;              // so long a sentence to everybody is told once more to somebody who was cut off when it came
 const PAINT = /\u001b\[[0-9;]*m/g;          // colours meant for a terminal
 
 /** What a control room can show: a finite number, a short text, or null for "unknown". */
@@ -105,14 +107,20 @@ export function create(o) {
     };
   });
 
+  let spoken = [];                       // [{ said, to }]: what was said to everybody in the last minutes, and who was there
+  const recent = () => (spoken = spoken.filter(x => k.now() - x.said.at < AGAIN_MS));
+  // The page knows which of them it has shown already (client/said.js).
+  for (const event of ['room:join', 'room:back']) k.bus.on(event, ({ player }) => { for (const { said, to } of recent()) if (to.has(player.id)) player.send(MSG.said, said); });
+
   o.on('say', { rate: [6, 60] }, (ctx, { text }) => {
     const wanted = text.replace(/\s+/g, ' ').trim();
     const r = k.tryUse('accounts')?.clean?.(wanted) ?? { text: wanted, ok: true };
     if (!r.ok) k.fail(r.reason ?? 'That cannot be said here.');
     if (!r.text) k.fail('Write a sentence first.');
-    const social = k.tryUse('social');
-    if (typeof social?.system === 'function') social.system('all', r.text);
-    else k.net.toAll('notice', { text: r.text, kind: 'info' });
+    const said = { id: ctx.user.id, by: ctx.user.name, text: r.text, at: k.now() };
+    recent().push({ said, to: new Set([...k.users.online(), ...k.rooms.all().flatMap(room => [...room.players.values()])].map(u => u.id)) });      // also whose connection is broken right now
+    k.net.toAll(MSG.said, said);                          // the sign, see client/said.js
+    k.tryUse('social')?.system?.('all', `${ctx.user.name}, who runs this place: ${r.text}`);              // and the line in the chat, which stays
     k.log.info(`${ctx.user.name} said to everybody: ${r.text}`);
     return { heard: k.users.online().length };
   });
@@ -121,8 +129,10 @@ export function create(o) {
 
   o.on('restart', { rate: [6, 60] }, (ctx, { seconds }) => ({ at: closing.ask({ do: 'restart' }, { by: ctx.user, why: 'Quarterlight restarts in a moment.', seconds }) }));
 
+  o.on('close', { rate: [6, 60] }, (ctx, { seconds }) => ({ at: closing.ask({ do: 'close' }, { by: ctx.user, why: `${ctx.user.name} closes Quarterlight for tonight.`, seconds }) }));
+
   o.on('stay', {}, () => {
-    if (closing.at !== null && k.now() >= closing.at) k.fail('Too late, it has begun already. Quarterlight is back in a few seconds.');
+    if (closing.at !== null && k.now() >= closing.at) k.fail(closing.over ? 'Too late, it is closing already. Everything is saved.' : 'Too late, it has begun already. Quarterlight is back in a few seconds.');
     closing.stay();
     return {};
   });
@@ -132,5 +142,5 @@ export function create(o) {
     return { at: tail?.at ?? null, lines: tail?.lines ?? [] };
   });
 
-  return { start() { k.every(PAST_EVERY, note); }, stop() { known.clear(); past.length = 0; round = null; asked = -Infinity; } };
+  return { start() { k.every(PAST_EVERY, note); }, stop() { known.clear(); past.length = 0; spoken = []; round = null; asked = -Infinity; } };
 }
