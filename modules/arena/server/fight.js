@@ -376,6 +376,7 @@ export function create(arena) {
   k.net.on(MSG.drop, { schema: SCHEMA.drop, rate: [4, 4], room: true }, ({ player }) => { const f = fight.of(player); if (f?.state === 'down') { f.lift = null; fight.out(f); } return {}; });
 
   // ── the service of docs/SQUADS.md, for logic, folk and everybody else ───
+  const AT_STAKE = new Set(['pit', 'press', 'ring', 'lot']);                    // the yard is for trying things out, and a whole world that fights is no reason to stay in it for ever
   const whole = new WeakMap(), whom = (room, who) => fight.target(room, typeof who === 'string' ? who : who?.id);
   k.provide('combat', {
     /** Makes a whole room a fight in which everybody is on one side (rules.teams(player) -> side for others). null ends it. */
@@ -390,6 +391,8 @@ export function create(arena) {
     hurt: (room, target, amount, { by = null, kind, push, name } = {}) => fight.hurt(whom(room, target), amount, { by: by ? whom(room, by) : null, kind, push, name }),
     heal: (room, target, amount) => fight.heal(whom(room, target), amount),
     down: player => fight.of(player)?.state === 'down',
+    /** In a fight of The Breakers that costs something to leave? */
+    busy(userId) { const p = k.rooms.playerOf(userId); return Boolean(p) && AT_STAKE.has(fight.of(p)?.bout.kind); },
   });
   return { api: fight };
 }

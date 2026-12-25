@@ -26,6 +26,7 @@ export default {
       lines: (game, limit) => arcade.scores?.lines(game, limit) ?? [],
       records: limit => arcade.scores?.records(limit) ?? [],
       tickets: userId => arcade.scores?.tickets(userId) ?? 0,
+      busy: userId => arcade.cabinets?.plays?.(userId) === true,
     });
   },
   /** Everything of every module is registered now, services exist. */

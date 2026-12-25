@@ -1,6 +1,7 @@
 // Where messages stand. In the world they hang at the upper right, below the coins and below whatever is in the way there. While a panel is open they
 // never lie on its name, its buttons, its pages or its text: they take the free part of its title bar, or the room beside it, and where there is
-// neither, as on a phone, the line right below the title bar.
+// neither, as on a phone, the line right below the title bar. A module may lay something over a panel that cannot wait: an element right below #ui with
+// data-over. Messages stand above it, or below it when it hangs in the upper half.
 const MANY = 4;                 // messages at once
 const IN_HEAD = 20, BESIDE = 18;   // rem of free width that a message needs in a title bar, and beside a panel
 const GAP = 8;                  // px between what hangs at the upper edge and a question below it
@@ -8,7 +9,7 @@ const WIDEST = 44, CORNER = 24, BELOW = 34;    // rem, the widest a message gets
 
 export function createLane(root, layers, lane, roomChanged) {
   const topSlot = layers.hud.querySelector('.at-top'), rightSlot = layers.hud.querySelector('.at-right');
-  let where = '', lowest = -1;
+  let where = '', lowest = -1, over = null;
   const px = (name, value) => root.style.setProperty(`--toast-${name}`, value === null ? 'auto' : `${Math.round(value)}px`);
 
   /** What stands in a title bar, as [left, right] of the free part behind the name. */
@@ -42,7 +43,16 @@ export function createLane(root, layers, lane, roomChanged) {
     return 'below';
   }
 
+  /** --over-low and --over-top: how far whatever lies over a panel reaches into the picture from the lower and from the upper edge. */
+  function giveWay() {
+    const box = over?.getBoundingClientRect(), page = root.getBoundingClientRect(), upper = box?.top - page.top < page.height / 2;
+    const say = (name, reach) => root.style.setProperty(`--over-${name}`, reach > 0 ? `${Math.round(reach + GAP)}px` : '0px');
+    say('low', box?.height && !upper ? page.bottom - box.top : 0);
+    say('top', box?.height && upper ? box.bottom - page.top : 0);
+  }
+
   function place() {
+    giveWay();
     const next = overPanel();
     if (next !== where) { where = next; root.dataset.toasts = next; roomChanged(); }
     // In the world they begin below whatever stands over them: a banner always, the compass on a narrow screen.
@@ -78,6 +88,14 @@ export function createLane(root, layers, lane, roomChanged) {
   });
   for (const el of [topSlot, rightSlot]) parts.observe(el, { childList: true });
   new MutationObserver(place).observe(layers.banner, { childList: true });
+  new MutationObserver(() => {
+    const now = root.querySelector(':scope > [data-over]');
+    if (now === over) return;
+    if (over) sizes.unobserve(over);
+    over = now;
+    if (over) sizes.observe(over);
+    place();
+  }).observe(root, { childList: true });
   window.addEventListener('resize', place);
   layers.panel.addEventListener('animationend', e => { if (e.animationName === 'panel-in') place(); });
 

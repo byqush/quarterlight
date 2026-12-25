@@ -221,6 +221,8 @@ export class Round extends Game {
     if (!this.running()) this.judge('finish', null, time);
     return true;
   }
+  /** Whoever has reached the finish waits for the others and for what they share. Whoever is out only looks on. */
+  holds(id) { return this.phase === 'on' && ['run', 'home'].includes(this.players.get(id)?.state); }
   running() { let n = 0; for (const P of this.players.values()) if (P.state === 'run') n++; return n; }
 
   out(player, P) {

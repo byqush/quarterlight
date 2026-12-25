@@ -1,3 +1,4 @@
+import { busyWith } from './busy.js';
 import { createDoors } from './doors.js';
 import { sit } from './seats.js';
 
@@ -7,6 +8,7 @@ export default {
   setup(k) {
     const doors = createDoors(k);
     k.provide('core.doors', { info: ref => doors.info(ref, true), open: doors.open });
+    k.provide('core.busy', { of: userId => busyWith(k, userId) });
 
     k.props.handle('core:portal', { use: doors.use });
     k.bus.on('room:open', ({ room }) => doors.watch(room));

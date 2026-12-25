@@ -62,17 +62,20 @@ test('a machine waits: no clock runs before the first press, and a run nobody be
   assert.deepEqual([a.way, a.waits, a.seed], ['play', true, undefined], 'nobody can think the run out while the rules stand there');
   assert.equal((await bob.request('arcade.watch', { id })).run, 0);
   await assert.rejects(ann.request('arcade.keys', { id, run: a.run, upto: 1, keys: [] }), /did not agree/);
+  const busy = () => [ann, bob].map(c => kernel.use('core.busy').of(c.me.id));
+  assert.deepEqual(busy(), [null, null], 'whoever still reads can be taken along');
   ahead += 26000; await sleep(700);
   ahead += 600000; await sleep(700);
   assert.deepEqual([state().phase, state().waits, runs.length], ['play', true, 0], 'she reads for ten minutes');
   const b = await ann.request('arcade.start', { id, run: a.run });
   assert.ok(Number.isInteger(b.seed)); assert.equal(state().waits, undefined);
+  assert.deepEqual(busy(), ['game', null], 'and whoever plays cannot, nor is a watcher held');
   ahead += 1000;
   await ann.request('arcade.keys', { id, run: a.run, upto: 60, keys: [[0, KEY.A]] });
   const over = ann.next('arcade.result');
   await ann.request('arcade.leave', { id });
   assert.equal((await over).counted, runs[0].score > 0, 'the time she read is not held against her');
-  assert.deepEqual([runs.length, runs[0].frames, runs[0].counts], [1, 60, true]);
+  assert.deepEqual([runs.length, runs[0].frames, runs[0].counts, busy()[0]], [1, 60, true, null]);
   // Got up without a press: no score, no "Nothing this time".
   await ann.request('arcade.play', { id });
   const none = ann.next('arcade.result');

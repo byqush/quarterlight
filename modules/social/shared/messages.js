@@ -12,6 +12,7 @@ export const MOST = {
 export const TIME = {
   invite: 60000,             // how long an invitation to a party or a Row waits for its answer
   partyMove: 6000,           // the breath between the leader arriving somewhere and the others following
+  partyWait: 20000,          // the same for somebody who cannot answer yet: they are writing, or on their way
   partyKeep: 180000,         // how long somebody who lost the line keeps the place in the party
   readyCheck: 20000,
   rally: 60000,              // how long a Rally stands
@@ -52,6 +53,7 @@ export const MESSAGES = {
   'social.party.follow': { schema: { on: 'bool' }, rate: [10, 10] },         // travel along with the leader, on by default
   'social.party.stay': { schema: none, rate: [10, 10] },                     // not this time
   'social.party.go': { schema: none, rate: [10, 10] },                       // at once, without the rest of the six seconds
+  'social.party.wait': { schema: none, rate: [10, 10] },                     // my hands are full, give me a moment longer
   'social.party.bring': { schema: { id: user }, rate: [16, 10] },            // the leader: this one of us to me, with the usual six seconds
   'social.party.take': { schema: none, rate: [6, 10] },                      // a member: me to the leader, now
   'social.party.knock': { schema: { to: user }, rate: [6, 30] },             // may I come along with the party this person is in?

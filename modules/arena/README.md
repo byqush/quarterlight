@@ -23,6 +23,7 @@ Every part has `create(arena) -> { api?, start? }`, called by `index.js` of its 
 - `enable(room, { teams, mend, kind, on })` makes a whole room a fight; `teams(player) -> side`, friends have the same side. `enable(room, null)` ends it.
 - `hp(player)` is a number, or null when no fight is on. `down(player)`.
 - `hurt(room, target, amount, { by, kind, push, name })` and `heal(room, target, amount)`; target is a player, a user id or the id of a machine. Nobody outside of a fight can be hurt.
+- `busy(userId)` whether somebody is in a fight that has something at stake: the Pit, the Press, the Ring or the Lot. A party does not take them along. The yard, and a world that fights all the time, are no reason to stay.
 
 **Events, server bus:** `combat:kill { room, by, target, kind }` (`by` is a user id; `kind` is `player` or the kind of machine), `combat:wave { room, wave, players }` when a wave is cleared.
 

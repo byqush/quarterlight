@@ -180,7 +180,7 @@ export function createInvites(k, w, rights) {
   /** The party of this person takes them to that world already: nobody is asked twice for the same journey. */
   function byParty(userId, worldId) { return k.tryUse('social')?.coming?.(userId) === worldId; }
   /** What nobody is pulled out of. */
-  const busyIn = userId => (k.rooms.ofUser(userId)?.members ? 'round' : k.tryUse('race')?.busy?.(userId) === true ? 'race' : null);
+  const busyIn = userId => k.use('core.busy').of(userId);
   const names = ids => { const all = ids.map(nameOf); return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]; };
   const onTheWay = (ids, world) => `${names(ids)} ${ids.length > 1 ? 'are' : 'is'} on the way to ${world.name}`;
   const tellGuests = (trip, text) => { for (const id of trip.guests) if (isIn(id, trip.worldId)) note(id, text); };

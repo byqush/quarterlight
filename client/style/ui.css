@@ -239,11 +239,11 @@ button.round:focus-visible { outline-offset: 6px; border-radius: 50%; }
 /* --toast-top: the lower edge of the compass or the banner when one of them is in the way, measured by ui-lane.js, which also writes --top-low: the lower
    edge of everything that hangs at the upper one */
 /* a dialog, or a panel that fills the window without a title bar: messages move to the quiet corner */
-#ui:has(.has-centre, .dialog) .toast-lane { top: auto; bottom: var(--s5); right: auto; left: var(--s5); align-items: flex-start; }
+#ui:has(.has-centre, .dialog) .toast-lane { top: auto; bottom: max(var(--s5), var(--over-low, 0px)); right: auto; left: var(--s5); align-items: flex-start; }
 #ui:has(.has-centre, .dialog) .toasts { align-items: flex-start; }
 /* over every other panel: the free part of its title bar, the room beside it, or the line below the title bar, measured by ui-lane.js */
-#ui:is([data-toasts=head], [data-toasts=beside], [data-toasts=below]):has(.has-centre) .toast-lane { top: var(--toast-y); bottom: auto; left: var(--toast-x); right: auto; width: var(--toast-width); margin: 0; transition: none; }
-#ui[data-toasts=beside]:has(.has-centre) .toast-lane { bottom: var(--s5); }
+#ui:is([data-toasts=head], [data-toasts=beside], [data-toasts=below]):has(.has-centre) .toast-lane { top: max(var(--toast-y), var(--over-top, 0px)); bottom: auto; left: var(--toast-x); right: auto; width: var(--toast-width); margin: 0; transition: none; }
+#ui[data-toasts=beside]:has(.has-centre) .toast-lane { top: auto; bottom: max(var(--s5), var(--over-low, 0px)); }
 #ui[data-toasts=head]:has(.has-centre) :is(.toast-lane, .toasts) { align-items: flex-end; }
 #ui[data-toasts=head]:has(#panel-menu) :is(.toast-lane, .toasts), #ui[data-toasts=below]:has(.has-centre) :is(.toast-lane, .toasts) { align-items: center; }
 .toasts { display: flex; flex-direction: column; align-items: flex-end; gap: var(--s2); }
@@ -371,7 +371,7 @@ button.round:focus-visible { outline-offset: 6px; border-radius: 50%; }
 }
 /* a panel fills a phone, so messages go to its upper edge, away from the buttons at the lower one */
 @media (max-width: 760px), (max-height: 480px) {
-  #ui:has(.has-centre, .dialog) .toast-lane { top: calc(var(--safe-t) + 0.6rem); bottom: auto; left: 0; right: 0; margin: 0 auto; align-items: center; }
+  #ui:has(.has-centre, .dialog) .toast-lane { top: max(calc(var(--safe-t) + 0.6rem), var(--over-top, 0px)); bottom: auto; left: 0; right: 0; margin: 0 auto; align-items: center; }
   #ui:has(.has-centre, .dialog) .toasts { align-items: center; }
 }
 @media (pointer: coarse) {

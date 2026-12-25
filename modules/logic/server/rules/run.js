@@ -7,9 +7,11 @@ const READY_MS = 90000;                  // so long we wait for somebody to reac
 const COUNT_MS = 3200;
 const LONGEST = 3600000;
 const CARRY = 30;                        // metres to the start line from which on we bring people there
+const HOLDS_MS = 600000;                 // whoever has passed the start so long ago has forgotten the run
 
 export class Run extends Game {
   get lines() { return this.hall.partsOf(this, 'logic:start').length; }
+  holds(id) { const P = this.players.get(id); return P?.state === 'count' || (P?.state === 'run' && this.now - P.t0 < HOLDS_MS); }
 
   /** E at the cabinet, or "again" in the middle of a run. */
   join(player) {

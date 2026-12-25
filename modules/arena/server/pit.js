@@ -169,15 +169,16 @@ class Run {
     // All ten are cleared: whoever does not wait for the lift, or loses the line before it comes, has won all the same.
     const how = this.phase === 'won' ? 'won' : v.how ?? (why === 'over' || this.room.closed ? 'over' : 'left'), whole = how === 'walked' || how === 'won' || how === 'over', take = Math.floor(v.take), due = (whole ? take : Math.floor((v.plate ?? v.take) / 2)) + v.sure;
     let paid = null, capped = false;
+    const here = this.room.players.has(f.id);                  // the card is for whoever stands in the yard. Everybody else reads a sentence, which names the coins itself
     if (due > 0) {
       try {                                                    // paid and crossed off in one step: what is not paid is paid when the server starts again
-        const got = k.db.tx(() => { news.ends(f.id); return k.tryUse('economy')?.reward(f.id, { coins: due }, whole ? 'Walked out of the Pit' : 'Carried out of the Pit', key); });
+        const got = k.db.tx(() => { news.ends(f.id); return k.tryUse('economy')?.reward(f.id, { coins: due, quiet: !here }, whole ? 'Walked out of the Pit' : 'Carried out of the Pit', key); });
         if (got) { paid = got.coins; capped = got.capped; }
       } catch (err) { k.log.error('The take of the Pit could not be paid:', err); }
     } else { paid = 0; news.ends(f.id); }
     const best = this.best(f.id);
     if (this.room.closed && how === 'over') news.later(f.id, news.stopped({ kind: 'pit', coins: paid }));
-    else if (!this.room.players.has(f.id)) {                   // the card is for whoever stands in the yard, everybody else reads a sentence
+    else if (!here) {
       if (paid) news.tell(f.id, whole ? `The ${paid} coins you made in the Pit are yours.` : `You left the Pit. ${paid} coins are yours: ${v.sure ? 'those for the waves you cleared, and ' : ''}half of ${v.plate === null ? 'your take' : 'what you had at the last plate'}.`);
       else if (why === 'line') news.tell(f.id, 'You were offline for too long, so your visit to the Pit is over. The red lever takes you down again.');
     }

@@ -109,5 +109,7 @@ export function rules(k, { engine, who }) {
   return {
     /** The game a player is in: { cabinet, team } or null. */
     gameOf: player => player?.data.logicGame ?? null,
+    /** Is this person in the middle of a round or a run? */
+    busy(userId) { const p = k.rooms.playerOf(userId); return p?.room.data.logicHall?.gameOf(p)?.holds(userId) === true; },
   };
 }

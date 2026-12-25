@@ -31,6 +31,8 @@ export class Game {
   get data() { return this.g.data; }
   get now() { return this.room.now; }
   live(P) { return this.room.players.get(P.id) ?? null; }
+  /** Is somebody in the middle of it, so that nobody takes them along to another place? run.js and round.js know. */
+  holds() { return false; }
 
   // ── coming and going ────────────────────────────────────────────────────
   enter(player, state) {

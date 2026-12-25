@@ -22,7 +22,7 @@ Server (`k.provide` / `k.tryUse`) and browser (`app.provide` / `app.tryUse`). S 
 | `terrain` S C | L01 | `sculpt(op, voxels, at, radius, opts) -> cells[]` with `raise, lower, smooth, flatten, paint, roughen, erode` |
 | `build` C | L05 | `active`, `start()`, `stop()`, `tool({ id, title, icon, order, enter, exit, pointer, wheel, key, hud })` adds a tool to the build bar, `selected()`, `blueprints`, `symmetry([x, y, z])` the place and its reflections as a flat list of fours |
 | `build` S | L05 | `stamp(room, blueprintId, at, { rot, by })` |
-| `logic` S | L06 | `gadget(propType, { ins, outs, setup, input, tick })`, `fire(room, propId, port, value, player)`; gadget definitions live in `reg.kind('gadgets')` |
+| `logic` S | L06 | `gadget(propType, { ins, outs, setup, input, tick })`, `fire(room, propId, port, value, player)`, `busy(userId)`; gadget definitions live in `reg.kind('gadgets')` |
 | `worlds` C | L07 | `atlas(tab)`, `create()`, `page(worldId)`, `thumb(worldId) -> url` |
 | `worlds` S | L07 | `featured(n)`, `friendsIn(worldId, userId)` |
 | `social` S | L10 | `friends(userId)`, `party(userId) -> { id, leader, members }`, `row(userId) -> { id, name, tag, color }`, `system(target, text)` target = room, user id or 'all', `shows(viewerId, userId)` whether somebody may see where that person is |
@@ -33,9 +33,10 @@ Server (`k.provide` / `k.tryUse`) and browser (`app.provide` / `app.tryUse`). S 
 | `net` C | L08 | `copies()` opens the panel, `watch({ id, ids, label, onEnd })`, `unwatch()`, `watching()`, `line()` how the line is doing |
 | `hunt` S | L13 | `quarters(userId)`, `clue(userId, clueId)` true when new, `leaders(n)` |
 | `hunt` C | L13 | `journal()` |
-| `race` S | L14 | `vehicle(room, type, at, owner)`, `tracks()` |
-| `combat` S | L15 | `enable(room, rules)`, `hp(player)`, `hurt(room, target, amount, { by, kind, push })`, `heal`, `down(player)` |
-| `arcade` S | L16 | `records()` latest records for the city, `tickets(userId)` |
+| `race` S | L14 | `vehicle(room, type, at, owner)`, `tracks()`, `busy(userId)` |
+| `combat` S | L15 | `enable(room, rules)`, `hp(player)`, `hurt(room, target, amount, { by, kind, push })`, `heal`, `down(player)`, `busy(userId)` |
+| `arcade` S | L16 | `records()` latest records for the city, `tickets(userId)`, `busy(userId)` |
+| `core.busy` S | L12 | `of(userId)` asks all of them: `'round'`, `'race'`, `'fight'`, `'game'` or null. Whoever takes people along asks here first |
 | `music` C | L17 | `track(id)`, `intensity(0..1)`, `duck(ms)` |
 | `shell` C | L18 | `hint(id, text, { keys, once })`, `objective(text or null, { id })`, `big(title, sub)`, `count(n)` for countdowns. Whoever takes the upper edge of the screen for a race or a fight sets `objective('Race', { id, priority: 38, sound: null, form: 'dots' })`, without `step` and with a priority of 30 or more: until the returned function is called there is neither line nor compass, and the first steps, the hints and the card are silent. `modules/race` also puts `is-racing` on `#ui`, and a player in a fight has a finite `extra.hp` |
 | `folk` S | L19 | `person(def)` adds a townsperson `{ id, name, recipe, world, mark, lines, wants }`, `friendship(userId, personId)`, `quest(def)`, `progress(userId, key, n)` |
@@ -55,6 +56,7 @@ Registries of your own: `badges` (L09), `skies` (L02), `gadgets` (L06), `wearabl
 - **A prize behind a door**: the server knows walls of blocks only. A door does not stop a changed browser, so ask on the server as well.
 - **Items of your own** are drawn with `app.use('economy').look(itemId, build)`, otherwise they are shown as a parcel. An item in the slot `pocket` goes before the thing in the hand on the key Q; every action on Q needs a `when`.
 - **Whoever moves bodies on the server** along the ring street of Overglass (49.4 to 52.6 m from the middle) calls `meet(body, ms)` of `modules/hub/shared/tram.js` after the step, or stays off the rails.
+- **Nobody is pulled out of something that counts at its end.** A module in which that happens gives `busy(userId)` in its service and adds its word in `modules/core/server/busy.js`; whoever takes somebody to another world on their own accord asks `core.busy`.
 - **The answers of the Hunt** stand only under `modules/hunt/server`. The journeys import them while they run.
 
 ## System worlds

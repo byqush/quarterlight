@@ -6,7 +6,7 @@ import { MESSAGES, TIME } from '../shared/messages.js';
 import { createRally } from '../server/rally.js';
 import { createCommon } from '../server/common.js';
 
-const MOVE = 700, KEEP = 1500, CHECK = 700;
+const MOVE = 700, WAIT = 1900, KEEP = 1500, CHECK = 700;
 const real = { ...TIME };
 let s, k, square, garden, secret, ann, bob, cat, dan;
 const events = [];
@@ -30,7 +30,7 @@ async function join(leader, ...others) {
 const world = (name, opts) => k.worlds.create({ name, template: 'core:studio', ownerId: idOf(ann), visibility: 'public', ...opts });
 
 before(async () => {
-  Object.assign(TIME, { partyMove: MOVE, partyKeep: KEEP, readyCheck: CHECK, rally: 1500, rallyRest: 3000 });
+  Object.assign(TIME, { partyMove: MOVE, partyWait: WAIT, partyKeep: KEEP, readyCheck: CHECK, rally: 1500, rallyRest: 3000 });
   MESSAGES['social.party.invite'].rate = [200, 1];            // more parties in a minute than any evening has
   s = await server({ only: ['core', 'social'] });
   k = s.kernel;
@@ -197,6 +197,50 @@ test('a round that begins during the countdown is respected too', async () => {
   await bob.enter(square.id, { instance: 'round-3' });
   await bob.next('notice', d => /stay in your round/.test(d.text));
   assert.equal(roomOf(bob).instance, 'round-3');
+});
+
+test('whoever sets out alone while the seconds run keeps their own way, and the leader hears it once', async () => {
+  const den = await world('Den', { ownerId: idOf(bob) }), away = c => c.got('notice').filter(d => /went somewhere else and stays behind this time/.test(d.text)).map(d => d.text);
+  await join(ann, bob, cat);
+  await ann.enter(garden.id);
+  await bob.next('social.party.move', d => d.world?.id === garden.id);
+  await bob.enter(den.id);
+  await bob.next('social.party.move', d => d.off);                            // the card is gone at once
+  await until(() => roomOf(cat) === roomOf(ann), 'Cat comes along');
+  await sleep(MOVE + 100);
+  assert.equal(roomOf(bob).world.id, den.id, 'nobody is carried off from a world they have just walked into');
+  assert.deepEqual(away(ann), ['Bob went somewhere else and stays behind this time.']);
+  await ann.enter(square.id);
+  await until(() => roomOf(bob) === roomOf(ann), 'the next journey asks him again');
+  assert.equal(away(ann).length, 1);
+});
+
+test('who goes ahead and lands in another room of the same world has not chosen that: the journey goes on', async () => {
+  const nook = await world('Nook', { rules: { maxPlayers: 2 } });
+  await dan.enter(nook.id);
+  await join(ann, bob);
+  await ann.enter(nook.id);
+  await bob.next('social.party.move', d => d.world?.id === nook.id);
+  await bob.enter(nook.id);
+  assert.notEqual(roomOf(bob), roomOf(ann), 'there is no place beside her');
+  await dan.enter(square.id);
+  await until(() => roomOf(bob) === roomOf(ann), 'and when there is one he comes');
+  assert.ok(!ann.got('notice').some(d => /somewhere else/.test(d.text)));
+});
+
+test('whoever writes or is on their way gets more time to answer, once', async () => {
+  await join(ann, bob);
+  await ann.enter(garden.id);
+  const first = await bob.next('social.party.move', d => d.world);
+  await bob.request('social.party.wait');
+  const second = await bob.next('social.party.move', d => d.waits);
+  assert.ok(!first.waits && second.at - k.now() > WAIT - 300, 'the same journey, later');
+  await sleep(MOVE + 150);
+  assert.equal(roomOf(bob).world.id, square.id);
+  bob.clear();
+  await bob.request('social.party.wait');
+  await until(() => roomOf(bob) === roomOf(ann), 'then he follows');
+  assert.ok(!bob.got('social.party.move').some(d => d.world), 'nobody can put it off for ever');
 });
 
 test('a full world keeps the others where they are and says why', async () => {

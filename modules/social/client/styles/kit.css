@@ -40,7 +40,7 @@ button.social-link:active:not(:disabled) { transform: none; box-shadow: none; }
 .social-ask { position: relative; overflow: hidden; padding: 0.8rem 0.9rem 1rem; background: var(--ink); border: 1px solid var(--line); border-left: 3px solid var(--tone); border-radius: var(--corner); box-shadow: var(--lift); animation: social-ask-in 240ms var(--ease); }
 .social-ask.is-top { order: -1; }
 .social-ask:not(.is-top) .social-ask-head { opacity: 0.75; }
-@keyframes social-ask-in { from { opacity: 0; transform: translateX(2rem); } }
+@keyframes social-ask-in { from { opacity: 0; transform: translateX(var(--from, 2rem)); } }
 .social-ask-head { display: flex; align-items: flex-start; gap: 0.75rem; }
 .social-ask-head > .icon { margin-top: 0.1rem; color: var(--tone); }
 .social-ask strong { display: block; font-size: var(--t-lg); line-height: 1.25; }
@@ -50,8 +50,8 @@ button.social-link:active:not(:disabled) { transform: none; box-shadow: none; }
 .social-ask-keys kbd { height: 1.4em; min-width: 1.4em; padding: 0 0.3em; }
 .social-fuse { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--tone); transform-origin: left; animation: social-fuse var(--fuse) linear var(--late, 0s) forwards !important; animation-duration: var(--fuse) !important; }
 @keyframes social-fuse { to { transform: scaleX(0); } }
-/* above an open panel, in the corner where the fewest buttons are */
-.social-asks.is-over { position: absolute; right: max(var(--s5), var(--safe-r)); bottom: max(var(--s5), var(--safe-b)); z-index: calc(var(--z-panel) + 1); }
+/* Above an open panel, where it covers nothing one is about to press. Counted in all 51 panels: at the lower right lies the main button of nine, at the lower left that of one, and on a phone none is at the top. */
+.social-asks.is-over { --from: -2rem; position: absolute; left: max(var(--s5), var(--safe-l)); bottom: max(var(--s5), var(--safe-b)); z-index: calc(var(--z-dialog) + 1); }
 .social-asks.is-over > .social-ask { pointer-events: auto; }
 
 /* ── the People panel ────────────────────────────────────────────────────────────────────────────────────── */
@@ -80,4 +80,5 @@ button.social-link:active:not(:disabled) { transform: none; box-shadow: none; }
 /* On a phone they come one after the other: two are higher than a low window, and upright they take the whole middle. */
 @media (max-width: 760px), (max-height: 520px) and (orientation: landscape) {
   .social-ask:not(.is-top) { display: none; }
+  .social-asks.is-over { top: max(var(--s3), var(--safe-t)); bottom: auto; }
 }

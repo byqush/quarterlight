@@ -156,6 +156,17 @@ test('walking out pays all, being carried out pays half, each once', { timeout: 
     assert.equal(paid.filter(e => /Pit/.test(e.reason)).length, 2, 'once each');
     await until(() => run().phase === 'open' && !run().bout.foes.size);       // the last one has gone: a fresh Pit
     assert.equal(run().bout.closed, false);
+
+    // Out of the world in the middle of it: no card waits there, so one sentence says it all, and not a second one beside it.
+    await ann.request(MSG.pit, { do: 'down' });
+    run().until = room.now;
+    await until(() => run().phase === 'wave' && run().bout.foes.size);
+    sweep(arena, run(), a);
+    await until(() => run().phase === 'rest');
+    ann.clear();
+    await ann.enter('overglass');
+    const [, coins] = (await ann.next('notice', d => /You left the Pit/.test(d.text))).text.match(/(\d+) coins are yours/), told = ann.got('economy.paid').filter(d => /Pit/.test(d.reason));
+    assert.deepEqual(told.map(d => [d.coins, d.quiet]), [[Number(coins), true]]);
   } finally { await stop(); }
 });
 
@@ -425,6 +436,8 @@ test('leaving, starting at six, all agree, and a room that closes', { timeout: 6
     assert.equal(arena.fight.of(a), null, 'only asked so far');
     await ann.request('prop.use', { id, payload: { from: 6 } });
     assert.equal(run().wave, 5);
+    const busy = () => [ann, bob].map(c => s.kernel.use('core.busy').of(c.me.id));
+    assert.deepEqual(busy(), ['fight', null], 'nobody takes her along now');
     await bob.request(MSG.pit, { do: 'down' });
     await ann.request(MSG.pit, { do: 'skip' });
     assert.ok(run().until - room.now > 2000, 'one of two is not all');
@@ -438,6 +451,7 @@ test('leaving, starting at six, all agree, and a room that closes', { timeout: 6
     a.teleport(top.x, top.y, top.z + 1.6, 0);                                  // gone, whatever the way
     await until(() => !arena.fight.of(a));
     assert.equal(run(), first, 'Bob is still down there');
+    assert.deepEqual(busy(), [null, 'fight']);
     const c = room.world.marks[MARK.pitDoor][0];
     b.teleport(c.x, c.y, c.z, 0);                                              // up behind the shutter: that is no way out
     await until(() => Math.hypot(b.x - PIT.cx, b.z - PIT.cz) < 10);

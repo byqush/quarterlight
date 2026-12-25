@@ -66,6 +66,7 @@ test('a run: own clock, order of the checkpoints, falling, best list, and exactl
   await run(ann, [50, 38]);
   await sleep(200);
   assert.equal(stateOf(st, cab).players[0].state, 'run');
+  assert.equal(st.kernel.use('core.busy').of(ann.me.id), 'game');
   assert.deepEqual(st.shown(list).rows, []);
   assert.equal(won.length, 0);
 
@@ -120,6 +121,8 @@ test('a round: lobby, sparks, a tie with two winners, late arrivals, leaving in 
   const { t0, phase } = stateOf(st, cab);
   assert.equal(phase, 'lobby');
   assert.ok(t0 > st.kernel.now() + 1500, 'time to count down');
+  const busy = c => st.kernel.use('core.busy').of(c.me.id);
+  assert.equal(busy(ann), null, 'it has not begun');
   await run(ann, [50, 49.5]);
   assert.equal(st.room.players.get(ann.me.id).data.logicGame.cabinet, cab.id);
   await moment(ann, 'go');
@@ -127,11 +130,13 @@ test('a round: lobby, sparks, a tie with two winners, late arrivals, leaving in 
   await cat.request('logic.join', { id: cab.id });
   await moment(cat, 'wait');
   await moment(ann, 'point');
+  assert.deepEqual([ann, bob, cat].map(busy), ['game', 'game', null], 'nobody is pulled out of it, and whoever waits for the next one may be');
   await run(bob, [56, 45]);
   const [a, b] = [await moment(ann, 'result'), await moment(bob, 'result')];
   assert.deepEqual([a.why, a.tie, a.won, b.won, a.points, b.points], ['all', true, true, true, 1, 1]);
   assert.deepEqual([...won].sort(), [ann.me.id, bob.me.id].sort());
   assert.equal((await moment(cat, 'result')).watching, true);
+  assert.equal(busy(ann), null);
 
   // the late one plays the next round alone at first, then the others come back
   st.room.data.logicHall.games.get(cab.id).endsAt = 0;

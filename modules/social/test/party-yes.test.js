@@ -119,6 +119,26 @@ test('a race that has begun: nobody is pulled out of it, and nobody is put on th
   });
 });
 
+test('a fight and a game hold somebody like a race, and "Go now" lets them go', async () => {
+  const at = new Set([idOf(bob)]), busy = id => at.has(id);
+  await join(ann, bob);
+  await as('combat', { busy }, async () => {
+    await ann.enter(garden.id);
+    await heard(bob, /Ann went to Garden\. You stay in your fight and can follow later/);
+    assert.equal((await ann.next('social.party.behind')).text, 'Bob is in a fight right now.');
+    assert.equal(offers(bob).length, 0);
+  });
+  for (const service of ['arcade', 'logic']) await as(service, { busy }, () => assert.rejects(ann.request('social.party.bring', { id: idOf(bob) }), /Bob is in a game right now\. Try again when it is over/));
+  await as('combat', { busy }, async () => {
+    at.clear();
+    await ann.request('social.party.bring', { id: idOf(bob) });
+    await offer(bob);
+    at.add(idOf(bob));                                                        // the lever is pulled while the seconds run, and then they would rather go after all
+    await bob.request('social.party.go');
+    assert.equal(roomOf(bob), roomOf(ann));
+  });
+});
+
 test('a leader whose line is broken: the guest reads it and follows when the leader is back', async () => {
   await ann.enter(garden.id);
   const party = await asks(ann, cat);

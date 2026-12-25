@@ -26,6 +26,7 @@ dispose: (view, prop) => app.use('core.batch').drop(prop.id),
 | Service | Where | Members |
 | --- | --- | --- |
 | `core.doors` | server | `info(ref)` what a door shows of the world behind it. Of a private world without its name, but with its glow and its sky: tell them only to somebody who may go in; `open(ref)` the world itself, built if needed |
+| `core.busy` | server | `of(userId)` is somebody in the middle of something that counts at its end? `'round'` in a private round, `'race'`, `'fight'`, `'game'` (a run at a machine, a game that somebody has built), or null. It asks `busy(userId)` of the services `race`, `combat`, `arcade` and `logic` |
 | `core.doors` | browser | `show`, `step`, `hide`, `enter` (see above), `alone(kit, accent, info)` a door as an object of its own, `dark` the info of a door that leads nowhere |
 | `core.batch` | browser | `put(prop, parts, key)`, `drop(id)`, `stats()`, `parts(kit)` an empty body to fill with `box`, `cyl`, `tube`, `lathe`, `ball`, `bulbs`, `words`; `lightOf(hex, power)` the light of a lamp in that colour |
 | `core.seats` | browser | `sit(prop)` |

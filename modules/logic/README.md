@@ -21,6 +21,7 @@ A **gadget** is a prop with ports. A **wire** leads from an output of one to an 
 | `gadget(type, behaviour)` | the behaviour of a gadget of another module |
 | `fire(room, propId, port, value, player)` | sends an output, as if it had happened |
 | `feed(room, propId, port, value, player)` | feeds an input. Without a value it is one pulse; with a value it holds a level or a number until the next call |
+| `busy(userId)` | is somebody in a game that is running? |
 
 A gadget of another module: `reg.kind('gadgets').add({ id, title, group, icon, blurb, ins: [{ id, label, kind }], outs: [...] })` with the id of the prop type, `kind` = `pulse`, `level` or `number`.
 

@@ -17,7 +17,7 @@ export function createAsks(app, kit) {
   /** Where a card stands. A panel lies above the HUD, and a journey that begins by itself in six seconds must not hide behind it. */
   function stand(a) {
     const open = Boolean(a.d.urgent) && app.ui.anyOpen();
-    if (open && !over) app.ui.root.append(over = h('div.social-asks.is-over', { role: 'region', 'aria-label': 'Questions for you', 'aria-live': 'polite' }));
+    if (open && !over) app.ui.root.append(over = h('div.social-asks.is-over', { data: { over: '' }, role: 'region', 'aria-label': 'Questions for you', 'aria-live': 'polite' }));
     const place = open ? over : lane;
     if (!place || a.el.parentElement === place) return;
     a.el.style.setProperty('--late', `${(a.from - performance.now()) / 1000}s`);        // the fuse goes on where it was

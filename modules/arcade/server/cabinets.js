@@ -401,6 +401,8 @@ export function create(arcade) {
       special(type, { ask, ended }) { special.set(type, { ask, ended }); },
       /** Whether somebody plays at this machine. */
       busy: (room, propId) => !!deskOf(room, propId)?.run,
+      /** Whether this person is in the middle of a run. While the rules wait on the glass, none has begun. */
+      plays: userId => desksIn(k.rooms.ofUser(userId)).some(d => sideOf(d, userId) >= 0 && !d.run.waits),
     },
     /** Old results need not be kept for people who never come back. */
     start() { k.every(KEEP_MS, () => { const t = k.now() - KEEP_MS; for (const [id, news] of missed) if (news.at < t) missed.delete(id); }); },

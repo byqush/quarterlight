@@ -21,7 +21,7 @@ export default {
     triggers(k, tools);
     answers(k, tools);
     movers(k, tools);
-    k.provide('logic', { gadget: engine.gadget, fire: engine.fire, feed: engine.feed });
+    k.provide('logic', { gadget: engine.gadget, fire: engine.fire, feed: engine.feed, busy: tools.rules.busy });
   },
   start() { engine.start(); },
 };

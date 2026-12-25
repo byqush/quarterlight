@@ -160,12 +160,12 @@ export function createParty(s) {
   /**
    * Why somebody cannot come along, or null. why: the sentence for them, which never names a closed world. lead: the one for the leader.
    * call: whether calling them would help. how: 'door' the leader has just gone there, 'yes' the leader is there already, 'bring' and wants them there, 'take' they asked for it
-   * themselves, so a round of their own is no reason to stay.
+   * themselves, so a round or a fight of their own is no reason to stay.
    */
   function hurdle(p, userId, room, how = 'door') {
     const name = `${s.nameOf(p.leader)} ${how === 'door' ? 'went to' : 'is in'}`, here = k.rooms.ofUser(userId), lead = s.refusal(p.leader, userId, room.world);
     if (lead) return { why: room.world.visibility === 'private' ? `${name} a private world. Its owner can invite you.` : `${name} a world that is closed to you.`, lead, call: false };
-    const busy = how === 'take' ? null : here && !isOpen(here) ? 'round' : racing(userId) ? 'race' : null;
+    const busy = how === 'take' ? null : here && !isOpen(here) ? 'round' : k.use('core.busy').of(userId);
     if (busy) return { why: `${name} ${room.world.name}. You stay in your ${busy} and can follow later from the People panel.`, lead: `${s.nameOf(userId)} is in a ${busy} right now.`, call: true };
     return null;
   }
@@ -200,14 +200,21 @@ export function createParty(s) {
     const why = hurdle(p, userId, room, how);
     if (why) { dropTrip(m, userId); s.note(userId, why.why); leftBehind(p, userId, why.lead, why.call); return; }
     dropTrip(m, userId, true);
-    m.trip = { room, how, at: k.now() + TIME.partyMove, stop: k.after(TIME.partyMove, () => depart(p, userId)) };
-    tellTrip(p, userId);
+    m.trip = { room, how, waits: false, at: 0, stop() {} };
+    countdown(p, userId, TIME.partyMove);
     k.bus.emit('social:trip', { userId, worldId: room.world.id });              // whoever has asked them into the same world need not wait for an answer
     touch(p);
   }
+  function countdown(p, userId, ms) {
+    const { trip } = p.members.get(userId);
+    trip.stop();
+    trip.at = k.now() + ms;
+    trip.stop = k.after(ms, () => depart(p, userId));
+    tellTrip(p, userId);
+  }
   function tellTrip(p, userId) {
-    const { room, at, how } = p.members.get(userId).trip;
-    s.tell(userId, 'social.party.move', { by: s.nameOf(p.leader), world: { id: room.world.id, name: room.world.name }, at, how });
+    const { room, at, how, waits } = p.members.get(userId).trip;
+    s.tell(userId, 'social.party.move', { by: s.nameOf(p.leader), world: { id: room.world.id, name: room.world.name }, at, how, waits });
   }
 
   const lostWords = name => `${name} has lost the connection. You follow as soon as ${name} is back.`;
@@ -259,8 +266,11 @@ export function createParty(s) {
     if (!p) return;
     touch(p);
     if (player.id !== p.leader) {
-      const m = p.members.get(player.id);
-      if (m.trip?.room === room) dropTrip(m, player.id);     // went ahead alone
+      const m = p.members.get(player.id), { trip } = m, elsewhere = trip && isOpen(room) && trip.room.world.id !== room.world.id;
+      // Into the same room they have only gone ahead. Whoever has set out for another world meant it, and stays there. Another room of the same world is nobody's choice: the journey goes on.
+      // And whoever is in a round by now hears that at the end of the seconds, from hurdle().
+      if (trip?.room === room || elsewhere) dropTrip(m, player.id);
+      if (elsewhere) s.note(p.leader, `${player.name} went somewhere else and stays behind this time.`);
       m.beside = sameRoom(player.id, p.leader);
       catchUp(p, player.id);
       return;
@@ -508,6 +518,14 @@ export function createParty(s) {
     touch(p);
     return {};
   });
+  /** Whoever cannot answer right now, because they write or are on their way, gets more time. Once for each journey. */
+  s.on('social.party.wait', ctx => {
+    const p = need(ctx.user.id), { trip } = p.members.get(ctx.user.id);
+    if (!trip || trip.waits || trip.how === 'take') return {};
+    trip.waits = true;
+    countdown(p, ctx.user.id, TIME.partyWait);
+    return {};
+  });
   /** The leader wants this one here. It is an offer like the one at a door, so whoever has just said no is left in peace. */
   s.on('social.party.bring', (ctx, { id }) => {
     const me = ctx.user.id, p = lead(me), m = p.members.get(id), name = s.nameOf(id), room = k.rooms.ofUser(me);
@@ -543,7 +561,7 @@ export function createParty(s) {
   s.on('social.party.go', async ctx => {
     const me = ctx.user.id, p = need(me), { trip } = p.members.get(me);
     trip?.stop();
-    if (trip) await depart(p, me);
+    if (trip) { trip.how = 'take'; await depart(p, me); }                       // they want to: a fight of their own holds nobody back
     return {};
   });
 

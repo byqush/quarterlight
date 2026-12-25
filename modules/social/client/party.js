@@ -108,10 +108,15 @@ export function createParty(c) {
     trip.close();
     trip = null;
   }
+  /** Whoever writes or is on their way cannot answer in six seconds. The server gives them more time and then says it once more. */
+  const handsFull = () => ['travel', 'typing'].includes(ui.occupied('panel', 'scene'));
   net.on('social.party.move', d => {
     if (trip && trip.world === d.world?.id && trip.at === d.at) return;        // told again after a short break: the card stands, and a new one would take no key at first
     endTrip();
     if (d.off || !d.world) return;
+    if (!d.waits && handsFull()) request('wait').catch(() => askTrip(d)); else askTrip(d);
+  });
+  function askTrip(d) {
     const left = () => Math.max(0, Math.ceil((d.at - net.now()) / 1000)), count = h('b.social-party-count', { 'aria-hidden': 'true' }, left());
     const over = then => () => { clearInterval(trip?.timer); trip = null; return then?.(); };
     const copy = app.store.get('world')?.id === d.world.id;          // the same world, but not the same room
@@ -124,7 +129,7 @@ export function createParty(c) {
         onYes: over(async () => { await net.request('social.party.go', {}, { timeout: WAKE }); ui.closeAll(); }), onNo: over(() => request('stay')), onGone: over(),
       }),
     };
-  });
+  }
 
   /** I lead, and somebody could not follow: who, why, and the one thing that helps. */
   net.on('social.party.behind', d => {
