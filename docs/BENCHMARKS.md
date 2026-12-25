@@ -94,6 +94,17 @@ Time by which pictures of more than 24 ms were too long, in the first three seco
 Memory, measured for the first time. What the page lays on the graphics card, at 1600x900 and quality 2: 149 MB at the title, 373 MB in the city, 277 MB in The Tuppenny, 454 MB in The Chutes. The largest pieces are the pictures of the blocks (88 MB) and the light of the
 world (90 MB in the city, 160 MB in the largest worlds). On a computer whose graphics chip has no memory of its own, the browser needs two to three gigabytes for one page in all, most of it in its process for graphics. Ten pages at once fill a machine with 32 GB.
 
+**Firefox** (162, on the same laptop, 1280x720). It draws what Edge draws. It was slow to start, because it cannot say whether a program is built, builds one after the other while the page stands still, and got
+the first answer of the server after nine hundred files. Measured while five other pages were drawing:
+
+| | before | now |
+| --- | --- | --- |
+| The title stands after | 14 to 22 s | 1.5 to 3 s |
+| Longest standstill until then | 3.4 s | 1.6 s |
+| The city, a world of one's own, a race | 33 ms per picture | 16.7 ms, the slowest of a hundred 16.7 to 33 |
+
+Safari was not there to be tried.
+
 The six journeys: Newcomer, Friends, Maker, Player, Seeker (the whole Hunt in 491 s) and Trouble run from beginning to end.
 
 ### 2026-12-24, judges, round 1: the whole platform played by ten
