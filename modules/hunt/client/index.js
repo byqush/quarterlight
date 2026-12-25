@@ -19,6 +19,7 @@ export default {
     const names = Object.keys(PARTS), styles = loadStyles(app, ['journal', 'nerve', 'memory', 'craft', 'traces']);
     const files = await Promise.allSettled(names.map(name => PARTS[name]()));
     await styles;
+    app.ui.occupies('reading', () => app.ui.root.classList.contains('hunt-traces-reading'));
     const hunt = createTools(app);
     registerLabel(app);
     createRounds(hunt);

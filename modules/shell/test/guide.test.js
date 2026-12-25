@@ -15,6 +15,9 @@ const thing = (id, x, more = {}) => ({ id, type: 'core:telescope', x, y: 0, z: 0
 const awayOf = id => stepOf(id).away.replace('{home}', 'Mine');
 const phone = x => ({ id: 'tel', type: 'hunt:machine', x, y: 0, z: 0, data: { trace: 'first' } });
 
+/** What the other modules say with app.ui.occupies, and the class each of them goes by. */
+const HANDS = { 'is-racing': 'race', 'race-drive-on': 'drive', 'arena-fights': 'fight', 'motion-runs': 'flight', 'hunt-traces-reading': 'reading', 'folk-called': 'raid' };
+
 /** done: steps taken already. props: what stands in the world. The clock starts at zero and only wait() moves it. */
 function stage(t, { world = CITY, done = [], state = 'on', props = [], lit = [], seen = false, liked = false, pins = false, home = true, walls = () => false } = {}) {
   let clock = 0, tick = null;
@@ -26,7 +29,7 @@ function stage(t, { world = CITY, done = [], state = 'on', props = [], lit = [],
   const now = { state, done: [...done], lit, seen, liked };
   const TOUR = () => ({ ...now, done: [...now.done], steps: ALL, step: now.state === 'on' ? nextStep(STEPS, now.done, values.role === 'owner' ? 'home' : '')?.id ?? null : null, home: home ? { id: MINE.id, name: 'Mine' } : null, paid: false, novisit: ['overglass', CITY.id, MINE.id] });
   const app = {
-    ui: { h: () => ({}), icon: () => ({}), panel() {}, anyOpen: () => false, _dock: () => [{ action: 'panel.atlas', label: 'Atlas' }, { action: 'build.toggle', label: 'Build' }], _menuLabel: () => 'Something', _sign: (id, device) => signOf(app, id, device), root: { dataset: { device: 'keys' }, matches: q => q.split(', ').some(c => classes.has(c.slice(1))), addEventListener: (evt, fn) => { out.tap = () => fn({ target: { closest: () => ({}) } }); }, classList: { contains: c => classes.has(c) }, querySelector: q => (out.asked && q === '.social-ask' ? {} : null) }, _filming: () => classes.has('cinema') },
+    ui: { h: () => ({}), icon: () => ({}), panel() {}, anyOpen: () => false, occupied: (...but) => Object.entries(HANDS).find(([name, word]) => classes.has(name) && !but.includes(word))?.[1] ?? '', _dock: () => [{ action: 'panel.atlas', label: 'Atlas' }, { action: 'build.toggle', label: 'Build' }], _menuLabel: () => 'Something', _sign: (id, device) => signOf(app, id, device), root: { dataset: { device: 'keys' }, matches: q => q.split(', ').some(c => classes.has(c.slice(1))), addEventListener: (evt, fn) => { out.tap = () => fn({ target: { closest: () => ({}) } }); }, classList: { contains: c => classes.has(c) }, querySelector: q => (out.asked && q === '.social-ask' ? {} : null) }, _filming: () => classes.has('cinema') },
     net: { on(id, fn) { out.push = () => fn(TOUR()); }, request(id, d) { sent.push([id, d]); if (id === MSG.did && d.step === OWN_DOOR.id) now.seen = true; else if (id === MSG.did && stepOf(d.step) && !now.done.includes(d.step)) now.done.push(d.step); return Promise.resolve(TOUR()); } },
     store: { get: k => values[k] }, travel: { busy: false }, bus, log: { warn() {}, error() {} },
     engine: { get camera() { return out.lens && { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...out.lens, 1] } }; }, onUpdate(fn, order) { assert.equal(order, ORDER.UI); tick = fn; } },

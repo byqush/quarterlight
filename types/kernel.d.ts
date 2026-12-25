@@ -345,6 +345,8 @@ export interface Ui {
   confirm(text: string, opts?: { yes?: string; no?: string; danger?: boolean }): Promise<boolean>;
   fade(to: 0 | 1, ms?: number, color?: string): Promise<void>;
   playerMenu(e: { id: string; label: string | ((p: any) => string); icon?: string; order?: number; group?: 'greet' | 'do' | 'more' | ((p: any) => string); when?(p: any): boolean; run(p: any): void }): Off;   // actions on another player
+  /** In the middle of what this player is: 'travel', 'panel', 'scene', 'typing', 'down', 'watch', 'build', or what a module has added ('race', 'drive', 'fight', 'flight', 'round', 'question', 'raid', 'reading'), or ''. Whatever can wait asks first and waits for ''. but: words that do not count. */
+  occupied(...but: string[]): string; occupies(word: string, test: () => boolean): Off;
   busy(on: boolean, text?: string): void; anyOpen(): boolean; closeAll(): void; screen(id: string, mount: ((el: HTMLElement) => (() => void) | void) | null): void;   // full-screen takeovers
 }
 export interface Audio {

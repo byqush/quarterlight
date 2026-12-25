@@ -17,6 +17,7 @@ export default {
   async setup(app) {
     const names = Object.keys(PARTS), styles = loadStyles(app, STYLES), files = await Promise.allSettled(names.map(name => PARTS[name]()));
     await styles;
+    app.ui.occupies('raid', () => app.ui.root.classList.contains('folk-called'));
     const folk = this.folk = createTools(app);
     names.forEach((name, i) => {
       try {

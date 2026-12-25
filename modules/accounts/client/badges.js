@@ -113,7 +113,7 @@ export function createBadges(a) {
   let handsFull = 0;                          // until when somebody is in the middle of something
   for (const evt of ['build:edit', 'build:thing']) app.bus.on(evt, () => { handsFull = performance.now() + HANDS_FULL; });
   app.net.on('avatars.duo', d => { const me = app.store.get('me')?.id; if (d.a === me || d.b === me) handsFull = performance.now() + HANDS_FULL; });
-  const badMoment = () => ui.anyOpen() || Boolean(app.store.get('logic.game')) || ui.root.matches('.is-racing, .arena-fights, .arena-asks, .motion-runs, .hunt-traces-reading, .folk-called') || performance.now() < handsFull;
+  const badMoment = () => ui.occupied() !== '' || performance.now() < handsFull;
 
   /** One sign at a time is asked for, so whatever arrives meanwhile can still be put together. A sign never hangs over a panel somebody is reading, a game or a wall that is just going up. */
   function next() {

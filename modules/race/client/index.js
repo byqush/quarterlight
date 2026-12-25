@@ -16,6 +16,7 @@ export default {
     const names = Object.keys(PARTS), styles = loadStyles(app, ['drive', 'garage', 'control', 'mile', 'kit', 'show']);
     const files = await Promise.allSettled(names.map(name => PARTS[name]()));
     await styles;
+    app.ui.occupies('race', () => app.ui.root.classList.contains('is-racing')); app.ui.occupies('drive', () => app.ui.root.classList.contains('race-drive-on'));
     const race = createTools(app);
     names.forEach((name, i) => {
       try {

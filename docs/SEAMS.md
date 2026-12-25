@@ -76,6 +76,12 @@ clock-driven sky and disables adaptive quality. When everything is on screen, `w
 | `net._hold(level)` keeps messages back while travelling, `travel._resume()` after a broken line | net.js, travel.js | travel.js, net.js |
 | `app._report(owner, err, where)` logs a mistake once and sends it as `client.error`, `app._halt(title, text)` the last screen | app.js | every part |
 
+What stands between the lens and the player steps out of the picture (`camera-fade.js`): it thins out with a pattern of dots, so nothing has to be sorted. `players.js` hands in every body, a module its own figures with `app.camera.thins(avatar)`.
+A friend beside the camera stays a person, a stranger or somebody of the house thins out sooner.
+
+`app.input.mouse` is false until a mouse has moved or been pressed on this page. Whoever names a control asks it first and says a key as long as it is false. A touch button with `place` 0 to 3 always sits in the same spot; the others fill
+the spots that are left, and step aside.
+
 Remote bodies are drawn 120 ms in the past, interpolated between snapshots, and carried forward by velocity for at most 200 ms when snapshots are late.
 
 `client/kernel/engine-glsl.js` holds the shared lighting model. The chunk material and `engine.material()` both use it with `engine.uniforms`, so blocks, props and people match. The shaders of the blocks exist twice: with the define DAY for worlds in which the hour can change, without it for Overglass, where it is always dusk. `voxels.js` chooses on arrival (`looks.setDay`), and both are built while the title stands (`engine._samples`).

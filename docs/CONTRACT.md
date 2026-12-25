@@ -78,6 +78,20 @@ They played the whole platform. Clarity was the lowest score again, for the same
 9. **Alone is not empty.** People of the house fill the seats when friends are missing, always recognisable as people of the house, and make room as soon as somebody real arrives.
 10. **A held key wins nothing.** Whoever steers, aims or listens is better off than whoever does not.
 
+## What the second jury taught us
+
+Ten others played it again. Company and clarity were the lowest scores this time, and most of what they wrote down is one of these:
+
+1. **Nothing opens by itself over what somebody is doing.** No book, no question, no dialog. It lights up, or stands as one small card, and waits. `app.ui.occupied()` says in one word
+   what somebody is in the middle of ('race', 'fight', 'build', 'panel', 'scene' and so on), or ''. Whatever can wait asks it first; a game of your own adds its word once with `app.ui.occupies(word, test)`.
+2. **One key means one thing at one spot.** After something has succeeded the key rests for a moment, before it means the next thing.
+3. **A button does what it says, or names the true reason.** Never catch something that is missing and answer with a guess: the host's button for the evening asked for a service nobody provides, and told ten people a reason that was not true.
+4. **Count in what the player counts in.** Points in a game for points, favours and not feelings, the place among all who drove.
+5. **Name the thing in the hand.** Keys until a mouse has moved, buttons with a gamepad, a place on the glass with a finger.
+6. **Leave room.** No sign on the crosshair, on a face, on a result, or under the column of buttons of an upright phone, and one message at a time.
+7. **Somebody stands there already.** Whoever arrives, comes to a friend or leaves a game gets a free spot.
+8. **The first look says what a place is.** One lit thing within ten metres of where people arrive, and somebody who is already there.
+
 ## Tools
 
 ```

@@ -24,7 +24,7 @@ const READ_MS = 10000;            // after this long the line has been read and 
 const VISIT_MS = 20000;           // in a world of somebody else before the guide goes on, whether its sentence about looking around could be seen or not. Whoever uses or plays something there has looked
 const INDOORS = 12;               // metres from the way in of the Repair Shop: its doorways stand behind that
 // Races, fights, courses and letters say so on the root. A cart that only stands around counts as well: whoever sits in it wants the road.
-const HANDS_FULL = '.is-racing, .race-drive-on, .arena-fights, .arena-asks, .motion-runs, .hunt-traces-reading';
+const BESIDE = ['travel', 'panel', 'scene', 'typing', 'down', 'watch', 'build', 'raid', 'round'];      // the steps may be read beside these, or look for themselves; not in a race, a fight, a flight
 const COVERS = ['.social-ask', '[data-hud="shell.hint.small"]'];
 const AT_HAND = 7;               // metres: with a use sign on the screen, whoever is this close has found it, and the mark would lie on its name
 const STOOD = 6;                  // metres from one's own door that count as having stood in front of it
@@ -229,7 +229,7 @@ export function create(shell) {
   const foyer = () => guide.workshop() && visitFor < VISIT_MS && !!came && Math.hypot(app.player.x - came[0], app.player.z - came[1]) < INDOORS;
 
   /** Something has begun that has its own words: a game, a race, a fight, a course, a letter in the hand, a trial of the Hunt. */
-  const busy = () => !!app.store.get('logic.game') || (foyer() ? shell.held() : inRound(shell)) || app.ui.root.matches(HANDS_FULL);
+  const busy = () => !!app.store.get('logic.game') || (foyer() ? shell.held() : inRound(shell)) || app.ui.occupied(...BESIDE) !== '';
 
   const playing = () => { const mode = app.store.get('mode'); return !!mode && mode !== 'title' && mode !== 'travel' && !app.travel.busy; };
 

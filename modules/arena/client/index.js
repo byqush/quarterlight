@@ -21,6 +21,7 @@ export default {
   async setup(app) {
     const names = Object.keys(PARTS), styles = loadStyles(app, STYLES), files = await Promise.allSettled(names.map(name => PARTS[name]()));
     await styles;
+    app.ui.occupies('fight', () => app.ui.root.classList.contains('arena-fights')); app.ui.occupies('question', () => app.ui.root.classList.contains('arena-asks'));
     const arena = createTools(app);
     names.forEach((name, i) => {
       try {

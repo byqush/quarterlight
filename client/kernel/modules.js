@@ -6,7 +6,7 @@ const entry = (m, side) => (typeof m[side] === 'string' ? m[side] : m[side] ? `/
 /** Calls that register something for later. Each part remembers app.owner with it. */
 const REGISTERS = {
   engine: ['onUpdate', 'onFixed', 'pass'], net: ['on', 'binary'], input: ['action', 'capture'], ents: ['type'], props: ['model'], interact: ['add'],
-  ui: ['panel', 'hud', 'playerMenu', 'screen'],
+  ui: ['panel', 'hud', 'playerMenu', 'screen', 'occupies'],
 };
 
 /** An object that behaves exactly like a kernel part, except that the named methods run through `as`. */

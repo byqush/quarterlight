@@ -11,6 +11,7 @@ import { createSettingsPanel } from './ui-settings.js';
 import { createHelp, createPerf } from './ui-overlays.js';
 import { createNav } from './ui-nav.js';
 import { createLane } from './ui-lane.js';
+import { createOccupied } from './ui-occupied.js';
 import { signOf } from './ui-signs.js';
 
 const LAYERS = ['hud', 'screen', 'panel', 'banner', 'dialog', 'fade', 'toast'];
@@ -57,6 +58,8 @@ export function createUi(app) {
     else if (unlockedByUs && !['title', 'travel'].includes(mode)) { unlockedByUs = false; app.input.lock(); }
   }
 
+  const hands = createOccupied(app, root, { mode: () => mode, anyOpen });
+
   let warp = null;             // while the title falls into its screen, it covers the picture itself
   function fade(to, ms, color) {
     if (warp && to) return Promise.resolve();
@@ -66,6 +69,7 @@ export function createUi(app) {
 
   const ui = {
     root, h, icon, fade, banner, busy, anyOpen,
+    occupies: hands.occupies, occupied: hands.occupied,
     panel: panels.panel,
     hud: hud.hud,
     screen: screens.screen,
