@@ -87,6 +87,21 @@ test('columns stand beside the lower roads, never in them', () => {
   for (const p of list) for (const r of road.ribbons) for (let i = 0; i < r.count; i += 2) assert.ok(r.py[i] >= p.top - 1.5 || Math.hypot(r.px[i] - p.x, r.pz[i] - p.z) > r.half[i] + 1.2, `column at ${p.x}, ${p.z} and ${r.id} at ${i}`);
 });
 
+test('nothing solid stands in any road, over its full width: no leg of the tower, no edge of a board', { timeout: 60000 }, async () => {
+  const s = await server({ only: ['core', 'race'] }), f = {}, p = {}, hits = [];
+  try {
+    const ann = await s.client({ name: 'Ann' });
+    await ann.enter('chutes');
+    const { space } = s.kernel.rooms.ofUser(ann.me.id);
+    for (const r of road.ribbons) for (let at_ = 0; at_ < r.length; at_ += 0.75) {
+      if (r.isGap(at_)) continue;
+      const reach = r.at(at_, f).half - 0.6;
+      for (let k = -8; k <= 8; k++) for (const h of [0.6, 1.5]) { r.point(at_, k / 8 * reach, h, p); if (!space.fits(p.x, p.y, p.z, 0.9, 0.1)) hits.push(`${r.id} at ${at_}: ${p.x.toFixed()}, ${p.y.toFixed()}, ${p.z.toFixed()}`); }
+    }
+    assert.deepEqual(hits.slice(0, 5), []);
+  } finally { await s.stop(); }
+});
+
 test('the strip: a surface everywhere but in the gap, normals that look out, and one signature for the kit', () => {
   const g = stripGeometry(THREE, mile.ribbon, { from: 600, to: 760, every: 2 });
   for (const name of ['position', 'normal', 'color', 'road', 'strip']) assert.ok(g.getAttribute(name), name);

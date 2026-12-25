@@ -51,8 +51,8 @@ test('from a clean first evening to a master it is eight to twelve seconds, and 
   }
 });
 
-test('a held key wins nothing better than bronze, from the first place and from the last', () => {
-  for (const track of tracks.values()) for (const slot of [0, 3, 7]) { const ms = held(track, road, { slot }); assert.ok(!ms || ms > track.medals.silver + 5000, `${track.id}, place ${slot}: ${ms}`); }
+test('a held key wins no medal, from the first place and from the last', () => {
+  for (const track of tracks.values()) for (const slot of [0, 3, 7]) { const ms = held(track, road, { slot }); assert.ok(!ms || ms > track.medals.bronze + 1000, `${track.id}, place ${slot}: ${ms}`); }
 });
 
 test('what a medal takes in every bend is still what the pilots need there', t => {
@@ -184,16 +184,16 @@ test('the server: the fork counts, is said once in a lifetime, and the ghost has
       await ann.request(MSG.open, { track: 'change' });
       const seat = await ann.next(MSG.seat, d => d.id && d.hold), ent = room.ents.get(seat.id);
       await sleep(Math.max(0, seat.hold - s.kernel.now()) + 30);
-      let ribbon = change.ribbon, at = ribbon.length - 5, last = s.kernel.now(), round = 0;
+      let ribbon = change.ribbon, at = ribbon.length - 5, last = s.kernel.now(), round = 0, v = 3;
       while (!ann.got(MSG.done).length && round < change.ribbon.length + 60) {
-        const now = s.kernel.now(), go = 34 * Math.min(120, now - last) / 1000;
+        const now = s.kernel.now(), dt = Math.min(120, now - last) / 1000, go = (v = Math.min(34, v + 24 * dt)) * dt;
         last = now; at += go; round += go;
         // Its mouth lies at the left edge, MOUTH metres behind the gate before the fork, and the roads meet six before the gate after it.
         const past = ribbon.wrap(at) - gateS(hidden.from), towards = ribbon === change.ribbon && round > 60 && round < 300 && past > 0;
         if (towards && past > MOUTH) { at = past - MOUTH; ribbon = hidden.ribbon; }
         else if (ribbon === hidden.ribbon && at > ribbon.length) { at += gateS(hidden.to) - 6 - ribbon.length; ribbon = change.ribbon; }
         const p = ribbon.pose(ribbon.closed ? ribbon.wrap(at) : at, towards && ribbon === change.ribbon ? -7.5 * past / MOUTH : 0, 0.05);
-        ann.drive({ netId: ent.netId, x: p.x, y: p.y, z: p.z, qx: p.q[0], qy: p.q[1], qz: p.q[2], qw: p.q[3], vx: 0, vy: 0, vz: 0 });
+        ann.drive({ netId: ent.netId, x: p.x, y: p.y, z: p.z, qx: p.q[0], qy: p.q[1], qz: p.q[2], qw: p.q[3], vx: v, vy: 0, vz: 0 });
         await sleep(45);
       }
       return ann.next(MSG.done);

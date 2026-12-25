@@ -7,7 +7,7 @@ import { G, YARD } from '../../shared/site.js';
 import { MOUTHS, houseTracks, supports } from '../../shared/defs/tracks.js';
 
 /** Raise it after every change here, or old worlds keep the old land. */
-export const VERSION = 5;
+export const VERSION = 6;
 export const ENV = { time: 19.1, fogDensity: 0.0016, stars: 0.9, clouds: 0.45 };
 
 const DEEP = 12;                             // metres from the edge of the world to the inner face of the wall
@@ -81,16 +81,28 @@ function mouth(w, b, { side, at, y, r, lamp }) {
 }
 
 // ── the winding tower ───────────────────────────────────────────────────────
+const GATE = { low: 49, high: 60, aside: 11 };  // where the service chute goes through the tower: heights that stay free, and metres its leg stands farther west
+
 function tower(w, b, ribbon) {
   const p = ribbon.point(0), x = Math.round(p.x), top = Math.round(p.y) - 3, z0 = 26, z1 = 80, half = 13, steel = b('steel-dark'), rust = b('rust'), deck = b('tread'), bulb = b('bulbs'), through = ribbon.point(860).y;
+  // The service chute runs through the south-west corner. There the leg steps aside: up to GATE.low it stands beside the road, a beam carries what comes from above.
   for (const sx of [-1, 1]) for (const z of [z0, z1 - 3]) {
     const a = sx < 0 ? x - half : x + half - 3;
+    if (sx < 0 && z > z0) {
+      const out = a - GATE.aside;
+      w.box(out - 1, G, z - 1, out + 4, G + 3, z + 4, b('concrete-dark'));
+      w.box(out, G, z, out + 3, GATE.high + 2, z + 3, steel);
+      w.box(out, GATE.high, z, a + 3, GATE.high + 2, z + 3, steel);
+      w.box(a, GATE.high, z, a + 3, top, z + 3, steel);
+      w.box(out + 1, GATE.high, z + 3, a + 3, GATE.high, z + 3, bulb);
+      continue;
+    }
     w.box(a - 1, G, z - 1, a + 4, G + 3, z + 4, b('concrete-dark'));
     w.box(a, G, z, a + 3, top, z + 3, steel);
   }
   // girders every sixteen metres; the two sides the road goes through stay open where it does
   for (let y = G + 12; y < top; y += 16) {
-    for (const z of [z0 + 1, z1 - 2]) w.box(x - half, y, z, x + half, y + 1, z, rust);
+    for (const z of [z0 + 1, z1 - 2]) w.box(z > z0 + 1 && y > GATE.low && y < GATE.high ? x - 5 : x - half, y, z, x + half, y + 1, z, rust);
     if (Math.abs(y - through) > 13) for (const a of [x - half + 1, x + half - 1]) w.box(a, y, z0, a, y + 1, z1, rust);
     if (y + 16 < top) {
       w.line([x - half + 1, y + 1, z0 + 1], [x + half - 1, y + 16, z0 + 1], 0, steel); w.line([x + half - 1, y + 1, z0 + 1], [x - half + 1, y + 16, z0 + 1], 0, steel);
@@ -107,6 +119,9 @@ function tower(w, b, ribbon) {
   w.box(x - wide, low, face, x + wide, top - 2, face, b('enamel-soot'));
   w.box(x - wide - 1, low - 1, face, x - wide - 1, top - 1, face + 1, bulb); w.box(x + wide + 1, low - 1, face, x + wide + 1, top - 1, face + 1, bulb);
   w.box(x - wide - 1, low - 1, face, x + wide + 1, low - 1, face + 1, bulb); w.box(x - wide - 1, top - 1, face, x + wide + 1, top - 1, face + 1, bulb);
+  // the chute goes through the edge of the board as well: a corner is cut out of it, with bulbs around, beside the L
+  w.box(x - wide - 1, GATE.low, face, x - 8, GATE.high, face + 1, 0);
+  for (const y of [GATE.low - 1, GATE.high + 1]) w.box(x - wide - 1, y, face, x - 8, y, face + 1, bulb);
   [...'MILE'].forEach((ch, i) => {
     const { width } = w.text(ch, x, 137, z0, 0, { scale: 3 });                       // measured with air, high over the tower
     w.text(ch, x - Math.floor(width / 2), low + 3 + (3 - i) * 25, face + 1, b('neon-ember'), { scale: 3 });

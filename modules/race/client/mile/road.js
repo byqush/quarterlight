@@ -15,6 +15,7 @@ const OUT = 130, SHUT = 760;                 // metres per second: how fast it u
 const WIND = 3;                              // when a race begins it winds up by this part of the way per second, so the roll comes rushing and arrives softly
 const JOIN = 40;                             // metres between two stretches that become one: two rolls need this much room
 const PIECE = 190;                           // metres of road in one mesh, so that what is behind one is not drawn
+const LAMPS = 8;                             // metres before the line over which the light of the start lies: there everybody waits
 const FORGET = 2500;                         // ms a cart in the air keeps its place
 
 /** The painted fields of a road: pads, warnings before what moves, and the lines. */
@@ -49,7 +50,7 @@ export function createRoad(race) {
   };
 
   const add = (track, ribbon, edge, opts) => {
-    const painted = ribbon === track.ribbon ? track.places.filter(p => p.paint !== null) : [], names = painted.length ? namesFor(THREE, painted) : null, mat = stripMaterial(app, { edge, unroll: track === mile, names });
+    const painted = ribbon === track.ribbon ? track.places.filter(p => p.paint !== null) : [], names = painted.length ? namesFor(THREE, painted) : null, mat = stripMaterial(app, { edge, unroll: track === mile, names, start: ribbon !== track.ribbon ? null : track.closed ? track.ribbon.length - LAMPS : startOf(track) - LAMPS, ...(track.closed && { round: track.ribbon.length }) });
     mats.set(ribbon, mat);
     if (names) pictures.push(names.map);
     const patches = [...patchesOf(track, ribbon), ...names?.patches ?? []];

@@ -297,7 +297,7 @@ export function drawCart(THREE, given) {
  */
 export function createModels(app, trails) {
   const { kit } = app.props, { THREE } = kit, drawn = new Map();
-  const paint = () => kit.mat({ rough: 0.33, vertexColors: true }), chrome = () => kit.mat({ rough: 0.17, metal: 0.75, vertexColors: true });
+  const paint = () => kit.mat({ rough: 0.33, rim: 0.5, vertexColors: true }), chrome = () => kit.mat({ rough: 0.17, metal: 0.75, vertexColors: true });
 
   function take(look) {
     const key = [look.body, look.paint, look.trim, look.glow, look.number].join();

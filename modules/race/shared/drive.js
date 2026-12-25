@@ -36,6 +36,7 @@ export function createCart() {
     s: -1, u: 0, ribbon: null,               // place on the road, when on one
     landed: 0, bump: 0,                      // hardness of a landing or a hit in this very step, metres per second
     rub: 0, rubs: 0, lean: 0,                // 0 .. 1 how hard it grinds along a wall; the side it does that on, -1 left, 1 right; seconds since a touch that still count as one
+    worn: 0,                                 // 0 .. 1 how long it has been leaning there: a touch is forgiven, a bend taken along the wall is not
     spun: 0,                                 // seconds of a spin-out left: no steering, no gas
     spot: { ribbon: null, i: 0 },            // the last answer of Road.near
     gave: '',                                // what began to push in this very step: 'drift' | 'pad' | 'tow' | 'start'
@@ -76,13 +77,14 @@ function lean(c, x, y, z) {
   c.rubs = (fy * uz - fz * uy) * x + (fz * ux - fx * uz) * y + (fx * uy - fy * ux) * z < 0 ? -1 : 1;
   c.lean = LEAN;
 }
-/** The wall takes speed for as long as somebody leans on it. */
+/** The wall takes speed for as long as somebody leans on it, and more the longer they do. What it takes is a part of the speed, so whoever is slow already always gets away. */
 function grind(c, dt) {
+  c.worn = clamp(c.worn + (c.lean ? dt / FEEL.wear.full : -dt / FEEL.wear.back), 0, 1);
   if (!c.lean && !c.rub) return;
   c.rub += ((c.lean ? Math.min(1, Math.hypot(c.vx, c.vy, c.vz) / 14) : 0) - c.rub) * ease(14, dt);
   c.lean = Math.max(0, c.lean - dt);
   if (c.rub < 0.01) { c.rub = 0; return; }
-  const k = 1 - FEEL.wall * c.rub * dt;
+  const k = 1 - (FEEL.wall + FEEL.wear.more * c.worn ** 2) * c.rub * dt;
   c.vx *= k; c.vy *= k; c.vz *= k;
 }
 

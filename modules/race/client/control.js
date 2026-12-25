@@ -25,14 +25,16 @@ export function create(race) {
     race.ask(MSG.join, { race: id });
   }
   app.net.on(MSG.ask, d => {
-    cards.get(d.race)?.();
+    const had = cards.get(d.race), begun = 'The race has begun. You can start the next one yourself.';
+    had?.();
     cards.delete(d.race);
     const seconds = (d.until - race.now()) / 1000;
+    if (had && !d.until) ui.toast(d.begun ? begun : `${d.name} does not race after all.`, { icon: 'flag' });          // taken back: no card goes without a word
     if (seconds < 1 || race.run) return;
     const say = app.tryUse('social')?.ask ?? lone, far = !race.track(d.track);
     cards.set(d.race, say({
-      id: `race.${d.race}`, icon: 'flag', tone: 'ember', title: `${d.name} starts a race`, text: far ? `${d.title}, in The Chutes. You are taken there.` : `${d.title}. Race with them?`, yes: 'Race', no: 'Not now', seconds,
-      onYes: () => answer(d.race, true), onNo: () => answer(d.race, false), onGone: () => cards.delete(d.race),
+      id: `race.${d.race}`, icon: 'flag', tone: 'ember', title: `${d.name} starts a race`, text: far ? `${d.title}, in The Chutes. You are taken there.` : `${d.title}. Race with them?`, yes: 'Race', no: 'Not now', seconds, urgent: true,
+      onYes: () => answer(d.race, true), onNo: () => answer(d.race, false), onGone: () => { cards.delete(d.race); ui.toast(begun, { icon: 'flag' }); },
     }));
   });
 
@@ -120,7 +122,11 @@ export function create(race) {
   });
   // Whoever sits in a cart for the first time reads how a race begins, with a mark over the nearest sign. How to drift is said when they race.
   let nudge = 0, bends = 0, unmark = null;
-  const drift = () => { if (race.run && app.player.mode === 'seat') start.hint('race.first', 'Hold [[race.drift]] in a bend. Let go when the sparks turn white, and you get a push.', { ms: 9000, still: () => app.player.mode === 'seat' }); };
+  const drift = () => {
+    if (!race.run || app.player.mode !== 'seat') return;
+    if (Math.abs(race.drive.cart.speed) < 5) { bends = setTimeout(drift, 3000); return; }          // whoever stands has another question than how to take a bend
+    start.hint('race.first', 'Hold [[race.drift]] in a bend. Let go when the sparks turn white, and you get a push.', { ms: 9000, still: () => app.player.mode === 'seat' });
+  };
   app.bus.on('race:seat', ({ on }) => {
     clearTimeout(nudge);
     mark(false);
@@ -159,14 +165,13 @@ export function create(race) {
     if (on === !!quiet) return;
     if (on) quiet = app.tryUse('shell')?.objective?.('Race', { id: 'race.edge', priority: 38, sound: null, form: 'dots' }) ?? null; else { quiet(); quiet = null; }
   }
-  const sure = () => `Press ${input.glyph('race.leave')} once more to give up this race.`;           // drive.js asks it, word for word; the answer takes its place
   app.bus.on('race:run', ({ run, why, track: over }) => {
     edge(!!run);
     if (!run) {
       clearTimeout(bends);
       going?.abort(); going = null;                                          // nobody counts for somebody who has left the grid
       if (why === 'late') ui.toast('The others started before you arrived. A new race starts for you now.', { kind: 'info', ms: 6000 });
-      else if (why === 'gone' ? over && !off : why === 'time' || why === 'quit') ended(why, over);
+      else if (why === 'gone' ? over && !off : why === 'time' || why === 'quit' || why === 'odd') ended(why, over);
       raceId = null;
       if (why !== 'finish') ghost.stop();
       start.clear();
@@ -185,7 +190,7 @@ export function create(race) {
   });
   /** Out before the finish. Whoever gives up on the grid has had no try that could count. */
   function ended(why, id) {
-    if (why === 'quit' && raceId) ui.toast('You are out of this race.', { kind: 'info', ms: 2000, instead: sure() });
+    if (why === 'quit' && raceId) ui.toast('You are out of this race.', { kind: 'info', ms: 2000, instead: race.drive.question?.() });      // drive.js has asked it; the answer takes its place
     if (why === 'quit' && (!raceId || race.now() < startAt)) return;
     result.show({ race: raceId, track: id, ended: why });
   }

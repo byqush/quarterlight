@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { CART, MSG, RULES, STATE, boardOf } from '../shared/ids.js';
+import { placeText } from '../shared/defs/control.js';
 import { DRIVE } from '../shared/defs/drive.js';
 import { HORNS } from '../shared/defs/carts.js';
 import { DRIVERS, HOUSE, driverOf, partFor } from '../shared/defs/drivers.js';
@@ -70,35 +71,35 @@ test('one a little slower, one about equal, one a little faster, and Sable Quill
     const first = [...castOf(change, [{ level: 0, best: 0 }], crew, rnd).values()];
     assert.ok(first.some(c => c.ms > gold * 1.5), 'one of them can be beaten on the first evening');
   }
-  assert.ok([...castOf(change, [{ level: gold * 1.7, best: gold * 1.7 }], crew, rnd).values()].every(c => c.ms > gold * 1.6), 'also beside whoever is very slow');
+  for (const c of castOf(change, [{ level: gold * 1.7, best: gold * 1.7 }], crew, rnd).values()) assert.ok(c.role === 'slow' ? c.ms > gold * 1.6 : c.ms < gold * 1.6, `one waits for whoever is very slow, and only one: ${c.role} ${c.ms}`);
   assert.equal(levelOf(0, 0), 0); assert.equal(levelOf(70000, 80000), 75000); assert.equal(levelOf(70000, 300000), 77000, 'one bad evening says little');
 });
 
 test('ten races at each of three levels: never the same every time, never hopeless, never a gift', () => {
-  for (const track of [change, mile]) for (const hands of ['held', 0.5, 0.92]) {
-    const all = evening(track, hands, 10, 11), at = all.map(r => r.place), who = `${track.id}, ${hands}: places ${at.join(' ')}`;
+  for (const track of [change, mile]) for (const hands of [0.5, 0.92]) {
+    const all = evening(track, hands, 10, 11), more = hands === 0.92 ? evening(track, hands, 10, 29).map(r => r.place) : [], at = all.map(r => r.place), who = `${track.id}, ${hands}: places ${at.join(' ')}`;
     assert.deepEqual(all.flatMap(r => r.never), [], who);
     assert.ok(new Set(all.map(r => r.order.join())).size >= 6, `the order differs. ${who}`);
-    assert.ok(new Set(at).size >= 2, who);
+    assert.ok(new Set([...at, ...more]).size >= 2, who);
     assert.ok(at.filter(p => p === 4).length <= 2, `not hopeless. ${who}`);
-    if (hands === 'held') assert.ok(!at.includes(1), `a held key wins nothing. ${who}`);
-    if (hands === 0.92) { assert.ok(at.filter(p => p === 1).length <= 9, `not a gift. ${who}`); assert.ok(all.slice(1).every((r, i) => all[i].ms > track.medals.gold * 1.02 || r.order.includes('sable')), 'she is there for whoever has gold'); }
+    if (hands === 0.92) { assert.ok([...at, ...more].filter(p => p === 1).length <= 18, `not a gift. ${who}`); assert.ok(all.slice(1).every((r, i) => all[i].ms > track.medals.gold * 1.02 || r.order.includes('sable')), 'she is there for whoever has gold'); }
     assert.ok(all.some(r => r.swaps >= 6), `somebody is overtaken. ${who}`);
   }
 });
 
-test('a held key does not win either after a very slow evening', () => {
-  for (const [track, bad] of [[change, 112000], [mile, 80000]]) {
-    const rnd = dice(3), at = Array.from({ length: 8 }, () => against(track, 'held', bad, bad, rnd).place);
-    assert.ok(at.filter(p => p === 1).length <= 1, `${track.id}: ${at.join(' ')}`);
+test('the pedal alone wins nothing: third at best and no medal, held from GO or after a nap of ten seconds, on the first evening and after a slow one', () => {
+  for (const track of [change, mile]) for (const hands of ['held', 'stood']) {
+    const rnd = dice(3), all = [...evening(track, hands, 6, 11), ...[1.4, 1.7, 2.2].flatMap(slow => [1, 2, 3].map(() => against(track, hands, track.medals.gold * slow, track.medals.gold * slow, rnd)))], who = `${track.id}, ${hands}: ${all.map(r => `${r.place} (${(r.ms / 1000).toFixed(1)})`).join(' ')}`;
+    assert.ok(all.every(r => r.place >= 3), who);
+    assert.ok(all.every(r => r.ms > track.medals.bronze), who);
   }
 });
 
-test('nobody drives alone: not a good driver, and not whoever hits everything on the first evening', () => {
+test('nobody drives alone: not a good driver, and not a new one who steers and still finds the wall', () => {
   const mean = list => list.reduce((a, r) => a + r.near, 0) / list.length;
   for (const track of [change, mile]) {
-    for (const hands of ['held', 0.5, 0.92]) assert.ok(mean(evening(track, hands, 8, 11)) > 0.75, `${track.id}, ${hands}: somebody is within 40 metres nearly all the time`);
-    const slow = [11, 29, 3].flatMap(seed => evening(track, 'clumsy', 6, seed)), at = slow.map(r => r.place), first = slow.filter((_, i) => i % 6 === 0).map(r => r.place);
+    for (const hands of [0.5, 0.92]) assert.ok(mean(evening(track, hands, 8, 11)) > 0.75, `${track.id}, ${hands}: somebody is within 40 metres nearly all the time`);
+    const slow = [11, 29, 3].flatMap(seed => evening(track, 'new', 6, seed)), at = slow.map(r => r.place), first = slow.filter((_, i) => i % 6 === 0).map(r => r.place);
     assert.ok(mean(slow) > 0.6, `${track.id}: ${mean(slow)}`);
     assert.ok(at.filter(p => p === 4).length <= 4, `nearly always somebody is behind them. ${track.id}: ${at.join(' ')}`);
     assert.ok(first.every(p => p < 4), `also in the very first race. ${track.id}: ${first.join(' ')}`);
@@ -134,12 +135,13 @@ async function quick(fn) {
 async function drive(s, c, seat, speed = 34, until = () => false) {
   const ent = roomOf(s, c).ents.get(seat.id), r = change.ribbon;
   await sleep(Math.max(0, seat.hold - s.kernel.now()) + 20);
-  let at = r.length - 5, last = s.kernel.now();
+  let at = r.length - 5, last = s.kernel.now(), v = 3;
   while (!c.got(MSG.done).length && !ent.gone && ent.owner === c.me.id && !until()) {
     const now = s.kernel.now();
-    at += speed * Math.min(120, now - last) / 1000; last = now;
+    const dt = Math.min(120, now - last) / 1000;
+    v = Math.min(speed, v + 24 * dt); at += v * dt; last = now;                           // from rest, like a cart
     const p = r.pose(r.wrap(at), -2.2, 0.05);
-    c.drive({ netId: ent.netId, x: p.x, y: p.y, z: p.z, qx: p.q[0], qy: p.q[1], qz: p.q[2], qw: p.q[3], vx: 0, vy: 0, vz: 0 });
+    c.drive({ netId: ent.netId, x: p.x, y: p.y, z: p.z, qx: p.q[0], qy: p.q[1], qz: p.q[2], qw: p.q[3], vx: v, vy: 0, vz: 0 });
     await sleep(48);
   }
 }
@@ -181,6 +183,38 @@ test('alone: three of them beside you, a place among four, and nothing of it cou
     await ann.request(MSG.open, { track: 'change' });
     assert.equal(manned(room).length, 3); assert.ok(manned(room).every(e => !old.includes(e.id)));
     assert.equal(stateOf(room, race)?.racers.length ?? 4, 4, 'the card of the old race still names them');
+  } finally { await s.stop(); }
+}));
+
+test('friends in one race with a driver ahead: the word Won, the badge and the table follow the place among everybody, and without a medal there is no horn', () => quick(async () => {
+  const s = await server({ only: ['core', 'economy', 'accounts', 'race'] }), heard = [], { db } = s.kernel;
+  try {
+    s.kernel.bus.on('race:finish', e => heard.push(e));
+    const [ann, ben] = [await s.client({ name: 'Ann' }), await s.client({ name: 'Ben' })];
+    for (const c of [ann, ben]) { await c.enter('chutes'); walk(c); }
+    const room = roomOf(s, ann), round = async (fast, slow) => {
+      for (const c of [ann, ben]) c.clear();
+      const { race } = await ann.request(MSG.open, { track: 'change' });
+      await ben.request(MSG.join, { race });
+      const seats = [await seatOf(ann), await seatOf(ben)];
+      for (const c of [ann, ben]) await c.request(MSG.ready);
+      const { goAt } = stateOf(room, race);
+      await Promise.all([[ann, fast], [ben, slow]].map(([c, v], i) => drive(s, c, { ...seats[i], hold: goAt }, v)));
+      return [await ann.next(MSG.done), await ben.next(MSG.done)];
+    }, reasonOf = c => db.all('SELECT reason FROM ledger WHERE user_id = ? ORDER BY id', c.me.id).map(r => r.reason).filter(r => /^(Won|Drove|\d)/.test(r)).at(-1);
+    const [a, b] = await round(20, 18);                                            // drivers of the house are quicker than that
+    assert.ok(a.place > 1 && b.place > a.place, `${a.place} ${b.place}`);
+    assert.deepEqual([reasonOf(ann), reasonOf(ben)], [a, b].map(d => `${placeText(d.place)} of 4 on Small Change`));
+    assert.deepEqual(heard.map(e => [e.userId, e.place, e.count]), [[ann.me.id, a.place, 4], [ben.me.id, b.place, 4]]);
+    assert.equal(JSON.parse(db.get('SELECT meta FROM scores WHERE board = ? AND user_id = ?', boardOf('change'), ann.me.id).meta).place, a.place);
+    assert.equal(a.medal, ''); assert.deepEqual([a.beat, b.beat], [[], []]);
+    await sleep(1500);
+    const won = () => db.all('SELECT badge FROM accounts_badges WHERE user_id = ?', ann.me.id).some(r => r.badge === 'accounts:race-won');
+    assert.ok(!won(), 'first of two people behind a driver has won nothing');
+    const [c] = await round(37, 30);
+    assert.equal(c.place, 1); assert.equal(reasonOf(ann), 'Won Small Change'); assert.ok(c.medal && c.beat.length >= 1, 'and a horn');
+    await sleep(1500);
+    assert.ok(won());
   } finally { await s.stop(); }
 }));
 

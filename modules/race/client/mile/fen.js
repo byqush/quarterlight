@@ -6,12 +6,13 @@ import { CHUTE, FEN } from '../../shared/defs/tracks.js';
 import { DRIVE } from '../../shared/defs/drive.js';
 import { FEN_KNOWS, linesFor, readMs } from '../../shared/defs/fen.js';
 
-const OFFER = 14;                            // metres in which the key is hers, also while one still rolls: a slip of the finger must not cost the race
 const CLOSE = 8, SLOW = 1.8;                 // the server allows a little more
-const HEAR = 34;                             // metres in which she talks
+const HEAR = 46;                             // metres from which she calls: at full speed that leaves time to read it and to brake. From there on the key is hers, also while one still rolls: a slip of the finger must not cost the race
+const WAITS = 4;                             // m/s: whoever is slower and still not beside her has stopped too early, and hears why she stands there
 const LEAD = 22;                             // metres she stays ahead
 const TALL = 3.4;                            // of the shutter
 const FORK = CHUTE.from - FEN.s;             // metres of her way that lie on the Mile
+const MAST = { s: -20, u: 9.7 };            // the lamp before the lay-by, metres from where she stands, and beside the road: past its wall
 const FIRST = 14, NEXT = 100;                // metres down the chute at which she says the first thing, and from there to the next
 
 /** The strokes on the wall beside her. from: metres on the Mile of the oldest; step, week: metres from one to the next, and more after seven; nights: so many so far, other: so many for the other chute. */
@@ -64,10 +65,16 @@ export function createFen(race, road) {
   const board = kit.sign('CART 13\nTHANK YOU, I KNOW', { color: '#1c1830', back: '#ffd27a', size: 0.3, font: 'barlow' });
   board.position.set(0, 1.25, 0.06);
   camp.add(place(kit.group(kit.box(0.08, 1.7, 0.08, dark, [-0.7, 0.85, 0]), kit.box(0.08, 1.7, 0.08, dark, [0.7, 0.85, 0]), board), FEN.s - 7, 7.2, 0.35));
+  // One tall lamp where the lay-by begins: from the bend before it one sees that somebody stands there, long before one can read or hear her.
+  const beacon = kit.mat({ color: '#ff4f7b', glow: '#ff4f7b', glowPower: 1, own: true }), thirteen = kit.sign('13', { color: '#1c1830', back: '#ffd27a', size: 1.3 });
+  thirteen.position.set(0, 3.1, 0.1);
+  const mast = place(kit.group(kit.box(0.18, 5, 0.18, dark, [0, 2.5, 0]), kit.box(0.9, 0.12, 0.9, dark, [0, 0.06, 0]), kit.cyl(0.42, 0.42, 0.12, dark, [0, 4.6, 0], 16), kit.ball(0.56, beacon, [0, 5.1, 0]), kit.cyl(0.1, 0.5, 0.24, dark, [0, 5.66, 0], 16), thirteen), FEN.s + MAST.s, MAST.u);
+  camp.add(mast);
   const tally = createTally();
   root.add(camp, tally, cart, fen.object);
   app.engine.lit(camp); app.engine.lit(cart);
   app.voxels.emitter('race.fen', [spot.x - 3, spot.y + 2.6, spot.z + 2], [15, 11, 6]);
+  main.point(FEN.s + MAST.s - 2, MAST.u, 3.5, p); app.voxels.emitter('race.mast', [p.x, p.y, p.z], [15, 11, 7]);          // so that her number can be read
 
   /**
    * On the wall beside her: a stroke of chalk for every night, seven to a week, in two rows, one for each of the two chutes she used to drive. The lower row ends on a Tuesday, and there
@@ -160,7 +167,7 @@ export function createFen(race, road) {
   const rolling = () => { const c = race.drive.cart; return Math.hypot(c.vx, c.vy, c.vz); };
 
   const offs = [
-    app.input.action('race.help', { label: 'Give cart 13 a push', group: 'Driving', keys: ['KeyE'], pad: 'X', priority: 40, when: () => onMile() && !mine() && mode === 'wait' && away() < OFFER }, {
+    app.input.action('race.help', { label: 'Give cart 13 a push', group: 'Driving', keys: ['KeyE'], pad: 'X', priority: 40, when: () => onMile() && !mine() && mode === 'wait' && away() < HEAR }, {
       async down() {
         if (asked) return;
         asked = true;
@@ -256,17 +263,17 @@ export function createFen(race, road) {
         const steady = !race.flashes(), blink = mode === 'go' ? 0.4 : steady ? 0.6 : now % 900 < 450 ? 1 : 0.05;
         lamp.glowPower = blink;
       }
+      beacon.glowPower = !race.flashes() ? 1 : now % 1400 < 900 ? 1.5 : 0.35;          // slower than hers, and seen from farther away
       if (mode === 'wait') {
         if (!on || mine() || near > HEAR) say('');
         else if (near < CLOSE && fast < (keyed ? 2 * SLOW : SLOW)) say(lines.push, true);       // a key that stands there does not jump away under a thumb
-        else if (near < OFFER) say(lines.stop);
-        else say(fast < 16 ? lines.wait : '');
+        else say(near > CLOSE && fast < WAITS ? lines.wait : lines.stop);
       } else say(talk.at(now, way));
     },
     dispose() {
       for (const off of offs) off();
-      app.voxels.emitter('race.fen', null);
-      hud.remove(); sheet.remove(); fen.dispose(); model.dispose?.(); lamp.dispose();
+      app.voxels.emitter('race.fen', null); app.voxels.emitter('race.mast', null);
+      hud.remove(); sheet.remove(); fen.dispose(); model.dispose?.(); lamp.dispose(); beacon.dispose();
       root.removeFromParent(); app.engine.dispose(root);
     },
   };

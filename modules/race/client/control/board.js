@@ -108,6 +108,12 @@ export function createBoards(race) {
     return s;
   }
   const bulbs = (kit, body, w, y, z, n) => { const lamp = kit.mat({ color: '#ffe2a6', glow: true, glowPower: 1.7 }); for (let i = 0; i < n; i++) body.add(kit.ball(0.05, lamp, [(i / (n - 1) - 0.5) * w, y, z])); };
+  /** The back: planks from the hoardings of the yard and two struts. From the grid and the road one sees nothing else of it. wide, high, y: of the screen it covers. */
+  function backside(kit, body, wide, high, y, z) {
+    const wood = [kit.mat({ color: '#a8713f', rough: 0.9 }), kit.mat({ color: '#8a5830', rough: 0.9 })], n = Math.round(high / 0.36), step = high / n;
+    for (let i = 0; i < n; i++) body.add(kit.box(wide - (i * 7 % 3) * 0.05, step - 0.035, 0.05, wood[i % 2], [(i * 5 % 3 - 1) * 0.02, y - high / 2 + (i + 0.5) * step, z]));
+    for (const x of [-0.3, 0.3]) body.add(kit.box(0.13, high + 0.1, 0.07, wood[1], [x * wide, y, z - 0.055]));
+  }
   const nameOf = id => (race.track(id)?.title ?? TITLES[id] ?? 'RACE').toUpperCase();
   /** Paints when what it shows has changed, and looks for that four times a second. */
   function refresh(view, prop, t, read, paint) {
@@ -127,6 +133,7 @@ export function createBoards(race) {
       const iron = kit.mat({ color: IRON, rough: 0.4 }), brass = kit.mat({ color: '#a27a3f', rough: 0.35, metal: 0.8 }), body = kit.group(), [w, hh, y] = SCREEN_AT.sign, s = screen(kit, SCREEN_AT.sign, 0.075);
       for (const x of [-2.08, 2.08]) body.add(kit.box(0.2, 4.1, 0.24, iron, [x, 2.05, -0.05]), kit.box(0.5, 0.14, 0.7, brass, [x, 0.07, -0.05]));
       body.add(kit.box(w + 0.18, hh + 0.18, 0.16, iron, [0, y, -0.02]), kit.box(4.6, 0.86, 0.44, kit.mat({ color: '#c4501f', rough: 0.3 }), [0, 3.74, 0]), kit.box(4.66, 0.07, 0.5, brass, [0, 3.3, 0]), kit.box(4.66, 0.07, 0.5, brass, [0, 4.18, 0]));
+      backside(kit, body, w + 0.1, hh + 0.1, y, -0.13);
       bulbs(kit, body, 4.3, 3.36, 0.27, 17); bulbs(kit, body, 4.3, 4.12, 0.27, 17);
       // The button everybody wants to press.
       body.add(kit.box(0.62, 0.92, 0.42, iron, [0, 0.46, 0.42]), kit.box(0.7, 0.08, 0.5, brass, [0, 0.95, 0.42]), kit.cyl(0.21, 0.24, 0.07, brass, [0, 1.02, 0.42], 20), kit.cyl(0.15, 0.17, 0.1, kit.mat({ color: '#ff4f7b', glow: true, glowPower: 1.1 }), [0, 1.09, 0.42], 20));
@@ -146,6 +153,7 @@ export function createBoards(race) {
       const iron = kit.mat({ color: IRON, rough: 0.4 }), brass = kit.mat({ color: '#a27a3f', rough: 0.35, metal: 0.8 }), body = kit.group(), [w, hh, y] = SCREEN_AT.table, s = screen(kit, SCREEN_AT.table, 0.085);
       for (const x of [-1.24, 1.24]) body.add(kit.box(0.12, 3.1, 0.2, iron, [x, 1.55, 0]), kit.box(0.3, 0.1, 0.5, brass, [x, 0.05, 0]));
       body.add(kit.box(w + 0.2, hh + 0.14, 0.14, iron, [0, y, 0]), kit.box(2.6, 0.42, 0.26, kit.mat({ color: '#17786d', rough: 0.3 }), [0, 2.93, 0]), kit.box(2.6, 0.05, 0.3, brass, [0, 3.16, 0]), kit.box(2.6, 0.05, 0.3, brass, [0, 0.46, 0]));
+      backside(kit, body, w + 0.1, hh + 0.05, y, -0.1);
       const view = kit.group(kit.join(body), title(kit, 'BEST TIMES', 2.4, 0.44, 2.93, 0.142), s.face);
       view.userData = { ...s, key: '', seen: -1, reach: 9 };
       paintTable(s.g, s.canvas.width, s.canvas.height, data.track, null);
@@ -186,8 +194,8 @@ export function createBoards(race) {
       medals ? h('ul.race-times-medals', { 'aria-label': 'Medals' }, MEDALS.map(m => h('li', { class: won.includes(m) || mine && mine.ms <= medals[m] ? 'is-won' : '' }, medalIcon(h, m), h('span', null, MEDAL_NAMES[m]), h('b', null, clock(medals[m]))))) : null,
       rows.length ? h('ol.race-times-rows', null, rows) : h('p.race-times-empty', null, 'Nobody has finished on this road yet. YOU\u2019VE GOT NEXT.'),
       old ? h('p', null, `This road has been laid anew. Your ${clock(old)} was driven on the old one, so it is off the table. Medals stay yours.`) : null,
-      race.track(id)?.house ? h('section.race-times-crew', null, h('h3', null, 'Drivers of the house'), h('p', null, 'Come in ahead of one of them once, on this road or the other, and the horn of that cart is yours.'),
-        h('ul', null, DRIVERS.map(d => { const has = beaten.includes(d.id); return h('li', { class: has ? 'is-won' : '' }, h('i', { style: { background: d.color }, 'aria-hidden': 'true' }), h('b', null, d.name), h('span', null, d.trade), h('em', null, has ? `Beaten. You have ${d.hoot}.` : 'Not beaten yet')); }))) : null,
+      race.track(id)?.house ? h('section.race-times-crew', null, h('h3', null, 'Drivers of the house'), h('p', null, 'Come in ahead of one of them once, with a medal, and the horn of that cart is yours.'),
+        h('ul', null, DRIVERS.map(d => { const has = beaten.includes(d.id); return h('li', { class: has ? 'is-won' : '' }, h('i', { style: { background: d.color }, 'aria-hidden': 'true' }), h('b', null, d.name), h('span', null, d.trade), h('em', null, has ? `Beaten. You have ${d.hoot}.` : 'Not yours yet')); }))) : null,
     ].filter(Boolean);
   }
   return { records: id => page.open(id) };

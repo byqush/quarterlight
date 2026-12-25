@@ -2,6 +2,7 @@
 // marks and sparks: drive/effects.js, how a cart moves: shared/drive.js. Owner: W14.1.
 import { ORDER } from '../../../shared/constants.js';
 import { CART, MSG, STATE } from '../shared/ids.js';
+import { giveUpText } from '../shared/defs/control.js';
 import { DRIVE, FEEL } from '../shared/defs/drive.js';
 import { createCart, knockCart, meetCarts, placeCart, pushCart, stepCart } from '../shared/drive.js';
 import { axesOf, yawOf } from '../shared/ribbon.js';
@@ -14,7 +15,8 @@ const WAIT = 500;                            // ms: whoever loses the wheel beca
 const RESCUE = 2500;                         // ms the server has for putting somebody back into the cart it still has them in
 const ASTRAY = 4;                            // metres (and what one drives in half a second) my picture may be away from what the server believes
 const LOST = { air: 1.9, ground: 1.7, jump: 0.6 };      // seconds off the road in a race until one is put back; jump: on the ground after a jump from a way that nobody tells about
-const SURE = 2500;                           // ms in which a second press gives up a race
+const SURE = 4500;                           // ms in which a second press gives up a race: as long as the question can be read
+const PRAISE = 760;                          // ms from a perfect start to the word about it: before that the last number of the countdown stands in its place
 const REACH = 16;                            // metres around me in which other carts matter
 
 export function create(race) {
@@ -25,6 +27,10 @@ export function create(race) {
   const drive = {
     /** The state of my own cart (shared/drive.js), only true while `active`. */
     cart,
+    /** Is the question whether one wants to give up still to be read? Then nothing else speaks. */
+    get asks() { return performance.now() - sureAt < SURE; },
+    /** That question, with the names of the keys on the device in use. */
+    question: () => giveUpText(input.glyph('race.leave'), input.device === 'touch' ? '' : input.glyph('race.next')),
     get active() { return id !== null; },
     get id() { return id; },
     /** Server time until which it is held (the grid), 0 when free. */
@@ -142,8 +148,15 @@ export function create(race) {
     if (!high && away > 0.5 && away - dt <= 0.5) app.tryUse('shell')?.hint?.('race.off', 'Off the road. [[race.back]] puts you back.', { once: false, ms: 2600, still: () => id !== null });
     if (away > (cart.on === 'air' ? LOST.air : high ? LOST.jump : LOST.ground) || cart.air > 5) { away = 0; cart.air = 1e-6; drive.back(); }
   }
+  /** Said over the road ahead, so that the cart drives towards it, and low, under the lights. */
   function perfect() {
-    app.fx.label('PERFECT START', [cart.x, cart.y + 2.3, cart.z], { color: '#ffd27a', ms: 1200, rise: 0.5, size: 0.5 });
+    const of = id;
+    setTimeout(() => {
+      if (id === null || id !== of) return;
+      axesOf(cart.q, ax);
+      const far = 9 + cart.speed * 0.8;
+      app.fx.label('PERFECT START', [cart.x + ax.tx * far, cart.y + ax.ty * far + 2.8, cart.z + ax.tz * far], { color: '#ffd27a', ms: 1200, rise: 0.4, size: 1.3 });
+    }, PRAISE);
   }
 
   // ── in and out ──────────────────────────────────────────────────────────
@@ -216,7 +229,7 @@ export function create(race) {
 
   function getOut() {
     const t = performance.now();
-    if (racing && race.run && t - sureAt > SURE) { sureAt = t; app.ui.toast(`Press ${input.glyph('race.leave')} once more to give up this race.`, { kind: 'warn', ms: SURE }); return; }
+    if (racing && race.run && t - sureAt > SURE) { sureAt = t; app.ui.toast(drive.question(), { kind: 'warn', ms: SURE }); return; }
     sureAt = -1e9;
     drive.leave();
   }

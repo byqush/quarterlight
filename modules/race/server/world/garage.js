@@ -7,7 +7,7 @@ import { BODIES, SHOWN } from '../../shared/defs/carts.js';
 import { BAY, DOOR, G, YARD } from '../../shared/site.js';
 
 /** Raise it after every change here, or old worlds keep the old garage. */
-export const VERSION = 5;
+export const VERSION = 6;
 
 const HALL = { x0: 226, x1: 286, z0: 443, z1: 471, h: 11 };          // walls at these cells, h: cells of air inside
 const ISLANDS = [[214, 397], [298, 397]];                            // round which one learns to swing the back out
@@ -56,7 +56,8 @@ function yard(w, c) {
   rail(x0, z0, x1, z0); rail(x0, z0, x0, 440); rail(x1, z0, x1, 440);
   for (let x = x0; x <= x1; x += 12) { w.box(x, G, z0, x, G + 1, z0, c('steel-dark')); w.set(x, G + 2, z0, c('lamp-sodium', 'slab')); }
   for (let z = z0 + 14; z < 440; z += 14) for (const x of [x0, x1]) { w.box(x, G, z, x, G + 1, z, c('steel-dark')); w.set(x, G + 2, z, c('lamp-sodium', 'slab')); }
-  for (const [x, z, yaw] of [[232, 414, 0.6], [280, 414, -0.6], [222, 436, 0.9], [290, 436, -0.9], [256, 377, 0]]) w.prop('core:lamp-street', x, G, z, { yaw });
+  // None of them in the middle: there it stood in the word on the tower for everybody who arrives.
+  for (const [x, z, yaw] of [[232, 414, 0.6], [280, 414, -0.6], [222, 436, 0.9], [290, 436, -0.9], [246, 377, 0]]) w.prop('core:lamp-street', x, G, z, { yaw });
   for (const [x, z] of [[233, 428], [279, 428]]) stack(w, x, z);
 }
 /** A pile of tyres, as they stand at every corner that has been hit once. */
@@ -110,6 +111,9 @@ function inside(w, c) {
   ['paint-ember', 'paint-teal', 'paint-rose', 'paint-sky', 'paint-bulb', 'paint-paper'].forEach((id, i) => w.set(x1 - 2, G + 1, z0 + 5 + i * 2, c(id, 'slab')));
   for (const [i, label] of ['TYRES', 'MORE TYRES', 'BELLS', 'ONE DUCK'].entries()) w.prop('core:crate', x0 + 2, G, z0 + 9 + i * 1.7, { yaw: 0.2 - i * 0.13, data: { label } });
   stack(w, x1 - 3.4, z0 + 21);
+  // Somebody works here at night, and sits down in between.
+  w.prop('core:table', x0 + 8.5, G, z0 + 13); w.prop('core:chair', x0 + 7, G, z0 + 13.2, { yaw: Math.PI / 2 }); w.prop('core:chair', x0 + 10.1, G, z0 + 12.6, { yaw: -Math.PI / 2 + 0.3 });
+  w.prop('core:crate', x0 + 8.3, G, z0 + 15.2, { yaw: 0.35, data: { label: 'KETTLE' } });
   w.prop('core:bench', x0 + 1.8, G, z0 + 5, { yaw: Math.PI / 2 });
   [['MISSING', 'One swan. White, proud. Last seen passing the ballroom, on the road, at speed.'], ['HAVE YOU SEEN IT?', 'Milk float. Left at four in the morning. The milk was still on it.'], ['TO WHOM IT CONCERNS', 'All carts here drive exactly alike. We have measured. Choose the one that makes you laugh.']]
     .forEach(([title, text], i) => w.prop('core:notice-board', x0 + 2, G, z0 + 17 + i * 3, { yaw: Math.PI / 2, data: { title, text } }));

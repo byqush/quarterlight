@@ -51,8 +51,13 @@ export function layoutOf(track) {
 export const secondsText = ms => `${(Math.abs(ms) / 1000).toFixed(2)} s`;
 export const placeText = n => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 
-/** How the time compares with one's own best. d: RESULT of shared/ids.js. */
+/** The question before a race is given up. The driver reads it from drive.js, and control.js puts its answer in the same place. leave, next: what the keys are called; next: '' on a phone, where the card has a button for it. */
+export const giveUpText = (leave, next) => `Press ${leave} once more to give up this race. ${next ? `Then ${next} starts it again.` : 'Then you can start it again.'}`;
+
+/** How the time compares with one's own best. d: RESULT of shared/ids.js. Whoever has stopped for Fen is not told that they were slow. */
 export function verdict(d) {
+  if (d.helped && d.before && d.ms < d.before) return `You stopped for Fen, and were ${secondsText(d.before - d.ms)} faster than ever.`;
+  if (d.helped) return d.chute ? 'You stopped for Fen, and she took you down her chute.' : 'You stopped for Fen. Cart 13 runs again.';
   if (!d.before) return d.old ? `The road is new. On the old one your best was ${clock(d.old)}.` : 'Your first time on this road.';
   if (d.ms < d.before) return `${secondsText(d.before - d.ms)} faster than you ever were.`;
   return d.ms === d.before ? 'Exactly your best. Twice.' : `${secondsText(d.ms - d.before)} behind your best.`;
@@ -86,7 +91,7 @@ export const CONTROL_HELP = [{
     + `They have ${RULES.open / 1000} seconds. [[race.ready]] says that you need no more time: when all have said so, it starts at once. Alone it starts right away, with drivers of the house beside you.\n\n`
     + `Up to ${RULES.most} people race at a time. Once the first one has finished, the others have ${RULES.after / 1000} seconds.\n\n`
     + 'From your second race on, your ghost drives with you: a pale cart, on your best run. Nobody can touch it, and only you see it.\n\n'
-    + 'To give up a race, press [[race.leave]] twice. You stand before its start again, and [[race.next]] takes you back in.\n\n'
+    + 'To give up a race, press [[race.leave]] twice. You stand before its start again, and the card that says so takes you back in.\n\n'
     + `Finishing pays ${PAYS.finish.change} coins on Small Change and ${PAYS.finish.mile} on The Unwinding Mile, ${PAYS.beaten} more for each of up to ${PAYS.most} people behind you (drivers of the house do not count), and every medal pays once. The tables beside the signs show the best times.\n\n`
     + 'On a road that somebody has built, the best times of that world are kept, but nothing is paid.',
 }];

@@ -1,4 +1,4 @@
-// What a driver reads: the place, lap, time and splits, the speed with the charge of a drift, and a plate for whoever goes the wrong way. Owner: W14.5.
+// What a driver reads: the place, lap, time and splits, the speed with the charge of a drift, and a plate for whoever goes the wrong way or does not get on. Owner: W14.5.
 //
 // Four parts of the HUD that are built once and only shown while one drives. frame() runs with every picture, so everything in it compares numbers first and touches the page
 // only when something reads differently: the clock ten times a second, the speed at most fifteen times.
@@ -6,10 +6,12 @@ import { MSG } from '../../shared/ids.js';
 import { DRIVE } from '../../shared/defs/drive.js';
 import { clock, nextGate, onTrack } from '../../shared/track.js';
 import { placeText } from '../../shared/defs/control.js';
+import { FEN } from '../../shared/defs/tracks.js';
 import { bendAt } from '../../shared/places.js';
 
 const SPLIT = 2800;                          // ms a split stays
 const WRONG = 1.5, TURNED = 0.35;            // seconds in the wrong direction until it is said, and back in the right one until it goes
+const STUCK = 2, STANDS = 1.6, GOES = 4, REST = 24, HERS = 46;      // seconds at a standstill until one reads what helps; m/s below which one stands and from which one drives again; metres around Fen in which standing is what one wants, and in which she calls whoever is past her back
 const AGAINST = 3;                           // m/s against the road that count as the wrong way
 const SLOW = 66;                             // ms between two looks at the speed
 const ARC = 100, STEPS = 50;                 // length of the arcs as the page knows it, and in how many steps they fill
@@ -44,8 +46,8 @@ export function headingOf(track, run, cart) {
 const frame = {};
 
 export function createHud(race) {
-  const { app } = race, { ui, input } = app, { h } = ui, el = {}, parts = {}, seen = { on: false, speed: -1, fill: -1, charge: -1, level: '', time: '', place: '', wrong: false, racing: false, device: '' };
-  let speedAt = 0, wrong = 0, right = 0, splitTimer = 0, splits = 0, lapAt = 0, lap = 0, places = null, was = null, mark = 0;      // mark: how far behind my best I was where this bend began, null: nobody knows
+  const { app } = race, { ui, input } = app, { h } = ui, el = {}, parts = {}, seen = { on: false, speed: -1, fill: -1, charge: -1, level: '', time: '', place: '', plate: '', racing: false, device: '' };
+  let speedAt = 0, wrong = 0, right = 0, still = 0, off = false, splitTimer = 0, splits = 0, lapAt = 0, lap = 0, places = null, was = null, mark = 0;      // still: seconds at a standstill; off: has driven since GO; mark: how far behind my best I was where this bend began, null: nobody knows
 
   // ── the parts ───────────────────────────────────────────────────────────
   const svg = (tag, attrs, ...children) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...children); return e; };
@@ -60,7 +62,7 @@ export function createHud(race) {
   });
   parts.wrong = ui.hud({
     id: 'race.wrong', slot: 'top', order: 11,
-    mount(root) { el.back = h('kbd'); root.append(h('div.race-show-wrong', { role: 'alert' }, h('strong', null, 'Wrong way'), h('span', null, el.back, 'turns you round'))); },
+    mount(root) { root.append(el.plate = h('div.race-show-wrong', { role: 'alert' })); },
   });
   // A phone has the road, or the buttons under the thumb, where a wide screen has room at the side. There the same panel is one low strip:
   // under the place when it is held upright, under the name of the world when it lies on its side.
@@ -104,6 +106,7 @@ export function createHud(race) {
   // ── what a message changes ──────────────────────────────────────────────
   function openRun(run) {
     splits = run.splits.length; ({ lap, lapAt } = run);
+    off = splits > 0; still = 0;
     seen.time = '';
     was = at(run); mark = splits ? null : 0;
     clearTimeout(splitTimer);
@@ -121,8 +124,8 @@ export function createHud(race) {
       say(`Lap ${lap}  ${clock(ms - lapAt)}`, best ? (ms <= best ? 'is-fast' : 'is-slow') : 'is-even');
       ({ lap, lapAt } = run);
     } else if (!look) { if (behind !== null) say(against(behind), behind <= 0 ? 'is-fast' : 'is-slow'); } else if (look.begins) {
-      // Whoever has stopped for somebody has not lost that time.
-      if (!run.best) say(look.begins, 'is-even'); else if (behind !== null && mark !== null && !(run.helped && look.bend === 'lay-by')) say(`${look.bend} ${against(behind - mark)}`, Math.abs(behind - mark) < 5 ? 'is-even' : behind < mark ? 'is-fast' : 'is-slow');
+      // Whoever has stopped for somebody has not lost that time, nor what it took to brake for it: her lay-by begins a few metres behind her.
+      if (!run.best) say(look.begins, 'is-even'); else if (behind !== null && mark !== null && !(run.helped && (look.bend === 'lay-by' || look.begins === 'lay-by'))) say(`${look.bend} ${against(behind - mark)}`, Math.abs(behind - mark) < 5 ? 'is-even' : behind < mark ? 'is-fast' : 'is-slow');
     }
     if (!one) mark = null; else if (look?.begins) mark = behind;
   }
@@ -160,11 +163,24 @@ export function createHud(race) {
     seen.racing = on;
     settle();
   }
-  function showWrong(on) {
-    if (seen.wrong === on) return;
-    seen.wrong = on;
-    if (on) el.back.textContent = input.glyph('race.back');
-    parts.wrong.show(on);
+  /** what: '', 'wrong', 'stuck' or 'held'. Whoever stands reads both ways on: back onto the road, and out of this race to begin it again. held: the key of the second means something else here, Fen for example. */
+  function showPlate(what) {
+    if (seen.plate === what) return;
+    seen.plate = what;
+    const key = id => h('kbd', null, input.glyph(id));
+    if (what === 'wrong') el.plate.replaceChildren(h('strong', null, 'Wrong way'), h('span', null, key('race.back'), 'turns you round'));
+    const stuck = what === 'stuck' || what === 'held';
+    if (stuck) el.plate.replaceChildren(h('span', null, key('race.back'), 'puts you back on the road'), what === 'stuck' ? h('span.is-less', null, key('race.leave'), 'twice gives up this race') : '');
+    el.plate.classList.toggle('is-stuck', stuck);
+    parts.wrong.show(!!what);
+  }
+  /** Is Fen within so many metres? */
+  const byFen = (cart, run, track, metres) => run.track === 'mile' && cart.ribbon === track.ribbon && Math.abs(cart.s - FEN.s) < metres;
+  /** Stands somewhere on the way, and not beside Fen. Before the first metre the tip on the grid says what to do. */
+  function stands(cart, run, track, dt) {
+    const v = Math.hypot(cart.vx, cart.vy, cart.vz);
+    if (v > GOES) { off = true; still = 0; } else if (v < STANDS && off && !byFen(cart, run, track, REST)) still += dt;
+    return still > STUCK;
   }
   function placeNow(run) {
     const id = app.store.get('me')?.id, state = run && race.raceOf(run.race), mine = state && places?.race === run.race ? places.list.findIndex(([user]) => user === id) : -1;
@@ -188,8 +204,8 @@ export function createHud(race) {
     if (!seen.on) return;
     seen.on = false;
     seen.racing = false;
-    settle(); showWrong(false); writePlace('');
-    wrong = right = 0;
+    settle(); showPlate(''); writePlace('');
+    wrong = right = still = 0;
   }
 
   return {
@@ -211,14 +227,15 @@ export function createHud(race) {
       }
       const { run } = race;
       showRace(!!run && (!upright.matches || race.now() >= run.startAt));              // until it starts, a phone shows the card of the race there
-      if (!run) { showWrong(false); wrong = 0; return; }
+      if (!run) { showPlate(''); wrong = still = 0; return; }
       if (current !== run) { current = run; openRun(run); settle(); }                          // the message came before this part could hear it
       const ms = race.now() - run.startAt, text = running(ms);
       if (text !== seen.time) el.time.textContent = seen.time = text;
 
-      const track = ms > 0 ? race.track(run.track) : null, way = track ? headingOf(track, run, cart) : 0;
-      if (way < 0) { wrong += dt; right = 0; } else if (way > 0) { right += dt; if (right > TURNED) wrong = 0; } else if (!seen.wrong) wrong = 0; else if ((right += dt / 3) > TURNED) wrong = 0;      // whoever stands has understood it
-      showWrong(wrong > WRONG);
+      const track = ms > 0 ? race.track(run.track) : null, hers = !!track && !run.helped && byFen(cart, run, track, HERS), way = track && !hers ? headingOf(track, run, cart) : 0;      // whoever rolls back to her does what she asks for
+      if (way < 0) { wrong += dt; right = 0; } else if (way > 0) { right += dt; if (right > TURNED) wrong = 0; } else if (seen.plate !== 'wrong') wrong = 0; else if ((right += dt / 3) > TURNED) wrong = 0;      // whoever stands has understood it
+      const stuck = !!track && stands(cart, run, track, dt) && !race.drive.asks;
+      showPlate(wrong > WRONG ? 'wrong' : stuck ? (input.wins('race.leave') ? 'stuck' : 'held') : '');
     },
     dispose() { clearTimeout(splitTimer); for (const m of [upright, flat]) m.removeEventListener('change', settle); for (const p of Object.values(parts)) p.remove(); },
   };

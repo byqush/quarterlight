@@ -10,8 +10,9 @@ import { MSG, PROP, RULES, STATE, boardOf } from '../shared/ids.js';
 import { houseTracks } from '../shared/defs/tracks.js';
 import { gateOn, nextGate } from '../shared/track.js';
 import { network, openEnds, snapPiece } from '../shared/defs/kit.js';
-import { layoutOf, nextOf, packPath, payFor, placeText, unpackPath, verdict } from '../shared/defs/control.js';
-import { everText } from '../client/control/result.js';
+import { giveUpText, layoutOf, nextOf, packPath, payFor, placeText, unpackPath, verdict } from '../shared/defs/control.js';
+import { everText, orderOf } from '../client/control/result.js';
+import { FASTEST } from '../server/control/limits.js';
 import { server, sleep } from '../../../tools/testkit.mjs';
 
 RULES.full = 0;                                // here people are among themselves; the drivers of the house: drivers.test.js
@@ -22,8 +23,10 @@ const roomOf = (s, c) => s.kernel.rooms.ofUser(c.me.id);
 const seatOf = (c, ms = 8000) => c.next(MSG.seat, d => d.id && d.hold, ms);
 const scoreOf = (s, c, board) => s.kernel.db.get('SELECT score, meta FROM scores WHERE board = ? AND user_id = ?', board, c.me.id);
 const walk = c => c.move(c.you.x, c.you.y, c.you.z);
+/** Two tests carry their carts from gate to gate, which no cart can drive: there the limits are taken away, and the answer puts them back. The limits themselves: limits.test.js. */
+function anySpeed(id) { const kept = FASTEST[id]; delete FASTEST[id]; return () => { FASTEST[id] = kept; }; }
 
-function report(c, netId, p) { c.drive({ netId, x: p.x, y: p.y, z: p.z, qx: p.q[0], qy: p.q[1], qz: p.q[2], qw: p.q[3], vx: 0, vy: 0, vz: 0 }); }
+function report(c, netId, p, speed = 0) { c.drive({ netId, x: p.x, y: p.y, z: p.z, qx: p.q[0], qy: p.q[1], qz: p.q[2], qw: p.q[3], vx: speed, vy: 0, vz: 0 }); }
 
 /**
  * Drives along a ribbon from where the cart stands, at `speed` metres per second, until `until(metres)` or the result says stop.
@@ -32,17 +35,18 @@ function report(c, netId, p) { c.drive({ netId, x: p.x, y: p.y, z: p.z, qx: p.q[
 async function follow(s, c, seat, { speed = 34, track = change, ribbon = track.ribbon, from = null, until = () => false, early = false, aside = null } = {}) {
   const ent = roomOf(s, c).ents.get(seat.id), spot = {};
   houseTracks().road.near(seat.at.x, seat.at.y, seat.at.z, spot);
-  let at = from ?? spot.s, last = 0;
+  let at = from ?? spot.s, last = 0, v = from === null ? 3 : speed;                       // from the grid a cart has to get going first, or the server takes it for none
   const u = aside ?? spot.u ?? 0;
   if (!early) await sleep(Math.max(0, seat.hold - s.kernel.now()) + 20);
   last = s.kernel.now();
   const end = ribbon.closed ? at + (track.laps + 0.5) * ribbon.length : Infinity;
   while (c.open && at < end && !c.got(MSG.done).length && !ent.gone && ent.owner === c.me.id) {
     const now = s.kernel.now();
-    at += speed * Math.min(120, now - last) / 1000; last = now;
+    const dt = Math.min(120, now - last) / 1000;
+    v = Math.min(speed, v + 24 * dt); at += v * dt; last = now;
     if (until(at)) return at;
     if (!ribbon.closed && at > ribbon.length - 1) return at;
-    report(c, ent.netId, ribbon.pose(ribbon.closed ? ribbon.wrap(at) : at, u, 0.05));
+    report(c, ent.netId, ribbon.pose(ribbon.closed ? ribbon.wrap(at) : at, u, 0.05), v);
     await sleep(48);
   }
   return at;
@@ -69,7 +73,13 @@ test('words, numbers and ways', () => {
   assert.equal(nextOf({ ...base, medal: 'gold', ms: m.gold - 1 }, m).id, 'mile'); assert.equal(nextOf({ ...base, track: 'mile', medal: 'gold', ms: 1 }, m).id, 'garage');
   assert.equal(nextOf({ ...base, before: 5 }, null).id, 'again', 'a road without medals');
   assert.match(verdict({ ms: 1000, before: 1840 }), /0\.84 s faster/); assert.match(verdict({ ms: 1840, before: 1000 }), /0\.84 s behind/); assert.match(verdict({ ms: 1, before: 0 }), /first/);
-  assert.deepEqual([{ best: true, rank: 1 }, { best: true, rank: 2 }, { best: false, rank: 3 }].map(everText), ['Best time in the table', '2nd best time in the table', 'Your best is 3rd in the table'], 'never to be mixed up with the place in this race');
+  assert.deepEqual([{ best: true, rank: 1 }, { best: true, rank: 2 }, { best: false, rank: 3 }].map(everText), ['Best time of all visitors', '2nd best time of all visitors', 'Your best is 3rd of all visitors'], 'never to be mixed up with the place in this race');
+  assert.match(verdict({ ms: 1840, before: 1000, helped: true, chute: true }), /^You stopped for Fen, .*chute\.$/); assert.doesNotMatch(verdict({ ms: 1840, before: 1000, helped: true }), /behind/); assert.equal(verdict({ ms: 1000, before: 1840, helped: true }), 'You stopped for Fen, and were 0.84 s faster than ever.');
+  assert.equal(giveUpText('E', 'Y'), 'Press E once more to give up this race. Then Y starts it again.'); assert.doesNotMatch(giveUpText('Out', ''), /  |\bY\b|Then  /, 'a phone has no key for it, but a button on the card');
+  // The result comes before the state of the room: the own row has a place and a time all the same.
+  const racers = [{ id: 'house:bo', ms: 900, place: 1, out: '' }, { id: 'ann', ms: 0, place: 0, out: '' }, { id: 'ben', ms: 0, out: 'quit' }, { id: 'cy', ms: 0, out: '' }];
+  assert.deepEqual(orderOf(racers, 'ann', { ms: 1200, place: 2 }).map(r => [r.id, r.ms, r.place ?? 0]), [['house:bo', 900, 1], ['ann', 1200, 2], ['cy', 0, 0], ['ben', 0, 0]]);
+  assert.deepEqual(orderOf(racers, 'ann', { ms: 800, place: 1 }).map(r => r.id)[0], 'ann'); assert.equal(orderOf(racers, 'ann', { ended: 'quit' }).at(-1).id, 'ben');
 });
 
 test('alone: off within five seconds, timed, paid once, written down, and the own ghost on the second try', () => quick(async () => {
@@ -180,7 +190,7 @@ test('eight on the grid: one from another world, one never loads, one line break
 }, { open: 9000 }));
 
 test('no gate is left out, the shutter stays shut, nobody starts before GO, and the Mile tells who helped', async () => {
-  const s = await server({ only: ['core', 'race'] }), miles = [], finishes = [], finish = { medals: mile.medals, gates: mile.gates, length: mile.length };
+  const s = await server({ only: ['core', 'race'] }), miles = [], finishes = [], finish = { medals: mile.medals, gates: mile.gates, length: mile.length }, limit = anySpeed('mile');
   try {
     s.kernel.bus.on('race:mile', e => miles.push(e));
     s.kernel.bus.on('race:finish', e => finishes.push(e));
@@ -234,7 +244,7 @@ test('no gate is left out, the shutter stays shut, nobody starts before GO, and 
     assert.deepEqual(finishes, [{ userId: cleo.me.id, track: 'mile', ms: d.ms, place: 1, count: 3 }]);
     assert.equal(ann.got(MSG.done).length + ben.got(MSG.done).length, 0);
     for (const c of [ann, ben]) assert.equal(scoreOf(s, c, boardOf('mile')), undefined);
-  } finally { Object.assign(mile, finish); await s.stop(); }
+  } finally { limit(); Object.assign(mile, finish); await s.stop(); }
 });
 
 test('the starter leaves, somebody says no, two signs at once, and an empty room leaves nothing behind', () => quick(async () => {
@@ -318,7 +328,7 @@ test('back onto the road before the line is back onto the grid', () => quick(asy
 }));
 
 test('a medal and its coins: when the coins cannot be paid, the next time pays both', () => quick(async () => {
-  const s = await server({ only: ['core', 'economy', 'race'] });
+  const s = await server({ only: ['core', 'economy', 'race'] }), limit = anySpeed('change');
   try {
     const ann = await s.client({ name: 'Ann' }), { wallet } = s.kernel, { grant } = wallet;
     await ann.enter('chutes'); walk(ann);
@@ -338,7 +348,7 @@ test('a medal and its coins: when the coins cannot be paid, the next time pays b
     const second = await race();
     assert.equal(second.medal, 'gold'); assert.equal(second.coins, 10 + 40 + 25 + 15);
     assert.equal((await race()).coins, 10, 'and never again');
-  } finally { await s.stop(); }
+  } finally { limit(); await s.stop(); }
 }));
 
 test('whoever sits in a cart is asked from the other end of the yard, whoever only walks there is not', () => quick(async () => {

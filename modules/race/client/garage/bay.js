@@ -14,7 +14,7 @@ const THUMB = [104, 78];
 
 export function createBay(race, garage) {
   const { app } = race, { ui } = app, { h, icon } = ui, { THREE } = app.engine;
-  const panel = ui.panel({ id: 'race.garage', title: 'Your cart', icon: 'wrench', side: 'right', size: 'md', menu: { label: 'Your cart', order: 24, group: 'play' }, when: () => race.inChutes() && !race.run, mount });
+  const panel = ui.panel({ id: 'race.garage', title: 'Your cart', icon: 'wrench', side: 'right', size: 'md', menu: { label: 'Your cart', order: 24, group: 'yours' }, when: () => race.inChutes() && !race.run, mount });
   let tried = null, redraw = null, timer = 0;          // tried: only while the panel is open
 
   const shown = () => tried ?? garage.mine.look, bayProp = () => app.props.all(PROP.bay)[0] ?? null;

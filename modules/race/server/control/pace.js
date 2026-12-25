@@ -9,8 +9,11 @@ import { createPilot } from '../../shared/pilot.js';
 import { isFinish, crosses, metres, nextGate } from '../../shared/track.js';
 
 const DT = 1 / 60;
-/** Of a gold medal, how long: a first evening before anything is known; the best a driver can do; and the slowest the fast, the equal and the slow one ever are, so that a held pedal wins nothing. held: what that takes. Whoever is known to need longer than that has drivers near their own level all the same. */
-export const TIMES = { new: 1.42, best: 0.925, slowest: { change: { fast: 1.37, even: 1.58, slow: 1.85, held: 1.47 }, mile: { fast: 1.27, even: 1.42, slow: 1.75, held: 1.35 } } };
+/**
+ * Of a gold medal, how long: a first evening before anything is known; the best a driver can do; and the slowest the fast, the equal and the slow one ever are, whoever they drive with. A held
+ * pedal needs 1.5 on the Mile and 1.8 on Small Change, so it never comes in ahead of the first two. late: from here on a person counts as slow, and the slow one waits for them.
+ */
+export const TIMES = { new: 1.42, best: 0.925, slowest: { change: { fast: 1.37, even: 1.58, slow: 1.85, late: 1.47 }, mile: { fast: 1.27, even: 1.42, slow: 1.75, late: 1.35 } } };
 /** Role -> how long they take, as a part of what the person is expected to need. first: the slow one beside somebody who has never finished here; one of the three should be beaten on the first evening. */
 const ROLES = { fast: [0.97, 1.015], even: [0.99, 1.035], slow: [1.04, 1.1], first: [1.07, 1.13] };
 /** How much longer than expected the slow one takes at most, for the sake of somebody who is slower still. */
@@ -62,8 +65,8 @@ export function castOf(track, people, crew, rnd = Math.random) {
   const rank = new Map(crew.map(d => [d, d.strong + (rnd() - 0.5) * 0.5])), quick = [...crew].sort((a, b) => rank.get(b) - rank.get(a));
   quick.forEach((d, i) => {
     const role = roles[Math.min(i, roles.length - 1)], at = order[Math.min(order.length - 1, Math.round(i / Math.max(1, quick.length - 1) * (order.length - 1)))] ?? 0, { level, best } = people[at] ?? { level: 0, best: 0 };
-    const slowest = TIMES.slowest[track.id] ?? TIMES.slowest.mile, loose = !level || level > gold * slowest.held * 1.04;
-    const most = loose && role === 'slow' ? (level || gold * TIMES.new) * (1 + WAITS) : loose && level ? level * 1.12 : gold * slowest[role] * between([0.96, 1], rnd);
+    const slowest = TIMES.slowest[track.id] ?? TIMES.slowest.mile, loose = !level || level > gold * slowest.late * 1.04;
+    const most = loose && role === 'slow' ? (level || gold * TIMES.new) * (1 + WAITS) : gold * slowest[role] * between([0.96, 1], rnd);
     let ms = (level || gold * TIMES.new) * between(ROLES[!level && role === 'slow' ? 'first' : role], rnd);
     if (role === 'fast' && best && best <= gold * MASTER) ms = best * between([0.98, 1.005], rnd);
     out.set(d.id, { ms: clamp(ms, gold * TIMES.best * between([1, 1.02], rnd), most), most, role, with: at, loose });
@@ -81,10 +84,8 @@ export function followed({ ms, most, role, loose }, track, { level, pace, done }
   if (done < (loose ? 0.12 : 0.3)) return ms;
   const gold = track.medals.gold, base = level || gold * TIMES.new, off = pace / base - 1;
   // The slow one waits: whoever falls off the road three times on their first evening still has somebody to race. Nobody wins anything by that, the other two are long gone.
-  const waits = role === 'slow' && off > 0, much = waits ? (loose ? 0.95 : 0.6) : loose ? (level ? 1.2 : off < 0 ? 1 : 0.8) : 0.3, far = waits ? (loose ? WAITS : 0.12) : loose ? 0.3 : 0.035;
-  // Known to be very slow, but not tonight: then the others are as quick as beside anybody, or a held pedal would win on the strength of one bad evening.
-  const slowest = TIMES.slowest[track.id] ?? TIMES.slowest.mile, cap = loose && level && role !== 'slow' && pace < gold * slowest.held * 1.06 ? Math.min(most, gold * slowest[role]) : most;
-  return clamp(ms * (1 + clamp(off * much, -far, far)), gold * TIMES.best, cap);
+  const slow = role === 'slow', waits = slow && off > 0, much = waits ? (loose ? 0.95 : 0.6) : loose ? (level && !slow ? 1.2 : off < 0 ? 1 : 0.8) : 0.3, far = waits ? (loose ? WAITS : 0.12) : loose ? (slow ? 0.5 : 0.3) : 0.035;
+  return clamp(ms * (1 + clamp(off * much, -far, far)), gold * TIMES.best, most);
 }
 export const FOLLOWS = 0.75;                 // of the way: from here on everybody drives their own race
 

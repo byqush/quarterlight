@@ -2,7 +2,7 @@
 import { MSG, PROP, RULES, SCHEMA, STATE, boardOf } from '../shared/ids.js';
 import { lostIn } from '../shared/places.js';
 import { medalOf } from '../shared/track.js';
-import { MEDALS, MEDAL_NAMES, PAYS, layoutOf, payFor } from '../shared/defs/control.js';
+import { MEDALS, MEDAL_NAMES, PAYS, layoutOf, payFor, placeText } from '../shared/defs/control.js';
 import { DRIVERS, partFor } from '../shared/defs/drivers.js';
 import { TITLES, houseTracks } from '../shared/defs/tracks.js';
 import { BOARDS, G } from '../shared/site.js';
@@ -52,7 +52,7 @@ export function create(race) {
   /** While a driver of the house keeps a place warm, the card is good until just before GO. */
   function invite(g, player, ids) { k.net.toUsers(ids, MSG.ask, card(g, g.house.size ? g.goAt - 400 : g.openUntil)); }
   /** Takes the cards back: until lies in the past. */
-  function withdraw(g, ids) { k.net.toUsers(ids, MSG.ask, card(g, 0)); }
+  function withdraw(g, ids) { k.net.toUsers(ids, MSG.ask, { ...card(g, 0), begun: g.phase === 'count' || g.phase === 'run' }); }
 
   async function travel(g, user) {
     const { room } = g, net = k.tryUse('net');
@@ -86,21 +86,23 @@ export function create(race) {
 
   // ── the finish ──────────────────────────────────────────────────────────
   function finished(g, r) {
-    // place and count are among everybody on the road, among and people without the drivers of the house. Only the second pair leaves this function for anything but the card.
-    const { track, count, people } = g, { ms, place, among, id, run } = r;
+    // One truth for the card, the word Won, the table and the badge: the place among everybody on the road, drivers of the house included. Only whoever was the one person in the race
+    // is 1 of 1 for the rest of the platform, because nobody else was there. Coins for people one has beaten count people.
+    const { track, count, people } = g, { ms, place, id, run } = r;
     if (!k.users.get(id)) return;
-    const medal = medalOf(track, ms), before = r.best?.ms ?? 0, meta = { place: among, count: people, medal };
+    const medal = medalOf(track, ms), before = r.best?.ms ?? 0, news = people > 1 ? { place, count } : { place: 1, count: 1 }, meta = { ...news, medal };
     const { best, rank } = track.house ? k.scores.submit(boardOf(track.id), id, ms, meta) : note(g, id, ms);
     if (!before || ms < before) ghosts.keep(id, g, { ms, splits: run.splits, keys: run.keys, rec: r.rec });
     const coins = track.house ? pay(g, r, medal) : 0, lost = lostIn(track, { keys: run.keys, splits: run.splits, helped: run.helped, medal }, r.best);
-    const beat = (race.garage.give?.(id, [...g.house.values()].filter(h => !h.ms || h.ms > ms).map(h => h.id)) ?? []).map(part => part.id.split(':')[1]);
-    const result = { race: g.id, track: track.id, ms, place, count, best: !before || ms < before, before, rank, medal, splits: run.splits, helped: run.helped, coins, lost, beat, left: beat.length ? DRIVERS.length - beatenBy(id).length : 0, old: before ? 0 : oldBest(id, track) };
+    // A horn is for a race that was driven, and not for the last place of three after a nap: the time has to be worth a medal.
+    const beat = (medal && race.garage.give?.(id, [...g.house.values()].filter(h => !h.ms || h.ms > ms).map(h => h.id)) || []).map(part => part.id.split(':')[1]);
+    const result = { race: g.id, track: track.id, ms, place, count, best: !before || ms < before, before, rank, medal, splits: run.splits, helped: run.helped, chute: run.keys.some(key => key.includes('short')), coins, lost, beat, left: beat.length ? DRIVERS.length - beatenBy(id).length : 0, old: before ? 0 : oldBest(id, track) };
     if (track.house) races.noteLast(id, track, ms);
     if (!k.net.toUser(id, MSG.done, result)) missed.set(id, result);
     k.metrics.count(`race.finish.${track.house ? track.id : 'built'}`);
     if (best && rank <= SHOWN) publishTop(g.room.world, track);
-    if (track.house || track.length * track.laps >= COUNTS_FROM) k.bus.emit('race:finish', { userId: id, track: track.id, ms, place: among, count: people });
-    if (track.house && track.id === 'mile') k.bus.emit('race:mile', { userId: id, ms, place: among, helped: run.helped, stops: run.stops });
+    if (track.house || track.length * track.laps >= COUNTS_FROM) k.bus.emit('race:finish', { userId: id, track: track.id, ms, ...news });
+    if (track.house && track.id === 'mile') k.bus.emit('race:mile', { userId: id, ms, place: news.place, helped: run.helped, stops: run.stops });
   }
 
   /** Coming in, everybody beaten, and once in a lifetime every medal. Gold pays what the lesser ones would have paid as well. */
@@ -108,7 +110,7 @@ export function create(race) {
     const economy = k.tryUse('economy'), { id } = g.track;
     if (!economy?.reward) return 0;
     const give = fn => { try { return fn()?.coins ?? 0; } catch (err) { k.log.error('A race could not be paid:', err); return 0; } };
-    const drove = give(() => economy.reward(r.id, { coins: payFor(id, r.among, g.people) }, g.people > 1 && r.among === 1 ? `Won ${g.track.title}` : `Drove ${g.track.title}`, `race:${id}:${g.id}:${r.id}`));
+    const drove = give(() => economy.reward(r.id, { coins: payFor(id, r.among, g.people) }, `${r.place === 1 && g.count > 1 ? 'Won' : g.people > 1 ? `${placeText(r.place)} of ${g.count} on` : 'Drove'} ${g.track.title}`, `race:${id}:${g.id}:${r.id}`));
     if (!medal) return drove;
     // The note that a medal is paid and its coins go into the book together: when one of them fails, the next medal time pays both.
     return drove + give(() => k.db.tx(() => {

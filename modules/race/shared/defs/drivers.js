@@ -127,6 +127,6 @@ export const DRIVER_HELP = [{
     + `${DRIVERS.map(d => `- **${d.name}**, ${d.trade.toLowerCase()}`).join('\n')}\n\n`
     + 'They drive the same carts as everybody, and none of them gets more speed than you can. They drive about as fast as you did the last times: one a little slower, one about the same, one a little faster. You can bump them, and you can sit in their wake.\n\n'
     + 'A person who joins takes the place of one of them, up to the last second before GO. They do not count as people: there are no coins for beating them, and they stand in no table. '
-    + 'But come in ahead of one of them for the first time, and the horn of that cart is yours. The page of the best times shows whose you have.\n\n'
+    + 'But come in ahead of one of them for the first time, with any medal, and the horn of that cart is yours. The page of the best times shows whose you have.\n\n'
     + 'You would rather be alone with your ghost? Start the race yourself, and on the grid choose "Send the drivers home", or press [[race.alone]]. That stays so until you ask them back the same way.',
 }];

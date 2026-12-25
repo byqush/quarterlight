@@ -69,8 +69,12 @@ export function createScenery(race, road) {
   const { tracks } = race.layout(), change = tracks.get('change').ribbon, line = 40;
   // The names hang low enough to stand under the upper edge of the picture for whoever waits in the first row of the grid.
   gantry(main, line + 1, 'THE UNWINDING MILE', { high: 5.9 });
-  gantry(main, line + MILE, 'FINISH', { size: 2 });
-  gantry(change, 0.5, 'SMALL CHANGE', { back: '#6b4310', high: 5.9, size: 1.6 });
+  // These two stand behind their lines: right on them, whoever arrives in the yard saw them from the side, as dark posts in the word on the tower.
+  gantry(main, line + MILE + 7, 'FINISH', { size: 2 });
+  gantry(change, 7, 'SMALL CHANGE', { back: '#6b4310', high: 8.3, size: 1.9 });
+  // Its lamps shine on the carts that wait. What stands on the grid takes its light from here.
+  const lamps = [];
+  for (const [ribbon, s] of [[main, line], [change, change.length]]) for (const back of [4, 15]) { const p = ribbon.point(ribbon.closed ? ribbon.wrap(s - back) : s - back, 0, 4.5, {}), id = `race.start.${lamps.length}`; lamps.push(id); app.voxels.emitter(id, [p.x, p.y, p.z], [15, 11, 7]); }
   // What is left of the mile, on a small sign at the edge.
   for (const left of [1200, 800, 400]) {
     const s = line + MILE - left, half = main.at(s, {}).half, sign = kit.sign(`${left} M`, { color: '#0d1020', back: '#ffd27a', size: 0.9 });
@@ -108,6 +112,6 @@ export function createScenery(race, road) {
       wound = Math.abs(open - wound) > 400 && dt > 0.5 ? open : wound + go * dt;
       if (Math.abs(go) > 0.5 && !race.calm()) reel.rotateX(go * dt / REEL);
     },
-    dispose() { coins.dispose(); group.removeFromParent(); app.engine.dispose(group); },
+    dispose() { for (const id of lamps) app.voxels.emitter(id, null); coins.dispose(); group.removeFromParent(); app.engine.dispose(group); },
   };
 }

@@ -72,7 +72,7 @@ export function create(race) {
       if (!believe(cart, next, now)) return false;
       const since = data.at ?? Math.max(now - 50, data.hold ?? 0);
       data.at = now;
-      race.emit('cart:move', { room, player, cart, from: { x: cart.x, y: cart.y, z: cart.z }, to: { x: next.x, y: next.y, z: next.z }, since, now });
+      race.emit('cart:move', { room, player, cart, from: { x: cart.x, y: cart.y, z: cart.z }, to: { x: next.x, y: next.y, z: next.z }, since, now, speed: Math.hypot(next.vx ?? 0, next.vy ?? 0, next.vz ?? 0) });
       return true;
     },
     onRemove(cart) { cart.data.going = true; if (cart.owner) out(cart.owner, 'gone'); },

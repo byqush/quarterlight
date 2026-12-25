@@ -42,16 +42,17 @@ export function solo(track, who, aim, seed = 1, setup = null) {
   return { ms: null, falls: d.falls, news, most };
 }
 
-/** A race. hands: 'held', 'clumsy' (held, and every five seconds something goes wrong) or the skill of the pilot. Answers { ms, place (of the person), order: [id], swaps, bumps, near: the part of the way with
+/** A race. hands: 'held', 'stood' (held, but only ten seconds after GO), 'new' (steers, and every six seconds the wheel goes into a wall for a
+ *  moment) or the skill of the pilot. Answers { ms, place (of the person), order: [id], swaps, bumps, near: the part of the way with
  *  a driver within 40 metres, never: drivers who did not arrive }. */
 export function against(track, hands, best, last, rnd) {
   const level = levelOf(best, last), people = [{ level, best }], crew = [...DRIVERS].sort(() => rnd() - 0.5), sable = crew.findIndex(d => d.id === 'sable');
   if (needsBest(track, people)) crew.unshift(...crew.splice(sable, 1));
   crew.length = 3;
   const cast = castOf(track, people, crew, rnd), plan = planOf(track, road), total = track.length * track.laps, me = placeCart(createCart(), track.grid[0]), run = { gate: 0, lap: 1, branch: '' };
-  const clumsy = hands === 'clumsy', pilot = typeof hands === 'string' ? null : createPilot(track, { skill: hands, drift: hands >= 0.8 }), form = pilot ? rnd() * 0.09 : 0, drivers = crew.map((who, i) => createDriver({ who, track, road, pose: place(track, i), rnd })), wish = { gas: 1, steer: 0, drift: false };
+  const fresh = hands === 'new', pilot = fresh ? createPilot(track, { skill: 0.1, drift: false }) : typeof hands === 'string' ? null : createPilot(track, { skill: hands, drift: hands >= 0.8 }), form = pilot ? rnd() * 0.09 : 0, drivers = crew.map((who, i) => createDriver({ who, track, road, pose: place(track, i), rnd })), wish = { gas: 1, steer: 0, drift: false };
   const times = new Map(), was = [{}, {}, {}, {}], all = [me, ...drivers.map(d => d.cart)], start = 1e6 + rnd() * 1e5;
-  let ms = 0, lost = 0, bumps = 0, swaps = 0, before = 0, lift = 0, looks = 0, near40 = 0;
+  let slips = 0, side = 1, settled = 0, ms = 0, lost = 0, bumps = 0, swaps = 0, before = 0, lift = 0, looks = 0, near40 = 0;
   for (const d of drivers) d.aim(cast.get(d.who.id).ms);
   me.person = true;
   if (hands >= 0.8) pushCart(me, FEEL.start, 'start');
@@ -61,14 +62,16 @@ export function against(track, hands, best, last, rnd) {
     if (!ms) {
       const w = pilot ? pilot.think(me, run, nextGate(track, run), t) : wish;
       if (lift <= 0 && rnd() < form * DT * 6) lift = 0.3 + rnd() * 0.5;                // nobody is the same every evening
-      if (clumsy) w.gas = 1;
-      if (clumsy && lift <= 0 && rnd() < DT * 0.2) { lift = 0.8 + rnd(); me.vx *= 0.35; me.vy *= 0.35; me.vz *= 0.35; }
       if (lift > 0) { lift -= DT; w.gas = 0; }
+      if (fresh && slips <= 0 && settled <= 0 && me.on === 'road' && road.walled(me.spot) && rnd() < DT / 6) { slips = 0.5 + rnd() * 0.5; side = rnd() < 0.5 ? -1 : 1; }
+      if (slips > 0) { slips -= DT; w.steer = side; w.gas = 1; }
+      if (settled > 0) { settled -= DT; w.gas = 1; }
+      if (hands === 'stood') w.gas = t < 10 ? 0 : 1;
       if (meetCarts(me, out, out.length, DT, w) > 1.8) bumps++;
       stepCart(me, w, road, null, DT);
       if (through(track, run, was[0], me)) ms = t * 1000;
       lost = run.gate === gate ? lost + DT : 0;
-      if (!ms && (me.air > 1.9 || lost > 12)) { placeCart(me, backAt(track, run)); lost = 0; }
+      if (!ms && (me.air > 1.9 || lost > 12)) { placeCart(me, backAt(track, run)); lost = 0; pilot?.reset(); if (fresh) settled = 4; }        // whoever has just been put back holds the pedal down for a while
     }
     const far = metres(track, run, me), done = far / total, near = ms ? out : [me, ...out];
     drivers.forEach((d, n) => {

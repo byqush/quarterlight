@@ -9,7 +9,7 @@ import blocks from '../../../shared/blocks.js';
 import { DRIVE, FEEL } from '../shared/defs/drive.js';
 import { houseTracks } from '../shared/defs/tracks.js';
 import { createCart, knockCart, meetCarts, placeCart, pushCart, stepCart } from '../shared/drive.js';
-import { Ribbon, Road, axesOf, quatYaw } from '../shared/ribbon.js';
+import { Ribbon, Road, axesOf, quatOf, quatYaw } from '../shared/ribbon.js';
 import { backAt, crosses, isFinish, medalOf, nextGate, onTrack, startBefore } from '../shared/track.js';
 import { headingOf } from '../client/show/hud.js';
 import { pilot } from './pilot.js';
@@ -282,6 +282,22 @@ test('put back at any gate of any track, and anywhere on a road, one gets on wit
     for (let i = 0; i < 6 * 60 && !(c.on === 'road' && c.s > ribbon.length - 10); i++) { stepCart(c, GO, house, null, DT); air = Math.max(air, c.air); }      // behind the end of a road there is nothing
     assert.ok(air < 1.6, `${ribbon.id} at ${s} m: ${air.toFixed(1)} s in the air`);
   }
+});
+
+test('no wall holds a cart: from rest beside it, along it or with the nose in it, the pedal alone gets it away', () => {
+  const { road: house } = houseTracks(), f = {};
+  let tried = 0;
+  for (const r of house.ribbons) for (let s = 6; s < r.length - 60; s += 27) for (const side of [-1, 1]) for (const turn of [0, 0.5, 1.1]) {
+    r.at(s, f);
+    if (f.uy < 0.7) continue;
+    const p = r.pose(s, side * (f.half - 0.85), 0.05), a = Math.cos(turn), b = Math.sin(turn) * side, c = placeCart(createCart(), { ...p, q: quatOf(f.tx * a + f.rx * b, f.ty * a + f.ry * b, f.tz * a + f.rz * b, f.ux, f.uy, f.uz) });
+    let far = 0, x = c.x, y = c.y, z = c.z;
+    c.worn = 1;                                                    // it has leaned there for so long that the wall takes most
+    run(c, house, 3, GO, { seen: () => { far += Math.hypot(c.x - x, c.y - y, c.z - z); x = c.x; y = c.y; z = c.z; } });
+    tried++;
+    assert.ok(far > 15, `${r.id} at ${s} m, side ${side}, turned ${turn}: ${far.toFixed(1)} m in three seconds`);
+  }
+  assert.ok(tried > 400, `${tried} places`);
 });
 
 test('a held key and nothing else wins no silver, whichever wall it leans on', () => {

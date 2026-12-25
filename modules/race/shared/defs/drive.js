@@ -23,7 +23,8 @@ export const FEEL = {
   // drift: m/s to begin and to go on; radians per second in the middle and what the wheel adds to either side; seconds until the charge is full, the least charge that pays, seconds of push for the least and for all of it
   pad: 1.05, start: 1.1,                     // seconds of push
   tow: 0.9, towIn: 1.15, towFrom: 14, towLong: 13, towWide: 1.5,        // seconds in somebody's wake until it pays; m/s, metres behind, metres aside
-  wall: 0.8,                                 // whoever leans on a wall loses this part of the speed per second, so steering is always faster than holding the pedal
+  wall: 0.8,                                 // whoever touches a wall loses this part of the speed per second, so steering is always faster than holding the pedal
+  wear: { more: 2, full: 0.8, back: 0.8 },   // and so much more of it when they go on leaning: seconds until it is all there, and until it is forgotten
   hang: 4.5,                                 // m/s: whoever is slower than this on the ceiling comes off it
   step: 0.55,                                // metres it climbs without a bump
 };

@@ -1,7 +1,7 @@
 // The life of a race: people gather on the grid, GO, gates, the finish, and everything that can go wrong in between. Owner: W14.4.
 //
 // A race g:  { id, room, track, by, phase: 'open' | 'count' | 'run' | 'done', openUntil, goAt, endsAt, racers: Map user id -> r, asked: Set of user ids, count, people, house, alone }
-// A racer r: { id, name, color, race: g, slot, here, ready, cart, run, rec, best, lostAt, ms (0 until the finish), place, among, out: '' | 'quit' | 'gone' | 'time' | 'road' | 'left', ... }
+// A racer r: { id, name, color, race: g, slot, here, ready, cart, run, rec, best, lostAt, ms (0 until the finish), place, among, out: '' | 'quit' | 'gone' | 'time' | 'road' | 'left' | 'odd', ... }
 // racers are people and nobody else; the drivers of the house are in g.house, see drivers.js. place, count: among everybody on the road; among, people: among people only.
 // GO is always openUntil + RULES.count, so everybody stands on the grid with the right time from the beginning, and only a race that starts early tells them another one.
 //
@@ -10,6 +10,7 @@
 import { MSG, RULES, STATE } from '../../shared/ids.js';
 import { splitKey } from '../../shared/places.js';
 import { createCrews } from './drivers.js';
+import { impossible } from './limits.js';
 import { backAt, crosses, forks, isFinish, metres, nextGate } from '../../shared/track.js';
 
 const SETTLE = 300;                          // ms a finish waits for reports that are still on their way, so that the places are right; no report counts for longer either
@@ -68,7 +69,7 @@ export function createRaces(race, starts, hooks) {
 
   function add(g, user, player) {
     const taken = new Set(list(g).map(r => r.slot)), slot = g.track.grid.findIndex((_, i) => !taken.has(i));
-    const r = { id: user.id, name: user.name, color: user.color, race: g, slot, here: false, ready: false, cart: null, run: null, rec: { way: [], n: 0 }, best: null, lostAt: 0, ms: 0, place: 0, out: '', px: 0, py: 0, pz: 0, lookAt: 0, still: 0, counted: false, off: false };
+    const r = { id: user.id, name: user.name, color: user.color, race: g, slot, here: false, ready: false, cart: null, run: null, rec: { way: [], n: 0 }, best: null, lostAt: 0, ms: 0, place: 0, out: '', pause: 0, px: 0, py: 0, pz: 0, lookAt: 0, still: 0, counted: false, off: false };
     g.racers.set(r.id, r);
     mine.set(r.id, r);
     g.asked.delete(r.id);
@@ -81,7 +82,7 @@ export function createRaces(race, starts, hooks) {
   function seat(g, r, player) {
     r.here = true;
     player.data.raceOut = null;
-    r.run = { race: g.id, track: g.track, userId: r.id, startAt: g.goAt, gate: 0, lap: 1, branch: '', helped: false, stops: 0, falls: 0, splits: [], keys: [], lapAt: 0 };
+    r.run = { race: g.id, track: g.track, userId: r.id, startAt: g.goAt, gate: 0, lap: 1, branch: '', helped: false, stops: 0, falls: 0, splits: [], keys: [], lapAt: 0, late: [], way: 0, told: 0 };      // late, way, told: see limits.js
     try { r.cart = race.carts.give(g.room, player, g.track.grid[r.slot], { hold: g.goAt }); } catch (err) { g.racers.delete(r.id); mine.delete(r.id); check(g); throw err; }
     ({ x: r.px, y: r.py, z: r.pz } = r.cart);
     starts.note(r);
@@ -192,14 +193,18 @@ export function createRaces(race, starts, hooks) {
     }
     return best;
   }
-  function moved({ room, player, cart, from, to, since, now }) {
+  function moved({ room, player, cart, from, to, since, now, speed }) {
     const r = mine.get(player.id);
     if (!running(r) || r.cart !== cart || r.race.room !== room || now < r.race.goAt) return;
     const g = r.race, { run } = r;
     if (g.phase === 'open') shut(g);
     if (g.phase === 'count') go(g);
     record(r, cart, from, to, since, now);
+    r.pause = Math.max(r.pause, now - since);
+    run.way += Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z); run.told += speed * (now - since) / 1000;
+    const passed = run.splits.length;
     if (through(g, r, from, to, since, now, branch => race.emit('run:fork', { room, player, run, branch }))) hooks.tell(player, r);
+    if (run.splits.length > passed) r.pause = 0;
   }
   /** The gates between two places, for a person and for a driver of the house. True when there is something to tell: a gate was passed, and it was not the finish. */
   function through(g, r, from, to, since, now, forked = null) {
@@ -213,7 +218,7 @@ export function createRaces(race, starts, hooks) {
       if (h.step.lap > run.lap) run.lapAt = ms;
       if (h.step.branch && h.step.branch !== run.branch) forked?.(h.step.branch);
       run.gate = h.step.index; run.branch = h.step.branch; run.lap = h.step.lap;
-      run.splits.push(ms); run.keys.push(splitKey(run));
+      run.splits.push(ms); run.keys.push(splitKey(run)); run.late?.push(r.pause);
       told = true;
       if (isFinish(track, h.step)) { arrive(g, r, ms, now); return false; }
     }
@@ -222,6 +227,13 @@ export function createRaces(race, starts, hooks) {
   const record = (r, cart, from, to, since, now) => hooks.record(r.rec, cart, r.run.startAt, { from, to, since: Math.max(since, r.run.startAt), now });
 
   function arrive(g, r, ms, now) {
+    const why = r.house ? '' : impossible(g.track, r.run);
+    if (why) {                                                                          // it takes no place from anybody, and the driver is told
+      k.log.warn(`A run on ${g.track.title} does not count: ${why}, ${ms} ms, ${r.id}`);
+      k.metrics.count('race.odd');
+      drop(r, 'odd');
+      return;
+    }
     r.ms = ms;
     r.doneAt = now;
     if (r.house) crews.arrived(g, r); else crews.greet(g);

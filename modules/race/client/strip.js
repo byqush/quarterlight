@@ -131,6 +131,7 @@ void unroll(inout vec3 at, inout vec3 n) {
 
 const PAINT = /* glsl */`
 uniform vec3 uEdge, uBulb, uRose;
+uniform vec3 uStart;                         // metres on the road over which the lamps of the start hang, how far they reach, and the length of a road that closes
 uniform float uFlow;                         // 1: light runs along the edges, 0: it stays steady
 float line(float x, float w) { float a = fwidth(x) + 1e-4; return (1.0 - smoothstep(w - a, w + a, abs(x))) * min(1.0, w * 2.0 / a); }
 float every(float x, float step_) { return (fract(x / step_ + 0.5) - 0.5) * step_; }
@@ -146,7 +147,7 @@ vec3 paint(inout vec3 base) {                // one way out: some compilers warn
     vec3 edge = open ? uRose : uEdge;
     // board by board, never two the same, a little worn in the middle where everybody drives
     float board = floor(s / 3.0), shade = fract(sin(board * 91.7 + floor(u / 1.5 + 40.0) * 17.3) * 4375.5);
-    base = mix(vec3(0.030, 0.024, 0.050), vec3(0.052, 0.040, 0.076), shade * 0.7 + 0.3 * (1.0 - k));
+    base = mix(vec3(0.215, 0.180, 0.146), vec3(0.300, 0.250, 0.202), shade * 0.7 + 0.3 * (1.0 - k));      // a warm grey: the light of this evening makes everything violet, and the sky and the ground are that already
     float seam = line(every(s, 3.0), 0.025), dash = line(u, 0.09) * smoothstep(0.0, 0.05, 0.5 - abs(fract(s / 6.0) - 0.5) - 0.17);
     base *= 1.0 - 0.55 * seam;
     float d = (1.0 - k) * 6.0, band = 1.0 - smoothstep(0.24, 0.30 + fwidth(d), d);
@@ -157,6 +158,9 @@ vec3 paint(inout vec3 base) {                // one way out: some compilers warn
     base = mix(base, vec3(0.46, 0.42, 0.40), across * 0.55);
     base = mix(base, edge * 0.5, band);
     light = edge * (band * (1.05 + pulse * 1.2) + thin * 0.4) + uBulb * dash * 0.42 + vec3(0.96, 0.92, 0.86) * (across * 0.10 + stud * 0.85) + fresh * (1.0 + 3.0 * seam);
+    // under the lamps of the start the boards are warm, and get darker towards both sides
+    float away = length(vec2(min(abs(s - uStart.x), abs(s + uStart.z - uStart.x)), u * 0.8)), pool = 1.0 - smoothstep(3.0, uStart.y, away);
+    light += vec3(0.26, 0.17, 0.09) * pool * pool * (0.5 + 0.25 * shade) * (1.0 - 0.5 * seam);
   }
   else if (part < 1.5) { base = vec3(0.10, 0.045, 0.045); light = uEdge * 0.16 + fresh; }
   else if (part < 2.5) { base = uEdge * 0.6; light = uEdge * (1.5 + pulse * 2.2) + fresh * 2.0; }
@@ -193,7 +197,7 @@ const NAME = { wide: 11, px: [1024, 128] };                  // metres of a name
 const letters = rows => /* glsl */`else if (part > 8.5) {
     int row = int(part) - ${PART.name};
     float far = clamp((s - uNameAt[row].x) / uNameAt[row].y + 0.5, 0.01, 0.99), ink = texture2D(uNames, vec2(vStrip.y * 0.5 + 0.5, 1.0 - (float(row) + 1.0 - far) / ${rows.toFixed(1)})).r;
-    base = mix(vec3(0.034, 0.027, 0.055), vec3(0.80, 0.74, 0.66), ink);
+    base = mix(vec3(0.235, 0.196, 0.158), vec3(0.80, 0.74, 0.66), ink);
     light = mix(uBulb, vec3(1.0), 0.35) * 0.62 * ink + fresh;
   }`;
 
@@ -224,11 +228,11 @@ const swap = (text, what, by) => { if (!text.includes(what)) throw new Error(`st
 
 /**
  * The lacquer of a road, lit like everything else. edge: colour of the tubes. unroll: the material can wind the road up, see client/mile/road.js, which sets
- * uWindows, uWindow, uEndAt, uEndWay and uEndUp. names: the answer of namesFor(). Set material.uniforms.uFlow.value to 0 for steady light. Call it once per road, not once per piece.
+ * uWindows, uWindow, uEndAt, uEndWay and uEndUp. names: the answer of namesFor(). start: metres on it where the lamps of a start hang, round: its length when it closes. Set material.uniforms.uFlow.value to 0 for steady light. Call it once per road, not once per piece.
  */
-export function stripMaterial(app, { edge = '#ff7a3d', unroll = false, names = null } = {}) {
+export function stripMaterial(app, { edge = '#ff7a3d', unroll = false, names = null, start = null, round = 1e5 } = {}) {
   const { THREE } = app.engine, m = app.engine.material({ rough: 0.36, rim: 0.15, name: 'strip' });
-  Object.assign(m.uniforms, { uEdge: { value: new THREE.Color(edge) }, uBulb: { value: new THREE.Color('#ffd27a') }, uRose: { value: new THREE.Color('#ff4f7b') }, uFlow: { value: 1 } });
+  Object.assign(m.uniforms, { uEdge: { value: new THREE.Color(edge) }, uBulb: { value: new THREE.Color('#ffd27a') }, uRose: { value: new THREE.Color('#ff4f7b') }, uFlow: { value: 1 }, uStart: { value: new THREE.Vector3(start ?? -1e4, 24, round) } });
   if (unroll) {
     const many = n => Array.from({ length: n }, () => new THREE.Vector3());
     Object.assign(m.uniforms, { uWindows: { value: -1 }, uWindow: { value: Array.from({ length: WINDOWS }, () => new THREE.Vector2()) }, uEndAt: { value: many(WINDOWS * 2) }, uEndWay: { value: many(WINDOWS * 2) }, uEndUp: { value: many(WINDOWS * 2) } });
