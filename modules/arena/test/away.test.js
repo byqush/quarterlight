@@ -150,6 +150,9 @@ test('the server stops in the middle: everybody is told once, stakes and take ar
         await sleep(150);
         assert.ok(!again.got('notice').some(d => /The server stopped/.test(d.text)), 'once');
       }
-    } finally { await s.stop(); }
+    } finally {
+      await s.stop();
+      fs.rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
   }
 });
