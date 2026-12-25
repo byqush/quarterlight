@@ -107,6 +107,30 @@ Safari was not there to be tried.
 
 The six journeys: Newcomer, Friends, Maker, Player, Seeker (the whole Hunt in 491 s) and Trouble run from beginning to end.
 
+### 2026-12-25, judges, round 2: ten others play it again
+
+The same ten characters, played by agents who had seen none of it, on a frozen copy from the morning of 25 December (commit c27e17a), before the last repairs. 2.7 hours, 2,300 steps with real keys, mouse, touch and gamepad. 145 findings; an editor
+played the doubtful ones again, refused 20 and cut the rest into 14 packages.
+
+| Question | Round 0 | Round 1 | Round 2 | Lowest | Judges | Why |
+| --- | --- | --- | --- | --- | --- | --- |
+| First impression | 8.75 | 9.1 | 8.9 | 8.8 | 3 | Cabinet, mirror and the city lighting up are praised by all three. The minute after it is weaker: several signs compete, and the first door leads to a quiet bus. |
+| Originality | 9 | 9.4 | 8.9 | 8.8 | 3 | Nobody recognised anything borrowed. Missing: something of one's own that people recognise in the street, and quiet worlds that show their idea at first sight. |
+| Trust | 6.7 | 8.5 | 8.5 | 8 | 3 | Power cuts, moved folders and lost connections cost nobody anything. Held down by a host's button that always failed with an untrue reason, and "restarting" where the place had been closed. |
+| Beauty of the city and the worlds | 8.5 | 8.9 | 8.4 | 8.2 | 3 | The square, the light and the night are splendid. Simple passers-by at arm's length, bare forecourts and several first views fall behind. |
+| Things to do | | 8.5 | 8.3 | 8 | 5 | Five real things, all playable alone. The great evening could not be started by a host, and a held pedal still won a medal in the race. |
+| Joy of moving | | 8.5 | 8.3 | 7.5 | 2 | Gliding and carts are a pleasure. Walls cost a cart too little, and people stand between camera and figure. |
+| Interface | 7.9 | 8.3 | 8.0 | 7.5 | 5 | One strong hand throughout. An upright phone could not send a chat line, messages covered each other, the race card contradicted itself. |
+| Joy of building | 7.7 | 8.6 | 8.0 | 7 | 3 | Big forms are very fast and work on every device. The first block floats on half-height ground, copies cannot be set into a wall, plants steal the aim. |
+| Clarity | 6.7 | 7.5 | 7.7 | 7 | 8 | First steps, prompts and honest sentences carry people far. Points go where a pointer is wrong: typing in the atlas, the mark of a favour, the journal, windows that open by themselves. |
+| Company | 7.5 | 8.1 | 7.7 | 7 | 3 | Parties, presents and playing together work. Friends arrive inside each other, a late friend reads "Just you here", and nobody is told that a real person has come. |
+
+What this says, honestly: the platform is about where it was, not better. Two or three judges per question who had never seen it before differ by half a point among themselves, and these ten had more to play and looked closer, so a difference of 0.2 to 0.5
+says little in either direction. Only clarity, the weakest question of round 1, went up. What had been asked for in round 1 was built (drivers of the house, dancers, people in the streets, one evening everybody wins together) and was liked, and the next
+weakness came into view behind it: too many things speak at once, and several say something that is not true. Two complaints came from four judges each: the button of the evening, and the key that opens the last bolt and then throws one through the door.
+Every finding that was not refused went into the last repairs, which nobody has scored: see `docs/DIRECTOR.md`.
+Not played by anybody: a real phone, a real gamepad, voice by ear, open doors with a second computer, a week of running.
+
 ### 2026-12-24, judges, round 1: the whole platform played by ten
 
 Ten agents, each in a part of its own: somebody who has long wished for such a place, two newcomers in one, a player, a seeker, three friends, a builder, an art director, somebody on a phone, a gamepad and a keyboard alone, one who breaks things, and a host. None of them had built anything.

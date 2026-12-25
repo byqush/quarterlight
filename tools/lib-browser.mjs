@@ -1,5 +1,6 @@
 // One hidden browser that really uses the graphics chip, and players inside it.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { chromium, firefox } from 'playwright-core';
 import { TMP, rel, sleep } from './lib-args.mjs';
@@ -17,6 +18,16 @@ export const takeTurn = onWait => lockOneOf('browser', MAX_BROWSERS, {
   onWait: onWait ?? (() => console.error(`${MAX_BROWSERS} browsers are already running on this machine, waiting for a free place ...`)),
 });
 
+const PAGE = Math.min(2.6e9, os.totalmem() * 0.09);          // bytes that have to be free for one more page: with the whole city in it, one holds more than two gigabytes
+/** Waits until there is memory for one more page, at most ms: too many at once, and the whole computer stands still. False when there still is none. */
+export async function roomForPage(ms, onWait = () => console.error('Too little memory for another page right now, waiting ...')) {
+  for (let from = Date.now(), told = false; os.freemem() < PAGE; await sleep(1500 + Math.random() * 2500)) {      // not all of those who wait in the same moment
+    if (Date.now() - from > ms) return false;
+    if (!told) { told = true; onWait(); }
+  }
+  return true;
+}
+
 /**
  * Starts Edge, or Chrome when there is no Edge, without waiting for a place: whoever calls this takes a turn while it draws.
  * Another browser for once: QL_BROWSER=C:/path/firefox.exe node tools/drive.mjs open me. A Firefox has no fingers and no gamepad here, only keys and mouse.
@@ -32,6 +43,7 @@ export async function launch({ uncapped = false } = {}) {
 
 /** Waits for a free place, then starts a browser that keeps it until it is closed. uncapped: draw as fast as possible, for measuring. */
 export async function openBrowser(opts) {
+  await roomForPage(240000);                 // after that it goes on anyway: what holds the memory may be something else
   const release = await takeTurn();
   try {
     const browser = await launch(opts);

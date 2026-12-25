@@ -18,7 +18,7 @@ import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { TMP, help, isMain, main, rel, sleep } from './lib-args.mjs';
-import { launch, takeTurn } from './lib-browser.mjs';
+import { launch, roomForPage, takeTurn } from './lib-browser.mjs';
 import { startServer } from './lib-server.mjs';
 import { eyes } from './lib-drive-page.mjs';
 
@@ -318,6 +318,7 @@ async function started(p) {
 /** A new player with an own browser context: at the title screen, or at once in a world when `as` is given. */
 export async function enter(s, name, { as, world } = {}) {
   if (s.players.has(name)) throw new Error(`${name} is here already`);
+  if (s.players.size && !await roomForPage(60000)) throw new Error(FULL);
   const { opts } = s, [width, height] = opts.size, t0 = Date.now();
   const context = await s.browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: opts.calm ? 'reduce' : 'no-preference', ...(opts.touch && { hasTouch: true, isMobile: true }) });
   const page = await context.newPage(), p = { name, context, page, size: [width, height], mouse: [width / 2, height / 2], edges: context.browser().browserType().name() === 'firefox', touch: opts.touch, fingers: new Map(), pads: new Set(), errors: [] };
@@ -447,6 +448,7 @@ async function daemon(id, opts) {
 }
 
 // ── the command line ────────────────────────────────────────────────────
+const FULL = 'There is no memory for another page on this computer right now: too many are open, over all tools. Close every session you do not need, do something else for a few minutes, and try again.';
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } };
 const session = id => { try { const s = JSON.parse(fs.readFileSync(fileOf(id), 'utf8')); return alive(s.pid) ? s : null; } catch { return null; } };
 
@@ -472,6 +474,7 @@ if (isMain(import.meta.url)) await main(`${USAGE}\n\nCommands:\n${list()}\n\nOpt
     if (!/^[\w-]{1,30}$/.test(second ?? '')) throw new Error('A session needs a name of letters and digits, for example: node tools/drive.mjs open l07');
     if (session(second)) throw new Error(`The session ${second} is open already. Use it, or close it first.`);
     if (opts.join && !LOCAL.test(opts.join) && !session(opts.join)) throw new Error(`There is no open session ${opts.join} to join.`);
+    if (!await roomForPage(90000)) throw new Error(FULL);
     fs.mkdirSync(DIR, { recursive: true });
     fs.rmSync(fileOf(second), { force: true });
     const log = fs.openSync(path.join(DIR, `${second}.log`), 'w');
