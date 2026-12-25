@@ -135,10 +135,17 @@ test('played in build mode: a lamp takes the wire and goes dark, a bench says th
 
     // a Spark from the shelf of machines, eight metres above the floor
     await app(a => { a.player.setMode('fly'); a.player.teleport(64, 17, 80, 0); }); await wait(600);
+    const shelf = () => app(() => { const b = document.querySelector('.build-shelf-key'); return [b.querySelector('.build-under').textContent, b.getAttribute('aria-label')]; });
+    await app(a => a.use('build').use('blocks'));
+    assert.equal((await shelf())[0], 'Shelf', 'the button in the bar says what it opens');
+    await app(a => a.use('build').use('logic.wires'));
+    assert.equal((await shelf())[0], 'Machines');
+    assert.match((await shelf())[1], /^Machines and games/);
     await key('q'); await wait(700);
     await app(() => [...document.querySelectorAll('.logic-machine')].find(b => b.querySelector('strong').textContent === 'Spark').click()); await wait(500);
     await app(a => { a.player.pitch = -0.42; a.player.yaw = 0; }); await wait(400);
     assert.deepEqual(await tool(), [true, 'Spark', 'build'], 'still building, with the Spark in the hand');
+    assert.equal((await shelf())[0], 'Machines', 'Q opens the same with a machine in the hand');
     await said();
     await click();
     await st.until(() => sparks() === 1, 4000, 'the Spark to stand there');

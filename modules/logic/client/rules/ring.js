@@ -13,7 +13,7 @@ export const ENDED = {
   over: d => `${d.title} was called off.`,
 };
 
-export function ring(app) {
+export function ring(app, tools) {
   const cards = new Map();                 // cabinet id -> takes its question back
   const asked = new Map();                 // cabinet id -> the question that has no answer yet. It outlives its card by a blink: that the time is up, the server says
   const drop = id => { cards.get(id)?.(); cards.delete(id); };
@@ -29,7 +29,8 @@ export function ring(app) {
     if (!social?.ask) { app.ui.toast(`${title}. Join at the cabinet.`, { icon: 'gamepad-2', ms: d.seconds * 1000 }); return; }
     cards.set(d.game, social.ask({
       id: `logic.ring.${d.game}`, icon: 'gamepad-2', tone: 'bulb', title, text, yes: 'Join', no: 'Not now', seconds: d.seconds, urgent: true,       // urgent: the round begins by itself, so the card is seen above an open menu too
-      onYes() { cards.delete(d.game); return ask('logic.join', d.game); }, onNo() { cards.delete(d.game); return ask('logic.decline', d.game); }, onGone() { cards.delete(d.game); },
+      onYes() { cards.delete(d.game); tools?.away?.(); return ask('logic.join', d.game); },         // whoever was building comes to play, with empty hands: the keys of the game are asleep while building
+      onNo() { cards.delete(d.game); return ask('logic.decline', d.game); }, onGone() { cards.delete(d.game); },
     }));
   });
   app.bus.on('world:leave', () => { for (const id of [...cards.keys()]) drop(id); asked.clear(); });

@@ -6,6 +6,7 @@
  *   { phase: 'idle' | 'lobby' | 'on' | 'over', t0, endsAt, title, kind, color, goal, seconds, of: number of checkpoints,
  *     players: [{ id, name, state, next: [gate ids], step, team?, points?, t0?, ms?, lives?, set? }], watch: [user ids], waiting?: [user ids],
  *     teams: { a, b } or null, total?: points of all together, wins?: { ids, team, tie, why },
+ *     contested?: equal sides stand in the light, so nobody scores,
  *     waits?: how many are missing before it can begin, alone?: whether those who wait may begin without them, asked?: names of people who have not answered yet }
  *   In a run every player has an own clock (t0). In a lobby t0 is the moment of GO, 0 while people are missing.
  *
@@ -72,7 +73,7 @@ export function rules(k, { engine, who }) {
     const game = room.data.logicHall?.games.get(id);
     if (!game) k.fail('That game is no longer there.');
     const c = game.g.prop;
-    if (!game.players.has(player.id) && Math.hypot(player.x - c.x, player.y - c.y, player.z - c.z) > JOIN_RANGE) {
+    if (!game.players.has(player.id) && (game.ring.brings(player) || Math.hypot(player.x - c.x, player.y - c.y, player.z - c.z) > JOIN_RANGE)) {
       if (!game.ring.invited(player.id)) k.fail('Go to the cabinet to play.');
       room.data.logicHall.put(player, game.atCabinet(), 'asked');
     }

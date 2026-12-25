@@ -20,9 +20,10 @@ export function createBar(app, core) {
   };
   /** The key itself, in small, on what is used most: while building the mouse belongs to the view, so nobody can point at a button to learn it. */
   const caps = [];
-  const keyCap = action => { const el = h('kbd.build-cap', { 'aria-hidden': 'true' }); caps.push({ el, action }); return el; };
+  const keyCap = action => { const el = h('kbd.build-cap', { 'aria-hidden': 'true' }), c = { el, action }; caps.push(c); return c; };
   // Two buttons of a gamepad are too wide for the row of tools, and the strip above says the same.
-  const drawCaps = () => { for (const { el, action } of caps) { let key = core.glass ? '' : signOf(app, action); if (action === 'build.tool' && key.length > 3) key = ''; if (el.textContent !== key) { el.textContent = key; el.classList.toggle('is-long', key.length > 3); } } };
+  const PAD_ONLY = new Set(['build.undo', 'build.redo']);         // everybody knows Ctrl+Z, and nobody guesses LB + B
+  const drawCaps = () => { for (const { el, action } of caps) { let key = core.glass ? '' : signOf(app, action); if ((action === 'build.tool' && key.length > 3) || (PAD_ONLY.has(action) && app.input.device !== 'pad')) key = ''; if (el.textContent !== key) { el.textContent = key; el.classList.toggle('is-long', key.length > 3); } } };
   const src = (img, url) => { if (img.getAttribute('src') !== url) img.setAttribute('src', url); };
 
   // ── tools ─────────────────────────────────────────────────────────────
@@ -96,15 +97,30 @@ export function createBar(app, core) {
   }
 
   // ── history and shelf ─────────────────────────────────────────────────
-  const undo = button('build-step', 'Take back', () => core.history.undo(), icon('undo-2')), redo = button('build-step', 'Bring back', () => core.history.redo(), icon('redo-2'));
+  const undo = button('build-step', 'Take back', () => core.history.undo(), keyCap('build.undo').el, icon('undo-2')), redo = button('build-step', 'Bring back', () => core.history.redo(), keyCap('build.redo').el, icon('redo-2'));
   function drawHistory() {
     undo.disabled = !(core.history.undos > 0);
     redo.disabled = !(core.history.redos > 0);
     hint(undo, 'Take back', 'build.undo');
     hint(redo, 'Bring back', 'build.redo');
   }
-  const shelf = button('build-shelf-key', 'The shelf', () => bus.emit('build:shelf', {}), icon('library-big', 22), h('span.build-under', null, 'Shelf'), keyCap('panel.build.shelf'));
-  const done = button('build-done', 'Stop building', () => core.stop(), h('span', null, 'Done'), keyCap('build.toggle')), next = keyCap('build.tool');
+  // A tool may bring a shelf of its own, which the same key opens while it is in the hand: tool.shelf() -> { title, text, icon, action, open() } or null for the usual one.
+  const SHELF = { title: 'The shelf', text: 'Shelf', icon: 'library-big', action: 'panel.build.shelf', open: () => bus.emit('build:shelf', {}) };
+  let shown = null;
+  function itsShelf() {
+    const tool = core.tool();
+    try { return tool?.shelf?.() ?? SHELF; } catch (err) { app.log.error(`shelf() of the build tool "${tool.id}" failed`, err); return SHELF; }
+  }
+  const shelfCap = keyCap(SHELF.action), shelf = button('build-shelf-key', SHELF.title, () => itsShelf().open());
+  function drawShelf() {
+    const s = itsShelf();
+    if (s.action === shown) return;
+    shown = shelfCap.action = s.action;
+    shelf.replaceChildren(icon(s.icon, 22), h('span.build-under', null, s.text), shelfCap.el);
+    hint(shelf, s.title, s.action);
+    drawCaps();
+  }
+  const done = button('build-done', 'Stop building', () => core.stop(), h('span', null, 'Done'), keyCap('build.toggle').el), next = keyCap('build.tool').el;
 
   const cabinet = h('div.build-cabinet.takes-clicks', null,
     h('div.build-top', null, tools, next, called, held, h('div.build-steps', null, undo, redo), done),
@@ -114,8 +130,8 @@ export function createBar(app, core) {
 
   function all() {
     if (!core.active) return;
-    drawTools(); drawSlots(); drawStyle(); drawHistory(); drawCaps(); strip.refresh();
-    hint(shelf, 'The shelf', 'panel.build.shelf');
+    shown = null;                                                             // the key may be another one by now
+    drawTools(); drawSlots(); drawStyle(); drawHistory(); drawShelf(); drawCaps(); strip.refresh();
   }
   const later = fn => p => { if (core.active) { fn(p); strip.refresh(); } };
 
@@ -126,7 +142,7 @@ export function createBar(app, core) {
       all();
     },
     'build:tools': later(drawTools),
-    'build:tool': ({ old }) => { later(markTool)(); if (old && core.tool() && !byHand) app.audio.play('ui:tab'); },
+    'build:tool': ({ old }) => { later(() => { markTool(); drawShelf(); })(); if (old && core.tool() && !byHand) app.audio.play('ui:tab'); },
     'build:slots': later(() => {
       drawSlots(); drawStyle();
       if (core.slot !== lastSlot && !byHand) app.audio.play('ui:tab', { volume: 0.6 });
@@ -153,6 +169,6 @@ export function createBar(app, core) {
     el: root,
     redraw: () => strip.refresh(),
     /** Tools tell nobody when their keys change their meaning, so the strip asks a few times a second. It writes only when the answer is new. */
-    frame() { if (core.active && ++frames % ASK === 0) { drawCaps(); strip.refresh(); } },
+    frame() { if (core.active && ++frames % ASK === 0) { drawShelf(); drawCaps(); strip.refresh(); } },
   };
 }

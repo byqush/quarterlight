@@ -57,7 +57,7 @@ export const GAMES = [
     id: 'logic:hold', title: 'Hold point', category: 'Games', tags: ['capture', 'king', 'team'], size: [5, 3.4, 5], colliders: [{ c: [0, 1.6, 0], h: [0.16, 1.6, 0.16] }],
     data: { radius: 2.5, every: 1 }, schema: { radius: 'num:1..12', every: 'num:0.5..30' },
     fields: [num('radius', 'Radius', 1, 12), num('every', 'Seconds per point', 0.5, 30)],
-    gadget: { icon: 'crosshair', blurb: 'Stand alone in its light and it scores for you or your team.', ins: [], outs: [port('point', 'A point'), port('held', 'Is held', 'level')] },
+    gadget: { icon: 'crosshair', blurb: 'The side with more people in its light scores. A tie, and everybody is thrown out.', ins: [], outs: [port('point', 'A point'), port('held', 'Is held', 'level')] },
   },
   {
     id: 'logic:team-pad', title: 'Team pad', category: 'Games', tags: ['team', 'color'], size: [1.8, 0.14, 1.8], colliders: [{ c: [0, 0.05, 0], h: [0.9, 0.05, 0.9] }],

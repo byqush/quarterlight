@@ -34,6 +34,10 @@
 .build-cabinet .build-done { flex: none; height: 2.1rem; padding: 0 0.45rem 0 0.6rem; gap: 0.4rem; font: 600 var(--t-md)/1 var(--font-tight); }
 .build-cabinet .build-step { width: 2.3rem; height: 2.1rem; }
 .build-cabinet .build-step:disabled { opacity: 1; color: var(--knob); }
+.build-cabinet .build-step:has(.build-cap:not(:empty)) { flex-direction: column; gap: 0; width: 2.6rem; padding: 0; }
+.build-step .build-cap { height: 0.8125rem; min-width: 0; padding: 0; line-height: 0.8125rem; word-spacing: -0.18em; white-space: nowrap; box-shadow: none; }
+.build-step:disabled .build-cap { color: inherit; }
+.build-step:has(.build-cap:not(:empty)) .icon { width: 1.05rem; height: 1.05rem; }
 
 /* ── slots, shape, shelf ─────────────────────────────────────────────────────────────────────────────────── */
 .build-row { display: flex; align-items: stretch; gap: 0.55rem; min-width: 0; }

@@ -184,6 +184,8 @@ export function wiring(app, tools) {
     if (view.on && !view.count) shelf.open();           // nothing to connect yet: begin with something to put down
   }
 
+  /** Everything out of the hands: what is carried, the build mode, the wires. */
+  tools.away = () => { placer.stop(); app.tryUse('build')?.stop(); close(); };
   const view = tools.wiring = createView(app, tools, { changed() { bar.render(); bus.emit('logic:view', {}); } });
   const inspector = createInspector(app, tools, { view, act });
   const shelf = createShelf(app, tools, { carried(run, game) {
@@ -196,6 +198,8 @@ export function wiring(app, tools) {
   });
 
   const own = () => view.on && host === 'own' && !placer.active, group = 'Machines', free = () => view.on && (!placer.active || placer.inside) && !ui.anyOpen();       // inside the build mode Q is the shelf, and never "put it away"
+  /** For the button in the bar of the build mode: while the wires are to be seen, Q is their shelf, also with a machine from it in the hands. */
+  const ownShelf = placer.shelf = () => (view.on ? { title: 'Machines and games', text: 'Machines', icon: 'cable', action: 'logic.shelf', open: () => shelf.open() } : null);
   input.action('logic.wires', { label: 'Wires and machines', group, keys: ['KeyN'], pad: 'Left' }, { down: toggle });
   input.action('logic.connect', { label: 'Connect', group, keys: ['Mouse0'], pad: 'RT', when: own }, { down: click });
   input.action('logic.drop', { label: 'Let go of the wire, or cut it', group, keys: ['Mouse2'], pad: 'LT', when: own }, { down: () => { if (!release()) cut(); } });
@@ -234,7 +238,7 @@ export function wiring(app, tools) {
   tools.later(() => {
     app.tryUse('build')?.tool({
       id: TOOL, title: 'Wires', icon: 'cable', order: 110,
-      enter() { if (host !== 'build') close(); open('build'); }, exit() { choose(null); release(); },
+      enter() { if (host !== 'build') close(); open('build'); }, exit() { choose(null); release(); }, shelf: ownShelf,
       pointer({ button, down }) { if (!down) return; if (button === 'main') click(); else if (button === 'alt' && !release()) cut(); },
       key(name, down) {
         if (name !== 'tip' && name !== 'shape') return false;

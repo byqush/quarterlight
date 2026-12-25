@@ -4,9 +4,10 @@ export const HELP = [
   {
     id: 'logic:play', title: 'Play a game', group: 'Playing',
     body: 'Where a cabinet glows, there is a game. Stand in front of it and press [[interact.use]] to join. A run needs no joining: walk under the start line and your clock is ticking.\n\n'
-      + '- Friends beside you and your party are asked to come along. One key, and they play too. Whoever comes while a round is on is in the next one.\n- A game for two waits until somebody joins. No one there? [[logic.game.again]] starts it with you alone.\n- [[logic.game.again]] also says you are ready. In a run it puts you back at the start.\n- [[logic.game.leave]] leaves the game. Nobody minds.\n'
+      + '- Friends beside you and your party are asked to come along, and with up to five people in a world everybody there. One key, and they play too. Whoever comes while a round is on is in the next one.\n- A game for two waits until somebody joins. No one there? [[logic.game.again]] starts it with you alone.\n- [[logic.game.again]] also says you are ready. In a run it puts you back at the start.\n- [[logic.game.leave]] leaves the game. Nobody minds.\n'
       + '- If you fall, you stand at your last checkpoint again and the clock goes on.\n- The best results hang on the best list, for as long as the world stands.\n\n'
-      + 'With two teams the cabinet puts you in one of them. Step on a team pad before the start to change sides.',
+      + 'With two teams the cabinet puts you in one of them. Step on a team pad before the start to change sides.\n\n'
+      + 'In Hold the Lamp the side with more people in the light scores. When both have equally many it is contested: nobody scores, and after five seconds the lamp throws everybody out.',
   },
   {
     id: 'logic:games', title: 'Make a game', group: 'Building',

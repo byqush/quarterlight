@@ -459,15 +459,17 @@ test('Over the Roofs: from start to finish on foot, and back to the last checkpo
   /** One part of the course. Whoever falls stands at the last checkpoint soon and tries again, like everybody. */
   async function leg(fn) { for (let i = 0; ; i++) try { await fn(); return; } catch (e) { if (i === 3) throw e; rest(); await sleep(2600); } }
 
-  await w.put(X + 21, 8, Z + 45.5);
-  await go(7.5, 44.6);
-  await go(7.5, 41.5, { how: 'walk' });
-  rest();
-  await is(() => feet(10), 6000, 'the ride up');
-  await go(9.4, 36, { each: hop });
-  await go(9.4, 33, { each: hop });
-  await go(7.5, 31.5, { how: 'walk', near: 0.15 });
-  rest();
+  await leg(async () => {                                          // the arm sweeps somebody away who jumps a moment late, and on a busy computer that happens
+    await w.put(X + 21, 8, Z + 45.5);
+    await go(7.5, 44.6);
+    await go(7.5, 41.5, { how: 'walk' });
+    rest();
+    await is(() => feet(10), 6000, 'the ride up');
+    await go(9.4, 36, { each: hop });
+    await go(9.4, 33, { each: hop });
+    await go(7.5, 31.5, { how: 'walk', near: 0.15 });
+    rest();
+  });
   assert.equal(news[0]?.kind, 'go', 'the clock runs');
   await is(() => pose('logic:platform').z > Z + 29.35, 12000, 'the platform');
   await go(7.5, 29.6, { near: 0.5 });

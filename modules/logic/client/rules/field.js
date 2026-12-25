@@ -22,7 +22,7 @@ function spark(kit, data) {
 }
 
 // ── hold point ────────────────────────────────────────────────────────────
-function hold(kit, data) {
+function hold(kit, data, prop) {
   const r = data.radius ?? 2.5, ink = paint(kit, INK), brass = paint(kit, BRASS), lamp = glass(kit, BULB, 0.5), n = Math.max(12, Math.round(r * 9)), { THREE } = kit;
   const post = kit.join(kit.group(kit.cyl(0.36, 0.44, 0.14, ink, [0, 0.07, 0], 18), kit.cyl(0.3, 0.3, 0.03, brass, [0, 0.155, 0], 18), kit.cyl(0.075, 0.1, 2.5, ink, [0, 1.4, 0], 12),
     kit.cyl(0.13, 0.13, 0.05, brass, [0, 1.5, 0], 12), kit.cyl(0.2, 0.12, 0.12, brass, [0, 2.7, 0], 14), kit.cyl(0.07, 0.2, 0.1, brass, [0, 3.31, 0], 14)));
@@ -31,8 +31,10 @@ function hold(kit, data) {
   const ring = kit.join(kit.group(...bricks)), pool = new THREE.Mesh(new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: BULB, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   pool.position.y = 0.03;
   pool.castShadow = false;
-  const body = kit.group(post, bulb, ring, pool);
-  body.userData = { lamp, ring, pool, hue: BULB };
+  const word = prop ? put(kit.sign('CONTESTED', { color: ROSE, size: 0.8, glow: 1.5 }), [0, 3.95, 0]) : null;      // over the lamp, to be read from outside the light. Not in pictures: it would make the lamp small there
+  if (word) word.visible = false;
+  const body = kit.group(post, bulb, ring, pool, word);
+  body.userData = { lamp, ring, pool, word, hue: BULB, out: 0 };
   return body;
 }
 
@@ -92,12 +94,19 @@ export function field(app, tools, now) {
       emit(app, `logic.hold.${prop.id}`, at, hue, state.on ? 14 : 6);
       if (!first && state.on) app.audio.play('switch:flip', { at });
       if (!first && state.fight) app.audio.play('neon:buzz', { at, volume: 0.6 });
+      if (!first && (state.out ?? 0) !== body.userData.out) { app.fx.burst('shock', [prop.x, prop.y + 0.4, prop.z], { color: ROSE }); app.audio.play('logic:bump', { at }); }       // it has thrown everybody out
+      body.userData.out = state.out ?? 0;
     },
     place(body, prop) { emit(app, `logic.hold.${prop.id}`, [prop.x, prop.y + 3 * (prop.scale || 1), prop.z], BULB, 6); },
     dispose(body, prop) { emit(app, `logic.hold.${prop.id}`, null); },
     update(body, prop, state, dt, t) {
       const u = body.userData, on = !!state.on, blink = state.fight && Math.sin(t * 16) > 0;
       shine(u.lamp, on ? 2.1 : state.fight ? (blink ? 1.6 : 0.2) : now.awake(prop) ? 0.7 : 0.3, u.hue);
+      if (u.word) {
+        const eye = app.engine.camera.position;
+        u.word.visible = !!state.fight;
+        if (state.fight) u.word.rotation.y = Math.atan2(eye.x - prop.x, eye.z - prop.z) - prop.yaw;
+      }
       u.ring.position.y = ease(u.ring.position.y, on ? 0.09 : 0.0, 9, dt);
       const beat = on && state.since ? ((app.net.now() - state.since) / 1000 / prop.data.every) % 1 : 1;       // the light on the floor counts the points
       u.pool.material.opacity = ease(u.pool.material.opacity, on ? 0.1 + 0.22 * Math.max(0, 1 - beat) ** 2 : 0, 10, dt);

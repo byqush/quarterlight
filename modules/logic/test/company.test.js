@@ -21,12 +21,15 @@ async function guest(st, name, x, z) {
   await st.walk(c, x, Y, z);
   return c;
 }
+/** Three more, far off: with six in the world only who is near or in the party is asked. Fewer: friends.test.js. */
+const crowd = async st => { for (const [i, name] of ['Eva', 'Finn', 'Gus'].entries()) await guest(st, name, 110, 100 + i * 4); };
 /** The time of every open card is up. */
 const runOut = (st, cab) => { const { open } = st.room.data.logicHall.games.get(cab.id).ring; for (const id of open.keys()) open.set(id, 0); };
 const HAND = { title: 'HAND IN HAND', kind: 'together', lobby: 1 };
 
 test('a game for two waits, asks whoever is near or comes near, and begins with the second one', () => withStage(async st => {
   const { ann } = st, bob = await guest(st, 'Bob', 66, 60), cid = await guest(st, 'Cid', 100, 100);
+  await crowd(st);
   const cab = st.put('logic:game', 60, Y, 60, { data: HAND });
   await st.walk(ann, 60, Y, 62);
   await st.tick(3);
@@ -171,7 +174,7 @@ test('a card that runs out before the round begins does not say that it has begu
 test('a question that ends without an answer says what is still possible, one that was answered says nothing', () => {
   const fns = {}, said = [], sent = [];
   let card = null;
-  ring({ net: { on: (e, fn) => { fns[e] = fn; }, request: async kind => { sent.push(kind); } }, bus: { on() {} }, ui: { toast: t => said.push(t) }, tryUse: () => ({ ask: d => { card = d; return () => {}; } }) });
+  ring({ net: { on: (e, fn) => { fns[e] = fn; }, request: async kind => { sent.push(kind); } }, bus: { on() {} }, ui: { toast: t => said.push(t) }, tryUse: () => ({ ask: d => { card = d; return () => {}; } }) }, { away: () => sent.push('empty hands') });
   const ask = kind => fns['logic.ring']({ game: 'c', title: 'STRAY SPARKS', by: 'Ann', kind, waits: false, seconds: 20 }), off = why => fns['logic.ring']({ game: 'c', off: true, why });
   ask('round');
   assert.equal(card.urgent, true, 'seen above an open menu');
@@ -180,12 +183,13 @@ test('a question that ends without an answer says what is still possible, one th
   ask('round'); card.onYes(); off();
   ask('round'); card.onNo(); off('begun');
   off('over');
-  assert.deepEqual([said, sent], [[], ['logic.join', 'logic.decline']]);
+  assert.deepEqual([said, sent], [[], ['empty hands', 'logic.join', 'logic.decline']], 'whoever says yes while building puts the tools away: the keys of the game sleep under them');
   assert.match(ENDED.begun({ title: 'X', kind: 'together' }), /still join/, 'together one more is welcome');
 });
 
 test('the party is asked wherever it is in this world and brought to the cabinet; whoever has blocked is not asked', () => withStage(async st => {
   const { ann } = st, bob = await guest(st, 'Bob', 20, 20), cid = await guest(st, 'Cid', 63, 60);
+  await crowd(st);
   await ann.request('social.party.invite', { to: bob.me.id });
   const { party } = await bob.next('social.party.invited', d => !d.off, 3000), social = st.kernel.use('social');
   await bob.request('social.party.answer', { party, yes: true });

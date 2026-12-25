@@ -325,8 +325,12 @@ export class Round extends Game {
     if (this.kind === 'together') this.judge('win'); else if (P?.state === 'run' && this.strict && this.missing(P)) this.miss(player, P, 'gates'); else if (P?.state === 'run') this.judge('win', P); else if (!player) this.judge('time');
   }
 
+  /** Equal sides stand in every light there is: the score stands still, and the panel says why. */
+  get contested() { const holds = this.phase === 'on' ? this.hall.partsOf(this, 'logic:hold') : []; return holds.length > 0 && holds.every(g => g.pub.fight); }
+
   describe() {
     const d = super.describe();
+    if (this.contested) d.contested = true;
     if (this.teams) d.teams = { a: this.total.a, b: this.total.b };
     if (this.kind === 'together') d.total = this.total.all;
     if (this.wins) d.wins = this.wins;

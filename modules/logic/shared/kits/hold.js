@@ -10,7 +10,7 @@ const SIDES = [
 
 export default {
   id: 'hold', title: 'Hold the Lamp', icon: 'crosshair', players: '2 to 16', minutes: 4, size: [W, 10, 32],
-  blurb: 'One lamp in the middle. Stand in its light, keep everybody else out.',
+  blurb: 'One lamp in the middle. The side with more people in its light scores. A tie, and it throws everybody out.',
   build(b) {
     yard(b);
     for (const side of SIDES) { base(b, side); cover(b, side); }

@@ -1,5 +1,5 @@
 // Puts a ready-made game into a world in one stroke, and takes it away again if it was the wrong place.
-//   logic.kit { kit, at: [x, y, z], rot } -> { id, props, name, cleared, what }    logic.lastkit {} -> { name } of the game that would go next, or { name: null }
+//   logic.kit { kit, at: [x, y, z], rot } -> { id, props, cabinet, name, cleared, what }    logic.lastkit {} -> { name } of the game that would go next, or { name: null }
 //   logic.unkit { id? } -> { id, name, kept, over, things }     without an id the last one. With an id that nobody remembers any more: { name: null }. kept: blocks that somebody has changed since and that therefore stay, over: games that were put over it and stay,
 //                                                      things: machines of the game that somebody else has set or moved since, they stay too
 //
@@ -49,12 +49,13 @@ export function createKits(k) {
   /**
    * Does something to the world and then lets everybody out who stood free before and is inside something now. why: what they are told.
    * What is saved happens in every open copy of the world, so the people there are looked after as well.
+   * news: what everybody else there reads. Nobody reads both, and whoever did it reads neither.
    */
-  function around(here, by, why, change) {
-    const rooms = here.saves ? k.rooms.byWorld(here.world.id) : [here], free = rooms.flatMap(room => [...room.players.values()].filter(p => !stuck(room, p))), done = change();
-    for (const p of free) {
+  function around(here, by, why, change, news = '') {
+    const rooms = here.saves ? k.rooms.byWorld(here.world.id) : [here], people = rooms.flatMap(room => [...room.players.values()]), free = new Set(people.filter(p => !stuck(p.room, p))), done = change();
+    for (const p of people) {
       const { room } = p;
-      if (!stuck(room, p)) continue;
+      if (!free.has(p) || !stuck(room, p)) { if (news && p.id !== by) p.send('notice', { text: news, kind: 'info' }); continue; }
       const at = room.roomAt(p.x, p.y, p.z);
       room.data.logicHall?.track(p).forget(room.now);              // being lifted out is no way through a gate
       if (at) p.teleport(...at, p.yaw, 'freed'); else p.respawn();
@@ -88,14 +89,15 @@ export function createKits(k) {
       game.put[j] = cell; game.was[j] = old;
       if (old !== cell) cells.push(x, y, z, cell);
     }
-    around(room, by, `${kit.title} was put down where you stood.`, () => {
+    const wright = k.users.get(by)?.name ?? 'Somebody';
+    around(room, by, `${wright} has put down a game where you stood: ${kit.title}.`, () => {
       for (const p of cleared) room.props.remove(p.id);
       room.edit(cells, { save });                                    // nobody's own hand laid these: no badge, no first block
       const props = wireUp(plan, placed.props.map(p => ({ ...p, id: k.uid('p'), by })));
       for (const p of props) room.props.add(p, { save });
       game.ids = props.map(p => p.id);
       for (const id of game.ids) { const p = room.props.get(id); if (p) game.made.set(id, look(p)); }
-    });
+    }, `${wright} has put down a game: ${kit.title}.`);
     return { ...game, what: [...new Set(cleared.map(p => defOf(p)?.title ?? 'Something'))].slice(0, 3) };
   }
 
@@ -138,7 +140,7 @@ export function createKits(k) {
     list.push({ ...game, id, by: player.id, title: kit.title, at: k.now() });
     worlds.set(placeOf(room), list);
     k.bus.emit('logic:kit', { room, userId: player.id, kit: kit.id });
-    return { id, props: game.ids, name: kit.title, cleared: game.cleared.length, what };
+    return { id, props: game.ids, cabinet: game.ids.find(p => room.props.get(p)?.type === 'logic:game') ?? null, name: kit.title, cleared: game.cleared.length, what };
   });
 
   k.net.on('logic.unkit', { schema: { id: 'id?' }, role: 'guest', rate: [6, 30], room: true }, (ctx, { id }) => {

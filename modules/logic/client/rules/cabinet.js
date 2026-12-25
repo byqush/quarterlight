@@ -108,10 +108,10 @@ export function cabinet(app, tools, now) {
       const s = Math.sin(prop.yaw), c = Math.cos(prop.yaw), k = prop.scale || 1;
       body.userData.off = app.interact.add({
         id: `logic.cabinet.${prop.id}`, at: [prop.x + s * 0.3 * k, prop.y + 1.25 * k, prop.z + c * 0.3 * k], range: 3.2 + k * 0.4, label: () => label(prop.id), enabled: () => app.player.mode !== 'seat' && !idle(prop.id),
-        async run() {
+        async run() {                    // whoever plays has empty hands: while building the keys of the game are asleep
           body.userData.press = 1;
           app.audio.play('coin:insert', { at: [prop.x, prop.y + 1, prop.z] });
-          try { await app.props.use(prop.id); } catch (err) { app.ui.toast(err.message, { kind: 'warn' }); }
+          try { await app.props.use(prop.id); tools.away?.(); } catch (err) { app.ui.toast(err.message, { kind: 'warn' }); }
         },
       });
     },

@@ -1,12 +1,15 @@
 // The bell of a cabinet: whoever stands near and whoever is in the party of the one who began is asked once, for twenty seconds, and joins with one key.
+// With few people in the world they are all company: then everybody is asked, wherever they stand.
 // The question itself is drawn by client/rules/ring.js:   logic.ring { game, title, by, kind, waits, seconds }   or { game, off: true, why? } when it is over.
 // why, for somebody who has not answered: 'begun' without them, 'soon' it has not begun yet, 'waits' the game still needs people, 'open' a run, where one can begin at any time, 'over' called off.
 import { FLAGS } from '../../../../shared/constants.js';
 
 const NEAR = 15;                         // metres from the cabinet, or from the one who began
+const FEW = 5;                           // up to so many people in the world, whoever begins included, everybody is asked
 export const RING_MS = 20000;            // enough for somebody up on a roof, or in the middle of a page
 const SOON_MS = 8000;                    // and so long at least, when everybody who is in is ready and waits for nothing else
 const REST_MS = 60000;                   // whoever said "Not now" is not asked again by the same person so soon
+const FAR_REST_MS = 300000;              // and from afar only after this: whoever builds at the other end is not called over for every round
 const SILENT = 3;                        // a card nobody answered was perhaps not seen, so the next round asks again. After this many in a row silence is an answer too
 const LEFT = SILENT - 1;                 // and from then on every card that stays without an answer brings the next minute of rest
 const LOOK_MS = 1000;
@@ -27,6 +30,8 @@ export class Ring {
   get names() { return [...this.open.keys()].map(id => this.game.room.players.get(id)?.name).filter(Boolean).slice(0, 3); }
   /** Was this person asked to come? Then they may join from wherever they are, also when their yes comes after the round has begun. */
   invited(id) { return this.asked.has(id); }
+  /** Is this a yes to a card from somebody who does not stand at the cabinet, or flies? They are brought there: they would begin behind walls, or up where nobody scores. */
+  brings(player) { const c = this.game.g.prop; return this.open.has(player.id) && (player.mode === 'fly' || Math.hypot(player.x - c.x, player.y - c.y, player.z - c.z) > NEAR); }
 
   /** Asks everybody who has not been asked yet. Returns true when there was somebody. */
   look(by, ms = RING_MS) {
@@ -34,14 +39,16 @@ export class Ring {
     this.lookAt = now + LOOK_MS;
     if (!caller) return false;
     const party = new Set(k.tryUse('social')?.party?.(caller.id)?.members ?? []), accounts = k.tryUse('accounts');
-    if (hall.rests.size > 400) for (const [pair, r] of hall.rests) if (r.until <= now) hall.rests.delete(pair);
+    if (hall.rests.size > 400) for (const [pair, r] of hall.rests) if (r.far <= now) hall.rests.delete(pair);
+    const few = room.players.size <= FEW;
     let any = false;
     for (const p of room.players.values()) {
       if (this.asked.has(p.id) || game.players.has(p.id) || p.flags & FLAGS.AWAY || hall.gameOf(p)) continue;
       const near = o => Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) < NEAR;
-      if (!party.has(p.id) && !near(c) && !near(caller)) continue;
-      const pair = `${caller.id}>${p.id}`;
-      if ((hall.rests.get(pair)?.until ?? 0) > now || accounts?.allows?.(p.id, 'invite', caller.id) === false) continue;
+      const close = party.has(p.id) || near(c) || near(caller);
+      if (!few && !close) continue;
+      const pair = `${caller.id}>${p.id}`, rest = hall.rests.get(pair);
+      if (rest && (close ? rest.until : rest.far) > now || accounts?.allows?.(p.id, 'invite', caller.id) === false) continue;
       this.asked.set(p.id, pair);
       this.open.set(p.id, now + ms);
       this.askedAt = now;
@@ -65,7 +72,7 @@ export class Ring {
   /** A question went without an answer. */
   silent(id) {
     const { rests } = this.game.hall, { now } = this.game.room, pair = this.asked.get(id), n = (rests.get(pair)?.n ?? 0) + 1;
-    if (pair) rests.set(pair, n < SILENT ? { until: now, n } : { until: now + REST_MS, n: LEFT });
+    if (pair) rests.set(pair, n < SILENT ? { until: now, far: now, n } : { until: now + REST_MS, far: now + FAR_REST_MS, n: LEFT });
   }
   /** This one has come, asked or not: next time they may be asked at once. Whoever leaves this lobby again is not asked back into it. */
   came(id) {
@@ -76,7 +83,8 @@ export class Ring {
   /** "Not now." It counts as well when it comes a moment after the card. True when the question still stood. */
   no(id) {
     const pair = this.asked.get(id);
-    if (pair) this.game.hall.rests.set(pair, { until: this.game.room.now + REST_MS, n: LEFT });
+    const { now } = this.game.room;
+    if (pair) this.game.hall.rests.set(pair, { until: now + REST_MS, far: now + FAR_REST_MS, n: LEFT });
     return this.open.delete(id);
   }
   /** Nobody is waited for any longer. Who was asked stays known: a yes that comes now still counts, for the next round. */

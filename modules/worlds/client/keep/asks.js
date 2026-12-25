@@ -3,7 +3,7 @@
 
 /** question: shows a card with yes and no, see setupInvites() in invites.js. */
 export function setupAsks(app, c, question) {
-  const { ui, store, input } = app, cards = new Map();       // ask -> takes the card away
+  const { ui, store } = app, cards = new Map();       // ask -> takes the card away
   const mine = () => { const w = store.get('world'); return !!w?.ownerId && w.ownerId === store.get('me')?.id; };
 
   function host() {
@@ -38,8 +38,8 @@ export function setupAsks(app, c, question) {
   // ── somebody has become a builder ───────────────────────────────────────
   const news = new Map();                                    // world -> { by, close } of the cards that invite somebody over
   function startHere(by) {
-    const known = input.actions().some(a => a.id === 'build.toggle');
-    ui.toast(`${by} lets you build here from now on.${known ? ` ${input.glyph('build.toggle')} starts it.` : ''}`, { kind: 'good', icon: 'hammer', ms: 7000 });
+    const { cap, word } = ui._sign?.('build.toggle') ?? {}, starts = cap ?? (word && `"${word}"`);            // a key, or what stands on the button on a phone
+    ui.toast(`${by} lets you build here from now on.${starts ? ` ${starts} starts it.` : ''}`, { kind: 'good', icon: 'hammer', ms: 7000 });
     app.audio.play('coin:one');
   }
   // Whoever gets there another way, with a builder's code above all, is not asked any more whether they would like to go.

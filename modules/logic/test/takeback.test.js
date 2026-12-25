@@ -71,7 +71,7 @@ test('nobody is left inside a wall by a game that comes or goes', () => withStag
   const watcher = await guest(st, 'Cid', 90, 90), other = st.room.players.get(watcher.me.id), { warp } = other;
   await ann.request('logic.kit', { kit: 'race', at, rot: 0 });
   assert.ok(free() && body.y > Y + 2, 'Bob stands on the roof');
-  assert.match((await bob.next('notice')).text, /^Street Sprint was put down where you stood/);
+  assert.match((await bob.next('notice')).text, /^Ann has put down a game where you stood: Street Sprint/);
   assert.equal(other.warp, warp, 'whoever stands beside it is left alone');
   await ann.request('logic.unkit', {});
 
@@ -143,7 +143,7 @@ test('put down in the browser, a game is one step of the build mode, and gone fr
   let way = null, job = null, next = 1, gives = null;
   const steps = [], sent = [], toasts = [], none = () => {};
   const app = {
-    bus: { on: none, emit: none }, audio: { play: none }, fx: { burst: none }, input: { device: 'mouse' }, reg: null, ui: { banner: () => none, toast: t => toasts.push(t) },
+    bus: { on: none, emit: none }, audio: { play: none }, fx: { burst: none }, input: { device: 'mouse' }, reg: null, ui: { h: () => ({ isConnected: false, remove: none }), anyOpen: () => false, banner: () => none, toast: t => toasts.push(t) },
     net: { request: async (kind, d) => { sent.push([kind, d]); return kind === 'logic.kit' ? { id: `g${next++}`, name: 'Hold the Lamp', cleared: 0, what: [] } : gives ?? { id: d.id ?? `g${next - 1}`, name: 'Hold the Lamp', kept: 0, over: 0, things: 0 }; } },
     tryUse: name => (name === 'build' ? { ways: (kind, w) => { way = w; return { push: (label, data) => steps.push([label, data]), drop: fits => { const i = steps.findIndex(([, d]) => fits(d)); if (i >= 0) steps.splice(i, 1); } }; } } : null),
   };

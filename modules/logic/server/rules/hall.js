@@ -21,7 +21,7 @@ export class Hall {
     this.tracks = new Map();             // user id -> Track
     this.saves = new Map();              // user id -> last checkpoint of somebody who is in no game
     this.caught = new Map();             // user id -> when a fall zone took them last
-    this.rests = new Map();              // "asker>asked" -> { until when that person is not asked again, n cards in a row without an answer }, see ring.js
+    this.rests = new Map();              // "asker>asked" -> { until when that person is not asked again, far: the same while they are far away, n cards in a row without an answer }, see ring.js
     this.dirty = true;
     this.tick = -1;
   }

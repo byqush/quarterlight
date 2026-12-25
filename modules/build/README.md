@@ -57,6 +57,7 @@ const off = app.tryUse('build')?.tool({
   hud: () => [{ keys: ['build.main'], text: 'Connect' }],
   keeps: () => false,                  // true: another block in the hand does not put this tool away
   press() {},                          // its button in the bar was pressed, unlike going past it with Z
+  shelf: () => null,                   // or { title, text, icon, action, open() }: a shelf of its own under the same key, for the button in the bar
   glass: { hold: 'draw' },             // what fingers do with it, see "Fingers"
 });
 ```

@@ -20,5 +20,5 @@ export function rules(app, tools) {
   createHud(app, tools, now);
   createMoments(app, now);
   offline(app, now);
-  ring(app);
+  ring(app, tools);
 }

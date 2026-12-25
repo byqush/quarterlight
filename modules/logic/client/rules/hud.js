@@ -43,7 +43,8 @@ export function createHud(app, tools, now) {
     ? h('p.logic-game-count', null, `Checkpoint ${Math.min(done + 1, of)} of ${of}`)
     : h('div.logic-game-pips', { role: 'img', 'aria-label': `${done} of ${of} checkpoints` }, Array.from({ length: of }, (_, i) => h('i', { class: i < done ? 'is-done' : i === done ? 'is-next' : '' }))));
   const lives = n => h('div.logic-game-lives', { role: 'img', 'aria-label': `${n} ${n === 1 ? 'life' : 'lives'} left` }, Array.from({ length: Math.min(n, 9) }, () => h('i')));
-  const key = (id, text, run) => h('button.ghost.small', { type: 'button', onclick: run }, cap(app, id), text);
+  /** While somebody builds, the keys belong to the tools: then the button names none. */
+  const key = (id, text, run) => h('button.ghost.small', { type: 'button', onclick: run }, free() ? cap(app, id) : null, text);
 
   function teams(game, me) {
     const most = Math.max(1, game.goal || Math.max(game.teams.a, game.teams.b));
@@ -68,6 +69,7 @@ export function createHud(app, tools, now) {
     if (me.state === 'out') return 'No lives left. You can watch';
     if (me.state === 'home') return 'You are home. Wait for the others';
     if (me.state !== 'run' || game.phase === 'over') return '';
+    if (game.contested) return 'Tie. Nobody scores';
     if (game.of && me.step >= game.of && me.next.length) return 'Now the finish';
     if (game.kind === 'together') return game.goal ? `Collect ${game.goal} together` : game.players.length > 1 ? 'Everybody has to make it' : '';
     if (game.goal && game.kind === 'round') return `First to ${points(game.goal)}`;
@@ -80,7 +82,7 @@ export function createHud(app, tools, now) {
     part ??= app.ui.hud({ id: 'logic.game', slot: 'top-right', order: 10, mount });
     if (!el.box) return;
     const { game, me, watching } = mine, runs = game.kind === 'run';
-    const shown = JSON.stringify([game.title, game.phase, game.kind, game.of, game.goal, game.teams, game.total, game.waits, game.alone, game.asked, game.waiting, app.input.device, watching, me, !runs && game.players.map(p => [p.id, p.points, p.state, p.set]), app.input.glyph('logic.game.leave')]);
+    const shown = JSON.stringify([game.title, game.phase, game.kind, game.of, game.goal, game.teams, game.total, game.waits, game.alone, game.asked, game.waiting, game.contested, app.input.device, watching, me, !runs && game.players.map(p => [p.id, p.points, p.state, p.set]), app.input.glyph('logic.game.leave'), free()]);
     if (shown === drawn) return;
     drawn = shown;
     el.box.dataset.phase = watching ? 'watch' : game.phase;
@@ -127,7 +129,7 @@ export function createHud(app, tools, now) {
   }
   function tick() {
     if (!el.clock || !now.mine.id) return;
-    if (device !== app.input.device) { device = app.input.device; draw(); }
+    if (device !== app.input.device || hands !== free()) { device = app.input.device; hands = free(); draw(); }
     const [text, hurry, left] = time();
     if (text !== told) { told = text; el.clock.textContent = text; }
     if (el.clock.classList.contains('is-hurry') !== !!hurry) el.clock.classList.toggle('is-hurry', !!hurry);
@@ -137,7 +139,7 @@ export function createHud(app, tools, now) {
   }
 
   now.on(draw);
-  let device = '';
+  let device = '', hands = true;
   app.engine.onUpdate(tick, ORDER.UI ?? ORDER.FX);
   return { again, leave };
 }

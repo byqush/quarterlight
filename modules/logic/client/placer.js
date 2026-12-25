@@ -105,7 +105,7 @@ export function createPlacer(app, later) {
       if (down) turn(name === 'turn' ? 1 : -1);
       return true;
     },
-    doing: () => job?.title ?? '',
+    doing: () => job?.title ?? '', shelf: () => placer.shelf?.() ?? null,
     hud: () => (job ? [{ keys: ['build.main'], text: 'Put down' }, { keys: ['build.turn'], text: 'Turn' }, { keys: ['build.alt'], text: 'Put away' }] : []),
   }));
 
@@ -137,7 +137,8 @@ export function createPlacer(app, later) {
     },
   });
 
-  return {
+  const placer = {
+    shelf: null,                         // set by wiring.js: the shelf Q opens while a machine is carried in build mode
     get active() { return job !== null; },
     /** Is it carried as a tool of the build mode? */
     get inside() { return inside; },
@@ -166,4 +167,5 @@ export function createPlacer(app, later) {
       });
     },
   };
+  return placer;
 }
