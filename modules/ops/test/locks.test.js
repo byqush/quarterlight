@@ -191,5 +191,5 @@ test('after a copy laid in by hand, a newer copy keeps its newer passwords, whet
 
 test('the question before going back says what happens to passwords, sign-ins and deleted accounts', () => {
   const text = backQuestion('today, 21:40', 3);
-  for (const words of [/Passwords stay as they are now/, /signed out stays signed out/, /damaged, or somebody has laid an older copy in by hand, may those of that time count again/, /Accounts deleted since then are back/, /moderator/]) assert.match(text, words);
+  for (const words of [/Passwords stay as they are now/, /signed out stays signed out/, /Accounts deleted since then are back/, /moderator/]) assert.match(text, words);
 });

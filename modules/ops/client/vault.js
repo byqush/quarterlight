@@ -16,9 +16,9 @@ const LOW = 2e9;                         // bytes: less room than this is worth 
 const LONG_AGO = 26 * 3600000;
 
 /** The question before everything goes back. It has to name what people would miss, and whom they would meet again. */
-export const backQuestion = (time, people) => `Take everything back to ${time}?\nWhatever happened since then is gone for everybody: worlds, blocks, coins, friends, letters, and accounts made after it.\n`
-  + 'The Front desk forgets it too: whoever was banned or muted since then is free again, whoever was a moderator then is one again, and the log ends at that moment.\n'
-  + 'Passwords stay as they are now, and whoever was signed out stays signed out. Only when the file with the worlds is damaged, or somebody has laid an older copy in by hand, may those of that time count again. Accounts deleted since then are back.\n'
+export const backQuestion = (time, people) => `Take everything back to ${time}?\nWhatever happened since then is gone for everybody: worlds, blocks, coins, friends, letters, and accounts made after it. Accounts deleted since then are back.\n`
+  + 'Whoever was banned or muted since then is free again, whoever was a moderator then is one again, and the log of the Front desk ends there.\n'
+  + 'Passwords stay as they are now, and whoever was signed out stays signed out.\n'
   + `How it is now is kept as a copy first, so you can come forward again. Everybody${Number.isInteger(people) && people > 1 ? ` (${people} people are here)` : ''} is warned ${SECONDS_BEFORE} seconds before, and the server stops for a moment.`;
 
 /** create(ops) -> { api?, start? }. ops: see index.js. */

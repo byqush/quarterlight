@@ -221,3 +221,14 @@ the director looks at it and saves a version in git.
 - On the copy `.tmp/frozen/w4`. Jury: `.tmp/judges2-run.js` (script `.tmp/judges1.js`, arguments `.tmp/judges2-args.json`; a first start with ten at once was stopped after eight minutes: their pages filled the memory of the machine, now five play at a time): the same ten characters as in round 1, played by agents who have seen none of it, then an editor.
 - Readers: `.tmp/readers4.js`: six read everything that was written or changed since commit 782d799, and an opponent for each tries to refute every finding by trying it out.
 - Afterwards one last round of repairs with `.tmp/round5.js`, then the final checks. Nothing new is built any more.
+
+### Readers of the new code, result, and the first half of the repairs (2026-12-25, commits cd04003 to 16c68cb)
+
+- Twelve agents, six who read and six who tried to refute. 28 findings, every one of them confirmed by trying it out; eight of them bad. The worst: the host's button for the evening never worked, because it asked for a service under a name nobody
+  provides; going back to a copy gave a stolen account back to the thief; a yes to a party could bring two people together who had blocked each other.
+- 16 are cured by four squads (townsfolk, operations, company, race), each checked by somebody else, with a test that fails without the cure. The other twelve wait for the second half, because they lie in files the jury has findings for as well.
+- Going back to a copy keeps the passwords and sessions of today now, not those of the copy. What cannot be carried over is said before the host presses the button.
+- Firefox was tried for the first time. It played everything from the title to a race. Its title stood after 4.0, 4.1, 4.3 and 7.7 s, because it builds one shader at a time while the page stands still; now it asks for only what the title shows and needs
+  1.2, 1.4, 1.4 and 2.4 s, measured by turns on the same machine (`docs/BENCHMARKS.md`).
+- The director cured what the jury found in the kernel while it was still playing. A guest who is allowed to build stays in the picture instead of loading the world again. A friend beside the camera stays a person, and strangers thin out. Neon names can
+  be read. Notices on a phone hang below the sign. Arrows and page keys read a page of text. The round buttons of a cart keep their places. A closed place says that it is closed, not that it restarts. "Sign in" opens the form. Among letters a 1 is a letter.
