@@ -3,9 +3,11 @@
 
 import { forGlass, isAction, signsFor } from './signs.js';
 
-const MOST = 9;
+const MOST = 9, LONG = 6;
 const LARGE = 1.2;                     // from this size of the text on there is room for what the hand does, and the handbook says the rest
-const NEXT = { keys: ['build.tool'], text: 'Next tool' };
+const NEXT = { keys: ['build.tool'], text: 'Next tool' }, TOOLS = { keys: ['build.tool', 'build.toolBack'], text: 'Tools' };
+// In the air two more keys count, and one of them is not the usual one: Ctrl steps aside for the shortcuts of building.
+const FLYING = [{ keys: ['jump'], text: 'Up', press: false }, { keys: ['crouch'], text: 'Down', press: false }], WALKING = [];
 /** What the numbers do in a tool that goes on with another material instead of giving way to Blocks. Only where there are number keys. */
 function numbers(app, core, tool) {
   if (app.input.device !== 'keys' || app.settings.get('ui.textSize') > LARGE || tool.id === 'blocks' || !(tool.takes === 'block' || (!tool.takes && tool.keeps?.() === true))) return [];
@@ -94,8 +96,10 @@ export function createStrip(app, core) {
     if (app.input.device === 'pad') list = list.filter(e => !e.keys?.length || signsFor(app, e.keys).length);          // what no button of the gamepad does is not promised
     // How to reach the other tools is said as long as nothing is half done.
     if (core.glass) return forFingers(core, tool, list).slice(0, MOST);
-    if (!list.length || tool.hidden || core.work) return list.slice(0, MOST);
-    const more = [...numbers(app, core, tool), NEXT];
+    const air = app.player.mode === 'fly' ? FLYING : WALKING;
+    if (!list.length || tool.hidden || core.work) return [...list.slice(0, MOST - air.length), ...air];
+    // One line has to be enough. A tool that has much to say itself leaves the way to the others to the bar, where the same key stands beside its name.
+    const keys = app.input.device === 'keys', way = keys && list.length > LONG ? [] : [keys && !air.length ? TOOLS : NEXT], more = air.length ? [...air, ...way] : [...numbers(app, core, tool), ...way];
     return [...list.slice(0, MOST - more.length), ...more];
   }
 

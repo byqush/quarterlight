@@ -320,7 +320,7 @@ export function createThings(app, core, { looks, tag, form, plate }) {
       if (sel !== null) {
         // A gamepad has one button for both: on a thing it takes away, beside it it lets go.
         const end = pad ? [{ keys: ['build.alt'], text: aim.kind === 'prop' ? 'Take away' : 'Unselect' }] : [...(core.glass ? [] : [{ keys: ['build.remove'], text: 'Take away' }]), { keys: ['build.all'], text: 'Unselect' }];          // the switch for thumbs says it already
-        return [handles.hover ? { keys: ['build.main'], text: 'Hold and look' } : { keys: ['build.shape'], text: 'Change it' }, { keys: ['build.turn'], text: 'Turn' }, ...size, grid, ...end];
+        return [{ keys: ['build.main'], text: handles.hover ? 'Hold and look' : 'Pull an arrow', press: false }, ...(handles.hover ? [] : [{ keys: ['build.shape'], text: 'Change it' }]), { keys: ['build.turn'], text: 'Turn' }, ...size, grid, ...end];
       }
       if (aim.kind === 'prop') return [{ keys: ['build.main'], text: 'Select' }, { keys: ['build.alt'], text: 'Take away' }, { keys: ['build.pick'], text: 'Take one like this' }, ...(pad && !onTop() ? size : []), ...(core.glass ? [] : [{ keys: ['sprint'], text: 'Put on top' }])];
       if (!inHand()) return [{ keys: ['panel.build.shelf'], text: 'Choose a thing' }];

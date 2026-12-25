@@ -4,7 +4,6 @@ import { signOf } from './signs.js';
 import { createStrip } from './strip.js';
 
 const ASK = 12;                        // frames between two questions to the tool whether its keys mean something else by now
-const STEP_MS = 1300;                  // so long the tools before and after have a name, once somebody goes through them
 const cap = word => word[0].toUpperCase() + word.slice(1);
 
 export function createBar(app, core) {
@@ -29,8 +28,8 @@ export function createBar(app, core) {
   // ── tools ─────────────────────────────────────────────────────────────
   const tools = h('div.build-tools', { role: 'toolbar', 'aria-label': 'Tools', onscroll: () => edges() });
   // A tool that is reached from inside another one, such as the stamp, has no button. While it is in the hand it is named here.
-  const doing = h('span.build-doing', { role: 'status', hidden: true });
-  let keys = [], stepping = 0;
+  const doing = h('span.build-doing', { role: 'status', hidden: true }), called = h('span.build-name', { 'aria-hidden': 'true' });
+  let keys = [];
   /** Where the row goes on beyond its edge, it fades out there. */
   function edges() {
     const over = tools.scrollWidth - tools.clientWidth;
@@ -41,26 +40,19 @@ export function createBar(app, core) {
   function drawTools() {
     keys = core.tools().filter(t => !t.hidden).map(tool => ({ tool, el: button('build-tool', tool.title, () => press(tool), icon(tool.icon), h('span', null, tool.title)) }));
     keys.forEach(({ tool, el }, i) => { if (i < 9) hint(el, tool.title, `build.tool${i + 1}`); });
-    tools.replaceChildren(doing, ...keys.map(k => k.el));
+    tools.replaceChildren(...keys.map(k => k.el), doing);
     markTool();
   }
   function markTool() {
     const now = core.tool(), at = keys.findIndex(k => k.tool === now), inside = !!now?.hidden;
     doing.hidden = !inside;
+    called.textContent = now?.title ?? '';
     root.classList.toggle('is-doing', inside);
     if (inside) { let text = ''; try { text = now.doing?.(); } catch (err) { app.log.error(`doing() of the build tool "${now.id}" failed`, err); } doing.replaceChildren(icon(now.icon), h('span', null, text || now.title)); tools.scrollLeft = 0; }
     keys.forEach(({ el }, i) => {
       el.setAttribute('aria-pressed', i === at);
-      el.classList.toggle('is-near', at >= 0 && keys.length > 2 && (i === (at + 1) % keys.length || i === (at + keys.length - 1) % keys.length));
       if (i === at) el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     });
-    edges();
-  }
-  /** Going through the tools one by one: for a moment the neighbours have names too, so one sees where the next press leads. */
-  function step() {
-    clearTimeout(stepping);
-    root.classList.add('is-stepping');
-    stepping = setTimeout(() => { root.classList.remove('is-stepping'); edges(); }, STEP_MS);
     edges();
   }
 
@@ -115,7 +107,7 @@ export function createBar(app, core) {
   const done = button('build-done', 'Stop building', () => core.stop(), h('span', null, 'Done'), keyCap('build.toggle')), next = keyCap('build.tool');
 
   const cabinet = h('div.build-cabinet.takes-clicks', null,
-    h('div.build-top', null, tools, next, held, h('div.build-steps', null, undo, redo), done),
+    h('div.build-top', null, tools, next, called, held, h('div.build-steps', null, undo, redo), done),
     h('div.build-row', null, h('div.build-styles', null, shape, h('div.build-dials', null, turn, tip)), h('div.build-slots', { role: 'toolbar', 'aria-label': 'Slots' }, slots.map(s => s.el)), shelf));
   const root = h('div.build-bar', null, strip.el, cabinet);
   strip.home = () => root.prepend(strip.el);
@@ -135,7 +127,6 @@ export function createBar(app, core) {
     },
     'build:tools': later(drawTools),
     'build:tool': ({ old }) => { later(markTool)(); if (old && core.tool() && !byHand) app.audio.play('ui:tab'); },
-    'build:step': later(step),
     'build:slots': later(() => {
       drawSlots(); drawStyle();
       if (core.slot !== lastSlot && !byHand) app.audio.play('ui:tab', { volume: 0.6 });

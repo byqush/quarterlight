@@ -14,16 +14,16 @@
 /* ── tools, the name of what is in the hand, taking back ─────────────────────────────────────────────────── */
 .build-top { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
 .build-tools { display: flex; gap: 2px; min-width: 0; }
-.build-cabinet .build-tool { --face: transparent; flex: none; height: 2.1rem; min-width: 2.3rem; padding: 0 0.5rem; gap: 0.4rem; color: var(--paper-dim); font: 600 var(--t-md)/1 var(--font-tight); }
+/* only the signs, all as wide as each other: whoever has learned where a tool is finds it there again. The name of the one in the hand has a place of its own */
+.build-cabinet .build-tool { --face: transparent; flex: none; width: 2.1rem; height: 2.1rem; padding: 0; color: var(--paper-dim); font: 600 var(--t-md)/1 var(--font-tight); }
 .build-cabinet .build-tool > span:last-child { display: none; }
+.build-name { flex: none; color: var(--paper); font: 600 var(--t-md)/1 var(--font-tight); white-space: nowrap; }
+.is-doing .build-name { display: none; }
 .build-cabinet .build-tool[aria-pressed=true] { background: var(--ember); color: var(--on-ember); }
-.build-cabinet .build-tool[aria-pressed=true] > span:last-child { display: inline; }
-.build-bar.is-stepping .build-tool.is-near > span:last-child { display: inline; }
-.build-bar.is-stepping .build-tool.is-near { color: var(--paper); }
-.build-bar:is(.is-stepping, .is-doing) .build-held { display: none; }
+.build-bar.is-doing .build-held { display: none; }
 .build-steps { margin-left: auto; }
 /* a tool without a button of its own, named while it is in the hand */
-.build-doing { display: inline-flex; align-items: center; gap: 0.4rem; flex: none; height: 2.1rem; padding: 0 0.6rem; margin-right: 0.3rem; background: var(--ember); color: var(--on-ember); border-radius: var(--corner); font: 600 var(--t-md)/1 var(--font-tight); white-space: nowrap; }
+.build-doing { display: inline-flex; align-items: center; gap: 0.4rem; flex: none; height: 2.1rem; padding: 0 0.6rem; margin-left: 0.3rem; background: var(--ember); color: var(--on-ember); border-radius: var(--corner); font: 600 var(--t-md)/1 var(--font-tight); white-space: nowrap; }
 .build-doing[hidden] { display: none; }
 .build-held { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; padding: 0 0.35rem; color: var(--bulb); font: 600 var(--t-md)/1.2 var(--font-ui); }
 .build-steps { display: flex; gap: 2px; flex: none; }
@@ -67,7 +67,7 @@
 .build-strip-name { display: none; }
 .build-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; max-width: 100%; text-shadow: none; }
 /* On a wide screen it may reach a little beyond the bar: with a gamepad the signs are long, and two lines would lie over the feet of the player. */
-@media (min-width: 1200px) { .build-strip { width: max-content; max-width: min(62rem, calc(100vw - 4rem)); } }
+@media (min-width: 1200px) { .build-strip { width: max-content; max-width: min(68rem, calc(100vw - 4rem)); } }
 .build-strip button.build-key { --face: var(--ink); --face-hi: var(--plate-hi); min-height: 0; height: 1.95rem; margin: 0; padding: 0 0.6rem 0 0.35rem; gap: 0.4rem; border: 1px solid var(--line); box-shadow: none; font: 500 var(--t-sm)/1 var(--font-ui); white-space: nowrap; touch-action: none; }
 .build-strip button.build-key:active { transform: none; box-shadow: none; background: var(--plate-hi); }
 .build-strip button.build-key[aria-pressed=true] { border-color: var(--bulb); box-shadow: inset 0 0 0 1px var(--bulb); font-weight: 600; }
@@ -99,15 +99,14 @@
 @media (min-width: 761px) and (min-height: 481px) {
   .build-bar { container-type: inline-size; width: min(52vw, 45rem); }
 }
-/* while something is carried, its name takes the room of two tools */
+/* what is carried has a long name */
 @container (max-width: 45rem) {
   .is-doing .build-top > .build-cap { display: none; }
-  .is-doing .build-tool.build-tool { min-width: 2rem; padding: 0 0.35rem; }
 }
 @container (max-width: 42rem) {
   .build-top { gap: 0.25rem; }
   .build-top > .build-cap { display: none; }
-  .build-cabinet .build-tool { min-width: 2rem; padding: 0 0.35rem; }
+  .build-cabinet .build-tool { width: 2rem; }
   .build-cabinet .build-step { width: 2rem; }
 }
 @container (max-width: 37rem) {
@@ -118,8 +117,8 @@
   .build-steps { order: 3; }
   .build-cabinet .build-step { height: 1.8rem; }
   .is-doing .build-tools { gap: 1px; }
-  .is-doing .build-tool.build-tool { min-width: 1.6rem; padding: 0 0.2rem; }
-  .is-doing .build-doing { padding: 0 0.4rem; margin-right: 0.1rem; }
+  .is-doing .build-tool.build-tool { width: 1.6rem; }
+  .is-doing .build-doing { padding: 0 0.4rem; margin-left: 0.1rem; }
   /* the plate of the brush or the ground reaches down beside the strip then: the strip stays left of it */
   #ui:has(:is(.build-co, .terrain-ground):not([hidden])) .build-strip { max-width: calc(100vw - 33rem); }
 }
@@ -134,12 +133,11 @@
   .build-top, .build-row { display: contents; }
   /* Nine signs fit beside each other from 390 px on; the name of the tool stands at the beginning of the strip. Where they do not fit, the row fades out. */
   .build-tools { grid-area: 1 / 1 / 2 / 4; gap: 0; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
-  .build-cabinet .build-tool { flex: 1 0 2.4rem; min-width: 2.4rem; padding: 0; height: var(--touch); }
-  .build-cabinet .build-tool.build-tool > span:last-child { display: none; }
-  .build-doing { height: var(--touch); }
+  .build-cabinet .build-tool { flex: 1 0 2.4rem; height: var(--touch); }
+  .build-doing { order: -1; height: var(--touch); margin: 0 0.3rem 0 0; }
   .build-strip-name { display: inline-flex; align-items: center; padding: 0 0.6rem; background: var(--ember); color: var(--on-ember); border-radius: var(--corner); font: 600 var(--t-md)/1 var(--font-tight); }
   .is-doing .build-strip-name { display: none; }
-  .build-held, .build-done, .build-cap { display: none; }
+  .build-name, .build-held, .build-done, .build-cap { display: none; }
   .build-styles { grid-area: 2 / 1; }
   .build-steps { grid-area: 2 / 2; justify-content: center; }
   .build-shelf-key { grid-area: 2 / 3; }
@@ -164,6 +162,7 @@
   .build-slots { gap: 2px; }
   .build-held, .build-under, .build-done, .build-cap { display: none; }
   .build-tools { overflow-x: auto; scrollbar-width: none; flex: 1 1 0; }
+  .build-doing { order: -1; margin: 0 0.3rem 0 0; }
   .build-style img { height: 100%; }
   .build-tag { top: calc(50% + 1.2rem); }
 }

@@ -9,6 +9,7 @@ import { LEAD_MS, POUR_MS, Progress, REACH, gapTo, packBits, pourSize, standsIn,
 const LAG_REACH = 2.5;                   // the body may be a little farther than the server thinks
 const TELL_MS = 200;                     // news about one site are sent at most this often
 const NAMES = 24, SHOWN = 8;             // names on a stone, and on the plate while people pour
+const FRESH = 200;                       // so many deeds are remembered while the disk is slow
 const STONE = { away: 1.3, width: 1.5, height: 1.45, up: 3, down: 8 };
 const SIDES = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
@@ -20,6 +21,7 @@ export function createSites(k, library) {
       x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL, side INTEGER NOT NULL, helpers TEXT NOT NULL DEFAULT '{}', finale INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
     ) STRICT`,
     'CREATE INDEX build_sites_world ON build_sites (world_id, created)',
+    "ALTER TABLE build_sites ADD COLUMN fresh TEXT NOT NULL DEFAULT '[]'",
   ]);
   let pouring = null;                               // the site whose pour is changing blocks right now: that work is written down there
 
@@ -47,13 +49,31 @@ export function createSites(k, library) {
   }
 
   // ── keeping ─────────────────────────────────────────────────────────────
-  const save = site => db.run('UPDATE build_sites SET helpers = ?, finale = ? WHERE id = ?', JSON.stringify(site.helpers), site.finale, site.id);
-  function credit(site, userId, n) {
+  // The world writes its blocks about once a second, and this row is written at once. So the row also holds what was done since the last blocks went to
+  // the disk, site.fresh: [how many blocks were left then, who, how many of theirs]. After a crash that shows whose blocks are gone, and the names go with them.
+  const save = site => db.run('UPDATE build_sites SET helpers = ?, finale = ?, fresh = ? WHERE id = ?', JSON.stringify(site.helpers), site.finale, JSON.stringify(site.fresh.map(f => f.slice(0, 3))), site.id);
+  function note(site, room, userId, n) {
+    const { fresh } = site;
+    while (fresh.length && (fresh.length >= FRESH || room.saved(fresh[0][3]))) fresh.shift();
+    if (n || fresh.length) fresh.push([site.rooms.get(room).left, userId, n, k.now()]);
+  }
+  function credit(site, room, userId, n) {
     const name = k.users.get(userId)?.name;
     if (!name || n <= 0) return;
     const mine = site.helpers[userId] ??= { name, n: 0 };
     mine.name = name; mine.n += n;
+    note(site, room, userId, n);
     save(site);
+  }
+  /** Takes back what never reached the disk: more is missing in the world than after it was done. */
+  function settle(site, left) {
+    let lost = false;
+    for (let last; (last = site.fresh.at(-1)) && last[0] < left; lost = true) {
+      const [, id, n] = site.fresh.pop(), mine = site.helpers[id];
+      if (mine && (mine.n -= n) <= 0) delete site.helpers[id];
+    }
+    site.fresh = [];
+    if (lost) site.finale = 0;                                                      // it was complete, and is not any more
   }
   function forget(site, why) {
     site.timer?.();
@@ -63,12 +83,13 @@ export function createSites(k, library) {
   }
   const siteOf = r => ({
     id: r.id, worldId: r.world_id, blueprintId: r.blueprint_id, title: r.title, byId: r.by_id, byName: r.by_name, clip: unpackClip(JSON.parse(r.clip)), at: [r.x, r.y, r.z], side: r.side,
-    helpers: JSON.parse(r.helpers), finale: r.finale, created: r.created, rooms: new Map(), told: 0, timer: null, ending: false,
+    helpers: JSON.parse(r.helpers), fresh: JSON.parse(r.fresh ?? '[]'), finale: r.finale, created: r.created, rooms: new Map(), told: 0, timer: null, ending: false,
   });
   const enter = (site, room) => site.rooms.set(room, new Progress(site.clip, site.at, readerOf(room)));
 
   function watch(room) {
     let sites = worlds.get(room.world.id);
+    const known = Boolean(sites);
     if (!sites) {
       const rows = db.all('SELECT * FROM build_sites WHERE world_id = ? ORDER BY created', room.world.id);
       worlds.set(room.world.id, sites = new Map());
@@ -76,6 +97,7 @@ export function createSites(k, library) {
     }
     for (const site of [...sites.values()]) {
       enter(site, room);
+      if (!known) settle(site, site.rooms.get(room).left);
       if (site.finale) ending(site);                                                // the server went down, or everybody left, while it rose
       else if (site.rooms.get(room).left === 0) finish(site);
     }
@@ -103,7 +125,8 @@ export function createSites(k, library) {
         }
       }
       if (!moved || site.finale || pouring === site) continue;
-      if (userId && right) credit(site, userId, right);                             // placed by hand is helping too
+      if (userId && right) credit(site, room, userId, right);                       // placed by hand is helping too
+      else if (site.fresh.length) { note(site, room, '', 0); save(site); }
       if (site.rooms.get(room)?.left === 0) finish(site); else tell(site);
     }
   });
@@ -204,7 +227,7 @@ export function createSites(k, library) {
   k.net.on(MSG.POUR, { schema: { site: 'id', at: 'vec3' }, rate: [70, 10], room: true }, ({ user, room, player }, d) => {
     const site = need(room, d.site), progress = site.rooms.get(room), now = k.now();
     if (site.finale) k.fail('It is complete. Look up.');
-    if (now - (player.data.buildPouredAt ?? -Infinity) < POUR_MS) k.fail('One pour at a time. Wait a moment, then pour again.');
+    if (now - (player.data.buildPouredAt ?? -Infinity) < POUR_MS) return { placed: 0, left: progress.left };          // after a bump in the line two arrive together, and nobody did anything wrong
     if (gapTo(site.at, site.clip.size, player.x, player.y, player.z) > REACH + LAG_REACH) k.fail('That is too far away. Come closer to the light.');
     player.data.buildPouredAt = now;
     const people = [...room.players.values()].filter(p => gapTo(site.at, site.clip.size, p.x, p.y, p.z) < 1);
@@ -216,7 +239,7 @@ export function createSites(k, library) {
     pouring = site;
     try { room.edit(cells, { by: user.id }); } finally { pouring = null; }
     const placed = before - progress.left;
-    credit(site, user.id, placed);
+    credit(site, room, user.id, placed);
     if (progress.left === 0) finish(site); else tell(site);
     return { placed, left: progress.left };
   });

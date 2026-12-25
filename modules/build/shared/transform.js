@@ -73,6 +73,14 @@ export function holdAt(size, at, normal, lift, world, eye = null) {
     return Math.max(0, Math.min(world[i] - n, v + (i === 1 ? lift : 0)));
   });
 }
+/**
+ * The same corner, pushed so many cells away from whoever holds it, or nearer to them when `deep` is below zero: into the wall it hangs at, and over a floor
+ * the way somebody looks. It never leaves the world.
+ */
+export function pushAt(at, size, normal, look, deep, world) {
+  const flat = normal[1] !== 0, axis = flat ? (Math.abs(look[0]) > Math.abs(look[2]) ? 0 : 2) : normal[0] ? 0 : 2, sign = flat ? Math.sign(look[axis]) || 1 : -normal[axis];
+  return at.map((v, i) => (i === axis ? Math.max(0, Math.min(world[i] - size[i], v + sign * deep)) : v));
+}
 const SMALL = 4;                         // up to this many metres it hangs around the crosshair
 /** How far something large stays from the feet: at arm's length one sees a cottage, but of a lighthouse only a wall around oneself. */
 const standOff = ([w, h, d]) => Math.max(2.5, Math.max(w, d) * 0.45, h * 0.22);
@@ -224,6 +232,9 @@ export function snapCentre(kind, x, z, size) {
   }
   return { a, b };
 }
+
+/** Does one of the mirrors of this kind run through the middle of a block and not between two? Only an axis that has a mirror counts. */
+export const splits = ({ kind, a, b }) => (kind !== 'z' && a % 2 !== 0) || (kind !== 'x' && b % 2 !== 0);
 
 /** (cells) -> cells with their reflections. What was drawn by hand always wins over a reflection, and no cell is named twice. */
 export function reflector({ kind, a, b }, size) {

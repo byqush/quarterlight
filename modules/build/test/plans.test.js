@@ -212,7 +212,7 @@ test('two people, one without the right to build, raise a building together', as
   await refused(bob.request(MSG.POUR, { site: site.id, at: near }), /too far away/);
   body.teleport(...near); await rest(100);
   assert.equal((await bob.request(MSG.POUR, { site: site.id, at: near })).placed, 1);
-  await refused(bob.request(MSG.POUR, { site: site.id, at: near }), /One pour at a time/);
+  assert.equal((await bob.request(MSG.POUR, { site: site.id, at: near })).placed, 0, 'two that arrive together after a bump in the line are one pour, and no reproach');
   await rest(POUR_MS + 20);
 
   // the two take turns until it stands
@@ -261,6 +261,31 @@ test('a half-poured site survives a restart, and calling off leaves the blocks',
   assert.ok(count() > 0); const before = count();
   await bob.request(MSG.CALL_OFF, { site: next.id }); await rest(100);
   assert.equal(count(), before); assert.equal(s.kernel.db.get('SELECT count(*) AS n FROM build_sites').n, 0);
+});
+
+test('after a power cut the names on a Raising fit its blocks', async t => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'quarterlight-plans-')), copies = [], servers = [];
+  t.after(async () => { for (const q of servers) await q.stop(); for (const dir of [data, ...copies]) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+  const s = await server({ only: ONLY, data }); servers.push(s);
+  /** What the disk holds at this moment, and a server that begins with it. */
+  const cut = async slug => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'quarterlight-plans-')); copies.push(dir);
+    fs.cpSync(data, dir, { recursive: true });
+    const q = await server({ only: ONLY, data: dir }); servers.push(q);
+    const bob = await q.client({ name: 'Bob' }); await bob.enter(slug);
+    return (await bob.next(MSG.SITE_NEWS)).site;
+  };
+  const { w, room } = await world(s), ann = await s.client({ name: 'Ann' }); await ann.enter(w.slug);
+  const [p] = room().players.values(), near = [p.x, p.y, p.z], at = [Math.floor(p.x) + 3, FLOOR, Math.floor(p.z)];
+  const { site } = await ann.request(MSG.RAISE, { id: (await save(ann, 'Row', wall(8))).id, at, turns: 0, mirror: '' }), pour = async n => { for (let i = 0; i < n; i++) { await ann.request(MSG.POUR, { site: site.id, at: near }); await rest(POUR_MS + 15); } };
+  /** The last of these pours is not on the disk yet when this comes back, the others are. */
+  const until = async n => { await rest(POUR_MS + 15); await pour(n - 1); while (!room().saved()) await rest(30); await ann.request(MSG.POUR, { site: site.id, at: near }); assert.equal(room().saved(), false); };
+  await until(4);
+  const first = await cut(w.slug);
+  assert.deepEqual([first.left, first.helpers[0].n], [5, 3], 'who has poured 3 of the blocks that stand is named with 3');
+  await until(4);
+  const last = await cut(w.slug);
+  assert.deepEqual([last.left, last.helpers[0].n, last.finale], [1, 7, 0], 'a building with a hole does not rise');
 });
 
 test('a server that goes down while a building rises finishes it when it is back', async t => {

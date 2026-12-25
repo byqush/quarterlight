@@ -335,8 +335,24 @@ export function createHistory(app, core, sounds) {
     }
   }
 
+  // ── steps of other modules ────────────────────────────────────────────
+  // A whole game is neither cells nor things of mine: the server put it down, and only its module knows the way back. Such an entry carries
+  // own: { kind, data }. The data is plain, so that the step outlives F5 like every other one.
+  const kinds = new Map();                // kind -> { back(data), forth(data) }: promises. false: there is no way any more, and that has been said
+  async function swingOwn(step, back) {
+    const { kind, data } = step.entry.own, here = trip;
+    let done = false, error = null;
+    try { done = await kinds.get(kind)?.[back ? 'back' : 'forth'](data) !== false; } catch (err) { error = err.message; }
+    if (here !== trip || done) return;
+    undos = undos.filter(s => s !== step);
+    redos = redos.filter(s => s !== step);
+    if (error) { (back ? undos : redos).push(step); say(error, 'warn'); }       // refused for now: it stays the next one in line
+    news();
+  }
+
   // ── one press of the key ──────────────────────────────────────────────
   async function run({ step, back, rest = false }) {
+    if (step.entry.own) { await swingOwn(step, back); return; }
     const here = trip, told = { stay: 0, names: new Set(), room: null, things: 0, gone: 0, error: null, again: false, shut: false, box: { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] } };
     const slow = setTimeout(() => { if (here === trip) say('One moment, the last step is still being finished.'); }, 900), ready = await settle(step);
     clearTimeout(slow);
@@ -476,6 +492,15 @@ export function createHistory(app, core, sounds) {
         redos = [];
         trim();
         news();
+      },
+      /** For other modules: ways('logic.kit', { back, forth }) -> { push(label, data), drop(fits) }. drop: these were taken back somewhere else. */
+      ways(kind, way) {
+        kinds.set(kind, way);
+        const others = fits => s => s.entry.own?.kind !== kind || !fits(s.entry.own.data);
+        return {
+          push(label, data) { undos.push({ entry: { id: 0, label, at: Date.now(), cells: [], things: [], ops: [], done: Promise.resolve(), own: { kind, data } }, n: ++seq, sum: null, things: null }); redos = []; trim(); news(); },
+          drop(fits) { undos = undos.filter(others(fits)); redos = redos.filter(others(fits)); news(); },
+        };
       },
       undo: () => turn(true),
       redo: () => turn(false),

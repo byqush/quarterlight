@@ -39,12 +39,13 @@ export function signsFor(app, keys = []) {
   return keys.flatMap(key => signsOf(app, key));
 }
 
-/** The signs of one key of an entry, a list. Plain words such as "Shift" and "Wheel" stand for themselves; on a gamepad the wheel is two buttons. 'sprint' is the key one runs with. */
+const MOVES = { sprint: 'Shift', jump: 'Space', crouch: 'C' };
+/** The signs of one key of an entry, a list. Plain words such as "Shift" and "Wheel" stand for themselves; on a gamepad the wheel is two buttons. 'sprint', 'jump' and 'crouch' are the keys one moves with. */
 export function signsOf(app, key) {
   const { input } = app, pad = input.device === 'pad';
   if (key === 'Wheel' && pad) return [input.glyph('build.prev'), input.glyph('build.next')];
   if (key === 'Wheel' && bareSign(input, 'build.prev')) return [bareSign(input, 'build.prev'), bareSign(input, 'build.next')];
-  if (key === 'sprint') return [input.glyph('sprint') || 'Shift'];
+  if (Object.hasOwn(MOVES, key)) return [input.glyph(key) || MOVES[key]];
   if (!isAction(key)) return [key];
   const bare = bareSign(input, key);
   if (bare) return [bare];

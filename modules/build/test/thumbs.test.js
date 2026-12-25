@@ -272,7 +272,7 @@ test('a block out of a wall, and the window goes into the hole that was tapped',
 
 test('no button moves away from a thumb, the switch never hides on its wrong half, and the ring fills with reduced motion too', { timeout: 120000 }, async () => {
   await studio(async ({ page, app }) => {
-    const { tap, press, lift } = await hands(page), wait = ms => page.waitForTimeout(ms);
+    const { tap, press, lift, swipe } = await hands(page), wait = ms => page.waitForTimeout(ms);
     await tap(500, 20);
     const left = () => page.evaluate(() => Math.round(document.querySelector('.build-thumb-large.is-tools').getBoundingClientRect().left)), use = async id => { await app((a, t) => a.use('build').use(t), id); await wait(350); };
     const button = async text => { const b = (await buttons(page)).find(q => q.text === text); assert.ok(b, `${text} is there`); await tap(b.x + b.w / 2, b.y + b.h / 2); await wait(300); };
@@ -288,6 +288,11 @@ test('no button moves away from a thumb, the switch never hides on its wrong hal
     assert.equal(await lit(), 'main', 'one tap chooses the paint, and then one paints');
     await button('Paint with this'); await button('Options'); await button('Roughen'); await button('Close');
     assert.equal(await lit(), 'main', 'there is no other half any more, so nobody is left on it');
+    await button('Options');
+    const from = (await buttons(page)).find(b => b.text === 'Done');
+    await swipe([from.x + from.w / 2, from.y + from.h / 2], [from.x - 80, from.y + 50], 200); await wait(300);
+    await button('Close');
+    assert.equal(await app(() => document.querySelector('.build-tray').hidden), true, 'a finger that glided off another button before does not take Close away');
     await use('blocks');
 
     await page.evaluate(() => document.querySelector('#ui').classList.add('calm'));

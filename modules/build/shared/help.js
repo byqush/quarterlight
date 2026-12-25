@@ -29,12 +29,12 @@ export const HELP = [
       + '- Earth: raises, lowers, smooths and flattens the ground.\n'
       + '- Ground: paints and roughens the ground, or lets rain wear it down.\n'
       + '- Wires: connects machines, so that a button opens a door.\n\n'
-      + '[[build.copy]] copies what is selected, [[build.cut]] cuts it out and [[build.paste]] hangs it at your crosshair until you put it down. The first corner of a selection is the block you click: click the ground and the ground comes along.',
+      + '[[build.copy]] copies what is selected, [[build.cut]] cuts it out and [[build.paste]] hangs it at your crosshair until you put it down. At a wall you can push it in: the line above the bar says how. The first corner of a selection is the block you click: click the ground and the ground comes along.',
   },
   {
     id: 'build:plans', title: 'Blueprints and Raisings', group,
     body: 'A blueprint is a building you can carry from world to world. Some are there already, under "Ready-made". To make one, select something you have built and choose "Keep as blueprint". It stays yours alone until you switch on "Everybody may use it".\n\n'
-      + '"Put it down" hangs it in front of you: turn it, move it up or down, press [[build.main]], and it stands. With a keyboard, the line above the bar says how to keep it in your hand for another one. Where it turns red, the marquee is in the way.\n\n'
+      + '"Put it down" hangs it in front of you: turn it, move it up or down, push it away or pull it nearer, press [[build.main]], and it stands. With a keyboard, the line above the bar says how to keep it in your hand for another one. Where it turns red, the marquee is in the way.\n\n'
       + '"Raise it together" sets it into the world as a ghost of light. Everybody who comes by can hold [[interact.use]] near it and pour in blocks, even people who may not build there. Blocks placed by hand count as well. A red frame on the ground means that somebody stands where blocks belong. The last few that are missing are framed in yellow.\n\n'
       + 'With the last block the whole building rises in light, layer by layer, and a cornerstone keeps the names of all who helped. A Raising stands until it is done, or until the one who started it, or the owner of the world, calls it off. If the one who started it may no longer build there, it rests: then only somebody who may build can go on with it.\n\n'
       + 'Nobody can set a cornerstone by hand. If you take one away, [[build.undo]] brings it back with all its names, as long as you stay in that world.',

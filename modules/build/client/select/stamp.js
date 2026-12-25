@@ -4,7 +4,7 @@
 // confirm(at, turns, mirror): called instead of building. at: lowest corner; quarter turns first, then the mirror '', 'x' or 'z'.
 import { countCells } from '../../shared/clip.js';
 import { sizeText } from '../../shared/volume.js';
-import { boxAt, holdAt, isLarge, lowerPart, shapeClip, swallows, turnsAfter } from '../../shared/transform.js';
+import { boxAt, holdAt, isLarge, lowerPart, pushAt, shapeClip, swallows, turnsAfter } from '../../shared/transform.js';
 import { FAR, LIMIT, TONE } from '../../shared/ids.js';
 import { marqueeInTheWay, overMarquee } from '../marquee.js';
 
@@ -17,9 +17,9 @@ const CHECK = 200, SAID = 1700;                  // ms between two looks whether
 
 export function createStamp(app, core, label, work, mirrors) {
   const { aim, frames } = core;
-  let job = null, clip = null, part = null, turns = 0, mirror = '', lift = 0, at = null, busy = false, last = 0;
+  let job = null, clip = null, part = null, turns = 0, mirror = '', lift = 0, deep = 0, at = null, busy = false, last = 0;
   let wrong = false, asked = 0, saidAt = -Infinity;        // the marquee is in the way, when that was found out, and when a click was told so
-  const eye = { x: 0, y: 0, z: 0, dir: aim.dir };
+  const eye = { x: 0, y: 0, z: 0, dir: aim.dir };           // lift: blocks up. deep: blocks into the wall it hangs at
   let base = null, drawn = '', drawnAt = 0, words = '', more = '';
 
   function form() {
@@ -40,22 +40,23 @@ export function createStamp(app, core, label, work, mirrors) {
   /**
    * Where it hangs now. Somebody who has just chosen a house mostly looks at the horizon, where nothing is within reach: then a building stands on
    * the ground a few steps ahead, so that it is seen at once and can be put down right there. The same when it leans against a wall so near that
-   * whoever holds it would stand inside of it.
+   * whoever holds it would stand inside of it. From there the hand lifts it and pushes it on, also into other blocks: a row of windows belongs into its wall.
    */
   function hang() {
     const { size } = app.voxels.world, p = app.player, on = where(), ahead = job.once || core.glass;
     eye.x = p.x; eye.y = p.y; eye.z = p.z;
     if (on.kind !== 'none' && (on.inside || !ahead)) {
       const near = on.inside ? holdAt(clip.size, on.at, on.normal, lift, size, eye) : null;
-      if (!near || !job.once || on.normal[1] !== 0 || !isLarge(clip.size) || !swallows(near, clip.size, eye)) return near;
+      if (!near || !job.once || on.normal[1] !== 0 || !isLarge(clip.size) || !swallows(near, clip.size, eye)) return pushed(near, on.normal);
       footing(on.at[0] + 0.5, on.at[1] + 0.5, on.at[2] + 0.5, LIMIT.reach);
-      return holdAt(clip.size, ground, UP, lift, size, eye);
+      return pushed(holdAt(clip.size, ground, UP, lift, size, eye), UP);
     }
     const long = Math.hypot(aim.dir[0], aim.dir[2]);
     if (!ahead || long < 1e-3) return null;
     if (!AHEAD.some(far => footing(p.x + aim.dir[0] / long * far, p.y + 3, p.z + aim.dir[2] / long * far))) footing(p.x + aim.dir[0] / long * AHEAD[0], p.y, p.z + aim.dir[2] / long * AHEAD[0]);
-    return holdAt(clip.size, ground, UP, lift, size, eye);
+    return pushed(holdAt(clip.size, ground, UP, lift, size, eye), UP);
   }
+  const pushed = (corner, normal) => (corner && deep ? pushAt(corner, clip.size, normal, aim.dir, deep, app.voxels.world.size) : corner);
   /** Writes the free cell above the ground below a point into `ground`. False, and the height of the point itself, where there is none: over the sea, at the edge of an island. */
   function footing(x, y, z, far = BELOW) {
     above[0] = x; above[1] = y; above[2] = z;
@@ -148,7 +149,7 @@ export function createStamp(app, core, label, work, mirrors) {
     enter(data) {
       job = data?.clip ? data : core.clip ? { clip: core.clip, title: 'Copy' } : null;
       if (!job) { core.setTool('select'); return; }
-      turns = lift = 0; mirror = ''; at = null; busy = placed = wrong = false; pin.kind = 'none';
+      turns = lift = deep = 0; mirror = ''; at = null; busy = placed = wrong = false; pin.kind = 'none';
       wipe();
       form();
     },
@@ -170,7 +171,7 @@ export function createStamp(app, core, label, work, mirrors) {
         core.work = box;
         things();
         words = job.title && job.title !== 'Copy' ? `${job.title}, ${sizeText(box)}` : sizeText(box);
-        more = [lift && `${Math.abs(lift)} ${lift > 0 ? 'up' : 'down'}`, mirror && 'mirrored', !part.whole && 'shown in part'].filter(Boolean).join(', ');
+        more = [lift && `${Math.abs(lift)} ${lift > 0 ? 'up' : 'down'}`, deep && `${Math.abs(deep)} ${deep > 0 ? 'deeper' : 'nearer'}`, mirror && 'mirrored', !part.whole && 'shown in part'].filter(Boolean).join(', ');
       }
       for (let i = 0; i < 3; i++) { lo[i] = at[i]; hi[i] = at[i] + clip.size[i]; }
       if (wrong) { if (performance.now() - saidAt > SAID) label.show(lo, hi, marqueeInTheWay(app), '', 'rose', HELD); } else label.show(lo, hi, words, more, 'teal', HELD);
@@ -179,7 +180,12 @@ export function createStamp(app, core, label, work, mirrors) {
       if (!e.down || !job || (e.finger && e.button === 'main')) return;
       if (e.button === 'main') down(e.shift); else if (e.button === 'alt') core.setTool(home()); else core.pick?.();
     },
-    wheel(step) { lift = Math.max(-LIMIT.side, Math.min(LIMIT.side, lift - step)); app.audio.play('ui:hover'); return true; },
+    wheel(step, e) {
+      const next = Math.max(-LIMIT.side, Math.min(LIMIT.side, (e?.shift ? deep : lift) - step));
+      if (e?.shift) deep = next; else lift = next;
+      app.audio.play('ui:hover');
+      return true;
+    },
     key(name, pressed) {
       if (!['turn', 'turnBack', 'extra', 'up', 'down', 'paste'].includes(name)) return false;
       if (!pressed || !job) return true;
@@ -195,7 +201,7 @@ export function createStamp(app, core, label, work, mirrors) {
     },
     hud: () => [
       { keys: ['build.main'], text: job?.confirm ? 'Set the ghost here' : job?.from ? 'Put it here' : 'Put down', press: 'build.main' }, { keys: ['build.turn'], text: 'Turn', press: 'build.turn' }, { keys: ['build.extra'], text: 'Mirror', press: 'build.extra' },
-      { keys: ['Wheel'], text: 'Height' }, ...(job?.once && !job.confirm && app.input.device === 'keys' ? [{ keys: ['Shift', 'build.main'], text: 'Several', press: false }] : []), { keys: ['build.alt'], text: job?.confirm || job?.from ? 'Leave it' : core.glass ? 'Enough' : 'Done', press: 'build.alt' },
+      { keys: ['Wheel'], text: 'Height' }, { keys: ['Shift', 'Wheel'], text: 'Depth' }, ...(job?.once && !job.confirm && app.input.device === 'keys' ? [{ keys: ['Shift', 'build.main'], text: 'Several', press: false }] : []), { keys: ['build.alt'], text: job?.confirm || job?.from ? 'Leave it' : core.glass ? 'Enough' : 'Done', press: 'build.alt' },
     ],
   });
 

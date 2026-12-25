@@ -1,6 +1,7 @@
 // The brush: hold and paint with blocks. Four ways (add, carve, paint, replace), three forms, any size up to LIMIT.brush.
 // One stroke, from pressing to letting go, is one step of the history.
 import { SHAPE_NAMES } from '../../../../shared/cells.js';
+import { groundUnder } from '../../shared/ground.js';
 import { FAR, LIMIT, TONE } from '../../shared/ids.js';
 import { clipBox } from '../../shared/volume.js';
 import { bodiesNow, bodyIn } from '../bodies.js';
@@ -52,8 +53,10 @@ export function createBrush(app, core, { redraw }) {
     let cells = spread(c, brushOffsets(FORMS[form].id, size, axis), cell, []);
     if (core.symmetry) cells = core.symmetry(cells);
     cells = brushCells(cells, what, { world, info, from, blocked: blocker() });
-    app.voxels.ghost(GHOST, outside(cells, what), { ok: what !== 'carve' });
+    app.voxels.ghost(GHOST, outside(cells, what).concat(under(cells, what)), { ok: what !== 'carve' });
   }
+  /** The ground that is filled under what is added, as the tool Blocks does it. */
+  const under = (cells, what) => (what === 'add' ? groundUnder(app.voxels.world, app.voxels.info, cells) : []);
   /** Only what the eye can reach: a large ball is a thousand times cheaper to show without its inside. */
   function outside(cells, what) {
     const { world, info } = app.voxels, out = [];
@@ -108,6 +111,7 @@ export function createBrush(app, core, { redraw }) {
     const s = stroke, { info } = app.voxels, now = performance.now(), quiet = now - s.saidAt < SOUND_MS;
     const list = brushCells(core.symmetry ? core.symmetry(cells) : cells, s.what, { world: s.world, info, from: s.from, blocked: blocker() });
     if (!list.length) return true;
+    for (const v of under(list, s.what)) list.push(v);
     s.memory.note(list);
     if (!core.edit(list, { into: s.entry, quiet, mirror: false })) return false;          // no right to build any more: that has been said
     if (!quiet) s.saidAt = now;

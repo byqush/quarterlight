@@ -111,9 +111,13 @@ button.build-tile.is-lent { box-shadow: inset 0 0 0 1px var(--teal); }
 .build-ring.is-less { background: conic-gradient(var(--rose) var(--turn), var(--bezel) 0); }
 
 /* the words of the tools stand above the finger and not under it, and never outside the picture */
-#ui.build-glass :is(.build-tag, .build-thing-tag) { left: clamp(7.6rem, var(--finger-x), 100vw - 7.6rem); top: max(4.2rem, var(--finger-y) - 6.2rem); right: auto; bottom: auto; transform: translateX(-50%); }
+#ui.build-glass :is(.build-tag, .build-thing-tag) { left: 0; top: max(4.2rem, var(--finger-y) - 6.2rem); right: auto; bottom: auto; transform: translateX(clamp(0.6rem, var(--finger-x) - 50%, 100vw - 100% - 0.6rem - var(--build-right))); }
+/* they end before the keys of the dock, and on a phone lying down before a message that is being read */
+#ui { --build-right: 0px; }
+#ui.build-glass[data-shape=tall] { --build-right: var(--dock, 0px); }
+#ui.build-glass[data-shape=wide]:has(.toasts > .toast) { --build-right: calc(50vw - 0.6rem); }
 /* a refusal has more words than a size: it stands in the middle and may take a second line */
-#ui.build-glass .build-tag.is-no { left: 50%; width: max-content; max-width: calc(100vw - 1.5rem); flex-wrap: wrap; white-space: normal; }
+#ui.build-glass .build-tag.is-no { width: max-content; max-width: calc(100vw - 1.2rem - var(--build-right)); flex-wrap: wrap; white-space: normal; transform: translateX(calc((100vw - var(--build-right)) / 2 - 50%)); }
 
 #ui.build-glass .layer.is-banner { translate: 0 3.6rem; }          /* a badge does not cover the way back and the way out */
 #ui.build-glass[data-screen=small] .build-thing-plate { display: none; }          /* it would lie on the arrows; the words at the finger say the same numbers */

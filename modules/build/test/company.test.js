@@ -13,6 +13,7 @@ import { boxCells } from '../shared/volume.js';
 import { createEdit } from '../client/edit.js';
 import { OFFLINE, createLine } from '../client/line.js';
 import { condense, createHistory } from '../client/company/history.js';
+import { pack, unpack } from '../client/company/remember.js';
 import { brushCells, brushOffsets, cast, createMemory, createPath } from '../client/company/stroke.js';
 
 const RED = makeCell(3), BLUE = makeCell(2), GREEN = makeCell(1, 1, 2);
@@ -241,6 +242,37 @@ test('a thing that somebody else has moved stays where it is', async () => {
     });
     ann.history.undo(); await ann.history.quiet();
     assert.match(ann.toasts.at(-1), /no longer there/, 'somebody took it away: the key does nothing, so it says so');
+  });
+});
+
+test('a step of another module is taken back in its turn, by its own way, and outlives F5', async () => {
+  await studio(async (s, world) => {
+    const ann = await builder(s, world, 'Ann'), wall = () => wallOf(ann.cells).filter(c => c === RED).length, did = [], press = async key => { ann.history[key](); await ann.settled(); };
+    let answer = () => true;
+    const way = { back: d => { did.push(['back', d.id]); return answer(); }, forth: d => { did.push(['forth', d.id]); return answer(); } }, games = ann.history.ways('game', way);
+    ann.core.edit(boxCells(WALL, RED)); await ann.settled();
+    games.push('Hold the Lamp', { id: 1 });
+    await press('undo');
+    assert.deepEqual([did, wall()], [[['back', 1]], 80], 'the game goes, the wall stays');
+    await press('redo'); await press('undo'); await press('undo');
+    assert.deepEqual([did.length, wall()], [3, 0], 'and then the wall');
+    await press('redo');
+
+    answer = () => Promise.reject(new Error('Not now.'));
+    await press('redo');
+    assert.deepEqual([ann.toasts.at(-1), ann.history.redos], ['Not now.', 1], 'refused: it is still there to be brought back');
+    games.push('Hold the Lamp', { id: 2 });
+    await press('undo');
+    assert.deepEqual([ann.history.undos, wall()], [2, 80], 'refused: nothing else goes in its place');
+    const kept = unpack(pack({ me: 'ann', world: 'w', undos: [{ entry: { label: 'Game', at: 1, cells: [], things: [], own: { kind: 'game', data: { id: 2 } } } }], redos: [] }), { me: 'ann', world: 'w' });
+    assert.deepEqual(kept.undos[0].entry.own, { kind: 'game', data: { id: 2 } });
+    answer = () => false;
+    await press('undo');
+    assert.deepEqual([ann.history.undos, ann.history.redos, wall()], [1, 0, 80], 'no way back any more: the step is gone, and the wall waits for the next press');
+    games.push('Hold the Lamp', { id: 3 });
+    games.drop(d => d.id === 3);
+    await press('undo');
+    assert.deepEqual([did.at(-1), wall()], [['back', 2], 0], 'taken back in the panel: the key goes on to the wall');
   });
 });
 

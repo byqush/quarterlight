@@ -51,6 +51,8 @@ export default {
       get blueprints() { return core.blueprints; },
       /** Where a place lies in the mirrors that stand now: a flat list of x, y, z, 1 and so on, the place itself first. */
       symmetry: ([x, y, z]) => (core.symmetry ? core.symmetry([x, y, z, 1]) : [x, y, z, 1]),
+      /** ways('logic.kit', { back(data), forth(data) }) -> { push(label, data), drop(fits) }: what another module does to the world, as one step that can be taken back. */
+      ways: (kind, way) => core.history.ways?.(kind, way) ?? null,
       /** For tools of other modules: where the crosshair rests, frames of light, handles, and edits that can be taken back. */
       /** say('Look at the ground close to you.'): why a click did nothing, right under the crosshair. One sentence, in the voice of all tools. */
       say: text => core.say(text),

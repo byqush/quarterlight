@@ -175,6 +175,8 @@ export function createSites(app, core, finale) {
     asked = true; lastPour = now;
     const e = app.player.eye(), l = app.player.look();
     try { await net.request(MSG.POUR, { site: site.view.id, at: [e[0] + l[0] * 3, e[1] + l[1] * 3, e[2] + l[2] * 3] }); } catch (err) {
+      // Between two connections the line at the edge says what is wrong. Whoever still holds the key goes on pouring as soon as it is back.
+      if (err.offline || !net.online) { held = performance.now() + AGAIN; asked = false; return; }
       const waits = flow === site && !site.startAt && onlyFeet(site);
       if (flow === site && !site.startAt && !told) { app.ui.toast(err.message, { kind: 'warn' }); app.audio.play('ui:error'); }
       if (waits) { held = performance.now() + AGAIN; told = true; } else stop();
@@ -244,7 +246,7 @@ export function createSites(app, core, finale) {
     /** The site one stands at, or null: { view, gap, pouring, rising, away }. away: who stands where blocks belong, [{ me, name }]. */
     nearest(within) {
       const best = nearest(within);
-      return best && { view: best.view, gap: gapOf(best), pouring: flow === best && performance.now() >= held, rising: best.startAt > 0, away: best.away };
+      return best && { view: best.view, gap: gapOf(best), pouring: flow === best && net.online && performance.now() >= held, rising: best.startAt > 0, away: best.away };
     },
   };
 }

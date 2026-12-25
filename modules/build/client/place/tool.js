@@ -1,6 +1,7 @@
 // The tool "Blocks". A click changes one block at once. Holding the button and looking elsewhere draws a rectangle in the plane of the
 // face where the press began; the wheel makes it thick. Both together are one entry of the history.
 import { SHAPE } from '../../../../shared/cells.js';
+import { groundUnder } from '../../shared/ground.js';
 import { FAR as SAY, LIMIT, TONE } from '../../shared/ids.js';
 import { orient } from '../../shared/orient.js';
 import { sizeOf, sizeText, volumeOf } from '../../shared/volume.js';
@@ -15,6 +16,7 @@ const LINGER_MS = 130;               // a preview stays until the real blocks ha
 const LOOK_MS = 200;                 // how often the preview at rest asks again who stands where and what the mirrors say
 const FAR = LIMIT.reach * 1.5;
 const FRESH = 64;                    // more cells than this do not get a second ghost of their own
+const NOTHING = { cells: [], under: [] };
 const PLAIN = new Set([SHAPE.CUBE, SHAPE.SLAB, SHAPE.POST, SHAPE.PLATE]);        // look the same however they are turned
 
 /** tag: { size(text, detail), say(text), hide() }, the words under the crosshair. feel: see feel.js. lesson: see lesson.js. redraw: the strip of the bar has to ask again. */
@@ -24,15 +26,26 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
   const going = new Set();               // ids of things that are being taken away
   let drag = null, mode = 0, lingers = 0, fresh = 0;
 
-  /** Where a click works: a flower or a tuft of grass in the crosshair comes first, then whatever stands behind it. */
-  const spot = () => gap.find() ?? aim.plant ?? front() ?? aim;
+  /** The flower in the crosshair, when it is meant: one looks at its foot, or at nothing else that is within reach. Otherwise one looks through it, at the ground behind. */
+  function flower() {
+    const { plant, cell } = aim;
+    return plant && (aim.kind === 'none' || (aim.kind === 'block' && cell[0] === plant.cell[0] && cell[1] === plant.cell[1] - 1 && cell[2] === plant.cell[2])) ? plant : null;
+  }
+  /** Where a click places something. */
+  const spot = () => gap.find() ?? front() ?? flower() ?? aim;
   const reached = () => aim.plant ?? aim;                                         // to take away there has to be something in the crosshair
 
   // ── who stands where ──────────────────────────────────────────────────
   const bodies = () => bodiesNow(app);
   const refuse = text => { feel.refuse(); tag.say(text); };
   const standing = body => (body.me ? 'You are standing there.' : `${body.name} is standing there.`);
-  const cut = (cells, remove) => trim(core.symmetry ? core.symmetry(cells) : cells, { world: app.voxels.world, bodies: remove ? [] : bodies(), solid: app.voxels.info.solid, remove });
+  /** What really happens: { cells, met, under }, see trim(). under: the ground that is filled so that nothing of it hangs in the air. */
+  function cut(list, remove) {
+    const { world, info } = app.voxels, how = { world, bodies: remove ? [] : bodies(), solid: info.solid, remove }, { cells, met } = trim(core.symmetry ? core.symmetry(list) : list, how);
+    return { cells, met, under: remove ? [] : trim(groundUnder(world, info, cells), how).cells };
+  }
+  /** After the blocks and without a sound: they are what one hears and sees. */
+  const fill = (under, into) => { if (under.length) core.edit(under, { into, quiet: true, mirror: false }); };
 
   // ── the preview while nothing is held ─────────────────────────────────
   function rest() {
@@ -41,16 +54,16 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
     hover.x = NaN; hover.cell = 0; hover.face = -1;
   }
 
-  /** The face that the crosshair rests on, as a flat square of light. */
-  function face(tone, on) {
+  /** The face that the crosshair rests on, as a flat square of light. filled: the ground there will be as high as the block begins. */
+  function face(tone, on, filled) {
     if (on.kind === 'front' || on.kind === 'gap') { core.frames.set('place:face', { min: [...on.at], max: on.at.map(v => v + 1) }, { color: tone, exact: true, width: 0.8 }); return; }
-    if (aim.plant) {                                                                  // the whole cell: right takes the plant, left puts the block into its place
+    if (on.kind === 'plant') {                                                                // the whole cell: right takes the plant, left puts the block into its place
       core.frames.set('place:face', { min: [...aim.plant.cell], max: aim.plant.cell.map(v => v + 1) }, { color: tone, exact: true, width: 0.8 });
       return;
     }
     if (aim.kind !== 'block') { core.frames.set('place:face', null); return; }
     const axis = aim.normal[0] ? 0 : aim.normal[1] ? 1 : 2, box = { min: [...aim.cell], max: aim.cell.map(v => v + 1) };
-    box.min[axis] = box.max[axis] = aim.point[axis] + aim.normal[axis] * 0.004;       // a slab has its top half way up
+    box.min[axis] = box.max[axis] = (filled && aim.normal[1] === 1 ? aim.at[1] : aim.point[axis]) + aim.normal[axis] * 0.004;       // a slab has its top half way up
     core.frames.set('place:face', box, { color: tone, exact: true, width: 0.8 });
   }
 
@@ -60,12 +73,13 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
     if (hover.x === x && hover.y === y && hover.z === z && hover.cell === cell && hover.face === code && now - hover.at < LOOK_MS) return;
     Object.assign(hover, { x, y, z, cell, at: now, face: code });
     const blocked = cell !== 0 && bodyIn(x, y, z, cell, bodies(), app.voxels.info.solid) !== null;
-    face(blocked || !cell ? TONE.rose : TONE.bulb, on);
+    const { cells, under } = cell ? cut([x, y, z, cell], false) : NOTHING;
+    face(blocked || !cell ? TONE.rose : TONE.bulb, on, under[0] === x && under[1] === y - 1 && under[2] === z);
     if (!cell) { hover.seen = ''; app.voxels.ghost('build:place', null); return; }                 // also while a finger is about to take away
-    const { cells } = cut([x, y, z, cell], false), seen = cells.join();
+    const all = [...cells, ...under], seen = all.join();
     if (seen === hover.seen && !hover.dirty) return;
     hover.seen = seen; hover.dirty = false;
-    app.voxels.ghost('build:place', cells);
+    app.voxels.ghost('build:place', all);
   }
 
   /** Keeps something of the new block on the screen until the workers have drawn it. */
@@ -98,10 +112,11 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
     }
     const cell = remove ? 0 : core.cell(on), start = [...(remove ? on.cell : on.at)];
     if (!remove && !cell) { refuse('Your bar holds no block.'); return; }
-    const entry = core.editor.entry(remove ? 'Taking away' : 'Placing'), { cells, met } = cut([...start, cell], remove);
+    const entry = core.editor.entry(remove ? 'Taking away' : 'Placing'), { cells, met, under } = cut([...start, cell], remove);
     if (cells.length) {
       if (!core.edit(cells, { into: entry, mirror: false })) return;               // no right to build any more: that has been said
-      if (!remove) show(cells);
+      fill(under, entry);
+      if (!remove) show([...cells, ...under]);
     } else if (met) refuse(standing(met));
     drag = {
       button, remove, entry, start, end: [...start], plane: planeOf(on, remove), from: on.point.map(Math.floor), depth: 1, cell, at: finger ? -Infinity : performance.now(),
@@ -132,8 +147,8 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
     d.count = countCells(d.box, MODES[mode].id);
     core.work = d.box;
     core.frames.set('place:box', d.box, { color: d.remove ? TONE.rose : TONE.bulb, fill: d.count > LIMIT.ghost });
-    const cells = d.count > LIMIT.ghost ? null : cut(cellsOf(d.box, d.cell, MODES[mode].id), d.remove).cells, much = cells !== null && cells.length <= LIMIT.ghost * 4;
-    app.voxels.ghost('build:place', much ? cells : null, { ok: !d.remove });
+    const { cells, under } = d.count > LIMIT.ghost ? { cells: null } : cut(cellsOf(d.box, d.cell, MODES[mode].id), d.remove), much = cells !== null && cells.length <= LIMIT.ghost * 4;
+    app.voxels.ghost('build:place', much ? cells.concat(under) : null, { ok: !d.remove });
     if (much) d.count = cells.length / 4 + (d.remove ? d.entry.cells.length / 5 : 0);          // what the press has taken already counts as well
     tag.size(sizeText(d.box), `${d.count.toLocaleString('en-US')} ${d.count === 1 ? 'block' : 'blocks'}${mode ? `, ${MODES[mode].title.toLowerCase()}` : ''}`);
   }
@@ -152,9 +167,10 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
   function finish() {
     const d = letGo();
     if (d.moved && d.box && volumeOf(d.box) > 1) {
-      const { cells, met } = cut(cellsOf(d.box, d.cell, MODES[mode].id), d.remove);
+      const { cells, met, under } = cut(cellsOf(d.box, d.cell, MODES[mode].id), d.remove);
       d.entry.label = `${d.remove ? 'Taking away' : 'Placing'} ${sizeText(d.box)}`;
       const done = cells.length > 0 && core.edit(cells, { into: d.entry, mirror: false }), slow = done && cells.length > LIMIT.slice * 4;
+      if (done) fill(under, d.entry);
       if (done && !d.remove) lingers = performance.now() + LINGER_MS;
       core.frames.set('place:box', null);
       if (slow) rise(d);
@@ -251,7 +267,7 @@ export function createBlocks(app, core, { tag, feel, lesson, redraw }) {
       return [
         { keys: ['build.main'], text: 'Place, hold to draw' }, { keys: ['build.alt'], text: 'Take away' }, { keys: ['build.pick'], text: 'Take one like this' },
         // With fingers the shape has a large button of its own, and what turns has both here.
-        ...(core.glass ? [] : [{ keys: ['build.shape'], text: 'Shape' }]), ...(turns() ? [{ keys: ['build.turn'], text: 'Turn' }] : []), ...(core.glass && core.shape ? [{ keys: ['build.tip'], text: 'Upside down', on: core.tip }] : []), ...(mode ? [{ keys: ['build.extra'], text: `Boxes: ${MODES[mode].title.toLowerCase()}` }] : []),
+        ...(core.glass ? [] : [{ keys: ['build.shape', 'build.shapeBack'], text: 'Shape' }]), ...(turns() ? [{ keys: ['build.turn'], text: 'Turn' }] : []), ...(core.glass && core.shape ? [{ keys: ['build.tip'], text: 'Upside down', on: core.tip }] : []), ...(mode ? [{ keys: ['build.extra'], text: `Boxes: ${MODES[mode].title.toLowerCase()}` }] : []),
       ];
     },
     /** What is being drawn, for tests and the curious. */

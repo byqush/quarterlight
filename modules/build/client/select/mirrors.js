@@ -1,5 +1,5 @@
 // Symmetry: planes of light in the world. While they stand, everything that is built appears on their other side as well.
-import { SYMMETRIES, reflector, snapCentre } from '../../shared/transform.js';
+import { SYMMETRIES, reflector, snapCentre, splits } from '../../shared/transform.js';
 import { FAR, TONE } from '../../shared/ids.js';
 
 const REACH = 20, HIGH = 9;            // metres a plane is seen to each side of its centre, and upwards; it works in the whole world
@@ -86,7 +86,7 @@ export function createMirrors(app, core, label) {
       if (!show) { label.hide(); return; }
       lo[0] = lo[2] = hi[0] = hi[2] = 0;
       lo[0] = hi[0] = a / 2; lo[2] = hi[2] = b / 2; lo[1] = y; hi[1] = y + 3;
-      label.show(lo, hi, NAMES[kind], a % 2 || b % 2 ? 'through the middle of a block' : 'between two blocks', 'paper');
+      label.show(lo, hi, NAMES[kind], splits({ kind, a, b }) ? 'through the middle of a block' : 'between two blocks', 'paper');
     },
     pointer(e) {
       if (!e.down) return;

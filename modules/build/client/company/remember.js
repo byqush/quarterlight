@@ -49,11 +49,12 @@ export function unpackRows(runs, done) {
 /** One step of the history as plain data. fresh: gives things the names they have now. */
 function packStep({ entry, sum, things }, fresh) {
   const rows = sum ?? condense(entry.cells), whats = things ?? entry.things.map(what => ({ what, out: false, dead: false }));
-  return { label: entry.label, at: entry.at, careful: entry.careful === true, rows: packRows(rows), things: whats.filter(t => !t.dead).map(t => ({ what: fresh(t.what), out: t.out })) };
+  return { label: entry.label, at: entry.at, careful: entry.careful === true, ...(entry.own && { own: entry.own }), rows: packRows(rows), things: whats.filter(t => !t.dead).map(t => ({ what: fresh(t.what), out: t.out })) };
 }
-function unpackStep({ label, at, careful, rows, things }, done) {
+function unpackStep({ label, at, careful, own, rows, things }, done) {
   const entry = { id: 0, label: String(label), at, cells: [], things: things.map(t => t.what), ops: [], done: Promise.resolve() };
   if (careful) entry.careful = true;
+  if (own) entry.own = own;
   return { entry, n: 0, sum: unpackRows(rows, done), things: things.map(({ what, out }) => ({ what, out: out === true, dead: false })) };
 }
 

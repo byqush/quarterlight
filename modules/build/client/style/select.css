@@ -5,7 +5,7 @@
   --edge: var(--sky); position: absolute; left: 0; top: 0; z-index: var(--z-hud); display: flex; flex-direction: column; align-items: center; pointer-events: none;
   padding: 0.18rem 0.7rem 0.26rem; background: var(--ink); color: var(--paper); border-top: 2px solid var(--edge); border-radius: var(--corner); box-shadow: 0 0 0 1px var(--bezel); white-space: nowrap; will-change: transform;
 }
-.build-sel-label.is-aside { --shift: calc(-100% - 1.6rem); }
+.build-sel-label.is-aside { --shift: calc(-100% - 1.6rem); }          /* where it stands: label.js. --build-right: what is taken at the right edge, see thumbs.css */
 .build-sel-label > b { font: 700 var(--t-lg)/1.2 var(--font-tight); font-variant-numeric: tabular-nums; }
 .build-sel-label > span { font: 500 var(--t-xs)/1.2 var(--font-ui); color: var(--paper-dim); }
 .build-sel-label[data-tone=teal] { --edge: var(--teal); }

@@ -1,5 +1,5 @@
 // The small sign that says how large a box is. It hangs under the edge of the box that is nearest to the eye and stays readable in front of anything.
-const ASIDE = 92, TOP = 56, BOTTOM = 0.72;        // it never leaves this part of the window: px, px, share of the height (the bar begins below)
+const TOP = 56, BOTTOM = 0.72;        // it never leaves this part of the window: px, share of the height (the bar begins below)
 
 const NONE = {};
 
@@ -26,8 +26,8 @@ export function createLabel(app) {
       if (!near) at.set(0, -0.16, 0);
       if (on !== shown) { shown = on; el.hidden = !on; }
       if (!on) return;
-      const px = Math.round(Math.min(innerWidth - ASIDE, Math.max(ASIDE, (at.x + 1) * innerWidth / 2))), py = Math.round(Math.min(innerHeight * BOTTOM, Math.max(TOP, (1 - at.y) * innerHeight / 2 + 12)));
-      if (px !== x || py !== y) { x = px; y = py; el.style.transform = `translate(${px}px,${py}px) translate(var(--shift, -50%),0)`; }
+      const px = Math.round((at.x + 1) * innerWidth / 2), py = Math.round(Math.min(innerHeight * BOTTOM, Math.max(TOP, (1 - at.y) * innerHeight / 2 + 12)));
+      if (px !== x || py !== y) { x = px; y = py; el.style.transform = `translate(clamp(0.6rem,calc(${px}px + var(--shift, -50%)),calc(100vw - 100% - 0.6rem - var(--build-right, 0px))),${py}px)`; }
     },
     hide() { if (shown) { shown = false; el.hidden = true; } },
   };

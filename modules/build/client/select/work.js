@@ -2,6 +2,7 @@
 import { clipCells, clipProps, cutClip, propsIn } from '../../shared/clip.js';
 import { sizeOf } from '../../shared/volume.js';
 import { boxAt, boxFits, carryCells, clearCells, fillCells, hollowCells, onlyChanges, reflectProps, replaceCells, shapeClip, turnedCorner } from '../../shared/transform.js';
+import { groundUnder } from '../../shared/ground.js';
 import { LIMIT } from '../../shared/ids.js';
 import { areThere, bodiesNow, namesOf, shutIn, spare } from '../bodies.js';
 
@@ -50,15 +51,17 @@ export function createWork(app, core, mirrors) {
   /**
    * The one way in which this part changes the world.
    * cells: flat list. places: things to put down. moves: [{ id, to }]. removes: ids. carried: the cells come from somewhere else, so none may be left out.
+   * stands: something new that stands on the ground, and where that is half a block high it is filled, as under a single block.
    * Returns true when something will happen, false when nothing would change, null when it is not possible now (the player has been told).
    */
-  function act(label, { cells = [], places = [], moves = [], removes = [], carried = false }) {
+  function act(label, { cells = [], places = [], moves = [], removes = [], carried = false, stands = false }) {
     if (core.refuse()) return null;
     if (core.editor.busy) { say('The last step is still being built. Give it a moment.', 'warn'); return null; }
+    if (stands) cells = cells.concat(groundUnder(world(), app.voxels.info, cells));
     const wish = onlyChanges(world(), cells), { cells: list, met } = spare(wish, bodiesNow(app), app.voxels.info.solid), entry = core.editor.entry(label), waits = [];
     // No block closes around anybody. Something new leaves room for whoever stands there; something carried has left its old place, so it waits until there is room for all of it.
     if (met.length && carried) { say(`${areThere(met)} standing where it would go. ${met.some(b => b.me) ? 'Step aside and try again.' : 'Wait a moment, or find another place.'}`, 'warn'); return null; }
-    places = places.filter(p => !stands(p));
+    places = places.filter(p => !isThere(p));
     if (!list.length && !places.length && !moves.length && !removes.length) {
       if (met.length) { say(`${areThere(met)} standing there.`, 'warn'); return null; }
       return false;
@@ -84,7 +87,7 @@ export function createWork(app, core, mirrors) {
 
   /** The same thing in exactly this place: whoever does something once more, because room was left for somebody, must not get every bench twice. */
   const same = (a, b) => Math.abs(a - b) < 1e-3;
-  const stands = p => app.props.all().some(q => q.type === p.type && same(q.x, p.x) && same(q.y, p.y) && same(q.z, p.z) && same(q.yaw ?? 0, p.yaw ?? 0) && same(q.scale ?? 1, p.scale ?? 1));
+  const isThere = p => app.props.all().some(q => q.type === p.type && same(q.x, p.x) && same(q.y, p.y) && same(q.z, p.z) && same(q.yaw ?? 0, p.yaw ?? 0) && same(q.scale ?? 1, p.scale ?? 1));
 
   /** Things that the player could not place by hand cannot be copied either. */
   const mayCopy = p => { const def = app.reg.props.get(p.type); return !!def && !def.hidden; };
@@ -137,7 +140,7 @@ export function createWork(app, core, mirrors) {
     fill() {
       const def = core.block();
       if (!def) { say('Take a block into your hand first.', 'warn'); return; }
-      each(box => { if (act('Filling', { cells: fillCells(world(), box, core.cell(), { exact: !!def.push }) }) === false) say(`It is full of ${def.title.toLowerCase()} already.`); });
+      each(box => { if (act('Filling', { cells: fillCells(world(), box, core.cell(), { exact: !!def.push }), stands: true }) === false) say(`It is full of ${def.title.toLowerCase()} already.`); });
     },
     /** from: the number of the block that has to go. */
     replace(from) {
@@ -164,7 +167,7 @@ export function createWork(app, core, mirrors) {
         at[axis] += sign * sizeOf(box)[axis];
         const next = boxAt(at, clip.size);
         if (!boxFits(next, world().size)) { say('There is no room for another one: the world ends here.', 'warn'); return null; }
-        const done = act('Stacking', { cells: clipCells(clip, at), places: clipProps(clip, at) });
+        const done = act('Stacking', { cells: clipCells(clip, at), places: clipProps(clip, at), stands: true });
         if (done === false) say('There is nothing in there to stack, or the next one stands already.', 'warn');
         return done ? next : null;
       });
@@ -173,7 +176,7 @@ export function createWork(app, core, mirrors) {
     /** Puts a clip down as something new, with its reflections while mirrors stand. */
     place(clip, at, label) {
       const cells = clipCells(clip, at), props = clipProps(clip, at).filter(mayCopy);
-      return act(label, { cells: core.symmetry ? core.symmetry(cells) : cells, places: mirrors.on ? props.flatMap(p => reflectProps(mirrors.on, p)) : props });
+      return act(label, { cells: core.symmetry ? core.symmetry(cells) : cells, stands: true, places: mirrors.on ? props.flatMap(p => reflectProps(mirrors.on, p)) : props });
     },
   };
 

@@ -3,6 +3,7 @@
 //
 // An entry of the history: { id, label, at, cells: [x, y, z, before, after, ...], things: [step], ops: [operation ids], done: Promise, careful? }
 // step: { do: 'place', prop } | { do: 'remove', prop } | { do: 'update', id, before, after }     prop: a copy as it stood in the world
+import { isSoil } from '../shared/ground.js';
 import { LIMIT } from '../shared/ids.js';
 import { areThere, bodiesNow, namesOf, spare } from './bodies.js';
 import { createPace } from './pace.js';
@@ -38,9 +39,10 @@ export function createEdit(app, core) {
       into.cells.push(x, y, z, before, cell);
     }
     // A flower goes with the ground it stands on: client/kernel/voxels.js takes it along. Named here, it also comes back with the ground.
+    // And when its meadow becomes a street, no daisy grows out of the stone. One that somebody has set on stone stays.
     for (let i = 0, n = out.length; i < n; i += 4) {
-      const x = out[i], y = out[i + 1] + 1, z = out[i + 2];
-      if (y >= sy || info.solid?.[out[i + 3] & 1023] === 1 || seen.has(x + sx * (z + sz * y))) continue;
+      const x = out[i], y = out[i + 1] + 1, z = out[i + 2], now = out[i + 3] & 1023, was = into.cells[start + i / 4 * 5 + 3] & 1023;
+      if (y >= sy || seen.has(x + sx * (z + sz * y)) || (info.solid?.[now] === 1 && !(isSoil(info.defs?.[was]) && !isSoil(info.defs?.[now])))) continue;
       const over = world.get(x, y, z);
       if (over === 0 || info.defs[over & 1023]?.form !== 'plant') continue;
       out.push(x, y, z, 0);

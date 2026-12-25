@@ -3,7 +3,6 @@
 //   build:mode { active }        build:tool { tool, old }     build:tools {}            the list of tools changed
 //   build:slots { slot }         build:style {}               shape, turn or tip changed
 //   build:selection { box }      build:history {}             build:shelf {}            somebody wants to see the shelf
-//   build:step {}                somebody goes through the tools one by one
 //   build:way { way }            what a finger does, see client/thumbs
 //   build:refused { why }        build:edit { entry, cells, quiet, label }              build:thing { entry, step }
 import { ORDER } from '../../../shared/constants.js';
@@ -168,10 +167,9 @@ export function createCore(app) {
       const list = visible(), i = list.indexOf(tool);
       if (!list.length) return;
       core.setTool(list[((i < 0 && step < 0 ? 0 : i) + step + list.length) % list.length].id);
-      bus.emit('build:step', {});
     },
     /** The tool at a place of the bar, counted from 0. */
-    toolAt(i) { const t = visible()[i]; if (t) { core.setTool(t.id); bus.emit('build:step', {}); } },
+    toolAt(i) { const t = visible()[i]; if (t) core.setTool(t.id); },
 
     // ── the nine slots ────────────────────────────────────────────────────
     slots: () => slots.map(s => (s ? { ...s } : null)),

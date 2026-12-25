@@ -147,7 +147,9 @@ test('put down, move, turn, size, change and take away are one step each, a frie
     assert.equal(await step(), 'place Placing: Café table');
     const first = await last();
     await aim([first.x, 8.6, first.z]);
-    await mouse(); await wait(200);
+    await mouse(); await wait(400);
+    assert.match(await app(() => document.querySelector('.build-strip .build-key:not([hidden])').innerText), /Pull an arrow|Hold and look/, 'the arrows are named first');
+    assert.ok(await app(() => { const line = document.querySelector('.build-strip'); return line.offsetHeight < line.querySelector('.build-key:not([hidden])').offsetHeight * 1.5; }), 'and all of it stays one line');
     const grip = [first.x + Math.hypot(1, 1) / 2 + 0.45 + 0.12 + 0.3, first.y + 0.25, first.z];
     await aim(grip);
     assert.equal(await app(a => a.use('build').handles.hover), 'x');

@@ -18,10 +18,9 @@ test('a blueprint, then blocks: nothing stays open, nothing hangs at the crossha
     const open = () => app(a => a.ui.anyOpen()), count = () => app(a => { const w = a.voxels.world; let n = 0; for (let x = 30; x < 98; x++) for (let z = 30; z < 98; z++) for (let y = 8; y < 30; y++) if (w.get(x, y, z)) n++; return n; });
 
     // Nothing opens while one goes through the tools, and Z comes past the blueprints.
-    const names = [];
-    for (let i = 0; i < 7; i++) { await key('z'); await wait(60); names.push(await tool()); assert.equal(await open(), false, names.at(-1)); }
+    const names = [], places = () => app(() => [...document.querySelectorAll('.build-tool')].map(b => Math.round(b.getBoundingClientRect().x)).join()), before = await places();
+    for (let i = 0; i < 7; i++) { await key('z'); await wait(60); names.push(await tool()); assert.equal(await open(), false, names.at(-1)); assert.equal(await places(), before, 'every tool stays in its place'); }
     assert.deepEqual(names, ['Brush', 'Select', 'Symmetry', 'Things', 'Blueprints', 'Earth', 'Blocks']);
-    assert.ok(await app(() => document.querySelector('.build-bar').classList.contains('is-stepping') && document.querySelectorAll('.build-tool.is-near').length === 2), 'the neighbours have names for a moment');
     await page.keyboard.press('Alt+Digit6'); await wait(60);
     assert.equal(await tool(), 'Blueprints');
 
@@ -62,6 +61,9 @@ test('a blueprint, then blocks: nothing stays open, nothing hangs at the crossha
     const plant = await at(8), ground = await at(7);
     assert.ok(plant);
     await aim([66.5, 8.3, 76.5]); await wait(100); await mouse(); await wait(200);
+    assert.equal(await at(8), plant, 'over its head one looks at the ground behind it, and builds there');
+    await page.keyboard.press('Control+z'); await wait(300);
+    await aim([66.5, 8, 76.5]); await wait(100); await mouse(); await wait(200);
     assert.notEqual(await at(8), plant, 'a block takes its place'); assert.equal(await at(9), 0, 'and does not stand on top of it');
     await page.keyboard.press('Control+z'); await wait(300);
     assert.equal(await at(8), plant);

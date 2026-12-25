@@ -18,7 +18,7 @@ export function createPlate(app, sites) {
 
   function draw(near) {
     const blocked = near && !near.rising && near.away.length ? inTheWay(near.away) : '';
-    const s = near?.view, state = !s ? '' : near.rising ? 'rising' : near.pouring ? 'pouring' : app.store.get('mode') === 'build' ? 'build' : near.gap <= REACH - 1 ? 'here' : 'far';
+    const s = near?.view, state = !s ? '' : near.rising ? 'rising' : near.pouring ? 'pouring' : app.store.get('mode') === 'build' ? 'build' : near.gap <= REACH - 1 || app.interact.current?.()?.id === `build.site.${s.id}` ? 'here' : 'far';
     const next = s ? `${s.id}|${s.left}|${s.count}|${s.helpers.map(p => p.name + p.n)}|${state}|${blocked}|${app.input.glyph('interact.use')}` : '';
     if (next === drawn) return;
     drawn = next;

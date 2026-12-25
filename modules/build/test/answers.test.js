@@ -91,6 +91,10 @@ test('who builds with the keyboard alone is shown its keys, and the mouse brings
   assert.equal(spoken(app, 'Hold [[build.main]], not [[build.turn]].'), 'Hold [[build.bare.main]], not [[build.turn]].');
   held.clear(); hands.mouse();
   assert.equal(spoken(app, 'Hold [[build.main]].'), 'Hold [[build.main]].');
+  app.input.mouse = false;
+  assert.deepEqual(signsOf(app, 'build.main'), ['['], 'as long as no mouse has been seen there may be none');
+  app.input.mouse = true;
+  assert.deepEqual(signsOf(app, 'build.main'), ['Left click']);
 });
 
 test('a planter is a planter and no plaster, and a slip of the pen is still forgiven', () => {
@@ -228,8 +232,10 @@ test('whoever holds the key at a Raising goes on by themselves when the last one
     await app(async (a, [msg, packed]) => { const { card } = await a.net.request(msg.SAVE, { title: 'Kerb', clip: packed, shared: false }); await a.net.request(msg.RAISE, { id: card.id, at: [64, 8, 69], turns: 0, mirror: '' }); }, [MSG, packClip(clip)]);
     await page.waitForFunction(() => /0 of 3/.test(document.querySelector('.build-raise')?.textContent ?? ''), null, { timeout: 10000 });
     const text = () => app(() => document.querySelector('.build-raise').textContent);
-    await page.keyboard.down('e'); await wait(2500);
-    assert.match(await text(), /2 of 3/); assert.match(await text(), /Bob stands where blocks belong/);
+    await page.waitForFunction(() => window.app.interact.current?.()?.id.startsWith('build.site.'), null, { timeout: 20000 });      // a key that is down before the prompt is there does not count for it
+    await page.keyboard.down('e');
+    await page.waitForFunction(() => /2 of 3/.test(document.querySelector('.build-raise').textContent), null, { timeout: 20000 }); await wait(1000);
+    assert.match(await text(), /2 of 3/, 'and no further'); assert.match(await text(), /Bob stands where blocks belong/);
     body.teleport(80.5, 8, 80.5, 0);
     await page.waitForFunction(() => window.app.voxels.world.get(65, 8, 69) !== 0, null, { timeout: 6000 });
     await page.keyboard.up('e');

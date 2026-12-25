@@ -45,6 +45,7 @@ export function createDeck(app, core, fingers) {
   const row = h('div.build-thumbs-row', null, tools.el, shape.el, hand.el, pair), line = h('div.build-thumbs-line'), low = h('div.build-thumbs-low', null, line, row);
   const tiles = h('div.build-tray-tiles'), title = h('b'), tray = h('div.build-tray.takes-clicks', { hidden: true, role: 'group' }, title, tiles, button('.build-tray-close', 'Close', () => close(), icon('x'), h('span', null, 'Close')));
   slide(top); slide(row);
+  tray.addEventListener('pointerdown', () => { slid = false; }, true);          // another finger, and nothing in a tray ever turns the view: Close must not wait for the last glide
 
   // ── trays ───────────────────────────────────────────────────────────────
   const tile = (label, sign, run, { pressed, stays, cls = '' } = {}) => h(`button.build-tile${cls}`, { type: 'button', tabindex: '-1', 'aria-label': label, 'aria-pressed': pressed ?? null, onclick(e) { e.currentTarget.blur(); if (!stays) close(); run(); if (stays) fill(); } }, sign, h('span', null, label));
