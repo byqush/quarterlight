@@ -56,7 +56,7 @@ export function createInput(app) {
   function action(id, d, handlers = {}) {
     if (typeof id !== 'string' || !d?.label || !Array.isArray(d.keys)) throw new Error('input.action needs an id, a label and keys.');
     if (actions.has(id)) throw new Error(`The action "${id}" is already registered.`);
-    const rec = { id, label: d.label, group: d.group ?? 'Playing', when: d.when ?? null, yields: !!d.yields, priority: Math.max(-50, Math.min(50, Number(d.priority) || 0)), inUi: !!d.allowInUi, hidden: !!d.hidden, h: handlers, owner: app.owner, serial: ++serial, defaults: texts(d.keys), defaultPad: padButton(d.pad), keys: [], pad: null, count: 0, touch: d.touch?.label ? { label: String(d.touch.label), order: d.touch.order ?? 50 } : null };
+    const rec = { id, label: d.label, group: d.group ?? 'Playing', when: d.when ?? null, yields: !!d.yields, priority: Math.max(-50, Math.min(50, Number(d.priority) || 0)), inUi: !!d.allowInUi, hidden: !!d.hidden, h: handlers, owner: app.owner, serial: ++serial, defaults: texts(d.keys), defaultPad: padButton(d.pad), keys: [], pad: null, count: 0, touch: d.touch?.label ? { label: String(d.touch.label), order: d.touch.order ?? 50, place: d.touch.place } : null };
     actions.set(id, rec);
     if (rec.touch) onGlass.push(rec);
     adopt(rec);
@@ -237,6 +237,9 @@ export function createInput(app) {
   // ── mouse ─────────────────────────────────────────────────────────────
   const wheel = { sum: 0, at: 0 };
   const onPicture = e => locked || e.target === canvas;
+  let mouseSeen = false;
+  const seeMouse = e => { if (e.pointerType === 'mouse' && (e.type === 'pointerdown' || e.movementX || e.movementY)) { mouseSeen = true; for (const type of ['pointermove', 'pointerdown']) window.removeEventListener(type, seeMouse, true); } };
+  for (const type of ['pointermove', 'pointerdown']) window.addEventListener(type, seeMouse, true);
 
   window.addEventListener('mousedown', e => {
     if (!onPicture(e)) return;
@@ -431,6 +434,8 @@ export function createInput(app) {
     pressed: id => fresh.has(id),
     /** 'keys', 'pad' or 'touch': whatever was used last. */
     get device() { return device; },
+    /** True as soon as a mouse has moved or was pressed on this page: before that, signs had better name keys. */
+    get mouse() { return mouseSeen; },
     actions: () => [...actions.values()].map(a => ({ id: a.id, label: a.label, group: a.group, keys: a.keys.slice(), defaults: a.defaults.slice(), pad: a.pad, defaultPad: a.defaultPad, hidden: a.hidden, touch: a.touch, get usable() { return fits(a); } })),
     /** New keys for an action, null for its own ones, undefined leaves them. pad: gamepad button, undefined leaves it. */
     rebind(id, keys, pad) {

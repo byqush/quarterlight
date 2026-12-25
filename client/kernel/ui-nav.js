@@ -11,6 +11,8 @@ const FIRST_REPEAT = 380, NEXT_REPEAT = 130;    // ms while a direction is held
 const SCROLL = 900;                             // pixels per second with the right stick fully pushed
 const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 const DIRS = { Up: [0, -1], Down: [0, 1], Left: [-1, 0], Right: [1, 0] };
+const LINES = 90;                               // pixels, for one press of an arrow in a page of text without controls
+const PAGE = { PageUp: -0.9, PageDown: 0.9, Home: -1e6, End: 1e6 };       // of the height of what is read
 const bit = name => 1 << PAD_BUTTONS.indexOf(name);
 const HELD = bit('Up') | bit('Down') | bit('Left') | bit('Right') | bit('X');      // these repeat while they are held
 const PAGES = '.tabs, [role=tablist], .set-side';
@@ -82,13 +84,22 @@ const scrolls = el => el.scrollHeight > el.clientHeight + 4 && /auto|scroll/.tes
 export function createNav(host) {
   let held = null, since = 0, repeats = 0, before = 0, idle = true, padSeen = -Infinity, last = 0, scroller = null;
 
-  /** Handles an arrow key. Returns true when it was used up. */
+  /** Handles an arrow key, or one of those that turn pages. Returns true when it was used up. */
   function arrow(e) {
-    const dir = ARROWS[e.key];
-    if (!dir || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return false;
-    const roots = host.roots();
-    if (!roots.length || keepsArrow(document.activeElement, dir[0])) return false;
-    return moveFocus(roots, dir[0], dir[1]);
+    const dir = ARROWS[e.key], page = PAGE[e.key];
+    if ((!dir && !page) || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return false;
+    const roots = host.roots(), el = document.activeElement;
+    if (!roots.length) return false;
+    if (page) return !(keepsArrow(el, 1) && (el.localName !== 'input' || Math.abs(page) > 1)) && scroll(roots, page);
+    if (keepsArrow(el, dir[0])) return false;
+    return moveFocus(roots, dir[0], dir[1]) || (dir[1] !== 0 && scroll(roots, 0, dir[1] * LINES));
+  }
+
+  /** Moves what is read by a share of its height or by pixels. False at the end, or where there is nothing to scroll. */
+  function scroll(roots, share, px = 0) {
+    const el = scrollable(roots), was = el?.scrollTop;
+    if (el) el.scrollTop += share * el.clientHeight + px;
+    return !!el && el.scrollTop !== was;
   }
 
   function findPad() {
@@ -164,9 +175,7 @@ export function createNav(host) {
 
   function step(roots, dx, dy) {
     if (dx && nudge(document.activeElement, dx, repeats > 14 ? 4 : repeats > 6 ? 2 : 1)) return;
-    if (moveFocus(roots, dx, dy) || !dy) return;
-    const el = scrollable(roots);
-    if (el) el.scrollTop += dy * 90;                              // a page of text without controls is read this way
+    if (!moveFocus(roots, dx, dy) && dy) scroll(roots, 0, dy * LINES);          // a page of text without controls is read this way
   }
 
   return { arrow, poll, padInUse: () => performance.now() - padSeen < 8000 };

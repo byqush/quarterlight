@@ -1,6 +1,6 @@
 // Touch controls: a stick that appears under the left thumb, looking around with the right one, and round buttons.
 // Nothing of it exists until the first finger touches the picture. A short tap counts as a left click. A finger that holds a button and moves
-// turns the view as well, so a jump can be held and steered with one thumb. Actions with touch: { label, order } get a button while they apply.
+// turns the view as well, so a jump can be held and steered with one thumb. Actions with touch: { label, order, place } get a button while they apply.
 
 const REACH = 56;                // how far the thumb moves for full speed, px
 const TAP_MS = 220, TAP_PX = 12;
@@ -58,7 +58,10 @@ export function createTouch(app, host) {
     if (!on) lift(b);
   }
 
-  /** The buttons of modules. Each one keeps its place as long as it is there; which one it gets follows the order it asked for. */
+  /**
+   * The buttons of modules. Each one keeps its place as long as it is there; which one it gets follows the order it asked for. Buttons with a place
+   * of their own always lie there, whatever came first: whoever has none makes room, and gets another one or none.
+   */
   function moreButtons() {
     const { extra } = host;
     for (let i = 0; i < extra.length; i++) {
@@ -71,11 +74,15 @@ export function createTouch(app, host) {
         b.el.style.fontSize = rec.touch.label.length > 5 ? '13px' : '15px';
       }
       if (want && !b.on) {
-        let at = 0;
-        for (let k = 0; k < extra.length; k++) if (extra[k] !== rec && extra[k].touch.order < rec.touch.order && host.wants(extra[k])) at++;
-        for (let k = 0; k < PLACES.length && taken[at % PLACES.length]; k++) at++;
-        at %= PLACES.length;
+        let at = rec.touch.place ?? -1;
+        if (at < 0) {
+          at = 0;
+          for (let k = 0; k < extra.length; k++) if (extra[k] !== rec && extra[k].touch.order < rec.touch.order && host.wants(extra[k])) at++;
+          for (let k = 0; k < PLACES.length && taken[at % PLACES.length]; k++) at++;
+          at %= PLACES.length;
+        } else if (taken[at] && !taken[at].fixed) { show(taken[at], false); taken[at] = null; }
         if (taken[at]) continue;                                   // four are enough for one thumb
+        b.fixed = rec.touch.place !== undefined;
         taken[at] = b;
         b.el.style.right = `calc(${PLACES[at][0]}px + env(safe-area-inset-right))`; b.el.style.bottom = `calc(${PLACES[at][1]}px + env(safe-area-inset-bottom))`;
       } else if (!want && b.on) taken[taken.indexOf(b)] = null;

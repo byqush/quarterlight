@@ -207,11 +207,11 @@ export function create(race) {
   const active = () => id !== null, group = 'Driving';
   input.action('race.gas', { label: 'Pedal', group, keys: [], pad: 'RT', when: active, priority: 20 });
   input.action('race.brake', { label: 'Brake, backwards', group, keys: [], pad: 'LT', when: active, priority: 20 });
-  input.action('race.drift', { label: 'Drift, hold it in a bend', group, keys: ['Space'], pad: 'RB', when: active, priority: 20, touch: { label: 'Drift', order: 1 } });
-  input.action('race.back', { label: 'Back onto the road', group, keys: ['KeyR'], pad: 'Y', when: active, priority: 20, touch: { label: 'Back', order: 2 } }, { down: () => drive.back() });
+  input.action('race.drift', { label: 'Drift, hold it in a bend', group, keys: ['Space'], pad: 'RB', when: active, priority: 20, touch: { label: 'Drift', order: 1, place: 0 } });
+  input.action('race.back', { label: 'Back onto the road', group, keys: ['KeyR'], pad: 'Y', when: active, priority: 20, touch: { label: 'Back', order: 2, place: 1 } }, { down: () => drive.back() });
   // Beside something that can be used, a sign for example, the key uses it; everywhere else it opens the door.
-  input.action('race.leave', { label: 'Get out', group, keys: ['KeyE'], pad: 'X', when: () => id !== null && (racing || !app.interact.current()), priority: 10, touch: { label: 'Out', order: 3 } }, { down: getOut });
-  input.action('race.horn', { label: 'Horn', group, keys: ['KeyQ'], pad: 'LS', when: active, priority: 20, touch: { label: 'Horn', order: 4 } }, { down() { race.garage.horn?.(app.store.get('me')?.id); net.send(MSG.horn); } });
+  input.action('race.leave', { label: 'Get out', group, keys: ['KeyE'], pad: 'X', when: () => id !== null && (racing || !app.interact.current()), priority: 10, touch: { label: 'Out', order: 3, place: 2 } }, { down: getOut });
+  input.action('race.horn', { label: 'Horn', group, keys: ['KeyQ'], pad: 'LS', when: active, priority: 20, touch: { label: 'Horn', order: 4, place: 3 } }, { down() { race.garage.horn?.(app.store.get('me')?.id); net.send(MSG.horn); } });
   net.on(MSG.horn, d => race.garage.horn?.(d.user));
 
   function getOut() {

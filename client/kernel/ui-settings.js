@@ -3,7 +3,7 @@
 import { h, icon, paintRange, safeMount, safeOff } from './ui-dom.js';
 import { field } from './ui-dialog.js';
 import { PAD_BUTTONS, keyLabel, padLabel } from './player-keys.js';
-import { deviceOf } from './ui-signs.js';
+import { deviceOf, signOf } from './ui-signs.js';
 
 const FIRST = ['Picture', 'Graphics', 'Sound', 'Audio', 'Controls', 'Camera', 'Interface', 'Comfort'];   // the rest follows as it was defined
 const KEYS = 'Keys', PAD = 'Gamepad';
@@ -36,7 +36,11 @@ export function doubles(actions, action, own = {}) {
   return out;
 }
 
-const TEXT_SAMPLE = el => { el.append(h('p', { style: { fontWeight: '600', fontSize: 'var(--t-lg)' } }, 'What would you build?'), h('p.sub', null, 'A door, a lamp, a whole city. This is how large words are now, and this is a key: ', h('kbd', null, 'E'))); };
+const TEXT_SAMPLE = app => el => {
+  const cap = signOf(app, 'interact.use')?.cap;         // a finger has no key to look at
+  el.append(h('p', { style: { fontWeight: '600', fontSize: 'var(--t-lg)' } }, 'What would you build?'),
+    h('p.sub', null, `A door, a lamp, a whole city. This is how large words are now${cap ? `, and this is a ${deviceOf(app) === 'pad' ? 'button' : 'key'}: ` : '.'}`, cap ? h('kbd', null, cap) : null));
+};
 
 export function createSettingsPanel(app, ui) {
   let group = null;                                     // stays where you left it
@@ -85,7 +89,7 @@ export function createSettingsPanel(app, ui) {
     const el = row({ id: d.key, name: d.label, help: d.help, control, changed: !Object.is(own, d.default), reset: () => { settings.set(d.key, d.default); own = settings.get(d.key); show(own); mark(); } });
     offs.push(settings.on(d.key, v => { if (!Object.is(v, own)) { own = v; show(v); mark(); } }));
 
-    const sample = typeof d.sample === 'function' ? d.sample : d.key === 'ui.textSize' ? TEXT_SAMPLE : null;
+    const sample = typeof d.sample === 'function' ? d.sample : d.key === 'ui.textSize' ? TEXT_SAMPLE(app) : null;
     if (!sample) return el;
     const box = h('div.set-sample', { 'aria-hidden': 'true', style: { margin: 'var(--s3) 0 var(--s4)', padding: 'var(--s3) var(--s4)', background: 'var(--well)', borderRadius: 'var(--corner)', boxShadow: 'inset 0 0 0 1px var(--line)' } });
     const off = safeMount(app, `The sample of "${d.key}"`, sample, box);

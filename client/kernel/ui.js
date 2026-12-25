@@ -130,6 +130,8 @@ export function createUi(app) {
     if (on) document.activeElement.scrollIntoView({ block: 'nearest' });
   }
   for (const type of ['resize', 'scroll']) window.visualViewport?.addEventListener(type, makeRoom);
+  // Other browsers make the whole page lower instead: the field must not end up below its edge.
+  window.addEventListener('resize', () => requestAnimationFrame(() => { if (isTyping()) document.activeElement.scrollIntoView({ block: 'nearest' }); }));
 
   // ── built-in panels and HUD ─────────────────────────────────────────────
   addStatus(app, ui.hud, isCalm);

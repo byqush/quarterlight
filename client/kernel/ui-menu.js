@@ -144,7 +144,7 @@ export function createMenu(app, ui, panels) {
         deckButton('is-ember', 'play', 'Resume', () => ui.closeAll()),
         inHub ? deckButton('is-teal', 'map-pin', 'Back to the terrace', () => goHome(true), phone ? 'To the terrace' : undefined) : deckButton('is-teal', 'house', 'Go home', () => goHome(false)),
         mine && mine.id !== world?.id ? deckButton('is-bulb', 'store', `Go to ${mine.name}`, () => leadTo(mine.id), brief(mine.name, 'Your world') ?? mine.name) : null,
-        before && !before.city && before.id !== mine?.id ? deckButton('is-bulb', 'door-open', `Back to ${before.name}`, () => leadTo(before.id), brief(before.name, 'Go back')) : null,       // from the city the way back would be the way home
+        before && !before.city && before.id !== mine?.id ? deckButton('is-bulb', 'door-open', `Back to ${before.name}`, () => leadTo(before.id), brief(before.name, 'Go back') ?? (phone ? before.name : undefined)) : null,       // from the city the way back would be the way home
         deckButton('is-ash', 'log-out', 'Sign out', signOut),
         deckButton('is-rose', 'power', 'Quit to title', goodbye)),
     );
