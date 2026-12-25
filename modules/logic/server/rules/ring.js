@@ -13,6 +13,7 @@ const FAR_REST_MS = 300000;              // and from afar only after this: whoev
 const SILENT = 3;                        // a card nobody answered was perhaps not seen, so the next round asks again. After this many in a row silence is an answer too
 const LEFT = SILENT - 1;                 // and from then on every card that stays without an answer brings the next minute of rest
 const LOOK_MS = 1000;
+const HANDS_FULL = new Set(['race', 'fight']);       // whoever is in the middle of one of these is not asked to leave it
 
 export class Ring {
   constructor(game) {
@@ -43,7 +44,7 @@ export class Ring {
     const few = room.players.size <= FEW;
     let any = false;
     for (const p of room.players.values()) {
-      if (this.asked.has(p.id) || game.players.has(p.id) || p.flags & FLAGS.AWAY || hall.gameOf(p)) continue;
+      if (this.asked.has(p.id) || game.players.has(p.id) || p.flags & FLAGS.AWAY || hall.gameOf(p) || HANDS_FULL.has(k.use('core.busy').of(p.id))) continue;
       const near = o => Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) < NEAR;
       const close = party.has(p.id) || near(c) || near(caller);
       if (!few && !close) continue;

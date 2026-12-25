@@ -44,7 +44,7 @@ export class RoomPlayer {
     this.x = x; this.y = y; this.z = z; this.yaw = yaw;
     this.vx = this.vy = this.vz = 0;
     this._place();
-    this._pushed('teleport', 300);
+    this._pushed('teleport', 300, reason);
     if (this._joined) this.send('you.warp', { x, y, z, yaw, reason, warp: this._warp });
   }
   impulse(x, y, z) {
@@ -57,8 +57,8 @@ export class RoomPlayer {
     this._move.allowSpeed(metresPerSecond, ms);
     this._pushed('speed', ms + 600);
   }
-  /** Whoever keeps an account of how people move has to know when the server itself throws them around. ms: how long it counts. */
-  _pushed(how, ms) { this._kernel.bus.emit('player:pushed', { room: this.room, player: this, how, ms }); }
+  /** Whoever keeps an account of how people move has to know when the server itself throws them around. ms: how long it counts. why: the reason of a teleport. */
+  _pushed(how, ms, why) { this._kernel.bus.emit('player:pushed', { room: this.room, player: this, how, ms, why }); }
   /** It hangs on to something the check does not know, such as a rail or a rope: heights are counted from here, as if it stood on the ground. */
   holds() { this._move.holds(); }
   /** Goes up with every teleport, so a module can tell a throw from a step. */

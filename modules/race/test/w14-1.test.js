@@ -125,6 +125,25 @@ test('two people want one cart: one gets it, the other reads why; a cart left be
   } finally { await s.stop(); }
 });
 
+test('whoever has said yes to a place goes there without the cart; whatever else moves a driver leaves them in it', { timeout: 40000 }, async () => {
+  const s = await server({ only: ['core', 'race'] });
+  try {
+    const ann = await s.client({ name: 'Ann' });
+    await ann.enter('chutes');
+    const { room, cart, player } = await seated(s, ann), to = [player.x + 25, player.y, player.z + 4, 1];
+    player.teleport(...to, 'checkpoint');                                     // a fall for example: her page asks for the road, and the server knows her cart
+    assert.equal(cart.owner, ann.me.id);
+    await ann.request(MSG.back);
+    await ann.next(MSG.seat, d => d.id === cart.id);
+    ann.clear();
+    await s.kernel.rooms.send(ann.me.id, room.world.id, { instance: room.instance, at: to });       // to a friend in the same room
+    assert.equal((await ann.next(MSG.seat)).id, null, 'the page lets go of it, and does not take itself back');
+    assert.equal(cart.owner, null);
+    assert.ok(far(player, { x: to[0], y: to[1], z: to[2] }) < 0.1, 'she stands where she wanted to go, not beside the cart');
+    await assert.rejects(ann.request(MSG.back), /not in a cart/);
+  } finally { await s.stop(); }
+});
+
 test('getting out: on the feet and on the ground, on the level, on the head in a loop and high above the city', { timeout: 40000 }, async () => {
   const s = await server({ only: ['core', 'race'] });
   try {

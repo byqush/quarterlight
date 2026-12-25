@@ -16,7 +16,7 @@ export function createTools(k) {
     /**
      * News between the parts, at once and in order:
      * 'cart:move' { room, player, cart, from: {x,y,z}, to: {x,y,z}, since, now, speed }   a believed movement of a driver, since and now in ms of the server, speed in m/s as the browser says it
-     * 'cart:sit'  { room, player, cart }, 'cart:leave' { room, player, cart, why: 'out' | 'gone' | 'other' | 'lost' }
+     * 'cart:sit'  { room, player, cart }, 'cart:leave' { room, player, cart, why: 'out' | 'gone' | 'other' | 'lost' | 'taken' }
      * 'cart:back' { room, player, cart }   a driver asks to be put back on the road; a listener that has done it returns true
      * 'run:start' { room, player, run }, 'run:fork' { room, player, run, branch }, 'run:end' { room, player, run, why: 'finish' | 'quit' | 'time' | 'gone' | 'road' }
      */

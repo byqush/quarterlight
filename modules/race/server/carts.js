@@ -18,6 +18,7 @@ const BODY_HIGH = 1.15;                      // metres above the wheels at which
 const STAND = [[-1.5, 0], [1.5, 0], [0, 2.1], [0, -2.1], [-1.5, 1.8], [1.5, 1.8]];         // where one gets out: right and back of the cart, metres
 const IDLE = 25000;                          // ms after which a cart that was left somewhere goes home
 const NEAR = 7;                              // metres: not while somebody stands beside it
+const TAKEN = new Set(['travel', 'asked', 'again', 'bell']);                       // reasons of a teleport: to a friend or a room, into a game that asked, before its start line, to a bell
 
 export function create(race) {
   const { k } = race, seats = new Map(), lost = new Map();         // user id -> Ent; user id -> how to stop waiting for a broken line
@@ -160,12 +161,14 @@ export function create(race) {
     seats.delete(userId);
     const { room } = cart, player = room.players.get(userId);
     if (!cart.gone && cart.owner === userId) cart.setOwner(null);
-    if (player && why !== 'other') { stand(player, cart); player.send(MSG.seat, { id: null, why }); }
+    if (player && why !== 'other') { if (why !== 'taken') stand(player, cart); player.send(MSG.seat, { id: null, why }); }
     race.emit('cart:leave', { room, player, userId, cart, why });
     if (cart.gone || cart.data.going || cart.owner) return;
     if (cart.data.own) cart.remove(); else rest(cart);                              // the first was only there for this person
   }
   const leave = (player, why = 'out') => out(player.id, why);
+  // Somebody who has said yes to a place, to a friend or to a game goes there without the cart. Whatever else moves a driver, a fall for example, puts both back onto the road.
+  k.bus.on('player:pushed', ({ player, how, why }) => { if (how === 'teleport' && TAKEN.has(why) && of(player)) leave(player, 'taken'); });
 
   /** Once per room: carts that were left somewhere go back to their places. */
   function watch(room) {

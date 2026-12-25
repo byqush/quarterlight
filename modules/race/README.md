@@ -47,6 +47,7 @@ The limit is wide on purpose, because refusing one honest run is worse than lett
 ## Services
 
 - Server `race`: `vehicle(room, type, at, owner)` puts a cart into any world (`type`: `'cart'` or a shape such as `'tub'`), `tracks()` lists the house tracks as `{ id, title, length, laps, medals }`, `busy(userId)` says whether somebody is in a race now.
+- A yes that takes somebody elsewhere (a party, a ride, a question from another person) leaves the cart behind: the kernel says `player:pushed` with the reason, and `carts.js` lets go of whoever is `TAKEN`.
 
 ## Events
 

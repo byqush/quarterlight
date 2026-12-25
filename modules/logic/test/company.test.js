@@ -54,6 +54,25 @@ test('a game for two waits, asks whoever is near or comes near, and begins with 
   assert.equal(now.waits, undefined);
 }));
 
+test('a yes from the seat of a cart: they leave it and play. In the middle of a race or a fight nobody is asked', () => withStage(async st => {
+  const { ann, kernel } = st, bob = await guest(st, 'Bob', 66, 60), cid = await guest(st, 'Cid', 90, 66), dan = await guest(st, 'Dan', 90, 70), at = c => st.room.players.get(c.me.id);
+  const cab = st.put('logic:game', 60, Y, 60, { data: { title: 'LIGHT', kind: 'round', lobby: 3, seconds: 30 } });
+  await st.walk(ann, 60, Y, 62);
+  const cart = kernel.use('race').vehicle(st.room, 'cart', { x: 100, y: Y + 0.5, z: 100, yaw: 0 }, bob.me.id);
+  kernel._provide('test', 'combat', { busy: id => id === cid.me.id });
+  kernel._provide('test', 'arcade', { busy: id => id === dan.me.id });
+  try {
+    await st.tick(3);
+    await ann.request('logic.join', { id: cab.id });
+    await bob.next('logic.ring'); await dan.next('logic.ring');
+    await assert.rejects(cid.next('logic.ring', () => true, 200), 'her blows go on');
+    bob.clear();
+    await bob.request('logic.join', { id: cab.id });
+    assert.equal((await bob.next('race.seat')).id, null);
+    assert.deepEqual([cart.gone || cart.owner === null, apart(at(bob), cab) < 4], [true, true], 'he stands at the cabinet, and nothing calls him back into the cart');
+  } finally { kernel._release('test'); }
+}, { only: ['core', 'logic', 'race'] }));
+
 test('whoever does not want to wait plays alone, unless the wright has ruled that out; a finger that bounces starts nothing', () => withStage(async st => {
   const { ann } = st, cab = st.put('logic:game', 60, Y, 60, { data: HAND });
   await st.walk(ann, 60, Y, 62);
