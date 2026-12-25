@@ -8,6 +8,7 @@ import { play } from '../../../tools/play.mjs';
 import { ROOT } from '../../../tools/lib-args.mjs';
 import { Bus } from '../../../shared/bus.js';
 import { createStore } from '../../../client/kernel/store.js';
+import { createNote } from '../client/note.js';
 import { createWay } from '../client/way.js';
 
 const PASS = 'a long password';
@@ -40,6 +41,29 @@ test('a guest is asked for a password after the first world, an account for the 
   s.kernel.tryUse('accounts').award(bob.me.id, 'accounts:gift');
   await sleep(150);
   assert.equal(asked.bob.length, 2);
+});
+
+test('the question about the password waits for the first light, and a card nobody answered comes back once, another evening', async t => {
+  const s = await start(t, { only: ['core', 'accounts', 'worlds'] }), svc = s.kernel.tryUse('accounts');
+  await s.client({ name: 'Olga', password: PASS });
+  const ann = await s.client({ name: 'Ann' }), asked = heard(ann, 'accounts.way'), store = s.kernel.store._for('accounts'), scope = `user:${ann.me.id}`;
+  await ann.enter('overglass');
+  const mine = await world(s, ann, 'Annville');
+  svc.award(ann.me.id, 'accounts:made');
+  await sleep(150);
+  assert.deepEqual(asked, [], 'her world is dark, and the coin is the next thing');
+  await ann.request('worlds.ignite', { world: mine.id });
+  await sleep(150);
+  assert.deepEqual(asked, [{ kind: 'password', world: 'Annville' }]);
+
+  const again = async badge => { asked.length = 0; svc.award(ann.me.id, badge); await sleep(150); return asked.length; };
+  await ann.request('accounts.way', { kind: 'password', missed: true });
+  assert.equal(await again('accounts:met-1'), 0, 'not on the same evening');
+  store.set(scope, 'missed', { password: Date.now() - 86400000 });
+  assert.equal(await again('accounts:gift'), 1, 'but on the next one');
+  await ann.request('accounts.way', { kind: 'password', missed: true });
+  store.set(scope, 'missed', { password: Date.now() - 86400000 });
+  assert.equal(await again('accounts:row'), 0, 'and then never again');
 });
 
 test('breaking one machine is no fight won: a cleared wave is, and another player knocked out', async t => {
@@ -109,16 +133,20 @@ test('after going back to an earlier copy the log says so, and only then', async
 });
 
 test('in Node: only the question of the menu about the code counts, and nobody is asked in the middle of a step', async t => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   let clock = 0;
   t.mock.method(performance, 'now', () => clock);
-  const bus = new Bus(), store = createStore(), listeners = {}, sent = [], dialogs = [];
+  const bus = new Bus(), store = createStore(), listeners = {}, sent = [], cards = [], hands = { word: '', others: false, builds: false, prompt: null };
   const app = {
-    bus, store, player: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, input: { _typing: () => false }, log: { debug() {} },
-    net: { on: (type, fn) => { listeners[type] = fn; }, request: async (type, d) => { sent.push(d.kind); } },
-    ui: { root: { matches: () => false, querySelector: () => null }, toast() {}, dialog: d => { dialogs.push(d.title); return new Promise(() => {}); } },
+    bus, store, player: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, can: () => hands.builds }, log: { debug() {} }, interact: { current: () => hands.prompt },
+    input: { _typing: () => false, actions: () => [{ id: 'social.yes', keys: ['KeyY'], pad: 'Right', usable: false }, { id: 'social.no', keys: ['KeyN'], pad: 'Left', usable: false }, { id: 'logic.wires', keys: ['KeyN'], pad: 'Left', usable: true }] },
+    tryUse: () => ({ ask: d => { const card = { ...d, up: true }; cards.push(card); return () => { card.up = false; }; } }),
+    net: { on: (type, fn) => { listeners[type] = fn; }, request: async (type, d) => { sent.push(d.missed ? `${d.kind} missed` : d.kind); } },
+    ui: { occupied: (...but) => (but.includes(hands.word) ? '' : hands.word), root: { matches: () => false, querySelector: q => (hands.others && q.includes('.social-ask') ? {} : null) }, toast() {}, dialog: () => assert.fail('nothing opens by itself') },
   };
-  createWay({ app, badges: { badMoment: () => false, coming: () => false }, panel: { open() {} } });
+  const a = { app };
+  a.note = createNote(a);
+  createWay({ ...a, badges: { badMoment: () => false, coming: () => false }, panel: { open() {} } });
   const run = (ms, each = () => {}) => { for (const end = clock + ms; clock < end;) { clock += 400; each(); t.mock.timers.tick(400); } };
 
   // Whoever signs in with an account has not been asked anything, and "Not now" to a blueprint is no answer about a code.
@@ -135,34 +163,56 @@ test('in Node: only the question of the menu about the code counts, and nobody i
 
   listeners['accounts.way']({ kind: 'code', world: null });
   run(90000, () => { app.player.x += 1; });
-  assert.deepEqual(dialogs, [], 'not while somebody walks');
+  assert.deepEqual(cards, [], 'not while somebody walks');
   bus.emit('world:enter', { world: { ownerId: 'u_bob' } });
   run(200000);
-  assert.deepEqual(dialogs, [], 'and not while somebody looks at a new world of their own');
+  assert.deepEqual(cards, [], 'and not while somebody looks at a new world of their own');
   bus.emit('build:edit', {});
+  for (const [key, value, why] of [['builds', true, 'where N opens the wires'], ['prompt', { id: 'coin' }, 'with a thing to use in front of one'], ['others', true, 'beside an invitation'], ['word', 'race', 'in a race']]) {
+    const calm = hands[key];
+    hands[key] = value;
+    run(60000);
+    assert.deepEqual(cards, [], `not ${why}`);
+    hands[key] = calm;
+    if (key === 'prompt') app.player.x += 1;
+  }
   run(20000, () => { app.player.x += 1; });
   run(1200);
-  assert.deepEqual(dialogs, [], 'and not at the first stop');
+  assert.deepEqual(cards, [], 'and not at the first stop');
   run(2400);
-  assert.deepEqual(dialogs, ['A way back for Bob']);
+  assert.deepEqual(cards.map(c => [c.title, c.yes, c.no, c.up]), [['A way back for Bob', 'Print a recovery code', 'Later', true]]);
+
+  // An invitation comes while it stands: it steps aside, unanswered, and stands again when that is over. Nobody presses a key on it: that is said to the server.
+  hands.others = true;
+  run(800);
+  assert.equal(cards[0].up, false);
+  hands.others = false;
+  run(20000);
+  assert.deepEqual([cards.length, cards[1].up], [2, true]);
+  assert.deepEqual(sent, ['code'], 'nothing is settled yet');
+  cards[1].onGone();
+  assert.deepEqual(sent, ['code', 'code missed']);
 });
 
 test('in the browser: the question comes in a quiet moment, and "Later" is an answer', { timeout: 170000 }, async t => {
-  const s = await start(t, { only: ['core', 'accounts', 'worlds'] });
+  const s = await start(t, { only: ['core', 'accounts', 'worlds', 'social'] });
   await s.client({ name: 'Olga', password: PASS });
   await play({ server: s, world: 'overglass', name: 'Ann', quality: 0, size: [1280, 800] }, async ({ page, app }) => {
     const me = await app(app => app.store.get('me').id), store = async kind => {
       for (let i = 0; i < 60; i++) { if (s.kernel.store._for('accounts').get(`user:${me}`, 'asked', []).includes(kind)) return true; await sleep(100); }
       return false;
     };
-    await s.kernel.worlds.create({ name: 'Annville', template: 'core:void', ownerId: me });
+    const { id } = await s.kernel.worlds.create({ name: 'Annville', template: 'core:void', ownerId: me });
+    await app((app, world) => app.net.request('worlds.ignite', { world }), id);
     s.kernel.tryUse('accounts').award(me, 'accounts:made');
-    const card = page.locator('.dialog', { hasText: 'Keep the name Ann?' });
+    const card = page.locator('.social-ask', { hasText: 'Keep the name Ann?' });
     await sleep(8000);
     assert.equal(await card.count(), 0, 'not in the middle of the moment itself');
     await card.waitFor({ timeout: 100000 });
     assert.match(await card.innerText(), /Annville belongs to Ann, and only this browser knows who Ann is/);
-    await card.getByRole('button', { name: 'Later' }).click();
+    assert.equal(await page.locator('.dialog').count(), 0, 'it opens nothing');
+    await sleep(2200);                                         // sooner than that it counts as a slip
+    await page.keyboard.press('n');
     assert.equal(await store('password'), true);
 
     // The other answer leads straight to the field.

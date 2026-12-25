@@ -7,12 +7,13 @@ const TIMES = {
   mute: [[10, '10 minutes'], [HOUR, '1 hour'], [DAY, '1 day'], [7 * DAY, '1 week'], [0, 'Until lifted']],
   ban: [[DAY, '1 day'], [7 * DAY, '1 week'], [30 * DAY, '1 month'], [0, 'For good']],
 };
+const OWN = 'They play on this computer, and nobody is ever kept out from here: they can come back under another name. A mute, closing that browser, or a password on the computer helps more.';
 const ICON = { warn: 'message-circle-warning', mute: 'mic-off', kick: 'door-open', ban: 'ban' };
 const EFFECT = {
   warn: name => `${name} reads this in a window and can play on.`,
   mute: (name, time) => `${name} cannot speak or write${time}, but can play on.`,
   kick: name => `${name} is sent out now and may come back at once.`,
-  ban: (name, time) => `${name} is signed out now and cannot come back${time}.`,
+  ban: (name, time) => `${name} is signed out now and cannot come back under this name${time}.`,
 };
 const ACT = {
   warn: 'warned', mute: 'muted', kick: 'sent out', ban: 'banned', lift: 'lifted a mute or ban of', settle: 'settled a report about', hide: 'took out of the atlas:', show: 'put back into the atlas:', role: 'changed the role of',
@@ -78,7 +79,7 @@ export function measureForm(d, { person, whyNot = null, reach = null, first = nu
     times.replaceChildren(...(options ? [radios(h, 'How long', options, minutes, m => { minutes = m; paint(); })] : []));
     address.replaceChildren(...(kind !== 'ban' ? [] : [reach?.known && !reach.own
       ? h('div.field.is-toggle.accounts-desk-address', null, h('label', { for: keepOut.id }, h('b', null, 'Keep the address out too'), h('span', null, 'Without it a guest comes back under another name. Others who share that address, often in the same home, are sent out and kept out too.')), keepOut)
-      : h('p.dim', null, reach?.own ? 'They play from this computer, whose address is never kept out.' : 'Their address is not known: they have not been here since the server started.')]));
+      : h('p.dim', null, reach?.own ? OWN : 'Their address is not known, because they have not been here since the server started. A guest can come back under another name.')]));
     paint();
   }
   const length = () => (TIMES[kind] ? (minutes ? ` for ${span(minutes * 60000)}` : ' until it is lifted') : '');
@@ -92,7 +93,7 @@ export function measureForm(d, { person, whyNot = null, reach = null, first = nu
   async function run() {
     const text = why.value.trim();
     problem.textContent = '';
-    if (kind === 'ban' && !await ui.confirm(`Ban ${person.name}${length()}?\nThey have to leave now, in every browser where they are signed in.\nThey read: ${text}`, { yes: 'Ban', no: 'Back', danger: true })) return;
+    if (kind === 'ban' && !await ui.confirm(`Ban ${person.name}${length()}?\nThey have to leave now, in every browser where they are signed in.${reach?.own ? ' They play on this computer, so they can come back under another name.' : ''}\nThey read: ${text}`, { yes: 'Ban', no: 'Back', danger: true })) return;
     const order = { id: person.id, kind, reason: text, ...(TIMES[kind] && { minutes }), ...(report && { report }), ...(kind === 'ban' && keepOut.checked && { address: true }) };
     const answer = await parts.attempt(act, () => d.ask('accounts.punish', order), message => { problem.textContent = message; });
     if (answer) d.done(`${person.name} was ${MEASURES[kind].past}${length()}.${answer.address ? ` The address is kept out too${answer.others ? `, and ${answer.others === 1 ? 'one more person' : `${answer.others} more people`} from there had to go` : ''}.` : ''}`);
@@ -146,7 +147,7 @@ function liftButton(d, s, name) {
 // ── people ────────────────────────────────────────────────────────────────
 export function peoplePage(d, el, startId) {
   const { a } = d, { app, parts } = a, { ui } = app, { h, icon } = ui;
-  let chosen = startId ?? null, timer = 0, run = 0, reads = 0, touched = false;
+  let chosen = startId ?? null, timer = 0, run = 0, reads = 0, touched = false, shown = null;       // shown: the parts of the open page that tell the role, { role, head, body }
   const rows = h('div.accounts-desk-list', { role: 'listbox', 'aria-label': 'People' }), detail = h('div.accounts-desk-detail', { tabindex: '-1', oninput: () => { touched = true; }, onclick: () => { touched = true; } }), note = h('p.accounts-desk-keys');
   const input = h('input', { type: 'search', maxlength: 40, placeholder: 'Find a name', 'aria-label': 'Find a name', data: { autofocus: '' }, oninput: () => { clearTimeout(timer); timer = setTimeout(find, 180); } });
   el.append(h('div.accounts-desk-split', null, h('div.accounts-desk-side', null, h('label.search', null, icon('search'), input), rows, note), detail));
@@ -192,14 +193,30 @@ export function peoplePage(d, el, startId) {
     if (own && document.activeElement === document.body) walk.focus();
   }
 
-  function personView({ person, place, history, reports, worlds, whyNot, reach }) {
-    const me = app.store.get('me'), isMe = me.id === person.id;
-    const head = h('header.accounts-desk-head', null, parts.face(person, 60),
+  /** The person whose page is being worked on has another role now, for example because the guest has just got a password. Only what says so changes, and the form stays. */
+  async function renew() {
+    const mine = reads, page = shown && await d.ask('accounts.person', { id: chosen }).catch(() => null);
+    if (!page || mine !== reads || !el.isConnected || page.person.role === shown.role) return;
+    const { head, body } = shown;
+    shown = { role: page.person.role, head: headOf(page), body: body && roleOf(page.person) };
+    head.replaceWith(shown.head);
+    body?.replaceWith(shown.body);
+  }
+
+  function headOf({ person, place }) {
+    const isMe = app.store.get('me').id === person.id;
+    return h('header.accounts-desk-head', null, parts.face(person, 60),
       h('div.grow', null, h('h3.accounts-desk-name', null, h('span.truncate', null, person.name), BADGE[person.role] ? h('span.badge', { class: person.role === 'guest' ? '' : 'warn' }, BADGE[person.role]) : null),
         h('p.sub', null, `${person.online ? (place ? `Here now, in ${place.name}` : 'Here now') : `Last here ${parts.ago(person.seen)}`}. Came first in ${month(person.created)}.`)),
       place && !isMe ? h('button.small', { onclick: () => { ui.closeAll(); app.travel.to(place.id).catch(() => {}); } }, icon('map-pinned', 16), 'Go there') : null,
       h('button.small', { onclick: () => a.cards.open(person.id) }, icon('id-card', 16), 'Card'));
-    const out = [head];
+  }
+  const roleOf = person => (person.role === 'guest' ? h('p.sub', null, `${person.name} is a guest. Guests cannot be moderators: they have to give their name a password first, in the menu under You and your account.`) : roleChoice(person));
+
+  function personView(page) {
+    const { person, history, reports, worlds, whyNot, reach } = page, me = app.store.get('me'), isMe = me.id === person.id;
+    shown = { role: person.role, head: headOf(page), body: me.role === 'admin' && !isMe ? roleOf(person) : null };
+    const out = [shown.head];
     if (person.bio) out.push(h('blockquote.accounts-desk-quote', null, person.bio));
     if (!isMe) out.push(measureForm(d, { person, whyNot, reach }));
     out.push(h('h4', null, 'What happened so far'), history.length ? historyRows(a, history, (s, running) => (running && !whyNot ? liftButton(d, s, person.name) : null)) : h('p.dim', null, 'Never warned, muted, sent out or banned.'));
@@ -209,7 +226,7 @@ export function peoplePage(d, el, startId) {
         h('span.accounts-desk-when', { title: stamp(r.at) }, h('span', null, `by ${r.byName}`), h('span', null, parts.ago(r.at)))))));
     }
     if (worlds.length) out.push(h('h4', null, worlds.length === 1 ? 'Their world' : `Their ${worlds.length} worlds`), h('ul.accounts-desk-history', null, worlds.map(w => worldRow(w, whyNot))));
-    if (me.role === 'admin' && !isMe && person.role !== 'guest') out.push(h('h4', null, 'Role'), roleChoice(person));
+    if (shown.body) out.push(h('h4', null, 'Role'), shown.body);
     return out;
   }
 
@@ -237,8 +254,8 @@ export function peoplePage(d, el, startId) {
   find();
   read(true);
   return {
-    // Somebody may be in the middle of choosing a measure: then news of others only renew the list, and nothing changes under the pointer.
-    refresh(own) { find(); if (own || !touched) read(false, own); },
+    // Somebody may be in the middle of choosing a measure: then news of others only renew the list and the role, and nothing changes under the pointer.
+    refresh(own) { find(); if (own || !touched) read(false, own); else renew(); },
     end() { clearTimeout(timer); run++; reads++; },
   };
 }

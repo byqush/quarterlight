@@ -15,7 +15,8 @@ import { DatabaseSync } from 'node:sqlite';
 const DATABASE = 'quarterlight.db';
 const WAIT_MS = 2500;                     // a server that is just stopping lets go of the file in this time
 const RANK = { admin: 0, mod: 1, user: 2 };
-const NOTE = 'You have a new password, set on the computer this place runs on. If you did not ask for it, talk to whoever runs it.';
+const NOTE = 'You have a new password, set on the computer this place runs on.';
+const SAY = { admin: 'If it was not you, somebody else has used this computer.', other: 'If you did not ask for it, talk to whoever runs it.' };
 
 const refuse = message => { throw Object.assign(new Error(message), { expose: true }); };
 
@@ -51,8 +52,10 @@ function write(db, user, pass) {
     db.prepare(`UPDATE users SET pass = ?${columns.has('recovery') ? ', recovery = NULL, recovery_at = NULL' : ''} WHERE id = ?`).run(pass, user.id);
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
     if (has(db, 'kv')) {
-      const place = ['accounts', `user:${user.id}`, 'notes'], old = db.prepare('SELECT value FROM kv WHERE module = ? AND scope = ? AND key = ?').get(...place);      // read out in the city, see later() in safety.js
-      db.prepare('INSERT INTO kv VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET value = excluded.value').run(...place, JSON.stringify([...(old ? JSON.parse(old.value) : []), { kind: 'warn', text: NOTE }]));
+      const place = ['accounts', `user:${user.id}`], old = db.prepare("SELECT value FROM kv WHERE module = ? AND scope = ? AND key = 'notes'").get(...place);      // read out in the city, see later() in safety.js
+      const put = (key, value) => db.prepare('INSERT INTO kv VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET value = excluded.value').run(...place, key, JSON.stringify(value));
+      put('notes', [...(old ? JSON.parse(old.value) : []), { kind: 'warn', text: `${NOTE} ${SAY[user.role] ?? SAY.other}` }]);
+      put('reset', 1);                                                          // way.js offers to choose one of one's own
     }
     if (has(db, 'accounts_log')) {
       db.prepare('INSERT INTO accounts_log (at, by_id, by_name, action, target_id, target_name, detail) VALUES (?, NULL, ?, ?, ?, ?, ?)')

@@ -99,6 +99,14 @@ test('whoever looks after the place is told once what that means', async t => {
   assert.equal(later._inbox.some(m => m.t === 'accounts.host') || bob._inbox.some(m => m.t === 'accounts.host'), false);
 });
 
+test('whoever leaves as the only one here is told that nobody runs the place then', async t => {
+  const s = await start(t), ann = await s.client({ name: 'Ann', password: PASS }), gus = await s.client({ name: 'Gus' });
+  assert.equal((await ann.request('accounts.last')).last, true, 'a guest looks after nothing');
+  await assert.rejects(gus.request('accounts.last'));
+  await s.client({ name: 'Bob', password: PASS });
+  assert.equal((await ann.request('accounts.last')).last, false, 'now the kernel asks her to name somebody first');
+});
+
 test('a name with a password asks "is that you?"; a guest\'s name gets a number', async t => {
   const s = await start(t), guest = body => s.http('POST', '/api/guest', body), people = () => s.kernel.db.get('SELECT count(*) AS n FROM users').n;
   await s.client({ name: 'Vera', password: PASS });

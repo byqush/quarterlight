@@ -145,7 +145,8 @@ export function createForms(a) {
   // ── leaving for good ────────────────────────────────────────────────────
   const line = (sign, text) => h('li', null, icon(sign, 16), h('span', null, text));
 
-  function whatHappens(info, problem) {
+  /** last: nobody else looks after this place, and nobody else has an account here. */
+  function whatHappens(info, problem, last) {
     const coins = app.store.get('coins', 0), things = app.store.get('items', []).reduce((n, i) => n + i.qty, 0), { worlds } = info;
     const bag = [coins ? `${coins.toLocaleString('en-US')} coin${coins === 1 ? '' : 's'}` : null, things ? `${things.toLocaleString('en-US')} thing${things === 1 ? '' : 's'} in your bag` : null].filter(Boolean).join(' and ');
     return h('div.accounts-account-leave', null,
@@ -155,7 +156,8 @@ export function createForms(a) {
           worlds.length ? line('x', `${worlds.length === 1 ? 'Your world' : `Your ${worlds.length} worlds:`} ${someOf(worlds)}`) : null,
           bag ? line('x', bag) : null,
           line('x', 'Friends, badges and scores'),
-          line('x', 'Your name. Anybody can take it'))),
+          line('x', 'Your name. Anybody can take it'),
+          last ? line('x', 'Running this place. The next name that gets a password on this computer does it') : null)),
         h('section.is-kept', null, h('h3', null, 'Stays, without your name'), h('ul', null,
           line('minus', 'What you built in worlds of other people'),
           app.tryUse('social') ? line('minus', 'Letters you have sent') : null,
@@ -166,10 +168,11 @@ export function createForms(a) {
   /** Asks until it is done or given up. Resolves true when the account is gone. */
   async function remove(info) {
     const me = app.store.get('me');
+    const last = me.role === 'admin' && await app.net.request('accounts.last').then(r => r.last, () => false);
     let problem = null, typed = '';
     for (;;) {
       const answer = await ui.dialog({
-        title: `Delete ${me.name}?`, body: whatHappens(info, problem),
+        title: `Delete ${me.name}?`, body: whatHappens(info, problem, last),
         fields: [{ key: 'name', label: `Type ${me.name} to confirm`, type: 'text', value: typed, max: 40 }, ...(me.guest ? [] : [{ key: 'password', label: 'Your password', type: 'password', autocomplete: 'current-password', max: 200 }])],
         actions: [{ id: 'stay', label: 'Keep it' }, { id: 'go', label: 'Delete for good', primary: true, danger: true }],
       });

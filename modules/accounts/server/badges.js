@@ -12,6 +12,7 @@ const GREET_MS = 700;                         // after coming online: first the 
 const TOGETHER_MS = 60000;                    // two people build side by side when both did something within a minute
 const LOOK_BACK_MS = 86400000;                // the long list of visits is read once a day for each person, not at every reload
 const CHUNKS = 256, SPOTS = 2000;             // how much of somebody's work is remembered, so that doing it over again does not count
+const NATURAL = new Set(['Earth', 'Ores and crystals', 'Plants']);       // what lies where earth was moved, and comes back when a stroke is taken back
 const WIRE = ['id', 'title', 'blurb', 'icon', 'tone', 'group', 'order', 'shape', 'goal', 'key', 'needs'];
 
 const pick = (d, keys) => Object.fromEntries(keys.filter(key => d[key] !== undefined).map(key => [key, d[key]]));
@@ -120,6 +121,8 @@ export function createBadges(a) {
     return h;
   }
   const oldest = many => many.delete(many.keys().next().value);
+  const shaping = new Set();                  // who has a tool in the hand that moves earth. The page says so; a page that lies only keeps what it had
+  a.ask('accounts.earth', (ctx, { on }) => { if (on) shaping.add(ctx.user.id); else shaping.delete(ctx.user.id); return {}; });
 
   /** The spots of one chunk somebody has built on, one bit each. */
   function spotsIn(h, key) {
@@ -138,17 +141,21 @@ export function createBadges(a) {
 
   k.bus.on('edit', ({ room, userId, cells }) => {
     if (!userId || !k.users.get(userId)) return;
-    const h = handsOf(userId, room), { defs: blocks } = k.blockInfo, top = room.voxels.size[1] - 1;
-    let fresh = 0, chunk = -1, bits = null;
+    const h = handsOf(userId, room), { defs: blocks } = k.blockInfo, top = room.voxels.size[1] - 1, earth = shaping.has(userId);
+    let fresh = 0, chunk = -1, bits = null, moved = null;
     for (let i = 0; i < cells.length; i += 4) {
-      const cell = cells[i + 3];
-      if (cell === AIR) continue;
+      const cell = cells[i + 3], num = cellNum(cell);
+      if (cell === AIR && !earth) continue;
       const x = cells[i], y = cells[i + 1], z = cells[i + 2], c = (y >> 5) * 4096 + (z >> 5) * 64 + (x >> 5);
-      if (c !== chunk) { chunk = c; bits = spotsIn(h, `${room.world.id}:${c}`); }
-      const spot = (y & 31) << 10 | (z & 31) << 5 | (x & 31), bit = 1 << (spot & 31);
-      if (bits[spot >> 5] & bit) continue;
-      bits[spot >> 5] |= bit;
-      const num = cellNum(cell);
+      if (c !== chunk) {
+        chunk = c;
+        const key = `${room.world.id}:${c}`, shaped = `earth ${key}`;
+        if (earth) moved = spotsIn(h, shaped); else { moved = h.spots.get(shaped) ?? null; bits = spotsIn(h, key); }
+      }
+      const spot = (y & 31) << 10 | (z & 31) << 5 | (x & 31), at = spot >> 5, bit = 1 << (spot & 31);
+      if (earth) { moved[at] |= bit; continue; }
+      if (bits[at] & bit || (moved && moved[at] & bit && NATURAL.has(blocks[num]?.category))) continue;      // earth where earth was moved is a stroke taken back. A floor laid there is work like any other
+      bits[at] |= bit;
       if (fresh++ < MOST_PER_EDIT && blocks[num]?.light) h.sum.lamps++;
       see(h, h.kinds, 'kinds', num);
       see(h, h.shapes, 'shapes', cellShape(cell));
@@ -215,6 +222,7 @@ export function createBadges(a) {
   k.bus.on('user:offline', ({ user }) => {
     const h = hands.get(user.id);
     if (h) { write(h); hands.delete(user.id); }
+    shaping.delete(user.id);
   });
   k.bus.on('user:remove', ({ user }) => { hands.delete(user.id); outbox.delete(user.id); });
 

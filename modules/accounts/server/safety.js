@@ -164,6 +164,8 @@ export function createSafety(a) {
   }
   k.bus.on('user:claim', welcomeHost);
   k.bus.on('user:signup', welcomeHost);
+  k.bus.on('user:claim', () => tellStaff());                      // somebody may be waiting at the desk to give this name a role
+  a.ask('accounts.last', ctx => ({ last: !k.db.get("SELECT 1 FROM users WHERE role <> 'guest' AND gone IS NULL AND id <> ? LIMIT 1", ctx.user.id) }));
   a.ask('accounts.host', ctx => { k.store.del(`user:${ctx.user.id}`, 'host'); return {}; });
 
   // ── measures end by themselves ──────────────────────────────────────────

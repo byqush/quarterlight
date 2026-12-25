@@ -100,6 +100,27 @@ test('every badge is handed out by the events of the platform', async () => {
   } finally { await s.stop(); }
 });
 
+test('what the earth tool moves is no block somebody has placed, and neither is taking it back', async () => {
+  const s = await server({ only: ['core', 'accounts'] });
+  try {
+    const { c, id } = await fresh(s, 'Ann'), room = { world: { id: 'w_1' }, key: 'w_1:main', voxels: { size: [64, 64, 64] } }, grass = s.kernel.reg.blocks.get('core:grass').num;
+    const edit = (z, cell) => s.kernel.bus.emit('edit', { room, userId: id, cells: Array.from({ length: 20 }, (_, x) => [x, 4, z, cell]).flat(), count: 20 }), blocks = async () => (await c.request('accounts.badges')).progress.blocks ?? 0;
+    await c.request('accounts.earth', { on: true });
+    edit(1, makeCell(grass)); edit(2, 0);
+    assert.equal(await blocks(), 0);
+    await c.request('accounts.earth', { on: false });
+    edit(2, makeCell(grass)); edit(1, makeCell(grass));
+    assert.equal(await blocks(), 0, 'the stroke taken back, and done once more');
+    edit(3, makeCell(grass));
+    assert.equal(await blocks(), 20, 'grass put down by hand is a block like any other');
+    edit(2, makeCell(s.kernel.reg.blocks.get('core:stone-brick').num));
+    assert.equal(await blocks(), 40, 'and so is a floor where a hill was cut away');
+  } finally { await s.stop(); }
+  for (const [id, file] of [['earth', 'build/client/company/earth.js'], ['ground', 'terrain/client/ground.js']]) {
+    assert.match(fs.readFileSync(path.join(ROOT, '..', file), 'utf8'), new RegExp(`id: '${id}', title: `), 'client/badges.js knows the tool by this name');
+  }
+});
+
 test('a record that jumps gives every badge on the way', async () => {
   const s = await server({ only: ['accounts'] });
   try {

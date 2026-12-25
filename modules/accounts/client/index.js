@@ -4,6 +4,7 @@ import { createParts } from './parts.js';
 import { createAccount } from './account.js';
 import { createBadges } from './badges.js';
 import { createCards } from './cards.js';
+import { createNote } from './note.js';
 import { createPrivacy } from './privacy.js';
 import { createSafety } from './safety.js';
 import { createWay } from './way.js';
@@ -16,6 +17,7 @@ export default {
 
     const a = { app, parts: createParts(app) };
     a.panel = createPanel(a);
+    a.note = createNote(a);
     a.badges = createBadges(a);
     a.cards = createCards(a);
     a.privacy = createPrivacy(a);

@@ -33,7 +33,7 @@ export function createAccount(a) {
         app.store.set('me', mine);
         app.audio?.play('marquee:ignite');
         ui.toast(`${mine.name} is yours now.`, { kind: 'good' });
-        if (el.isConnected) { draw(el); a.way.asked(); }     // the code is the next thing on this page
+        if (el.isConnected) { draw(el); a.way.asked('code'); }     // the code is the next thing on this page
       },
     });
     el.replaceChildren(plate(me, 'You are playing as a guest'),
@@ -64,6 +64,7 @@ export function createAccount(a) {
         done(fresh) {
           const others = info.devices.length - 1, paper = info.hasRecovery && !fresh.hasRecovery;
           info = fresh;
+          a.way.asked('own');
           if (!fresh.hasRecovery) code = null;               // it may still stand there unconfirmed, and nobody should write down a dead one
           drawPassword(false); drawRecovery(); drawDevices();
           ui.toast(`${others > 0 ? 'Saved. Every other browser has been signed out.' : 'Your new password is saved.'}${paper ? ' The recovery code you had printed has ended too: print a new one below.' : ''}`, { kind: 'good' });
@@ -122,9 +123,9 @@ export function createAccount(a) {
         others.length > 1 && h('button.accounts-account-all', { onclick: end({ others: true }) }, icon('log-out', 18), 'Sign out all others'));
     }
 
-    const printing = now && !info.hasRecovery && !info.recovered && !code;
-    drawPassword(); drawRecovery(printing); drawDevices();
-    if (printing) land(recovery);
+    const changing = now === 'own', printing = now && !changing && !info.hasRecovery && !info.recovered && !code;
+    drawPassword(changing || info.recovered); drawRecovery(printing); drawDevices();
+    if (changing) land(password); else if (printing) land(recovery);
     el.replaceChildren(plate(me, `Yours, and here since ${month(info.created)}`), password, recovery, devices,
       leaving(load, 'Delete account', 'Deletes your worlds, your things and your name. You will see exactly what goes before anything happens.'));
   }
@@ -145,7 +146,7 @@ export function createAccount(a) {
   }
 
   // ── the tab ─────────────────────────────────────────────────────────────
-  /** now: the password, or the printing of the code, is what somebody came for. */
+  /** now: what somebody came for: 'own', a new password; anything else, the first password or the printing of the code. */
   function draw(el, now = false) {
     const me = app.store.get('me');
     if (me.guest) guest(el, me, now);

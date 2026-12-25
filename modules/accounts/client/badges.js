@@ -13,6 +13,8 @@ const HANDFUL = 7;                            // pins on that sign
 const PATIENCE = 400;                         // ms between two looks whether there is room for a sign
 const HANDS_FULL = 3500;                      // ms after the last block, and after two people have met for a handshake
 
+const GROUND = new Set(['earth', 'ground']);  // Earth (build) raises, lowers, smooths and flattens; Ground (terrain) paints, roughens and erodes
+
 const COIN = [[1, 0.9, 1], [1.48, 0.5, 0.75], [2.11, 0.42, 0.55], [2.58, 0.24, 0.4], [3.42, 0.12, 0.25]];
 
 /** A pin lands on enamel: a dull knock, a clink, a smaller one as it settles. Tuned to the D of the city. */
@@ -89,9 +91,10 @@ export function createBadges(a) {
   }
 
   /** Hangs a small sign under the top edge. ui.banner(fn) keeps all signs of the platform in one line, one after another, and waits while travelling. */
-  function sign(build, ms) {
+  function sign(list, build, ms) {
     signs++;
     ui.banner(({ layer, end }) => {
+      if (badMoment()) { signs--; waiting.unshift(...list); end(); next(); return; }       // it stood in the line, and meanwhile somebody has begun to build
       const el = build(), calm = ui.root.classList.contains('calm');
       const land = setTimeout(() => { el.classList.add('is-down'); app.audio.play('accounts:pin'); }, calm ? 0 : FALL_MS);
       layer.append(el);
@@ -110,6 +113,14 @@ export function createBadges(a) {
   const many = list => plate('NEW BADGES', list.slice(0, HANDFUL).map(b => icon(b.def, 52)), `${list.length} more at once`,
     `${list.slice(0, 3).map(b => b.def.title).join(', ')}${list.length > 3 ? ' and others' : ''}. They hang under You, Badges.`);
 
+  // What a tool for the ground moves are no blocks somebody has placed. Only this page knows which tool is in the hand, so it says so when it comes and when it comes back:
+  // the page before this one may have left with the earth in its hand.
+  let earth = false;
+  const shaping = () => app.net.request('accounts.earth', { on: earth }).catch(err => app.log.debug('the earth tool:', err.message));
+  app.bus.on('build:tool', ({ tool }) => { const on = GROUND.has(tool?.id); if (on !== earth) { earth = on; shaping(); } });
+  app.bus.once('world:enter', shaping);
+  app.bus.on('net:back', shaping);
+
   let handsFull = 0;                          // until when somebody is in the middle of something
   for (const evt of ['build:edit', 'build:thing']) app.bus.on(evt, () => { handsFull = performance.now() + HANDS_FULL; });
   app.net.on('avatars.duo', d => { const me = app.store.get('me')?.id; if (d.a === me || d.b === me) handsFull = performance.now() + HANDS_FULL; });
@@ -124,7 +135,7 @@ export function createBadges(a) {
     const list = shown >= ONE_BY_ONE - 1 ? ripe : [ripe[0]];
     for (const news of list) waiting.splice(waiting.indexOf(news), 1);
     shown = waiting.length ? shown + 1 : 0;
-    sign(() => (list.length > 1 ? many(list) : one(list[0])), () => (waiting.length ? BUSY_MS : SHOW_MS));
+    sign(list, () => (list.length > 1 ? many(list) : one(list[0])), () => (waiting.length ? BUSY_MS : SHOW_MS));
   }
   let shown = 0;                              // how many came one by one since the last quiet moment
 

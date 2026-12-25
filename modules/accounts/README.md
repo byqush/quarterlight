@@ -61,10 +61,14 @@ Every message with its schema, role and limit stands in `shared/messages.js`.
   `accounts.readers` tells the form when nobody else could read a report, so that it can say so before sending.
 - The log of staff can only grow. The database refuses changes, and an entry keeps the name also after the account was deleted. Going back to an earlier copy takes the later lines away:
   `server/turned.js` notices it at the next start, by a number that stands in the database and in `accounts-clock.json` beside it, and writes a line that says so.
-- Nobody can send a forgotten password, so the way back is offered once, after the first success: a password to a guest with a world, a recovery code to an account with a badge (`server/way.js`, `client/way.js`).
-  Whoever looks after the place reads it on their card instead. If that is lost too, `newPassword(dataDir, name, password, users)` in `server/forgotten.js` sets a new one while the server is stopped.
+- Nobody can send a forgotten password, so the way back is offered once, after the first success: a password to a guest who has lit a world, a recovery code to an account with a badge (`server/way.js`, `client/way.js`).
+  It is a small card with two keys in the lane of questions (`client/note.js`, the card of the social module) and opens nothing by itself. It waits for a quiet moment without a prompt, an invitation or a game, keeps away where N opens the wires,
+  and steps aside as soon as something else begins. Unanswered it comes back once, twelve hours later at the earliest. The card of the host uses the same lane for everybody who comes back.
+  Whoever looks after the place reads it on their card instead. If that is lost too, `newPassword(dataDir, name, password, users)` in `server/forgotten.js` sets a new one while the server is stopped; its owner reads that in the city, and a card leads to a password of their own.
 - Badges of modules that are not running are hidden, also from people who have them, and return with the module.
-- The sign for a new badge waits until no panel is open.
+- The sign for a new badge waits until `app.ui.occupied()` says that nothing is going on: no panel, no game, and the build bar is closed.
+- What the tools Earth and Ground move counts for no badge: the page says when one of them is in the hand (`accounts.earth`). Earth that comes back where a stroke has been, because it was taken back, counts for nothing either;
+  a floor laid there by hand does.
 
 ## Tests
 
