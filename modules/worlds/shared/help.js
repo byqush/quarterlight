@@ -13,7 +13,7 @@ export const HELP = [
   },
   {
     id: 'worlds:light', title: 'The coin and the light', group: GROUP,
-    body: 'A dark marquee stands near the place where people arrive in your world. Drop one coin in, and it is lit once and for ever. The name of your world goes up over Overglass for everybody to see, and the doors are open. If you built far from the marquee, you can let people arrive there instead.\n\n'
+    body: 'A dark marquee stands near the place where people arrive in your world. Drop one coin in, and it is lit once and for ever. The name of your world goes up over Overglass for everybody to see, and the doors are open. Your party goes along to see it, and everybody else in your world is asked. If you built far from the marquee, you can let people arrive there instead.\n\n'
       + 'No coin? The house lends you one. You never have to pay to go on.\n\n'
       + 'The more people come, the brighter the marquee burns. A world that goes private and comes back later is still lit.',
   },

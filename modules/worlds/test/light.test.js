@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { setupCabinet } from '../client/wish/cabinet.js';
 import { createSlot } from '../client/ignite/slot.js';
 import { createChute } from '../client/ignite/chute.js';
-import { createCeremony } from '../client/ignite/ceremony.js';
+import { createCeremony, liftOver } from '../client/ignite/ceremony.js';
 
 /** Takes every call and every property, and does nothing. */
 const any = () => { const it = new Proxy(function () {}, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : key === Symbol.iterator ? () => [][Symbol.iterator]() : it), apply: () => it, construct: () => it, set: () => true }); return it; };
@@ -61,4 +61,15 @@ test('a record somebody has put on only for themselves plays on after the ceremo
     assert.equal(await show, false);
     assert.deepEqual(played, [after]);
   }
+});
+
+test('the camera of the ceremony goes over what was built before the marquee, and only as high as it must', () => {
+  const eyes = [[0.5, 1.8, 6]], seen = [[0, 1.4, 0.5], [-1.7, 3.3, 0.6]];
+  /** A wall across the way, so high, 3 m before the marquee. */
+  const wall = high => (a, b) => { const k = (3 - a[2]) / (b[2] - a[2]); return a[1] + (b[1] - a[1]) * k > high; };
+  assert.equal(liftOver(eyes, seen, () => true), 0);
+  const up = liftOver(eyes, seen, wall(3));
+  assert.ok(up > 0 && seen.every(p => wall(3)(p, [0.5, 1.8 + up, 6])), `${up} m`);
+  assert.ok(liftOver(eyes, seen, wall(2)) < up);
+  assert.equal(liftOver(eyes, seen, () => false), 0, 'in a cave there is no better place');
 });

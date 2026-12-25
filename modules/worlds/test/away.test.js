@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { server } from '../../../tools/testkit.mjs';
+import { setupAway } from '../client/away.js';
 import { tellAway } from '../server/away.js';
 
 const person = (name, more = {}) => ({ id: name ?? 'x', name, visited: true, liked: false, line: undefined, lines: 0, ...more });
@@ -75,4 +76,33 @@ test('worlds: a quoted line that ends with a full stop gets no second one', () =
   const line = text => [{ id: 'w', name: 'Kiln Street', people: [{ id: 'b', name: 'Bob', visited: true, liked: false, line: { text, at: 1 }, lines: 1 }] }], by = [{ id: 'x', name: 'Yard', by: 'Ann' }];
   assert.equal(tellAway(line('Good bench.'), by).text, 'Bob visited Kiln Street and wrote "Good bench." Ann made you a builder of Yard.');
   assert.equal(tellAway(line('Good bench'), by).text, 'Bob visited Kiln Street and wrote "Good bench". Ann made you a builder of Yard.');
+});
+
+test('worlds: the card of a world that is ready goes as soon as one stands there, by whatever way', async () => {
+  const cards = [], ways = new Set(), arrive = id => { for (const fn of [...ways]) fn({ world: { id } }); };
+  let mode = null, closed = 0, ended = 0, here = 'w_hub';
+  const app = {
+    store: { get: () => ({ id: here }), on: (key, fn) => { mode = fn; return () => {}; } }, log: { debug() {} },
+    bus: { on: (event, fn) => { ways.add(fn); return () => ways.delete(fn); }, once: (event, fn) => { const one = d => { ways.delete(one); fn(d); }; ways.add(one); } },
+    ui: { banner: show => show({ end: () => { ended++; } }) },
+  };
+  const c = { ask: async verb => (verb === 'away' ? { news: null } : { world: { id: 'w_new', name: 'Salt Quay' } }), parts: { keep: { question: card => { cards.push(card); return () => { closed++; }; } } } };
+  const settle = () => new Promise(done => { setTimeout(done, 5); });
+  setupAway(app, c);
+  mode('play');
+  arrive('w_hub');
+  await settle();
+  assert.equal(cards[0].title, 'Salt Quay is ready');
+  arrive('w_other');
+  assert.equal(closed, 0);
+  arrive('w_new');
+  await settle();
+  assert.deepEqual([closed, ended, ways.size], [1, 1, 0]);
+
+  here = 'w_new';                                                    // loaded the page again in that very world
+  setupAway(app, c);
+  mode('play');
+  arrive('w_new');
+  await settle();
+  assert.deepEqual([cards.length, ended], [1, 2]);
 });

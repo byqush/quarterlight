@@ -12,6 +12,7 @@ import { notes } from './tones.js';
 const QUIET = 10 * 60000;                // ms between two notes about the same friend
 const CARD = 45, CALL = 50;              // seconds a card waits; the server keeps the way to a caller open a little longer
 const TOASTS = 'social.friendsOnline';
+const LOOK = 700, STALE = 600000;        // ms between two looks for a good moment, and after which an arrival is no news any more: longer than a race or a round
 
 /** Two soft tines, like the bell of a small shop. list: [seconds, Hz, volume]. */
 const chime = list => notes(list.map(n => [...n, 0.9]), [[1, 1], [2.76, 0.22, 0.28]]);
@@ -21,7 +22,7 @@ export function createFriends(c) {
   const watchers = new Set(), cards = new Map(), noted = new Map();
   let friends = new Map(), asks = new Map(), sent = new Map(), share = true, loaded = false;
 
-  app.settings.define(TOASTS, { label: 'Say when a friend comes online', group: 'People', type: 'toggle', default: true, help: 'A short note, at most once in ten minutes for each friend.' });
+  app.settings.define(TOASTS, { label: 'Say when somebody comes online', group: 'People', type: 'toggle', default: true, help: 'A short note, at most once in ten minutes for each person.' });
   app.audio.define('social:request', { bus: 'ui', volume: 0.45, seconds: 1.2, make: chime([[0, 587.33, 0.3], [0.13, 880, 0.26]]) });
   app.audio.define('social:friend', { bus: 'ui', volume: 0.55, seconds: 1.5, make: chime([[0, 587.33, 0.26], [0.1, 739.99, 0.26], [0.2, 880, 0.26], [0.34, 1174.66, 0.3]]) });
   app.audio.define('social:called', { bus: 'ui', volume: 0.5, seconds: 1.5, make: chime([[0, 880, 0.28], [0.16, 880, 0.24], [0.36, 1174.66, 0.3]]) });
@@ -81,6 +82,27 @@ export function createFriends(c) {
     noted.set(p.id, now);
     if (!app.settings.get(TOASTS)) return;
     ui.toast(p.place.state === 'here' ? `${p.name} has just arrived here.` : p.place.world ? `${p.name} is online, in ${p.place.world.name}.` : `${p.name} is online.`, { icon: 'heart-handshake' });
+  }
+
+  // Somebody who is no friend has come to this server, and I am in another world. The line waits until there is a moment for it, and says what is true then.
+  let arrivals = [], looking = 0;                      // [{ id, at }]
+  net.on('social.arrived', ({ id }) => {
+    arrivals = [...arrivals.filter(a => a.id !== id), { id, at: performance.now() }];
+    looking ||= setInterval(arrive, LOOK);
+    arrive();
+  });
+  function arrive() {
+    arrivals = arrivals.filter(a => performance.now() - a.at < STALE);
+    if (!arrivals.length) { clearInterval(looking); looking = 0; return; }
+    if (ui.occupied('build')) return;                  // whoever builds for an hour reads it as well, as they do when somebody comes into their world
+    const { id } = arrivals.shift(), now = net.now();
+    if (!app.settings.get(TOASTS) || friends.has(id) || now - (noted.get(id) ?? -Infinity) < QUIET) return;
+    elsewhere().then(({ people }) => {
+      const p = people.find(one => one.id === id);     // not in it: gone again, or standing here by now
+      if (!p) return;
+      noted.set(id, now);
+      ui.toast(p.place.world ? `${p.name} has come to ${p.place.world.name}.` : `${p.name} is online.`, { icon: 'users' });
+    }, err => app.log.debug('Who has come could not be asked:', err.message));
   }
 
   const calls = new Map();                             // who asks -> { world, close }

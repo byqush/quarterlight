@@ -78,10 +78,15 @@ export function createPay(k, goods) {
     else db.run('INSERT INTO economy_paid VALUES (?, ?, ?) ON CONFLICT DO NOTHING', `daily:${userId}:${day}`, userId, k.now());
   }
 
+  const told = new Map();                   // owner -> [visitor, when]: who came into a world of theirs last, if they have read it
   function visited(world, player) {
     if (world.system || !world.ownerId || world.ownerId === player.id) return;
-    reward(world.ownerId, { coins: PAY.visitor, quiet: k.rooms.ofUser(world.ownerId)?.world.id === world.id }, `${player.name} visited ${world.name}`, `visit:${world.id}:${player.id}:${dayOf(k.now())}`);
+    const quiet = k.rooms.ofUser(world.ownerId)?.world.id === world.id;            // whoever stands there sees them come
+    const { coins } = reward(world.ownerId, { coins: PAY.visitor, quiet }, `${player.name} visited ${world.name}`, `visit:${world.id}:${player.id}:${dayOf(k.now())}`);
+    if (coins && !quiet) told.set(world.ownerId, [player.id, k.now()]); else told.delete(world.ownerId);
   }
+  /** Has this owner just read, with the coins for it, that this person came into a world of theirs? Then nobody else needs to say so. */
+  const toldOf = (ownerId, visitorId) => { const [id, at] = told.get(ownerId) ?? []; return id === visitorId && k.now() - at < 5000; };
 
   const ownerOf = ref => { const world = typeof ref === 'string' ? k.worlds.get(ref) : ref; return world && !world.system && world.ownerId ? world : null; };
 
@@ -102,6 +107,7 @@ export function createPay(k, goods) {
 
   k.bus.on('user:remove', ({ user }) => {
     for (const table of ['economy_people', 'economy_days', 'economy_paid']) db.run(`DELETE FROM ${table} WHERE user_id = ?`, user.id);
+    told.delete(user.id);
   });
 
   /** For the money page: what came in today by source, and the limits. */
@@ -109,5 +115,5 @@ export function createPay(k, goods) {
   /** Coins a source can still pay this player today. */
   const payLeft = (userId, source) => { const spent = today(userId), all = Object.values(spent).reduce((a, b) => a + b, 0); return Math.max(0, Math.min(capOf(source) - (spent[source] ?? 0), DAY_CAP.all - all)); };
 
-  return { reward, day, payLeft };
+  return { reward, day, payLeft, toldOf };
 }

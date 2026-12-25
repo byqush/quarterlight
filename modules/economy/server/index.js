@@ -30,7 +30,7 @@ export default {
     });
 
     k.provide('economy', {
-      reward: pay.reward, payLeft: pay.payLeft,
+      reward: pay.reward, payLeft: pay.payLeft, toldOf: pay.toldOf,
       shop: def => eco.shops?.shop(def),
       open: (player, shopId) => eco.shops?.open(player, shopId),
       give: goods.give, handOver: (from, to, lots, how) => goods.handOver(from, to, lots, how), mayGive: goods.mayGive, left: goods.left, history: goods.history,

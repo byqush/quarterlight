@@ -12,6 +12,7 @@ Talking, friends, parties, Rows, the Rally, letters and voice. The design, the m
 | `beside(room, player)` | `[x, y, z, yaw]`: the nearest place next to them where nobody stands. For everybody who is brought to somebody |
 | `takes(hostId, guestId)` | id of the party this guest would join by coming to the host, or null: no party, a full one, the guest has their own, or a block stands in between |
 | `along(hostId, guestId, partyId)` | the guest has said yes and stands beside the host: they join that party without a second journey. If it does not take them any more, they are told, and stay beside the host |
+| `follows(userId)` | whether this person travels along with a party |
 | `row(userId)` | `{ id, name, tag, color }` or null |
 | `shows(viewerId, userId)` | whether this person lets the viewer know where they are. The one answer for every list of the platform |
 | `system(target, text)` | a line in the chat without a speaker. target: a room, a user id or `'all'` |
@@ -23,7 +24,7 @@ Talking, friends, parties, Rows, the Rally, letters and voice. The design, the m
 | --- | --- |
 | `say(text)`, `whisper(userId)`, `invite(userId)`, `write(userId)` | speak here, open a whisper, invite into the party, open an empty letter |
 | `isFriend(userId)`, `inParty()` | for others in the browser; the bus event `social:friends { ids }` tells when the list changes |
-| `people(tab)` | opens the People panel: `friends`, `here`, `party`, `row` or `letters`. Without a tab it opens at what waits for an answer, else where it was left |
+| `people(tab)` | opens the People panel: `friends`, `here`, `party`, `row` or `letters`. Without a tab it opens at what waits for an answer, else on Party in a party, on Here without friends and on Friends otherwise. The page it was left on comes back as long as that has not changed |
 | `ask({ id, icon, title, text, tone, yes, no, seconds, urgent, onYes, onNo, onGone })` | a question card at the right edge, answered with Y or N. For every squad that lets one player ask another something. `urgent: true` when something happens by itself as it runs out: then it also stands above an open panel |
 
 The card that runs out first is on top and owns the keys. For 450 ms after another card came to the top the keys do nothing, so nobody answers a question they have not seen. On a phone only the card on top is there, the next one comes after it. Where it stands on a small screen says `modules/shell/client/style/small.css`: under the top bar. With a gamepad the cross answers, right is yes and left is no.
@@ -50,6 +51,10 @@ Blocked people never do, and a world that is closed to the viewer is never named
 Where no world can be named, `place.why` says the reason (`s.whereIs`), and `c.kit.whereText(place)` puts it into words: on the way, in a private world, the place is not shown.
 The page Here also lists who is online in other worlds (`social.elsewhere`, asked every five seconds while the page is open): friends, party and Row always, others only if they let everybody know where they are. The rest is only counted.
 A leader who hides their place is still followed by the party. That is what a party is for.
+
+## Who has come
+
+Whoever comes to this server after more than two minutes away is news for everybody who is online in another world: one line, `social.arrived` (`server/arrivals.js`), only while at most eight people are online and only for those who may see where they are. Friends read "is online" instead, and in the same world the avatars module says it. The line waits, for ten minutes at most, while one is in the middle of something. Building is no reason to wait: people build for an hour.
 
 ## Through every door together
 

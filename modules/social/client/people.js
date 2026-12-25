@@ -2,10 +2,11 @@
 
 const LAST = 'social.people.tab';
 
-export function createPeople(app) {
+/** usual(): the page to open on when nothing waits, as things are right now: the party, whoever is here, or the friends. */
+export function createPeople(app, usual = () => null) {
   const { h, icon } = app.ui, tabs = [], badges = new Map();
   let open = null;                       // { page, rail, id, off } while the panel is open
-  let last = null;
+  let last = null;                       // { tab, usual }: the page it was left on, and what the usual one was then
 
   function draw() {
     if (!open) return;
@@ -19,10 +20,11 @@ export function createPeople(app) {
   }
   const button = id => [...open.rail.children].find(b => b.dataset.tab === id);
 
-  /** Where the panel opens when nobody says so: at what waits for an answer, or where it was left. */
+  /** Where the panel opens when nobody says so: at what waits for an answer, or where it was left, until a party or the first friend makes another page the usual one. */
   function start() {
-    const waits = tabs.find(t => badges.has(t.id));
-    return waits && !badges.has(last) ? waits.id : last ?? tabs[0]?.id;
+    const waits = tabs.find(t => badges.has(t.id)), now = usual();
+    if (waits && !badges.has(last?.tab)) return waits.id;
+    return last && (last.usual === now || badges.has(last.tab)) ? last.tab : now ?? tabs[0]?.id;
   }
 
   function leave() {
@@ -37,8 +39,9 @@ export function createPeople(app) {
     if (!t) return;
     const turning = open.id !== null;
     leave();
-    open.id = last = t.id;
-    try { sessionStorage.setItem(LAST, t.id); } catch { /* not worth a word */ }
+    open.id = t.id;
+    last = { tab: t.id, usual: usual() };
+    try { sessionStorage.setItem(LAST, JSON.stringify(last)); } catch { /* not worth a word */ }
     const page = h('div.social-page', { data: { page: t.id } });
     open.page.replaceChildren(page);
     open.page.scrollTop = 0;
@@ -58,7 +61,7 @@ export function createPeople(app) {
       el.classList.add('social-people');
       el.append(rail, page);
       open = { page, rail, id: null, off: null };
-      try { last ??= sessionStorage.getItem(LAST); } catch { /* the first page then */ }
+      try { last ??= JSON.parse(sessionStorage.getItem(LAST)); } catch { /* the usual page then */ }
       show(data?.tab ?? start(), data?.data);
       return () => { leave(); open = null; };
     },

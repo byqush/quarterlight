@@ -16,8 +16,10 @@ export const TIME = {
   readyCheck: 20000,
   rally: 60000,              // how long a Rally stands
   rallyRest: 180000,         // and how long the Row waits for the next one
+  away: 120000,              // whoever was here within this time has not arrived, they are back
 };
 
+export const FEW = 8;                                     // people online: with more than that nobody is announced to everybody
 export const NEAR = { voice: 24, voiceFull: 4 };           // metres: a voice is gone at `voice` and at full volume within `voiceFull`
 
 const user = 'id', none = {};

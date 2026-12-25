@@ -36,7 +36,7 @@ export function createKeep(k, w) {
   }
   const invites = createInvites(k, w, { builder, welcome });
   createAsks(k, w, { apart: invites.apart, welcome });
-  Object.assign(w, { bring: invites.bring, call: invites.call });
+  Object.assign(w, { bring: invites.bring, call: invites.call, spotBeside: invites.spotBeside, apart: invites.apart });
 
   // Everybody in a world may see who builds it: the owner's menu offers "Let Bob build here" only to those who cannot yet.
   const badge = (player, world) => player.extra({ worldsBuilder: k.worlds.role(player.id, world.id) === 'editor' || null });

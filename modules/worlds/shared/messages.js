@@ -64,6 +64,7 @@ export const ASK = {
   // ── W07.4, the coin ──
   door: { world: WORLD },                                    // sends me in front of the door of this world in the ring of the city -> { at: [x, y, z] }
   ignite: { world: WORLD },                                  // -> { card, again, house }   again: it was lit before, no coin taken; house: the house lent the coin
+  see: { world: WORLD, go: 'bool' },                         // I stand where somebody else dropped the coin: to the city with them, or not -> {}
   arrive: { world: WORLD, move: 'bool' },                    // -> { far }   metres between the arrival point and what was built, 0 when they are close; move: from now on people arrive there
 
   // ── W07.5, the showcase worlds: one verb for all of them, the set decides what it means ──
@@ -77,6 +78,7 @@ export const TELL = {
   asked: 'worlds.asked',        // { ask, until, from: { id, name, color, initials }, world: name } or { ask, off: true }     W07.2
   welcomed: 'worlds.welcomed',  // { card, by: name, here }  you are a builder now; here: you stand in that world                W07.2
   ignited: 'worlds.ignited',    // { card, by: { id, name }, at }  to everybody in Overglass   W07.4
-  lit: 'worlds.lit',            // { card, by }                    to everybody in that world  W07.4
+  lit: 'worlds.lit',            // { card, by, along }             to everybody in that world, along: the party of the owner, who go to the city with them  W07.4
+  ride: 'worlds.ride',          // { card, by }                    to those of the party who are still there: the owner stands in the city now           W07.4
   stage: 'worlds.stage',        // { act, data }                                               W07.5
 };

@@ -12,6 +12,7 @@ const LOOK_MS = 900;
 const QUIET_MS = 700;               // badges come a moment after the deed: so long nothing may stand in the line of signs
 const MARK_MS = 60000;              // the mark on one's door goes out when one stands there, or after this
 const LATE_MS = 2500;               // after a page was loaded anew or the line came back in the middle of it: so long one may look around before it begins again
+const WAY_S = 25;                   // seconds the way to the city is offered to whoever stood there: about until the name has gone up
 const MOST_WAIT = 90000;            // whoever has gone on to other things is not asked any more
 
 export function setupIgnite(app, c) {
@@ -185,6 +186,32 @@ export function setupIgnite(app, c) {
       if (card) { mine = card; await show(card, rec.house, slot.nearest(), true); } else await takePicture(rec.id);
     } finally { busy = false; }
   }, LATE_MS));
+
+  // ── somebody else drops the coin, and I stand there ────────────────────
+  let offer = null;                 // { id, close }: close() takes the card away, null while I go along with my party by myself
+  const see = (id, go) => c.ask('see', { world: id, go });
+  /** along: my party goes there. Then the card stands above an open panel too, like the one of every other door, or the others would be gone without a word. */
+  function ask({ id, name }, by, along) {
+    const over = then => () => { offer = null; return then(); }, stay = over(() => see(id, false).catch(() => {}));       // nobody has to hear that a no got lost
+    const close = c.parts.keep.question({
+      id: 'worlds:lit', icon: 'sparkles', title: `${by.name} lights ${name}`, text: 'Its name goes up over the city.', tone: 'bulb', sound: 'worlds:keep-call',
+      yes: 'Come along', no: 'Stay', seconds: WAY_S, urgent: along, onYes: over(() => { ui.closeAll(); return see(id, true); }), onNo: stay, onGone: stay,
+    });
+    offer = { id, close };
+  }
+  c.on('lit', ({ card, by, along }) => {
+    if (!card || by.id === app.store.get('me')?.id) return;
+    if (!along || ui.occupied()) { ask(card, by, along); return; }
+    offer = { id: card.id, close: null };
+    ui.toast(`${by.name} lights ${card.name}. You go along to the city to see its name go up.`, { kind: 'coin' });
+  });
+  c.on('ride', ({ card, by }) => {
+    if (offer?.id !== card.id || offer.close) return;                                  // asked already, or answered
+    if (ui.occupied()) { ask(card, by, true); return; }
+    offer = null;
+    see(card.id, true).catch(c.say);
+  });
+  app.bus.on('world:enter', ({ world }) => { if (offer && offer.id !== world.id) { offer.close?.(); offer = null; } });
 
   // ── the coin ──────────────────────────────────────────────────────────
   /** While #ui carries this name the kernel keeps every message back. The ceremony takes it away when it is over. */

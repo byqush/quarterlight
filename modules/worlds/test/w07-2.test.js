@@ -50,7 +50,7 @@ test('worlds: keeping a world', async t => {
     assert.equal(card.id, id);
     await arrived;
     assert.equal(vic.room.role, 'visitor');
-    await heard(ann, /Vic came to/);
+    assert.ok(!ann.got('notice').some(d => /Vic came to/.test(d.text)), 'she stands there and sees them come');
     await vic.enter('overglass');
     await vic.request('worlds.redeem', { code: visitorCode });                       // the same person, as often as they like
     assert.equal((await ann.request('worlds.keep', { world: id })).invites[0].used, 1);
@@ -153,7 +153,7 @@ test('worlds: keeping a world', async t => {
     await arrived;
     const host = s.kernel.rooms.playerOf(ann.me.id), guest = s.kernel.rooms.playerOf(vic.me.id);
     assert.equal(guest.room, host.room);
-    await heard(ann, /Vic is coming/);
+    await heard(ann, /Vic has just arrived here/);
     await refused(vic.request('worlds.answer', { call: call.call, yes: true }), /over/);
 
     await bea.request('worlds.call', { world: id, userId: sue.me.id });                             // builders may call too

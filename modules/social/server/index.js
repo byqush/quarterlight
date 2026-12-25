@@ -1,6 +1,7 @@
 import { createCommon } from './common.js';
 import { createChat } from './chat.js';
 import { createFriends } from './friends.js';
+import { createArrivals } from './arrivals.js';
 import { createParty } from './party.js';
 import { createRows } from './rows.js';
 import { createLetters } from './letters.js';
@@ -31,10 +32,12 @@ export default {
     s.rows = createRows(s);
     s.letters = createLetters(s);
     s.voice = createVoice(s);
+    createArrivals(s);
 
     k.provide('social', {
       friends: userId => s.friends.list(userId),
       party: userId => s.party.of(userId),
+      follows: userId => s.party.follows(userId),
       coming: userId => s.party.coming(userId)?.world.id ?? null,
       beside: (room, player) => s.beside(room, player),
       takes: (hostId, guestId) => s.party.takes(hostId, guestId),

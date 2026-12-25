@@ -20,6 +20,33 @@ const SHOTS = [
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = k => k * k * (3 - 2 * k);
 
+// People put their first blocks right here, between the arrival place and the marquee. So the camera goes over them: by one height for the close part and one
+// for the wide part, chosen before the show begins, so that it never jumps.
+const LIFTS = [0, 0.5, 1, 1.6, 2.3, 3, 4, 5.2, 6.5], CLOSE_TO = 2.7, WIDE_FROM = 4.2, LOWER = 0.18;      // metres up; seconds; how far the gaze goes down for every metre up
+const SLOT_SEEN = [SLOT_AT[0], 1.36, 0.5], BOARD_SEEN = [[-1.7, 3.3, 0.6], [1.7, 3.3, 0.6], [0, 2.4, 0.9], [0, 0.4, 1]];       // the last one is its foot: a block close to the lens hides that first
+
+/**
+ * The lowest height above the way of the camera from which most can be seen. eyes, seen: points relative to the marquee, free(a, b): nothing stands between them.
+ */
+export function liftOver(eyes, seen, free) {
+  let best = 0, least = Infinity;
+  for (const up of LIFTS) {
+    let hidden = 0;
+    for (const [x, y, z] of eyes) for (const p of seen) if (!free(p, [x, y + up, z])) hidden++;
+    if (hidden < least) { least = hidden; best = up; }
+    if (!hidden) break;
+  }
+  return best;
+}
+/** Where the camera is after s seconds: { at, goal, fov }, before anything stands in its way. side: 1 or -1. */
+function shotAt(s, side) {
+  let i = 0;
+  while (i < SHOTS.length - 2 && SHOTS[i + 1][0] <= s) i++;
+  const a = SHOTS[i], b = SHOTS[i + 1], k = smooth(clamp((s - a[0]) / (b[0] - a[0]), 0, 1)), mix = n => [0, 1, 2].map(c => a[n][c] + (b[n][c] - a[n][c]) * k), at = mix(1);
+  at[0] *= side;
+  return { at, goal: mix(2), fov: a[3] + (b[3] - a[3]) * k };
+}
+
 export function createCeremony(app, c, slot) {
   const { ui, engine } = app, { h } = ui, { THREE } = engine;
   let running = null;
@@ -73,12 +100,24 @@ export function createCeremony(app, c, slot) {
       const skip = () => { if (performance.now() - t0 > DEAF_MS) { slot.finish(); finish(false); } };
       running = { finish };
 
+      const free = (a, b) => {
+        from.fromArray(slot.point(p, a));
+        const far = to.fromArray(slot.point(p, b)).sub(from).length();
+        return !app.physics.ray(from.toArray(), to.toArray(), far + 0.5);            // a little farther: the lens itself needs room
+      };
+      const eyes = (first, last) => { const list = []; for (let s = first; s <= last; s += 0.8) list.push(shotAt(s, side).at); return list; };
+      let near = 0, wide = 0;                                                        // metres the camera goes up
+      function overThings() {
+        const k = p.scale || 1, x = local / k, z = ((base.x - p.x) * Math.sin(p.yaw) + (base.z - p.z) * Math.cos(p.yaw)) / k;
+        const self = Math.hypot(x, z) < 6 ? [0.4, 1.5].map(y => [x, (base.y + y - p.y) / k, z]) : [];                // whoever lit it from far away is not in the picture anyway
+        if (!quiet) near = liftOver(eyes(0, CLOSE_TO), [SLOT_SEEN], free);
+        wide = liftOver(quiet ? [shotAt(9.2, side).at] : eyes(WIDE_FROM, SHOW.end), [SLOT_SEEN, ...BOARD_SEEN, ...self], free);
+      }
+
       function place(s) {
-        let i = 0;
-        while (i < SHOTS.length - 2 && SHOTS[i + 1][0] <= s) i++;
-        const a = SHOTS[i], b = SHOTS[i + 1], k = smooth(clamp((s - a[0]) / (b[0] - a[0]), 0, 1));
-        const at = [0, 1, 2].map(n => a[1][n] + (b[1][n] - a[1][n]) * k), goal = [0, 1, 2].map(n => a[2][n] + (b[2][n] - a[2][n]) * k);
-        at[0] *= side;
+        const { at, goal, fov } = shotAt(s, side), up = near + (wide - near) * smooth(clamp((s - CLOSE_TO) / (WIDE_FROM - CLOSE_TO), 0, 1));
+        at[1] += up;
+        goal[1] -= up * LOWER;
         eye.fromArray(slot.point(p, at));
         look.fromArray(slot.point(p, goal));
         // Never through a wall or into a hill: from the marquee outwards as far as it is free.
@@ -86,7 +125,7 @@ export function createCeremony(app, c, slot) {
         to.copy(eye).sub(from);
         const far = to.length(), hit = far > 1.2 ? app.physics.ray(from.toArray(), to.divideScalar(far).toArray(), far + 0.4) : null;
         if (hit) eye.copy(from).addScaledVector(to, Math.max(0.6, hit.t - 0.4));
-        return a[3] + (b[3] - a[3]) * k;
+        return fov;
       }
       function speak(s) {
         if (s < SHOW.coin + 0.2) return;
@@ -104,6 +143,7 @@ export function createCeremony(app, c, slot) {
       }
 
       try {
+        overThings();
         ui.root.classList.add('worlds-igniting');
         offs.push(() => ui.root.classList.remove('worlds-igniting'));
         const hud = ui.hud({

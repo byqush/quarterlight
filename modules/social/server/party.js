@@ -3,6 +3,7 @@
 // createParty(s) returns
 //   of(userId)        { id, leader, members: [userId] } or null
 //   together(a, b)    true when both are in the same party
+//   follows(userId)   whether this member travels along with the party. False without one
 //   coming(userId)    the room this person is on the way to with the party, or null
 //   takes(host, guest)      id of the party of the host if this guest would join it by coming to them, or null: it is full, they travel with others, or a block stands in between
 //   along(host, guest, id)  the guest has come, and joins that party. When it does not take them any more, they are told, and stay beside the host
@@ -195,6 +196,7 @@ export function createParty(s) {
     const m = p.members.get(userId);
     if (!online(userId)) { m.missed = m.follow ? OPEN : 0; dropTrip(m, userId); return; }
     if (!m.follow || !isOpen(room) || k.rooms.ofUser(userId) === room) { dropTrip(m, userId); return; }
+    if (how === 'door' && k.tryUse('worlds')?.rides?.(userId, room.world.id)) { dropTrip(m, userId); return; }        // the coin of somebody in the party takes them there at once
     const why = hurdle(p, userId, room, how);
     if (why) { dropTrip(m, userId); s.note(userId, why.why); leftBehind(p, userId, why.lead, why.call); return; }
     dropTrip(m, userId, true);
@@ -604,6 +606,7 @@ export function createParty(s) {
   return {
     of(userId) { const p = mine.get(userId); return p ? { id: p.id, leader: p.leader, members: ids(p) } : null; },
     together: (a, b) => mine.has(a) && mine.get(a) === mine.get(b),
+    follows: userId => Boolean(mine.get(userId)?.members.get(userId).follow),
     coming: userId => mine.get(userId)?.members.get(userId)?.trip?.room ?? null,
     takes, along,
   };

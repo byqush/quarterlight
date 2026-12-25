@@ -16,7 +16,7 @@ export default {
     createKeep(k, w);
     createAway(k, w);
     createAtlas(k, w);
-    createIgnite(k, w);
+    const ignite = createIgnite(k, w);
     createStage(k, w);
 
     k.provide('worlds', {
@@ -34,6 +34,8 @@ export default {
       bring: (worldId, hostId, guestId) => w.bring(worldId, hostId, guestId),
       /** Sends the guest a card with Come and Not now. Throws a sentence for the host when it is refused. */
       call: (worldId, hostId, guestId) => w.call(worldId, hostId, guestId),
+      /** Does the coin of somebody else take this person to that world within the next moments? Then nobody else asks them to come along. */
+      rides: (userId, worldId) => ignite.rides(userId, worldId),
       /** Whose coin lit it and when: { by, at } or null. */
       lit: worldId => w.life.lit(worldId),
     });

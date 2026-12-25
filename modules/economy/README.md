@@ -11,6 +11,7 @@ All coins go through `k.wallet`, all things through `k.inventory`. Design, files
 | `payLeft(userId, source)` | coins this source can still pay the player today, after its own limit and the one of the day. A card that promises a pay asks here first |
 | `give(userId, itemId, qty, { how, key })` | creates things without coins; numbers artifacts. Null when the key was used or the edition is complete |
 | `handOver(from, to, [{ stack, qty }], how)` | moves things between players, all or nothing, and writes the history of artifacts |
+| `toldOf(ownerId, visitorId)` | whether this owner has just read, with the coins for it, that this person came into a world of theirs. Whoever wants to tell the same keeps quiet then (`modules/social/server/arrivals.js`) |
 | `mayGive(userId)` | null when this person may hand coins and things to others. Otherwise one sentence for them to read, with everything they still lack: a password, 100 coins earned here, or both. The welcome does not count, nor do coins that other names bring: friends, likes, visitors, a given quarter (`EARN_NOT` in `shared/rules.js`). It changes nothing and costs one small query, so ask it at the moment something is handed over, for example before a stake |
 | `shop(def)`, `open(player, shopId)` | a shop of your own, see `docs/squads/L11.md` |
 | `usable(itemId, { run })` | what happens when a thing is used, see `server/use.js` |

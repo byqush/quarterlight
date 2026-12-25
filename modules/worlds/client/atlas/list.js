@@ -44,12 +44,24 @@ export function cardOf(app, c, card, choose) {
 export function createList(app, c, el, { state, tabs, choose, change = () => {}, autofocus = false, make = false, guide = false }) {
   const { h, icon } = app.ui, cards = new Map();
   let asked = 0, total = 0, timer = 0, stopped = false, waiting = false, halls = 0;        // waiting: for the connection. halls: how many cards stand under "Something to do"
+  let busy = false, then = null;                                                          // busy: the server is being asked. then: 'click' or 'focus', what the first card gets as soon as it is there
 
   const pages = tabs.length > 1 ? h('div.tabs.worlds-atlas-tabs', { role: 'tablist', 'aria-label': 'Which worlds' }, tabs.map(id => h('button', { role: 'tab', data: { tab: id }, onclick: () => show({ tab: id }) }, TAB_WORDS[id]))) : null;
   const search = h('input', { type: 'search', placeholder: 'A name, or a word like race or club', 'aria-label': 'Search worlds', maxlength: 60, spellcheck: 'false', autocomplete: 'off', value: state.search ?? '', oninput: () => {
+    then = null;
     clearTimeout(timer);
     timer = setTimeout(() => show({ search: search.value }), PAUSE);
-  }, onkeydown: e => { if (e.key === 'Enter') { clearTimeout(timer); show({ search: search.value }); } } });
+  }, onkeydown: e => {
+    // Enter goes to the page of the first world that is found, arrow down to its card. Both wait for an answer that is still on its way.
+    const key = e.key === 'Enter' ? 'click' : e.key === 'ArrowDown' ? 'focus' : null;
+    if (!key || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat || (key === 'click' && !search.value.trim())) return;
+    then = key;
+    show({ search: search.value });
+    first();
+  } });
   if (autofocus) search.dataset.autofocus = '';
   const tag = h('select', { 'aria-label': 'Only worlds with this word', onchange: () => show({ tag: tag.value || null }) });
   const sort = h('select', { 'aria-label': 'Order', onchange: () => show({ sort: sort.value || null }) }, h('option', { value: '' }, 'Usual order'), SORTS.map(id => h('option', { value: id }, SORT_WORDS[id])));
@@ -64,6 +76,14 @@ export function createList(app, c, el, { state, tabs, choose, change = () => {},
     tag.value = state.tag ?? '';
     sort.value = state.sort ?? '';
     if (search.value.trim() !== (state.search ?? '').trim()) search.value = state.search ?? '';
+  }
+
+  /** What was asked for with Enter or the arrow, once the cards are those of the words in the field, and only while the cursor still stands there. */
+  function first() {
+    if (!then || busy) return;
+    const key = then, [card] = cards.values();
+    then = null;
+    if (card && document.activeElement === search) { if (key === 'focus') card.focus({ focusVisible: true }); else card.click(); }
   }
 
   /** What stands in place of the cards when there are none, always with a way on. */
@@ -84,12 +104,13 @@ export function createList(app, c, el, { state, tabs, choose, change = () => {},
     grid.replaceChildren(h('div.empty', null, ...what));
   }
   /** A question asked now would wait in silence until the server is back. So this is said at once, and asked then. */
-  function offline() { waiting = true; none(icon('unplug'), h('p', { role: 'status' }, OFFLINE)); }
+  function offline() { waiting = true; busy = false; then = null; none(icon('unplug'), h('p', { role: 'status' }, OFFLINE)); }
 
   async function load(more = false) {
     const turn = ++asked, offset = more ? cards.size : 0, plain = state.tab === 'bright' && !state.search?.trim() && !state.tag && !state.sort;
     if (!app.net.online) { if (more) c.say({ message: OFFLINE }); else offline(); return; }
     waiting = false;
+    busy = true;
     grid.setAttribute('aria-busy', 'true');
     const sort = state.sort ?? (plain && !guide ? 'glow' : null);                  // who chooses a world for something else wants no guide
     let answer;
@@ -97,6 +118,8 @@ export function createList(app, c, el, { state, tabs, choose, change = () => {},
       answer = await c.ask('list', { tab: state.tab, offset, limit: PAGE, ...(state.search?.trim() && { search: state.search.trim() }), ...(state.tag && { tag: state.tag }), ...(sort && { sort }) });
     } catch (err) {
       if (stopped || turn !== asked) return;
+      busy = false;
+      then = null;
       if (more) { grid.removeAttribute('aria-busy'); c.say(err); return; }
       if (err.offline || !app.net.online) { offline(); return; }
       none(icon('unplug'), h('p', null, err.message), h('button', { onclick: () => load() }, 'Try again'));
@@ -104,9 +127,10 @@ export function createList(app, c, el, { state, tabs, choose, change = () => {},
     }
     if (stopped || turn !== asked) return;                                 // somebody typed on in the meantime
     grid.removeAttribute('aria-busy');
+    busy = false;
     if (!more) { cards.clear(); grid.replaceChildren(); halls = guide && plain ? answer.cards.filter(card => houseOf(card)?.hall).length : 0; }
     total = answer.total;
-    let first = null;
+    let next = null;
     for (const card of answer.cards) {
       if (cards.has(card.id)) continue;                                    // the order may have changed between two pages
       const node = cardOf(app, c, card, choose);
@@ -114,13 +138,14 @@ export function createList(app, c, el, { state, tabs, choose, change = () => {},
       if (halls && cards.size === halls) grid.append(h('h3.worlds-atlas-part', null, 'More worlds, the brightest first', h('span.dim.num', null, count(total - halls, 'world'))));
       cards.set(card.id, node);
       grid.append(node);
-      first ??= node;
+      next ??= node;
     }
     if (!cards.size) grid.append(nothing());
     status.textContent = total && !halls ? count(total, 'world') : '';
     const had = foot.contains(document.activeElement);
     foot.replaceChildren(...(answer.cards.length && cards.size < total ? [h('span.dim.num', null, `${number(cards.size)} of ${number(total)}`), h('button', { onclick: () => load(true) }, 'Show more')] : []));
-    if (more && had) first?.focus();
+    if (more && had) next?.focus();
+    first();
   }
 
   function show(patch) {

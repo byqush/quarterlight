@@ -20,6 +20,7 @@ Design, files and owners: `docs/squads/L07.md`. What passes between browser and 
 | `card(idOrSlug, user)` | what a browser may know about a world, null when this user must not know it. Without a user only open worlds |
 | `friendsIn(worldId, userId)` | ids of the friends who are in there, without those who keep their place to themselves |
 | `lit(worldId)` | `{ by, at }` of the coin, or null |
+| `rides(userId, worldId)` | does the coin of somebody else take this person to that world within the next moments? Then the party does not ask |
 | `bring(worldId, hostId, guestId)` | may this host bring this guest there? null for yes, else a sentence for the host that says why not. Changes nothing and tells nobody |
 | `call(worldId, user, userId)` | calls somebody into the world, with everything a call from the settings does. Throws a sentence for the player. Whoever says yes is brought there, and the host follows, see below |
 
@@ -45,6 +46,8 @@ A picture is the cover the owner took, or the one taken by itself at the lightin
 **A world nobody has entered yet:** `server/wish.js` remembers every new world until its owner stands in it. After F5 or a broken connection in the middle of the making, the next arrival says that it is ready (`client/away.js`), and the maker asks before it reports a mistake.
 
 **The marquee in the first picture:** `findSpot` in `server/ignite.js` chooses its place and the way people look on arrival together. In a wild land (Long Country) the ground under it may be a metre uneven, and people may arrive looking another way than the land was made for. On an upright phone the picture is too narrow for it.
+
+**The coin while others stand there:** `server/company.js`. Everybody in the world reads whose coin it is. The party of the owner goes to the city as soon as the owner is there, without the six seconds; whoever is in the middle of something, and everybody else, gets a card with Come along and Stay. For the party it stands above an open panel too. The camera of the ceremony goes over whatever was built before the marquee (`liftOver` in `client/ignite/ceremony.js`).
 
 **A page loaded anew, or a line that breaks, while the coin falls:** `client/ignite/owed.js` keeps in the browser what the owner has not seen yet. The show in front of the marquee begins again for ten minutes, the name goes up at the next arrival in Overglass, once, and the first picture is taken when it is still missing.
 

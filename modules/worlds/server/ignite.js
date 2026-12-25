@@ -1,11 +1,13 @@
 // W07.4: the coin. Puts the marquee into every world of a player, takes the coin, opens the world to everybody, tells the city,
 // and gives the dark doors of the Glass a world to lead to.
 import { HUB, TELL } from '../shared/messages.js';
+import { createCompany } from './company.js';
 
 const PRICE = 1;
 const STATE = 'worlds.lit';        // room state: null while dark, else { by, name, at }
 const ARRIVE_MS = 4500;            // the one who dropped the coin needs this long to land before the name rises
 const WAIT_MS = 26000;             // if they never come to the city, it rises without them
+const LATE_MS = 4000;              // whoever comes to the city a moment after the others sees the name go up as well
 const DOORS_MS = 400;              // the ring clears doors it does not know whenever a world changes; nobody should see one go dark
 
 // ── where the marquee stands ──────────────────────────────────────────────
@@ -179,6 +181,7 @@ export function findView(voxels, spawn, columns, roomAt) {
 }
 
 export function createIgnite(k, w) {
+  const company = createCompany(k, w);
   const waiting = new Map();       // world id -> { by, off }: lit, and the city does not know it yet
   const sizeOf = type => k.reg.props.get(type)?.size ?? null;
   const hubRooms = () => { const hub = k.worlds.bySlug(HUB); return hub ? k.rooms.byWorld(hub.id) : []; };
@@ -238,6 +241,7 @@ export function createIgnite(k, w) {
   });
 
   // ── the name over the city ────────────────────────────────────────────
+  let up = [];                     // the names that go up right now
   function announce(worldId, delay) {
     const wait = waiting.get(worldId);
     if (!wait) return;
@@ -247,11 +251,17 @@ export function createIgnite(k, w) {
     if (!world || !lit || world.visibility !== 'public') return;
     const news = { card: w.card(world), by: { id: lit.by, name: k.users.get(lit.by)?.name ?? 'Somebody' }, at: Math.round(k.now() + delay) };
     for (const room of hubRooms()) room.send(TELL.ignited, news);
+    up = [...up.filter(n => n.at + LATE_MS > k.now()), news];
   }
   k.bus.on('room:join', ({ room, player }) => {
     if (room.world.slug !== HUB) return;
+    for (const news of up) if (news.at + LATE_MS > k.now() && news.by.id !== player.id) room.after(50, () => player.send(TELL.ignited, news));
     // One moment later: whoever joins must have been told about the room before the news arrives. The latest coin goes first.
-    for (const [id, wait] of [...waiting].reverse()) if (wait.by === player.id) room.after(50, () => announce(id, ARRIVE_MS));
+    for (const [id, wait] of [...waiting].reverse()) if (wait.by === player.id) {
+      room.after(50, () => announce(id, ARRIVE_MS));
+      const world = k.worlds.get(id);
+      if (world) company.arrived(world, player.id);
+    }
   });
 
   // ── the coin ──────────────────────────────────────────────────────────
@@ -282,10 +292,8 @@ export function createIgnite(k, w) {
 
     k.bus.emit('worlds:ignite', { world, userId: me.id });
     const by = { id: me.id, name: me.name };
-    for (const room of k.rooms.byWorld(world.id)) {
-      room.state.set(STATE, litState(world));
-      room.send(TELL.lit, { card: w.card(world), by });
-    }
+    for (const room of k.rooms.byWorld(world.id)) room.state.set(STATE, litState(world));
+    company.lit(world, me, { card: w.card(world), by });
     waiting.set(world.id, { by: me.id, off: k.after(WAIT_MS, () => announce(world.id, 600)) });
     if (k.rooms.ofUser(me.id)?.world.slug === HUB) announce(world.id, 1200);
     try { k.tryUse('atmos')?.spectacle?.('ignite', { color: '#ffd27a', name: world.name }); } catch (err) { k.log.warn('The sky did not answer the coin:', err); }
@@ -318,4 +326,6 @@ export function createIgnite(k, w) {
     for (const p of rest) if (free.length) give(p, free[0]);
   }
   k.every(DOORS_MS, () => { for (const room of hubRooms()) if (room.players.size) fillDoors(room); });
+
+  return { rides: company.rides };
 }

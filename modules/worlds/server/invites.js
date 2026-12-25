@@ -88,7 +88,7 @@ export function createInvites(k, w, rights) {
       if (!free && row.role === 'visitor') db.run('DELETE FROM worlds_invited WHERE code = ? AND user_id = ?', code, me);      // the place was not used
       throw err;
     }
-    if (!free) note(row.by_id, `${ctx.user.name} came to ${world.name} with your invitation.`, 'good');
+    if (!free && !isIn(row.by_id, world.id)) note(row.by_id, `${ctx.user.name} came to ${world.name} with your invitation.`, 'good');      // whoever is there sees them come, and reads it once
     return { card: w.card(world, ctx.user) };
   });
 
@@ -210,7 +210,7 @@ export function createInvites(k, w, rights) {
 
   /** The guest has just arrived. A host who is somewhere else goes there too in six seconds, unless they would rather stay. */
   function follow(host, guest, world) {
-    if (isIn(host, world.id)) { note(host, `${nameOf(guest)} is coming.`, 'good'); return; }
+    if (isIn(host, world.id)) { note(host, `${nameOf(guest)} has just arrived here.`, 'good'); return; }     // these very words: modules/avatars/client/faces/news.js puts its own line in their place
     if (byParty(host, world.id)) return;                                    // the guest leads the party of the host
     if (!k.users.isOnline(host)) { note(guest, `${nameOf(host)} has lost the connection.`); return; }
     const busy = busyIn(host), trip = trips.get(host), stay = stays.get(host);
@@ -276,5 +276,5 @@ export function createInvites(k, w, rights) {
   k.bus.on('world:role', ({ world, userId, role }) => { if (role === 'banned') drop(c => c.worldId === world.id && c.to === userId, true); });
   k.bus.on('user:remove', ({ user }) => db.run('DELETE FROM worlds_invited WHERE user_id = ?', user.id));
 
-  return { list, holds, reachable, apart, bring, call };
+  return { list, holds, reachable, apart, bring, call, spotBeside };
 }
