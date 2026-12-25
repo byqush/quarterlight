@@ -10,7 +10,7 @@ import { sleep } from '../../../tools/testkit.mjs';
 import core from '../../core/shared/index.js';
 import logic from '../shared/index.js';
 import { firstGoal, turnTo } from '../client/rules/look.js';
-import { headline } from '../client/rules/moments.js';
+import { headline, leads } from '../client/rules/moments.js';
 import { crossing } from '../server/rules/gates.js';
 import { createPlan } from '../shared/kit.js';
 import race from '../shared/kits/race.js';
@@ -377,4 +377,12 @@ test('Street Sprint is a complete course', () => {
     for (const up of [0, 1]) assert.ok(!solid.has(`${Math.floor(p.x)},${Math.round(p.y) + up},${Math.floor(p.z)}`), `${p.type} ${p.data.n ?? ''} is free`);
   }
   assert.ok(w <= 60 && h <= 24);
+});
+
+test('whoever only looks on reads whose result stands on the ticket', () => {
+  const table = [{ name: 'Bob', points: 4 }, { name: 'Cy', points: 4 }, { name: 'Ann', points: 1 }];
+  assert.deepEqual(leads({ mode: 'round', table }), ['Bob', 'Cy'], 'nobody won: those with the most points');
+  assert.deepEqual(leads({ mode: 'round', names: ['Ann'], table }), ['Ann'], 'the winner, however few points');
+  assert.deepEqual(leads({ mode: 'round', table: [{ name: 'Bob', points: 0 }] }), [], 'no points, no name');
+  assert.deepEqual(leads({ mode: 'round', teams: { a: 1, b: 2 }, names: ['Ann'], table }), [], 'two teams have their own line');
 });

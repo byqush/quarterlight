@@ -17,6 +17,8 @@ const LOST = { time: ['TIME IS UP', 'The clock was faster. Once more?'], lives: 
 
 /** The points of somebody, and where there is a goal, how far they came: 4 of 5 points. */
 export const amount = d => (d.goal ? `${d.points ?? 0} of ${points(d.goal)}` : points(d.points ?? 0));
+/** Whose result somebody reads who only looked on: the winners, and without any those with the most points. */
+export const leads = ({ mode, teams, names = [], table = [] }) => (mode !== 'round' || teams ? [] : names.length ? names : table.filter(r => r.points > 0 && r.points === table[0].points).map(r => r.name));
 
 /** The big sign over the world: what it says about a result. */
 export function headline(d) {
@@ -87,7 +89,7 @@ export function createMoments(app, now) {
   function closeTicket() { clearTimeout(tear); part?.remove(); part = null; }
   function ticket(d) {
     closeTicket();
-    const time = d.unit === 'time', me = now.myId, rows = d.rows ?? [], crew = d.mode === 'together' && d.won ? d.names ?? [] : [], versus = !d.alone && d.mode === 'round' && d.table?.length > 1;
+    const time = d.unit === 'time', me = now.myId, rows = d.rows ?? [], crew = d.mode === 'together' && d.won ? d.names ?? [] : d.watching ? leads(d) : [], versus = !d.alone && d.mode === 'round' && d.table?.length > 1;
     const stamp = d.won ? (d.tie ? 'SHARED' : d.best ? (d.rank === 1 && d.of > 1 ? 'FIRST PLACE' : 'NEW BEST') : d.mode === 'together' ? 'MADE IT' : 'WINNER') : '';
     const facts = [];
     if (Number.isFinite(d.before) && !d.best) facts.push(`Your best is ${said(d.beforeUnit ?? d.unit, d.before)}`);
@@ -104,7 +106,7 @@ export function createMoments(app, now) {
         root.append(h('div.logic-slot', null, h('article.logic-ticket', { role: 'status', class: d.won ? 'is-won' : '' },
           h('header', null, d.title),
           d.teams ? h('strong.logic-ticket-main', null, `${d.teams.a} : ${d.teams.b}`) : h(`strong.logic-ticket-main${d.goal && !time ? '.is-long' : ''}`, null, d.mode === 'round' && !time ? amount(d) : clock(d.value ?? d.ms)),
-          crew.length > 1 ? h('strong.logic-ticket-crew', null, names(crew)) : null,
+          crew.length > (d.watching ? 0 : 1) ? h('strong.logic-ticket-crew', null, names(crew)) : null,
           stamp ? h('i.logic-ticket-stamp', null, stamp) : null,
           facts.map(t => h('p', null, t)),
           table.length ? h('h4', null, versus ? 'THIS ROUND' : 'BEST LIST') : null,
