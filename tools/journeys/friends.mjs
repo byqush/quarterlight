@@ -73,7 +73,10 @@ export default {
     {
       id: 'trust', title: 'One makes a world and lets the other build there',
       async run(j) {
+        // The party would take Bob along. He says Stay this time, and goes after her from the page of his friends.
+        const stays = bob.do('until "Go now" 60000', 'wait 300', 'key n');
         await makeWorld(ann, 'Studio', 'Two Hammers');
+        await stays;
         home = await j.expect('Two Hammers belongs to Ann', () => { const w = j.truth.world('Two Hammers'); return w?.owner_id === j.a && w; });
         [, floor] = home.spawn;
         await ann.do('wait 800', 'key l', 'until "World settings" 8000', 'wait 500', 'press People', 'wait 500');
@@ -84,7 +87,7 @@ export default {
         await ann.picture('made a builder');
         await ann.clear();
         await bob.clear();
-        await bob.do('key o', 'until "Friends may see where I am" 8000', 'press Friends', 'wait 500', 'press Join');
+        await bob.do('key o', 'wait 700', 'press Friends', 'until "Friends may see where I am" 8000', 'wait 500', 'press Join');      // in a party O opens the page of the party
         await bob.arrives('Two Hammers', 45000);
         await j.expect('Bob is counted as a visitor of Two Hammers', () => j.truth.visited(home.id, j.b));
       },

@@ -8,6 +8,422 @@
     "memoryGb": 30,
     "system": "Windows_NT 10.0",
     "node": "v24.13.1",
+    "load": 0.05,
+    "browsers": 0,
+    "busy": false,
+    "why": null
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "friends",
+   "title": "2. Two friends",
+   "state": "passed",
+   "clean": true,
+   "ms": 58672,
+   "steps": [
+    {
+     "id": "meet",
+     "title": "Two strangers meet and become friends",
+     "state": "passed",
+     "ms": 16638,
+     "proofs": [
+      "Ann and Bob are written down as friends"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/001-a-question.jpg",
+       "label": "Bob: a question"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "talk",
+     "title": "One speaks, the other hears it",
+     "state": "passed",
+     "ms": 1590,
+     "proofs": [
+      "the server passes the words on to everybody near, under the name of Ann"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/002-heard.jpg",
+       "label": "Bob: heard"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "party",
+     "title": "They travel as a party",
+     "state": "passed",
+     "ms": 14917,
+     "proofs": [
+      "both are counted as visitors of the Model Room, and only Ann opened the door"
+     ],
+     "marks": {
+      "until the other one follows": 5348
+     },
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/003-travelled-together.jpg",
+       "label": "Bob: travelled together"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "trust",
+     "title": "One makes a world and lets the other build there",
+     "state": "passed",
+     "ms": 12652,
+     "proofs": [
+      "Two Hammers belongs to Ann",
+      "Bob is a builder of Two Hammers",
+      "Bob is counted as a visitor of Two Hammers"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/004-made-a-builder.jpg",
+       "label": "Ann: made a builder"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "build",
+     "title": "Both build at the same time",
+     "state": "passed",
+     "ms": 7559,
+     "proofs": [
+      "the block of Ann at 61 8 61 is saved",
+      "the block of Ann at 63 8 59 is saved",
+      "the block of Ann at 60 8 63 is saved",
+      "the block of Bob at 66 8 60 is saved"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/005-building-together.jpg",
+       "label": "Bob: building together"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "undo",
+     "title": "Undo spares the work of the friend",
+     "state": "passed",
+     "ms": 5316,
+     "proofs": [
+      "now a block of Bob is saved where one of Ann was, at 63 8 59",
+      "the two blocks that were still hers are gone",
+      "both blocks of Bob still stand"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/006-after-undo.jpg",
+       "label": "Ann: after undo"
+      }
+     ],
+     "troubles": []
+    }
+   ]
+  },
+  {
+   "at": "2026-12-25T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "load": 0.03,
+    "browsers": 0,
+    "busy": false,
+    "why": null
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "friends",
+   "title": "2. Two friends",
+   "state": "failed",
+   "clean": true,
+   "ms": 44998,
+   "steps": [
+    {
+     "id": "meet",
+     "title": "Two strangers meet and become friends",
+     "state": "passed",
+     "ms": 16490,
+     "proofs": [
+      "Ann and Bob are written down as friends"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/001-a-question.jpg",
+       "label": "Bob: a question"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "talk",
+     "title": "One speaks, the other hears it",
+     "state": "passed",
+     "ms": 1576,
+     "proofs": [
+      "the server passes the words on to everybody near, under the name of Ann"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/002-heard.jpg",
+       "label": "Bob: heard"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "party",
+     "title": "They travel as a party",
+     "state": "passed",
+     "ms": 14981,
+     "proofs": [
+      "both are counted as visitors of the Model Room, and only Ann opened the door"
+     ],
+     "marks": {
+      "until the other one follows": 5423
+     },
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/003-travelled-together.jpg",
+       "label": "Bob: travelled together"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "trust",
+     "title": "One makes a world and lets the other build there",
+     "state": "failed",
+     "ms": 11951,
+     "proofs": [
+      "Two Hammers belongs to Ann",
+      "Bob is a builder of Two Hammers"
+     ],
+     "marks": {},
+     "notes": [
+      "Ann saw: Two Hammers | 74 | +4 | by Ann | Two Hammers is yours. Only you and your party can come in. | BOB | Bob | NEW BADGE | Come and Build | Let somebody else build in a world of yours. | Bob can build here now.",
+      "Bob saw: NEW BADGE | Trusted Hands | Be asked to build in the world of somebody else. | Two Hammers | BY ANN"
+     ],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/004-made-a-builder.jpg",
+       "label": "Ann: made a builder"
+      },
+      {
+       "file": ".tmp/journeys/friends/005-trust-FAILED.jpg",
+       "label": "Ann: trust FAILED"
+      },
+      {
+       "file": ".tmp/journeys/friends/006-trust-FAILED.jpg",
+       "label": "Bob: trust FAILED"
+      }
+     ],
+     "troubles": [],
+     "error": "Bob, press Join: nothing on the screen says \"Join\". There is: no control at all"
+    },
+    {
+     "id": "build",
+     "title": "Both build at the same time",
+     "state": "unreached",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": []
+    },
+    {
+     "id": "undo",
+     "title": "Undo spares the work of the friend",
+     "state": "unreached",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": []
+    }
+   ]
+  },
+  {
+   "at": "2026-12-25T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
+    "load": 0.05,
+    "browsers": 0,
+    "busy": false,
+    "why": null
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "friends",
+   "title": "2. Two friends",
+   "state": "failed",
+   "clean": true,
+   "ms": 51146,
+   "steps": [
+    {
+     "id": "meet",
+     "title": "Two strangers meet and become friends",
+     "state": "passed",
+     "ms": 16181,
+     "proofs": [
+      "Ann and Bob are written down as friends"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/001-a-question.jpg",
+       "label": "Bob: a question"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "talk",
+     "title": "One speaks, the other hears it",
+     "state": "passed",
+     "ms": 1525,
+     "proofs": [
+      "the server passes the words on to everybody near, under the name of Ann"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/002-heard.jpg",
+       "label": "Bob: heard"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "party",
+     "title": "They travel as a party",
+     "state": "passed",
+     "ms": 14878,
+     "proofs": [
+      "both are counted as visitors of the Model Room, and only Ann opened the door"
+     ],
+     "marks": {
+      "until the other one follows": 5406
+     },
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/003-travelled-together.jpg",
+       "label": "Bob: travelled together"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "trust",
+     "title": "One makes a world and lets the other build there",
+     "state": "failed",
+     "ms": 18562,
+     "proofs": [
+      "Two Hammers belongs to Ann",
+      "Bob is a builder of Two Hammers"
+     ],
+     "marks": {},
+     "notes": [
+      "Ann saw: Two Hammers | 74 | by Ann | BOB | Bob | NEW BADGE | Somebody Came | Have a visitor in a world of yours. | Bob",
+      "Bob saw: Two Hammers | 70 | by Ann | Ann lets you build here from now on. B starts it. | ANN | Ann | NEW BADGE | Through a Small Window | Visit a world that somebody else made. | Ann | [button] E | Ann  @640,639"
+     ],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/friends/004-made-a-builder.jpg",
+       "label": "Ann: made a builder"
+      },
+      {
+       "file": ".tmp/journeys/friends/005-trust-FAILED.jpg",
+       "label": "Ann: trust FAILED"
+      },
+      {
+       "file": ".tmp/journeys/friends/006-trust-FAILED.jpg",
+       "label": "Bob: trust FAILED"
+      }
+     ],
+     "troubles": [],
+     "error": "Bob, until \"Friends may see where I am\" 8000: \"friends may see where i am\" did not appear within 8000 ms"
+    },
+    {
+     "id": "build",
+     "title": "Both build at the same time",
+     "state": "unreached",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": []
+    },
+    {
+     "id": "undo",
+     "title": "Undo spares the work of the friend",
+     "state": "unreached",
+     "ms": 0,
+     "proofs": [],
+     "marks": {},
+     "notes": [],
+     "pictures": [],
+     "troubles": []
+    }
+   ]
+  },
+  {
+   "at": "2026-12-25T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
     "load": 0.07,
     "browsers": 0,
     "busy": false,

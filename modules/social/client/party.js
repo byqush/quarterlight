@@ -21,7 +21,7 @@ export function createParty(c) {
   const { app, kit } = c, { net, ui, audio } = app, { h } = ui;
   const watchers = new Set(), waits = new Map();        // id of the card -> { id, person, line, yes, no, since, answer(yes), close }
   let party = null, asked = [];
-  let trip = null;                       // { close, timer } while the countdown is on screen
+  let trip = null;                       // { close, timer, world, at } while the countdown is on screen
   let question = null;                   // { until, close, open } the ready check I was asked
 
   audio.define('social:party-ask', { bus: 'ui', volume: 0.5, seconds: 1.3, make: reeds([[0, D4, 0.24, 0.5], [0.14, A4, 0.24, 0.9]]) });
@@ -109,12 +109,14 @@ export function createParty(c) {
     trip = null;
   }
   net.on('social.party.move', d => {
+    if (trip && trip.world === d.world?.id && trip.at === d.at) return;        // told again after a short break: the card stands, and a new one would take no key at first
     endTrip();
     if (d.off || !d.world) return;
     const left = () => Math.max(0, Math.ceil((d.at - net.now()) / 1000)), count = h('b.social-party-count', { 'aria-hidden': 'true' }, left());
     const over = then => () => { clearInterval(trip?.timer); trip = null; return then?.(); };
     const copy = app.store.get('world')?.id === d.world.id;          // the same world, but not the same room
     trip = {
+      world: d.world.id, at: d.at,
       timer: setInterval(() => { count.textContent = left(); }, 200),
       close: c.ask({
         id: 'party.move', face: count, title: `Following ${d.by} to ${copy ? 'another room of ' : ''}${d.world.name}`, text: WAYS[d.how] ?? WAYS.door, tone: 'bulb', sound: 'social:party-move', urgent: true,

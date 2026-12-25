@@ -8,6 +8,176 @@
     "memoryGb": 30,
     "system": "Windows_NT 10.0",
     "node": "v24.13.1",
+    "load": 0.03,
+    "browsers": 0,
+    "busy": false,
+    "why": null
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "trouble",
+   "title": "6. Trouble",
+   "state": "passed",
+   "clean": false,
+   "ms": 87901,
+   "steps": [
+    {
+     "id": "password",
+     "title": "A wrong password stays outside, the right one comes in",
+     "state": "passed",
+     "ms": 15802,
+     "proofs": [
+      "Ann has an account, and as the first one here she runs the place",
+      "the server refuses the wrong password (401)",
+      "with the right one the same account is there again"
+     ],
+     "marks": {},
+     "notes": [
+      "The door says: Name or password is wrong. A recovery code works in place of the password."
+     ],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/001-wrong-password.jpg",
+       "label": "Ann: wrong password"
+      }
+     ],
+     "troubles": [
+      "Ann: refused: POST /api/login with 401 {\"error\":\"Name or password is wrong. A recovery code works in place of the password.\"}"
+     ]
+    },
+    {
+     "id": "cut",
+     "title": "The line is cut in the middle of building",
+     "state": "passed",
+     "ms": 17601,
+     "proofs": [
+      "Small Hours belongs to Ann",
+      "the block from before is saved",
+      "a block placed afterwards is saved in the same world",
+      "and the one from before still stands"
+     ],
+     "marks": {
+      "until the page notices": 3334,
+      "from the line being there again to playing on": 108
+     },
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/002-no-line.jpg",
+       "label": "Ann: no line"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "killed",
+     "title": "The server dies and is started again",
+     "state": "passed",
+     "ms": 8213,
+     "proofs": [
+      "both blocks came through the crash",
+      "Ann builds on, still signed in, and it is saved"
+     ],
+     "marks": {
+      "from starting the server again to playing on, without a click": 1931
+     },
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/003-server-gone.jpg",
+       "label": "Ann: server gone"
+      },
+      {
+       "file": ".tmp/journeys/trouble/004-playing-on.jpg",
+       "label": "Ann: playing on"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "full",
+     "title": "A full world opens a second copy instead of a closed door",
+     "state": "passed",
+     "ms": 18766,
+     "proofs": [
+      "Small Hours is open to everybody and has two places",
+      "Ann and Dot fill it: two of two places are taken",
+      "Bob stands in the second copy: 2 of 2 in number 1, 1 of 2 in number 2",
+      "Bob is counted as a visitor of Small Hours"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/005-the-second-copy.jpg",
+       "label": "Bob: the second copy"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "kicked",
+     "title": "Somebody is sent out, reads why, and may come back",
+     "state": "passed",
+     "ms": 13271,
+     "proofs": [
+      "the measure is on record with its reason and the name of Ann",
+      "Bob may come back: the server lets him in with his password"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/006-sent-out.jpg",
+       "label": "Bob: sent out"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "banned",
+     "title": "Somebody is banned, and the door stays shut",
+     "state": "passed",
+     "ms": 14248,
+     "proofs": [
+      "the ban is on record with its reason and the name of Ann",
+      "the server refuses his right password and says why: You are banned for 7 more days. The reason: Shouting again after a warning.",
+      "others from the same house still come in"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/trouble/007-the-decision.jpg",
+       "label": "Ann: the decision"
+      },
+      {
+       "file": ".tmp/journeys/trouble/008-banned.jpg",
+       "label": "Bob: banned"
+      },
+      {
+       "file": ".tmp/journeys/trouble/009-the-door-stays-shut.jpg",
+       "label": "Bob: the door stays shut"
+      }
+     ],
+     "troubles": [
+      "Bob: refused: POST /api/login with 403 {\"error\":\"You are banned for 7 more days. The reason: Shouting again after a warning.\"}"
+     ]
+    }
+   ]
+  },
+  {
+   "at": "2026-12-25T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
     "load": 0.09,
     "browsers": 1,
     "busy": true,

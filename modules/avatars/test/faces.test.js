@@ -127,13 +127,13 @@ function porch({ busy = '', party = [], friends = [] } = {}) {
   const state = { busy };
   createNews({
     engine, bus: { on: (name, fn) => { heard[name] = fn; } }, players: { all: () => all, get: id => all.find(p => p.id === id) ?? null }, store: { get: () => ({ name: 'Overglass' }) },
-    input: { device: 'keys', glyph: () => 'O' }, net: { request: async () => ({ party: { members: party.map(id => ({ id })) } }) },
+    input: { device: 'keys', glyph: () => 'O' },
     ui: { root: { classList: { contains: () => false } }, occupied: (...but) => (but.includes(state.busy) ? '' : state.busy), toast: text => said.push(text) },
-    tryUse: name => (name === 'social' ? { inParty: () => party.length > 0, isFriend: id => friends.includes(id) } : { marker: m => { marks.set(m.id, m); return () => marks.delete(m.id); } }),
+    tryUse: name => (name === 'social' ? { inParty: id => party.includes(id), isFriend: id => friends.includes(id) } : { marker: m => { marks.set(m.id, m); return () => marks.delete(m.id); } }),
   });
   return {
     said, marks, state,
-    async pass(seconds) { await null; await null; for (const end = engine.time + seconds; engine.time < end;) { engine.time += 0.25; for (const fn of frames) fn(0.25); } },
+    async pass(seconds) { for (const end = engine.time + seconds; engine.time < end;) { engine.time += 0.25; for (const fn of frames) fn(0.25); } },
     come(id, more = {}) { const p = { id, name: id, y: 0, ...more }; all.push(p); heard['player:join']({ player: p }); return p; },
     go(id) { heard['player:leave']({ player: all.find(p => p.id === id) }); all.splice(all.findIndex(p => p.id === id), 1); },
   };

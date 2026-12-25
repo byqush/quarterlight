@@ -22,10 +22,7 @@ export function createNews(app) {
     waiting = waiting.filter(n => n.id !== p.id);
     if (waiting.length < back) return;                               // came and went, or went and came, before anybody had heard of it
     if (p.me || p.y <= HIDDEN_Y || players.all().length >= FEW || old(kind, p.id)) return;
-    const news = { id: p.id, name: p.name, kind, at: engine.time };
-    waiting.push(news);
-    // The party travels together and is told so already.
-    if (social()?.inParty?.()) app.net.request('social.party.get', {}).then(({ party }) => { if (party?.members.some(m => m.id === p.id)) waiting = waiting.filter(n => n !== news); }, () => {});
+    waiting.push({ id: p.id, name: p.name, kind, at: engine.time });
   }
 
   function tell({ id, name, kind }) {
@@ -47,7 +44,7 @@ export function createNews(app) {
     if ((!waiting.length && !marks.size) || now - looked < LOOK) return;
     looked = now;
     for (const [id, m] of marks) if (now > m.until) unmark(id);
-    waiting = waiting.filter(n => now - n.at < STALE);
+    waiting = waiting.filter(n => now - n.at < STALE && !social()?.inParty?.(n.id));       // the party travels together and is told so already
     const next = waiting.findIndex(n => now - n.at >= AFTER[n.kind]);
     if (next < 0 || now - last < EVERY || ui.root.classList.contains('has-banner') || ui.occupied('build')) return;
     tell(waiting.splice(next, 1)[0]);

@@ -23,7 +23,7 @@ Talking, friends, parties, Rows, the Rally, letters and voice. The design, the m
 | Member | What it does |
 | --- | --- |
 | `say(text)`, `whisper(userId)`, `invite(userId)`, `write(userId)` | speak here, open a whisper, invite into the party, open an empty letter |
-| `isFriend(userId)`, `inParty()` | for others in the browser; the bus event `social:friends { ids }` tells when the list changes |
+| `isFriend(userId)`, `inParty()`, `inParty(userId)` | for others in the browser: is this person on my list, am I in a party, are they in mine; the bus event `social:friends { ids }` tells when the list changes |
 | `people(tab)` | opens the People panel: `friends`, `here`, `party`, `row` or `letters`. Without a tab it opens at what waits for an answer, else on Party in a party, on Here without friends and on Friends otherwise. The page it was left on comes back as long as that has not changed |
 | `ask({ id, icon, title, text, tone, yes, no, seconds, urgent, onYes, onNo, onGone })` | a question card at the right edge, answered with Y or N. For every squad that lets one player ask another something. `urgent: true` when something happens by itself as it runs out: then it also stands above an open panel |
 

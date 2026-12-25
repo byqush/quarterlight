@@ -8,6 +8,149 @@
     "memoryGb": 30,
     "system": "Windows_NT 10.0",
     "node": "v24.13.1",
+    "load": 0.04,
+    "browsers": 0,
+    "busy": false,
+    "why": null
+   },
+   "size": [
+    1280,
+    720
+   ],
+   "quality": 2,
+   "only": null,
+   "id": "maker",
+   "title": "3. Game maker",
+   "state": "passed",
+   "clean": true,
+   "ms": 99097,
+   "steps": [
+    {
+     "id": "floor",
+     "title": "Makes an empty floor to build a game on",
+     "state": "passed",
+     "ms": 14537,
+     "proofs": [
+      "Nine Lamps belongs to Ann"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/maker/001-floor.jpg",
+       "label": "Ann: floor"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "wire",
+     "title": "Wires a button to a door",
+     "state": "passed",
+     "ms": 12722,
+     "proofs": [
+      "Button is saved at 62 8 58",
+      "Sliding door is saved at 65 8 57",
+      "a wire is saved: pressed at the button leads to toggle at the door"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/maker/002-wired.jpg",
+       "label": "Ann: wired"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "course",
+     "title": "Sets up a course against the clock",
+     "state": "passed",
+     "ms": 39325,
+     "proofs": [
+      "Finish line is saved at 44 8 37.5",
+      "Checkpoint is saved at 44 8 47",
+      "Start line is saved at 44 8 54",
+      "Game cabinet is saved at 38 8 56",
+      "the cabinet is saved as a run against the clock with the name ONCE ACROSS"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/maker/003-the-course.jpg",
+       "label": "Ann: the course"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "open",
+     "title": "Opens the doors to everybody",
+     "state": "passed",
+     "ms": 3537,
+     "proofs": [
+      "Nine Lamps is open to everybody"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/maker/004-open.jpg",
+       "label": "Ann: open"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "visitor",
+     "title": "A stranger finds it and opens the door",
+     "state": "passed",
+     "ms": 15017,
+     "proofs": [
+      "Bob is counted as a visitor of Nine Lamps",
+      "the server tells everybody in the room that the door is open"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/maker/005-the-door-is-open.jpg",
+       "label": "Bob: the door is open"
+      }
+     ],
+     "troubles": []
+    },
+    {
+     "id": "run",
+     "title": "The stranger runs the course and lands on the board",
+     "state": "passed",
+     "ms": 13959,
+     "proofs": [
+      "the board of ONCE ACROSS holds Bob with 3.05 s",
+      "the cabinet shows the time of Bob as the best one to everybody"
+     ],
+     "marks": {},
+     "notes": [],
+     "pictures": [
+      {
+       "file": ".tmp/journeys/maker/006-the-ticket.jpg",
+       "label": "Bob: the ticket"
+      }
+     ],
+     "troubles": []
+    }
+   ]
+  },
+  {
+   "at": "2026-12-25T12:00:00.000Z",
+   "machine": {
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "memoryGb": 30,
+    "system": "Windows_NT 10.0",
+    "node": "v24.13.1",
     "load": 0.05,
     "browsers": 0,
     "busy": false,
