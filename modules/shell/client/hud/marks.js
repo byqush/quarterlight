@@ -6,6 +6,7 @@
 import { ORDER } from '../../../../shared/constants.js';
 import { MARKS } from '../../shared/ids.js';
 import { metres } from '../lib.js';
+import { createStreets } from './streets.js';
 
 const REACH = 2.8;                 // metres above the feet that still count as here, for signs that hang over a thing
 const NEAR = [4, 7];               // metres: gone at the first, whole from the second. Whoever stands before a thing wants to see the thing
@@ -13,9 +14,11 @@ const SLOW = 6;                    // frames between two looks at what covers wh
 const LOOK = 30;                   // frames between two looks at where the other parts of the HUD are
 const PER_SIDE = [3, 2];           // signs that wait at one side of the screen, normal and small; the compass shows the others
 const TINY = 0.004;
+const PLATES = '.avatars-faces-plate:not([hidden]), .folk-plate.on .folk-sign, .folk-said.on';       // the names people carry, and what they say
+const BESIDE = 5;                  // px between such a name and a sign that made room for it
 
 /** Who wins when two marks want the same place. */
-export const RANK = { goal: 0, danger: 1, party: 2, friend: 3, place: 4, door: 5 };
+export const RANK = { goal: 0, danger: 1, favour: 2, lost: 2, party: 3, friend: 4, place: 5, door: 6 };
 
 const SHAPES = {
   diamond: ['path', { d: 'M8 .9 15.1 8 8 15.1.9 8Z' }],
@@ -24,6 +27,8 @@ const SHAPES = {
   door: ['path', { d: 'M3 14.8V6.4a5 5 0 0 1 10 0v8.4Z' }],
   cross: ['path', { d: 'M4 1.2 8 5.2l4-4L14.8 4l-4 4 4 4L12 14.8l-4-4-4 4L1.2 12l4-4-4-4Z' }],
   square: ['path', { d: 'M2.6 2.6h10.8v10.8H2.6Z' }],
+  seal: ['path', { d: 'M8 .8a7.2 7.2 0 1 0 0 14.4A7.2 7.2 0 0 0 8 .8Zm0 1.7a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Zm0 1.8a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4Z', 'fill-rule': 'evenodd' }],
+  found: ['path', { d: 'M2 2h12v12H2Zm2 2v8h8V4Zm2.3 2.3h3.4v3.4H6.3Z', 'fill-rule': 'evenodd' }],
 };
 const ARROW = 'M5 1.5 12.5 8 5 14.5Z';
 
@@ -36,16 +41,32 @@ export function shapeOf(h, kind) {
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 /** Far distances in steps of ten: a number that never stands still cannot be read. */
 export const far = d => metres(d < 150 ? d : Math.round(d / 10) * 10);
+/**
+ * How far up (below zero) or down a sign goes so that no name of a person lies under it. box: where it hangs by itself, [x0, y0, x1, y1], plates: the names, the same.
+ * Up first, because its tip points down; what is higher than top is no place for it. most: how far it may go, twice its height by itself. null: there is no room near by.
+ */
+export function asideOf(box, plates, top, most = (box[3] - box[1]) * 2) {
+  const free = by => plates.every(p => box[0] >= p[2] || box[2] <= p[0] || box[1] + by >= p[3] || box[3] + by <= p[1]);
+  const step = down => {
+    let by = 0;
+    for (let n = 0; n < 4 && !free(by); n++) for (const p of plates) if (box[0] < p[2] && box[2] > p[0] && box[1] + by < p[3] && box[3] + by > p[1]) by = down ? p[3] + BESIDE - box[1] : p[1] - BESIDE - box[3];
+    return free(by) && Math.abs(by) < most ? by : null;
+  };
+  const up = step(false);
+  return up !== null && box[1] + up >= top ? up : step(true);
+}
 /** How much of a sign is left this close to its thing: 0 gone, 1 whole. */
 export const nearness = (d, [gone, whole] = NEAR) => clamp((d - gone) / (whole - gone), 0, 1);
 
 export function createMarks(shell) {
   const { app, project, calm } = shell, { h } = app.ui, { camera } = app.engine;
-  const list = [], byId = new Map(), order = [], byBody = new Map();
+  const list = [], byId = new Map(), order = [], byBody = new Map(), streets = createStreets(app);
   const spot = { x: 0, y: 0, d: 0, front: false };
   const covered = [];              // [x0, y0, x1, y1] of the other parts of the HUD, reused
-  const safe = { left: 0, right: 0, top: 0, bottom: 0 };
-  let frame = 0, stale = true, coveredCount = 0, w = innerWidth, height = innerHeight, rem = 16;
+  const safe = { left: 0, right: 0, top: 0, bottom: 0, dock: false };
+  const names = [];                // the same for what a sign steps aside for: the names of people, as they hang right now, and the keys of the thumb
+  const waiting = [];              // the crosshair, then the signs that wait at the left and the right: on a narrow screen they reach into the middle
+  let frame = 0, stale = true, coveredCount = 0, thumbsFrom = 0, w = innerWidth, height = innerHeight, rem = 16;
 
   const layer = h('div.layer.is-hud.shell-pins', { 'aria-hidden': 'true' });
   app.ui.root.prepend(layer);
@@ -60,13 +81,13 @@ export function createMarks(shell) {
   addEventListener('resize', () => { w = innerWidth; height = innerHeight; stale = true; });
 
   // ── the list ──────────────────────────────────────────────────────────
-  /** Beyond the public fields: lift (metres above the point), plain (never waits at the edge of the screen), labelFrom (metres from which on the name is shown). */
-  function add({ id, at, label = '', kind = 'place', range = Infinity, near = NEAR, compass = true, world = true, lift = 0, plain = false, labelFrom = 0 }) {
+  /** Beyond the public fields: lift (metres above the point), plain (never waits at the edge of the screen), labelFrom (metres from which on the name is shown), street (in the city it leads along the streets, see streets.js). */
+  function add({ id, at, label = '', kind = 'place', range = Infinity, near = NEAR, compass = true, world = true, lift = 0, plain = false, labelFrom = 0, street = false }) {
     if (typeof id !== 'string' || !id || !at) throw new Error('shell.marker needs id and at');
     drop(byId.get(id));
     const m = {
       id, at, label: String(label ?? ''), kind: Object.hasOwn(MARKS, kind) ? kind : 'place', range: range > 0 ? range : Infinity, near: 0, close: near, compass, world, lift, plain, labelFrom,
-      live: typeof at === 'function', here: false, x: 0, y: 0, z: 0, d: 0,
+      live: typeof at === 'function', way: street ? streets.follow() : null, more: 0, here: false, x: 0, y: 0, z: 0, d: 0,
       pin: null, side: '', state: '', shown: false, alpha: -1, px: NaN, py: NaN, ox: 0, oy: 0, nudge: 0, nudgeTo: 0, w: 0, h: 0, dist: null,
       tick: null, rel: 0, bearing: 0, lead: null, count: 1,          // these belong to the compass
     };
@@ -83,7 +104,7 @@ export function createMarks(shell) {
     if (m.tick) { m.tick.el.remove(); m.tick = null; }
   }
 
-  function clear() { while (list.length) drop(list[list.length - 1]); order.length = 0; }
+  function clear() { while (list.length) drop(list[list.length - 1]); order.length = 0; streets.clear(); }
 
   function locate(m) {
     let p = m.at;
@@ -96,10 +117,12 @@ export function createMarks(shell) {
     m.here = !!p;
     if (!p) return true;
     if (p.x === undefined) { m.x = p[0]; m.y = p[1]; m.z = p[2]; } else { m.x = p.x; m.y = p.y; m.z = p.z; }
+    m.more = 0;
+    const led = m.way !== null && streets.lead(m.way, m);
     const dx = m.x - app.player.x, up = m.y - app.player.y, dy = up > REACH ? up - REACH : up < 0 ? up : 0, dz = m.z - app.player.z;
     m.d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    m.here = m.d <= m.range;                                          // false for NaN too
-    m.near = nearness(m.d, m.close);
+    m.here = m.d + m.more <= m.range;                                 // false for NaN too
+    m.near = led ? 1 : nearness(m.d, m.close);                        // at a corner there is nothing to look at
     return true;
   }
 
@@ -124,7 +147,7 @@ export function createMarks(shell) {
   }
 
   /** Which edge the sign has to wait at, '' while its place can be seen. */
-  function sideOf(m, half) {
+  function sideOf(m, half, rest) {
     const { x, y, front } = spot, mid = w / 2;
     if (m.plain) return front && x > 0 && x < w && y > safe.top && y < height ? '' : 'away';
     if (!front) {
@@ -132,7 +155,7 @@ export function createMarks(shell) {
       return x > mid ? 'left' : 'right';                              // behind the camera the picture is mirrored
     }
     if (x < safe.left + half) return 'left';
-    if (x > safe.right - half) return 'right';
+    if (x > safe.right - rest) return 'right';
     if (y - m.h < safe.top) return 'top';
     return y > safe.bottom ? 'bottom' : '';
   }
@@ -148,15 +171,16 @@ export function createMarks(shell) {
     const alpha = m.here ? m.near : 0;
     if (alpha < TINY) { show(m, 0); return; }
     project(m.x, m.y + m.lift, m.z, spot);
-    const half = m.side === '' ? Math.min(m.w / 2, w * 0.2) : Math.min(m.w / 2, w * 0.2) + 12;          // 12: come back a little later than leaving
-    const side = sideOf(m, half);
+    const back = m.side === '' ? 0 : 12, half = Math.min(m.w / 2, w * 0.2) + back;          // 12: come back a little later than leaving
+    const rest = safe.dock ? m.w / 2 + back : half;                                          // before the column of keys a sign is whole or it lies at the edge
+    const side = sideOf(m, half, rest);
     if (side && m.plain) { show(m, 0); return; }
     if (!show(m, alpha)) return;
     let x = spot.x, y = spot.y;
     if (side === 'left' || side === 'right') {
       x = side === 'left' ? safe.left : safe.right;
       y = clamp(levelOf(m), safe.top + m.h / 2, safe.bottom - m.h / 2);
-    } else if (side) { x = clamp(x, safe.left + half, safe.right - half); y = side === 'top' ? safe.top : safe.bottom; }
+    } else if (side) { x = clamp(x, safe.left + half, safe.right - rest); y = side === 'top' ? safe.top : safe.bottom; }
     m.nudge += (m.nudgeTo - m.nudge) * Math.min(1, dt * 10);
     y += m.nudge;
     if (side !== m.side) {
@@ -196,8 +220,11 @@ export function createMarks(shell) {
       if (el.firstElementChild) put(el.firstElementChild, isTop);     // a long world name may stand out of its part
     }
     if (lane) for (const el of lane.querySelectorAll('.toast')) put(el, false);
-    const touch = shell.device.kind === 'touch';
-    safe.left = 0.9 * rem; safe.right = w - 0.9 * rem;
+    const touch = shell.device.kind === 'touch', keys = touch ? app.ui.root.querySelector('.shell-dock')?.getBoundingClientRect() : null;
+    thumbsFrom = coveredCount;
+    if (touch) for (const el of app.ui.root.querySelectorAll('.touch-key')) put(el, false);       // the round ones under the right thumb
+    safe.dock = !!keys?.width;
+    safe.left = 0.9 * rem; safe.right = safe.dock ? keys.left - 0.4 * rem : w - 0.9 * rem;       // the column of touch keys is no place for a sign
     safe.top = Math.min(top + 0.7 * rem, height * 0.4);
     safe.bottom = height - (touch ? Math.min(220, height * 0.36) : Math.max(4 * rem, height * 0.13));    // the thumbs live down there
   }
@@ -213,9 +240,10 @@ export function createMarks(shell) {
   const hit = (a, b, gap) => a[0] < b[2] + gap && a[2] > b[0] - gap && a[1] < b[3] + gap && a[3] > b[1] - gap;
   const setState = (m, state) => { if (state !== m.state) m.state = m.pin.el.dataset.state = state; };
 
-  /** Puts the signs at one side below each other, in the order of their importance. */
+  /** Puts the signs at one side below each other, in the order of their importance, and below those of the other side where both do not fit beside each other. */
   function stack(side) {
     const most = PER_SIDE[shell.device.small ? 1 : 0];
+    const all = coveredCount + waiting.length;
     let n = 0, floor = -Infinity;
     for (let i = 0; i < order.length; i++) {
       const m = order[i];
@@ -224,16 +252,30 @@ export function createMarks(shell) {
       const wish = m.py - m.nudge, tall = m.h / 2;
       let y = Math.max(wish, floor), room = true;
       boxOf(m, box);
-      for (let c = 0; c < coveredCount; c++) {
-        const r = covered[c];
+      for (let look = 0; look < all * 2; look++) {                      // twice: what made room for one may lie on another
+        const c = look % all, r = c < coveredCount ? covered[c] : waiting[c - coveredCount];
         if (box[0] >= r[2] || box[2] <= r[0] || y - tall >= r[3] || y + tall <= r[1]) continue;
         if (r[3] + tall * 2 <= safe.bottom) y = r[3] + tall;          // below it, or above it where the thumbs are in the way
         else if (r[1] - tall * 2 >= Math.max(safe.top, floor)) y = r[1] - tall;
         else room = false;
       }
       m.nudgeTo = y - wish;
-      setState(m, room && y + tall <= height - rem ? '' : 'quiet');
+      const fits = room && y + tall <= height - rem;
+      setState(m, fits ? '' : 'quiet');
+      if (fits) waiting.push([box[0], y - tall - 6, box[2], y + tall + 6]);
       floor = y + m.h + 6;
+    }
+  }
+
+  /** The names, and the round keys of the right thumb. Asked of the page a few times a second, and only while a sign hangs that could lie on one. */
+  function readNames() {
+    names.length = 0;
+    if (!order.some(m => !m.side && !m.plain)) return;
+    for (let c = thumbsFrom; c < coveredCount; c++) names.push(covered[c]);
+    for (const el of app.ui.root.querySelectorAll(PLATES)) {
+      if (el.style.opacity === '0') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width) names.push([r.left, r.top, r.right, r.bottom]);
     }
   }
 
@@ -242,20 +284,30 @@ export function createMarks(shell) {
     for (let i = 0; i < list.length; i++) {
       const m = list[i];
       if (!m.shown) continue;
-      const text = m.d >= m.labelFrom ? far(m.d) : '';
+      const text = m.d >= m.labelFrom ? far(m.d + m.more) : '';       // the whole way, not the way to the corner
       if (text !== m.dist) { m.dist = text; m.pin.dist.textContent = text; m.pin.el.classList.toggle('is-mute', !text); }
       let j = order.length;
       while (j > 0 && (RANK[order[j - 1].kind] - RANK[m.kind] || order[j - 1].d - m.d) > 0) { order[j] = order[j - 1]; j--; }
       order[j] = m;
     }
+    readNames();
+    const cx = w / 2, cy = height / 2;
+    waiting.length = 0;
+    waiting.push([cx - 12, cy - 10, cx + 12, cy + 10]);
     stack('left');
     stack('right');
-    const cx = w / 2, cy = height / 2;
+    for (let i = 1; i < waiting.length; i++) names.push(waiting[i]);
     for (let i = 0; i < order.length; i++) {
       const m = order[i];
       if (m.side === 'left' || m.side === 'right') continue;
-      m.nudgeTo = 0;
       boxOf(m, box);
+      if (!m.plain) {                                                   // a mark over a friend belongs to their name and hangs above it anyway
+        box[1] -= m.nudge; box[3] -= m.nudge;
+        const by = m.side ? asideOf(box, waiting, m.side === 'top' ? box[1] : safe.top, height / 3) : asideOf(box, names, safe.top);       // from the upper edge there is only a way down
+        m.nudgeTo = by ?? 0;
+        box[1] += m.nudgeTo; box[3] += m.nudgeTo;
+        if (by === null) { setState(m, m.side ? 'quiet' : 'bare'); continue; }
+      } else m.nudgeTo = 0;
       let state = box[0] < cx + 10 && box[2] > cx - 10 && box[1] < cy + 8 && box[3] > cy - 8 ? 'aimed' : '';      // never between you and what you aim at
       for (let c = 0; c < coveredCount && state !== 'quiet'; c++) if (hit(box, covered[c], 0)) state = 'quiet';
       for (let j = 0; j < i && !state; j++) {
@@ -270,10 +322,11 @@ export function createMarks(shell) {
   app.store.on('mode', mode => { layer.hidden = mode === 'title' || mode === 'travel'; stale = true; }, true);
 
   return {
-    list, add, clear,
+    list, add, clear, drop,
     get: id => byId.get(id) ?? null,
     update(dt) {
       frame++;
+      streets.work();
       if (stale || frame % LOOK === 0) { if (list.length) measure(); }
       for (let i = list.length - 1; i >= 0; i--) {
         const m = list[i];

@@ -5,7 +5,7 @@ export const MSG = {
   company: 'shell.company',    // {} -> COMPANY { party: { id, leader, members: [MEMBER] } | null, friends: [userId] }
   first: 'shell.first',        // { has?: [service names the browser really has] } -> TOUR { state: 'on' | 'skipped' | 'finished', done: [stepId], step: stepId | null,
                                //   steps: [stepId] that can be taken here, home: { id, name } of the newest own world or null, paid,
-                               //   liked: gave a heart or signed a guest book once, lit: [world ids] own worlds open to everybody, seen: stood in front of their own door,
+                               //   hush: ms for which nobody is taught anything, lit: [world ids] own worlds open to everybody, seen: stood in front of their own door,
                                //   novisit: [world ids] doors to these do not count as a visit }
   tour: 'shell.tour',          // { on } -> TOUR   skip the first steps, or take them up again
   did: 'shell.did',            // { step } -> TOUR  only for steps with by: 'client' in steps.js, 'own', and the two of TOLD
@@ -42,12 +42,19 @@ export const HUD = {
   voice: ['bottom-right', -10], gauge: ['bottom-right', 0], gear: ['bottom-right', 10],
 };
 
+/** Marks of other modules on a way somebody has chosen: at the fingerpost, and in the journal. One way at a time, so the guide is silent and "Show me" takes them away. */
+export const WAYS = ['hub.post', 'hunt.journal'];
+
 /** Kinds of marks on the compass and in the world. Every kind has a colour AND a shape, so nobody has to tell colours apart. */
 export const MARKS = {
   goal: { color: 'var(--ember)', shape: 'diamond' },
+  favour: { color: 'var(--bulb)', shape: 'seal' },
+  lost: { color: 'var(--sky)', shape: 'found' },
   friend: { color: 'var(--teal)', shape: 'disc' },
   party: { color: 'var(--teal)', shape: 'ring' },
   door: { color: 'var(--bulb)', shape: 'door' },
   danger: { color: 'var(--rose)', shape: 'cross' },
   place: { color: 'var(--paper)', shape: 'square' },
 };
+/** Kinds somebody is on their way to: they keep their name at the edge, never leave the compass, and lead along the streets. */
+export const LEADS = new Set(['goal', 'favour', 'lost']);

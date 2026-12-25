@@ -9,7 +9,8 @@ import { FIELDS, FULL, RING, isFull, printed } from '../shared/tonight.js';
 
 const HUB = 'overglass';
 const EVERY = 1000;                // ms between two looks at who stands before their own door
-const BEFORE = 6, LEVEL = 4;       // metres around the mark of the door, and above or below it
+const BEFORE = 6, LEVEL = 4;       // metres around such a door, and above or below it
+const DOOR = 'core:portal', OWN = 'hub:own-door';        // the doors of the ring; OWN, the one under the coin, shows everybody their own world
 const PATIENCE = 90000;            // ms a full card waits for its moment on the screen, before it is paid without one
 const PIN_AFTER = 16000;           // ms from the coins to the badge: the moment on the screen is over by then, and has been read
 const REASON = 'A full card', WORN = 'It goes around your neck';       // what the messages say
@@ -116,16 +117,22 @@ export function create(k) {
   k.bus.on('prop:place', ({ room, prop, player }) => { if (prop.type === GAME && ownerOf(room.world) === player?.id) punch(player.id, 'kit'); });
   k.bus.on('room:join', ({ room, player }) => { if (ownerOf(room.world) === player.id && room.props.all(GAME).some(p => p.by === player.id)) punch(player.id, 'kit'); });
 
-  /** Before one's own door: nobody sends a word about that, so the server looks where people stand. It costs a few subtractions, and only in the city. */
+  /** Before one's own door, the one under the coin or one of the ring with the same world behind it: nobody sends a word about that, so the server looks where people stand. It costs a few subtractions, and only in the city. */
+  const before = (p, door) => Math.abs(p.x - door.x) <= BEFORE && Math.hypot(p.x - door.x, p.z - door.z) <= BEFORE && Math.abs(p.y - door.y) <= LEVEL;
   k.every(EVERY, () => {
     const world = k.worlds.bySlug(HUB), door = world?.marks?.['own-door']?.[0];
-    if (!door) return;
+    if (!world) return;
     for (const room of k.rooms.byWorld(world.id)) {
+      const ring = room.props.all(DOOR);
       for (const p of room.players.values()) {
-        if (Math.abs(p.x - door.x) > BEFORE || Math.hypot(p.x - door.x, p.z - door.z) > BEFORE || Math.abs(p.y - door.y) > LEVEL) continue;
-        if (!load(p.id).done.includes('own') && k.worlds.list({ owner: p.id, limit: 1 }).length) punch(p.id, 'own');      // without a world it is an empty frame, and not one's own
+        const close = door && before(p, door) ? door : ring.find(d => before(p, d) && ownerOf(d.data?.world) === p.id);
+        if (close && !load(p.id).done.includes('own') && (close !== door || k.worlds.list({ owner: p.id, limit: 1 }).length)) punch(p.id, 'own');      // without a world the one under the coin is an empty frame, and not one's own
       }
     }
+  });
+  /** Whoever runs through is gone before the next look. */
+  k.bus.on('prop:use', ({ room, prop, player }) => {
+    if (room?.world.slug === HUB && (prop.type === DOOR ? ownerOf(prop.data?.world) === player.id : prop.type === OWN && k.worlds.list({ owner: player.id, limit: 1 }).length > 0)) punch(player.id, 'own');
   });
 
   // Read as soon as somebody comes, so that what begin() finds is really older than the first event. A card that was filled while nobody looked, or

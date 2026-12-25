@@ -2,7 +2,7 @@
 //
 // It shows half a turn. North is -Z; yaw 0 looks there and grows to the left, so west is a quarter turn of yaw.
 // Marks that crowd together become one, with a number when they are of the same kind. Whatever stands in the middle is named below the strip.
-import { HUD } from '../../shared/ids.js';
+import { HUD, LEADS } from '../../shared/ids.js';
 import { RANK, far, shapeOf } from './marks.js';
 
 const TURN = Math.PI * 2;
@@ -105,7 +105,7 @@ export function createCompass(shell, marks) {
   });
 
   // ── who is seen, and who disappears in the crowd ──────────────────────
-  const strength = m => (m.kind === 'goal' || m.d < FADE[0] ? 1 : 1 - (1 - FADE[2]) * Math.min(1, (m.d - FADE[0]) / (FADE[1] - FADE[0])));
+  const strength = m => (LEADS.has(m.kind) || m.d < FADE[0] ? 1 : 1 - (1 - FADE[2]) * Math.min(1, (m.d - FADE[0]) / (FADE[1] - FADE[0])));
   const weight = m => RANK[m.kind] * 1e5 + m.d * (m.lead === m ? 0.8 : 1);      // whoever leads keeps leading unless another is clearly closer
 
   function build(m) {
@@ -157,7 +157,7 @@ export function createCompass(shell, marks) {
       if (m.near >= 1 && off < least) { least = off; best = m; }
     }
     aimed = best;
-    const text = !best ? '' : `${best.label}${best.count > 1 ? ` +${best.count - 1}` : ''}  ${far(best.d)}`.trim();
+    const text = !best ? '' : `${best.label}${best.count > 1 ? ` +${best.count - 1}` : ''}  ${far(best.d + best.more)}`.trim();
     if (text === said) return;
     said = text;
     if (text) readout.textContent = text;
@@ -179,7 +179,7 @@ export function createCompass(shell, marks) {
       m.rel = wrap(Math.atan2(m.x - app.player.x, app.player.z - m.z) + yaw);
       let off = m.rel * perRad;
       const out = Math.abs(off) > half + 8;
-      if (m.kind === 'goal') off = off < -edge ? -edge : off > edge ? edge : off;       // the next goal never leaves the strip
+      if (LEADS.has(m.kind)) off = off < -edge ? -edge : off > edge ? edge : off;       // the next goal never leaves the strip
       else if (out) { hide(m); continue; }
       if (!t.shown) { t.shown = true; t.el.hidden = false; }
       const px = Math.round(half + off);

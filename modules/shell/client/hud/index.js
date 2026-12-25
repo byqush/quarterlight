@@ -1,6 +1,6 @@
 // Compass, marks in the world, the objective line, party frames. Owner: W18.1.
 // Everything that belongs to a world is taken away when you leave it: whoever still wants a mark or a line sets it again on 'world:enter'.
-import { MSG } from '../../shared/ids.js';
+import { LEADS, MSG } from '../../shared/ids.js';
 import { createCompass } from './compass.js';
 import { createMarks } from './marks.js';
 import { createObjective } from './objective.js';
@@ -15,7 +15,7 @@ export function create(shell) {
   /** Another module's mark: only the fields that are promised to everybody. */
   function marker({ id, at, label, kind, range, near, compass: strip, world } = {}) {
     if (typeof id !== 'string' || !id || id.startsWith(OWN)) throw new Error('shell.marker needs an id of its own');
-    return marks.add({ id, at, label, kind, range, near, compass: strip, world });
+    return marks.add({ id, at, label, kind, range, near, compass: strip, world, street: LEADS.has(kind) && typeof at !== 'function' });       // a goal that stands still: the way to it leads along the streets
   }
 
   function know(company) {
@@ -25,6 +25,7 @@ export function create(shell) {
   }
 
   shell.marked = id => marks.get(id) !== null;
+  shell.unmark = id => marks.drop(marks.get(id));
   shell.held = () => line.held;
 
   function start() {

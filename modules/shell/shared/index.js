@@ -22,7 +22,7 @@ export default function (reg) {
     },
     {
       id: 'shell:first', title: 'Your first steps', group: 'Start here',
-      body: 'Follow the line at the top: it tells you what you could do next, and an orange mark hangs where it can be done. That is the guide. After a while the line shrinks to a row of lamps, and the next step brings it back.\n\n'
+      body: 'Follow the line at the top: it tells you what you could do next, and an orange mark hangs where it can be done. That is the guide. After a while the line shrinks to a row of lamps, and the next step brings it back. On a touch screen a tap on the lamps does too. It speaks in Overglass and in your own world; everywhere else you are left alone.\n\n'
         + '- What you do counts in any order, and only when you really do it.\n- Every step lights a bulb. When all of them are lit, there are 25 coins for you.\n'
         + '- You can send the guide away: open the menu and choose First steps. The same page shows every step and calls the guide back.\n\n'
         + 'Steps you take without the guide still count.',
@@ -43,7 +43,7 @@ export default function (reg) {
     {
       id: 'shell:compass', title: 'Signs and what they mean', group: 'Start here',
       body: 'The compass shows what lies in front of you. The same shapes hang in the world, and at the edge of the screen when the way leads out of the picture.\n\n'
-        + '- A diamond is where you are headed.\n- A door is a lit door into somebody\'s world.\n- A full disc is a friend, a ring is somebody of your party.\n- A cross is danger.\n- A square is any other place worth finding.\n\n'
+        + '- A diamond is where you are headed. In the streets of Overglass it hangs at the next corner until you can see the place itself.\n- A round seal is a favour you have promised.\n- A small square with a dot is something lost that somebody misses.\n- A door is a lit door into somebody\'s world.\n- A full disc is a friend, a ring is somebody of your party.\n- A cross is danger.\n- A plain square is any other place worth finding.\n\n'
         + 'A number on a shape means that several stand in the same direction. Turn until a shape is in the middle, and its name and distance appear below.\n\n'
         + 'You would rather find your own way? The compass can be switched off in the settings, under Interface. In a race or a fight it steps aside by itself.',
     },

@@ -3,6 +3,8 @@ import { createDock } from './dock.js';
 import { createStick } from './stick.js';
 
 const OFFER_AFTER = 20000, OFFER_FOR = 15000;                       // ms: first the city, then the question
+const LOOK_AGAIN = 2000, QUIET = 4000;                              // ms between two looks for a good moment, and of silence before it
+const SAID = '[data-hud="shell.objective"]:not([hidden]) > .is-full, .shell-hint, .shell-cap, .shell-slip, .social-ask, .toast';      // whatever is being read already
 const SINKS = new Set(['fly', 'swim', 'zero', 'climb']);            // in these the kernel shows its third button, Down
 
 /** Full screen is a wish that is remembered. Browsers grant it only to a finger, so on a new visit the first touch fulfils it. */
@@ -20,6 +22,7 @@ function createWide(shell) {
     }
   }
 
+  const later = ms => { clearTimeout(timer); timer = setTimeout(offer, ms); };
   function close() {
     clearTimeout(timer);
     part?.remove();
@@ -27,9 +30,15 @@ function createWide(shell) {
     shell.asking = false;
   }
 
+  /** Not before somebody has walked: the first look belongs to the city. And then in a pause, with the thumbs at rest and nothing else to read. */
+  function goodMoment() {
+    const { tour } = shell, { move } = app.input, walked = tour ? tour.state !== 'on' || tour.done.includes('walk') : !!memory.get('stick');
+    return walked && !move.x && !move.z && app.store.get('mode') === 'play' && !ui.occupied() && !app.interact.current() && shell.floor.free(QUIET) && !ui.root.querySelector(SAID);
+  }
+
   function offer() {
     if (part || device.kind !== 'touch' || inside() || settings.get(SETTING) || memory.get('wide')) return;
-    if (ui.occupied() || app.store.get('mode') !== 'play') { timer = setTimeout(offer, 4000); return; }
+    if (!goodMoment()) { later(LOOK_AGAIN); return; }
     memory.set('wide', true);
     shell.asking = true;
     part = ui.hud({
@@ -44,17 +53,17 @@ function createWide(shell) {
 
   return {
     setup() {
-      settings.define(SETTING, { label: 'Full screen', group: 'Interface', type: 'toggle', default: false, help: 'Hides the bars of the browser. A swipe from the edge brings them back.' });
+      settings.define(SETTING, { label: 'Full screen', group: 'Interface', type: 'toggle', default: false, help: 'Hides the bars of the browser. Switch it off here and they are back.' });
       settings.on(SETTING, on => { if (on) enter(); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
       addEventListener('pagehide', () => { leaving = true; });
       document.addEventListener('fullscreenchange', () => { if (!leaving && !document.fullscreenElement) settings.set(SETTING, false); });    // swiped away: that is an answer too
     },
     start() {
       addEventListener('pointerup', e => { if (e.pointerType === 'touch' && settings.get(SETTING)) enter(); }, { capture: true, once: true });
-      app.bus.once('world:enter', () => { timer = setTimeout(offer, OFFER_AFTER); });
+      app.bus.on('world:enter', () => later(OFFER_AFTER));                 // whoever leaves before it was asked is asked in the next world
       app.bus.on('world:leave', close);
-      app.bus.on('build:mode', ({ active }) => { if (active) close(); });
-      device.on(() => { if (device.kind !== 'touch') close(); });
+      app.bus.on('build:mode', ({ active }) => { if (active && part) close(); });
+      device.on(() => { if (device.kind !== 'touch') close(); else if (!part) later(OFFER_AFTER); });
     },
   };
 }

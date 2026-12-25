@@ -37,6 +37,9 @@
 .shell-cap-arrow svg { stroke-width: 3; }
 .shell-cap-count { flex: none; color: var(--paper-dim); font-variant-numeric: tabular-nums; }
 
+/* a small screen, one sentence at a time: a note that nobody speaks, such as "A telephone rings", waits behind the line that says what to do about it */
+#ui[data-screen=small]:has([data-hud='shell.objective']:not([hidden]) > .is-full) .shell-cap.is-note { display: none; }
+
 /* ── on a gamepad the place of the focus must be found from the sofa ─────────────────────────────────────── */
 #ui[data-device=pad] :is(button, input, select, textarea, a, summary, [tabindex="0"]):focus { outline: 3px solid var(--bulb); outline-offset: 3px; border-radius: var(--corner); }
 #ui[data-device=pad] button.round:focus { outline-offset: 7px; border-radius: 50%; }

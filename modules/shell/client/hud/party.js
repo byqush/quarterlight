@@ -27,6 +27,7 @@ export function createParty(shell) {
   function whereOf(m) {
     if (!m.online) return 'offline';
     if (app.players.get(m.id)) return '';
+    if (m.travels) return 'on the way';
     if (performance.now() - (gone.get(m.id) ?? -Infinity) < ON_THE_WAY && (!m.world || m.world.id === app.store.get('world')?.id)) return 'on the way';
     if (!m.world) return 'somewhere private';
     return m.world.id === app.store.get('world')?.id ? 'another room of this world' : m.world.name;

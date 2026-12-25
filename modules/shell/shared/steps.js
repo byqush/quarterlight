@@ -55,13 +55,8 @@ export const STEPS = [
   },
 ];
 
-/** Said in somebody else's world, before the guide goes on: no step, nothing to earn. The marquee of a world opens its page, and there is the heart. */
-export const VISIT = {
-  id: 'visit', title: 'Look around', keys: ['interact.use'], key: null, label: 'Its marquee', mark: null, prop: 'worlds:slot',
-  say: 'Look around. Like it? Leave a heart at the marquee.', away: 'Look around. Somebody made all of this.',
-};
-/** The same in a world that has a guest book and no marquee, such as those of the house. */
-export const VISIT_BOOK = { ...VISIT, label: 'Guest book', prop: 'worlds:guest-book', say: 'Look around. Like it? Write a line in the guest book.' };
+/** The way to a heart in somebody else's world, for whoever asked for it on the punch card. The marquee of a world opens its page, and there it is. */
+export const VISIT = { label: 'Its marquee', prop: 'worlds:slot', say: 'Look around. Like it? Leave a heart at the marquee.' };
 /** Nobody is sent into the Repair Shop, but its name stands on the fingerpost. Whoever walks in early hears this one sentence; after that the house speaks for itself. */
 export const WORKSHOP = 'repair-shop';
 export const VISIT_SHOP = { id: 'visit', title: 'Look around', keys: [], key: null, short: 'Four doorways', mark: null, away: 'This is Ida\'s workshop. Walk through a doorway, into an evening she remembered.' };
@@ -84,6 +79,12 @@ export const AT_HOME = ['block', 'coin'];
 export const HOMELESS = 'First you need a world of your own.';
 /** Where the player's own worlds are listed, and where one is made: entries of the menu. */
 export const MENU = { worlds: 'Atlas', make: 'Make a world' };
+
+/**
+ * The first lit door shows what this place can do: behind these there is something to play with one key, a few steps from where people arrive. The number is the metres
+ * that are added to the way there. The two on the far side of the Glass come first, because the way to them leads through the city. Every other world has more, see client/first/guide.js.
+ */
+export const PLAY = { tuppenny: 0, chutes: 0, breakers: 200, 'proving-stairs': 200 };
 
 /** Worlds that belong to the Hunt and its journal, and the machine below the city: nobody is sent there for a first visit. Whoever finds them has been through a door all the same. */
 export const NO_FIRST_VISIT = ['repair-shop', 'shut-chute', 'unfinished', 'underglass'];

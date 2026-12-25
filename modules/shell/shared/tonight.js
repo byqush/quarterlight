@@ -6,7 +6,7 @@
 //
 //   needs   modules that must run, otherwise the field is not printed         icon    the sign on the card
 //   title   two or three words        line   what one does there, and why        done   one dry word under the hole
-//   go      the sentence while the mark leads there                             label  the name on that mark
+//   go      the sentence while the mark leads there, {who} is somebody's name    label  the name on that mark
 //   marks   marks of Overglass, the nearest one counts; "in" is a second one behind the first, for places inside a house
 //   badge   a pin of accounts that proves the same: whoever earned it before this card was printed gets the hole as well
 //   home    it is done in a world of the player's own
@@ -31,7 +31,7 @@ export const FIELDS = [
   {
     id: 'favour', icon: 'hand-heart', title: 'A favour', needs: ['folk'], label: 'Ask here', badge: 'accounts:favour-1',
     line: 'Somebody out there needs a hand, and pays for it.', done: 'They will remember you.',
-    go: 'Ask here. Somebody always needs a hand.',
+    go: 'Ask {who}. Somebody always needs a hand.',
   },
   {
     id: 'float', icon: 'disc-3', title: 'The Float', needs: ['club'], label: 'The Float', marks: ['club-door'], badge: 'accounts:drop',
@@ -103,3 +103,9 @@ export function nextLine(open, far, home = false) {
   const next = named.find(f => !f.home) ?? named[0];
   return !next ? '' : next.home ? `In your own world: ${next.title}.` : `Back in Overglass: ${next.title}.`;
 }
+
+/** The people of the city by the ids of modules/folk, for the sign over whoever is asked for a favour. Guests bring their name along. */
+export const NAMES = {
+  odile: 'Odile Wick', juno: 'Juno Fennimore', osric: 'Osric Plumb', lull: 'Captain Lull', ansel: 'Ansel Verge', imani: 'Imani Vesper', pell: 'Old Pell',
+  coco: 'Coco Bastide', tam: 'Big Tam', dot: 'Dot Marlowe', fitch: 'Fitch', teodor: 'Teodor Rosin', gus: 'Gus Ampersand', wren: 'Wren Tully',
+};

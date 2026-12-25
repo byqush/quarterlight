@@ -4,7 +4,7 @@
 //
 // TOUR { state: 'on' | 'skipped' | 'finished', done: [stepId], step: the current one or null,
 //        steps: [stepId] all that can be taken here, home: { id, name } of the newest own world or null, paid: the reward has been given,
-//        liked, lit, seen, novisit: see shared/ids.js }
+//        lit, seen, hush, novisit: see shared/ids.js }
 //
 // The last step often comes with a badge and coins of its own: those of the marquee. So the prize waits for the last sign on the screen, and the badge
 // for the tour until it is quiet after that. Nobody has to trust the browser for it: whoever never says so gets both a little later, one after the other.
@@ -14,6 +14,7 @@ import { NO_FIRST_VISIT, OWN_DOOR, PRIZE, STEPS, nextStep, offered, stepOf } fro
 const HUB = 'overglass';
 const DOORS = 60;                  // own worlds a browser is told about
 const PATIENCE = 90000;            // ms the prize waits for the word of a browser
+const HUSH = 12 * 60000;           // ms after the last cabinet of the Hunt in which nobody is taught anything: its scene, her tape, and ten minutes of quiet
 const AFTER = 20000;               // ms from there to the badge, and from the moment somebody comes back who has not got it yet
 
 export function create(k) {
@@ -21,7 +22,7 @@ export function create(k) {
   const waits = new Map();                             // user id -> end of the wait for the browser
   const scope = userId => `user:${userId}`;
 
-  // ── what is saved: { state, done, paid, liked, seen, owed: 'all' | 'badge' } ────────────────────────────────
+  // ── what is saved: { state, done, paid, seen, hush: until when, owed: 'all' | 'badge' } ────────────────────────────────
   /** Somebody new to the tour may have done a part of it before this module arrived. */
   function begin(userId) {
     const worlds = k.worlds.list({ owner: userId }), done = [];
@@ -64,7 +65,7 @@ export function create(k) {
     return {
       state: tour.state, done: STEPS.filter(s => tour.done.includes(s.id)).map(s => s.id), step: tour.state === 'on' ? nextStep(steps, tour.done, where)?.id ?? null : null,
       steps: steps.map(s => s.id), home: home ? { id: home.id, name: home.name } : null, paid: tour.paid || (tour.owed === 'all' && allDone(onServer(), tour)),
-      liked: !!tour.liked, seen: !!tour.seen, lit: worlds.filter(w => w.visibility === 'public').map(w => w.id), novisit: [...notThere(), ...worlds.map(w => w.id)],
+      seen: !!tour.seen, hush: Math.max(0, (tour.hush ?? 0) - k.now()), lit: worlds.filter(w => w.visibility === 'public').map(w => w.id), novisit: [...notThere(), ...worlds.map(w => w.id)],
     };
   }
 
@@ -147,7 +148,7 @@ export function create(k) {
   k.bus.on('world:create', ({ world }) => { if (world.ownerId) reach(world.ownerId, 'world'); });
   k.bus.on('edit', ({ room, userId, cells }) => { if (own(room.world, userId) && !load(userId).done.includes('block') && places(cells)) reach(userId, 'block'); });
   for (const event of ['worlds:ignite', 'worlds:publish']) k.bus.on(event, ({ world, userId }) => { if (own(world, userId)) reach(userId, 'coin'); });
-  for (const event of ['worlds:like', 'worlds:signed']) k.bus.on(event, ({ userId }) => note(userId, 'liked'));
+  k.bus.on('hunt:finale', ({ userId }) => { const tour = load(userId); tour.hush = k.now() + HUSH; changed(userId, tour); });
   // The kernel's own word for the same thing, for when a world is opened without the ceremony.
   k.bus.on('world:update', ({ world, patch }) => { if (patch.visibility === 'public' && world.ownerId) reach(world.ownerId, 'coin'); });
   // Read as soon as somebody comes, so that what begin() finds is really older than the first event.

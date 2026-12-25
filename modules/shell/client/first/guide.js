@@ -1,5 +1,5 @@
 // Where the current step can be done, what to say about it, and what its button does. It looks at the world and decides; it draws nothing.
-import { AT_HOME, HOMELESS, MENU, OWN_DOOR, STEPS, VISIT, VISIT_BOOK, VISIT_SHOP, WORKSHOP, stepOf } from '../../shared/steps.js';
+import { AT_HOME, HOMELESS, MENU, OWN_DOOR, PLAY, STEPS, WORKSHOP, stepOf } from '../../shared/steps.js';
 import { actionOn, signOf } from '../lib.js';
 import { createSight } from './sight.js';
 
@@ -11,6 +11,7 @@ const REACH = 90;                 // the same for a thing to use
 const CLOSE_BY = 30;              // for the walk: something farther away is no destination for the first steps
 const HIDDEN = 60;                // metres a door that cannot be seen from here counts as farther away
 const SHOWROOM = 1000;            // the same for a door into one of the empty samples: only when there is no other
+const QUIET = 400;                // and for every world of which nobody knows whether there is something to play in it
 const TAKEN = new Set(STEPS.map(s => s.prop).filter(Boolean));
 
 export function createGuide(shell) {
@@ -76,7 +77,7 @@ export function createGuide(shell) {
     if (step.id === 'use' || step.id === 'walk') return inSight(step, now);
     if (!step.prop) return null;
     const list = app.props.all().filter(p => fits(step, p));
-    return step.id === 'door' ? nearest(list, p => (p.data.world.startsWith('show:') ? SHOWROOM : 0) + (sight.seen(p, now, target?.source) ? 0 : HIDDEN)) : nearest(list);
+    return step.id === 'door' ? nearest(list, p => (p.data.world.startsWith('show:') ? SHOWROOM : PLAY[p.data.world] ?? QUIET) + (sight.seen(p, now, target?.source) ? 0 : HIDDEN)) : nearest(list);
   }
 
   function find(step, now, home) {
@@ -169,12 +170,10 @@ export function createGuide(shell) {
   }
 
   return {
-    line, button, ownDoor, atHome, named,
-    /** In a world somebody else made. */
-    visiting: () => !!world() && !inCity() && !atHome(),
+    line, button, ownDoor, inCity, atHome, named,
+    /** Does a door of the ring that leads into a world of the player stand this close? The door under the coin is the one that is spoken of, but this one is theirs as well. */
+    byRingDoor: metres => inCity() && shell.tour.lit.length > 0 && app.props.all('core:portal').some(p => shell.tour.lit.includes(p.data?.world) && Math.hypot(p.x - app.player.x, p.y - app.player.y, p.z - app.player.z) < metres),
     workshop: () => world()?.slug === WORKSHOP,
-    /** What to say to a visitor here. */
-    visit: () => (world()?.slug === WORKSHOP ? VISIT_SHOP : !app.props.all(VISIT.prop).length && app.props.all(VISIT_BOOK.prop).length ? VISIT_BOOK : VISIT),
     /** Metres to what the mark points at, Infinity when it points nowhere. */
     distance: () => (target ? Math.hypot(target.source.x - app.player.x, target.source.y - app.player.y, target.source.z - app.player.z) : Infinity),
     /** Another world, or nothing left to show. */

@@ -50,8 +50,8 @@ export class HintQueue {
     return true;
   }
 
-  /** Moves on and returns the sentence to show, or null. blocked: the screen belongs to something else. crowded: somebody has just said something. */
-  tick(time, blocked, crowded = false) {
+  /** Moves on and returns the sentence to show, or null. blocked: the screen belongs to something else. crowded: somebody has just said something. small: it lies on what one is doing, so it goes the moment it is of no use. */
+  tick(time, blocked, crowded = false, small = false) {
     const passed = Math.min(1000, Math.max(0, time - this.last)), c = this.now;
     this.last = time;
     this.waiting = this.waiting.filter(w => time - w.since < STALE && w.still?.() !== false);
@@ -59,7 +59,7 @@ export class HintQueue {
       if (blocked) { if ((c.hidden = (c.hidden ?? 0) + passed) > STALE) this.end(time); return null; }
       c.shown += passed;
       if (c.once && c.shown >= READ) this.remember(c.id);
-      if (c.shown < c.ms && !(c.shown > 2500 && c.still?.() === false)) return c;
+      if (c.shown < c.ms && !((small || c.shown > 2500) && c.still?.() === false)) return c;
       this.end(time);
       return null;
     }
@@ -77,10 +77,15 @@ export class HintQueue {
 // ── the shell's own hints ─────────────────────────────────────────────────
 // text: a sentence, or a function that returns one or null. touch: the same for thumbs; without it nothing is said on a touch screen. pad: the same for a
 // gamepad, where the sentence names something that has no button there.
-// when(s): the situation. knows(s): the player just did it. step: the first step that teaches the same. soon: it cannot wait.
+// when(s): the situation. knows(s): the player just did it. step: the first step that teaches the same. after: a first step that comes before it. soon: it cannot wait.
 // live: it goes away with the situation.
 const LOST = 'Lost? Open the menu: there is a way home, and Help and keys.';
+const MOVING = new Set(['shell.glide', 'shell.sprint', 'shell.slide']);      // whoever builds has other things on their mind
 export const OWN = [
+  {
+    id: 'shell.sofa', after: 'walk', text: () => null, pad: 'Far from the screen? The text can be larger: Menu, then Settings, Interface.',       // for a gamepad only: whoever holds one often sits on a sofa
+    when: s => s.here > SETTLE, knows: s => s.app.settings.get('ui.textSize') !== 1,
+  },
   {
     id: 'shell.glide', soon: true, text: 'Falling? Hold [[jump]] in the air and you glide.', touch: 'Falling? Hold Jump in the air and you glide.',
     when: s => s.mode === 'air' && s.vy < -11 && s.app.player.can('glide'), knows: s => s.mode === 'glide',
@@ -202,16 +207,17 @@ export function createHints(shell, parts) {
     for (const d of OWN) {
       if (known.includes(d.id)) continue;
       if (d.knows?.(s) || (d.step && done.includes(d.step))) { queue.remember(d.id); queue.drop(d.id); continue; }
-      if (round || (crowded && !d.soon)) continue;
+      if (round || (crowded && !d.soon) || (MOVING.has(d.id) && s.app.player.building)) continue;
       if (d.soon ? queue.now?.soon : quiet < QUIET || s.here < SETTLE || queue.now || queue.waiting.length) continue;
-      if (!d.when(s)) continue;
+      if (!d.when(s) || (d.after && tour()?.state === 'on' && !done.includes(d.after))) continue;
       const text = touch && 'touch' in d ? d.touch : touch ? null : device.kind === 'pad' && d.pad ? d.pad : typeof d.text === 'function' ? d.text(s) : d.text;
       if (text && offer({ id: d.id, text, keys: [], once: true, ms: 7500, soon: !!d.soon, step: d.step, still: d.live ? () => d.when(s) : d.knows ? () => !d.knows(s) : undefined })) return;       // done: nobody has to read it any longer
     }
   }
 
-  /** Somebody else asks something: on a small screen the question stands where the hint would. */
-  const asked = () => device.small && !!app.ui.root.querySelector('.social-ask');
+  /** On a small screen one message at a time: a question of somebody else stands where the hint would, and a notice hangs right below. Only what helps at once does not wait for a notice. */
+  const urgent = () => !!(queue.now ?? queue.waiting[0])?.soon;
+  const asked = () => device.small && !!app.ui.root.querySelector(urgent() ? '.social-ask' : '.social-ask, .toast');
   const blocked = () => parts.busy() || asked() || app.ui.root.classList.contains('folk-called') || app.ui.anyOpen() || app.ui.root.classList.contains('hidden-hud') || app.ui.root.classList.contains('has-banner') || app.ui._filming?.() || app.player.alive === false || app.store.get('mode') === 'watch';
 
   function tick(dt) {
@@ -222,7 +228,7 @@ export function createHints(shell, parts) {
     const shut = blocked();
     if (!shut) { look(passed); if (app.settings.get('shell.hints') !== false) think(time); }
     floor.look();
-    const now = queue.tick(time, shut, !floor.free(GAP));
+    const now = queue.tick(time, shut, !floor.free(GAP), device.small);
     if (now) { lastSaid = time; floor.take(); }
     draw(now);
   }

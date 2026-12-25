@@ -3,10 +3,11 @@
 // Several parts of the platform may have something to say. The highest priority is shown, among equals the one that spoke last;
 // the others wait and come back when it is done.
 import { HUD } from '../../shared/ids.js';
-import { keycaps } from '../lib.js';
+import { keycaps, readingTime } from '../lib.js';
 
 const MOST_LAMPS = 12;             // more steps than this are only counted, not shown
 const GOAL = '~goal';
+const AGAIN_MS = 6000;             // so long at least the whole sentence stands when a finger has asked for it again
 const HOLD = 30;                   // from this priority on, a line without words and steps means: the upper edge of the screen is mine
 
 /** changed(held): a race or a fight has taken the upper edge, or given it back. */
@@ -14,10 +15,11 @@ export function createObjective(shell, marks, changed = () => {}) {
   const { app, device, calm, floor } = shell, { h } = app.ui, [slot, order] = HUD.objective;
   const lines = new Map();
   let shown = null, last = '', serial = 0, off = null, held = false;
+  let again = '', timer = 0;       // the sentence a finger wants to read once more
 
   const words = h('span.shell-objective-text'), keys = h('span.shell-objective-keys'), lamps = h('span.shell-lamps'), count = h('span.shell-steps', { hidden: true });
   const FORMS = ['full', 'short', 'dots'];
-  const box = h('div.shell-objective', { role: 'status' }, count, h('span.shell-objective-line', null, words, keys));
+  const box = h('div.shell-objective', { role: 'status', onclick: askAgain }, count, h('span.shell-objective-line', null, words, keys));
   const part = app.ui.hud({ id: 'shell.objective', slot, order, mount(el) { el.append(box); } });
   part.show(false);
 
@@ -57,20 +59,36 @@ export function createObjective(shell, marks, changed = () => {}) {
     count.replaceChildren(lamps, h('span.num', { 'aria-label': `Step ${n} of ${of}` }, `${n}/${of}`));
   }
 
+  /** Its room on the screen: what whoever speaks has asked for, or all of it for somebody who has tapped it. */
+  function dress() {
+    if (!shown) return;
+    const now = shown.text === again ? 'full' : shown.form;
+    for (const form of FORMS) box.classList.toggle(`is-${form}`, form === now);
+    words.textContent = now === 'short' ? shown.short : shown.text;
+  }
+  /** The style sheet lets a finger through to it only while it is folded. */
+  function askAgain() {
+    if (!shown || shown.form === 'full') return;
+    again = shown.text;
+    clearTimeout(timer);
+    timer = setTimeout(() => { again = ''; dress(); }, Math.max(AGAIN_MS, readingTime(again)));
+    floor?.take();
+    dress();
+  }
+
   function draw() {
     const next = best();
     if (next === shown) return;
     if (!off || !next || next.at !== shown?.at || next.label !== shown.label) {        // the same place under a new sentence keeps its mark: a new one would blink
       off?.();
-      off = next?.at ? marks.add({ id: GOAL, at: next.at, label: next.label, kind: 'goal' }) : null;
+      off = next?.at ? marks.add({ id: GOAL, at: next.at, label: next.label, kind: 'goal', street: true }) : null;
     }
     shown = next;
     part.show(!!next && (next.form !== 'dots' || !!next.step));
     const holds = !!next && next.form === 'dots' && !next.step && next.priority >= HOLD;
     if (holds !== held) changed(held = holds);
     if (!next) return;
-    for (const form of FORMS) box.classList.toggle(`is-${form}`, form === next.form);
-    words.textContent = next.form === 'short' ? next.short : next.text;
+    dress();
     drawKeys();
     drawSteps(next.step);
     if (next.text === last) return;                                   // the same words again, after a journey for example, are no news

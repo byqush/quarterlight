@@ -23,6 +23,7 @@ export function create(k) {
     const m = card && {
       id: card.id, name: card.name, color: card.color, initials: card.initials, avatar: card.avatar, online: card.online,
       world: world && { id: world.id, name: world.name },
+      ...(card.online && (!k.rooms.ofUser(id) || k.tryUse('social')?.coming?.(id)) && { travels: true }),      // between two worlds, or about to follow the leader
     };
     cards.set(id, m);
     return m;

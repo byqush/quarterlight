@@ -73,6 +73,17 @@ test('a hint whose situation is over goes, urgent ones go first, and what the pl
   assert.equal(q.waiting.length, 0);
 });
 
+test('on a small screen a hint goes the moment it is of no use, elsewhere it may be read to its end', () => {
+  for (const small of [true, false]) {
+    const { q } = queue();
+    let dragging = false;
+    q.offer(say('build', { still: () => !dragging }), 0);
+    assert.equal(q.tick(200, false, false, small)?.id, 'build');
+    dragging = true;
+    assert.equal(q.tick(400, false, false, small)?.id ?? null, small ? null : 'build');
+  }
+});
+
 test('hints never repeat what the first steps teach right now', () => {
   const tour = { state: 'on', done: [], step: 'use' };
   assert.equal(taughtNow(tour, ['interact.use']), true);
@@ -85,7 +96,7 @@ test('hints never repeat what the first steps teach right now', () => {
 
 test('the hints of the shell are complete', () => {
   assert.equal(new Set(OWN.map(d => d.id)).size, OWN.length);
-  assert.ok(OWN.length >= 8 && OWN.length <= 12, `${OWN.length} hints`);
+  assert.ok(OWN.length >= 8 && OWN.length <= 13, `${OWN.length} hints`);
   for (const d of OWN) {
     assert.equal(typeof d.when, 'function', d.id);
     if (typeof d.text === 'string') assert.ok(named(d.text).length > 0, `${d.id} names a key`);

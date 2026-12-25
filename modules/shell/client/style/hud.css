@@ -22,7 +22,7 @@
 .shell-ticks { position: absolute; inset: 0; }
 .shell-tick { position: absolute; left: -0.5rem; top: 1.08rem; width: 1rem; height: 1rem; }
 .shell-tick[data-kind=goal] { left: -0.6rem; top: 0.98rem; width: 1.2rem; height: 1.2rem; z-index: 2; }
-.shell-tick[data-kind=party], .shell-tick[data-kind=friend], .shell-tick[data-kind=danger] { z-index: 1; }
+.shell-tick:is([data-kind=favour], [data-kind=lost], [data-kind=party], [data-kind=friend], [data-kind=danger]) { z-index: 1; }
 .shell-tick > .shell-tick-n { position: absolute; inset: 0; display: grid; place-items: center; font: 700 0.8rem/1 var(--font-ui); color: var(--bezel); text-shadow: none; }
 .shell-tick[data-kind=door] > .shell-tick-n { padding-top: 0.12rem; }
 .shell-tick[data-kind=party] > .shell-tick-n { color: var(--paper); text-shadow: 0 0 2px var(--bezel), 0 0 2px var(--bezel); }
@@ -84,6 +84,9 @@
 .shell-objective.is-short { flex-direction: row; gap: 0.9rem; padding: 0.35rem 0.8rem 0.4rem 0.7rem; }
 .shell-objective.is-dots { position: relative; gap: 0; padding: 0.4rem 0.7rem 0.4rem 0.6rem; }
 .shell-objective.is-dots > .shell-objective-line { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* a finger on it brings the words back; the edge around it makes it as large as a finger */
+#ui[data-device=touch] .shell-objective:is(.is-short, .is-dots) { position: relative; pointer-events: auto; }
+#ui[data-device=touch] .shell-objective:is(.is-short, .is-dots)::after { content: ''; position: absolute; inset: -0.5rem; }
 .shell-objective.is-new { animation: shell-next 420ms var(--ease); }
 @keyframes shell-next { 0% { opacity: 0; transform: translateY(-0.7rem); border-left-color: var(--bulb); } 55% { border-left-color: var(--bulb); } }
 
@@ -125,7 +128,7 @@
   .shell-mate-lead { position: absolute; left: 2.1rem; top: -0.3rem; filter: drop-shadow(0 0 1px var(--bezel)) drop-shadow(0 0 1px var(--bezel)); }
   .shell-mate.is-away .shell-mate-sign { opacity: 0.55; }
   .shell-pin-chip { max-width: 10rem; font-size: 0.9rem; }
-  .shell-pin:is([data-side=left], [data-side=right]):not([data-kind=goal]) .shell-pin-chip > b { display: none; }
+  .shell-pin:is([data-side=left], [data-side=right]):not([data-kind=goal], [data-kind=favour], [data-kind=lost]) .shell-pin-chip > b { display: none; }
 }
 
 .calm :is(.shell-pin-body, .shell-pin-chip, .shell-pin-shape, .shell-aim, .shell-mate-hp > i) { transition: none; }

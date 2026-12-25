@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { server, sleep } from '../../../tools/testkit.mjs';
 import { MSG, TOLD } from '../shared/ids.js';
-import { NO_FIRST_VISIT, OWN_DOOR, PRIZE, STEPS, VISIT, VISIT_BOOK, VISIT_SHOP, WORKSHOP, nextStep, offered } from '../shared/steps.js';
+import { NO_FIRST_VISIT, OWN_DOOR, PRIZE, STEPS, VISIT, VISIT_SHOP, WORKSHOP, nextStep, offered } from '../shared/steps.js';
 
 const ALL = STEPS.map(s => s.id), PLAIN = ['walk', 'use', 'door'];
 const TMP = path.resolve(import.meta.dirname, '../../../.tmp/W18.2');
@@ -42,7 +42,7 @@ async function telescope(s, c) {
 test('the steps are sound data', () => {
   assert.deepEqual(ALL, ['walk', 'use', 'look', 'door', 'world', 'block', 'coin']);
   for (const s of STEPS) for (const key of ['title', 'say', 'away', 'done']) assert.ok(s[key]?.length > 3 && s[key].length < 80, `${s.id}.${key}`);
-  for (const s of [VISIT, VISIT_BOOK, OWN_DOOR]) for (const key of ['title', 'say', 'away']) assert.ok(s[key]?.length > 3 && s[key].length < 80, `${s.id}.${key}`);
+  for (const words of [VISIT.say, OWN_DOOR.title, OWN_DOOR.say, OWN_DOOR.away]) assert.ok(words.length > 3 && words.length < 80, words);
   assert.ok(VISIT_SHOP.away.length < 80 && NO_FIRST_VISIT.includes(WORKSHOP), 'nobody is sent there, and whoever comes all the same is told what it is');
   for (const s of STEPS.filter(s => s.door)) for (const key of ['away', 'door']) assert.ok(s[key].includes('{home}') && !/go home/i.test(s[key]), `${s.id}.${key}: the button Go home leads to the city`);
   for (const s of STEPS) assert.ok(!['KeyK', 'KeyL', 'KeyM'].includes(s.key) || s.menu, `${s.id}: a gamepad has no button for this, so the way through the menu is named`);
@@ -92,12 +92,10 @@ test('the own door is shown until somebody stood in front of it, also after the 
   await ann.enter('overglass');
   const mine = await createWorld(s, ann);
   const dark = await tour(ann);
-  assert.deepEqual([dark.lit, dark.seen, dark.liked], [[], false, false]);
+  assert.deepEqual([dark.lit, dark.seen, dark.hush], [[], false, 0]);
   for (const id of ['overglass', hub.id, mine.id]) assert.ok(dark.novisit.includes(id), 'doors that do not count as a visit');
   await s.kernel.worlds.update(mine.id, { visibility: 'public' });
   assert.deepEqual((await tour(ann)).lit, [mine.id]);
-  s.kernel.bus.emit('worlds:like', { worldId: 'w_other', userId: ann.me.id });
-  assert.equal((await tour(ann)).liked, true);
   const seen = await ann.request(MSG.did, { step: 'own' });
   assert.equal(seen.seen, true);
   assert.ok(!seen.done.includes('own') && !seen.paid, 'it is no step and earns nothing');
@@ -107,12 +105,25 @@ test('the own door is shown until somebody stood in front of it, also after the 
   assert.equal((await tour(again)).seen, true, 'never again');
 }));
 
+test('the end of the Hunt asks for some minutes of quiet, for this one player, also after a new page', () => onServer(async s => {
+  const ann = await s.client({ name: 'Ann' }), bob = await s.client({ name: 'Bob' }), quiet = ms => ms > 9 * 60000 && ms < 20 * 60000;
+  await ann.enter('overglass');
+  await bob.enter('overglass');
+  s.kernel.bus.emit('hunt:finale', { userId: ann.me.id });
+  assert.ok(quiet((await ann.next(MSG.first, t => t.hush > 0)).hush));
+  assert.equal((await tour(bob)).hush, 0);
+  await ann.close();
+  const again = await s.client({ name: 'Ann', cookie: ann.cookie });
+  await again.enter('overglass');
+  assert.ok(quiet((await tour(again)).hush));
+}));
+
 test('without the other squads three steps remain, each by its real event, and the prize is paid once', () => onServer(async s => {
   const ann = await s.client({ name: 'Ann' }), toured = [];
   s.kernel.bus.on('shell:toured', e => toured.push(e.userId));
   await ann.enter('overglass');
   const { novisit, ...plain } = await tour(ann, []);
-  assert.deepEqual(plain, { state: 'on', done: [], step: 'walk', steps: PLAIN, home: null, paid: false, liked: false, seen: false, lit: [] });
+  assert.deepEqual(plain, { state: 'on', done: [], step: 'walk', steps: PLAIN, home: null, paid: false, seen: false, hush: 0, lit: [] });
   assert.ok(novisit.includes('overglass'));
 
   assert.equal((await ann.request(MSG.did, { step: 'walk' })).step, 'use');

@@ -52,14 +52,14 @@ export function signOf(app, id, device) {
 
 /**
  * What to do for these actions on the device in use: [{ cap }] to press or [{ way }] through the menu, see client/kernel/ui-signs.js. Actions that
- * cannot be done with it are left out; 'walk' stands for the walking keys or the stick. The word on a button of the glass is a cap too, and
- * whoever stands before a thing simply taps.
+ * cannot be done with it are left out; 'walk' stands for the walking keys or the stick. The word on a button of the glass is a cap too. For using a
+ * thing a phone shows none: the thing itself says "Tap" as soon as somebody stands before it, and until then there is nothing to tap.
  */
 export function signsOf(app, ids = []) {
   const { device } = app.ui.root.dataset, out = [];
   for (const id of ids) {
     if (id === 'walk') { if (device !== 'touch') out.push(...(device === 'pad' ? [{ cap: 'Left stick' }] : WALK.map(w => signOf(app, w, device)))); continue; }
-    const sign = device === 'touch' && id === 'interact.use' ? { cap: 'Tap' } : signOf(app, id, device);
+    const sign = device === 'touch' && id === 'interact.use' ? null : signOf(app, id, device);
     if (sign) out.push(sign.word ? { cap: sign.word } : sign);
   }
   return out.filter(Boolean);

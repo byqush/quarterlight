@@ -59,7 +59,7 @@ export function create(shell) {
   const panel = createPanel(shell, {
     card, goal,
     away() { now = { ...now, away: true, shown: true }; coming = true; app.ui.closeAll(); did('away'); },
-    closed() { seen(...now.done); if (tapped) coming = true; tapped = false; },
+    closed() { introduced(); seen(...now.done); if (tapped) coming = true; tapped = false; },
   });
   const slip = createSlip(shell, { card, line, open: () => { tapped = true; panel.open(); } });
 
@@ -74,16 +74,17 @@ export function create(shell) {
   function idle(t) {
     const { player } = app;
     if (Math.hypot(player.vx, player.vz) > SLOW || !player.grounded || app.input._captured?.()) { still = t; return false; }
-    return t - still > STILL_MS && t > from && shell.floor.free(now.shown ? QUIET_MS : FIRST_QUIET_MS) && !shell.praising();
+    return t - still > STILL_MS && t > from && shell.floor.free(now.shown ? QUIET_MS : FIRST_QUIET_MS) && !shell.praising() && !shell.hushed();
   }
+
+  /** It has introduced itself. */
+  function introduced() { if (!now.shown) { now = { ...now, shown: true }; did('shown'); } }
 
   function comeOut() {
     const tour = shell.tour, slug = app.store.get('world')?.slug;
     if (now.shown || now.away || !tour || tour.state === 'on' || !now.fields.length || !(slug === HUB || goal.atHome())) return;
-    now = { ...now, shown: true };
     const holes = [...now.done];
-    slip.first(holes, () => seen(...holes));
-    did('shown');
+    slip.first(holes, () => seen(...holes), introduced);       // a jump or a sign that takes it away too early does not count: it comes again
   }
 
   function look(t) {

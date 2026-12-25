@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import { createFloor } from '../client/floor.js';
 import { createHints } from '../client/moments/hints.js';
 import { create } from '../client/tonight/index.js';
-import { before, createGoal, throughHouse } from '../client/tonight/goal.js';
-import { FIELDS, RING, fieldOf } from '../shared/tonight.js';
+import { along, before, createGoal, throughHouse } from '../client/tonight/goal.js';
+import { FIELDS, NAMES, RING, fieldOf } from '../shared/tonight.js';
 import { MSG } from '../shared/ids.js';
+import { PEOPLE } from '../../folk/shared/people.js';
+import { poseAt } from '../../folk/shared/walk.js';
 
 /** An element that takes everything and shows nothing. */
 function element(tag = 'div') {
@@ -16,7 +18,7 @@ function element(tag = 'div') {
 const textOf = el => (typeof el === 'string' ? el : Array.isArray(el) ? el.map(textOf).join(' ') : (el?.kids ?? []).map(textOf).join(' '));
 
 /** A browser without a screen, with a clock that is moved by hand. */
-function stage(t, { slug = 'overglass', system = true, role = 'visitor', props = [], marks = {}, state = {}, answer = {}, calm = true } = {}) {
+function stage(t, { slug = 'overglass', system = true, role = 'visitor', props = [], marks = {}, state = {}, answer = {}, asks = [], calm = true } = {}) {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
   let clock = 100000;
   t.mock.method(performance, 'now', () => clock);
@@ -33,19 +35,19 @@ function stage(t, { slug = 'overglass', system = true, role = 'visitor', props =
       confirm: text => { asked.push(text); return Promise.resolve(app.yes); }, banner: run => banners.push(run),
     },
     yes: true,
-    net: { on: (id, fn) => { heard[id] = fn; }, request(id, d) { sent.push([id, d]); return Promise.resolve(app.card); } },
+    net: { on: (id, fn) => { heard[id] = fn; }, request(id, d) { sent.push([id, d]); return Promise.resolve(id === 'folk.favours' ? { people: asks.map(who => ({ id: who, asks: true })) } : app.card); }, now: () => clock },
     card: { fields: FIELDS.map(f => f.id), done: [], shown: true, away: false, full: false, paid: false, quarters: 0, home: null, ...answer },
     store: { get: k => values[k] }, settings: { get: k => (k === 'shell.hints' ? true : null), define() {}, on() {} }, travel: { busy: false, home: () => { went.push('home'); return Promise.resolve(); }, to: id => { went.push(id); return Promise.resolve(); } },
     bus: { on(evt, fn) { (bus[evt] ??= []).push(fn); return () => {}; }, emit(evt, e) { for (const fn of bus[evt] ?? []) fn(e); } }, log: { warn: (...a) => lines.push(a.join(' ')), error() {} }, engine: { onUpdate: fn => ticks.push(fn) },
     player: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, mode: 'walk', grounded: true, alive: true, sprinting: false, can: () => false }, players: { all: () => [], get: () => ({ extra: {} }) },
     input: { device: 'mouse', move: { x: 0, z: 0 }, glyph: id => id, actions: () => ['interact.use', 'view', 'panel.help', 'jump', 'sprint', 'fly', 'crouch', 'shell.people', 'race.drift'].map(id => ({ id, label: id, defaults: ['KeyE'] })), _captured: () => false },
-    interact: { current: () => null }, audio: { play() {}, define() {} }, fx: { burst() {} }, props: { all: type => (type ? props.filter(p => p.type === type) : props) }, tryUse: () => null,
+    interact: { current: () => out.prompt }, audio: { play() {}, define() {} }, fx: { burst() {} }, props: { all: type => (type ? props.filter(p => p.type === type) : props) }, tryUse: () => null,
   };
   const memory = { get: (k, or) => (kept.has(k) ? kept.get(k) : or), set: (k, v) => kept.set(k, v) };
   const said = {}, api = { objective(text, more) { said.line = text ? { text, ...more } : null; } };
-  const shell = { app, api, memory, floor: createFloor(app), goal: null, tour: { state: 'finished', done: [], novisit: [] }, device: { kind: 'keys', on() {} }, marked: () => false, held: () => out.held, taken: () => false, praising: () => false, calm: () => true };
+  const shell = { app, api, memory, floor: createFloor(app), goal: null, tour: { state: 'finished', done: [], novisit: [] }, device: { kind: 'keys', on() {} }, marked: id => out.marked.has(id), unmark: id => out.marked.delete(id), hushed: () => out.hushed, held: () => out.held, taken: () => false, praising: () => false, calm: () => true };
   const out = {
-    held: false, app, shell, said, lines, huds, opened, asked, went, sent, values, classes, memory, banners, heard,
+    held: false, hushed: false, marked: new Set(), app, shell, said, lines, huds, opened, asked, went, sent, values, classes, memory, banners, heard,
     toast(on) { toast = on; }, open(on) { open = on; },
     async wait(ms) { for (const end = clock + ms; clock < end;) { clock += 100; t.mock.timers.tick(100); for (let i = 0; i < 8; i++) for (const fn of ticks) fn(0.0125); await null; } },
     async enter() { for (const fn of bus['world:enter'] ?? []) fn({}); await new Promise(setImmediate); },
@@ -85,7 +87,7 @@ test('on a phone no sentence names something no thumb can find', async t => {
 test('on a small screen a hint hangs under the top bar, waits for a question, and changes its place with the window', async t => {
   const s = stage(t, { slug: 'chutes' }), all = hints(s), at = () => s.huds.map(p => p.id).filter(id => id.startsWith('shell.hint')), look = s.app.ui.root.querySelector;
   s.shell.device.small = true;
-  s.app.ui.root.querySelector = q => (q === '.social-ask' ? {} : look(q));
+  s.app.ui.root.querySelector = q => (q.includes('.social-ask') ? {} : look(q));
   all.hint('drift', 'Hold it in a bend.');
   await s.wait(1000);
   assert.deepEqual(at(), [], 'one thing at a time');
@@ -103,6 +105,42 @@ test('with a gamepad no hint names a key', async t => {
   s.app.ui._sign = id => (id === 'jump' ? { cap: 'A' } : { way: 'Menu, then Help and keys' });
   assert.equal(all.hint('b', '[[panel.help]] knows more.'), false);
   assert.ok(all.hint('c', '[[jump]] jumps.'));
+});
+
+test('on a small screen a hint waits for a notice', async t => {
+  const s = stage(t, { slug: 'chutes' }), all = hints(s), hangs = () => s.huds.some(p => p.id.startsWith('shell.hint'));
+  s.shell.device.small = true;
+  s.app.ui.root.querySelector = q => (q.includes('.toast') && s.notice ? {} : null);
+  s.notice = true;
+  all.hint('drift', 'Hold it in a bend.');
+  await s.wait(3000);
+  assert.equal(hangs(), false, 'one message at a time');
+  s.notice = false;
+  await s.wait(1000);
+  assert.equal(hangs(), true);
+  s.shell.device.small = false;
+  s.notice = true;
+  await s.wait(1000);
+  assert.equal(hangs(), true, 'where there is room both may hang');
+});
+
+test('whoever holds a gamepad is told once where the text gets larger, after the first walk, and nobody else is', async t => {
+  const s = stage(t, { slug: 'chutes' }), size = { now: 1 }, tour = { state: 'on', done: [], step: 'walk' };
+  s.app.settings.get = k => (k === 'shell.hints' ? true : k === 'ui.textSize' ? size.now : null);
+  const all = createHints(s.shell, { tour: () => tour, busy: () => false }), told = () => /text can be larger/.test(s.hint());
+  const comes = async () => { for (let n = 0; n < 240; n++) { await s.wait(500); if (told()) return true; } return false; };
+  all.start();
+  assert.equal(await comes(), false, 'not with a keyboard');
+  s.shell.device.kind = 'pad';
+  s.app.ui._sign = () => ({ cap: 'A' });
+  assert.equal(await comes(), false, 'not before the first walk');
+  tour.done.push('walk');
+  assert.equal(await comes(), true);
+  await s.wait(20000);
+  assert.equal(await comes(), false, 'once');
+  s.memory.set('hints', []);
+  size.now = 1.25;
+  assert.equal(await comes(), false, 'whoever has chosen a size knows the way');
 });
 
 test('in the rounds of the Hunt the shell keeps its advice to itself', async t => {
@@ -160,11 +198,47 @@ test('the card comes out by itself once, when somebody stands still and nobody s
   assert.ok(!s.slip(), 'what was just said may be read to the end');
   await s.wait(3000);
   assert.ok(s.slip());
-  assert.ok(s.sent.some(([id, d]) => id === MSG.card && d.did === 'shown'));
   await s.wait(20000);
   assert.ok(!s.slip(), 'it goes by itself');
+  assert.equal(s.sent.filter(([id, d]) => id === MSG.card && d.did === 'shown').length, 1);
   await s.wait(9000);
   assert.deepEqual([s.slip(), s.opened.length], [false, 0], 'and stays away, and never covered the screen');
+});
+
+test('a jump or a page that takes the first card away before it could be read does not count as shown', async t => {
+  const disturb = { 'a jump': [s => { s.app.player.mode = 'air'; }, s => { s.app.player.mode = 'walk'; }], 'a page': [s => s.open(true), s => s.open(false)], 'a sign': [s => s.classes.add('has-banner'), s => s.classes.delete('has-banner')] };
+  for (const [what, [begin, end]] of Object.entries(disturb)) {
+    const s = stage(t, { answer: { shown: false } }), told = () => s.sent.filter(([id, d]) => id === MSG.card && d.did === 'shown').length;
+    create(s.shell).start();
+    await s.enter();
+    await s.wait(10000);
+    assert.ok(s.slip(), what);
+    await s.wait(1000);
+    begin(s);
+    await s.wait(300);
+    assert.deepEqual([s.slip(), told()], [false, 0], `${what}: it gives way, and nobody has read it`);
+    end(s);
+    await s.wait(9000);
+    assert.ok(s.slip(), `${what}: it comes again`);
+    await s.wait(20000);
+    assert.deepEqual([s.slip(), told()], [false, 1], what);
+    await s.wait(20000);
+    assert.ok(!s.slip(), `${what}: and then never more`);
+    t.mock.reset();
+    t.mock.timers.reset();
+  }
+});
+
+test('right after the end of the Hunt no card comes out', async t => {
+  const s = stage(t, { answer: { shown: false } });
+  create(s.shell).start();
+  s.hushed = true;
+  await s.enter();
+  await s.wait(60000);
+  assert.ok(!s.slip());
+  s.hushed = false;
+  await s.wait(3000);
+  assert.ok(s.slip());
 });
 
 test('a punch waits for a quiet moment, and several come together', async t => {
@@ -270,6 +344,66 @@ test('one goal at a time, and arriving takes it away', async t => {
   assert.equal(goal.current, null);
   goal.walk(performance.now() + 60000);
   assert.deepEqual([s.said.line, s.shell.goal], [null, null]);
+});
+
+test('a favour leads to one person by name, walks with them, and ends when one can talk to them', async t => {
+  const stand = (x, more) => ({ p: [[x, 0, 0]], t0: 0, v: 0, yaw: 0, act: '', ...more }), state = { 'folk.p.gus': stand(5), 'folk.p.wren': { p: [[20, 0, 0], [20, 0, 40]], t0: 100000, v: 2, yaw: 0, act: '' }, 'folk.raid': null };
+  const s = stage(t, { state, asks: ['wren'], marks: { 'folk-mechanic': [{ x: 1, y: 0, z: 1 }] } }), goal = createGoal(s.shell, { card: () => s.app.card }), at = () => s.said.line.at().map(Math.round);
+  await goal.show('favour');
+  assert.deepEqual([s.said.line.label, s.said.line.text], ['Wren Tully', 'Ask Wren Tully. Somebody always needs a hand.'], 'she has something to ask, he stands nearer and has not');
+  assert.deepEqual(at(), [20, 3, 0], 'where she is, not where she is going');
+  await s.wait(10000);
+  goal.walk(performance.now());
+  assert.deepEqual(at(), [20, 3, 20]);
+  Object.assign(s.app.player, { x: 20, z: 19 });
+  s.prompt = { id: 'prop:bench' };
+  goal.walk(performance.now());
+  assert.equal(goal.current, 'favour', 'the bench is not her');
+  s.prompt = { id: 'folk:wren' };
+  goal.walk(performance.now());
+  assert.deepEqual([goal.current, s.said.line.at], [null, null]);
+  await goal.show('favour');
+  s.prompt = null;
+  state['folk.p.wren'].busy = true;
+  goal.walk(performance.now());
+  assert.equal(s.said.line.label, 'Gus Ampersand', 'whoever has no time is not waited for');
+  delete state['folk.p.gus'];
+  delete state['folk.p.wren'];
+  await goal.show('favour');
+  assert.equal(goal.current, null);
+  assert.match(s.lines.at(-1), /Nobody is out/, 'and nobody is sent to an empty bench');
+});
+
+test('the names and the ways of the people are those of modules/folk', () => {
+  assert.deepEqual(NAMES, Object.fromEntries(PEOPLE.map(p => [p.id, p.name])));
+  for (const leg of [{ p: [[1, 40, 2]], t0: 0, v: 0 }, { p: [[0, 40, 0], [3, 40, 4], [3, 41, 4], [9, 41, 4]], t0: 1000, v: 1.35 }]) for (const now of [0, 1000, 3000, 5200, 8000, 60000]) {
+    const { x, y, z } = poseAt(leg, now, {}), at = along(leg, now);
+    assert.ok(Math.hypot(at.x - x, at.y - y, at.z - z) < 1e-6, `at ${now}`);
+  }
+});
+
+test('one way at a time: the one that was chosen last', async t => {
+  const s = stage(t, { marks: { 'race-display': [{ x: 0, y: 0, z: 40 }] } }), goal = createGoal(s.shell, { card: () => s.app.card });
+  s.marked.add('hub.post');
+  await goal.show('mile');
+  goal.walk(performance.now());
+  assert.deepEqual([goal.current, s.marked.size], ['mile', 0]);
+  s.marked.add('hub.post');
+  goal.walk(performance.now());
+  assert.deepEqual([goal.current, s.marked.size], [null, 1]);
+  s.marked.add('hunt.journal');
+  await goal.show('mile');
+  assert.deepEqual([goal.current, s.marked.size], ['mile', 0], 'the way of the journal is one as well');
+});
+
+test('whoever asks for a way sees it at once, also while a Collector has the word, and then he has it again', async t => {
+  const s = stage(t, { marks: { 'race-display': [{ x: 0, y: 0, z: 40 }] } }), goal = createGoal(s.shell, { card: () => s.app.card }), GREY = 25, RACE = 30;
+  await goal.show('mile');
+  assert.ok(s.said.line.priority > GREY && s.said.line.priority < RACE);
+  await s.wait(9100);
+  goal.walk(performance.now());
+  assert.ok(s.said.line.priority < GREY);
+  assert.equal(goal.current, 'mile', 'it is not forgotten');
 });
 
 test('behind the door the mark goes on without a word, and whoever asks in there is not sent away', async t => {

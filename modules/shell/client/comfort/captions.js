@@ -90,7 +90,7 @@ export function createCaptions({ app, floor }) {
   function lineEl(line) {
     const arrow = line.kind === 'sound' ? h('span.shell-cap-arrow', { hidden: !line.at, 'aria-hidden': 'true' }, icon('arrow-up')) : null;
     const count = h('span.shell-cap-count', { hidden: true });
-    const el = h('p.shell-cap', { class: `is-${line.kind}` }, arrow, h('span', null, line.who ? h('b', null, line.who) : null, line.text), count);
+    const el = h('p.shell-cap', { class: `is-${line.kind}${line.kind === 'speech' && !line.who ? ' is-note' : ''}` }, arrow, h('span', null, line.who ? h('b', null, line.who) : null, line.text), count);
     Object.assign(line, { el, arrow, countEl: count, turned: null });
     return el;
   }

@@ -1,14 +1,14 @@
 // "Show me": the way to an open field. One goal at a time, one mark, always at the front of a thing and never in its middle. Inside a house the mark
 // first stands before its entrance, and moves on to the door in there once somebody is close. Arriving takes it away; the field stays open.
 import { STEPS, VISIT } from '../../shared/steps.js';
-import { fieldOf } from '../../shared/tonight.js';
+import { WAYS } from '../../shared/ids.js';
+import { NAMES, fieldOf } from '../../shared/tonight.js';
 import { createSight } from '../first/sight.js';
 import { actionOn } from '../lib.js';
 
 const LINE = 'shell.tonight', PRIORITY = 11;       // above the guide, below whatever happens right now
+const ANSWER = 26;                 // for as long as its sentence is news: whoever has just asked for a way sees it, also while a Collector waits at a door
 const HUB = 'overglass';
-const LOOK_MS = 700;               // between two looks at who or what is nearest
-const LOYAL = 8;                   // metres another place must be nearer before the mark goes over to it
 const FRONT = 2.2;                 // metres before a thing
 const NEAR = 4.6, LEVEL = 6;       // metres that count as having arrived, and above or below it
 const ENTRANCE = 7;                // the same for the entrance of a house: from here on the door inside is the goal
@@ -19,6 +19,7 @@ const TALL = 2.6;                  // height of the mark above the ground
 const HOUSES = { 'club-door': 'club', 'arena-door': 'arena', 'race-door': 'race', 'arcade-door': 'arcade' };       // door inside -> middle of the house
 const MAKER = STEPS.find(s => s.id === 'world');
 const PAGE = 'Look around. Like it? The heart is on the page of this world.', ATLAS = 'worlds-atlas';
+const PERSON = 'folk.p.', TALK = 'folk:', ASKS = 'folk.favours';      // of modules/folk: the way of somebody in the state of the room, the id under which one may talk to them, and the question who needs something
 const HOMELESS = 'First you need a world of your own. This is where they are made.';
 
 /** The point before a mark or a prop. Whatever has a yaw looks at its visitor with its +Z side. */
@@ -32,10 +33,24 @@ export function throughHouse(door, hall) {
   return [before(door, half * 2 + 3.5), before(door)];
 }
 
+/** Where somebody is on a way of modules/folk at server time now: along the points p, since t0, v metres a second. */
+export function along({ p, t0, v }, now) {
+  let left = p.length > 1 && v > 0 ? Math.max(0, (now - t0) / 1000 * v) : Infinity;
+  for (let i = 1; i < p.length; i++) {
+    const [ax, ay, az] = p[i - 1], [bx, by, bz] = p[i], d = Math.hypot(bx - ax, by - ay, bz - az);
+    if (left < d) { const k = left / d; return { x: ax + (bx - ax) * k, y: ay + (by - ay) * k, z: az + (bz - az) * k }; }
+    left -= d;
+  }
+  const [x, y, z] = p.at(-1);
+  return { x, y, z };
+}
+
 export function createGoal(shell, { card }) {
   const { app, api, memory } = shell, at = [0, 0, 0], sight = createSight(app);
-  let goal = null;                 // { id, path: [[x, y, z]], leg, text, short, label, keys, since, looked, end: when the last sentence goes }
+  let goal = null;                 // { id, path: [[x, y, z]], leg, text, short, label, keys, since, who: somebody the mark follows, end: when the last sentence goes }
   let drawn = '';
+  let loud = 0;                    // until then the way answers the button that was pressed
+  let asks = new Set(), met = false;        // who has something to ask this player, and whether that is known
 
   // The worlds of the house have no marquee. Whoever is sent to the page of this world there gets it with the key of the atlas, and not a sky full of lights
   // to look for it in. Once: after that the key does what it always does.
@@ -49,7 +64,7 @@ export function createGoal(shell, { card }) {
   const inCity = () => world()?.slug === HUB;
   const atHome = () => app.store.get('role') === 'owner' && !world()?.system;
   const away = (x, y, z) => Math.hypot(x - app.player.x, (y - app.player.y) * 1.5, z - app.player.z);
-  const nearest = (list, stay = null) => { let best = null, least = Infinity; for (const p of list) { const d = away(p.x, p.y, p.z) - (p === stay ? LOYAL : 0); if (d < least) { least = d; best = p; } } return best; };
+  const nearest = list => { let best = null, least = Infinity; for (const p of list) { const d = away(p.x, p.y, p.z); if (d < least) { least = d; best = p; } } return best; };
   const marks = name => world()?.marks?.[name] ?? [];
 
   // ── where a field is ────────────────────────────────────────────────────
@@ -59,11 +74,25 @@ export function createGoal(shell, { card }) {
     const { house = [] } = card(), people = doors.filter(p => p.data.world.startsWith('w_') && !house.includes(p.data.world));
     return nearest(people.length ? people : doors.filter(p => p.data.world.startsWith('show:') || house.includes(p.data.world)));
   }
-  /** Where the people of the city stand, or are walking to. Whoever is busy is left alone. */
+  /** Asks who needs a hand. Without an answer anybody will do. */
+  async function meet() {
+    try { asks = new Set((await app.net.request(ASKS, {})).people?.filter(p => p.asks).map(p => p.id)); } catch { /* somebody always needs a hand */ }
+    met = true;
+  }
+  /** Where somebody is right now, also on their way, or null when they are not out here or are busy. */
+  function whereIs(id) {
+    const leg = app.store.get('state')?.[PERSON + id];
+    return leg?.p?.length && !leg.busy ? { id, name: leg.who?.name ?? NAMES[id] ?? '', ...along(leg, app.net.now()) } : null;
+  }
+  /** The people of the city, those with something to ask before all others. */
   function people() {
-    const state = app.store.get('state') ?? {}, out = [];
-    for (const key in state) if (key.startsWith('folk.p.') && state[key]?.p?.length && !state[key].busy) { const [x, y, z] = state[key].p.at(-1); out.push({ x, y, z }); }
-    return out.length ? out : Object.keys(world()?.marks ?? {}).filter(name => name.startsWith('folk-')).flatMap(marks);
+    const out = Object.keys(app.store.get('state') ?? {}).filter(key => key.startsWith(PERSON)).map(key => whereIs(key.slice(PERSON.length))).filter(Boolean), asking = out.filter(p => asks.has(p.id));
+    return asking.length ? asking : out;
+  }
+  /** One person, by their name. The mark stays with them, wherever they walk. */
+  function person() {
+    const p = nearest(people());
+    return p && { who: p.id, path: [[p.x, p.y, p.z]], label: p.name || fieldOf('favour').label, text: fieldOf('favour').go.replace('{who}', p.name || 'here') };
   }
 
   /** The hall in which a field is done, while the player stands in it. */
@@ -95,10 +124,10 @@ export function createGoal(shell, { card }) {
   const spot = () => at;
   function draw(now) {
     const { text, short, label, keys, since, end } = goal, arrived = end > 0;
-    const form = arrived || now - since < READ_MS ? 'full' : goal.path ? 'dots' : 'short', next = `${goal.id}|${goal.leg}|${form}|${arrived}`;
+    const form = arrived || now - since < READ_MS ? 'full' : goal.path ? 'dots' : 'short', high = !arrived && now < loud, next = `${goal.id}|${goal.who}|${goal.leg}|${form}|${arrived}|${high}`;
     if (next === drawn) return;
     drawn = next;
-    api.objective(text, { id: LINE, priority: PRIORITY, at: goal.path && !arrived ? spot : null, label, keys, form, short });
+    api.objective(text, { id: LINE, priority: high ? ANSWER : PRIORITY, at: goal.path && !arrived ? spot : null, label, keys, form, short });
   }
   function drop() {
     if (!goal) return;
@@ -111,7 +140,8 @@ export function createGoal(shell, { card }) {
 
   function begin(id, more) {
     const f = fieldOf(id);
-    goal = { id, path: null, leg: 0, text: f.go, short: f.title, label: f.label, keys: [], since: performance.now(), looked: 0, end: 0, ...more };
+    WAYS.forEach(shell.unmark);                                                     // one way at a time, and this one was chosen last
+    goal = { id, path: null, leg: 0, text: f.go, short: f.title, label: f.label, keys: [], since: performance.now(), end: 0, ...more };
     shell.goal = id;
     drawn = '';
     memory.set('tonight.goal', { id, at: Date.now(), inside: !f.home && !inCity() });
@@ -140,7 +170,7 @@ export function createGoal(shell, { card }) {
     }
     const path = pathOf(id);
     if (!path) return false;
-    begin(id, { path, ...(id === 'own' && !card().home ? { text: HOMELESS, label: MAKER.label } : {}) });
+    begin(id, id === 'favour' ? person() : { path, ...(id === 'own' && !card().home ? { text: HOMELESS, label: MAKER.label } : {}) });
     return true;
   }
 
@@ -156,6 +186,8 @@ export function createGoal(shell, { card }) {
     const f = fieldOf(id), { home } = card();
     drop();
     app.ui.closeAll();
+    if (id === 'favour' && inCity()) await meet();
+    loud = performance.now() + READ_MS;
     if (here(id)) {
       if (f.home) app.ui._panels?.().find(p => p.id === 'logic.shelf' && p.usable)?.open();
       return;
@@ -168,19 +200,23 @@ export function createGoal(shell, { card }) {
     }
     if (f.home) { await goThen(id, `That is done in a world of your own. Go to ${home.name} now?`, 'Go there', () => app.travel.to(home.id)); return; }
     if (!inCity()) { await goThen(id, 'That is in Overglass. Go there now?', 'Go there', () => app.travel.home()); return; }
-    app.ui.toast(id === 'heart' ? 'No door to somebody\'s world is lit right now. Open the atlas and pick a world there.' : 'That place is closed right now. Try again a little later.', { kind: 'warn' });
+    app.ui.toast(id === 'heart' ? 'No door to somebody\'s world is lit right now. Open the atlas and pick a world there.' : id === 'favour' ? 'Nobody is out in the street right now. Try again a little later.' : 'That place is closed right now. Try again a little later.', { kind: 'warn' });
   }
 
   // ── on the way ──────────────────────────────────────────────────────────
   function walk(now) {
     if (!goal) return;
-    if (card().done.includes(goal.id)) { drop(); return; }
+    if (card().done.includes(goal.id) || WAYS.some(shell.marked)) { drop(); return; }
     if (app.ui.root.classList.contains('has-banner')) { if (goal.since > 0) goal.since = now; return; }        // a sign hides the line: nobody has read it yet
     if (goal.end) { if (now > goal.end) drop(); return; }
     if (!goal.path) { draw(now); return; }
-    if (now - goal.looked > LOOK_MS) {
-      goal.looked = now;
-      if (goal.id === 'favour') { const p = nearest(people()); if (p && Math.hypot(p.x - goal.path[0][0], p.z - goal.path[0][2]) > 0.5 && away(p.x, p.y, p.z) + LOYAL < away(...goal.path[0])) { goal.path = [[p.x, p.y, p.z]]; point(); } }
+    if (goal.who) {
+      const p = whereIs(goal.who), next = p ? null : person();
+      if (p) goal.path[0] = [p.x, p.y, p.z]; else if (next) Object.assign(goal, next, { since: now }); else { drop(); return; }
+      point();
+      if (app.interact.current()?.id === TALK + goal.who) { memory.set('tonight.goal', null); goal.end = now + STAY_MS; }       // near them is not enough: they walk, and other things want the key
+      draw(now);
+      return;
     }
     const { player } = app, [x, y, z] = goal.path[goal.leg], d = Math.hypot(x - player.x, z - player.z), last = goal.leg === goal.path.length - 1;
     if (!last) {
@@ -200,6 +236,7 @@ export function createGoal(shell, { card }) {
     goal = shell.goal = null;
     drawn = '';
     if (!kept) return;
+    if (kept.id === 'favour' && !met && inCity()) { meet().then(() => { if (!goal && inCity()) enter(); }); return; }
     if (Date.now() - kept.at > LASTS_MS || !fieldOf(kept.id)?.go || card().done.includes(kept.id) || !card().fields.includes(kept.id) || (kept.inside && (inCity() || atHome())) || !here(kept.id, !!kept.inside)) memory.set('tonight.goal', null);
   }
 

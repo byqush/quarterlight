@@ -191,6 +191,21 @@ test('one\'s own door has to be stood before, by the word of the server', () => 
   await ann.next(MSG.tonight, c => c.done.includes('own'));
 }));
 
+test('a door of the ring with one\'s own world behind it is one\'s own as well: before it, and through it', () => onServer(async s => {
+  pretend(s.kernel);
+  const people = [await s.client({ name: 'Ann' }), await s.client({ name: 'Bob' })], [ann, bob] = people;
+  for (const c of people) await c.enter('overglass');
+  const room = s.kernel.rooms.ofUser(ann.me.id), [x, y, z] = room.world.spawn, mine = await world(s, { ownerId: ann.me.id }), his = await world(s, { ownerId: bob.me.id });
+  const put = (ref, at) => room.props.add({ type: 'core:portal', x: at, y, z, yaw: 0, by: 'test', data: { world: ref } }, { save: false });
+  put(mine.id, x + 30);
+  const door = put(his.id, x + 60);
+  for (const c of people) s.kernel.rooms.playerOf(c.me.id).teleport(x + 28, y, z);
+  await ann.next(MSG.tonight, c => c.done.includes('own'));
+  assert.deepEqual((await card(bob)).done, [], 'the door of a friend is not one\'s own');
+  s.kernel.bus.emit('prop:use', { room, prop: door, player: { id: bob.me.id } });
+  assert.deepEqual((await card(bob)).done, ['own'], 'whoever runs through does not stand still before it');
+}));
+
 test('a browser cannot punch, cannot claim a full card, and nonsense is refused', () => onServer(async s => {
   const seen = pretend(s.kernel), ann = await s.client({ name: 'Ann' });
   await ann.enter('overglass');

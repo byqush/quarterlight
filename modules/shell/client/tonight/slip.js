@@ -26,20 +26,20 @@ export function createSlip(shell, { card, line, open }) {
   /** How somebody gets to the card, with the sign of the device in the hand. Esc is no action, so nobody can be asked for its sign. */
   const menuKey = () => (app.input.device === 'pad' ? [h('kbd', null, 'Menu')] : [h('kbd', null, 'Esc'), ' Menu']);
   /** The small card with its words. On glass it is a button, and a finger opens the big one. */
-  function hold(paper, words) {
+  function hold(paper, words, read) {
     const touch = shell.device.kind === 'touch';
-    return h(touch ? 'button.shell-slip' : 'div.shell-slip', { role: touch ? null : 'status', ...(touch ? { 'aria-label': 'Open the card', onclick: () => { gone(); open(); } } : {}) }, paper.el, words.length ? h('p.shell-slip-words', null, words) : null);
+    return h(touch ? 'button.shell-slip' : 'div.shell-slip', { role: touch ? null : 'status', ...(touch ? { 'aria-label': 'Open the card', onclick: () => { gone(); read?.(); open(); } } : {}) }, paper.el, words.length ? h('p.shell-slip-words', null, words) : null);
   }
 
-  /** The first time: it says that there is a card and how one gets to it, and covers nothing. What has been done already is punched before their eyes. */
-  function first(done, bitten) {
+  /** The first time: it says that there is a card and how one gets to it, and covers nothing. What has been done already is punched before their eyes. read(): it has hung there long enough, or somebody has taken it. */
+  function first(done, bitten, read) {
     const { fields } = card(), paper = createCard(shell, { fields, done: [], small: true }), text = firstWords(fields.length);
     const way = shell.device.kind === 'touch' ? ['Tap the card to look at it.'] : [...menuKey(), ', then Tonight'];
-    hang(hold(paper, [h('strong', null, 'Tonight'), h('span', null, text), h('span', null, way)]));
+    hang(hold(paper, [h('strong', null, 'Tonight'), h('span', null, text), h('span', null, way)], read));
     app.audio.play('shell:card', { volume: 0.6 });
     done.forEach((id, i) => later(IN_MS + i * EACH_MS, () => paper.punch(id)));
     later(IN_MS + done.length * EACH_MS, bitten);
-    later(IN_MS + done.length * EACH_MS + FIRST_MS + readingTime(text), leave);
+    later(IN_MS + done.length * EACH_MS + FIRST_MS + readingTime(text), () => { read(); leave(); });
   }
 
   /** Shows these fields being punched, all in one go. bitten(): the holes are there, it has been seen. */
