@@ -12,7 +12,7 @@ const SINKS = new Set(['fly', 'swim', 'zero', 'climb']);            // in these 
 function createWide(shell) {
   const { app, device, memory } = shell, { ui, settings } = app, { h, icon } = ui, page = document.documentElement, SETTING = 'shell.fullscreen';
   const inside = () => document.fullscreenElement !== null || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
-  let part = null, timer = 0, since = 0, leaving = false;
+  let part = null, timer = 0, read = 0, leaving = false;
 
   async function enter() {
     if (inside()) return;
@@ -26,7 +26,7 @@ function createWide(shell) {
   const later = ms => { clearTimeout(timer); timer = setTimeout(offer, ms); };
   function close() {
     clearTimeout(timer);
-    if (part && performance.now() - since > READ) memory.set('wide', true);
+    clearTimeout(read);
     part?.remove();
     part = null;
     shell.asking = false;
@@ -42,8 +42,7 @@ function createWide(shell) {
     if (part || device.kind !== 'touch' || inside() || settings.get(SETTING) || memory.get('wide')) return;
     if (!goodMoment()) { later(LOOK_AGAIN); return; }
     shell.asking = true;
-    since = performance.now();
-    const answer = yes => { memory.set('wide', true); close(); if (yes) settings.set(SETTING, true); };
+    const asked = () => memory.set('wide', true), answer = yes => { asked(); close(); if (yes) settings.set(SETTING, true); };
     part = ui.hud({
       id: 'shell.wide', slot: 'bottom', order: -10,
       mount(el) {
@@ -52,6 +51,7 @@ function createWide(shell) {
       },
     });
     timer = setTimeout(close, OFFER_FOR);
+    read = setTimeout(asked, READ);
   }
 
   return {

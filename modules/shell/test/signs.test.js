@@ -122,6 +122,12 @@ test('the question about the whole screen waits for the first walk, for a pause,
   t.mock.timers.tick(2100);
   assert.equal(now.shown, true);
   assert.equal(shell.asking, true, 'and the guide knows of it');
+  t.mock.timers.tick(1000);
+  for (const fn of bus['world:leave']) fn({});
+  assert.deepEqual([now.shown, shell.asking], [false, false], 'a door takes it away');
+  for (const fn of bus['world:enter']) fn({});
+  t.mock.timers.tick(21000);
+  assert.equal(now.shown, true, 'and nobody could have read it, so it comes again');
   t.mock.timers.tick(16000);
   assert.deepEqual([now.shown, shell.asking], [false, false]);
   for (const fn of bus['world:enter']) fn({});
