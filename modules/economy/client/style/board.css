@@ -96,7 +96,7 @@ button.economy-slot { --face: var(--plate); --face-hi: var(--plate-hi); --lip: v
 button.economy-slot[aria-pressed=true] { outline: 2px solid var(--bulb); outline-offset: -1px; }
 .economy-slot > .economy-pic { width: 3.3rem; height: 3.3rem; }
 .economy-slot > .economy-name { min-height: 0; font-size: var(--t-xs); }
-.economy-slot > .economy-no { position: absolute; top: 0.2rem; left: 0.2rem; font-size: 0.72rem; }
+.economy-slot > .economy-no { position: absolute; top: 0.2rem; left: 0.2rem; font-size: 0.8rem; }
 .economy-qty:empty { display: none; }
 .economy-half-coins { display: flex; align-items: center; gap: var(--s2); min-height: 2.6rem; }
 .economy-half-coins > input { width: 8rem; font-weight: 700; font-variant-numeric: tabular-nums; }

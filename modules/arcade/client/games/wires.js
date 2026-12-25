@@ -13,7 +13,7 @@ export const SOUNDS = {
   wrong: { notes: [[196, 110], [139, 230]], wave: 'sawtooth', volume: 0.4 },
   gone: { notes: [[420, 130], [420, 130], [260, 260]], wave: 'triangle', volume: 0.42 },
   dull: { noise: 900, ms: 45, volume: 0.22 },
-  move: { noise: 3200, ms: 24, volume: 0.15 },
+  move: { noise: 3200, ms: 24, volume: 0.18 },
   row: { notes: [[262, 70], [330, 70], [392, 70], [523, 160]], wave: 'triangle', volume: 0.45 },
   lamp: { notes: [[880, 70], [1175, 70], [1568, 160]], wave: 'triangle', volume: 0.5 },
   end: { notes: [[392, 140], [311, 140], [233, 360]], wave: 'triangle', volume: 0.5 },

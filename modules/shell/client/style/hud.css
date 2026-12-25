@@ -23,7 +23,7 @@
 .shell-tick { position: absolute; left: -0.5rem; top: 1.08rem; width: 1rem; height: 1rem; }
 .shell-tick[data-kind=goal] { left: -0.6rem; top: 0.98rem; width: 1.2rem; height: 1.2rem; z-index: 2; }
 .shell-tick[data-kind=party], .shell-tick[data-kind=friend], .shell-tick[data-kind=danger] { z-index: 1; }
-.shell-tick > .shell-tick-n { position: absolute; inset: 0; display: grid; place-items: center; font: 700 0.72rem/1 var(--font-ui); color: var(--bezel); text-shadow: none; }
+.shell-tick > .shell-tick-n { position: absolute; inset: 0; display: grid; place-items: center; font: 700 0.8rem/1 var(--font-ui); color: var(--bezel); text-shadow: none; }
 .shell-tick[data-kind=door] > .shell-tick-n { padding-top: 0.12rem; }
 .shell-tick[data-kind=party] > .shell-tick-n { color: var(--paper); text-shadow: 0 0 2px var(--bezel), 0 0 2px var(--bezel); }
 .shell-notch { position: absolute; left: 50%; bottom: 0; width: 0; height: 0; margin-left: -6px; border: 6px solid transparent; border-bottom-color: var(--bulb); border-top-width: 0; }

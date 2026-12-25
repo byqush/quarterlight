@@ -20,7 +20,7 @@
 .build-co > header > span { font-size: var(--t-sm); color: var(--paper-dim); font-variant-numeric: tabular-nums; }
 .build-co-head { display: flex; align-items: center; justify-content: space-between; min-height: 1.5rem; padding: 0.45rem 0.8rem 0.3rem; font: 600 var(--t-sm)/1.2 var(--font-ui); color: var(--paper-dim); }
 .build-co-keys { display: inline-flex; gap: 0.2rem; }
-.build-co-keys kbd { min-width: 1.6em; font-size: 0.72rem; background: transparent; color: var(--paper-dim); box-shadow: inset 0 0 0 1px var(--line-hi); }
+.build-co-keys kbd { min-width: 1.6em; font-size: 0.8rem; background: transparent; color: var(--paper-dim); box-shadow: inset 0 0 0 1px var(--line-hi); }
 .build-co-ways, .build-co-forms { display: grid; gap: 0.25rem; padding: 0 0.8rem; }
 .build-co-ways { grid-template-columns: 1fr 1fr; }
 .build-co-forms { grid-template-columns: repeat(3, 1fr); }
