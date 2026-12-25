@@ -60,7 +60,7 @@ export function createLane(root, layers, lane, roomChanged) {
     for (const el of sign ? [sign, ...hung] : [...topSlot.children, ...hung]) {
       if (!el.offsetHeight) continue;
       // A banner, a hint and a question are centred by a transform, and the hint takes no width in its column.
-      const width = el.offsetWidth || (el.firstElementChild?.offsetWidth ?? 0), from = el === sign || hung.includes(el) || !el.offsetWidth ? el.offsetLeft - width / 2 : el.offsetLeft;
+      const width = el.offsetWidth || (el.firstElementChild?.offsetWidth ?? 0), from = (el === sign ? layers.banner.offsetLeft : 0) + (el === sign || hung.includes(el) || !el.offsetWidth ? el.offsetLeft - width / 2 : el.offsetLeft);
       if (from < right && from + width > left) low = Math.max(low, (el === sign ? lower : 0) + el.offsetTop + el.offsetHeight);
     }
     root.style.setProperty('--toast-top', low ? `${low + 12}px` : '0px');

@@ -10,8 +10,8 @@ const TRAVEL_LOOK = 200;
 const SCENE_HOLD = 20000;       // ms a message waits at most for a scene to end
 const FILM = /(^|\s)(cinema|worlds-igniting|worlds-falling)(\s|$)/;
 
-/** True while a large panel lies in the middle: whatever hangs over it covers its title and its tabs. */
-const reading = root => root.querySelector(':scope > .layer.is-panel')?.classList.contains('has-centre') ?? false;
+/** True while a large panel lies in the middle, or one at the side leaves no room: whatever hangs over it covers its title and its tabs. */
+const reading = root => /(^|\s)is-filled(\s|$)/.test(root.className) || (root.querySelector(':scope > .layer.is-panel')?.classList.contains('has-centre') ?? false);
 
 /** True while a module shows a scene that must not be talked over. It says so with the class "cinema" on #ui; the coin ceremony has names of its own. */
 export const filming = root => FILM.test(root.className);

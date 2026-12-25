@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { server, sleep } from '../../../tools/testkit.mjs';
 import { makeCell } from '../../../shared/cells.js';
 import { MSG as HUNT } from '../../hunt/shared/ids.js';
-import { DAY_CAP, EARN_FIRST, PAY } from '../shared/rules.js';
+import { DAY_CAP, EARN_FIRST, PAY, TELL } from '../shared/rules.js';
 
 const PASS = 'lanterns at noon', real = performance.now.bind(performance);
 let s, k, eco, main, ahead = 0, letters = 0;
@@ -71,6 +71,19 @@ test('a new name without a password cannot pour its purse into an offer', async 
   assert.deepEqual([coins(gil), coins(main)], [price, purse]);
   offers.withdraw(main.me.id, offer.id);
   await gil.close();
+});
+
+test('a visitor brings coins, and a line about it only to an owner who is somewhere else', async () => {
+  const owen = await s.client({ name: 'Owen' }), home = await settle(owen), paid = () => owen.next(TELL.paid, d => d.coins === PAY.visitor), seen = [];
+  for (const name of ['Vera', 'Walt']) {
+    const c = await s.client({ name }), news = paid();
+    await c.enter(home);
+    seen.push((await news).quiet);
+    await c.close();
+    await owen.enter('overglass');
+  }
+  assert.deepEqual(seen, [true, false], 'whoever stands there has read who came');
+  await owen.close();
 });
 
 test('visitors and hearts stop at their own limits, however many names come', async () => {

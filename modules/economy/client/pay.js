@@ -9,8 +9,8 @@ const lot = (cards, item, qty) => `${qty > 1 ? `${fmt(qty)} × ` : ''}${cards.ti
 export function createPay(app, cards) {
   const warned = new Set();                      // each limit is mentioned once a day
 
-  app.net.on(TELL.paid, ({ coins, items, full, reason }) => {
-    if (coins) app.ui.toast(`+${fmt(coins)}  ${reason}`, { kind: 'coin' });
+  app.net.on(TELL.paid, ({ coins, items, full, reason, quiet }) => {
+    if (coins && !quiet) app.ui.toast(`+${fmt(coins)}  ${reason}`, { kind: 'coin' });
     for (const { item, qty, meta } of items) {
       const no = meta?.no ? `, No. ${meta.no} of ${meta.of}` : '';
       app.ui.toast(`${lot(cards, item, qty)}${no}${coins ? '' : `. ${reason}`}`, { kind: 'good', icon: 'package-open' });

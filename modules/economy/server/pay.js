@@ -37,7 +37,7 @@ export function createPay(k, goods) {
    * source that is limited per day. once: true is for prizes a person can win a single time in their life: they need a key and ignore the limits.
    * Coins above the limit are not paid, things are always given.
    */
-  function reward(userId, { coins = 0, items = null, once = false } = {}, reason, key) {
+  function reward(userId, { coins = 0, items = null, once = false, quiet = false } = {}, reason, key) {
     if (!Number.isInteger(coins) || coins < 0) throw new Error(`economy.reward: coins must be a whole number, got ${coins}`);
     if (typeof reason !== 'string' || !reason) throw new Error('economy.reward: the player needs a reason');
     if (once && !key) throw new Error('economy.reward: a prize that ignores the daily limit needs a key');
@@ -62,7 +62,7 @@ export function createPay(k, goods) {
     });
     const { full = null } = result;
     delete result.full;
-    if (!result.repeated && (result.coins || result.items.length || result.capped)) k.net.toUser(userId, TELL.paid, { coins: result.coins, items: result.items, full, reason });
+    if (!result.repeated && (result.coins || result.items.length || result.capped)) k.net.toUser(userId, TELL.paid, { coins: result.coins, items: result.items, full, reason, quiet });
     return result;
   }
 
@@ -80,7 +80,7 @@ export function createPay(k, goods) {
 
   function visited(world, player) {
     if (world.system || !world.ownerId || world.ownerId === player.id) return;
-    reward(world.ownerId, { coins: PAY.visitor }, `${player.name} visited ${world.name}`, `visit:${world.id}:${player.id}:${dayOf(k.now())}`);
+    reward(world.ownerId, { coins: PAY.visitor, quiet: k.rooms.ofUser(world.ownerId)?.world.id === world.id }, `${player.name} visited ${world.name}`, `visit:${world.id}:${player.id}:${dayOf(k.now())}`);
   }
 
   const ownerOf = ref => { const world = typeof ref === 'string' ? k.worlds.get(ref) : ref; return world && !world.system && world.ownerId ? world : null; };

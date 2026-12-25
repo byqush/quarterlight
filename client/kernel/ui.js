@@ -16,6 +16,7 @@ import { createOccupied } from './ui-occupied.js';
 import { signOf } from './ui-signs.js';
 
 const LAYERS = ['hud', 'screen', 'panel', 'banner', 'dialog', 'fade', 'toast'];
+const SIGN_ROOM = 400;           // px beside a panel at the side in which a big sign still finds a place
 const TOAST_SOUNDS = { info: 'ui:notice', good: 'ui:notice', warn: 'ui:notice', bad: 'ui:error', coin: 'coin:one' };
 
 export function createUi(app) {
@@ -39,7 +40,10 @@ export function createUi(app) {
   const dialogs = createDialogs(app, layers.dialog, () => changed());
   const panels = createPanels(app, layers.panel, {
     changed: () => changed(),
-    inset(left, right) { root.style.setProperty('--inset-left', `${left}px`); root.style.setProperty('--inset-right', `${right}px`); },
+    inset(left, right) {
+      root.style.setProperty('--inset-left', `${left}px`); root.style.setProperty('--inset-right', `${right}px`);
+      root.classList.toggle('is-filled', left + right > 0 && root.clientWidth - left - right < SIGN_ROOM);
+    },
     padInUse: () => nav.padInUse(),
     blocked: () => dialogs.any() || mode === 'title' || mode === 'travel',
   });

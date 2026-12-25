@@ -257,13 +257,14 @@ button.round:focus-visible { outline-offset: 6px; border-radius: 50%; }
 .toast.is-leaving { opacity: 0; transform: translateX(1rem); transition: opacity 180ms, transform 180ms; }
 @keyframes toast-in { from { opacity: 0; transform: translateX(1.5rem); } }
 
-.layer.is-banner { z-index: var(--z-banner); transition: opacity var(--quick); }
-#ui:has(.has-centre) .layer.is-banner { opacity: 0; }                    /* a sign that already hangs makes room for whoever starts to read */
+/* a panel at the side keeps its place, and the sign hangs in the middle of what is left */
+.layer.is-banner { z-index: var(--z-banner); left: var(--inset-left, 0px); right: var(--inset-right, 0px); transition: opacity var(--quick); }
+#ui:is(.is-filled, :has(.has-centre)) .layer.is-banner { opacity: 0; }                    /* a sign that already hangs makes room for whoever starts to read */
 .layer.is-banner > * { pointer-events: none; }
-.banner { --tone: var(--bulb); --letters: var(--on-bulb); position: absolute; left: 50%; top: 9vh; width: max-content; max-width: min(92vw, 62rem); transform: translateX(-50%); padding: 0 0.6rem; background: var(--bezel); border-radius: var(--corner); box-shadow: var(--lift); text-align: center; animation: banner-in 340ms var(--ease); }
+.banner { --tone: var(--bulb); --letters: var(--on-bulb); position: absolute; left: 50%; top: 9vh; width: max-content; max-width: min(92%, 62rem); transform: translateX(-50%); padding: 0 0.6rem; background: var(--bezel); border-radius: var(--corner); box-shadow: var(--lift); text-align: center; animation: banner-in 340ms var(--ease); }
 .banner .bulbs { --size: 1.15rem; margin: 0.15rem auto; }
 .banner-face { padding: 0.9rem 2.2rem 0.95rem; background: var(--tone); color: var(--letters); }
-.banner-title { display: block; font: 400 clamp(1.3rem, calc(78vw / var(--chars) / 0.78), 3.1rem)/1.05 var(--font-sign); overflow-wrap: anywhere; }
+.banner-title { display: block; font: 400 clamp(1.3rem, calc((100vw - var(--inset-left, 0px) - var(--inset-right, 0px)) / var(--chars)), 3.1rem)/1.05 var(--font-sign); overflow-wrap: anywhere; }
 .banner-sub { display: block; margin-top: 0.35rem; font: 600 1.25rem/1.25 var(--font-tight); }
 .banner.tone-ember { --tone: var(--ember); } .banner.tone-teal { --tone: var(--teal); --letters: var(--on-teal); }
 .banner.tone-rose { --tone: var(--rose); --letters: var(--on-rose); } .banner.tone-ash { --tone: var(--ash); --letters: var(--on-ash); }
@@ -338,7 +339,7 @@ button.round:focus-visible { outline-offset: 6px; border-radius: 50%; }
   .dialog textarea { min-height: 4rem; }
   .banner { top: 0.6rem; }
   .banner-face { padding: 0.55rem 1.4rem 0.6rem; }
-  .banner-title { font-size: clamp(1.3rem, calc(78vw / var(--chars) / 0.78), 2.1rem); }
+  .banner-title { font-size: clamp(1.3rem, calc((100vw - var(--inset-left, 0px) - var(--inset-right, 0px)) / var(--chars)), 2.1rem); }
   .banner .bulbs { --size: 0.9rem; }
 }
 @media (max-height: 480px) and (min-width: 600px) {
