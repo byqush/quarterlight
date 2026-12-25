@@ -12,7 +12,7 @@ const FLOOR = 4, ROOM = 3;             // blocks of a drawing that is more than 
 export const LESSONS = [
   {
     id: 'draw', keys: 'Look down at the ground, hold [[build.main]] and look along it: that draws a whole floor.',
-    touch: 'Hold a finger on the ground until the ring is full, then drag: that draws a whole floor.',
+    touch: 'Hold a finger on the ground, then drag along it: that draws a whole floor.',
   },
   {
     // "on that floor": from the side of something a drawing grows sideways. "before you let go": afterwards the wheel goes through the bar.

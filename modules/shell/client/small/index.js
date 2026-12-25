@@ -3,6 +3,7 @@ import { createDock } from './dock.js';
 import { createStick } from './stick.js';
 
 const OFFER_AFTER = 20000, OFFER_FOR = 15000;                       // ms: first the city, then the question
+const READ = 3000;                                                 // so long it has to hang there to count as asked: a door or the first block may take it away before
 const LOOK_AGAIN = 2000, QUIET = 4000;                              // ms between two looks for a good moment, and of silence before it
 const SAID = '[data-hud="shell.objective"]:not([hidden]) > .is-full, .shell-hint, .shell-cap, .shell-slip, .social-ask, .toast';      // whatever is being read already
 const SINKS = new Set(['fly', 'swim', 'zero', 'climb']);            // in these the kernel shows its third button, Down
@@ -11,7 +12,7 @@ const SINKS = new Set(['fly', 'swim', 'zero', 'climb']);            // in these 
 function createWide(shell) {
   const { app, device, memory } = shell, { ui, settings } = app, { h, icon } = ui, page = document.documentElement, SETTING = 'shell.fullscreen';
   const inside = () => document.fullscreenElement !== null || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
-  let part = null, timer = 0, leaving = false;
+  let part = null, timer = 0, since = 0, leaving = false;
 
   async function enter() {
     if (inside()) return;
@@ -25,6 +26,7 @@ function createWide(shell) {
   const later = ms => { clearTimeout(timer); timer = setTimeout(offer, ms); };
   function close() {
     clearTimeout(timer);
+    if (part && performance.now() - since > READ) memory.set('wide', true);
     part?.remove();
     part = null;
     shell.asking = false;
@@ -39,13 +41,14 @@ function createWide(shell) {
   function offer() {
     if (part || device.kind !== 'touch' || inside() || settings.get(SETTING) || memory.get('wide')) return;
     if (!goodMoment()) { later(LOOK_AGAIN); return; }
-    memory.set('wide', true);
     shell.asking = true;
+    since = performance.now();
+    const answer = yes => { memory.set('wide', true); close(); if (yes) settings.set(SETTING, true); };
     part = ui.hud({
       id: 'shell.wide', slot: 'bottom', order: -10,
       mount(el) {
         el.append(h('div.shell-wide', { role: 'group', 'aria-label': 'Full screen' }, icon('maximize', 22), h('p', null, 'More room for the world?'),
-          h('button.primary', { tabindex: '-1', onclick: () => { close(); settings.set(SETTING, true); } }, 'Full screen'), h('button.ghost', { tabindex: '-1', onclick: close }, 'Not now')));
+          h('button.primary', { tabindex: '-1', onclick: () => answer(true) }, 'Full screen'), h('button.ghost', { tabindex: '-1', onclick: () => answer(false) }, 'Not now')));
       },
     });
     timer = setTimeout(close, OFFER_FOR);

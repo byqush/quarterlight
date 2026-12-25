@@ -18,6 +18,7 @@ const SETTLE_MS = 3500;            // after an arrival the world speaks first
 const QUIET_MS = 1500;             // after the last sentence of anybody else
 const FIRST_QUIET_MS = 6000;       // the same before it comes out for the first time: what was just said wants to be read, and the best moment is left alone
 const SLOW = 0.4;                  // m/s
+const TRIES = 3;                   // so often it comes out for the first time when something keeps taking it away
 const NOTHING = { fields: [], done: [], shown: false, away: false, full: false, paid: false, quarters: null, home: null, house: [] };
 const HUB = 'overglass';
 
@@ -26,7 +27,7 @@ export function create(shell) {
   let now = NOTHING, heard = false;          // what the server said last
   let told = null;                           // the holes this player has seen being punched; null until the server has spoken
   let party = false, asked = false;          // the full card has its moment coming, and has been put into the line of signs
-  let frame = 0, still = 0, from = 0, coming = false, tapped = false;       // coming: the card has been put where it lives, and everybody shall see where. tapped: a finger opened the small one
+  let frame = 0, still = 0, from = 0, tries = 0, coming = false, tapped = false;       // coming: the card has been put where it lives, and everybody shall see where. tapped: a finger opened the small one
   const card = () => now;
 
   // ── what the server says ────────────────────────────────────────────────
@@ -84,7 +85,8 @@ export function create(shell) {
     const tour = shell.tour, slug = app.store.get('world')?.slug;
     if (now.shown || now.away || !tour || tour.state === 'on' || !now.fields.length || !(slug === HUB || goal.atHome())) return;
     const holes = [...now.done];
-    slip.first(holes, () => seen(...holes), introduced);       // a jump or a sign that takes it away too early does not count: it comes again
+    slip.first(holes, () => seen(...holes), introduced);       // a jump or a sign that takes it away too early does not count: it comes again,
+    if (++tries === TRIES) introduced();                       // but not for ever
   }
 
   function look(t) {
