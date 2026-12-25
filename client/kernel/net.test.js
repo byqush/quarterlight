@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Bus } from '../../shared/bus.js';
 import { OP, decodeEdits, encodeEdits, opOf } from '../../shared/protocol.js';
 import { createStore } from './store.js';
-import { bundled, createNet } from './net.js';
+import { HOLD, bundled, createNet } from './net.js';
 
 globalThis.document ??= { getElementById: () => null, addEventListener() {} };       // the last screen and the way back from it look for their elements
 const quiet = { info() {}, warn() {}, error() {} }, was = (...cells) => Uint16Array.from(cells), KEEP = 10000;
@@ -172,6 +172,19 @@ test('whoever is turned away at the door is promised no way back; from the middl
   assert.equal(out.halts[0].label, null);
   assert.match(out.halts[0].text, /^Nobody can come in from your address\.\n[\s\S]*Whoever looks after this place can help/);
   assert.equal(inside.halts[0].label, 'Back to the title');
+  const over = await page(t, { world: null });
+  over.lines[0].say(kicked({ reason: 'This browser was signed out from another one.', final: true, ended: true }));
+  assert.deepEqual([over.halts[0].title, over.halts[0].text, over.halts[0].label], ['YOU ARE SIGNED OUT', 'This browser was signed out from another one.', 'Sign in'], 'whoever may sign in again gets the way there');
+});
+
+test('a role that comes while a world loads is not kept for the world after it', async t => {
+  const p = await page(t), seen = [];
+  for (const kind of ['world.role', 'world.enter', 'shop:open']) p.net.on(kind, d => seen.push(`${kind} ${d.role ?? ''}`.trim()));
+  p.net._hold(HOLD.MODULES);
+  p.lines[0].say({ t: 'shop:open', d: {} }); p.lines[0].say({ t: 'world.role', d: { role: 'editor' } }); p.lines[0].say({ t: 'world.enter', d: { role: 'visitor' } });
+  assert.deepEqual(seen, ['world.role editor', 'world.enter visitor']);
+  p.net._hold(HOLD.NONE);
+  assert.equal(seen.at(-1), 'shop:open');
 });
 
 test('"Continue here" takes the game back from the other tab at once, with everything this page had, and does not begin a new page', async t => {

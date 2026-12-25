@@ -90,7 +90,8 @@ export function createNav(host) {
     if ((!dir && !page) || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return false;
     const roots = host.roots(), el = document.activeElement;
     if (!roots.length) return false;
-    if (page) return !(keepsArrow(el, 1) && (el.localName !== 'input' || Math.abs(page) > 1)) && scroll(roots, page);
+    // At the end of a page the browser must not have the key either: it would move the slider that was touched last, out of sight.
+    if (page) return !(keepsArrow(el, 1) && (el.localName !== 'input' || Math.abs(page) > 1)) && (scroll(roots, page) || (el?.type === 'range' && !!scrollable(roots)));
     if (keepsArrow(el, dir[0])) return false;
     return moveFocus(roots, dir[0], dir[1]) || (dir[1] !== 0 && scroll(roots, 0, dir[1] * LINES));
   }

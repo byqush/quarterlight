@@ -28,7 +28,7 @@ export const HOLD = { NONE: 0, MODULES: 1, ALL: 2 };
 
 // Messages of the kernel itself. Everything else belongs to a module and waits until its world has been announced.
 const ALWAYS = new Set(['hello', 'kicked', 'me', 'wallet', 'items', 'notice', 'world.saving']);
-const KERNEL = new Set(['world.enter', 'world.back', 'world.ready', 'world.update', 'player.join', 'player.leave', 'player.update', 'prop.add', 'prop.update', 'prop.remove',
+const KERNEL = new Set(['world.enter', 'world.back', 'world.ready', 'world.update', 'world.role', 'player.join', 'player.leave', 'player.update', 'prop.add', 'prop.update', 'prop.remove',
   'ent.add', 'ent.state', 'ent.owner', 'ent.remove', 'state', 'edit.reject', 'you.warp', 'you.impulse']);
 
 /** Follows the server clock from several samples. Small errors are corrected by running a little faster or slower, so time never jumps back. */
@@ -491,7 +491,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null, relo
     if (was) {
       net.online = false;
       app.store.set('online', false);
-      if (!stopped) app.bus.emit('net:lost', { restart: goodbye || code === UNSAVED, closed: code === CLOSED });
+      if (!stopped) app.bus.emit('net:lost', { restart: goodbye || code === UNSAVED, closed: code === CLOSED, unsaved: code === UNSAVED });
       if (!stopped && stays) app.ui?.toast('The server stopped before it could save. Leave this page open: it remembers your blocks and puts them back when the server runs again.', { kind: 'warn' });
     }
     if (!stopped) again();
@@ -650,7 +650,7 @@ export function createNet(app, { Socket = globalThis.WebSocket, url = null, relo
     // Whoever is turned back before they are in any world comes from the title: a way back to it would lead in a circle.
     if (d.ended) {
       const me = app.store.get('me');
-      app._halt('YOU ARE SIGNED OUT', 'Your session on this server has ended. Sign in again to go on.', 'Sign in', () => {
+      app._halt('YOU ARE SIGNED OUT', d.reason || 'Your session on this server has ended. Sign in again to go on.', 'Sign in', () => {
         try { if (me && !me.guest) sessionStorage.setItem(SIGN_IN, me.name); } catch { /* then PRESS START and the way from there */ }
         location.reload();
       });

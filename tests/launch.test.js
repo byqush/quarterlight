@@ -38,10 +38,10 @@ after(() => fs.rmSync(HOME, { recursive: true, force: true, maxRetries: 10, retr
 // ── a launcher without a server ─────────────────────────────────────────────
 /** Runs launch() with everything faked that would touch the outside. refuse(opts) -> text makes a start fail. */
 function stage(name, { lan = false, copies = {}, refuse = () => null, answers = [], lastWords = '', tail = '21:04:11  kernel    error  a loose cable', ...more } = {}) {
-  const dir = folder(name), port = free.shift(), hosts = [], said = [], asked = [], opened = [];
+  const dir = folder(name), port = free.shift(), hosts = [], stops = [], said = [], asked = [], opened = [];
   let current = null, handle = null;
   const s = {
-    dir, port, hosts, said, asked, opened,
+    dir, port, hosts, stops, said, asked, opened,
     text: () => said.join('\n'),
     get server() { return current; },
     async startServer(opts) {
@@ -50,7 +50,7 @@ function stage(name, { lan = false, copies = {}, refuse = () => null, answers = 
       if (no) throw new Error(no);
       let end;
       const exited = new Promise(done => { end = done; });
-      current = { child: { pid: 4000000 + hosts.length }, exited, tail: () => tail, stop: () => { if (lastWords) opts.onLine(lastWords, true); end({ code: 0 }); return exited; }, crash: () => end({ code: 7 }) };
+      current = { child: { pid: 4000000 + hosts.length }, exited, tail: () => tail, stop: how => { stops.push(how); if (lastWords) opts.onLine(lastWords, true); end({ code: 0 }); return exited; }, crash: () => end({ code: 7 }) };
       return current;
     },
     wish: w => writeJson(deskOf(dir).wish, { id: `w${Math.random()}`, by: 'Ann', at: Date.now(), ...w }),
@@ -227,6 +227,19 @@ describe('wishes', () => {
     assert.deepEqual(s.hosts, ['127.0.0.1', '127.0.0.1', '0.0.0.0', '127.0.0.1']);
     s.leave();
     await s.done;
+  });
+  test('closed for tonight: the pages hear no "back", nothing starts again, and the window ends well', async () => {
+    const s = stage('wish-close');
+    await until(() => s.opened.length, 5000, 'the start');
+    s.wish({ do: 'close' });
+    const end = await Promise.race([s.done, sleep(5000).then(() => 'it still runs')]);
+    if (end) { s.leave(); await s.done; }
+    assert.equal(end, null);
+    assert.deepEqual(s.stops, [{ back: false }]);
+    assert.deepEqual(s.hosts, ['127.0.0.1']);
+    assert.match(s.text(), /Ann closes Quarterlight for tonight/);
+    assert.equal(s.outcome(), null, 'nobody is left to read one');
+    assert.equal(launcherOf(s.dir), null);
   });
   test('the doors stay closed for a wish when nobody has an account', async () => {
     const s = stage('wish-guest');
@@ -472,6 +485,15 @@ describe('the real program', () => {
     assert.equal((await until(() => readJson(deskOf(dir).outcome), 20000, 'the outcome')).ok, true);
     assert.ok(await healthy());
     assert.notEqual(launcherOf(dir).server, old);
+  });
+  test('closed for tonight, the whole program ends well and nothing answers any more', async () => {
+    const { server } = launcherOf(dir);
+    writeJson(deskOf(dir).wish, { id: 'w2', do: 'close', by: 'Ann', at: Date.now() });
+    await until(() => boss.exitCode !== null, 20000, 'the end');
+    assert.equal(boss.exitCode, 0, 'START.bat closes its window');
+    assert.match(out, /Ann closes Quarterlight for tonight[\s\S]*Goodbye/);
+    assert.deepEqual([alive(server), await whoAnswers(port, 500), fs.existsSync(path.join(dir, 'quarterlight.db-wal'))], [false, null, false]);
+    await open();
   });
   test('killed, it answers again within five seconds; the third time it stops with a reason and an offer', async () => {
     for (let i = 1; i <= 3; i++) {

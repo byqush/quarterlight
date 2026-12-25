@@ -189,7 +189,7 @@ export function createSign(app, onBack) {
   app.ui.hud({ id: 'net.line-way', slot: 'top', order: 5, modes: ['travel'], mount(el) { places.way = el; move(); } });
   app.store.on('mode', () => { move(); trying?.(); });
 
-  app.bus.on('net:lost', ({ restart, closed } = {}) => {
+  app.bus.on('net:lost', ({ restart, closed, unsaved } = {}) => {
     clearTimeout(timer);
     trying = null;
     const show = () => {
@@ -198,7 +198,7 @@ export function createSign(app, onBack) {
       // Nobody should sit and wait for a place that has been closed for tonight. It says so once, and nothing gets worse from waiting.
       if (closed) { say('fair', 'Quarterlight has been closed', 'Everything is saved. Come back when it is opened again. If you leave this page open, you come back by yourself.'); return; }
       const n = app.net._waiting?.() ?? 0, kept = n ? `Your place is kept, and your last ${n === 1 ? 'block' : `${n.toLocaleString('en-US')} blocks`} with it.` : 'Your place is kept.';
-      say('fair', restart ? 'The server is restarting' : 'Connection lost', `${kept} You come back by yourself.`);
+      say('fair', unsaved ? 'The server has stopped' : restart ? 'The server is restarting' : 'Connection lost', `${kept} You come back by yourself${unsaved ? ' when it runs again' : ''}.`);      // unsaved: a full disk, and nobody knows whether it starts again
       timer = setTimeout(() => {
         trying = () => say('poor', restart ? 'The server is not back yet' : 'Still no connection', app.travel.busy ? 'This page goes on trying. You are let in as soon as the server answers.' : 'This page goes on trying. You will come back to this very spot.');
         trying();

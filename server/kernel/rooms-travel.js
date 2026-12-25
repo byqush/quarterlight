@@ -100,6 +100,8 @@ export function createTravel(kernel, r) {
     let room;
     try { room = await pick(world, user, instance); } catch (err) { drop(user.id, token); throw err; }
     finish(user.id, token);
+    // A world opens for a moment, and somebody may have been banned or shut out in it.
+    if (!invited && !worlds.can(user, world, 'visit', { instance })) fail(worlds._why() || HIDDEN);
     keep(room, [user.id]);                                   // the answer goes out first, and nobody may slip in before the arrival
     return room;
   }

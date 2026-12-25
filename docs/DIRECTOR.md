@@ -232,3 +232,18 @@ the director looks at it and saves a version in git.
   1.2, 1.4, 1.4 and 2.4 s, measured by turns on the same machine (`docs/BENCHMARKS.md`).
 - The director cured what the jury found in the kernel while it was still playing. A guest who is allowed to build stays in the picture instead of loading the world again. A friend beside the camera stays a person, and strangers thin out. Neon names can
   be read. Notices on a phone hang below the sign. Arrows and page keys read a page of text. The round buttons of a cart keep their places. A closed place says that it is closed, not that it restarts. "Sign in" opens the form. Among letters a 1 is a letter.
+
+### The second jury, result, and the last round (started 2026-12-25, from commit 92ee3c3)
+
+- Eleven agents, 2.7 hours, 145 findings. The scores and what they mean are in `docs/BENCHMARKS.md`: the platform is about where round 1 left it. What was asked for then is built and liked; behind it the next weakness came into view, too many things
+  speaking at once, and several of them saying something that is not true.
+- The editor cut the findings into 14 packages and refused 20. The director cut them again so that no two squads touch the same file: `.tmp/round5b-args.mjs`, script `.tmp/round5b-run.js`: 15 packages, each repaired by one agent and
+  checked by another, eight at a time. The sixteenth, the kernel, the director did alone and had it read by a sceptic.
+- Decided on the way:
+  - One voice at a time. Eight files each had their own list of what a player may not be disturbed in. The kernel answers that now in one word (`app.ui.occupied()`), and a module that takes the hands of a player says so (`app.ui.occupies()`).
+  - Nothing opens a window by itself. The journal, the question about the name and the password, the first word to a new host: each is a small card first, or a line.
+  - A freed door rests for three seconds, so that the key that opens its last bolt does not throw one through it.
+  - In a race a pedal held down is not enough for a medal, and points stay points: what somebody else does may not take them away.
+  - A real person who comes in is worth one line and a mark on the compass, whatever else is going on in the city.
+  - Clubs, races and favours name the kind of their marks, so that a mark says what it is before one gets there.
+- The first start of the round filled the memory again (eight squads, each with a server and a browser). The tools for playing look now whether the machine has room for one more page before they open it, and say so when it has none.

@@ -50,8 +50,8 @@ const flags = readFlags();
 if (flags.help) { process.stdout.write(HELP); process.exit(0); }
 
 let kernel = null, stopping = false, lastWord = '';
-/** back: somebody starts us again at once. After a fault the launcher does. */
-async function stop(code, back = code !== 0) {
+/** back: somebody starts us again at once. After a fault the launcher does, when there is one. */
+async function stop(code, back = code !== 0 && !!flags['watch-parent']) {
   if (stopping) process.exit(1);         // asked twice: leave now
   stopping = true;
   setTimeout(() => process.exit(1), STOP_LIMIT_MS).unref();

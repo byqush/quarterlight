@@ -80,15 +80,20 @@ function plainStrokesOf(name) {
   }).join('').replace(/[\s_-]+/g, '');
   return (/\p{L}/u.test(line) ? line.replace(/(?<!\p{Nd})0(?!\p{Nd})/gu, 'o').replace(/(?<=\p{Nd})[oO]+(?!\p{L})/gu, o => '0'.repeat(o.length)) : line).toLowerCase();       // and "1O" is 10
 }
-/** A single 1 among letters is read as an l or as an i: Car1 is Carl, M1ra is Mira. Every way in which such a name can be read, the name itself first. */
-const ONE = /(?<=\p{L}[\s_-]*)1(?!\p{Nd})|(?<!\p{Nd}[\s_-]*)1(?=[\s_-]*\p{L})/gu;
-const readings = name => { const text = bare(String(name)); return ONE.test(text) ? [name, text.replace(ONE, 'l'), text.replace(ONE, 'i')] : [name]; };
+/** A single 1 among letters is read as an l or as an i, and so are two of them inside a word: Car1 is Carl, M1ra is Mira, Mi1an1 is Milani, A11en is Allen. */
+const ONE = /(?<=\p{L})1(?=1\p{L})|(?<=\p{L}1)1(?=\p{L})|(?<=\p{L}[\s_-]*)1(?!\p{Nd})|(?<!\p{Nd}[\s_-]*)1(?=[\s_-]*\p{L})/gu;
+/** Every way in which such a name can be read, the name itself first. */
+function readings(name) {
+  const text = bare(String(name)), ones = Math.min(5, (text.match(ONE) ?? []).length);
+  return ones ? [name, ...Array.from({ length: 2 ** ones }, (_, way) => { let i = 0; return text.replace(ONE, () => ((way >> i++) % 2 ? 'i' : 'l')); })] : [name];
+}
 /** One word out of Latin letters and signs of an alphabet that has the same ones. Nobody writes like that by accident. */
 const mixes = name => bare(name).replaceAll('\u03bc', '').split(/[\s_-]+/).some(word => /\p{Script=Latin}/u.test(word) && LOOKALIKE.test(word));       // the micro sign may stay
-const READ_AS = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's' };
-// The list is written small, so a capital L is an l here: "Captain LuII" with two capital I is Captain Lull.
-const isReserved = name => [plainOf(name), plainStrokesOf(name).replaceAll('!', 'l')].map(look => look.replace(/\p{Nd}+$/u, ''))
-  .some(word => RESERVED.has(word) || RESERVED.has(word.replace(/[01345]/g, d => READ_AS[d])));               // Adm1n, M0derator
+const READ_AS = { 0: 'o', 3: 'e', 4: 'a', 5: 's' };
+// For the names of the house a 1, an i and an l are one stroke, wherever they stand: Adm1n, Sable Qui1l, "Captain Lu11" and "Captain LuII" with two capital I.
+const strokeOf = word => word.replace(/[1i]/g, 'l'), HOUSE = new Set([...RESERVED].map(strokeOf));
+const isReserved = name => [plainOf(name), plainStrokesOf(name).replaceAll('!', 'l')].flatMap(look => [look, look.replace(/\p{Nd}+$/u, '')])
+  .some(word => HOUSE.has(strokeOf(word)) || HOUSE.has(strokeOf(word.replace(/[0345]/g, d => READ_AS[d]))));       // M0derator
 const letters = text => [...text.normalize('NFC')].filter(c => /[\p{L}\p{Nd}]/u.test(c));
 /** Everything a name is compared by, as it stands in the table. */
 const keysOf = name => ({ name_key: foldName(name), look: lookOf(name), strokes: strokesOf(name), plain: plainOf(name), plain_strokes: plainStrokesOf(name) });
@@ -173,7 +178,11 @@ export function createUsers(kernel) {
   /** Whoever would be mistaken for somebody of this name: accounts first. besides: the id of the person who wants it. Names from before may share a look, so there can be several. */
   function rowLike(name, besides = '') {
     for (const reading of readings(name)) { const row = rowRead(reading, besides); if (row) return row; }
-    return null;
+    // And the other way round: Carl beside a Car1 who was here first. Only a 1 that touches a letter, or there could be no Bobi beside "Bob 1".
+    if (!/[il]/i.test(name)) return null;
+    const { plain, plain_strokes: bars } = keysOf(name);
+    return db.all("SELECT * FROM users WHERE name LIKE '%1%' AND gone IS NULL AND id <> ? ORDER BY role = 'guest', created", besides)
+      .find(row => /\p{L}1|1\p{L}/u.test(row.name) && readings(row.name).some(r => plainOf(r) === plain || plainStrokesOf(r) === bars)) ?? null;
   }
   function rowRead(name, besides) {
     const { name_key: key, look, strokes, plain, plain_strokes: bars } = keysOf(name);
@@ -222,10 +231,11 @@ export function createUsers(kernel) {
   function takeName(name, besides) {
     for (let holder = live(rowLike(name, besides)); holder; holder = live(rowLike(name, besides))) {
       if (!holder.guest) fail(takenBy(holder, name));
-      if (isOnline(holder.id)) fail('A guest is playing under that name right now. If that is you, keep your guest and add a password to it.');
+      const same = foldName(holder.name) === foldName(name);
+      if (isOnline(holder.id)) fail(`${same ? 'A guest is playing under that name right now' : `A guest called ${holder.name} is playing right now, and ${name} looks too much like it`}. If that is you, keep your guest and add a password to it.`);
       const next = freeName(holder.name);
       write(holder, { name: next });
-      note(holder.id, `Somebody with a password took the name ${name} while you were away, so you are called ${next} now. Everything else is as it was. Add a password, and nobody can take a name from you again.`);
+      note(holder.id, `Somebody with a password took the name ${name} while you were away${same ? '' : ', which looks like yours'}, so you are called ${next} now. Everything else is as it was. Add a password, and nobody can take a name from you again.`);
     }
   }
   /** For somebody who is not here. The accounts module reads it out when the person is in the city again. */
@@ -443,7 +453,7 @@ export function createUsers(kernel) {
       write(user, { seen: t });
     });
     res.setHeader('Set-Cookie', cookie(token, SESSION_DAYS));
-    if (before && !same) lineOf(before, CLOSE.KICKED, `${user.name} signed in with this browser. Two people at one computer need two browsers, or a private window.`, false);
+    if (before && !same) lineOf(before, CLOSE.KICKED, `${user.name} signed in with this browser. Two people at one computer need two browsers, or a private window.`, { final: false });
   }
   function endSession(req, res) {
     const session = sessionOf(req);
@@ -460,9 +470,9 @@ export function createUsers(kernel) {
   }
 
   // ── ending a line ───────────────────────────────────────────────────────
-  /** Closes the line and takes the body out of its room at once, without waiting for the browser to agree. With a reason the page shows it and stays away. */
-  function hangUp(id, code, reason = null, final = true) {
-    if (reason) kernel.net.toUser(id, 'kicked', { reason, final });
+  /** Closes the line and takes the body out of its room at once, without waiting for the browser to agree. With a reason the page shows it and stays away. ended: they may sign in again. */
+  function hangUp(id, code, reason = null, { final = true, ended = false } = {}) {
+    if (reason) kernel.net.toUser(id, 'kicked', { reason, final, ...(ended && { ended }) });
     for (const ws of [...kernel.net._userSockets(id)]) {
       const end = () => { ws.close(code, reason ? 'kicked' : 'signed out'); setTimeout(() => ws.terminate(), GOODBYE_MS).unref(); };
       if (reason) { end(); continue; }
@@ -473,7 +483,7 @@ export function createUsers(kernel) {
     kernel.rooms?._disconnected(id, code);
   }
   /** The same, but only when the line belongs to this session. */
-  function lineOf(session, code, reason, final) { if (playing.get(session.user_id) === session.id) hangUp(session.user_id, code, reason, final); }
+  function lineOf(session, code, reason, how) { if (playing.get(session.user_id) === session.id) hangUp(session.user_id, code, reason, how); }
 
   // ── an account in the hands of its owner ────────────────────────────────
   /** Somebody who is signed in proves it again, before anything that cannot be taken back. Returns the saved hash that was right. */
@@ -521,7 +531,7 @@ export function createUsers(kernel) {
     });
     endOther(user, sessionId, 'The password of this name was changed in another browser. Sign in with the new one to go on.');
   }
-  const endOther = (user, sessionId, reason) => { if (playing.get(user.id) !== sessionId) hangUp(user.id, CLOSE.KICKED, reason); };
+  const endOther = (user, sessionId, reason) => { if (playing.get(user.id) !== sessionId) hangUp(user.id, CLOSE.KICKED, reason, { ended: true }); };
 
   /** The only moment the code exists in readable form is the answer to this call. */
   async function printCode(user, sessionId, password, ip) {
@@ -541,7 +551,7 @@ export function createUsers(kernel) {
     if (!id) fail('Say which browser should be signed out.');
     if (id === sessionId) fail('That is the browser you are using. Choose Sign out in the menu instead.');
     if (!db.run('DELETE FROM sessions WHERE id = ? AND user_id = ?', id, user.id).changes) fail('That browser is signed out already.', 404);
-    lineOf({ id, user_id: user.id }, CLOSE.KICKED, reason);
+    lineOf({ id, user_id: user.id }, CLOSE.KICKED, reason, { ended: true });
   }
 
   // ── leaving for good ────────────────────────────────────────────────────
@@ -625,7 +635,7 @@ export function createUsers(kernel) {
     /** Ends every session of a person and closes the open line. */
     signOut(id, reason) {
       db.run('DELETE FROM sessions WHERE user_id = ?', id);
-      hangUp(id, CLOSE.KICKED, String(reason || 'You were signed out.'));
+      hangUp(id, CLOSE.KICKED, String(reason || 'You were signed out. Sign in again to go on.'), { ended: !reason });      // with a reason it is a ban, and signing in would lead nowhere
     },
     /**
      * Only one module sets these, all optional: refuse(user or null, ip, 'guest' | 'signup' | 'login') -> sentence when somebody may not come in,

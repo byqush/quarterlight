@@ -253,6 +253,18 @@ test('movement: bad lines are forgiven, cheats are not', async t => {
   assert.ok(Math.abs(body(ann).x - 22) < 0.01);
 });
 
+test('whoever is banned or shut out in the moment in which a world opens for them does not get in', async t => {
+  const s = await start(); t.after(() => s.stop());
+  const { worlds, bus } = s.kernel, { people: [ann, cat] } = await meeting(s, ['Ann', 'Cat']);
+  for (const [name, act] of [['Far Hills', w => worlds.setRole(w.id, cat.me.id, 'banned')], ['Far Dales', w => worlds.update(w.id, { visibility: 'private' })]]) {
+    const world = await worlds.create({ name, template: 'kit:hills', ownerId: ann.me.id, visibility: 'public' });
+    const off = bus.on('room:open', ({ room }) => { if (room.world.id === world.id) act(worlds.get(world.id)); });
+    await assert.rejects(cat.enter(world.id), /not here, or it is private/, name);
+    off?.();
+    assert.notEqual(s.kernel.rooms.ofUser(cat.me.id)?.world.id, world.id, name);
+  }
+});
+
 test('full rooms open another one, private rounds need an invitation, worlds can be left behind', async t => {
   const s = await start();
   t.after(() => s.stop());

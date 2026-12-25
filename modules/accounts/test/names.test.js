@@ -28,14 +28,18 @@ test('a name that looks like another one is that name', async t => {
   await s.client({ name: 'Paul', password: PASS });
   await s.client({ name: 'Ian', password: PASS });
   for (const [name, taken] of [['PauI', 'Paul'], ['Pau\u01C0', 'Paul'], ['lan', 'Ian'], ['ian', 'Ian'], ['B0ss', 'Boss']]) assert.equal((await guest(name)).json.taken, taken, name);
-  for (const name of ['KerneI', 'lda', 'Adm1n', 'M0derator 3', 'GM', '\u041C\u041E\u0500', '\u13C0\u13B7']) assert.match((await guest(name)).json.error, /reserved/, name);
-  for (const name of ['Captain Lull', 'Captain LuII', 'Captain LuII 2', 'Bo LarkIn', 'lmani Vesper']) assert.match((await guest(name)).json.error, /reserved/, `${name}: somebody who lives in the city`);
+  for (const name of ['KerneI', 'lda', 'Adm1n', 'Kerne1', 'Officia1', 'Co1lector', 'M0derator 3', 'GM', '\u041C\u041E\u0500', '\u13C0\u13B7']) assert.match((await guest(name)).json.error, /reserved/, name);
+  for (const name of ['Captain Lull', 'Captain LuII', 'Captain LuII 2', 'Bo LarkIn', 'lmani Vesper', 'Sable Qui1l', 'Captain Lu11', 'Bo 1arkin']) assert.match((await guest(name)).json.error, /reserved/, `${name}: somebody who lives in the city`);
   for (const name of ['Lan', 'Lill', 'Luke', 'Paul L', 'Elia', 'Ella', 'KAI', 'Kal', 'Leila', 'Lella', 'Ali', 'All', 'Max 0', 'Max10', 'Boss 3']) assert.equal((await guest(name)).json.me?.name, name);
   // Nor is a 1 between letters anything else than the letter it looks like. Behind a name it stays a number, unless that very name is there.
   await s.client({ name: 'Carl', password: PASS });
   await s.client({ name: 'Mira', password: PASS });
   for (const [name, taken] of [['Car1', 'Carl'], ['M1ra', 'Mira'], ['1an', 'Ian'], ['Pau1', 'Paul'], ['C a r 1', 'Carl']]) assert.equal((await guest(name)).json.taken, taken, name);
-  for (const name of ['Bob 1', 'Room 12', 'Max 1', 'R2D1', 'Unit 1b']) assert.equal((await guest(name)).json.me?.name, name);
+  for (const name of ['Bob 1', 'Room 12', 'Max 1', 'R2D1', 'Unit 1b', 'Bobi', 'Leon11', 'Lila 1']) assert.equal((await guest(name)).json.me?.name, name);
+  // With two of them each is read by itself. And whoever was here first keeps the name, also when it is the one with the 1.
+  for (const name of ['Milani', 'Allen', 'Be1a']) await s.client({ name, password: PASS });
+  for (const [name, taken] of [['Mi1an1', 'Milani'], ['M1l4n1', undefined], ['A11en', 'Allen'], ['Bela', 'Be1a'], ['Beia', 'Be1a']]) assert.equal((await guest(name)).json.taken, taken, name);
+  assert.match((await s.http('POST', '/api/signup', { name: 'Bela', password: PASS })).json.error, /Bela looks too much like Be1a, and Be1a is here already/);
   const cat = await s.client({ name: 'Cat' });
   await assert.rejects(cat.request('me.update', { name: 'Boss\u{E0102}' }), /already has that name/);
   await assert.rejects(cat.request('me.update', { initials: '\u3164\u3164\u3164' }), /exactly three/);
@@ -76,7 +80,10 @@ test('a guest who loses the name to an account while away reads about it', async
   const back = await s.client({ cookie: gus.cookie });
   assert.equal(back.me.name, 'Zo\u00EB 2');
   await back.enter('overglass');
-  assert.match((await back.next('notice', d => /took the name/.test(d.text), 6000)).text, /took the name Zoe while you were away, so you are called Zo\u00EB 2 now/);
+  assert.match((await back.next('notice', d => /took the name/.test(d.text), 6000)).text, /took the name Zoe while you were away, which looks like yours, so you are called Zo\u00EB 2 now/);
+  // Whoever is here keeps it, and the other one reads whose name it looks like.
+  await s.client({ name: 'Paul' });
+  assert.match((await s.http('POST', '/api/signup', { name: 'Pau1', password: PASS })).json.error, /A guest called Paul is playing right now, and Pau1 looks too much like it/);
 });
 
 test('two such names from before both stay, and both still open their own door', async t => {
@@ -136,7 +143,10 @@ test('whoever has forgotten everything gets a new password on this computer, wit
   const again = await s.client({ name: 'Ann', password: NEXT });
   assert.equal(again.me.role, 'admin');
   await again.enter('overglass');
-  assert.match((await again.next('notice', d => /new password/.test(d.text), 5000)).text, /did not ask for it/);
+  assert.deepEqual(await again.next('accounts.way'), { kind: 'own', world: null }, 'the way to a password of her own');
+  assert.match((await again.next('notice', d => /new password/.test(d.text), 5000)).text, /If it was not you, somebody else has used this computer/, 'she runs the place: there is nobody else to talk to');
+  await again.request('accounts.way', { kind: 'own' });
+  assert.equal(s.kernel.store._for('accounts').get(`user:${again.me.id}`, 'reset', null), null, 'once');
   const [line] = (await again.request('accounts.log', {})).entries;
   assert.deepEqual([line.byName, line.action, line.targetName], ['The house', 'password', 'Ann']);
 });

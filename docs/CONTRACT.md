@@ -186,7 +186,7 @@ Whoever builds a tool that carries blocks from one place to another passes `care
 | `me` / `wallet` / `items` | `{ patch }` / `{ balance, amount, reason }` / `{ items: [Stack] }` |
 | `notice` | `{ text, kind }` shown as a toast |
 | `world.saving` | `{ world, ok }`: the server cannot write this world down (false, at the first failure) or can again (true). Pages remember what they built in between |
-| `kicked` | `{ reason, final }`, `final`: there is no way back into the game from this page. Then the socket closes with 4000 (another tab took over) or 4001 (sent away). 1001: the server stops, everything is saved, and the place is closed until somebody opens it again. 1012: the same, but it is back in a moment. 1011: it stops and something could not be saved, so pages send their last blocks again |
+| `kicked` | `{ reason, final, ended }`, `final`: there is no way back into the game from this page. `ended`: only the session is over, and the page leads to the sign-in form. Then the socket closes with 4000 (another tab took over) or 4001 (sent away). 1001: the server stops, everything is saved, and the place is closed until somebody opens it again. 1012: the same, but it is back in a moment. 1011: it stops and something could not be saved, so pages send their last blocks again |
 
 P = `{ id, netId, name, color, initials, role, avatar, equipped, extra, x, y, z, yaw, pitch, mode, flags }`. E = `{ id, netId, type, owner, state, x, y, z, qx, qy, qz, qw }`.
 Marks whose name starts with `_` stay on the server. After `world.enter` the client ignores SNAP data older than its `room`. After `you.warp` the server ignores PSTATE frames whose `warp` is older.
