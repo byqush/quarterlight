@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { MSG, PROP } from '../shared/ids.js';
-import { TIME, field, meterAt, needle } from '../shared/raid.js';
+import { REACH, SLACK, TIME, WIDE, field, meterAt, needle } from '../shared/raid.js';
 import { DOORS, GREAT, NIGHT, SHOW, SPAN, STANDS, crowd, glow, handsFor, met, script, slotOf, turn } from '../shared/great.js';
 import { server, sleep } from '../../../tools/testkit.mjs';
 
@@ -162,6 +162,23 @@ test('one player alone wins it by hand: three cables, one needle, a minute, a li
   } finally { await x.s.stop(); }
 });
 
+test('in the dark the cord of a bag is easy to find: from farther away than on any other evening, but not from everywhere', async () => {
+  const x = await city();
+  try {
+    const ann = await x.join('Ann'), me = x.me(ann);
+    x.fill();
+    await x.ring(ann);
+    await until('the meters hang', () => hung(x).length);
+    const { men } = x.c.great, man = await until('he stands', () => [...men.all()].find(m => m.bag && men.still(m)));
+    const behind = far => { const at = men.where(man); me.teleport(at.x + Math.sin(at.yaw) * far, at.y, at.z + Math.cos(at.yaw) * far, 0); }, far = REACH.bag + SLACK + 0.4;
+    assert.ok(far < WIDE.bag + SLACK);
+    behind(WIDE.bag + SLACK + 0.5);
+    await assert.rejects(ann.request(MSG.bag, { no: man.no }), /Too far away/);
+    behind(far);
+    assert.deepEqual(await ann.request(MSG.bag, { no: man.no }), { ok: true, seen: false });
+  } finally { await x.s.stop(); }
+});
+
 test('three play: one comes late, one has to leave before the end; whoever did something is on the plaque and is paid, whoever only watched is not', async () => {
   const x = await city();
   try {
@@ -194,9 +211,9 @@ test('three play: one comes late, one has to leave before the end; whoever did s
 });
 
 test('time runs out: nobody is punished, what was done is paid a little, the lamps are free again, and the doors stay counted', async () => {
-  const { cables: limit } = SPAN, x = await city();
+  const { cables: limit, rest } = SPAN, x = await city();
   try {
-    SPAN.cables = 9000;
+    SPAN.cables = 9000; SPAN.rest = 50000;                                  // the last minute before the bell works again
     const ann = await x.join('Ann'), id = ann.me.id;
     x.fill();
     await x.ring(ann);
@@ -213,10 +230,10 @@ test('time runs out: nobody is punished, what was done is paid a little, the lam
     assert.equal(x.state(), null);
     assert.equal(x.great.book.left(), 0);
     assert.equal(x.great.book.evenings, 0);
-    await assert.rejects(x.ring(ann), /has to rest/);
+    await assert.rejects(x.ring(ann), /has to rest first\. In one minute the bell works again\./);
     x.k.tryUse('folk.great').start({ by: 'Ann' });
     await until('a host may start it all the same', () => x.c.great);
-  } finally { SPAN.cables = limit; await x.s.stop(); }
+  } finally { SPAN.cables = limit; SPAN.rest = rest; await x.s.stop(); }
 });
 
 test('the server goes down in every act: the city is not dark, the same evening goes on where it stopped, and it is won, written and paid once', async () => {

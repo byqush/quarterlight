@@ -106,5 +106,8 @@ export function createPay(k, goods) {
 
   /** For the money page: what came in today by source, and the limits. */
   const day = userId => ({ sources: today(userId), all: DAY_CAP.all, each: DAY_CAP.each, resets: nextDay(k.now()) });
-  return { reward, day };
+  /** Coins a source can still pay this player today. */
+  const payLeft = (userId, source) => { const spent = today(userId), all = Object.values(spent).reduce((a, b) => a + b, 0); return Math.max(0, Math.min(capOf(source) - (spent[source] ?? 0), DAY_CAP.all - all)); };
+
+  return { reward, day, payLeft };
 }

@@ -18,7 +18,7 @@ export function createPay(app, cards) {
     const limit = full && `${full} ${new Date(app.net.now()).toDateString()}`;
     if (!limit || warned.has(limit)) return;
     warned.add(limit);
-    app.ui.toast(full === 'all' ? 'That was all the pay for today. Playing goes on, coins start again at midnight.' : `${nameOf(full)}: that was all the pay for today. Other things still pay, and this does again after midnight.`, { icon: 'moon' });
+    app.ui.toast(full === 'all' ? 'That was all the pay for today. Playing goes on, coins start again at midnight.' : full === 'folk' ? 'Townsfolk: that was all the pay for today. Favours still make friends, and pay again after midnight.' : `${nameOf(full)}: that was all the pay for today. Other things still pay, and this does again after midnight.`, { icon: 'moon' });
   });
 
   app.net.on(TELL.sold, ({ sales, away }) => {

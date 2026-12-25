@@ -7,7 +7,7 @@
 //   thanks what they say when it is done                                                        coins  paid once, through the economy
 //   key    what is counted, goal how often. `each: true`: every one must be a different one
 //   needs  modules without which it is never offered       carry  person ids: something is brought to them, done by speaking to them ('any' = whoever is not the asker)
-//   where  the goal mark in the city: { mark }, or { prop } for the nearest thing of that type; with { world } the favour is only offered while that system world exists
+//   where  the goal mark in the city: { mark }, or { prop } for the nearest thing of that type, or both: the mark as long as there is none (door: a meter without a door does not count); with { world } the favour is only offered while that system world exists
 //   home   done in a world the player may build in: the mark is their own door, or the place where worlds are made as long as they have none
 //   hard   nothing to begin with: whoever has not done a favour yet is asked for something else, as long as there is something else
 //   first  the first world of somebody: whoever has one is asked for something else
@@ -17,7 +17,7 @@
 export const FAVOURS = [
   { id: 'folk:odile-lamps', who: 'odile', title: 'Three more lamps', key: 'light', goal: 3, coins: 20, home: true, needs: ['build', 'worlds'],
     ask: 'Dark patches reported behind the doors. Put up three lamps in a world of yours. Any three. Light does not mind.', hint: 'Place 3 lamps or glowing blocks in a world you may build in.', thanks: 'Three lamps up. Brighter spells from the west. That was you.' },
-  { id: 'folk:odile-meter', who: 'odile', title: 'One meter less', key: 'meter', goal: 1, coins: 25, hard: true, props: ['folk:bell', 'folk:meter'], where: { mark: 'amalgam-office' },
+  { id: 'folk:odile-meter', who: 'odile', title: 'One meter less', key: 'meter', goal: 1, coins: 25, hard: true, props: ['folk:bell', 'folk:meter'], where: { prop: 'folk:meter', door: true, mark: 'amalgam-office' },
     ask: 'Grey front moving in from the Amalgam office. When it hangs a meter on a door, take it off again.', hint: 'Take a meter off a door. The bell in the Amalgam office brings the Collectors out.', thanks: 'Door lit. Outlook: good. I will note your name on the lamp.' },
   { id: 'folk:juno-plants', who: 'juno', title: 'Something green', key: 'plant', goal: 5, coins: 20, home: true, needs: ['build', 'worlds'],
     ask: 'Do you know what a world without a single leaf is? A waiting room. Would you plant five things for me?', hint: 'Place 5 plants, bushes or trees in a world you may build in.', thanks: 'Five! And did you see how they lean towards the lamps?' },
@@ -70,7 +70,7 @@ export const FAVOURS = [
     ask: 'I have paint for one more good name. Make a world and call it something short. I will practise the letters.', hint: 'Make a world of your own. The cabinet for it stands on the terrace.', thanks: 'Good name. I counted it twice, for pleasure.' },
   { id: 'folk:wren-wire', who: 'wren', title: 'Make something move', key: 'machine', goal: 2, coins: 20, home: true, needs: ['build', 'logic', 'worlds'],
     ask: 'A door. A lift. A lamp with an opinion. Put two machines into a world. Wire them. Or do not. You will.', hint: 'Place 2 machines in a world you may build in. The menu has them under Machines and games.', thanks: 'It clicks? Good. Things that click are alive enough for me.' },
-  { id: 'folk:wren-bolts', who: 'wren', title: 'Three brass bolts', key: 'bolt', goal: 3, coins: 20, props: ['folk:bell', 'folk:meter'], where: { mark: 'amalgam-office' },
+  { id: 'folk:wren-bolts', who: 'wren', title: 'Three brass bolts', key: 'bolt', goal: 3, coins: 20, props: ['folk:bell', 'folk:meter'], where: { prop: 'folk:meter', mark: 'amalgam-office' },
     ask: 'Amalgam uses lovely brass. Terrible company. Lovely brass. Bring me three bolts off their meters. Keep them, I only want to know they are off.', hint: 'Loosen 3 bolts on the meters of the Collectors.', thanks: 'Fine thread, left turn. Knew it. Keep them, they are worth something here.' },
 ];
 

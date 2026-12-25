@@ -200,7 +200,7 @@ export function createScenes(folk, { memory, model, topics, added, news }) {
   function favour(ctx, s, id, arg) {
     const userId = ctx.user.id, card = folk.favours?.offer(userId, id);
     if (!card || card.id !== arg) over(id);
-    return scene(s, userId, id, say(card.ask, 'glad', { note: `${card.title}. ${card.hint}${card.coins ? ` ${card.coins} coins.` : ''}` }), [{ id: `promise:${card.id}`, label: 'I will do it', kind: 'favour' }, { id: 'later', label: 'Not today', kind: 'say' }]);
+    return scene(s, userId, id, say(card.ask, 'glad', { note: `${card.title}. ${card.hint}${card.coins ? ` ${card.coins} coins.` : card.later ? ' Pays in friendship today: coins come again after midnight.' : ''}` }), [{ id: `promise:${card.id}`, label: 'I will do it', kind: 'favour' }, { id: 'later', label: 'Not today', kind: 'say' }]);
   }
 
   /** ctx.room is a room in which this person stands within reach; talk.js has made sure of that. Answers a scene or { end, say }. */

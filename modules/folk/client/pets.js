@@ -52,7 +52,7 @@ export function create(folk) {
     id: 'folk.pet', range: 3, priority: -2,                                      // everything else that can be used comes first
     at() { const f = follow.near(); if (!f) return null; hand[0] = f.x; hand[1] = f.y + (BUILD[f.kind].hover ? 0 : BUILD[f.kind].tall * 0.6); hand[2] = f.z; return hand; },
     label: () => `Stroke ${follow.near()?.name ?? 'it'}`,
-    enabled: () => performance.now() > stroked,
+    enabled: () => performance.now() > stroked && !folk.raid?.near?.(),        // beside a meter or a bag the key is for them
     run: stroke,
   });
 
@@ -70,7 +70,7 @@ export function create(folk) {
     drop();
     scent = d; lost.x = d.x; lost.y = d.y; lost.z = d.z;
     glint = 0;
-    unmark = app.tryUse('shell')?.marker?.({ id: 'folk.scent', at: [d.x, d.y + 0.9, d.z], label: 'Something lost', kind: 'goal' }) ?? null;
+    unmark = app.tryUse('shell')?.marker?.({ id: 'folk.scent', at: [d.x, d.y + 0.9, d.z], label: 'Something lost', kind: 'lost' }) ?? null;
     const f = follow.alarm(meId());
     if (f) play('folk:pet-alarm', f);
     app.tryUse('shell')?.hint?.('folk.scent', `${f?.name ?? 'Your companion'} smells something that somebody has lost. Follow it and pick the thing up.`, { ms: 9000 });
@@ -143,7 +143,7 @@ export function create(folk) {
     if (!seek || !folk.inCity()) return;
     const { owner } = seek;
     unseek = app.tryUse('shell')?.marker?.({
-      id: 'folk.owner', label: personOf(owner).name, kind: 'goal',
+      id: 'folk.owner', label: personOf(owner).name, kind: 'lost',
       at() { const p = folk.street?.where?.(owner); if (!p) return null; over[0] = p.x; over[1] = p.y + PERSON_UP; over[2] = p.z; return over; },
     }) ?? null;
   }

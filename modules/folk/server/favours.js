@@ -29,7 +29,11 @@ export function create(folk) {
   const worldOf = userId => k.worlds.list({ owner: userId, sort: 'new', limit: 1 })[0];
   /** Whoever has a world is asked for it by its name. */
   function askOf(userId, f) { const own = f.own && worldOf(userId); return own ? f.own.replace('{world}', () => own.name) : f.ask; }
-  const cardOf = (userId, f) => ({ id: f.id, who: f.who, title: f.title, ask: askOf(userId, f), hint: f.hint, goal: f.goal, coins: f.coins ?? 0, thing: f.thing ?? null });
+  /** coins: what it would really pay today. later: nothing, because the pay of the day is reached; then it is for friendship, and the card says so. */
+  function cardOf(userId, f) {
+    const coins = Math.min(f.coins ?? 0, folk.payLeft(userId));
+    return { id: f.id, who: f.who, title: f.title, ask: askOf(userId, f), hint: f.hint, goal: f.goal, coins, later: !coins && f.coins > 0, thing: f.thing ?? null };
+  }
   /** WHERE: { person }, { mark }, { prop } the nearest of a type, or { home: { id, name } } the newest world of the player. */
   function whereOf(userId, f, o) {
     if (f.carry) return o.to.length ? { person: o.to[0] } : null;
@@ -39,7 +43,7 @@ export function create(folk) {
   }
   const openCard = (userId, o) => { const f = kinds().get(o.id); return { ...cardOf(userId, f), n: o.n, to: o.to, where: whereOf(userId, f, o) }; };
   function list(userId, s = load(userId)) {
-    return { open: s.open.map(o => openCard(userId, o)), today: s.today, most: PAID_A_DAY };
+    return { open: s.open.map(o => openCard(userId, o)), today: s.today, most: PAID_A_DAY, dry: folk.payLeft(userId) <= 0 };
   }
   /** For the panel: how well everybody knows this player, in words, and who has something to ask. */
   const people = userId => PEOPLE.map(p => { const points = folk.talk?.friendship(userId, p.id) ?? 0; return { id: p.id, points: points > 0, word: friendWord(points), asks: Boolean(offer(userId, p.id)) }; });

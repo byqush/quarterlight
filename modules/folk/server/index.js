@@ -1,5 +1,7 @@
 // Six parts, each a file with one entry: create(folk) -> its own small API, with start() if it needs one. A part that breaks is reported and left out,
 // the others carry on: ask for another part as folk.<name>?.<call>?.() and only inside handlers. What every part gets is described in common.js.
+import { POINTS } from '../shared/favours.js';
+import { CLOSE } from '../shared/ids.js';
 import { createCommon } from './common.js';
 
 const PARTS = {
@@ -26,6 +28,10 @@ export default {
       person: def => folk.talk?.person?.(def),
       /** 0 to 100. From 70 on somebody is a close friend; that takes days of talk, favours and gifts. */
       friendship: (userId, personId) => folk.talk?.friendship?.(userId, personId) ?? 0,
+      /** How many favours it still takes until they are close friends, 0 when they are. */
+      left: (userId, personId) => Math.ceil(Math.max(0, CLOSE - (folk.talk?.friendship?.(userId, personId) ?? 0)) / POINTS),
+      /** The favour that comes next for somebody: { kind: 'open' | 'ask' | 'talk', who, title, where }, see server/favours.js. null without favours. */
+      next: userId => folk.favours?.next?.(userId) ?? null,
       /** One more thing a townsperson can be spoken to about: { id, who, label, when(userId) -> bool, run({ userId, player }) -> text or { text, mood, note } }. Returns an Off. */
       topic: def => folk.talk?.topic?.(def),
       /** A favour of another squad, in the shape of shared/favours.js. Call it in start(). */

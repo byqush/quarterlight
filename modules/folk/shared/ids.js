@@ -71,9 +71,9 @@ export const STATE = {
 export const PERSON_KEY = 'folk.p.', COLLECTOR_KEY = 'folk.c.';
 
 // SCENE  = { who, text, mood: 'plain'|'glad'|'grave'|'sly', friend: 0..100, options: [{ id, label, kind: 'say'|'favour'|'gift'|'bye' }], from: 'book'|'model' }
-// CARD   = { id, who, title, ask, hint, goal, coins }
-// LIST   = { open: [CARD + { n, to: [person id], where: WHERE or null }], today: number done today, most: how many are paid a day }
-// WHERE  = { mark?, world? } or { person } : what the browser turns into a goal mark in the city
+// CARD   = { id, who, title, ask, hint, goal, coins, later }      coins: what it pays today; later: nothing any more, only friendship, and coins again after midnight
+// LIST   = { open: [CARD + { n, to: [person id], where: WHERE or null }], today: number done today, most: how many are paid a day, dry: the pay of the day is reached }
+// WHERE  = { mark?, prop?, world? } or { person } : what the browser turns into a goal mark in the city
 
 /** Friendship, 0 to 100. The names are shown, never the numbers. */
 export const FRIEND = [[0, 'You have just met'], [10, 'Knows your name'], [35, 'Friend'], [70, 'Close friend']];

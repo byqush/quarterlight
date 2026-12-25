@@ -4,7 +4,7 @@
 // The colour that leaves the street and comes back is grey/ash.js, the first visit of a player's life grey/first.js, the evening everybody wins together great/index.js.
 import { BOLT, COLLECTOR_KEY, MSG, PROP, STATE } from '../shared/ids.js';
 import { COLLECTOR } from '../shared/people.js';
-import { FIRST, REACH, TIME, atMeter, meterAt, sees } from '../shared/raid.js';
+import { FIRST, REACH, TIME, WIDE, atMeter, meterAt, sees } from '../shared/raid.js';
 import { GREAT } from '../shared/great.js';
 import { createGreat } from './great/index.js';
 import { createAsh } from './grey/ash.js';
@@ -13,11 +13,12 @@ import { every } from './lib.js';
 import { createLetter } from './raid/letter.js';
 import { createMeter } from './raid/meter.js';
 import { createNeedle } from './raid/needle.js';
+import { chances, createRest } from './raid/rest.js';
 import { createStrip } from './raid/strip.js';
 
 const NEAR = 48;                              // metres from a door or a man of the raid within which the sentence is shown
 const NEXT_MS = 90000;                        // how long the mark of the next thing stays
-const BAG_MS = 700, CALM_MS = 1700;                         // after a bag, after the last bolt: whoever still hammers on the key must not step through the door by accident
+const DOOR = 4.5, CLOSE = 4;                  // metres: whoever stands so close to a freed door has a resting key; so close to a meter or a bag nothing small asks for it
 const WREN = 'folk-mechanic';
 
 // ── what it sounds like: an office ────────────────────────────────────────
@@ -58,11 +59,11 @@ function sounds(audio) {
 export function create(folk) {
   const { app } = folk, meter = createMeter(folk), needle = createNeedle(folk), strip = createStrip(folk);
   const meters = new Map(), men = new Map(), marks = new Map(), pops = [];      // meters: prop id -> { id, prop, left, at, doorAt }; pops: bulbs that will catch
-  const focus = { kind: '', id: null, man: null }, spot = [0, 0, 0];
+  const focus = { kind: '', id: null, man: null }, spot = [0, 0, 0], rest = createRest();
   const ash = createAsh(folk), first = createFirstVisit(folk, { meters, men }), great = createGreat(folk, { men });
   /** Are men out whose bags one may pull? */
   const out = () => raid?.phase === 'on' || great.out();
-  let raid = null, here = false, entered = 0, busy = 0, still = 0, nextOff = null, nextUntil = 0, paid = null, ended = '', cut = false;      // cut: the line is gone, or the room is being compared after that
+  let raid = null, here = false, entered = 0, busy = 0, still = 0, nextOff = null, nextUntil = 0, paid = null, ended = '', cut = false;      // still: for so many pictures the key has no sign. cut: the line is gone, or the room is being compared after that
 
   sounds(app.audio);
   createLetter(folk);
@@ -96,8 +97,12 @@ export function create(folk) {
     if (focus.id === prop.id) focus.kind = '';
     if (needle.id === prop.id) needle.show(null);
     if (!here || app.travel.busy) return;
+    if (prop.data.post ? far(m.at[0], m.at[2]) < REACH.bolt + 1 : far(prop.x, prop.z) < DOOR) {      // for everybody who stands there, whoever had the last bolt, also while the line was gone
+      const [x, z] = prop.data.post ? [m.at[0], m.at[2]] : [prop.x, prop.z];
+      rest.begin(prop.data.post ? 'cable' : 'door', now(), x, z);
+      set('rest', null); quiet();
+    }
     if (cut) { ash.drop(prop.id, false); relight(m); return; }            // nobody has seen how it ended, or the server only has to hang it again: no victory for that
-    if (far(m.at[0], m.at[2]) < REACH.bolt + 1) { still = now() + CALM_MS; set('done', prop.id); }
     ash.drop(prop.id, true);
     if (far(prop.x, prop.z) < 90) meter.drop(prop);
     app.audio.play('folk:hood', { at: [prop.x, prop.y + 3, prop.z] });
@@ -141,10 +146,19 @@ export function create(folk) {
   // ── what stands before me ───────────────────────────────────────────────
   function set(kind, id, man = null) { focus.kind = kind; focus.id = id; focus.man = man; }
   const look = every(90, () => {
-    const { player } = app, was = focus.kind, yaw = player.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    if ((was === 'done' || was === 'open') && now() < still) return;
+    const { player } = app, yaw = player.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), resting = rest.state(now(), player.x, player.z);
+    if (resting === 'all' && focus.kind === 'rest') return;
     focus.kind = ''; focus.man = null;
-    if (!here || player.mode === 'seat' || app.player.building || (!meters.size && !men.size)) { if (was) needle.show(null); return; }
+    if (!here || player.mode === 'seat' || player.building) { needle.show(null); return; }
+    find(player, fx, fz);
+    // He may walk off in the moment of the press, and then the door behind him must not get it
+    if (focus.kind === 'bag' || focus.kind === 'talk') rest.had(focus.kind === 'bag', now(), player.x, player.z, focus.id);
+    else if (!focus.kind && resting && (rest.kind !== 'gone' || rest.cord || left(rest.no))) set('rest', null);
+    needle.show(focus.kind === 'meter' ? meters.get(focus.id) : null);
+  });
+  /** Is he on his way, or without a bag by now? Whoever only stood before him and turns away has a free key. */
+  function left(no) { const man = men.get(no); return !man || !man.leg.bag || !man.figure.pose.there; }
+  function find(player, fx, fz) {
     let best = Infinity;
     if (out()) for (const man of men.values()) {
       const p = man.figure.pose, dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz);
@@ -160,6 +174,10 @@ export function create(folk) {
         if (d < near && Math.abs(m.prop.y - player.y) < 3) { near = d; set('meter', m.id); }
       }
     }
+    if (!focus.kind && great.out()) for (const man of men.values()) {      // in the dark the cord is easy to find: from farther away and from the corner of an eye, as long as nothing else wants the key
+      const p = man.figure.pose, dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz);
+      if (man.leg.bag && p.there && d < Math.min(best, WIDE.bag) && Math.abs(p.y - player.y) < 2 && (dx * fx + dz * fz) / (d || 1) > WIDE.look && !sees(man.leg.yaw, p.x, p.z, player.x, player.z)) { best = d; set('bag', man.no, man); }
+    }
     if (!focus.kind || focus.kind === 'meter') for (const man of men.values()) {      // a first visit: he has no bag, but one can ask him what he wants. Beside the meter only by looking at him
       if (!man.leg.first) continue;
       const p = man.figure.pose, dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz), ahead = (dx * fx + dz * fz) / (d || 1), m = focus.kind === 'meter' ? meters.get(focus.id) : null;
@@ -167,8 +185,13 @@ export function create(folk) {
       const to = m ? far(m.at[0], m.at[2]) : 0;                             // right at the meter the key stays with it
       if (!m || (to > 1.6 && ahead > ((m.at[0] - player.x) * fx + (m.at[2] - player.z) * fz) / to + 0.1)) set('why', man.no, man);
     }
-    needle.show(focus.kind === 'meter' ? meters.get(focus.id) : null);
-  });
+  }
+  /** A resting key has no sign. It stays away a few pictures longer, because the kernel looks only at every fourth what comes next, and until then the sign would be empty. */
+  function quiet() {
+    const was = still > 0;
+    still = focus.kind === 'rest' ? 5 : Math.max(0, still - 1);
+    if (still > 0 !== was) app.ui.root.classList.toggle('folk-still', !was);
+  }
 
   async function turnBolt(m) {
     const at = now();
@@ -187,7 +210,7 @@ export function create(folk) {
     await folk.try('bag', { no });
   }
   async function askWhy(no) { try { await app.net.request(FIRST.talk, { no }); } catch (err) { app.ui.toast(err.message, { kind: 'warn' }); } }
-  const LABEL = { bag: 'Pull the cord of his bag', talk: 'Speak to him', why: 'Ask what he wants', meter: 'Loosen a bolt', done: 'The door is lit again', open: 'The bag is open' };
+  const LABEL = { bag: 'Pull the cord of his bag', talk: 'Speak to him', why: 'Ask what he wants', meter: 'Loosen a bolt' };
   /** look() has decided already what the key is for. So the point lies right before the eyes: a door at the elbow must not get it because somebody glances aside. */
   function before() {
     if (!focus.kind) return null;
@@ -197,9 +220,12 @@ export function create(folk) {
   }
   app.interact.add({
     id: 'folk:raid', priority: 3, range: 4.6, at: before,
-    label: () => (focus.kind === 'done' && great.on() ? 'It is off' : LABEL[focus.kind] ?? ''), enabled: () => focus.kind !== '',
-    run() { if (focus.kind === 'meter') { const m = meters.get(focus.id); if (m) turnBolt(m); } else if (focus.kind === 'bag' || focus.kind === 'talk') reachFor(focus.id); else if (focus.kind === 'why') askWhy(focus.id); },
+    label: () => LABEL[focus.kind] ?? '', enabled: () => focus.kind !== '',
+    run() { if (focus.kind === 'meter') { const m = meters.get(focus.id); if (m) turnBolt(m); } else if (focus.kind === 'bag' || focus.kind === 'talk') reachFor(focus.id); else if (focus.kind === 'why') askWhy(focus.id); else if (rest.kind === 'gone') reachFor(rest.no); },      // the server says why his bag cannot be had right now
   });
+
+  // The kernel looks only at every fourth picture whose the key is. Whoever presses in between still had the door: somebody beside the one with the last bolt.
+  app.input.action('folk.rest', { label: 'Nothing, while the key rests', group: 'Playing', keys: ['KeyE'], pad: 'X', hidden: true, priority: 5, when: () => still > 0 && app.interact.current()?.id !== 'folk:raid' }, {});
 
   // ── what happens ────────────────────────────────────────────────────────
   const HEAR = {
@@ -228,7 +254,7 @@ export function create(folk) {
       const at = [p.x + Math.sin(man.leg.yaw) * 0.4, p.y + 1, p.z + Math.cos(man.leg.yaw) * 0.4];
       app.audio.play('folk:spill', { at });
       for (let i = 0; i < 4; i++) setTimeout(() => { if (here) app.fx.burst('coin', at, { count: 14 }); }, i * 140);
-      if (user === me()) { still = now() + BAG_MS; if (focus.kind !== 'meter') set('open', no); }
+      if (user === me()) { rest.begin('bag', now(), app.player.x, app.player.z); if (focus.kind !== 'meter') { set('rest', null); quiet(); } }
       if (user === me()) app.ui.toast(eyes ? `The cord is open. ${eyes} kept him busy.` : 'The cord is open. He goes home to fill in a form.', { kind: 'good' });
       else if (eyes && eyes === app.store.get('me')?.name) app.ui.toast(`He only had eyes for you. ${by} pulled the cord.`, { kind: 'good' });
     },
@@ -286,6 +312,8 @@ export function create(folk) {
     let mine = null, d = 9;
     for (const m of meters.values()) { const l = far(m.at[0], m.at[2]); if (l < d) { d = l; mine = m; } }
     if (mine && ![...men.values()].some(man => man.leg.bag && Math.hypot(man.figure.pose.x - mine.at[0], man.figure.pose.z - mine.at[2]) < 6)) return 'Nobody guards this meter any more. Loosen its bolts.';
+    const can = mine && chances(men.values(), mine.at[0], mine.at[2], 6, app.player.x, app.player.z);
+    if (can?.bolts && can.cord) return 'He is looking away. Pull the cord of his bag, or loosen the bolts.';
     return 'When he turns to the meter, pull the cord of his bag from behind. Then loosen the bolts.';
   }
 
@@ -314,8 +342,8 @@ export function create(folk) {
   });
   app.engine.onUpdate(dt => {
     if (here) first.update(dt);
-    if (!here || (!raid && !meters.size && !men.size && !pops.length && !nextOff && !focus.kind)) return;
-    look(dt); slow(dt);
+    if (!here || (!raid && !meters.size && !men.size && !pops.length && !nextOff && !focus.kind && !still)) return;
+    look(dt); quiet(); slow(dt);
     needle.update();
     strip.tick(raid?.until ?? 0, now());
     while (pops.length && now() >= pops[0].t) pop(pops.shift());
@@ -343,13 +371,19 @@ export function create(folk) {
   app.bus.on('world:leave', () => {
     here = false; raid = null; paid = null; nextOff = null;
     for (const man of men.values()) man.figure.remove();
-    men.clear(); meters.clear(); marks.clear(); pops.length = 0; focus.kind = '';
+    men.clear(); meters.clear(); marks.clear(); pops.length = 0; focus.kind = ''; rest.clear(); still = Math.min(still, 1); quiet();
     needle.show(null); strip.hide(); meter.clear(); ash.clear(); first.leave(); great.leave();
   });
 
   const api = {
     /** Was something hung just now, before our eyes? Then the cloth falls instead of hanging there already. */
     fresh: () => here && now() - entered > 2500,
+    /** Is a meter or a bag so close that the key belongs to it, whatever else could be stroked here? */
+    near() {
+      for (const m of meters.values()) if (far(m.at[0], m.at[2]) < CLOSE) return true;
+      for (const { leg, figure: { pose: p } } of men.values()) if (leg.bag && far(p.x, p.z) < CLOSE) return true;
+      return false;
+    },
     ash, first, great,
   };
   return api;

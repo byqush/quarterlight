@@ -1,6 +1,7 @@
 // Every lamp at once: the evening everybody wins together. Here is what leads up to it and what follows: the doors that are counted, the call to everybody, how it
 // begins (the bell, a host, or by itself), the plaque at the coin, the pay, and what Odile Wick says about it. The evening itself is great/evening.js. Owner: L19.
 import { GREAT, GUEST, PLAQUE, SPAN } from '../../shared/great.js';
+import { minutes } from '../common.js';
 import { createBook } from './book.js';
 import { createEvening } from './evening.js';
 
@@ -99,7 +100,7 @@ export function createGreat(folk, raid) {
   function ring(c, player) {
     if (c.great) k.fail('Nobody is at the counter. They are all at the coin.');
     if (c.room.instance !== 'main' || !(ready() || asked || broken())) return false;
-    if (rest > now()) k.fail(`The office has to rest first. In ${Math.ceil((rest - now()) / 60000)} minutes the bell works again.`);
+    if (rest > now()) k.fail(`The office has to rest first. In ${minutes(rest - now())} the bell works again.`);
     if (c.course) return false;                                                // a visit is on: raid.js says so
     return begin(c, player.name);
   }

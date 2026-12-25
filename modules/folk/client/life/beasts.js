@@ -192,7 +192,7 @@ export function createBeasts({ folk, app, herd, homes, lane, chance, every, walk
   app.interact.add({
     id: 'folk.cat', range: STROKE + 0.5, label: 'Stroke the cat',
     at() { if (!strokeable) return null; spot[0] = strokeable.px; spot[1] = strokeable.py + 0.35; spot[2] = strokeable.pz; return spot; },
-    enabled: () => Boolean(strokeable) && strokeable.joy <= 600,
+    enabled: () => Boolean(strokeable) && strokeable.joy <= 600 && !folk.raid?.near?.(),
     run() {
       const c = strokeable;
       if (!c) return;

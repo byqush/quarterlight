@@ -1,14 +1,16 @@
 // What you have promised: a short list at the left edge, marks where it can be done, and one moment when it is done, with one next thing. Owner: W19.4.
 // The server knows what is open and what is done; this file only shows it. The panel is in favours/panel.js, being asked while standing about in favours/idle.js.
 import { ORDER } from '../../../shared/constants.js';
+import { PROP } from '../shared/ids.js';
 import { personOf } from '../shared/people.js';
+import { meterAt } from '../shared/raid.js';
 import { every } from './lib.js';
 import { createIdle } from './favours/idle.js';
 import { createPanel } from './favours/panel.js';
 
 const NEXT = 'folk.next', DONE_MS = 9000;     // how long the moment after a favour stays
 const LOOK_MS = 700;                          // between two looks at what the player is doing, and at which bench is the nearest
-const PERSON_UP = 2.3, THING_UP = 2.2, DOOR_UP = 4.2;        // metres above the feet at which a mark points
+const PERSON_UP = 2.3, THING_UP = 2.2, DOOR_UP = 4.2, METER_UP = 3.3;        // metres above the feet at which a mark points
 const TRACKED = 'folk.tracked', WANTED = 'folk.wanted';      // names in the session storage: F5 keeps both
 
 const kept = { get: key => { try { return sessionStorage.getItem(key); } catch { return null; } }, set(key, v) { try { if (v) sessionStorage.setItem(key, v); else sessionStorage.removeItem(key); } catch { /* a browser without storage forgets it, nothing worse */ } } };
@@ -28,8 +30,8 @@ export function create(folk) {
     const spot = [0, 0, 0];
     return () => { const p = folk.street?.where(id); if (!p) return null; spot[0] = p.x; spot[1] = p.y + PERSON_UP; spot[2] = p.z; return spot; };
   }
-  /** The nearest thing of a kind; looked for again now and then, because the player walks. */
-  function overNearest(fits, type, up) {
+  /** The nearest thing of a kind; looked for again now and then, because the player walks. other: a point for as long as there is none. */
+  function overNearest(fits, type, up, other = null) {
     let spot = null, next = 0;
     return () => {
       const now = performance.now();
@@ -41,7 +43,9 @@ export function create(folk) {
         const d = Math.hypot(p.x - app.player.x, (p.y - app.player.y) * 3, p.z - app.player.z);
         if (d < least) { least = d; best = p; }
       }
-      return spot = best && [best.x, best.y + up, best.z];
+      if (!best) return spot = other;
+      const [x, , z] = type === PROP.meter ? meterAt(best) : [best.x, 0, best.z];      // it hangs beside its door, not in the doorway
+      return spot = [x, best.y + up, z];
     };
   }
   /** Every place of a favour in this world as { at, label }. Empty when it is done somewhere else. */
@@ -49,18 +53,19 @@ export function create(folk) {
     const w = card?.where;
     if (!w || !folk.inCity()) return [];
     if (w.person) return card.to.map(id => ({ at: overPerson(id), label: nameOf(id) }));
+    const m = w.mark ? folk.mark(w.mark) : null, there = m && [m.x, m.y + THING_UP, m.z];
+    if (w.prop === PROP.meter) return [{ at: overNearest(p => !(w.door && p.data?.post), w.prop, METER_UP, there), label: card.title }];
     if (w.prop) return [{ at: overNearest(null, w.prop, Math.max(THING_UP, app.reg.props.get(w.prop)?.size?.[1] ?? 0)), label: card.title }];
     if (w.home) return [{ at: overNearest(p => p.data?.world === w.home.id, 'core:portal', DOOR_UP), label: w.home.name }];
-    const m = w.mark ? folk.mark(w.mark) : null;
-    return m ? [{ at: [m.x, m.y + THING_UP, m.z], label: card.title }] : [];
+    return there ? [{ at: there, label: card.title }] : [];
   }
   function remark() {
     for (const off of marks) off();
     marks = [];
     const put = app.tryUse('shell')?.marker;
     if (!put) return;
-    placesOf(current()).forEach(({ at, label }, i) => marks.push(put({ id: i ? `folk.favour.${i}` : 'folk.favour', at, label, kind: 'goal' })));
-    if (wanted && folk.inCity()) marks.push(put({ id: NEXT, at: overPerson(wanted), label: nameOf(wanted), kind: marks.length ? 'place' : 'goal' }));
+    placesOf(current()).forEach(({ at, label }, i) => marks.push(put({ id: i ? `folk.favour.${i}` : 'folk.favour', at, label, kind: 'favour' })));
+    if (wanted && folk.inCity()) marks.push(put({ id: NEXT, at: overPerson(wanted), label: nameOf(wanted), kind: marks.length ? 'place' : 'favour' }));
   }
   function track(id) { tracked = id; kept.set(TRACKED, id); draw(); }
   function want(id) { wanted = id; kept.set(WANTED, id); remark(); }

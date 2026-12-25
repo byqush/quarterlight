@@ -6,7 +6,8 @@
 // The first visit of a player's life is no raid: raid/first.js. Its meter has `first`, the id of that player, is taken off like any other, and is remembered there.
 // The meters at the three cables of the great evening (great/) hang on no door: they have `great`, are never saved, and the evening knows what their bolts are worth.
 import { BOLT, HOUSE, MSG, PROP } from '../shared/ids.js';
-import { BOLTS, MEN, REACH, SLACK, TIME, hits, manAt, meterAt } from '../shared/raid.js';
+import { BOLTS, MEN, REACH, SLACK, TIME, WIDE, hits, manAt, meterAt } from '../shared/raid.js';
+import { minutes } from './common.js';
 import { createGreat } from './great/index.js';
 import { createCourse, listed } from './raid/course.js';
 import { createFirst } from './raid/first.js';
@@ -18,7 +19,6 @@ const LATER_PAY = 6;                          // coins for every bolt of a meter
 const NEWS = 64;                              // letters on the screens of the city
 const ASIDE = 2;                              // metres between the bell and the tray with the letter: closer together, and whoever looks at the one is offered the other
 
-const minutes = ms => { const n = Math.max(1, Math.ceil(ms / 60000)); return n === 1 ? 'one minute' : `${n} minutes`; };
 const reached = (list, player, ms, r) => { const p = player.at(Math.max(0, ms)); return Math.min(Math.hypot(p.x - list[0], p.z - list[2]), Math.hypot(player.x - list[0], player.z - list[2])) <= r + SLACK && Math.abs(p.y - list[1]) < 4; };
 
 export function create(folk) {
@@ -230,7 +230,7 @@ export function create(folk) {
     if (now < hand.stamp) k.fail('He is still stamping your card. One moment.');
     if (!course.men.still(man)) k.fail('He keeps a hand on the cord while he walks. Wait until he stands at a door.');
     const at = course.men.where(man);
-    if (!reached([at.x, at.y, at.z], player, 100, REACH.bag)) k.fail('Too far away. Go up close behind him.');
+    if (!reached([at.x, at.y, at.z], player, 100, c.great ? WIDE.bag : REACH.bag)) k.fail('Too far away. Go up close behind him.');
     if (course.men.sees(man, player.x, player.z)) { stamped(c, man, player, hand); return { ok: false, seen: true }; }
     const eyes = course.bag(man, player);
     c.room.send(MSG.raid, { what: 'bag', no, user: player.id, by: player.name, with: eyes?.name ?? null });

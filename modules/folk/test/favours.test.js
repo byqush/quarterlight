@@ -221,6 +221,24 @@ test('after the last paid favour of a day nobody asks any more, and the panel sa
   assert.ok((await ann.request('folk.favour.offer')).favour, 'on a new day somebody asks');
 });
 
+test('when the townsfolk have paid all they can today, a favour says so before it is promised, and what it still brings', async () => {
+  await somebody('Finn');
+  await inCity();
+  blank();
+  const who = PEOPLE.find(p => favours.favours.offer(me, p.id)).id, before = favours.favours.offer(me, who);
+  assert.ok(before.coins > 0 && !before.later);
+  favours.pay(me, 1000, 'As much as there is', 'test:all');
+  const card = favours.favours.offer(me, who);
+  assert.deepEqual([card.id, card.coins, card.later], [before.id, 0, true]);
+  assert.equal((await list()).dry, true);
+  await until(() => favours.street.where(player().room, who), who);
+  const at = favours.street.where(player().room, who);
+  player().teleport(at.x + 1, at.y, at.z + 1);
+  await ann.request('folk.talk', { who });
+  const { note } = await ann.request('folk.choose', { who, pick: `favour:${card.id}` });
+  assert.ok(/friendship/i.test(note) && /midnight/.test(note) && !/\d+ coins/.test(note), note);
+});
+
 test('a list survives a new connection and a new start of the server', async () => {
   await inCity(); blank();
   await ann.request('folk.favour.take', { id: 'folk:fitch-round' });

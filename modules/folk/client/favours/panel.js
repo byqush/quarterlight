@@ -31,7 +31,7 @@ export function createPanel(folk, favours) {
       h('div.grow', null,
         h('h4', null, c.title, c.goal > 1 ? h('span.badge.num', null, `${c.n} of ${c.goal}`) : null),
         h('p', null, c.hint),
-        h('p.item-sub', null, `For ${favours.nameOf(c.who)}.`, c.thing && c.to.length ? ` You are carrying: ${c.thing.title.toLowerCase()}, for ${c.to.map(favours.nameOf).join(', ')}.` : '', c.coins ? ` Worth ${c.coins} coins.` : '')),
+        h('p.item-sub', null, `For ${favours.nameOf(c.who)}.`, c.thing && c.to.length ? ` You are carrying: ${c.thing.title.toLowerCase()}, for ${c.to.map(favours.nameOf).join(', ')}.` : '', c.coins ? ` Worth ${c.coins} coins.` : c.later ? ' Pays in friendship today: coins come again after midnight.' : '')),
       h('div.folk-promise-keys', null,
         words ? h('button.small.primary', { onclick: () => favours.show({ favour: c.id }) }, words) : null,
         h('button.small.ghost', { 'aria-label': `Give up: ${c.title}`, onclick: () => giveUp(c) }, 'Give up')));
@@ -48,8 +48,8 @@ export function createPanel(folk, favours) {
 
   function draw() {
     if (!body) return;
-    const { open, today, most, people } = favours.get(), waiting = people?.filter(p => p.asks).length ?? 0;
-    const state = today >= most ? 'ALL PAID FAVOURS OF TODAY ARE DONE' : `${today} OF ${most} PAID FAVOURS TODAY`;
+    const { open, today, most, dry, people } = favours.get(), waiting = people?.filter(p => p.asks).length ?? 0;
+    const state = today >= most ? 'ALL PAID FAVOURS OF TODAY ARE DONE' : dry ? 'COINS COME AGAIN AFTER MIDNIGHT' : `${today} OF ${most} PAID FAVOURS TODAY`;
     body.replaceChildren(
       h('div.folk-glass.screen', { role: 'status' }, h('span', null, state), h('span', null, waiting ? `${waiting} WAITING TO ASK` : open.length ? `${open.length} PROMISED` : people ? 'COME BACK TOMORROW' : '')),
       open.length ? h('ul.folk-promises', null, ...open.map(promise))

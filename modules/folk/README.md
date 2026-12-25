@@ -20,7 +20,7 @@ A part that breaks is reported and left out, the others carry on. Names that tra
 
 **Nobody sends positions.** A walk is one value, points and a start time, in the state of the room; `shared/walk.js` makes the same place of it on every screen and on the server.
 
-**Service `folk`, server:** `person`, `friendship`, `topic`, `quest`, `progress`, `raid`. **Browser:** `talk`, `favours`, `pets`. They are explained in `server/index.js` and `client/index.js`.
+**Service `folk`, server:** `person`, `friendship`, `left`, `next`, `topic`, `quest`, `progress`, `raid`. **Browser:** `talk`, `favours`, `pets`. They are explained in `server/index.js` and `client/index.js`.
 
 **Events, server bus:** `folk:quest { userId, id }` when a favour is done, `folk:raid { state: 'start' | 'won' | 'gone', world, helpers }`.
 
@@ -32,11 +32,13 @@ A part that breaks is reported and left out, the others carry on. Names that tra
 
 - `bodies.js` draws all of them in at most three draw calls: near ones with a face, far ones, and the things they carry. `looks.js` makes the outline and the colours out of one number: never grey, a hat or a bag for one in three. `moves.js` holds the poses.
 - `stage.js` is what all have in common: they step aside, look up and nod once, are left out where the camera does not look, and one at a time can be spoken to. A scene only says who should be where. `plays.js` has the scenes of the terrace, `town.js` those of the streets, `../life/passers.js` those who walk from door to door.
-- `words.js` holds what they say. A line about a place has to be true, and the comment beside it names the file its fact comes from: whoever changes that file looks here. "Say hello" has rank -140, so low that it loses to anything else within reach, also when one looks straight at the stranger.
+- `words.js` holds what they say. A line about a place has to be true, and the comment beside it names the file its fact comes from: whoever changes that file looks here. "Say hello" has rank -140, so low that it loses to anything else within reach, also when one looks straight at the stranger. Whoever is greeted turns, lifts a hand and speaks at once, also when they were just about to go; words that cannot be seen over their head stand in the caption strip.
 - `neighbours.js` holds the timetable of the ring line and the lengths of the band's tunes once more, because modules do not import from each other; `test/life.test.js` compares both with the originals.
 - Two things are for the server to decide: the jump from the terrace, because it should be seen by whoever has just arrived (`folk.looks`, then `folk.cue`), and whether real players need the room. The way to a new place goes into `server/terrace/places.js`; whoever changes it raises `FORM` in `server/life.js`.
 
 **A meter and its door:** the meter stands beside the right post, its dial 1.2 m from the opening, and is the only solid thing of Amalgam. Within `REACH.work` the use key belongs to it whichever way one looks (`atMeter` in `shared/raid.js`), its mark hangs over the meter and not over the door, and for `TIME.work` after a press, also one that came too late to count, the server does not let whoever pressed through that door, on foot or with the key. Everybody else walks in as always. Whoever was refused on foot has to be 2.2 m away from the door once before it takes them again (`core.doors`); the refusal says so. On an upright phone the dial stays above the prompt (`fit` in `client/raid/needle.js`). The small meter of a first visit has the key within `REACH.bolt` whichever way one looks, also right before the opening and behind it: a newcomer walks up to the door, and there the same key would carry them away.
+
+**The key rests** (`client/raid/rest.js`): with the last bolt of a hood it has no meaning and no sign for three seconds, for everybody who stands at that door; the same after a bag, and for two and a half seconds when the man whose cord one was about to pull walks off or turns. Then a press only asks the server, which says why the bag cannot be had. Another meter or bag may have the key a little earlier, the door never, and walking in stays possible. The kernel looks for the next target only at every fourth picture, so the action `folk.rest` holds the key until then: a friend who had "Step through" before their eyes stays as well. `chances` in the same file says what can be done at a meter from where one stands, for the line of a raid and of the great evening. In the dark of that evening a bag can be had from `WIDE` instead of `REACH.bag`. Within 4 m of a meter or a bag nothing asks to be stroked (`folk.raid.near()`).
 
 **The grey:** `ash.js` keeps a circle for every hood (14 m) and a small one for every Collector at work (5 m), and one pass over the picture (`folk.ash`, order 210) asks the depth what lies in them. It runs only while a circle is in the picture. `hood(id, [x, y, z], fresh)`, `man(id, place)`, `drop(id, wave)`; with `wave` the colour runs back out of the door in under a second, always at the same pace, so that one sees it go by. With less movement or without flashing light it only fades. Whoever stands in the ash hears `folk:hush` instead of the city.
 
@@ -48,13 +50,13 @@ A part that breaks is reported and left out, the others carry on. Names that tra
 
 **Props:** `folk:meter`, `folk:bell`, `folk:tray`, `folk:plaque`, `folk:bench`, `folk:crack`, `folk:grain`, `folk:pigeons`, `folk:cat`, `folk:moths`, `folk:passers`; the last four can be placed in a world of one's own. **Items:** `folk:bolt`, `folk:sixty` (the small lamp of a great evening, worn at the neck), `folk:pet-<kind>`, `folk:lost-<thing>`.
 
-**Marks in Overglass:** `folk-<place>` for all fourteen, `amalgam-office`, `portal`, `mirror`, `lookout`. A missing mark means that one person less stands there, or that a favour which needs it is not asked.
+**Marks in Overglass:** `folk-<place>` for all fourteen, `amalgam-office`, `portal`, `mirror`, `lookout`. A missing mark means that one person less stands there, or that a favour which needs it is not asked. On the screen a favour has the kind `favour`, and what a companion has found the kind `lost`. A favour about meters points to the nearest one, and to the office as long as none hangs.
 
 **Keys:** the use key for everything that stands in the world, the number keys for an answer in a talk. Two of its own, both on the same key and only while their card is up: `folk.next` (what comes after a favour) and `folk.pet.next` (bring back what the companion has found).
 
 **Help pages:** `folk:people`, `folk:friends`, `folk:pets`, `folk:raid`, `folk:great`, `folk:life`.
 
-**What the player decides:** a favour is promised with "I will do it" and not before. Coins, bolts, distances, the needle and every hand-over are judged on the server; payments have a key, so none is made twice, and what they are paid for is noted in the same transaction (`test/power-cut.js` looks at that).
+**What the player decides:** a favour is promised with "I will do it" and not before. When the pay of the day is reached, its card says that it pays in friendship today (`folk.payLeft`). Coins, bolts, distances, the needle and every hand-over are judged on the server; payments have a key, so none is made twice, and what they are paid for is noted in the same transaction (`test/power-cut.js` looks at that).
 
 **Cost, measured in the full game on the shared machine (quality 2, 1600x900):** 0.3 to 0.4 ms per frame on the arrival view, 0.5 ms in the ring street among the most people, 0.4 ms at Big Tam's. The people without a name took it there from 0.14, 0.31 and 0.39 ms; on the arrival view they are about 14,000 triangles in three draw calls. 0.20 ms more in a raid. The grey takes 0.23 ms of the graphics chip with three hoods in the picture, and nothing without one. 0.6 ms of a server tick while ways are being looked for, and now and then one tick of 20 to 50 ms while the machine is busy.
 

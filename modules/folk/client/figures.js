@@ -149,7 +149,9 @@ export function create(folk) {
       const pose = { x: 0, y: -1e5, z: 0 }, sign = plates.make({ name: '', kind: 'stranger' }), v = {
         id: `voice.${voices.length}`, kind: 'stranger', pose, look: { tall: 1 }, sign, close: false, avatar: null, d: 1e9, said: '', saidUntil: 0, loud: false,
         tall(k) { v.look.tall = k; },
-        say(text, ms = 4200) { v.said = text; v.saidUntil = folk.now() + ms; sign.text.textContent = text; sign.looked = false; choose(1); },
+        say(text, ms = 4200) { v.said = text; v.saidUntil = folk.now() + ms; sign.text.textContent = text; sign.looked = false; sign.seen = true; choose(1); },      // seen: whoever was spoken to answers in the next frame, not a quarter of a second later; the next look for a wall corrects it
+        /** Can the words be read right now? */
+        get shown() { return sign.on && sign.said; },
         hush() { v.said = ''; v.saidUntil = 0; v.loud = false; plates.choose([...order, ...voices], app.players.all()); },
       };
       voices.push(v);

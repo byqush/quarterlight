@@ -21,6 +21,7 @@ export const TIME = {
   work: 4000,                                 // so long after a press the door of that meter does not take whoever pressed
 };
 export const REACH = { bolt: 3.2, work: 2, bag: 2.7, look: 5 };                    // metres; work: so close to a meter the key is its own, whichever way one looks; look: how far a Collector cares who stands before him
+export const WIDE = { bag: 3.4, look: -0.1 };                                       // the bag in the dark of the great evening: metres, and how far beside the own look it may hang
 export const SLACK = 0.7;                                                          // metres the server forgives, because it sees a body a little later
 
 // ── places at a door, relative to it; its front looks towards +Z ──────────

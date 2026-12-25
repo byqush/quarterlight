@@ -57,6 +57,7 @@ export const ENOUGH = 'That is all I know. Ask the next one, they know something
 
 const TELLS = 3;                              // lines one stranger has before they send you on
 const REST_MS = 1200, WORD_MS = 340, LEAST_MS = 3600;       // before the next press counts, and how long a line stays
+const LOST_MS = 350, REST_OF_IT = 1800;       // so long the bubble may be out of sight before the words stand in the strip below, and how long they stay there at least
 const SHOWN_MS = 45000, REACHED = 9;          // how long the mark of a place stays, and the metres at which it has done its work
 // What the crosshair lies on is worth 1200 to client/kernel/interact.js, and a rank 10. So this rank is below everything else within reach even when one looks straight at a
 // stranger and past the other thing: a door, a companion, and above all a real player, who has -10.
@@ -72,12 +73,13 @@ export function pickLine(part, heard, chance) {
 
 export function createWords({ folk, app, stage, chance }) {
   const heard = new Map(), spot = [0, 0, 0], told = { id: '', n: 0 };
-  let voice = null, last = -REST_MS, sign = null, aloud = null;
+  let voice = null, last = -REST_MS, sign = null, aloud = null, met = null, lost = 0;      // met: whom the prompt means; lost: ms the words have been out of sight, or -1 when they need no strip
 
   const shell = () => app.tryUse('shell');
   /** The bubble hangs over the one who speaks, two steps away. The same words in a strip below it hid that person on a phone, so they are there only for whoever wants captions large, or all of them. */
   function tell(text, ms) {
-    if (!voice || app.settings.get('shell.captions') === 'everything' || app.settings.get('shell.captionSize') > 1) { shell()?.caption?.(text, { who: 'A stranger', ms }); return; }
+    lost = 0;
+    if (!voice || app.settings.get('shell.captions') === 'everything' || app.settings.get('shell.captionSize') > 1) { lost = -1; shell()?.caption?.(text, { who: 'A stranger', ms }); return; }
     if (!aloud) app.ui.root.append(aloud = app.ui.h('p.sr-only', { role: 'status' }));
     aloud.textContent = `A stranger: ${text}`;
   }
@@ -92,7 +94,7 @@ export function createWords({ folk, app, stage, chance }) {
   }
 
   function hello() {
-    const who = stage.target();
+    const who = stage.target() ?? met;                                    // in the moment of the press they may have turned to go, or climbed the railing: they answer all the same
     if (!who) return;
     if (told.id !== who.id) { told.id = who.id; told.n = 0; }
     const line = told.n++ < TELLS ? pickLine(who.part, heard, chance(app.store.get('me')?.id ?? 'somebody', heard.size)) : { text: ENOUGH };
@@ -109,14 +111,20 @@ export function createWords({ folk, app, stage, chance }) {
 
   app.interact.add({
     id: 'folk:stranger', range: 2.9, priority: LAST_OF_ALL, label: 'Say hello', run: hello,
-    at() { const t = stage.target(); if (!t) return null; spot[0] = t.x; spot[1] = t.y + 1.2 * t.look.tall; spot[2] = t.z; return spot; },
+    at() { const t = stage.target(); if (!t) return null; met = t; spot[0] = t.x; spot[1] = t.y + 1.2 * t.look.tall; spot[2] = t.z; return spot; },
     enabled: () => performance.now() - last > REST_MS && !folk.talk?.with?.() && app.player.mode !== 'seat',
   });
+  /** Somebody who walks on, or stands behind a post, is heard out all the same: then the words stand below. */
+  function follow(dt) {
+    if (lost < 0 || !voice?.said) return;
+    lost = voice.shown ? 0 : lost + dt * 1000;
+    if (lost > LOST_MS) { lost = -1; shell()?.caption?.(voice.said, { who: 'A stranger', ms: Math.max(REST_OF_IT, voice.saidUntil - folk.now()) }); }
+  }
   const look = every(500, () => { if (sign && (performance.now() > sign.until || Math.hypot(sign.x - app.player.x, sign.z - app.player.z) < REACHED)) unmark(); });
 
   return {
     /** Every frame, after everybody has been put into their place: the words follow whoever said them. */
-    update(dt) { const m = stage.speaker(); if (m && voice) { voice.pose.x = m.x; voice.pose.y = m.y; voice.pose.z = m.z; } if (sign) look(dt); },
-    clear() { unmark(); voice?.hush(); told.id = ''; },
+    update(dt) { const m = stage.speaker(); if (m && voice) { voice.pose.x = m.x; voice.pose.y = m.y; voice.pose.z = m.z; } follow(dt); if (sign) look(dt); },
+    clear() { unmark(); voice?.hush(); told.id = ''; met = null; },
   };
 }

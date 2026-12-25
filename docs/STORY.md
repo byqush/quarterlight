@@ -69,7 +69,7 @@ Three things are never written: that Ida is dead, what happened to her, and what
 - She built it that way because she could not find the man from the pier. `docs/squads/L13.md`
 - The people of the city hold one each, too. A close friend among them can give it to whoever plays alone. `hunt/server/journal/folk.js`
 - Four quarters wake her last cabinet at the foot of the coin. It asks the one question. `hunt/shared/defs/traces.js`
-- The answer becomes a world, open to everybody, with two names on its stone: hers and the player's. `hunt/shared/defs/traces.js`, `hunt/server/finale/world.js`
+- The answer becomes a world, open to everybody, with two names on its stone, hers and the player's, and below them whoever gave the fourth quarter. `hunt/shared/defs/traces.js`, `hunt/server/finale/world.js`
 - It is an island at the end of dusk. Her coin stands on the rim with three panes lit. The fourth is open, and the sun is in it. `hunt/server/finale/world.js`
 - Both names are on the stone under the tree and in lights below the coin. Her last tape lies beside a bench for two. `hunt/client/finale/place.js`, `hunt/server/finale.js`
 - Five blocks lie ready, each with a word: HOLDS THINGS UP, FORGIVES MISTAKES, LETS THE EVENING IN, GOES BOTH WAYS, SAYS SOMEBODY IS HOME. `hunt/server/finale/world.js`
@@ -247,7 +247,7 @@ Eleven of them remember one small thing that Ida did for them. Nobody has a seco
 - Bo Larkin works in lost property, drives the snail 2, lets others by and says sorry when bumped. `race/shared/defs/drivers.js`
 - Sable Quill is an engraver, drives the swan 11 and the clean line. Whoever drives gold meets her. `race/shared/defs/drivers.js`
 - Pim Okoro is a window dresser, drives the teacup 77 and drifts everywhere to be seen. `race/shared/defs/drivers.js`
-- Whoever comes in ahead of one of them for the first time has the horn of that cart: Merrin's klaxon, Tuck's yawn, Bo's sorry, Sable's glass, Pim's entrance. `race/shared/defs/carts.js`
+- Whoever comes in ahead of one of them for the first time, with a medal of any colour, has the horn of that cart: Merrin's klaxon, Tuck's yawn, Bo's sorry, Sable's glass, Pim's entrance. `race/shared/defs/carts.js`
 
 ### Who dances in The Float
 
@@ -302,6 +302,7 @@ Eleven of them remember one small thing that Ida did for them. Nobody has a seco
 
 - Ida's own arcade hall. The hall with the twelve meters is another one: see Decided. `arcade/server/hall/world.js`
 - It has eight games, and Ida has a score in each. `arcade/README.md`, `shell/shared/tonight.js`
+- She was not good at once: three early scores of hers in every game, from her first evening, her third and after her first week, each with a label. They are goals in a result and never stand on a table. `arcade/shared/defs/goals.js`
 - One machine carries a sheet of paper: OUT OF ORDER. BACK IN A MINUTE. IDA. `arcade/client/hall/broken.js`
 - Behind it runs Line 0. It has no score: she took the counter out, because she wanted one machine that does not wait for you to lose. `hunt/server/traces/book.js` (line-zero)
 

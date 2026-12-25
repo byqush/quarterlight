@@ -16,6 +16,9 @@
 .folk-raid-clock.late { color: var(--ember); }
 .folk-raid-next { color: var(--bulb); }
 
+/* The key rests after the last bolt and after a bag (raid/rest.js): then its sign is away, too. */
+.folk-still [data-hud="interact"] { visibility: hidden; }
+
 /* ── the dial ─────────────────────────────────────────────────────────────────────────────────────────────── */
 .folk-dial { position: absolute; left: 0; top: 0; width: 15rem; padding: 0.7rem 0.7rem 0.6rem; background: var(--ink); border-top: 3px solid var(--ash); border-radius: var(--corner); color: var(--paper); pointer-events: none; box-shadow: 0 4px 18px rgba(3, 4, 10, 0.55); will-change: transform; }
 .folk-dial[hidden], .folk-card[hidden] { display: none; }

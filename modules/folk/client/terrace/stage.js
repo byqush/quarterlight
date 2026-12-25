@@ -2,13 +2,14 @@
 // does not look, and one of them at a time can be spoken to. A scene says where somebody should be; this file says how that looks beside real people.
 import { createBodies } from './bodies.js';
 import { chance, lookOf } from './looks.js';
-import { createPose, during, lookAt } from './moves.js';
+import { createPose, during, lookAt, wave } from './moves.js';
 
 const TAU = Math.PI * 2;
 const SEEN = 95, CLOSE = 0.9;                 // metres from the camera
 const ROOM = 0.95, AHEAD = 2.6, PLACE = 0.72; // metres: kept beside whoever walks past, from where on they step aside, kept around somebody who stands
 const NOTICE = 4.4, FORGET = 8, GLANCE = 2.6; // metres at which somebody is looked at, and at which they are new again; seconds a look lasts
 const REACH = 2.7;                            // metres from which a stranger can be spoken to
+const HAIL = 1.5, FULL_HANDS = 1.5;            // seconds a hand is up for whoever said hello; an elbow bent more than this holds something
 const WALL_MS = 120, LOST_MS = 8000;          // between two looks for a wall at the elbow; after this long out of sight a memory is dropped
 
 export const yawTo = (ax, az, bx, bz) => Math.atan2(ax - bx, az - bz);
@@ -43,7 +44,7 @@ export function createStage({ app, walkers, ground }) {
 
   function memory(id) {
     let m = memories.get(id);
-    if (!m) memories.set(id, m = { id, ox: 0, oz: 0, wx: 0, wz: 0, care: 0, nod: -9, known: false, looked: 0, seen: 0, yaw: NaN, part: '', x: 0, y: 0, z: 0, look: null });
+    if (!m) memories.set(id, m = { id, ox: 0, oz: 0, wx: 0, wz: 0, care: 0, nod: -9, hail: -9, known: false, looked: 0, seen: 0, yaw: NaN, part: '', x: 0, y: 0, z: 0, look: null });
     return m;
   }
 
@@ -123,6 +124,7 @@ export function createStage({ app, walkers, ground }) {
         lookAt(pose, m.yaw, near.x - here.x, near.z - here.z, m.care * 0.9);
         pose.nod += (-0.08 - pose.nod) * m.care * 0.6 + during(now / 1000, m.nod + 0.45, m.nod + 1.05, 0.25) * 0.42;       // looks up, and nods once
       }
+      if (now / 1000 - m.hail < HAIL && !pose.air && pose.elbowR < FULL_HANDS) wave(pose, now / 1000, during(now / 1000, m.hail, m.hail + HAIL, 0.2));
       bodies.put(id, here, look, pose, d);
       if (m === spoken) spokenHere = true;
       if (!mute && there > 0.6 && part) {
@@ -137,7 +139,7 @@ export function createStage({ app, walkers, ground }) {
     /** Whoever stands best to be spoken to, or null: { id, part, look, x, y, z }. */
     target: () => target,
     /** Remembers who speaks, so that their words can follow them; null when they have gone. */
-    speak(m) { spoken = m; spokenHere = true; },
+    speak(m) { spoken = m; spokenHere = true; m.known = true; m.care = 1; m.nod = m.hail = now / 1000; },      // a face and a hand at once
     speaker: () => spoken,
     clear() { memories.clear(); casts.clear(); spoken = target = null; bodies.begin(); bodies.end(); },
   };

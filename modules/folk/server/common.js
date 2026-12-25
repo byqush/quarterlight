@@ -1,7 +1,11 @@
 // What every part gets, as `folk`. The other parts hang on it too: folk.street, folk.talk, folk.pets, folk.life, folk.favours, folk.raid. Frozen: ask the lead.
 import { CITY, HOUSE, MSG, SCHEMA } from '../shared/ids.js';
 
+/** 'one minute', '4 minutes': never less than one, because something is still to wait for. */
+export const minutes = ms => { const n = Math.max(1, Math.ceil(ms / 60000)); return n === 1 ? 'one minute' : `${n} minutes`; };
+
 export function createCommon(k) {
+  const dry = new Map();                                                     // user -> the day on which the economy paid less than it was asked for
   const folk = {
     k,
     isCity: room => Boolean(room?.world.system) && room.world.slug === CITY,
@@ -31,8 +35,14 @@ export function createCommon(k) {
     /** Pays a player through the economy with its daily caps. key: pays once, ever. Answers the coins that arrived. */
     pay(userId, coins, reason, key) {
       if (!(coins > 0)) return 0;
-      try { return k.tryUse('economy')?.reward(userId, { coins }, reason, `folk:${key}`)?.coins ?? 0; } catch (err) { k.log.error('A reward could not be paid', err); return 0; }
+      try {
+        const got = k.tryUse('economy')?.reward(userId, { coins }, reason, `folk:${key}`);
+        if (got?.capped) dry.set(userId, folk.today());
+        return got?.coins ?? 0;
+      } catch (err) { k.log.error('A reward could not be paid', err); return 0; }
     },
+    /** Coins the townsfolk can still pay this player today. payLeft of the economy knows it exactly; without it one knows it from the first pay that came out too small. */
+    payLeft: userId => k.tryUse('economy')?.payLeft?.(userId, 'folk') ?? (dry.get(userId) === folk.today() ? 0 : Infinity),
     /** True while a module runs. */
     has: id => k.modules.list().some(m => m.id === id && m.on),
     dist: (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z),
