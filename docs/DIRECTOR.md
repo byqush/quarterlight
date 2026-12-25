@@ -215,3 +215,9 @@ the director looks at it and saves a version in git.
 - A test of the engine that failed every second time had been right: the shader for the shadow of two-sided things was missing among the samples, and was built in the middle of drawing.
 - The six journeys found one more: since this round the crosshair decides what is used and not the direction of the eyes, and the test tool still turned the eyes to a thing. It puts the crosshair on it now, as a person does (`face` in `tools/drive.mjs`).
 - 2,300 tests in 239 files, all six journeys complete, and the numbers of a quiet machine in `docs/BENCHMARKS.md`.
+
+### The last jury and the readers of the new code (started 2026-12-25, from commit c27e17a)
+
+- On the copy `.tmp/frozen/w4`. Jury: `.tmp/judges2-run.js` (script `.tmp/judges1.js`, arguments `.tmp/judges2-args.json`): the same ten characters as in round 1, played by agents who have seen none of it, then an editor.
+- Readers: `.tmp/readers4.js`: six read everything that was written or changed since commit 782d799, and an opponent for each tries to refute every finding by trying it out.
+- Afterwards one last round of repairs with `.tmp/round5.js`, then the final checks. Nothing new is built any more.
