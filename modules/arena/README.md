@@ -36,9 +36,15 @@ Every part has `create(arena) -> { api?, start? }`, called by `index.js` of its 
 
 **Come along:** whoever pulls the lever of the Pit asks the party and whoever stands near (`server/ring.js`, `arena.ask`): one key, twenty seconds. Whoever has the card of their last visit open reads it there instead. Who was asked does not get the call as well.
 
-**Out of the Pit:** walking out over a lit plate pays the whole take. Whoever is carried out gets half of what they had when the plate was lit last, before the first plate half of the take. So staying after wave 3 costs something when it goes wrong.
+**Out of the Pit:** walking out over a lit plate pays the whole take. Whoever is carried out gets half of what they had when the plate was lit last, before the first plate half of the take. So staying after wave 3 costs something when it goes wrong. Every wave somebody has stood through pays `WAVES.pay` coins on top, which no defeat halves.
+
+**The first times down:** as long as only people are there who have never cleared wave 2, the machines of wave 1 come one by one and those of wave 2 two by two (`GENTLE` in `server/pit.js`).
+
+**Alone with a panel open:** the machines of the Pit wait, two minutes in one wave at most (`Run.read` in `server/pit.js`). Even the shortest look costs five seconds of that, so the menu is no shield.
 
 **One fight at a time:** whoever is in a match of the Ring or the Lot cannot go down into the Pit before it is decided, neither by its lever nor by a card. Two questions never listen to the same key: the younger one waits.
+
+**At the posts of the Ring and the Lot:** whoever has a post behind the crosshair means the post, not the person who stands before it. An offer of theirs moves beside the open card of a person and keeps its keys; where there is no room, as on a phone, it is back when the card closes (`client/rings.js`).
 
 **A place of one's own:** `freeSpot(room, mark)` in `server/spot.js` gives the nearest free place beside a mark, 1.2 m from everybody. Whoever comes out of a fight is put there.
 
@@ -61,7 +67,7 @@ All of them can be changed in the settings, group "Fighting".
 | `arena.bare.strike`, `arena.bare.guard`: the same without a mouse. Signs name them until a mouse has moved, after that whatever struck last decides (`arena.arms.sign`) | [, ] | - | - |
 | `arena.swap`: the other arm | Q | Y | Swap |
 | `arena.first`, `arena.second`: one of the two arms | 1, 2 | - | - |
-| `arena.skip`: next wave now | R | Y | Next |
+| `arena.skip`: next wave now | R | RB | Next |
 | `arena.drop`: lying down, give up | R | Y | on the card |
 | `arena.ring.yes`, `arena.ring.no`: answer in the Ring or the Lot | Y, N | right, left | Yes, No |
 | `arena.ring.again`, `arena.ring.leave` | R, Backspace | RB, - | Again, Leave |

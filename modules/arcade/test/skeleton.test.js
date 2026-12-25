@@ -93,6 +93,16 @@ test('the referee: a page that stood still has lost nothing, a page that is slow
   assert.deepEqual([slow.counts, slow.waited], [false, 0]);
 });
 
+test('the referee: silence between slow stretches is no rest, and rests come to an end', () => {
+  const play = (every, steps, times) => { const r = new Referee(gameOf('tram'), 5, { players: 1 }, 0); for (let i = 1; i <= times; i++) assert.equal(r.take(i * every, i * steps, []), null); return r; };
+  assert.deepEqual([play(2100, 63, 20).counts, play(2100, 63, 20).waited], [false, 0], 'half speed, told only every two seconds');
+  assert.equal(play(2100, 12, 8).counts, true, 'eight looks at another page');
+  assert.equal(play(2100, 12, 20).counts, false, 'the whole run in steps of twelve');
+  const line = new Referee(gameOf('tram'), 5, { players: 1 }, 0);             // three seconds without a line in every ten, then everything at once: nobody has lost anything
+  for (let step = 1; step <= 250; step++) { const sent = step * 200, stuck = sent % 10000 < 3000 ? sent - sent % 10000 + 3000 : sent; assert.equal(line.take(stuck, step * 12, []), null); }
+  assert.ok(line.counts, `${line.behind} ms behind`);
+});
+
 test('the referee: nobody is ahead of the clock, and a run that is much too slow does not count', () => {
   const r = new Referee(gameOf('tram'), 5, { players: 1 }, 1000);
   assert.equal(r.take(1000, 600, []), 'early');

@@ -78,6 +78,7 @@ export function create(arena) {
   k.net.on(MSG.act, { schema: SCHEMA.act, rate: [30, 5], room: true }, ({ player, room }, { arm, how, dir, seen, hits }) => {
     const f = fight.of(player) ?? k.fail('There is no fight here.');
     if (f.state !== 'up') k.fail('Get up first.');
+    f.reads = 0;                                                                // whoever strikes is not reading
     const hand = handOf(f), def = ARMS[arm], { now } = room;
     if (hand.arm !== arm || !def[how]) k.fail('That is not in your hand.');
     const free = over(hand.next, arm), wound = hand.wind && now - hand.wind >= HOLD - EARLY;

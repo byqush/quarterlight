@@ -8,6 +8,8 @@ import { boards, clock } from './rings/board.js';
 import { models } from './rings/models.js';
 
 const ASK = 14;                            // metres round a post within which one is asked whether to join
+const WIDE = 0.65;                         // metres from the middle of a post within which the line of sight has to pass it: its own width and a little
+const ROOM = 23;                           // rem beside the card of a person that an offer needs (.arena-ring-over)
 const AGAIN = 25000;                       // ms after the end in which the key still means "once more"
 const SURE = 4000;                         // ms in which a second press gives the match up
 const CARD = 8000;                         // ms the result stays
@@ -125,23 +127,50 @@ export function create(arena) {
     }
     return null;
   }
+  // Where two wait for a fight they stand in front of the post, and a person in front of it covers it. Whoever has the post behind the crosshair means the post; whoever looks past it at a person beside it means the person.
+  for (const place of PLACES) {
+    app.interact.add({
+      id: `arena.post.${place}`, priority: 10, range: 5, label: 'Put your name down', run: () => open(place), enabled: () => app.player.mode !== 'seat',
+      at() {
+        const m = arena.inYard() && app.store.get('world')?.marks?.[MARK[`${place}Corner`]]?.[0];
+        if (!m) return null;
+        const lens = app.engine.camera.matrixWorld.elements, dx = -lens[8], dz = -lens[10], x = m.x - lens[12], z = m.z - lens[14];       // of the picture: the eyes look at the person in between
+        return x * dx + z * dz > 0 && Math.abs(x * dz - z * dx) < WIDE * Math.hypot(dx, dz) ? [m.x, m.y + 1.4, m.z] : null;
+      },
+    });
+  }
+
   const el = {};
-  let q = null, drawn = '', cardAt = -Infinity;
+  let q = null, drawn = '', cardAt = -Infinity, aside = false;
+  /** The card of a person lies over the line at the top. Where there is room, an offer that runs moves beside it then (on a phone the card fills the screen, and the offer is back when it closes), and its keys go on meaning it. Those of a gamepad belong to the card, and all of them to a question that lies over it. */
+  function beside() {
+    const over = q?.yes && ui.root.querySelector('#panel-player:not([hidden])');
+    return !!over && over.getBoundingClientRect().left > ROOM * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  }
+  const deaf = () => cardUp() || !!ui.root.querySelector('.dialog-back') || (input.device === 'pad' && ui.anyOpen());
+  function stand(over) {
+    if (over && !el.over) ui.root.append(el.over = h('div.arena-ring-over'));
+    const to = over ? el.over : el.home;
+    if (el.box.parentNode !== to) to.append(el.box);
+  }
+  for (const e of ['panel:open', 'panel:close', 'dialog:open', 'dialog:close']) app.bus.on(e, () => queueMicrotask(() => { if (q) look(); }));
   /** A card at the edge of the screen listens to the same two keys. While it is there, ours are its own: the line shows none, and a question that is new waits until the card has been answered. */
   const cardUp = () => { if (ui.root.querySelector('.social-ask')) cardAt = performance.now(); return performance.now() - cardAt < SETTLE; };
-  const line = ui.hud({ id: 'arena.ring.ask', slot: 'top', order: 12, mount(root) { root.append(el.box = h('section.arena-ring-ask', { role: 'status' })); } });
+  const line = ui.hud({ id: 'arena.ring.ask', slot: 'top', order: 12, mount(root) { el.home = root; root.append(el.box = h('section.arena-ring-ask', { role: 'status' })); } });
   line.show(false);
-  const answer = which => { const a = q?.[which]; if (!a) return; app.audio.play('ui:click'); a[1](); look(); };
-  const keyed = (id, [text], which) => h(`button.small${which === 'yes' ? '.good' : '.ghost'}`, { type: 'button', onclick: () => answer(which) }, cardUp() ? null : h('kbd', null, input.glyph(id)), text);
+  const answer = which => { const a = q?.[which]; if (!a) return; app.audio.play('ui:click'); if (which === 'yes' && aside) ui.closeAll(); a[1](); look(); };
+  const keyed = (id, [text], which) => h(`button.small${which === 'yes' ? '.good' : '.ghost'}`, { type: 'button', onclick: () => answer(which) }, deaf() ? null : h('kbd', null, input.glyph(id)), text);
   function look() {
     const busy = cardUp();
     q = question();
     if (q && busy && q.join && q.key !== drawn.split('|')[0]) q = null;
-    const left = q?.until ? clock(q.until - arena.now()) : '', stamp = q ? [q.key, q.text, q.sub, left, q.yes?.[0], busy || input.glyph('arena.ring.yes')].join('|') : '';
+    stand(aside = beside());
+    const left = q?.until ? clock(q.until - arena.now()) : '', stamp = q ? [q.key, q.text, q.sub, left, q.yes?.[0], deaf() || input.glyph('arena.ring.yes')].join('|') : '';
     if (stamp === drawn) return;
     const fresh = q && q.key !== drawn.split('|')[0];
     drawn = stamp;
     line.show(!!q);
+    el.box.hidden = !q;
     ui.root.classList.toggle('arena-asks', !!q?.yes);                  // everybody else can read from it that a badge or an offer has to wait
     if (!q) return;
     el.box.className = `arena-ring-ask is-${q.title === 'THE LOT' ? 'lot' : 'ring'}`;
@@ -149,9 +178,9 @@ export function create(arena) {
     if (fresh && q.yes) play('ask');
     if (fresh && q.yes && mine() && ui.anyOpen() && !panel.isOpen) ui.toast(q.text);          // behind an open panel nobody reads the line at the top
   }
-  const asked = which => () => !!q?.[which] && !ui.anyOpen() && !cardUp();
-  input.action('arena.ring.yes', { label: 'Say yes in the Ring or the Lot', group: 'Fighting', keys: ['KeyY'], pad: 'Right', priority: -5, when: asked('yes'), touch: { label: 'Yes', order: 20 } }, { down: () => answer('yes') });
-  input.action('arena.ring.no', { label: 'Say no in the Ring or the Lot', group: 'Fighting', keys: ['KeyN'], pad: 'Left', priority: -5, when: asked('no'), touch: { label: 'No', order: 21 } }, { down: () => answer('no') });
+  const asked = which => () => !!q?.[which] && (!ui.anyOpen() || aside) && !deaf();
+  input.action('arena.ring.yes', { label: 'Say yes in the Ring or the Lot', group: 'Fighting', keys: ['KeyY'], pad: 'Right', priority: -5, allowInUi: true, when: asked('yes'), touch: { label: 'Yes', order: 20 } }, { down: () => answer('yes') });
+  input.action('arena.ring.no', { label: 'Say no in the Ring or the Lot', group: 'Fighting', keys: ['KeyN'], pad: 'Left', priority: -5, allowInUi: true, when: asked('no'), touch: { label: 'No', order: 21 } }, { down: () => answer('no') });
 
   // ── once more, and giving up ────────────────────────────────────────────
   const fights = () => { const c = current(); return c && arena.me().bout === c[1].bout && c[1].phase !== 'over' ? c : null; };

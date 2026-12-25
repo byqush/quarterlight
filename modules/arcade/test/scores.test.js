@@ -8,7 +8,9 @@ import { GAMES, gameOf } from '../shared/games/index.js';
 import { HZ } from '../shared/sim.js';
 import { Tape } from '../shared/tape.js';
 import { PAY, PRIZES, SHOP } from '../shared/defs/prizes.js';
+import { GOALS } from '../shared/defs/goals.js';
 import { live } from '../server/scores.js';
+import { worthOf } from '../server/scores/tickets.js';
 import { server, sleep } from '../../../tools/testkit.mjs';
 
 const DATA = path.resolve(`.tmp/w16-4/data-${process.pid}`), DAY = 86400000, PASSWORD = 'lanterns at noon';
@@ -107,6 +109,19 @@ test('the same run never pays twice, and a better run pays more', () => {
   assert.ok(paid.tickets > small.tickets, `${paid.tickets} against ${small.tickets}`);
   assert.deepEqual([again.tickets, again.counted], [0, false]);
   assert.equal(tickets(ann) - had, paid.tickets);
+});
+
+test('no points, no tickets; below Ida\'s first evening one to five that grow with the score, and never less for more', () => {
+  for (const game of GAMES) {
+    const first = GOALS[game.id].steps[0][0], worth = (score, more) => worthOf({ mode: 'solo', score, frames: 40 * HZ }, game, more);
+    assert.deepEqual([worth(0), worth(0, { best: true }), worth(1, { best: true }), worth(first / 2), worth(first - 1)], [0, 0, 1, 3, 5], game.id);
+    for (let score = 1, before = 0; score <= game.ida; score += Math.ceil(first / 50)) {
+      const now = worth(score);
+      assert.ok(now >= before, `${game.id}: ${score} points pay ${now}, fewer paid ${before}`);
+      before = now;
+    }
+    assert.ok(worth(first, { best: true }) > 5, game.id);
+  }
 });
 
 test('the limit of the day holds and is told in words; after midnight there is more', () => {

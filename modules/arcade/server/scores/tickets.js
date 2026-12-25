@@ -2,12 +2,15 @@
 // Things are never capped by economy.reward, only coins are: the daily limit for tickets is kept here, read from the runs that were written down.
 import { TICKET } from '../../shared/ids.js';
 import { HZ } from '../../shared/sim.js';
+import { GOALS } from '../../shared/defs/goals.js';
 import { PAY } from '../../shared/defs/prizes.js';
 
 /** Tickets for a run before the limit of the day. best: the own best was improved, record: a new top line. */
 export function worthOf(run, game, { best = false, record = false } = {}) {
   if (run.mode === 'versus') return run.frames < PAY.versusAfter * HZ ? 0 : run.won === true ? PAY.won : PAY.played;
   if (!(run.score > 0)) return 0;
+  const early = GOALS[game.id]?.steps[0][0] ?? 0;
+  if (run.score < early) return Math.ceil(PAY.run * run.score / early);
   return PAY.run + Math.min(PAY.skillMost, Math.floor(PAY.skill * run.score / game.ida)) + (best ? PAY.best : 0) + (record ? PAY.record : 0);
 }
 

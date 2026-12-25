@@ -10,6 +10,8 @@ export const PX = { w: 160, h: 120, strip: 20 };
 const TALL = PX.h + 2 + PX.strip;
 const WALL = 0.045;                                  // thickness of the sides
 
+const LIT = 0.6;                                     // how strongly a glass shines; twice that while it waits for one's coin
+
 /** The outline of a side, [z, y]. */
 const SIDE = [[-0.47, 0], [0.33, 0], [0.36, 0.05], [0.36, 0.76], [0.48, 0.87], [0.48, 0.95], [0.3, 1.03], [0.19, 1.6], [0.37, 1.65], [0.355, 1.86], [-0.28, 1.88], [-0.47, 1.74]];
 const TOP = 1.875;
@@ -155,7 +157,7 @@ export function createModel(app) {
       for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (top + (uv.getY(i) ? 0 : high)) / TALL);
       return p;
     }
-    const lit = kit.mat({ own: true, map: tex, glow: '#ffffff', glowPower: 0.6, rough: 0.25 }), face = kit.join(kit.group(
+    const lit = kit.mat({ own: true, map: tex, glow: '#ffffff', glowPower: LIT, rough: 0.25 }), face = kit.join(kit.group(
       put(new THREE.Mesh(glass, lit), onGlass(layout, 0, 0, 0.002), [-LEAN, 0, 0]), put(new THREE.Mesh(strip, lit), onGlass(layout, 0, layout.strip.up, 0.002), [-LEAN, 0, 0])));
 
     const view = kit.group(...kit.join(body).children.slice(), ...kit.join(print).children.slice(), ...face.children.slice());
@@ -164,15 +166,24 @@ export function createModel(app) {
   }
 
   // ── the coins on the glass ──────────────────────────────────────────────
-  /** Puts n coins on the ledge. They cost one more draw call, and only while somebody waits. */
-  function coins(view, n, kit) {
+  /** Puts n coins on the ledge. They cost one more draw call, and only while somebody waits. glows: the glass and the place of the next one are lit, which costs another. */
+  function coins(view, n, kit, glows = false) {
     const a = view.userData.arcade;
     if (a.coins) { app.engine.dispose(a.coins); a.coins = null; }
-    if (!n) return null;
+    a.glows = glows;
+    a.mat.glowPower = glows ? LIT * 2 : LIT;
+    if (!n && !glows) return null;
     const gold = kit.mat({ color: '#ffc24d', rough: 0.35 }), deep = kit.mat({ color: '#a8691c', rough: 0.35 }), all = kit.group();
     for (let i = 0; i < n; i++) {
       const at = onGlass(a.layout, a.layout.glass[0] / 2 - 0.05 - i * 0.078, -a.layout.glass[1] / 2 + 0.026, 0.02);
       all.add(put(kit.cyl(0.034, 0.034, 0.009, gold, null, 20), at, [Math.PI / 2 - LEAN - 0.12, 0, 0]), put(kit.cyl(0.023, 0.023, 0.0105, deep, null, 14), at, [Math.PI / 2 - LEAN - 0.12, 0, 0]));
+    }
+    if (glows) {
+      const lamp = kit.mat({ color: '#ffc24d', glow: '#ffc24d', glowPower: 2.4, rough: 0.5 }), [gw, gh] = a.layout.glass, half = a.layout.w / 2 - WALL - 0.02, top = 0.37, tall = top + gh / 2;
+      all.add(put(new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.007, 6, 24), lamp), onGlass(a.layout, gw / 2 - 0.05 - n * 0.078, 0.036 - gh / 2, 0.02), [-LEAN, 0, 0]));
+      // Two people stand before the glass and cover it and the ledge. Round the whole front it is seen over their heads and beside them.
+      for (const s of [-1, 1]) all.add(put(kit.box(0.036, tall, 0.014, lamp, null, { bevel: 0 }), onGlass(a.layout, s * half, top - tall / 2, 0.012), [-LEAN, 0, 0]));
+      all.add(kit.box(half * 2 + 0.1, 0.04, 0.03, lamp, [0, 1.638, 0.362], { bevel: 0 }));         // under the sign: the hood hides the upper edge of the glass from above
     }
     a.coins = kit.join(all);
     view.add(a.coins);

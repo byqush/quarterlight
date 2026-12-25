@@ -10,13 +10,13 @@ const CARD_MS = 1000;
 const REST_MS = 900;                       // after the buttons have moved a click counts for nothing: it was meant for the one that stood there before
 const SETTLE = 600;                        // ms after a question of the Ring or the Lot in which no card comes: its keys are the same, and the last press was meant for that question
 const SOON_MS = 2500;                      // a card with less time than this left is not shown any more
-const NONE = { phase: 'open', wave: 0, until: 0, left: 0, total: 0, people: 0, ready: [], boss: null, best: null };
+const NONE = { phase: 'open', wave: 0, until: 0, left: 0, total: 0, people: 0, ready: [], boss: null, best: null, waits: 0 };
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const clamp01 = v => Math.min(1, Math.max(0, v));
 
 export function create(arena) {
   const { app } = arena, { h, icon } = app.ui;
-  let state = NONE, take = 0, result = null, out = 0, wasIn = false, kept = false, timer = 0, unmark = null;      // kept: the take came before this page knew that it is down there
+  let state = NONE, take = 0, sure = 0, result = null, out = 0, wasIn = false, kept = false, reads = false, timer = 0, unmark = null;      // sure: the coins for cleared waves. kept: the take came before this page knew that it is down there. reads: the server knows that a panel is open
 
   const inPit = () => { const me = arena.me(); return !!me.bout && me.kind === 'pit'; };
   const watching = () => arena.inYard() && !arena.me().bout && Math.hypot(app.player.x - PIT.cx, app.player.z - PIT.cz) < SEEN;
@@ -38,15 +38,15 @@ export function create(arena) {
     const mine = inPit(), show = state.phase !== 'open' && (mine || watching());
     if (show !== on) hud.show(on = show);
     if (!show) return;
-    const { phase, wave } = state, secs = Math.max(0, Math.ceil((state.until - arena.now()) / 1000)), pause = phase === 'rest' || phase === 'plate', next = wave + 1;
+    const { phase, wave } = state, secs = Math.max(0, Math.ceil((state.until - arena.now()) / 1000)), pause = phase === 'rest' || phase === 'plate', next = wave + 1, waits = Math.max(0, Math.ceil((state.waits - arena.now()) / 1000));
     box.dataset.phase = phase;
     write(title, phase === 'won' ? 'ALL TEN' : pause ? (wave ? `WAVE ${wave} CLEARED` : 'GET READY') : `WAVE ${wave}`);
     write(line, phase === 'won' ? 'Not one machine is left. The lift takes you up.'
       : pause ? `${WAVES.boss[next] === 'magnet' ? 'The Magnet comes' : WAVES.boss[next] === 'press' ? 'The Press comes' : `Wave ${next} comes`} in ${secs}`
-        : state.boss && state.left === 1 ? `Only ${state.boss === 'magnet' ? 'the Magnet' : 'the Press'} is left` : `${count(state.left, 'machine')} left`);
+        : waits ? `The machines wait, ${Math.floor(waits / 60)}:${String(waits % 60).padStart(2, '0')}` : state.boss && state.left === 1 ? `Only ${state.boss === 'magnet' ? 'the Magnet' : 'the Press'} is left` : `${count(state.left, 'machine')} left`);
     bulbs.forEach((b, i) => { b.dataset.state = i + 1 < next || phase === 'won' ? (i + 1 === wave && phase === 'wave' ? 'now' : 'lit') : ''; });
     purse.hidden = !mine;
-    write(coins, String(take));
+    write(coins, String(take + sure));
     const ready = state.ready.includes(arena.me().id), up = arena.me().state === 'up';
     skip.hidden = !(mine && pause && up && secs > 1);
     if (!skip.hidden) {
@@ -56,9 +56,10 @@ export function create(arena) {
       write(skipWord, ready ? `Waiting, ${state.ready.length} of ${state.people} ready` : phase === 'plate' ? 'Stay, next wave now' : 'Next wave now');
     }
     more.hidden = !(mine && phase === 'plate');
-    if (!more.hidden) write(more, out ? 'Stay on it. You are about to go up.' : take ? `Stand on the lit plate to leave with all ${count(take, 'coin')}. If you stay and your light goes out, you keep ${Math.floor(take / 2)}.` : 'Stand on the lit plate if you want to leave.');
+    if (!more.hidden) write(more, out ? 'Stay on it. You are about to go up.' : take + sure ? `Stand on the lit plate to leave with all ${count(take + sure, 'coin')}. If you stay and your light goes out, you keep ${Math.floor(take / 2) + sure}.` : 'Stand on the lit plate if you want to leave.');
   }
-  app.input.action('arena.skip', { label: 'The Pit: next wave now', group: 'Fighting', keys: ['KeyR'], pad: 'Y', priority: 15, when: () => on && !skip.hidden && !skip.disabled, touch: { label: 'Next', order: 5 } }, { down: () => send({ do: 'skip' }) });
+  // RB on the pad: Y changes the arms, and that is what one does in a pause
+  app.input.action('arena.skip', { label: 'The Pit: next wave now', group: 'Fighting', keys: ['KeyR'], pad: 'RB', priority: 15, when: () => on && !skip.hidden && !skip.disabled, touch: { label: 'Next', order: 5 } }, { down: () => send({ do: 'skip' }) });
 
   // ── what happens ────────────────────────────────────────────────────────
   const middle = [PIT.cx, PIT_FLOOR + 1, PIT.cz];
@@ -98,17 +99,18 @@ export function create(arena) {
     draw();
   }
   app.net.on(TELL.pit, d => {
-    if (d.what === 'take' && !d.got) { take = d.n; kept = !wasIn; draw(); }
-    else if (d.what === 'take') { take = d.n; app.audio.play('arena:pit-coin'); app.fx.label(`+${d.got}`, [app.player.x, app.player.y + 2.1, app.player.z], { color: '#ffd27a', size: 0.34 }); draw(); pop(purse); }
+    if (d.what === 'take') { take = d.n; sure = d.sure; }
+    if (d.what === 'take' && !d.got) { kept = !wasIn; draw(); }
+    else if (d.what === 'take') { app.audio.play('arena:pit-coin'); app.fx.label(`+${d.got}`, [app.player.x, app.player.y + (d.got < WAVES.pay ? 2.1 : 2.55), app.player.z], { color: '#ffd27a', size: 0.34 }); draw(); pop(purse); }
     else if (d.what === 'plate') rise(d.until);
     else if (d.what === 'result') { result = d; if (d.how !== 'out' && arena.inYard() && (d.wave || d.broke)) { clearTimeout(timer); timer = setTimeout(show, CARD_MS); } }
   });
 
   /** Going down and coming up. */
   function moved(is) {
-    wasIn = is;
+    wasIn = is; reads = false;
     if (is) {
-      if (!kept) take = 0;
+      if (!kept) take = sure = 0;
       kept = false; result = null;
       clearTimeout(timer);
       app.ui.closeAll();
@@ -126,19 +128,21 @@ export function create(arena) {
     if ((tick += dt) < 0.2) return;
     tick = 0;
     askNext();
+    // With a panel open one cannot step aside: the server hears of it, and lets the machines of somebody alone wait. What did not get through is said again.
+    if (is && app.ui.anyOpen() !== reads) { reads = app.ui.anyOpen(); app.net.request(MSG.pit, { do: reads ? 'read' : 'look' }).catch(() => { reads = null; }); }
     if (state.phase !== 'open' || on) draw();
   }, 720);
   app.bus.on('world:enter', () => { changed(app.store.get('state')?.[STATE.pit], true); });
-  app.bus.on('world:leave', () => { clearTimeout(timer); if (card.isOpen) card.close(); state = NONE; take = 0; out = 0; result = null; unmark = null; wasIn = kept = false; hud.show(on = false); });
+  app.bus.on('world:leave', () => { clearTimeout(timer); if (card.isOpen) card.close(); state = NONE; take = sure = out = 0; result = null; unmark = null; wasIn = kept = false; hud.show(on = false); });
 
   // ── what one goes home with ─────────────────────────────────────────────
   /** What the coins of this visit became, in a sentence. */
   function money(d) {
     if (d.paid === null) return d.take ? `You broke machines worth ${count(d.take, 'coin')}.` : '';
     if (d.capped) return `${count(d.paid, 'coin')} for you. The Pit pays again after midnight.`;
-    if (!d.take) return '';
-    return d.how === 'walked' || d.how === 'won' || d.how === 'over' ? `${count(d.paid, 'coin')} for you, all of your take.`
-      : `${count(d.paid, 'coin')} for you, half of ${d.plate == null ? `your take of ${d.take}` : `the ${d.plate} you had at the last plate`}.`;
+    const waves = d.sure ? `${d.sure} for the ${d.sure > WAVES.pay ? 'waves' : 'wave'} you cleared` : '', whole = d.how === 'walked' || d.how === 'won' || d.how === 'over';
+    const part = !d.take ? '' : whole ? 'all of your take' : `half of ${d.plate == null ? `your take of ${d.take}` : `the ${d.plate} you had at the last plate`}`;
+    return waves || part ? `${count(d.paid, 'coin')} for you${waves ? ':' : ','} ${[waves, part].filter(Boolean).join(', and ')}.` : '';
   }
   /** The one next thing. */
   function ahead(d) {
@@ -146,6 +150,7 @@ export function create(arena) {
     if (d.together) return 'All are up again. Go down together?';
     if (d.how === 'won') return 'Bring somebody next time. More people, more machines, and everybody has a take of their own.';
     if (d.late) return d.wave < 10 ? 'Wave 10 is the Press.' : 'The machines are already being put together again.';        // where one may begin stands on the button
+    if (!d.wave && d.paid !== null && !d.capped) return `Every wave you clear pays ${WAVES.pay} coins, and those are yours whatever happens next.`;
     if (d.wave < 3) return 'After wave 3 the plate in the middle is lit. Then you may walk out with everything.';
     return 'Wave 5 is the Magnet.';
   }
@@ -168,7 +173,7 @@ export function create(arena) {
       h('div.arena-pit-head', null, h('span', null, 'CONTINUE?'), h('span', null, '0 COINS, ALWAYS')),
       h('div.arena-pit-body', null,
         h('h2', null, d.how === 'won' ? 'All ten waves' : d.wave ? `${count(d.wave, 'wave')} cleared` : 'No wave cleared yet'),
-        d.paid !== null && d.take ? h('div.arena-pit-pay', null, h('i', { 'aria-hidden': 'true' }), h('b', null, String(d.paid))) : null,
+        d.paid !== null && (d.take || d.sure) ? h('div.arena-pit-pay', null, h('i', { 'aria-hidden': 'true' }), h('b', null, String(d.paid))) : null,
         pays ? h('p', null, pays) : null,
         h('div.arena-pit-facts', null, row('Machines broken by you', String(d.broke)), row(d.record ? 'New best' : 'Your best', d.best ? `wave ${d.best}` : 'none yet', d.record ? 'is-record' : '')),
         h('p.arena-pit-next', null, icon('arrow-right', 20), h('span', null, ahead(d))),

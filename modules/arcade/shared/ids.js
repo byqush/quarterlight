@@ -29,7 +29,7 @@ export const MSG = {
   watch: 'arcade.watch',                              // { id, run? } the tape of the run that is on, for somebody who comes later. run: my own; when it is over, was says what the house wrote down
   tables: 'arcade.tables',                            // { game } the tables of one game
   // from the server
-  ring: 'arcade.ring',                                // to the party and whoever is near: { key: prop id, game, by, seconds } somebody begins at a machine for two; { key, off: true } too late
+  ring: 'arcade.ring',                                // to the party and whoever is near: { key: prop id, game, by, seconds } somebody begins at a machine for two; { key, off: true, taken? } too late; taken: the sentence when somebody else was quicker
   begin: 'arcade.begin',                              // to both players: a run for two starts, the same shape as the answer of play
   live: 'arcade.live',                                // to everybody near: { id, run, upto, keys: [[side, frame, keys]] }
   result: 'arcade.result',                            // to whoever has played

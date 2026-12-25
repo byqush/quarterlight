@@ -5,7 +5,7 @@ import { createPlace } from './place.js';
 
 const WAIT_MS = 900;                                          // first the burst and the way up, then the card
 const LINE_MS = 6000;                                         // how long the short form stays, in a fight that goes on
-const REST_MS = 900;                                          // after the words of the buttons have changed a press counts for nothing: it was meant for the ones before
+const REST_MS = 900;                                          // after the buttons have moved a click counts for nothing: it was meant for the one that stood there before
 const SHORT = new Set(['ring', 'lot', 'court']);              // here a round follows, or their own result: a card would stand in the way
 
 /** By kind of blow. A sentence is only here when the machine or the arm really behaves like that (shared/foes.js, shared/arms.js). A blow may bring its own as `word`. */
@@ -50,7 +50,7 @@ export function createOut(arena) {
   }
 
   const step = () => ({ ...FURTHER, ...steps.get(last.bout)?.(last) }), said = next => [next.text, next.label, next.other?.label].join('|');
-  let body = null, shown = '', restUntil = 0;
+  let body = null, shown = '', other = false, restUntil = 0;       // other: a second way to go on stands there
   const card = app.ui.panel({ id: 'arena.out', title: 'Your light went out', icon: 'lightbulb-off', size: 'sm', bare: true, mount(el) { if (last) { body = el; restUntil = 0; draw(step()); } return () => { body = null; }; } });
   /** The friends who are still down there may come up while somebody reads: the card says what is true now. */
   app.bus.on('state', ({ key }) => { if (body && key.startsWith('arena.')) queueMicrotask(follow); });        // the parts that know the next step hear of it first
@@ -58,14 +58,15 @@ export function createOut(arena) {
     if (!body) return;
     const next = step();
     if (said(next) === shown) return;
-    restUntil = performance.now() + REST_MS;
+    if (!!next.other !== other) restUntil = performance.now() + REST_MS;
     draw(next);
   }
   function draw(next) {
     const w = words(last), held = body.contains(document.activeElement);
-    shown = said(next);
-    const go = async run => {
-      if (performance.now() < restUntil) return;
+    shown = said(next); other = !!next.other;
+    // Enter and a gamepad press the button that has the light, wherever it stands now (detail 0). Two friends press at the same moment, and both go down.
+    const go = async (e, run) => {
+      if (e.detail > 0 && performance.now() < restUntil) return;
       app.ui.closeAll();
       try { await run?.(); } catch (err) { app.ui.toast(err.message, { kind: 'warn', ms: 4000 }); }
     };
@@ -78,8 +79,8 @@ export function createOut(arena) {
         h('p.arena-out-next', null, next.text),
         h('div.arena-out-row', null,
           next.run ? h('button.ghost', { onclick: () => app.ui.closeAll() }, next.other ? 'Stay up' : 'Stay up here') : null,
-          next.other ? h('button', { onclick: () => go(next.other.run) }, next.other.label) : null,
-          h('button.primary', { onclick: () => go(next.run), data: { autofocus: '' } }, next.label)))));
+          next.other ? h('button', { onclick: e => go(e, next.other.run) }, next.other.label) : null,
+          h('button.primary', { onclick: e => go(e, next.run), data: { autofocus: '' } }, next.label)))));
     if (held) body.querySelector('.primary').focus();
   }
 

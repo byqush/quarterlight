@@ -143,16 +143,16 @@ test('walking out pays all, being carried out pays half, each once', { timeout: 
     a.teleport(plate.x, plate.y, plate.z, 0);
     await until(() => !arena.fight.of(a), 5000);
     const won = await ann.next(TELL.pit, d => d.what === 'result');
-    assert.deepEqual([won.how, won.take, won.paid, won.others], ['walked', takeA, takeA, 1]);
-    assert.equal(wallet.balance(a.id), before[0] + takeA);
+    assert.deepEqual([won.how, won.take, won.sure, won.paid, won.others], ['walked', takeA, 2 * WAVES.pay, takeA + 2 * WAVES.pay, 1], 'she has stood through two waves');
+    assert.equal(wallet.balance(a.id), before[0] + won.paid);
     assert.ok(a.y > PIT_FLOOR + 8, 'up on the gallery');
 
     const f = arena.fight.of(b); f.safeUntil = 0;
     arena.fight.hurt(f, 500, { kind: 'meter', name: 'Meter' });
     await until(() => !arena.fight.of(b), 5000);
     const lost = await bob.next(TELL.pit, d => d.what === 'result');
-    assert.deepEqual([lost.how, lost.paid], ['out', Math.floor(takeB / 2)]);
-    assert.equal(wallet.balance(b.id), before[1] + Math.floor(takeB / 2));
+    assert.deepEqual([lost.how, lost.paid], ['out', Math.floor(takeB / 2) + WAVES.pay], 'half of the take, and the whole of what the one wave pays');
+    assert.equal(wallet.balance(b.id), before[1] + lost.paid);
     assert.equal(paid.filter(e => /Pit/.test(e.reason)).length, 2, 'once each');
     await until(() => run().phase === 'open' && !run().bout.foes.size);       // the last one has gone: a fresh Pit
     assert.equal(run().bout.closed, false);
@@ -220,11 +220,20 @@ test('whoever stays on after a lit plate risks half of what they could have left
     const before = wallet.balance(ann.me.id);
     falls(ann);
     const lost = await result(ann);
-    assert.deepEqual([lost.take, lost.plate, lost.paid], [30, 15, 7]);
-    assert.equal(wallet.balance(ann.me.id) - before, 7, 'leaving at the plate would have been 15');
+    assert.deepEqual([lost.take, lost.plate, lost.sure, lost.paid], [30, 15, 2 * WAVES.pay, 7 + 2 * WAVES.pay]);
+    assert.equal(wallet.balance(ann.me.id) - before, 7 + 2 * WAVES.pay, 'a defeat halves the take, never what the waves have paid');
+    ann.clear();
+    await ann.request(MSG.pit, { do: 'down' });                                // back in the last moment of a wave, with nothing earned when the plate is lit
+    clear(3);
+    assert.equal(run.visits.get(ann.me.id).plate, null);
+    put(ann, 16);
+    falls(ann);
+    assert.equal((await result(ann)).paid, 8 + WAVES.pay, 'half of what came after it, not nothing');
     put(bob, 64); clear(6); put(bob, 90);
+    const { coins } = arena.k.store.get('global', `fight:${bob.me.id}`);
+    assert.equal(coins, 64 + 4 * WAVES.pay, 'and a crash takes neither away');
     falls(bob);
-    assert.deepEqual([(await result(bob)).paid], [32]);
+    assert.deepEqual([(await result(bob)).paid], [32 + 4 * WAVES.pay]);
   } finally { await stop(); }
 });
 
@@ -284,10 +293,90 @@ test('all ten cleared is all ten cleared, also for whoever does not wait for the
     assert.equal(run.phase, 'won');
     await ann.request('respawn', {});
     const told = await ann.next(TELL.pit, d => d.what === 'result');
-    assert.deepEqual([told.how, told.wave, told.paid], ['won', WAVES.most, 41]);
+    assert.deepEqual([told.how, told.wave, told.paid], ['won', WAVES.most, 41 + WAVES.pay]);
     run.until = room.now;
     await until(() => !arena.fight.of(room.players.get(bob.me.id)));
-    assert.deepEqual(ids.map((id, i) => wallet.balance(id) - before[i]), [41, 41]);
+    assert.deepEqual(ids.map((id, i) => wallet.balance(id) - before[i]), [41 + WAVES.pay, 41 + WAVES.pay]);
+  } finally { await stop(); }
+});
+
+test('whoever has never cleared wave 2 meets one machine at a time, then two, on every visit until then', { timeout: 60000 }, async () => {
+  const { room, arena, ann, bob, stop } = await yard();
+  try {
+    const run = () => room.data.arenaPit, out = () => arena.foes.count(run().bout), fight = arena.fight, wave = async () => { run().until = room.now; await until(() => run().phase === 'wave' && out()); };
+    const home = async () => { for (const c of [ann, bob]) { const p = room.players.get(c.me.id); if (fight.of(p)) run().up(p, 'left'); } await until(() => run().phase === 'open'); };
+    await ann.request(MSG.pit, { do: 'down' });
+    await wave();
+    const all = run().total;
+    assert.equal(all, 3); assert.equal(out(), 1);
+    await sleep(500);
+    assert.equal(out(), 1, 'the next one waits behind its shutter');
+    for (let left = all - 1; left > 0; left--) {
+      fight.hurt([...run().bout.foes][0], 9999, { by: fight.of(room.players.get(ann.me.id)) });
+      await until(() => run().left === left && out() === 1);
+    }
+    await home();
+    await ann.request(MSG.pit, { do: 'down' });
+    await wave();
+    assert.equal(out(), 1, 'a defeat takes nothing of that away');
+    run().queue.length = 0; for (const foe of [...run().bout.foes]) fight.hurt(foe, 9999, { by: fight.of(room.players.get(ann.me.id)) });
+    await until(() => run().phase === 'rest' && run().wave === 1);
+    await wave();
+    assert.deepEqual([run().wave, run().total, out()], [2, 4, 2], 'two by two in the second wave');
+    await home();
+    arena.k.store.set(`user:${ann.me.id}`, 'pitBest', 2);
+    await ann.request(MSG.pit, { do: 'down' });
+    await wave();
+    assert.equal(out(), all, 'whoever knows them gets all at once');
+    await home();
+    // Bob is new, Ann is not: she brings the ordinary wave with her, also when she comes later.
+    await bob.request(MSG.pit, { do: 'down' });
+    await wave();
+    assert.equal(out(), 1);
+    await ann.request(MSG.pit, { do: 'down' });
+    await until(() => !run().queue.length);
+    assert.equal(out(), all);
+  } finally { await stop(); }
+});
+
+test('alone with a panel open the machines wait: two minutes in one wave, and never for two people', { timeout: 60000 }, async () => {
+  const { room, arena, ann, bob, stop } = await yard();
+  try {
+    arena.k.store.set(`user:${ann.me.id}`, 'pitBest', 2);
+    const run = () => room.data.arenaPit, a = room.players.get(ann.me.id), say = what => ann.request(MSG.pit, { do: what }), waits = () => room.state.get(STATE.pit).waits, blow = f => arena.fight.hurt(f, 5, { kind: 'meter', name: 'Meter' }).res;
+    await say('down');
+    await say('read');                                                         // opened in the pause: it counts from the first moment of the wave
+    assert.equal(waits(), 0, 'in a pause there is nothing to hold');
+    run().until = room.now;
+    await until(() => run().phase === 'wave' && run().bout.foes.size);
+    const f = arena.fight.of(a); f.safeUntil = 0; f.hp = 60; f.hurtAt = room.now;
+    await until(() => waits() > room.now);
+    assert.ok(waits() <= room.now + 120000);
+    assert.equal(blow(f), 'safe');
+    const where = () => [...run().bout.foes].map(t => `${t.x.toFixed(1)} ${t.z.toFixed(1)}`).join();
+    await sleep(1500);
+    const stood = where();
+    await sleep(1000);
+    assert.equal(where(), stood, 'they stand still');
+    await say('look');
+    assert.equal(waits(), 0); assert.equal(blow(f), 'hit', 'and go on when it is closed');
+    assert.ok(run().spent >= 5000, 'the shortest look has its price: a menu is no shield');
+    run().spent = 119500;
+    await say('read');
+    assert.equal(blow(f), 'safe');
+    await until(() => waits() === 0);
+    assert.equal(blow(f), 'hit', 'two minutes are over, whatever is open');
+    await say('look'); await say('read');
+    assert.equal(blow(f), 'hit', 'and there are no more in this wave');
+    run().spent = 0;
+    await say('read');
+    assert.equal(blow(f), 'safe');
+    await bob.request(MSG.pit, { do: 'down' });
+    assert.equal(blow(f), 'hit', 'nobody holds the machines of somebody else');
+    run().up(room.players.get(bob.me.id), 'left');
+    assert.equal(blow(f), 'safe', 'alone again, and it is still open');
+    await ann.request(MSG.act, { arm: 'lever', how: 'light', dir: [0, 0, -1], seen: 0, hits: [] });
+    assert.equal(blow(f), 'hit', 'whoever strikes is not reading');
   } finally { await stop(); }
 });
 

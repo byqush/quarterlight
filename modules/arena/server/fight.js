@@ -50,6 +50,7 @@ class Fighter extends Target {
     super(bout, { id: player.id, side, kind: 'player', name: player.name, r: 0.35, h: 1.8, hp: FULL });
     this.player = player; this.hp = hp; this.foe = false; this.lift = null; this.until = 0; this.told = -1;
     this.away = 0; this.spared = SPARED;  // when the line broke, and how long that may still protect
+    this.reads = 0;                       // until when somebody alone is left in peace who has a panel open (pit.js)
     this.absent = 0;                      // when the page was closed: `player` is the body that has gone, until a new one comes
   }
   /** To another place; a body that has gone only remembers it. */
@@ -58,7 +59,8 @@ class Fighter extends Target {
   get y() { return this.player.y; }
   get z() { return this.player.z; }
   at(ms) { return this.player.at(ms); }
-  get lost() { return this.away > 0 && this.now - this.away < this.spared; }
+  /** Not here at the moment: machines look past them, and nothing hurts. */
+  get lost() { return this.now < this.reads || (this.away > 0 && this.now - this.away < this.spared); }
 }
 
 class Foe extends Target {
@@ -293,7 +295,7 @@ export function create(arena) {
         } else if (now >= f.until && !f.lost) fight.out(f);
         return;
       }
-      if (f.state === 'up' && !f.away && f.bout.def.mend !== false && f.hp < f.max && now - f.hurtAt > TIME.mendAfter) { f.hp = Math.min(f.max, f.hp + MEND * dt); if (slow) fight.tell(f); }
+      if (f.state === 'up' && !f.away && now >= f.reads && f.bout.def.mend !== false && f.hp < f.max && now - f.hurtAt > TIME.mendAfter) { f.hp = Math.min(f.max, f.hp + MEND * dt); if (slow) fight.tell(f); }
     },
     letGo(f) { if (!f.lift) return; f.lift = null; f.until = Math.max(f.until, f.now + 1500); f.player.extra({ [EXTRA.lift]: null, [EXTRA.until]: f.until }); },
 

@@ -165,6 +165,20 @@ test('Night Watch asks: who stands near may come with one key, is asked again af
   assert.equal(cat.got('arcade.ring').length, 0, '"Not now" counts for a while');
 });
 
+test('two are asked and one is quicker: the other reads it at once, also when the yes was already on its way', { timeout: 30000 }, async t => {
+  const { people: [ann, bob, cat], id, stand } = await hall(t, ['Ann', 'Bob', 'Cat'], 'watch'), words = 'Bob was quicker. Come and watch, or put your coin on the glass.';
+  stand('Bob', 6); stand('Cat', 7);
+  await ann.request('arcade.play', { id });
+  await until(() => cat.got('arcade.ring').length === 1, 3000, 'both are asked');
+  cat.clear();
+  assert.equal((await bob.request('arcade.join', { id })).way, 'join');
+  await until(() => cat.got('arcade.ring').length === 1, 3000, 'her question ends');
+  assert.deepEqual(cat.got('arcade.ring')[0], { key: id, off: true, taken: words });
+  await assert.rejects(cat.request('arcade.join', { id }), err => err.message === words);
+  stand('Cat');
+  assert.deepEqual(await cat.request('arcade.play', { id }), { way: 'next', place: 1 }, 'and her coin lies on the glass');
+});
+
 test('everybody sees the same run: the tape of a watcher ends in the state of the server', { timeout: 60000 }, async t => {
   const { people: [ann, bob], id, runs } = await hall(t, ['Ann', 'Bob'], 'rings');
   const run = await begins(ann, id), mine = new Tape(gameOf('rings'), run.seed, run.opts), start = Date.now();

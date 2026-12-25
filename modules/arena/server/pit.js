@@ -1,27 +1,30 @@
 // The Pit: ten waves of machines, alone or together. Owner: W15.3.
 //
-// Room state 'arena.pit': { phase, wave, until, left, total, people, ready, boss, best }
+// Room state 'arena.pit': { phase, wave, until, left, total, people, ready, boss, best, waits }
 //   phase    'open' nobody is down there. 'rest' a pause before the next wave. 'plate' a longer one, the way out is lit. 'wave' machines, the shutters are open. 'won' all ten are cleared
 //   wave     the last one that began. until: server time at which the phase ends, 0 when it depends on the people
 //   left     machines that still have to be broken, those behind the shutters too. total: how many this wave has
 //   ready    ids of those who have said that the pause is long enough. boss: 'magnet', 'press' or null. best: { names, wave } of tonight, or null
+//   waits    server time until which the machines stand still because the only one down there has a panel open, else 0
 // Message arena.pit { do, from } -> {}
 //   down     go in, at any time. from: 1 or 6, counts only when nobody is down there yet; 6 needs wave 5 cleared once before
 //   out      leave at once with everything. Only on the plate while it is lit; standing on it for two seconds does the same
 //   along    the answer to arena.ask, yes: whoever goes down asks the party and whoever stands near (server/ring.js). no: not now
 //   skip     the pause is long enough for me. When all who stand have said so, it ends; so it does when the only one who had not said it leaves
+//   read     a panel is open on my screen, look: it is closed. Whoever is alone is not struck meanwhile, for READ ms in one wave at most
 // The lever (prop.use, payload { from }) does the same as down. For somebody who may choose it answers { choose: [1, 6] } first and moves nobody.
 // To one person, TELL.pit:
-//   { what: 'take', n, got }            coins in the take now, got: what came with the last machine, 0: only to remind a page that is back
+//   { what: 'take', n, sure, got }      coins in the take now, sure: those for cleared waves, got: what has just come, 0: only to remind a page that is back
 //   { what: 'plate', until }            standing on the plate, gone at `until`; 0: stepped off
-//   { what: 'result', how, wave, best, record, broke, take, plate, paid, capped, late, others }
+//   { what: 'result', how, wave, best, record, broke, take, sure, plate, paid, capped, late, others }
 //       how: 'walked' out over the plate, 'won' all ten, 'out' of light, 'left' some other way, 'over' the Pit closed. wave: the last one cleared in this visit, best: ever.
 //       paid: coins really given, null without the economy. capped: the day has no more. late: may begin at 6. others: friends still down there
 //       plate: what was in the take when the plate was lit last, null before that
 //
 // The take: every machine that breaks counts for everybody who stands, a little less each when many are down there, because then many more machines come.
 // Walking out and winning pays all of it. Whoever is carried out gets half: before the first plate half of the take, after one half of what they could have left with.
-// So whoever stays risks half of what they had, and all that comes until the next plate. Once per visit, through economy.reward with the key arena:<run>-<visit>:<user>.
+// So whoever stays risks half of what they had, and all that comes until the next plate. Every wave one has stood through pays WAVES.pay coins on top, and those nobody loses.
+// Once per visit, through economy.reward with the key arena:<run>-<visit>:<user>.
 // Bosses are made by bosses.js: arena.bosses.spawn(bout, 'magnet' | 'press', at, { people }) -> Target, null while that part is missing. Then the wave is a hard one of ordinary machines.
 import { BOARD, MARK, MSG, PROP, SCHEMA, STATE, TELL } from '../shared/ids.js';
 import { FOES, WAVES } from '../shared/foes.js';
@@ -35,6 +38,8 @@ const REST = 6000, PLATE_REST = 25000, SWEEP = 9000;       // ms: between two wa
 const STAND = 2000, PLATE_R = 2;          // ms on the plate until one is up; half its width
 const OPENS = 900, BEHIND = 330;          // ms the shutters take; ms between two machines out of the same one
 const MOST = 24;                          // machines at the same time
+const GENTLE = 2;                         // whoever has not cleared this wave yet meets the machines one by one, then two by two
+const READ = 120000, GLANCE = 5000;       // ms in one wave in which a panel holds the machines of somebody alone; and what the shortest look costs of it, so that a menu is no shield
 const ASK = 'pit';                        // what the question to come along is about
 const RELIEF = 30, UP_AGAIN = 50;         // health for whoever stands after a wave, and of whoever lay there
 
@@ -58,7 +63,7 @@ export function compose(plan, people) {
 class Run {
   constructor(arena, room, asks, night) {
     this.arena = arena; this.room = room; this.asks = asks; this.night = night; this.from = null; this.along = false; this.id = arena.k.uid('r');
-    this.phase = 'open'; this.wave = 0; this.until = 0; this.total = 0; this.queue = []; this.boss = null; this.cap = MOST;
+    this.phase = 'open'; this.wave = 0; this.until = 0; this.total = 0; this.queue = []; this.boss = null; this.cap = MOST; this.spent = 0;        // spent: how much of READ is gone in this wave
     this.visits = new Map(); this.count = 0; this.told = ''; this.door = 0; this.held = new Set();      // who has held up this pause already, by user id: a new visit is no new right
     this.bout = arena.fight.open(room, {
       kind: 'pit', area: airOf([PIT.x0, PIT.z0, PIT.x1, PIT.z1], PIT_FLOOR, 7), most: 8, hold: true, auto: true,      // auto: jumping over the rail is a way in as well
@@ -75,6 +80,7 @@ class Run {
     const s = {
       phase: this.phase, wave: this.wave, until: this.until, left: this.phase === 'wave' ? this.left : 0, total: this.total, people: this.bout.members.size,
       ready: [...this.visits.values()].filter(v => v.ready).map(v => v.id), boss: this.boss ? this.boss.kind : null, best: this.night.best(),
+      waits: this.phase === 'wave' ? Math.max(0, ...this.bout.people().map(f => (f.reads > this.room.now ? f.reads : 0))) : 0,
     }, key = JSON.stringify(s);
     if (key === this.told) return;
     this.told = key;
@@ -121,12 +127,24 @@ class Run {
     return best;
   }
   enter(f) {
-    this.visits.set(f.id, { id: f.id, name: f.player.name, n: ++this.count, take: 0, plate: null, shown: 0, broke: 0, inWave: 0, cleared: 0, record: false, ready: false, on: 0, how: null });
+    for (const id of this.visits.keys()) this.read(id);                          // not alone any more: nobody holds the machines of somebody else
+    this.visits.set(f.id, { id: f.id, name: f.player.name, n: ++this.count, fresh: this.best(f.id) < GENTLE, panel: false, since: 0, take: 0, sure: 0, plate: null, shown: 0, broke: 0, inWave: 0, cleared: 0, record: false, ready: false, on: 0, how: null });
     this.arena.news.begins(f.id, { kind: 'pit', coins: 0, key: this.keyOf(f.id) });
     const first = this.phase === 'open', asked = this.along ? null : this.invite(f);
     if (first) { this.wave = this.first ?? 0; this.rest(REST); this.arena.fight.call(this.room, f.player, `${f.player.name} goes down into the Pit. The red lever takes you there too, at any time.`, asked); }
     this.first = 0;
     this.show();
+  }
+  /** How many machines may be out at once. While everybody here is still learning it is one in wave 1 and two in wave 2, however many visits that takes. */
+  get most() { return this.wave <= GENTLE && [...this.visits.values()].every(v => v.fresh) ? this.wave : this.cap; }
+  /** A panel is open or closed, or things have changed for whoever has one open. Whoever is alone is left in peace meanwhile: `reads` lets the machines look past them, and it ends by itself. */
+  read(id, panel = this.visits.get(id)?.panel) {
+    const f = this.bout.members.get(id), v = this.visits.get(id), { now } = this.room;
+    if (!f || !v) return;
+    if (v.since) { this.spent += Math.max(GLANCE, now - v.since); f.hurtAt += now - v.since; v.since = f.reads = 0; }       // and nobody mends by reading
+    v.panel = panel;
+    if (!panel || this.phase !== 'wave' || this.bout.members.size > 1 || f.state !== 'up' || this.spent >= READ) return;
+    v.since = now; f.reads = now + READ - this.spent;
   }
   /** Under which the take of this visit is paid, once. */
   keyOf(id) { return `arena:${this.id}-${this.visits.get(id).n}:${id}`; }
@@ -149,7 +167,7 @@ class Run {
     const key = this.keyOf(f.id), { news } = this.arena;
     this.visits.delete(f.id);
     // All ten are cleared: whoever does not wait for the lift, or loses the line before it comes, has won all the same.
-    const how = this.phase === 'won' ? 'won' : v.how ?? (why === 'over' || this.room.closed ? 'over' : 'left'), whole = how === 'walked' || how === 'won' || how === 'over', take = Math.floor(v.take), due = whole ? take : Math.floor((v.plate ?? v.take) / 2);
+    const how = this.phase === 'won' ? 'won' : v.how ?? (why === 'over' || this.room.closed ? 'over' : 'left'), whole = how === 'walked' || how === 'won' || how === 'over', take = Math.floor(v.take), due = (whole ? take : Math.floor((v.plate ?? v.take) / 2)) + v.sure;
     let paid = null, capped = false;
     if (due > 0) {
       try {                                                    // paid and crossed off in one step: what is not paid is paid when the server starts again
@@ -160,11 +178,11 @@ class Run {
     const best = this.best(f.id);
     if (this.room.closed && how === 'over') news.later(f.id, news.stopped({ kind: 'pit', coins: paid }));
     else if (!this.room.players.has(f.id)) {                   // the card is for whoever stands in the yard, everybody else reads a sentence
-      if (paid) news.tell(f.id, whole ? `The ${paid} coins of your take in the Pit are yours.` : `You left the Pit. Half of ${v.plate === null ? 'your take' : 'what you had at the last plate'} is yours: ${paid} coins.`);
+      if (paid) news.tell(f.id, whole ? `The ${paid} coins you made in the Pit are yours.` : `You left the Pit. ${paid} coins are yours: ${v.sure ? 'those for the waves you cleared, and ' : ''}half of ${v.plate === null ? 'your take' : 'what you had at the last plate'}.`);
       else if (why === 'line') news.tell(f.id, 'You were offline for too long, so your visit to the Pit is over. The red lever takes you down again.');
     }
-    this.tell(f.id, { what: 'result', how, wave: v.cleared, best, record: v.record, broke: v.broke, take, plate: v.plate, paid, capped, late: best >= WAVES.late - 1, others: this.bout.closed ? 0 : this.bout.members.size });
-    if (!this.bout.closed) this.hurry();                      // perhaps it was the only one the others waited for
+    this.tell(f.id, { what: 'result', how, wave: v.cleared, best, record: v.record, broke: v.broke, take, sure: v.sure, plate: v.plate, paid, capped, late: best >= WAVES.late - 1, others: this.bout.closed ? 0 : this.bout.members.size });
+    if (!this.bout.closed) { this.hurry(); for (const id of this.visits.keys()) this.read(id); }        // perhaps it was the only one the others waited for, and perhaps somebody is alone now
     this.show();
   }
 
@@ -182,20 +200,20 @@ class Run {
       if (!v) continue;
       v.take += worth * share;
       const n = Math.floor(v.take + 1e-6);
-      if (n !== v.shown) { this.tell(f.id, { what: 'take', n, got: n - v.shown }); v.shown = n; }
+      if (n !== v.shown) { this.tell(f.id, { what: 'take', n, sure: v.sure, got: n - v.shown }); v.shown = n; }
     }
   }
 
   // ── the waves ───────────────────────────────────────────────────────────
   rest(ms, phase = 'rest') {
     this.phase = phase; this.until = this.room.now + ms; this.total = 0; this.boss = null;
-    for (const v of this.visits.values()) { v.ready = false; v.on = 0; }
+    for (const v of this.visits.values()) { v.ready = false; v.on = 0; this.read(v.id); }
     this.held.clear();
   }
   start() {
     const people = this.crew = Math.max(1, this.bout.members.size), boss = WAVES.boss[++this.wave] ?? null, c = this.marks(MARK.pit)[0];
-    this.phase = 'wave'; this.until = 0;
-    for (const v of this.visits.values()) { v.inWave = 1; if (v.on) { v.on = 0; this.tell(v.id, { what: 'plate', until: 0 }); } }
+    this.phase = 'wave'; this.until = 0; this.spent = 0;
+    for (const v of this.visits.values()) { v.inWave = 1; this.read(v.id); if (v.on) { v.on = 0; this.tell(v.id, { what: 'plate', until: 0 }); } }
     this.bout.heat = this.wave >= WAVES.late ? 1 : 0;
     this.cap = Math.min(MOST, 5 + this.bout.heat * 2 + people * 3);
     this.boss = null;
@@ -206,8 +224,8 @@ class Run {
   }
   /** Lets as many out as may be there at once. */
   send(delay = 500) {
-    const doors = this.marks(MARK.pitDoor), { foes } = this.arena, behind = doors.map(() => 0);
-    for (let n = foes.count(this.bout); n < this.cap && this.queue.length; n++) {
+    const doors = this.marks(MARK.pitDoor), { foes } = this.arena, behind = doors.map(() => 0), cap = this.most;
+    for (let n = foes.count(this.bout); n < cap && this.queue.length; n++) {
       const i = this.door++ % doors.length, d = doors[i], k = behind[i]++, yaw = d.data?.yaw ?? 0, beside = [0, -1.7, 1.7][k % 3], back = Math.min(1, Math.floor(k / 3)) * 1.3 - 0.4;
       foes.spawn(this.bout, this.queue.shift(), [d.x + Math.cos(yaw) * beside + Math.sin(yaw) * back, d.y, d.z - Math.sin(yaw) * beside + Math.cos(yaw) * back],
         { yaw, hp: 1 + 0.06 * (this.wave - 1), amount: 1 + 0.04 * (this.wave - 1), wait: delay + k * BEHIND });
@@ -218,11 +236,12 @@ class Run {
     const { k, fight } = this.arena, players = [], names = [], plate = WAVES.plate.includes(this.wave);
     for (const f of [...this.bout.members.values()]) {
       const v = this.visits.get(f.id);
-      if (v && plate) v.plate = Math.floor(v.take + 1e-6);
+      if (v && plate) v.plate = Math.floor(v.take + 1e-6) || null;            // who has only just come down has nothing to leave with, and risks half of what comes now, not all of it
       if (f.state === 'down') fight.up(f, UP_AGAIN); else fight.heal(f, RELIEF);
       if (!v || !v.inWave) continue;
-      v.inWave = 0; v.cleared = this.wave;
-      this.arena.news.has(f.id, { coins: Math.floor(v.take) });                // what a crash cannot take away any more
+      v.inWave = 0; v.cleared = this.wave; v.sure += WAVES.pay;
+      this.tell(f.id, { what: 'take', n: v.shown, sure: v.sure, got: WAVES.pay });
+      this.arena.news.has(f.id, { coins: Math.floor(v.take) + v.sure });       // what a crash cannot take away any more
       players.push(f.id); names.push(v.name);
       if (this.wave > this.best(f.id)) { k.store.set(`user:${f.id}`, 'pitBest', this.wave); v.record = true; }
       k.scores.submit(BOARD.wave, f.id, this.wave);
@@ -297,11 +316,12 @@ export function create(arena) {
     room.data.arenaPit = new Run(arena, room, asks, night);
     room.every(200, () => { asks.step(k.now(), room); room.data.arenaPit.tick(room.now); });
   });
-  // A page that was loaded anew has forgotten what is in the take.
-  for (const back of ['room:back', 'room:join']) k.bus.on(back, ({ room, player }) => { const v = room.data.arenaPit?.visits.get(player.id); if (v?.shown) player.send(TELL.pit, { what: 'take', n: v.shown, got: 0 }); });
+  // A page that was loaded anew has forgotten what is in the take, and which panel was open.
+  for (const back of ['room:back', 'room:join']) k.bus.on(back, ({ room, player }) => { const v = room.data.arenaPit?.visits.get(player.id); if (v?.shown || v?.sure) player.send(TELL.pit, { what: 'take', n: v.shown, sure: v.sure, got: 0 }); });
+  k.bus.on('room:join', ({ room, player }) => room.data.arenaPit?.read(player.id, false));
   k.net.on(MSG.pit, { schema: SCHEMA.pit, rate: [6, 5], room: true }, ({ player, room }, data) => {
     const run = room.data.arenaPit ?? k.fail('There is no Pit here.');
-    if (data.do === 'down') run.down(player, data.from); else if (data.do === 'out') run.out(player); else if (data.do === 'along') run.come(player); else if (data.do === 'no') run.asks.no(ASK, player.id); else run.skip(player);
+    if (data.do === 'down') run.down(player, data.from); else if (data.do === 'out') run.out(player); else if (data.do === 'along') run.come(player); else if (data.do === 'no') run.asks.no(ASK, player.id); else if (data.do === 'read' || data.do === 'look') { run.read(player.id, data.do === 'read'); run.show(); } else run.skip(player);
     return {};
   });
   k.props.handle(PROP.lever, { use(room, prop, player, payload) {

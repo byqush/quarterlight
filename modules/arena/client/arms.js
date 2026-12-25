@@ -249,7 +249,7 @@ export function create(arena) {
     if (!still()) return;
     shell?.hint?.('arena.arms.strike', `[[${sign('arena.strike')}]] to hit. Hold it for a heavy blow.`, { once: true, still });
     shell?.hint?.('arena.arms.guard', `[[${sign('arena.guard')}]] stops what comes from the front.`, { once: true, still });
-    shell?.hint?.('arena.arms.swap', '[[arena.swap]] to throw instead.', { once: true, still });
+    shell?.hint?.('arena.arms.swap', '[[arena.swap]] to throw instead.', { once: true, still: () => still() && inHand().kind === 'melee' });       // with the thrower in the hand the same key does the opposite
   }
 
   // Before the avatars and the arms are moved in this frame (395)

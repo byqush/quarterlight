@@ -1,7 +1,7 @@
 // Who is asked to come along when somebody begins something that is better with company: the party, and whoever stands near. One card, twenty seconds, one key.
 //
 //   ask(key, room, by, at, free, card) -> [name]     key: what it is about. at: { x, y, z } of the thing. free(player): may this one be asked right now? card: what the browser is sent
-//   invited(key, id)   came(key, id)   no(key, id)   end(key): too late, or called off   names(key): who has not answered yet   step(now, room) -> [key] where a question ran out
+//   invited(key, id)   came(key, id)   no(key, id)   end(key, taken): called off, or somebody else was quicker and taken is the sentence about it   names(key): who has not answered yet   step(now, room) -> [key] where a question ran out
 //
 // The rules are those of the games of modules/logic (server/rules/ring.js there): whoever let the card run out is asked again the next time, whoever said "Not now"
 // has a minute of peace from this person, and after three cards in a row without an answer silence is an answer too.
@@ -51,8 +51,11 @@ export function createRing(k, message) {
       for (const pair of rests.keys()) if (pair.endsWith(`>${id}`)) rests.delete(pair);
     },
     no(key, id) { const one = drop(key, id); if (one) rests.set(one.pair, { until: k.now() + REST_MS, n: 0 }); return !!one; },
-    end(key) {
-      for (const [id, one] of open.get(key) ?? []) { one.room.players.get(id)?.send(message, { key, off: true }); silent(one, k.now()); }
+    end(key, taken = '') {
+      for (const [id, one] of open.get(key) ?? []) {
+        one.room.players.get(id)?.send(message, { key, off: true, ...(taken ? { taken } : {}) });
+        if (!taken) silent(one, k.now());                    // whoever was only slower has not kept silent
+      }
       open.delete(key);
     },
     step(now, room) {

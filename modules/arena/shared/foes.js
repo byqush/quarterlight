@@ -20,5 +20,5 @@ export const FOE_IDS = Object.keys(FOES);
 /** Half the angle, in degrees, in which a turnstile is closed. It is open while it is spent or stunned. */
 export const CLOSED = 72;
 
-/** The Pit: how many waves, after which ones the plate is lit, which ones belong to a boss, and where somebody may begin who has cleared the wave before it. */
-export const WAVES = { most: 10, plate: [3, 6, 9], boss: { 5: 'magnet', 10: 'press' }, late: 6 };
+/** The Pit: how many waves, after which ones the plate is lit, which ones belong to a boss, and where somebody may begin who has cleared the wave before it. pay: coins for every wave one has stood through, whatever becomes of the take. */
+export const WAVES = { most: 10, pay: 4, plate: [3, 6, 9], boss: { 5: 'magnet', 10: 'press' }, late: 6 };

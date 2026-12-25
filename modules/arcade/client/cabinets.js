@@ -36,7 +36,7 @@ export function create(arcade) {
   const model = createModel(app), glasses = createGlasses(arcade), prompts = new Map(), silent = new Set();
   const stick = createStick(app, () => me !== null, bit => { if (bit === 16 && me?.phase === 'result' && performance.now() - me.at > DEAF_MS) again(); });
   const screen = createScreen(arcade, stick, { leave: () => leave(), again: () => { if (me?.phase === 'result') again(); }, begin: () => { if (me?.phase === 'rule' && me.settled) me.run.go(performance.now()); }, closed: () => leave() });
-  createRing(app, { join: id => { const prop = app.props.get(id); return prop ? sit(prop, MSG.join) : null; }, free: () => !me && !asking });
+  createRing(app, { join: id => { const prop = app.props.get(id); return prop ? sit(prop, MSG.join) : null; }, free: () => !me && !asking, late });
   const stateOf = id => app.store.get('state')?.[STATE.cabinet(id)] ?? null;
   const myId = () => app.store.get('me')?.id;
   const ask = (type, id) => app.net.request(type, { id });
@@ -140,7 +140,8 @@ export function create(arcade) {
   function coinLies(prop, place) {
     const st = stateOf(prop.id), who = st?.phase === 'play' ? st.players.map(p => p.name).join(' and ') : st?.next[0]?.name ?? 'Somebody';
     if (me) leave(true);
-    toast(place === 1 ? `Your coin is on the glass. You are next after ${who}.` : `Your coin is number ${place} on the glass.`, 'coin');
+    app.ui.toast(place === 1 ? `Your coin is on the glass. You are next after ${who}.` : `Your coin is number ${place} on the glass.`, { kind: 'coin', ...(quicker ? { instead: quicker } : {}) });
+    quicker = '';
   }
 
   const host = {
@@ -259,7 +260,7 @@ export function create(arcade) {
   }, 700);
 
   // ── coins and turns ─────────────────────────────────────────────────────
-  let turn = null, card = null, lying = new Map();
+  let turn = null, card = null, lying = new Map(), bid = '', quicker = '';          // bid: the machine whose glass glows for my coin, quicker: the sentence that said so
   app.net.on(MSG.next, d => {
     turn = d;
     const prop = app.props.get(d.id);
@@ -307,15 +308,24 @@ export function create(arcade) {
     if (!e.key.startsWith('arcade.cab.')) return;
     const id = e.key.slice(11), st = e.value;
     if (st) busy.set(id, st); else busy.delete(id);
+    if (bid === id && (st?.phase !== 'play' || st.next.some(p => p.id === myId()))) bid = '';
     coinsOf(id, st?.next.length ?? 0);
     if (me?.id === id) meanwhile(st);
     card?.draw();
   }
+  /** Somebody else was quicker at a machine for two: until my coin lies there or the match is over, the glass glows for me. */
+  function late(id, words) {
+    if (!words && asking?.id !== id) return;
+    const before = bid;
+    bid = id; quicker = words;
+    for (const at of new Set([before, id])) if (at) coinsOf(at, stateOf(at)?.next.length ?? 0);
+    toast(words);
+  }
   function coinsOf(id, n) {
-    const old = lying.get(id) ?? 0, view = glasses.recs.get(id)?.view;
+    const old = lying.get(id) ?? 0, view = glasses.recs.get(id)?.view, glows = bid === id && n < 4;
     if (n) lying.set(id, n); else lying.delete(id);
-    if (!view || (old === n && !!view.userData.arcade.coins === n > 0)) return;
-    const coins = model.coins(view, n, app.props.kit), prop = app.props.get(id);
+    if (!view || (old === n && !!view.userData.arcade.coins === (n > 0 || glows) && !!view.userData.arcade.glows === glows)) return;
+    const coins = model.coins(view, n, app.props.kit, glows), prop = app.props.get(id);
     if (coins && n > old && prop) {
       app.audio.play('coin:insert', { at: pointOf(prop, [0, 1, 0.3]), volume: 0.8 });
       app.fx.burst('sparks', pointOf(prop, [0.28, 1.04, 0.3]), { color: '#ffd27a', count: 8, scale: 0.4 });
@@ -380,7 +390,7 @@ export function create(arcade) {
     }
   });
   app.bus.on('world:leave', () => {
-    asking = null; turn = null; last = null;
+    asking = null; turn = null; last = null; bid = '';
     leave(true);
     for (const off of prompts.values()) off();
     prompts.clear(); busy.clear(); lying.clear(); silent.clear();

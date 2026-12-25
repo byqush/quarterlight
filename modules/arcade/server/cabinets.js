@@ -32,6 +32,7 @@ const KEEP_MS = 60000;                 // how long a result waits for somebody w
 
 const APART = 'Your screen and the machine did not agree any more, so this run has ended. The next one is free.';       // the browser closes the run with this sentence
 const REFUSED = { early: APART, late: APART, long: 'The game stood still for too long, so this run has ended. The next one is free.', keys: APART };
+const late = name => `${name} was quicker. Come and watch, or put your coin on the glass.`;       // the same words whether the question went first or the answer came too late
 
 export function create(arcade) {
   const { k } = arcade, desks = new Map();             // room -> Map of prop id -> desk
@@ -108,7 +109,7 @@ export function create(arcade) {
   function settle(d, gone = -1, more = {}) {
     const { run } = d, { state, counts, tape } = run.clock, two = run.players.length === 2, versus = two && run.game.mode === 'versus';
     d.run = null;
-    ring.end(d.prop.id);
+    ring.end(d.prop.id, more.joined ? late(more.joined) : '');
     if (!two && !tape.frame) {                                     // not a step has been played: there is nothing to count
       run.unbegun = true;
       deliver(run.players[0].id, { id: d.prop.id, run: run.no, game: run.game.id, score: 0, unbegun: true, ...more });
@@ -242,10 +243,12 @@ export function create(arcade) {
 
   /** Whoever says yes to the card is brought there, from wherever they stand in this room. */
   function join(room, player, id) {
-    const prop = room.props.get(id), d = deskOf(room, id), asked = ring.invited(id, player.id), names = d?.run?.players.map(p => p.name).join(' and ');
+    const prop = room.props.get(id), d = deskOf(room, id), asked = ring.invited(id, player.id);
     if (!prop || !d?.run) k.fail('They have left the machine. Go up to it, and you can begin yourself.');
+    const [first, second] = d.run.players;
+    if (second) k.fail(late(second.name));                  // before the question itself: it ended because of that
     if (!asked && far(player, prop) > REACH) k.fail('That question has run out. Go up to the machine and step in there.');
-    if (!fits(d, player)) k.fail(`${names} ${d.run.players.length === 2 ? 'play' : 'plays'} already. Go up to the machine and lay down a coin for the next game.`);
+    if (!fits(d, player)) k.fail(`${first.name} plays already. Go up to the machine and lay down a coin for the next game.`);
     const { stand } = sizeOf(prop.type), [x, z] = stand[1] ?? stand[0], c = Math.cos(prop.yaw), s = Math.sin(prop.yaw), g = prop.scale || 1;
     if (far(player, prop) > REACH / 2) {
       const at = room.roomAt(prop.x + (x * c + z * s) * g, prop.y, prop.z + (z * c - x * s) * g, 3) ?? k.fail('Something stands before the machine. Go there on foot.');

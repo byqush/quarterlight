@@ -76,7 +76,7 @@ export const SCHEMA = {
   lift: { id: 'id', on: 'bool' },
   drop: {},
   cheer: { id: 'id' },
-  pit: { do: ['down', 'out', 'skip', 'along', 'no'], from: 'int:1..10?' },  // down: go in, or come back in; out: walk out with the take; skip: the pause is long enough; along, no: the answer to arena.ask
+  pit: { do: ['down', 'out', 'skip', 'along', 'no', 'read', 'look'], from: 'int:1..10?' },  // down: go in, or come back in; out: walk out with the take; skip: the pause is long enough; along, no: the answer to arena.ask; read, look: a panel is open, or closed
   ring: { do: ['sign', 'leave', 'ready', 'again', 'machine', 'terms'], place: ['ring', 'lot'], stake: 'int:0..50?', mode: { opt: ['teams', 'lamp'] } },
   boss: { do: ['ring'], boss: ['magnet', 'press'], prop: 'id' },
 };

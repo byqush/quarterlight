@@ -32,6 +32,8 @@
 /* ── one question ── */
 .arena-ring-ask { --hue: var(--ember); display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.9rem; row-gap: 0.1rem; align-items: baseline; max-width: 34rem; margin-top: 0.35rem; padding: 0.55rem 1rem 0.5rem; background: var(--ink); border-left: 4px solid var(--hue); border-radius: var(--corner); box-shadow: 0 0 0 3px var(--bezel), var(--lift); pointer-events: auto; }
 .arena-ring-ask.is-lot { --hue: var(--teal); }
+/* beside the open card of a person: the corner across from the cards of friends */
+.arena-ring-over { position: absolute; left: max(var(--s5), var(--safe-l)); bottom: max(var(--s5), var(--safe-b)); z-index: calc(var(--z-panel) + 1); max-width: 21rem; }
 .arena-ring-ask header { font: 400 var(--t-md)/1.2 var(--font-sign); color: var(--hue); }
 .arena-ring-ask p { font: 600 var(--t-md)/1.35 var(--font-ui); color: var(--paper); }
 .arena-ring-ask small { grid-column: 2; font: 500 var(--t-sm)/1.35 var(--font-ui); color: var(--paper-dim); }

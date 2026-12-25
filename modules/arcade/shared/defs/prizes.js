@@ -4,11 +4,12 @@ import { GAMES } from '../games/index.js';
 
 /**
  * What a run pays. A first evening of small runs brings some 60 to 150 tickets, a good player reaches the limit of the day after an hour.
- *   run        for every run that counts                      skill, skillMost   as good as Ida's line is worth `skill`, and never more than skillMost
+ *   run        for a run that reaches Ida's first early score (defs/goals.js). Below it 1 to `run`, the closer the more, and nothing else; no points, no tickets
+ *   skill, skillMost   as good as Ida's line is worth `skill`, and never more than skillMost
  *   best       the own best was improved                      record             a new top line of the house
  *   won, played   a match against a friend, after versusAfter seconds             day     all tickets of one day together
  */
-export const PAY = { run: 2, skill: 24, skillMost: 48, best: 3, record: 60, won: 14, played: 6, versusAfter: 20, day: 400 };
+export const PAY = { run: 5, skill: 24, skillMost: 48, best: 3, record: 60, won: 14, played: 6, versusAfter: 20, day: 400 };
 
 /** The shop the counter opens. */
 export const SHOP = 'arcade:prizes';

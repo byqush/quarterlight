@@ -2,12 +2,13 @@
 import { MSG } from '../../shared/ids.js';
 import { gameOf } from '../../shared/games/index.js';
 
-/** join(prop id): step in beside whoever stands there. free(): nobody is asked while standing at a machine. */
-export function createRing(app, { join, free }) {
+/** join(prop id): step in beside whoever stands there. free(): nobody is asked while standing at a machine. late(prop id, words): somebody else has stepped in. */
+export function createRing(app, { join, free, late }) {
   const cards = new Map();               // prop id -> takes its question back
   const drop = id => { const off = cards.get(id); cards.delete(id); off?.(); };
 
   app.net.on(MSG.ring, d => {
+    if (d.taken) late(d.key, cards.has(d.key) ? d.taken : '');       // without a card the own yes is under way, and its answer says the same
     drop(d.key);
     const game = gameOf(d.game);
     if (d.off || !game || !free()) return;

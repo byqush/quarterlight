@@ -59,7 +59,7 @@ export class Boss {
     return e;
   }
   shoot(o) { return this.arena.shots?.fire?.(this.bout, { name: this.def.name, ...o }, this.t); }
-  standing() { return this.bout.people().filter(f => f.side !== SIDE.foe); }
+  standing() { return this.bout.people().filter(f => f.side !== SIDE.foe && !f.lost); }
   nearest() {
     let best = null, far = Infinity;
     for (const f of this.standing()) { const d = Math.hypot(f.x - this.x, f.z - this.z); if (d < far) { far = d; best = f; } }

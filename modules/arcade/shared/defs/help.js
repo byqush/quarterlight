@@ -18,7 +18,7 @@ export const HELP = [
   },
   {
     id: 'arcade:tickets', title: 'Tickets and prizes', group: 'Playing',
-    body: `Every run that counts pays tickets: a few for playing, more the closer you come to Ida's line, a little extra for your own best and ${PAY.record} for a new top line. A match against a friend pays both of you, the winner more. You can earn up to ${PAY.day} tickets a day.\n\n`
+    body: `Every run that brings points pays tickets: one to five at first, more the closer you come to Ida's line, a little extra for your own best and ${PAY.record} for a new top line. A match against a friend pays both of you, the winner more. You can earn up to ${PAY.day} tickets a day.\n\n`
       + `The prize counter in the hall takes nothing but tickets. Its ${PRIZES.length} prizes cost from ${Math.min(...prices)} to ${Math.max(...prices).toLocaleString('en-GB')}. What can be worn goes on in the wardrobe, the rest looks good in a show case. Clothes from the counter cannot be traded: whoever wears them has won them.`,
   },
   {

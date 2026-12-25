@@ -3,7 +3,8 @@
 // A score is never sent by a browser. A browser says which keys were held from which step on, while the game is going on, and this tape decides what that is
 // worth. Nobody can be ahead of the clock, so a run cannot be worked out in advance and sent in at once. Whoever slows the game down by more than PAUSE_MS
 // may play on, but the run does not count. A page that was out of sight stood still, which is no slowness: that time is only added up in `waited`, and
-// cabinets.js ends the run when it was more than REST_MS.
+// cabinets.js ends the run when it was more than REST_MS. It is known by its silence and by going on where it stopped, and it is given RESTS times: a page
+// that says nothing for two seconds and has played more than one of them was slow, and from rest to rest nobody gets through a run in slow motion.
 import { HZ } from '../shared/sim.js';
 import { Tape } from '../shared/tape.js';
 
@@ -11,6 +12,7 @@ const EARLY_MS = 400;                                // how far a browser may be
 export const PAUSE_MS = 15000;                       // how much slower than the clock a run may be altogether, the count at its beginning included
 export const REST_MS = 120000;                     // how long a run may stand still altogether
 const STILL_MS = 2000;                               // a browser that plays says something five times a second: after such a silence it was not playing
+const MOVED = HZ, RESTS = 8;                         // the most steps in its first word after that, twelve are usual, and how many such rests a run has
 const MOST_STEPS = 10 * HZ;                          // steps in one message, so that no message costs more than a few milliseconds
 
 export class Referee {
@@ -18,7 +20,7 @@ export class Referee {
     this.tape = new Tape(game, seed, opts);
     this.since = now;                                // server ms at which frame 0 could be played at the earliest
     this.behind = 0;                                 // ms this run has lost against the clock at most, the standing still not included
-    this.waited = 0;                                 // ms it has stood still
+    this.waited = 0; this.rests = 0;                 // ms it has stood still, and how often
     this.lag = 0; this.heard = now;                  // ms it was behind the clock when it was heard last, and when that was
   }
   get state() { return this.tape.state; }
@@ -41,9 +43,10 @@ export class Referee {
     let last = tape.frame;
     for (const [frame] of keys) { if (!(frame >= last && frame <= upto)) return 'keys'; last = frame + 1; }       // one change in a step, more nobody can make
     for (const [frame, held] of keys) if (!tape.push(side, frame, held)) return 'keys';
+    const before = tape.frame;
     tape.advance(upto);
     const lag = now - this.since - tape.frame * 1000 / HZ;
-    if (now - this.heard > STILL_MS) this.waited += Math.max(0, lag - this.lag);
+    if (now - this.heard > STILL_MS && tape.frame - before <= MOVED && this.rests < RESTS) { this.rests++; this.waited += Math.max(0, lag - this.lag); }
     this.lag = lag; this.heard = now;
     this.behind = Math.max(this.behind, lag - this.waited);
     return null;

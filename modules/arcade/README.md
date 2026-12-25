@@ -66,7 +66,7 @@ Room state: `arcade.cab.<prop id>` what goes on at a machine; `arcade.tops` the 
 
 ## Tickets and prizes
 
-The item is `arcade:ticket`. All numbers stand in `PAY` in `shared/defs/prizes.js`: 2 for a run, up to 48 for how close it came to Ida's line (24 when level), 3 for an own best, 60 for a record; a match pays 14 to the winner and 6 to the other. At most 400 a day, and the result says so in words. Paid through `economy.reward` with the key `arcade:<run>:<user>`, so a run never pays twice.
+The item is `arcade:ticket`. All numbers stand in `PAY` in `shared/defs/prizes.js`: nothing for no points, 1 to 5 below Ida's first early score (`shared/defs/goals.js`), the closer the more; from there on 5 for the run, up to 48 for how close it came to Ida's line (24 when level), 3 for an own best, 60 for a record; a match pays 14 to the winner and 6 to the other. At most 400 a day, and the result says so in words. Paid through `economy.reward` with the key `arcade:<run>:<user>`, so a run never pays twice.
 
 The counter opens the shop `arcade:prizes` of the economy: twelve prizes from 20 to 2,000 tickets.
 

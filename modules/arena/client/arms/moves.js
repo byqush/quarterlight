@@ -11,6 +11,7 @@ import { EXTRA } from '../../shared/ids.js';
 const TAU = Math.PI * 2, SWAP_MS = 230, TURN_MS = 260, WAKE = 600;
 const SEE = 60;                           // metres within which arms are drawn
 const RIBBONS = 8, STEPS = 16, TRAIL = 150;                    // trails at once, samples of one, ms until it is gone
+const LENS = 0.4;                         // metres from the lens within which nothing in a hand is drawn
 const VIEW = 0.5;                         // everything in front of the camera is drawn so much smaller and nearer: it does not poke into walls
 
 // One pose of the right hand: where it is (metres, x right, y above the ground, -z ahead), where the fingers point, where the thumb points, turn and lean of the chest.
@@ -60,7 +61,7 @@ export function createMoves(arena, models) {
       this.id = p.id; this.name = `arena:~hand:${p.id}`; this.p = p; this.avatar = null; this.ran = 0; this.woke = 0;
       this.arm = null; this.shield = null; this.weapon = null; this.guardThing = null; this.view = null;
       this.cur = new Float32Array(N); this.goal = new Float32Array(N); this.from = new Float32Array(N); this.left = new Float32Array(LEFT.rest); this.fresh = true;
-      this.act = null; this.wound = 0; this.up = 0; this.turned = 0; this.swapped = 0; this.next = null; this.heat = 0; this.pull = 0; this.spin = 0; this.still = 0; this.empty = 0; this.shown = null;
+      this.act = null; this.wound = 0; this.up = 0; this.turned = 0; this.swapped = 0; this.next = null; this.heat = 0; this.pull = 0; this.spin = 0; this.still = 0; this.empty = 0; this.shown = null; this.skin = null;
       this.off = app.avatars.emote(this.name, { title: '', ms: 4000, loop: true, run: (pose, t, s) => this.run(pose, s) });
     }
 
@@ -218,7 +219,7 @@ export function createMoves(arena, models) {
 
   // ── trails ──────────────────────────────────────────────────────────────
   // One mesh for all of them. Each ribbon keeps the last places of the edge of an arm; it is brightest at the edge and gone after TRAIL ms.
-  const ribbons = Array.from({ length: RIBBONS }, () => ({ of: null, n: 0, t: new Float64Array(STEPS), p: new Float32Array(STEPS * 6), color: new THREE.Color(), power: 1 }));
+  const ribbons = Array.from({ length: RIBBONS }, () => ({ of: null, n: 0, t: new Float64Array(STEPS), p: new Float32Array(STEPS * 6), color: new THREE.Color(), power: 1, left: 1 }));
   const quads = RIBBONS * (STEPS - 1), geo = new THREE.BufferGeometry(), pos = new Float32Array(quads * 12), col = new Float32Array(quads * 12), idx = [];
   for (let q = 0; q < quads; q++) idx.push(q * 4, q * 4 + 1, q * 4 + 2, q * 4 + 1, q * 4 + 3, q * 4 + 2);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage)); geo.setIndex(idx);
@@ -242,13 +243,22 @@ export function createMoves(arena, models) {
     v.copy(base).applyMatrix4(object.matrixWorld).toArray(r.p, r.n * 6); v.copy(tip).applyMatrix4(object.matrixWorld).toArray(r.p, r.n * 6 + 3);
     r.t[r.n++] = now;
   }
+  // When the camera is so close to a body that it fades, what the hands hold and the light behind a blow go with it, or they fill the picture alone.
+  // How much of the body is left stands on its skin (client/kernel/camera-fade.js); gone halfway, as all things on a body there.
+  function skinOf(o) { if (o.material?.name === 'avatar') return o.material; for (const c of o.children) { const m = skinOf(c); if (m) return m; } return null; }
+  function fade(h, first) {
+    let left = first ? 1 : clamp01(((h.skin?.uniforms?.uFade?.value ?? 1) - 0.5) * 2);
+    if (left && !first && h.weapon && (h.p.me || h.p.distance < 3)) left *= clamp01((v.copy(h.weapon.tip).applyMatrix4(h.weapon.object.matrixWorld).distanceTo(camera.position) - LENS) / LENS);       // an arm's length beside the body the end of a lever may still touch the lens
+    if (h.weapon) h.weapon.object.visible = h.guardThing.object.visible = left > 0;
+    for (const r of ribbons) if (r.of && r.of === h.act) r.left = left;
+  }
   function drawTrails(now) {
     let q = 0;
     for (const r of ribbons) {
       if (!r.n) continue;
       if (now - r.t[r.n - 1] > TRAIL) { r.n = 0; r.of = null; continue; }
       for (let i = 0; i + 1 < r.n; i++) {
-        const a = clamp01(1 - (now - r.t[i]) / TRAIL) * r.power, b = clamp01(1 - (now - r.t[i + 1]) / TRAIL) * r.power, o = q * 12;
+        const power = r.power * r.left, a = clamp01(1 - (now - r.t[i]) / TRAIL) * power, b = clamp01(1 - (now - r.t[i + 1]) / TRAIL) * power, o = q * 12;
         pos.set(r.p.subarray(i * 6, i * 6 + 12), o);
         for (const [j, k] of [[0, a * 0.03], [3, a], [6, b * 0.03], [9, b]]) { col[o + j] = r.color.r * k; col[o + j + 1] = r.color.g * k; col[o + j + 2] = r.color.b * k; }
         q++;
@@ -269,7 +279,7 @@ export function createMoves(arena, models) {
         const kit = p.extra?.[KIT], near = p.me || p.distance < (hands.has(p.id) ? SEE + 6 : SEE);
         if (Array.isArray(kit) && p.extra[EXTRA.bout] && near) { if (!hands.has(p.id)) hands.set(p.id, new Hand(p)); } else if (hands.has(p.id)) drop(p.id);
       }
-      for (const id of hands.keys()) if (!app.players.get(id)) drop(id);
+      for (const [id, h] of hands) { const p = app.players.get(id); if (!p) drop(id); else h.skin = p.avatar ? skinOf(p.avatar.object) : null; }
     }
     for (const h of hands.values()) {
       const p = h.p = app.players.get(h.id) ?? h.p, e = p.extra ?? {}, kit = e[KIT], mine = p.me ? own : null, arm = mine?.arm ?? e[EXTRA.arm];
@@ -285,7 +295,7 @@ export function createMoves(arena, models) {
     for (const h of hands.values()) {
       const first = h.p.me && !!h.view && h.p.avatar?.object.visible === false && h.p.extra?.[EXTRA.state] === 'up' && app.player.mode !== 'seat';
       if (h.view) h.view.stand(first);
-      if (h.arm) sample(h, now, first);
+      if (h.arm) { sample(h, now, first); fade(h, first); }
     }
     drawTrails(now);
   }, 612);

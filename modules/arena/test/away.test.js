@@ -99,7 +99,7 @@ test('F5 in the Pit keeps the take; closed for good, half of it is paid and told
     await until(() => !run.visits.size);
     const later = await s.client({ cookie: ann.cookie });
     await later.enter('breakers');
-    assert.match((await said(later, /Pit/)).text, /Half of your take is yours: 20 coins/);
+    assert.match((await said(later, /Pit/)).text, /20 coins are yours: half of your take/);
   } finally { await stop(); }
 });
 
@@ -113,7 +113,7 @@ test('a line that stays broken for too long: the Pit pays and says so, also when
     await until(() => [ann, bob].every(c => room.players.get(c.me.id)?._lostAt));
     for (const c of [ann, bob]) room.players.get(c.me.id)._lostAt -= 60000;
     await until(() => !run.visits.size, 5000);
-    for (const [c, words] of [[ann, /Half of your take is yours: 20 coins/], [bob, /offline for too long, so your visit to the Pit is over/]]) {
+    for (const [c, words] of [[ann, /20 coins are yours: half of your take/], [bob, /offline for too long, so your visit to the Pit is over/]]) {
       const page = await s.client({ cookie: c.cookie });
       await page.enter('breakers');
       assert.match((await said(page, /Pit/)).text, words);
@@ -141,7 +141,7 @@ test('the server stops in the middle: everybody is told once, stakes and take ar
       if (crash) { run.bout.close = () => {}; arenaRings.ring.match.cancel = () => {}; }
       await s.stop();
       s = await start();
-      for (const [c, words, coins] of [[ann, /middle of your match against Bob\. Nobody has won, and your 25 coins came back/, before[0]], [bob, /match against Ann/, before[1]], [cat, /The 30 coins you had by then are yours/, before[2] + 30]]) {
+      for (const [c, words, coins] of [[ann, /middle of your match against Bob\. Nobody has won, and your 25 coins came back/, before[0]], [bob, /match against Ann/, before[1]], [cat, /The 34 coins you had by then are yours/, before[2] + 34]]) {               // 30 in the take and 4 for the wave
         const page = await s.client({ cookie: c.cookie });
         await page.enter('breakers');
         assert.match((await said(page, /The server stopped/)).text, words, crash ? 'after a crash' : 'after a stop');
