@@ -116,21 +116,21 @@ test('at the door under a hood the key turns to the meter, one rank above "Step 
 });
 
 test('beside the lesson of a player a raid has no strip, no line and no marks for them, except for whoever has rung for it or lends a hand, and the doors are free when he is gone', t => {
-  const on = new Map(), updates = [], shown = {}, lines = new Map(), marks = new Map(), targets = new Map(), classes = new Set(), net = {};
+  const on = new Map(), updates = [], shown = {}, lines = new Map(), marks = new Map(), targets = new Map(), classes = new Set(), net = {}, known = {};
   let ms = 1e6;
   t.mock.method(performance, 'now', () => ms);
   const door = { id: 'ring', type: 'core:portal', x: 0, y: 0, z: 0, yaw: 0 }, own = { id: 'own', type: 'hub:own-door', x: 9, y: 0, z: 0, yaw: 0 }, shell = {
     marker(m) { marks.set(m.id, m); return () => marks.delete(m.id); }, objective(text, { id }) { lines.set(id, text); return () => { if (lines.get(id) === text) lines.delete(id); }; }, caption() {},
   };
   const app = loose({
-    player: { x: 0, y: 0, z: 20, yaw: 0, vx: 0, vz: 0, mode: 'walk', building: false, eye: () => [0, 1.6, 20], look: () => [0, 0, -1] }, tryUse: name => (name === 'shell' ? shell : null), travel: { busy: false }, store: { get: (key, other) => (key === 'me' ? { id: 'ann', name: 'Ann' } : key === 'state' ? {} : other) },
+    player: { x: 0, y: 0, z: 20, yaw: 0, vx: 0, vz: 0, mode: 'walk', building: false, eye: () => [0, 1.6, 20], look: () => [0, 0, -1] }, tryUse: name => (name === 'shell' ? shell : null), travel: { busy: false }, store: { get: (key, other) => (key === 'me' ? { id: 'ann', name: 'Ann' } : key === 'state' ? known : other) },
     bus: { on(name, fn) { on.set(name, [...(on.get(name) ?? []), fn]); return () => {}; }, emit() {} }, engine: loose({ onUpdate(fn) { updates.push(fn); return () => {}; } }), net: loose({ on(name, fn) { net[name] = fn; } }), reg: { props: { get: () => ({ size: [3.8, 5.3, 1.4], range: 3.4 }) } },
     props: loose({ all: type => [door, own].filter(p => p.type === type), get: id => [door, own].find(p => p.id === id) ?? null }), interact: { add(one) { targets.set(one.id, one); return () => targets.delete(one.id); }, current: () => null }, input: { action: () => () => {}, glyph: () => 'E' },
     ui: loose({ hud: d => { d.mount(nothing); return { show(yes) { shown[d.id] = yes; } }; }, root: { append() {}, matches: () => false, querySelector: () => null, querySelectorAll: () => [], classList: { toggle: (name, yes) => classes[yes ? 'add' : 'delete'](name), remove: name => classes.delete(name), add: name => classes.add(name), contains: name => classes.has(name) } } }),
   });
-  const pose = { x: 0, y: 0, z: 12, there: true }, figures = { add: () => ({ pose, go() {}, play() {}, remove() {} }) };
-  createRaid({ app, figures, now: () => ms, calm: () => true, flashes: () => false, inCity: () => true, mark: () => null, ask: async () => ({}), try: async () => ({}) });
-  const say = (name, d) => { for (const fn of on.get(name)) fn(d); }, state = (key, value) => say('state', { key, value }), wait = t => { for (const end = ms + t; ms < end;) { ms += 16; for (const fn of updates) fn(0.016); } };
+  const office = { x: 90, y: 0, z: 90 }, pose = { x: 0, y: 0, z: 12, there: true }, figures = { add: () => ({ pose, go() {}, play() {}, remove() {} }) };
+  createRaid({ app, figures, now: () => ms, calm: () => true, flashes: () => false, inCity: () => true, mark: id => (id === 'amalgam-office' ? office : null), ask: async () => ({}), try: async () => ({}) });
+  const say = (name, d) => { for (const fn of on.get(name)) fn(d); }, state = (key, value) => { known[key] = value; say('state', { key, value }); }, wait = t => { for (const end = ms + t; ms < end;) { ms += 16; for (const fn of updates) fn(0.016); } };
   const raid = (id, helpers = []) => ({ id, phase: 'on', at: ms, until: ms + 300000, meters: {}, doors: [{ id: 'x', done: false }], men: 2, bags: 2, helpers }), voices = () => [shown['folk.raid'] === true, lines.has('folk.raid'), Boolean(marks.get('folk.man:2')?.at())], hoods = () => [...targets.keys()].filter(id => id.startsWith('folk:hood')).length;
   const lesson = { first: 'ann', door: 'ring', name: 'Late Light', p: [[0, 0, 12]], bag: false }, other = { p: [[0, 0, 12]], bag: true };
   say('world:enter', {}); state('folk.c.1', lesson); state('folk.c.2', other); wait(600);
@@ -151,6 +151,21 @@ test('beside the lesson of a player a raid has no strip, no line and no marks fo
   assert.equal(hoods(), 2);
   state('folk.c.1', null); wait(600);
   assert.equal(hoods(), 0, 'nobody is there any more, and "Step through" has its doors back');
+
+  // The last bolt of the lesson, first in a quiet city, then in the middle of a raid that somebody else has called.
+  const end = { what: 'won', user: 'ann', name: 'Late Light', by: ['Ann'], paid: [{ id: 'ann', coins: 15 }] };
+  function won(id) {
+    const said = [];
+    if (id) { state('folk.raid', raid(id)); state('folk.c.2', other); }
+    state('folk.c.1', lesson); wait(600);
+    net['folk.raid.first'](end); state('folk.c.1', null);
+    for (let t = 0; t < 32000; t += 500) { wait(500); said.push([lines.get('folk.first') ?? '', voices()[1]]); }
+    return { words: said.map(s => s[0]).join('|'), silent: said.filter(s => !s[1]).length / 2 };
+  }
+  assert.match(won(null).words, /They come again some evening/);
+  const during = won('d');
+  assert.doesNotMatch(during.words, /They come again some evening/, 'they are here');
+  assert.ok(during.silent <= 7, `the raid speaks as soon as the thanks are read, not after ${during.silent} s`);
 });
 
 test('whoever is asked answers, also when they turn to go in the moment of the press, and also when their words cannot be seen', () => {

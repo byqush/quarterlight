@@ -270,6 +270,43 @@ test('a scene ends the praise that came before it', async t => {
   assert.notEqual(s.line.text, stepOf('walk').done);
 });
 
+test('praise is said once: a voice that begins finds the line empty after it, and a sign that covers it does not bring it back', async t => {
+  const praise = stepOf('walk').done, walked = async () => {
+    const s = stage(t, { done: [], props: [thing('post', 4)] });
+    await s.enter();
+    s.now.done.push('walk');
+    s.push();
+    await s.wait(300);
+    assert.equal(s.line.text, praise);
+    return s;
+  };
+  const s = await walked();
+  s.now.done.push('use');                              // she picks up the telephone, which is the next step, and the voice begins
+  s.push();
+  s.speaking = true;
+  await s.wait(1500);
+  assert.equal(s.line.text, praise, 'it has its moment');
+  await s.wait(1200);
+  assert.equal(s.line, null, 'and does not stand over the voice');
+  await s.wait(20000);
+  assert.equal(s.line, null);
+  s.speaking = false;
+  await s.wait(300);
+  assert.notEqual(s.line?.text, praise);
+
+  for (const [read, again] of [[1500, false], [400, true]]) {
+    const b = await walked();
+    await b.wait(read - 300);
+    b.classes.add('has-banner');
+    await b.wait(4000);
+    b.classes.delete('has-banner');
+    await b.wait(100);
+    assert.equal(b.line?.text === praise, again, again ? 'nobody could read it yet' : 'it had been read');
+    await b.wait(3000);
+    assert.notEqual(b.line?.text, praise);
+  }
+});
+
 test('after the last step the way leads to one\'s own door, one sentence is said there, and never again', async t => {
   const s = stage(t, { state: 'finished', done: ALL, lit: [MINE.id], props: [door(MINE.id, -9), ownDoor(30)] });
   await s.enter();

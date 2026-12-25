@@ -51,6 +51,7 @@ export function create(shell) {
   let place = '', visitFor = 0, visitAt = 0, stood = false;  // the world we are in, how long we have been in it, when that was last counted
   let came = null;                // [x, z] where we came in
   let call = false;               // the line speaks of the telephone
+  let praised = 0;                // since when the line is praise. It is said once: whoever takes the word after it does not find it there again
 
   /** One celebration at a time: a badge comes with a sign of its own. */
   const pinned = step => !!step.pin && !!app.tryUse('accounts') && !!app.reg.kind?.('badges')?.has(step.pin);
@@ -92,6 +93,7 @@ export function create(shell) {
     const { label = '', keys = [], at = null, step = null, form = 'full', short = '', sound } = more, look = text === null ? '' : [text, label, keys, !!at, step, form].join('|');
     if (look === shown) return;
     shown = look;
+    praised = 0;
     api.objective(text, { id: LINE, priority: PRIORITY, label, keys, at, step, form, short, sound });
   }
   const silence = () => { say(null); guide.forget(); news = ''; };
@@ -142,6 +144,7 @@ export function create(shell) {
     guide.forget();
     news = '';
     say(OWN_DOOR.done, { sound: null });
+    praised = now;
     cheerEnds = now + DOOR_MS;
     app.audio.play('game:success', { volume: 0.55 });
     did(OWN_DOOR.id);
@@ -152,6 +155,7 @@ export function create(shell) {
     guide.forget();
     news = '';
     say(step.done, { step: tour.step ? count(tour) : null, sound: null });
+    praised = now;
     cheerEnds = now + CHEER_MS;
     app.audio.play('game:success', { volume: 0.55 });
     if (!shell.calm()) app.fx.burst('coin', [app.player.x, app.player.y + 1.9, app.player.z]);
@@ -211,7 +215,7 @@ export function create(shell) {
     if (now < cheerEnds) return;
     closing = false;
     if (call && !called(now)) { call = false; silence(); }      // whoever stands before it, or has picked it up, needs no more words about it
-    if (outspoken(now) && (!shown || cheers.length)) return;
+    if (outspoken(now) && (!shown || cheers.length || praised)) { if (praised) silence(); return; }
     while (cheers.length && now - cheers[0].at > STALE_MS) cheers.shift();
     if (cheers.length) { cheer(stepOf(cheers.shift().id), now); return; }
     if (finale) { finale = false; finish(tour); return; }
@@ -273,7 +277,7 @@ export function create(shell) {
     if (tour.state !== 'on' && !finale && !cheers.length && now >= cheerEnds && (tour.state === 'skipped' || tour.seen || shell.goal || !guide.ownDoor(now))) { if (shown) silence(); return; }
     if (app.ui._filming?.() || app.ui.anyOpen() || app.ui.root.classList.contains('has-banner')) arrived = Math.max(arrived, now);       // the telephone holds back for the same things
     if (app.ui._filming?.()) { fresh(now); quietAt = Math.max(quietAt, now + AFTER_SIGN_MS); cheerEnds = 0; if (shown) silence(); return; }       // a scene, or a look through the telescope: what was said before is over
-    if (app.ui.root.classList.contains('has-banner')) { quietAt = Math.max(quietAt, now + (closing ? AFTER_FINALE_MS : AFTER_SIGN_MS)); if (now < cheerEnds) cheerEnds = Math.max(cheerEnds, now + CHEER_MS / 2); else cheers.length = 0; return; }      // a sign hides the line: nothing is said behind it
+    if (app.ui.root.classList.contains('has-banner')) { quietAt = Math.max(quietAt, now + (closing ? AFTER_FINALE_MS : AFTER_SIGN_MS)); if (praised && now - praised >= CHEER_MS / 2) { cheerEnds = 0; silence(); } else if (now < cheerEnds) { praised &&= now; cheerEnds = Math.max(cheerEnds, now + CHEER_MS / 2); } else cheers.length = 0; return; }      // a sign hides the line: nothing is said behind it
     if (app.ui.anyOpen()) fresh(now);                        // whoever reads for a minute what a thing opened is still told that it counted
     else if (now >= quietAt && !waiting) speak(now);
   }

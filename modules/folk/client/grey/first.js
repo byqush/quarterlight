@@ -23,7 +23,7 @@ export function createFirstVisit(folk, { meters, men }) {
   let due = false, news = null, entered = 0, quietFrom = 0, stillFrom = 0, stoodStill = false, line = '', asking = false, nextAsk = 0, kept = false;
   let off = null, said = '', from = 0;        // the sentence that stands there, and from when on one may
   let unmark = null, marked = '';             // the one mark of the lesson
-  const later = [];                           // [{ at, run }] what comes after the win
+  const later = [];                           // [{ at, run, calm }] what comes after the win. calm: only while no raid is on
 
   // ── is it quiet? ────────────────────────────────────────────────────────
   const seen = el => el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true;
@@ -110,6 +110,13 @@ export function createFirstVisit(folk, { meters, men }) {
     else say('Two bolts hold the meter. Press while the needle is in the light, and one jumps out.');           // no key here: the dial shows it, and so does the prompt
   }
 
+  /** A raid has its own words and its own clock at the upper edge, and "They come again some evening" would be untrue in the middle of it. */
+  function makeRoom() {
+    if (!later.some(e => e.calm) || !app.store.get('state')?.['folk.raid']) return;
+    later.splice(0, later.length, ...later.filter(e => !e.calm));
+    say('');
+  }
+
   // ── what the server says ────────────────────────────────────────────────
   app.net.on(FIRST.message, d => {
     if (d.what === 'call') {
@@ -129,18 +136,19 @@ export function createFirstVisit(folk, { meters, men }) {
     if (!owner) return;
     say(' ', { form: 'dots', sound: null });                                // the upper edge stays empty: the guide of the shell has patience
     const office = folk.mark('amalgam-office');
-    later.push({ at: t() + NEXT_MS, run: () => say('') });                   // whoever still has the guide hears from it what comes next, and that is enough
+    later.push({ calm: true, at: t() + NEXT_MS, run: () => say('') });       // whoever still has the guide hears from it what comes next, and that is enough
     if (!office) return;
-    later.push({ at: t() + NEXT_MS + 700, run: () => {
+    later.push({ calm: true, at: t() + NEXT_MS + 700, run: () => {
       if (guided()) return;
       say('They come again some evening. If you do not want to wait: their office has a bell.', far(office.x, office.z) > 60 ? { at: [office.x, office.y + 3.4, office.z], label: 'Amalgam office', priority: 5 } : { priority: 5 });
     } });
-    later.push({ at: t() + NEXT_MS + NEXT_FOR, run: () => say('') });
+    later.push({ calm: true, at: t() + NEXT_MS + NEXT_FOR, run: () => say('') });
   });
 
   app.bus.on('net:back', () => { if (entered && folk.inCity()) ask(false); });      // it may have ended while the line was gone, or the server was, and then the hood has to be hung again
   const look = every(250, () => {
     const now = t();
+    makeRoom();
     while (later.length && later[0].at <= now) later.shift().run();
     guide();
     if (!due && !news) return;
