@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Quarterlight: a locally hosted universe of worlds made by whoever walks up to it.",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.16"

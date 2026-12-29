@@ -121,5 +121,5 @@ You have found a hole? [SECURITY.md](SECURITY.md) says where to tell it.
 
 ## Licence
 
-None has been chosen yet, so all rights stay with the author. Download it, play it, read it. Ask before you do more with it, also before you publish a changed copy: open an issue on
-[the page of Quarterlight on GitHub](https://github.com/byqush/quarterlight).
+[MIT](LICENSE): use it, change it, pass it on, also for money. The copyright notice and the text of the licence stay with it, that is all. A few pieces of the code and the parts it stands on come from
+others and have licences of their own: [what others made that we use](docs/CREDITS.md).
