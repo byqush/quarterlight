@@ -10,7 +10,7 @@ const SHOT_LEVEL = 0.2, LOOP_LEVEL = 0.1, PEAK = 0.9;
 /** Waits until the page has nothing better to do, at most `most` milliseconds. */
 export const freeMoment = most => new Promise(go => { if (globalThis.requestIdleCallback) requestIdleCallback(go, { timeout: most }); else setTimeout(go, 16); });
 
-/** Two biquads after ITU-R BS.1770: how loud the ear finds each frequency, designed for any sample rate. */
+/** Two biquads after ITU-R BS.1770: how loud the ear finds each frequency, for any sample rate. The formulas are those of libebur128 by Jan Kokemüller, MIT, see docs/CREDITS.md. */
 export function weighting(rate) {
   const shelf = (() => {
     const K = Math.tan(Math.PI * 1681.97 / rate), Q = 0.7072, Vh = 10 ** (3.99984 / 20), Vb = Vh ** 0.49967, a0 = 1 + K / Q + K * K;

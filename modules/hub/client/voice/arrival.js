@@ -18,7 +18,7 @@ uniform highp sampler2D tDepth;
 uniform mat4 uBack;
 uniform vec3 uEye;
 uniform float uFront, uSky, uSoft;
-float hash(vec2 p) { p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
   vec3 c = texture2D(tInput, vUv).rgb;
   float z = texture2D(tDepth, vUv).x, on = uSky, flare = 0.0;

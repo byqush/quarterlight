@@ -169,7 +169,8 @@ function tellServer(app, entry) {
 async function signIn(app, boot) {
   const { auto } = app.params;
   if (!auto) return app.title._run(boot);
-  if (boot.me?.name === auto) return undefined;
+  // Any page can send a browser here. Whoever is signed in stays who they are: a new name would take a guest away for good.
+  if (boot.me) return undefined;
   const { me } = await app.http.post('/api/guest', { name: auto, another: true });
   app.store.set('me', me);
   return undefined;

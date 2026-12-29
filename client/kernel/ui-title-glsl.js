@@ -25,7 +25,7 @@ export const ROOM_FRAG = /* glsl */`
 varying vec3 vColor, vMat, vAt, vNormal3;
 uniform float uTime, uGlow, uFloorY;
 uniform vec3 uLampAt[5], uLampDir[5], uLampColor[5];
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
   vec3 at = vAt, eye = cameraPosition, n = normalize(vNormal3), albedo = vColor;
   float rough = vMat.x, alpha = 1.0;
@@ -158,7 +158,7 @@ void main() {
 export const WARP_FRAG = /* glsl */`
 varying vec2 vUv;
 uniform float uTravel, uIn, uHole, uAspect, uTwist;
-float hash(vec2 p) { p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 lamp(float k) {
   if (k < 0.34) return vec3(1.0, 0.36, 0.1);
   if (k < 0.62) return vec3(1.0, 0.68, 0.24);

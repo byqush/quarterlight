@@ -79,8 +79,8 @@ function corridor(w, b) {
 }
 
 export const float = {
-  id: 'club:float', title: 'The Float', version: 4, size: [4, 4, 4], hidden: true,
-  blurb: 'A dance floor inside a globe. Every two minutes gravity lets go.',
+  id: 'club:float', title: 'The Float', version: 5, size: [4, 4, 4], hidden: true,
+  blurb: 'A dance floor under a dome of glass. Every two minutes gravity lets go.',
   system: { slug: 'float', name: 'The Float' },
   env: { time: 22, stars: 1.4, clouds: 0, wind: [0, 0], fogDensity: 0.0012, fog: '#0d1020', ambient: 0.42, sunPower: 0, bloom: 1, music: 'club:float' },
   rules: { build: 'none', glide: false, maxPlayers: 40 },

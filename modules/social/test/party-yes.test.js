@@ -357,7 +357,7 @@ test('the question goes to a new leader, ends with the party, and two who had th
   assert.equal(partyOf(dan).id, partyOf(ann).id);
 
   await cat.request('social.party.knock', { to: idOf(ann) });                  // and the other way round: the party invites whoever is asking it already
-  ann.clear();
+  await ann.next('social.party.knocked', d => !d.off);                         // on a busy computer the question comes later than the answer to Cat
   assert.deepEqual(await ann.request('social.party.invite', { to: idOf(cat) }), { joined: true });
   assert.equal((await ann.next('social.party.knocked')).off, true, 'the card goes away');
   assert.equal(partyOf(cat).id, partyOf(ann).id);

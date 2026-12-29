@@ -8,7 +8,7 @@ import { lockOneOf } from './lib-lock.mjs';
 
 const MAX_BROWSERS = 3;            // on this machine, over all tools and all agents
 const FLAGS = [
-  '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required',
+  ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required',
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
 ];
 const UNCAPPED = ['--disable-frame-rate-limit', '--disable-gpu-vsync'];

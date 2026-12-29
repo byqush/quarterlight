@@ -150,7 +150,7 @@ export const NORTH = {
     },
     grey: [
       'The Collectors have a map with prices instead of names. I have seen it. A shocking use of paper.',
-      'They walk in straight lines, those grey gentlemen. A straight line is what you draw when you have not looked.',
+      'They walk in straight lines, those grey coats. A straight line is what you draw when you have not looked.',
     ],
     gift: {
       ask: 'Something from out there? Turn it slowly. I should like to see its north side.',
@@ -378,7 +378,7 @@ export const NORTH = {
       fitch: 'Fitch wanted to print the pigeons\' opinion. I arranged an interview. Number three ate the notebook. Fair comment.',
     },
     grey: [
-      'The grey gentlemen asked for a list of all pigeons, by number. They are numbered themselves. I felt almost sorry.',
+      'The grey coats asked for a list of all pigeons, by number. They are numbered themselves. I felt almost sorry.',
       'When the Collectors come, the staff takes the roof. That is no retreat. That is supervision.',
     ],
     gift: {

@@ -76,7 +76,7 @@ export const DECK = 0.5, HALF = 3.3, WIDE = 1.2, DOOR = 0.8, ROOF = 2.85, PROW =
 
 /**
  * Boxes that carry people: floor and roof. They are narrower than what one sees. Everything else a car does to a body is said by meet(): the step of the physics
- * pushes a body the way a box drives, and beside a car in a curve that would mean to be thrown metres ahead (docs/requests/W12.4.md).
+ * pushes a body the way a box drives, and beside a car in a curve that would mean to be thrown metres ahead.
  */
 export const BOXES = [
   { c: [0, DECK / 2 + 0.05, 0], h: [0.9, DECK / 2 - 0.05, HALF - 0.1] },

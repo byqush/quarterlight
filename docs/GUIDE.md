@@ -10,7 +10,7 @@ the keys you really have.
 You arrive on a terrace over Overglass, in the last quarter of dusk. A line at the top says what you could do next, and a lamp in the world stands where it can be done: walk, use something, choose who
 you are, step through a door, make a world, place a block, light your marquee. The order is up to you. If you would rather look around on your own, send the guide away: menu, *First steps*.
 
-A guest has a name and nothing else. With a password (menu, *You and your account*) the name stays yours, also on another computer. Write down the recovery code: here there is no mail that could bring
+A guest has a name and nothing else. With a password (menu, *You and your account*, *Sign-in*) the name stays yours, also on another computer. Write down the recovery code: here there is no mail that could bring
 a lost password back.
 
 ### Where to go
@@ -57,7 +57,7 @@ Three things happen without being asked for:
 | Esc | menu, or one step back |
 | F1, F3, F8 | help, performance, hide the interface |
 
-Every key can be another one: *Settings*, *Keys*. A gamepad works, and so does a telephone: the left thumb walks, the right one looks, and the rest is on the glass.
+Every key can be another one: *Settings*, *Keys*. A gamepad works, and so does a telephone, both tried so far only in a browser that behaves like one: the left thumb walks, the right one looks, and the rest is on the glass.
 
 ### People
 
@@ -153,7 +153,7 @@ Your worlds are in the folder `data`. That folder moves, everything else is new.
 
 1. In the control room, under *Copies*, make a copy. The page says in which folder it lies: put it on another disk.
 2. Close the window of Quarterlight.
-3. Unpack the new version into a new folder, not over the old one.
+3. Fetch the new version as you fetched the first one ([how](../README.md#get-it)) and unpack it into a new folder, not over the old one.
 4. Move the folder `data` out of the old folder into the new one. If you start with `--data`, your worlds are not in there: leave them where they are.
 5. Double-click `START.bat` in the new folder. It may ask to fetch the parts it is built from: type Y.
 
@@ -167,5 +167,7 @@ Close Quarterlight, copy the whole folder, start it there. The worlds are in `da
 
 On your own computer: nobody. With open doors: whoever is in the same network can come in with a name. They see the public worlds, never your files. Passwords are not kept as you typed them, only in a form that nobody can read.
 Between the computers everything travels unencrypted: somebody in the same network who knows how could read along. That is one more reason to leave the doors closed in a cafe.
+
+Quarterlight is not made for the internet. Through a tunnel or a proxy on this computer a stranger can look like somebody who sits here: as long as nobody has an account, the first one made that way runs the place. Some tunnels turn the browsers of your friends away, others let in everybody who has the address.
 
 Quarterlight sends nothing to the internet. The one exception is the launcher, and only after you have typed Y: it can fetch Node.js and the parts Quarterlight is built from.

@@ -1,4 +1,5 @@
-// The one HTTP server: JSON API, sign-in, static files. No page of another site can talk to it, and nothing outside the public folders can be read.
+// The one HTTP server: JSON API, sign-in, static files. No page of another site can change anything through it or read its answers, and nothing outside
+// the public folders can be read.
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -35,6 +36,11 @@ const plainAddress = a => String(a ?? '').replace(/^::ffff:/, '').replace(/%.*$/
 const ownAddresses = () => Object.values(networkInterfaces()).flat().map(i => plainAddress(i.address));
 /** Somebody who sits at the computer this server runs on: loopback, or one of its own addresses. */
 export const isThisComputer = ip => LOOPBACK.has(plainAddress(ip)) || ownAddresses().includes(plainAddress(ip));
+
+/** Many tunnels and proxies add one of these. Whoever comes through such a one does not sit here, although the connection begins on this computer.
+ *  One that adds none of them still looks like this computer, see SECURITY.md. */
+const PASSED_ON = ['x-forwarded-for', 'x-forwarded-host', 'forwarded', 'x-real-ip', 'cf-connecting-ip'];
+const addressOf = req => (PASSED_ON.some(h => req.headers[h]) ? 'a proxy' : plainAddress(req.socket.remoteAddress));
 
 /** One segment of a file path: plain names only. This refuses dotfiles, "..", backslashes, streams, short names and trailing dots of Windows. */
 const SEGMENT = /^[A-Za-z0-9_@](?:[A-Za-z0-9_.@+-]*[A-Za-z0-9_@+-])?$/;
@@ -86,7 +92,8 @@ export function createHttp(kernel) {
     const m = /^(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::\d{1,5})?$/i.exec(req.headers.host ?? '');
     return !!m && knownHosts().has(m[1].toLowerCase().replace(/^\[|\]$/g, ''));
   }
-  /** Browsers name the page a request comes from. Tools without a browser send no Origin and carry no foreign cookies either. */
+  /** Browsers name the page a request comes from. Towards an address in the network, over plain http, a picture or a blind fetch of another site may name
+   *  nothing: it is let through, without the cookie and with an answer that page cannot read. Tools without a browser name nothing either. */
   function originAllowed(req) {
     const { origin, host } = req.headers, site = req.headers['sec-fetch-site'];
     if (origin !== undefined) return origin.toLowerCase() === `http://${host}`.toLowerCase();
@@ -145,7 +152,7 @@ export function createHttp(kernel) {
   }
 
   async function answer(req, res, route, params, search) {
-    const session = users._fromRequest(req), user = session?.user ?? null, ip = plainAddress(req.socket.remoteAddress);
+    const session = users._fromRequest(req), user = session?.user ?? null, ip = addressOf(req);
     if (!kernel.modules._active(route.owner)) fail('This part of Quarterlight is switched off right now.', 503);
     // Open routes count per address: a new session must not bring a new allowance.
     if (!route.limiter.take(route.role && user ? user.id : ip)) { res.setHeader('Retry-After', '5'); fail('That was a little too fast. Wait a moment and try again.', 429); }
@@ -252,7 +259,7 @@ export function createHttp(kernel) {
     try { path = decodeURIComponent(rawPath); } catch { fail('There is nothing at that address.'); }
     if (path[0] !== '/') fail('There is nothing at that address.');
     const parts = path.split('/').slice(1), read = req.method === 'GET' || req.method === 'HEAD';
-    if (!read && !originAllowed(req)) fail('This request came from another site and was refused.', 403);
+    if ((!read || parts[0] === 'api') && !originAllowed(req)) fail('This request came from another site and was refused.', 403);
 
     const wanted = req.method === 'HEAD' ? 'GET' : req.method, allowed = new Set();
     for (const route of routes) {

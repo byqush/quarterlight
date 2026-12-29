@@ -107,7 +107,7 @@ export const PROPS = [
 export const HELP = [
   {
     id: 'club:float', title: 'The Float', group: 'Playing',
-    body: 'Dance on the beat, then float. The dance floor lies inside a globe of glass, and every two minutes and eight seconds gravity lets go. Of everybody, at the same moment.\n\n'
+    body: 'Dance on the beat, then float. The dance floor lies under a dome of glass, and every two minutes and eight seconds gravity lets go. Of everybody, at the same moment.\n\n'
       + '- Jump on the beat with [[jump]]. The tile under you lights up when you hit it, and the ring over the floor gains bulbs.\n'
       + '- The more bulbs burn when the music stops, the longer everybody floats: from sixteen seconds up to twenty-eight.\n'
       + '- With a full ring the floor opens as well.\n'

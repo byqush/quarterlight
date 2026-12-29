@@ -40,3 +40,12 @@ test('the last screen has the keys and the silence for itself, and a broken part
   await page.evaluate(() => window.app._halt('SHUT', 'Nobody comes in.', null));
   assert.equal(await page.locator('#ql-halt button').count(), 0, 'no button where it would promise something');
 });
+
+test('an address from another page takes nobody out of the game: whoever is signed in stays who they are', async t => {
+  const s = await server({ only: ['core'] }), browser = await openBrowser();
+  t.after(async () => { await browser.close(); await s.stop(); });
+  const { page } = await openPlayer(browser, s, { name: 'Ann', quality: 0, size: [900, 560] });
+  await page.goto(`${s.url}/?auto=Visitor&q=0&mute=1`);
+  await page.waitForFunction(() => window.QL_READY === true, null, { timeout: 60000 });
+  assert.equal(await page.evaluate(() => window.app.store.get('me').name), 'Ann');
+});

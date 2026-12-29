@@ -1,0 +1,4 @@
+# Every file has the same line ends on every computer. The .bat files stay as they are: Windows wants its own there.
+* text=auto eol=lf
+*.bat -text
+*.jpg binary

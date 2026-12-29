@@ -40,7 +40,7 @@ Between two steps the director reads every report, tries what was said, runs all
 
 ## How many it took
 
-The hundred workers each had their turn in the three waves. With the leads, judges, readers, repairers and checkers it came to 462 agents in 25 runs. Two more read the director's own code.
+The hundred workers each had their turn in the three waves. With the leads, judges, readers, repairers and checkers it came to 473 agents in 27 runs. Two more read the director's own code.
 
 | | What | Agents |
 | --- | --- | --- |
@@ -69,12 +69,14 @@ The hundred workers each had their turn in the three waves. With the leads, judg
 | 25 Dec | Jury 3: five strangers | 5 |
 | 25 Dec | The last small repairs: five and five | 10 |
 | 25 Dec | The last look: how the last packages work together | 3 |
+| 29 Dec | Before it went public: four readers with different eyes, and their opponents | 8 |
+| 29 Dec | The last look at what goes public: what is private, the change itself, a stranger | 3 |
 
 ## What we would do the same way again
 
 - **Whoever built something does not judge it.** In the last round of repairs not one of the five packages was whole before somebody else had looked at it.
 - **No two in one file.** Whoever needs something from another folder writes down the exact line and asks for it. Fourteen agents could work in one folder at the same time without a version of its own for each.
-- **A finding needs a proof, a cure needs a test that fails without it.** Of the 103 findings of the first twelve readers the opponents confirmed a hundred by trying them out and refuted one. Whoever knows that it will be tried looks twice.
+- **A finding needs a proof, a cure needs a test that fails without it.** Of the 120 findings of the first twelve readers the opponents confirmed 117 by trying them out and refuted one. Whoever knows that it will be tried looks twice.
 - **Judges play a copy that stands still.** Otherwise they judge what is being repaired at that moment.
 - **The machine is the limit, not the number of agents.** Three pages that draw at once are enough for a laptop. Everybody waits for a turn (`tools/lib-lock.mjs`).
 

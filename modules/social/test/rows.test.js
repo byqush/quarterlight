@@ -87,7 +87,7 @@ test('nobody can choose a name or a tag that looks like the sign of those who lo
   for (const name of no) assert.ok(soundsOfficial(name), `${name} must be refused`);
   for (const name of ['Modern Art', 'Idaho', 'Team 7', 'Model Makers', 'Commodore', 'Nomads', 'Admiralty', 'Badminton', 'Unofficial', 'Modern Romance', 'LDA', 'Sterling Silver', 'Stafford Lads', 'Night Shift', '\u041d\u043e\u0447\u043d\u0430\u044f \u0441\u043c\u0435\u043d\u0430']) assert.ok(!soundsOfficial(name), `${name} is nobody's sign`);
   for (const tag of ['MOD', 'M0D', 'MODS', 'ADM', 'TEAM', 'GM', 'IDA', '\u041cOD', 'MOD2', '1MOD', 'GM1', 'ADM7', 'M\u041e\u0500', '\ua4df\ua4f3\ua4d3', '\u13aa\u13a0\u13b7']) assert.ok(tagSoundsOfficial(tag), `${tag} must be refused`);
-  for (const tag of ['MODE', 'NITE', 'T1', '1984', 'R2D2', 'TEA', 'LDA']) assert.ok(!tagSoundsOfficial(tag));
+  for (const tag of ['MODE', 'NITE', 'T1', '1984', 'K7M2', 'TEA', 'LDA']) assert.ok(!tagSoundsOfficial(tag));
 });
 
 test('one word is written in one alphabet, so that no letter can stand in for another one', async () => {

@@ -79,7 +79,7 @@ const coins = [
     const soft = k.filter('lowpass', 8500);
     const f = k.vary(2050, 0.05);
     clink(k, 0, f, 0.4, 0.3, soft);
-    clink(k, 0.07, f * 1.335, 0.5, 0.6, soft);
+    clink(k, 0.07, f * 1.19, 0.5, 0.6, soft);
   }),
   sound('coin:many', { bus: 'sfx', volume: 0.6, seconds: 1.3, variants: 2, jitter: 0.02 }, k => {
     const soft = k.filter('lowpass', 8000);

@@ -1,6 +1,7 @@
 # How Quarterlight measures itself
 
 The yardstick was written before the product, so the results cannot shape it. Results are added below by date, bad ones included.
+In the files of `tests/results` the runs up to 25 December 2026 name only their day: all of them say 12:00.
 
 ## A. Machine numbers
 
@@ -33,7 +34,7 @@ Scripted, in a real browser, from an empty database. Each one passes or fails an
 
 ## C. Judges
 
-Independent agents that did not build the thing play it and look at it. Same questions every round, 0 to 10, with the reasons written down. 5 is "an ordinary web demo", 8 is "I would send this to a friend", 10 is "best I have seen in a browser".
+The judges are AI agents, not people, and each plays a part. None of them built the thing. They play it and look at it. Same questions every round, 0 to 10, with the reasons written down. 5 is "an ordinary web demo", 8 is "I would send this to a friend", 10 is "best I have seen in a browser".
 
 | Question |
 | --- |

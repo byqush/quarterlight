@@ -5,7 +5,7 @@ import { makeWorld, openTheDoors, signIn, signUp, throughTheAtlas, throughTheMir
 
 const NAME = 'Small Hours', RUDE = 'Shouting at the others', AGAIN = 'Shouting again after a warning';
 const LINE = /WebSocket|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|ERR_NETWORK|Failed to fetch|Failed to load resource/;      // what a browser itself says about a line that is gone
-const REFUSED = /status of 40[0-9]|status of 429/;                       // and about a closed door
+const REFUSED = /status of 40[0-9]|status of 429|refused: [A-Z]+ \S+ with 4\d\d/;      // and about a closed door, in its own words or in those of tools/drive.mjs
 
 let ann, bob, cat, dot, home, pass, bobsPass, floor;
 

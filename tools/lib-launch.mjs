@@ -146,7 +146,7 @@ export function checkDisk(dir, root = null) {
   try { const s = fs.statfsSync(at); free = s.bavail * s.bsize; } catch { /* the drive has gone this moment */ }
   if (free !== null && free < DISK_BAD) return bad('Disk', `Only ${bytes(free)} are free on this disk. Worlds could not be saved.`, 'Empty the recycle bin or delete something large, then start again.');
   if (free === null || !mayWrite(at)) {
-    return bad('Disk', `Nothing can be saved in ${at}.`, own ? 'Move the Quarterlight folder to a place where you may write, such as your desktop.' : 'Name another folder after --data, one where you may write.');
+    return bad('Disk', `Nothing can be saved in ${at}.`, own ? 'Move the Quarterlight folder to a place where you may write, such as your own user folder.' : 'Name another folder after --data, one where you may write.');
   }
   if (free < DISK_LOW) return watch('Disk', `Only ${bytes(free)} are free on this disk.`, 'Make some room soon: worlds and their copies grow.');
   return good('Disk', `${bytes(free)} free.`);

@@ -1,6 +1,6 @@
 # club
 
-The sound of the whole platform, and The Float: the club inside a globe of glass where gravity lets go on the Drop. Owner: L17. Design: `docs/squads/L17.md`.
+The sound of the whole platform, and The Float: the club under a dome of glass where gravity lets go on the Drop. Owner: L17. Design: `docs/squads/L17.md`.
 
 ## What it does
 

@@ -237,6 +237,12 @@ test('one name, many sign-ups at the same moment: one account, one admin', async
   assert.ok(more.every(r => r.json.me.role === 'user'));
 });
 
+test('whoever comes through a tunnel or a proxy does not sit here: the first account made that way runs nothing', async t => {
+  const k = await start(t), join = (name, headers) => call(k, 'POST', '/api/signup', { body: { name, password: 'long enough' }, headers }).then(r => r.json.me.role);
+  for (const [i, sign] of ['x-forwarded-for', 'x-forwarded-host', 'forwarded', 'x-real-ip', 'cf-connecting-ip'].entries()) assert.equal(await join(`Far ${i}x`, { [sign]: '203.0.113.7' }), 'user', sign);
+  assert.equal(await join('Here', {}), 'admin', 'the first one who sits at this computer runs the place');
+});
+
 test('sessions survive a restart; only a hash of the token is on disk', async t => {
   const dataDir = folder(), a = await start(t, { dataDir }), ann = await guest(a, 'Ann'), token = ann.cookie.split('=')[1];
   assert.equal(token.length, 43);
@@ -342,6 +348,11 @@ test('other sites are refused: origin and host', async t => {
   assert.equal(await from({ origin: `http://localhost:${port}`, host: `localhost:${port}` }), 200); assert.equal(await from({ origin: `http://[::1]:${port}`, host: `[::1]:${port}` }), 200);
   for (const host of ['evil.example', `evil.example:${port}`, '127.0.0.1.evil.example', 'localhost.evil', '192.168.1.5', 'local host']) assert.equal((await call(k, 'GET', '/api/boot', { headers: { host } })).status, 403, host);
   assert.equal(await from({ origin: 'http://evil.example', host: 'evil.example' }), 403);
+  // Reading is refused as well: it would use up what the player's own browser may ask for. The page itself can be linked from everywhere.
+  const read = (headers, path = '/api/boot') => call(k, 'GET', path, { headers }).then(r => r.status);
+  for (const headers of [{ 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'same-site' }, { origin: 'http://evil.example' }]) assert.equal(await read(headers), 403, JSON.stringify(headers));
+  for (const headers of [{}, { 'sec-fetch-site': 'same-origin' }, { 'sec-fetch-site': 'none' }]) assert.equal(await read(headers), 200, JSON.stringify(headers));
+  assert.equal(await read({ 'sec-fetch-site': 'cross-site' }, '/?invite=abc'), 200, 'a link to the page works from everywhere');
   assert.equal(k.http._allowed({ headers: { host: `127.0.0.1:${port}`, origin: `http://127.0.0.1:${port}` } }), true);
   assert.equal(k.http._allowed({ headers: { host: `127.0.0.1:${port}`, 'sec-fetch-site': 'cross-site' } }), false);
   const own = Object.values(networkInterfaces()).flat().find(i => i.family === 'IPv4' && !i.internal)?.address, allowed = host => k.http._allowed({ headers: { host } });

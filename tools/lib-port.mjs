@@ -3,10 +3,10 @@ import net from 'node:net';
 import { tryLock } from './lib-lock.mjs';
 
 const FIRST = 9130, LAST = 9199;                                  // below is for people who choose a port by hand
-const TAKEN = new Set([2525]);  // the platform itself
+const LOWEST = 9100;                                              // everything below belongs to the platform itself and to other programs
 
 export function assertAllowed(port) {
-  if (TAKEN.has(port)) throw new Error(`Port ${port} is reserved on this computer. Use one from 9100 to 9199.`);
+  if (port && port < LOWEST) throw new Error(`Port ${port} is not for tests: below ${LOWEST} is reserved for the platform itself and other programs. Use one from 9100 to 9199.`);
 }
 
 export const isFree = (port, host = '127.0.0.1') => new Promise(done => {

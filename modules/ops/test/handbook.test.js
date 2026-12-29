@@ -50,7 +50,7 @@ test('README and guide name only files, commands and links that exist', () => {
   const scripts = JSON.parse(read('package.json')).scripts;
   for (const paper of PAPERS) {
     const text = read(paper), folder = path.dirname(paper);
-    for (const [, name] of text.matchAll(/npm (?:run )?(\w+)/g)) if (name !== 'install') assert.ok(scripts[name], `${paper}: npm ${name}`);
+    for (const [, name] of text.matchAll(/npm (?:run )?(\w+)/g)) if (!['ci', 'install'].includes(name)) assert.ok(scripts[name], `${paper}: npm ${name}`);
     for (const [file] of text.matchAll(/tools\/[\w-]+\.mjs|START(?:-LAN)?\.bat/g)) assert.ok(fs.existsSync(path.join(ROOT, file)), `${paper}: ${file}`);
     for (const [, link] of text.matchAll(/\]\(([^)#]+)\)/g)) if (!link.startsWith('https:')) assert.ok(fs.existsSync(path.join(ROOT, folder, link)), `${paper}: ${link}`);
     for (const [, anchor] of text.matchAll(/\]\(#([\w-]+)\)/g)) assert.match(text.toLowerCase().replaceAll(' ', '-'), new RegExp(`^#+-${anchor}$`, 'm'), `${paper}: #${anchor}`);

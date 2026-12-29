@@ -1,7 +1,7 @@
 // Runs the tests: everything, or only what is named.
 //   node tools/test.mjs                     tests/, the test folder of every module, and tests that lie beside the kernel
 //   node tools/test.mjs race hub            the tests of two modules
-//   node tools/test.mjs tests/net.test.js   one file; "net" alone finds it too
+//   node tools/test.mjs tests/page.test.js  one file; "page" alone finds it too
 //
 // Files run side by side, the longest first, and very long ones in several parts (lib-shards.mjs). Tests written with timed() from testkit.mjs
 // measure time: they wait until everything else has finished, and then run one by one.

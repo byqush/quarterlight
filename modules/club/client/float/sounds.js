@@ -36,7 +36,7 @@ const OOH = [420, 900], AAH = [760, 1250], HEH = [560, 1750];
 const SOUNDS = {
   'float-tile': [{ volume: 0.34, seconds: 0.7, variants: 2, jitter: 0, caption: '' }, (ctx, out, at) => { glass(ctx, out, at, 880, 0.7, 0.5); tone(ctx, out, at, { f: 220, to: 196, gain: 0.3, d: 0.1 }); }],
   'float-full': [{ volume: 0.42, seconds: 2.4, caption: 'the last bulb lights up' }, (ctx, out, at) => { [440, 523.25, 659.26, 880, 1318.5].forEach((f, i) => glass(ctx, out, at + i * 0.09, f, 0.42, 1.5 - i * 0.12)); }],
-  'float-glass': [{ volume: 0.5, seconds: 1.1, variants: 2, jitter: 0.03, near: 4, far: 40, caption: 'the globe hums' }, (ctx, out, at) => {
+  'float-glass': [{ volume: 0.5, seconds: 1.1, variants: 2, jitter: 0.03, near: 4, far: 40, caption: 'the glass hums' }, (ctx, out, at) => {
     tone(ctx, out, at, { f: 110, to: 104, gain: 0.55, d: 0.8 }); glass(ctx, out, at, 329.6, 0.22, 0.9); hiss(ctx, out, at, { f: 700, to: 300, gain: 0.3, d: 0.09 });
   }],
   'float-open': [{ volume: 0.5, seconds: 3.4, caption: 'the floor opens' }, (ctx, out, at) => {

@@ -195,7 +195,7 @@ test('only who got her going again may open the hatch, and the quarter needs the
     await assert.rejects(use(ann), /lamp beside it is out/);
     k.bus.emit('race:mile', { userId: a, ms: 60000, place: 1, helped: false, stops: 0 });
     await assert.rejects(use(ann), /lamp beside it is out/);
-    // The kernel still answers with its own sentence instead of the guard's (docs/requests/L13.md, 4); both are a no.
+    // The kernel still answers with its own sentence instead of the guard's; both are a no.
     await assert.rejects(ann.enter(SLUG.chute), /hatch in The Chutes|This world is private/, 'nor is there a way in by the address');
     k.bus.emit('race:mile', { userId: a, ms: 99000, place: 4, helped: true, stops: 1 });
     k.bus.emit('race:mile', { userId: a, ms: 58000, place: 1, helped: false, stops: 0 });

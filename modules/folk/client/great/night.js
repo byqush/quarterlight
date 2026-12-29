@@ -21,7 +21,7 @@ uniform vec4 uPool[${POOLS}];                // places that keep a little light,
 uniform float uGlow[${POOLS}];
 uniform vec4 uFrom[${WIRES}];                // the three cables; w: how much one sees of them
 uniform vec3 uTo[${WIRES}];
-float hash(vec2 p) { p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
   vec3 c = texture2D(tInput, vUv).rgb;
   float z = texture2D(tDepth, vUv).x, on, flare = 0.0;

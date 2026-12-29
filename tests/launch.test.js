@@ -131,7 +131,7 @@ describe('the checks', () => {
       assert.equal(await otherWorlds(port, mine), null, 'somebody has them open');
     } finally { other.closeAllConnections(); other.close(); }
   });
-  test('the folder of a server is read from how it was started', () => {
+  test('the folder of a server is read from how it was started', { skip: process.platform !== 'win32' }, () => {
     assert.equal(dataIn('node server/main.js --port 1 --data C:\\w\\data --watch-parent'), 'C:\\w\\data');
     assert.equal(dataIn('"C:\\Program Files\\node.exe" main.js --data "D:\\my wörlds" --quiet'), 'D:\\my wörlds');
     for (const none of ['', 'node server/main.js', 'node server/main.js --data data']) assert.equal(dataIn(none), '', none);

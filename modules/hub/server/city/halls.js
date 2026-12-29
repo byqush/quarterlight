@@ -102,7 +102,7 @@ export const FOYER_CABINETS = 6;
 
 const at = (f, u, v, y) => { const cx = f.x + 0.5 - f.rx * 0.5 - f.vx * 0.5, cz = f.z + 0.5 - f.rz * 0.5 - f.vz * 0.5; return [cx + f.rx * u + f.vx * v, y, cz + f.rz * u + f.vz * v]; };
 
-/** The Float: a low dark club under a big glowing globe that hangs a hand's breadth above its roof. Inside a ticket desk, and frames of light that beat with what goes on behind the door. */
+/** The Float: a low dark club under a big glowing ball of glass that hangs a hand's breadth above its roof. Inside a ticket desk, and frames of light that beat with what goes on behind the door. */
 export function float(w, plan, { x, z, dir }) {
   const W = 26, D = 26, H = 9, DEEP = 13, HIGH = 6, f = new Frame(w, x, z, dir), wall = facing(1);
   shell(f, { w: W, d: D, h: H, wall: 'paint-ink', base: 'steel-dark', floor: 'terrazzo-night', ceiling: 'paint-ink', roof: 'concrete-dark', door: 6, doorHeight: 4 });

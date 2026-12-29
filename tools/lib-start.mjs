@@ -27,7 +27,8 @@ export const yes = text => /^y(es)?$/i.test(text.trim());
 const no = text => /^no?$/i.test(text.trim());
 
 function openBrowser(url) {
-  const child = spawn('cmd', ['/c', 'start', '', url], { stdio: 'ignore', windowsHide: true, detached: true });
+  const [command, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : [process.platform === 'darwin' ? 'open' : 'xdg-open', [url]];
+  const child = spawn(command, args, { stdio: 'ignore', windowsHide: true, detached: true });
   child.on('error', () => {});
   child.unref();
 }
@@ -52,7 +53,7 @@ export function createAsk() {
 }
 
 function fetchParts() {
-  const r = spawnSync('npm install --no-fund --no-audit', { cwd: ROOT, stdio: 'inherit', shell: true });
+  const r = spawnSync('npm ci --omit=dev --ignore-scripts --no-fund --no-audit', { cwd: ROOT, stdio: 'inherit', shell: true });
   return r.status === 0;
 }
 

@@ -1,5 +1,7 @@
 // QR codes for short texts such as the address of this server: byte mode, error correction M, versions 1 to 6 (up to 106 bytes).
 // Used by the launcher in the terminal and by the page. qr(text) -> { size, dark(x, y) } without the quiet zone: leave 4 modules free around it.
+// The marks, the format bits, the way through the squares and the masks follow the QR Code generator library of Project Nayuki,
+// https://www.nayuki.io/page/qr-code-generator-library, Copyright (c) Project Nayuki, MIT License. The full text is in docs/CREDITS.md.
 
 const VERSIONS = [null, [16, 10, 1], [28, 16, 1], [44, 26, 1], [32, 18, 2], [43, 24, 2], [27, 16, 4]];     // data bytes per block, correction bytes per block, blocks
 

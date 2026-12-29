@@ -45,6 +45,8 @@ Everything else uses plain words: world, friend, shop, map, build. Clans are cal
 
 ## The Hunt
 
+**Warning: this part tells how the Hunt ends. If you want to play it, read this later.**
+
 Ida left three trials. Each proves one thing and awards one quarter. Nothing about the answers may ever be sent to a browser before it is solved.
 
 1. **Nerve**, in the Chutes. Speed alone does not open it.
@@ -96,7 +98,7 @@ Continuing is always free here; that is the whole point of the place.
 
 Story, names and looks are our own. No names, characters, quotes, places, vehicles, creatures, songs or designs from any
 film, book, game or brand. Do not use: keys, gates or eggs as Hunt devices, a contest to inherit a company, light-cycle grids, famous cars or robots.
-Do not mention any franchise anywhere in the product, code comments included.
+Do not mention any franchise anywhere in the product, code comments included. Code that follows somebody else's names its author beside it and in `docs/CREDITS.md`.
 
 ## What every player should feel in the first ten minutes
 

@@ -23,6 +23,7 @@ The organisation: one director, 20 leads (L01 to L20), 100 workers (W01.1 to W20
 | Judges, round 3, and a small last round | five strangers on the finished state, a sceptic for the last server code; five repairers and five checkers | done 2026-12-25: all nine questions went up, 47 of 48 findings and three faults of the server cured |
 | The last look | a host who knows only the guide, an evening for two, a reader of everything new | done 2026-12-25: twelve findings, all cured |
 | Final check | clean install, launcher, guide, results | done 2026-12-25: 2,557 tests in 269 files, all six journeys, all targets of `docs/BENCHMARKS.md` |
+| Before it went public | four readers with different eyes, an opponent for each | done 2026-12-29: one hole closed, everybody named whose work the code follows, a way in for strangers, 2,559 tests in 269 files |
 
 This log names many files in `.tmp`. They were working copies, pictures and reports, and are gone. The scripts that called the agents together stand in [organisation](organisation/README.md) in a form that can be used again.
 
@@ -315,6 +316,18 @@ the director looks at it and saves a version in git.
   - *The window* says when worlds cannot be saved and when they are saved again. A folder one may not write in is found by trying, not by asking Windows, which says yes.
   - *The page People* follows when somebody has just been let build.
 - Refused: nothing.
+
+### Before it went public (2026-12-29)
+
+- Four readers looked at everything a stranger gets to see, each with eyes of their own: what is private, what belongs to others, what can be misused, and what somebody from GitHub meets first. An opponent checked each of them. 53 findings, one of them refuted,
+  and 18 more from the opponents; many say the same thing.
+- The worst: any web page could send a browser to the address `?auto=` with another name, and the guest who was signed in there was gone for good. Whoever is signed in stays who they are now, and a test that fails without the cure says so.
+- Four pieces of code follow what others have published: how a QR code is drawn, how loud the ear finds a sound, how edges are smoothed, and random numbers in shaders. `docs/CREDITS.md` names them with their licences. Six lines after a source whose
+  licence is unclear were written anew, and what came too near to a film, a book or a game has another name or another sound.
+- The README says how to get Quarterlight, what Windows may say to a file from the internet, what nobody has tried, and that this is made for a network at home. `SECURITY.md` says where to tell a hole.
+- The launcher fetches exactly what `package-lock.json` names, without what only the tests need, and runs no scripts of packages.
+- One test of the parties failed once in the full run: it emptied a mailbox before the letter had come, which happens on a busy computer. It waits for the letter now.
+- Three more looked at the finished version: 22 findings, most of them about words in the README and the guide. All of them were put right.
 
 ## What is left, and what nobody could try
 

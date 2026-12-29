@@ -15,7 +15,7 @@ const HELP = `${NAME}
   --only <a,b>          run only these modules and what they require
   --open                open the browser when ready
   --quiet               show only warnings and errors
-  --dev                 show debug lines and full stack traces
+  --dev                 show debug lines and full stack traces, and let everybody arrive anywhere in a world: for tests, not for friends
   --watch-parent        stop when the standard input closes (used by the tools; the word "back" before that says that a new start follows)
 `;
 

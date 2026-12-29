@@ -52,4 +52,10 @@ export const HELP = [
       + 'Going back changes everything for everybody, bans and the log of the Front desk too. Only passwords stay as they are now, and whoever was signed out stays out. Lay a copy in its place by hand, and the passwords of that time count again. For one single world the tape is better: see Running a world back.\n\n'
       + 'A copy beside the original does not help when the computer breaks. Put one on another disk now and then. The tab says where they lie. Give them to nobody: the locked passwords are inside.',
   },
+  {
+    id: 'ops:credits', title: 'What others have made', group: 'More', words: ['credits', 'licence', 'license', 'copyright', 'about', 'fonts', 'icons'],
+    body: 'The city, the bodies, the signs, every sound and every tune are made by the code of Quarterlight while it runs. It stands on a few things others have made and given away.\n\n'
+      + '- three.js draws in the browser, ws is the line to the server (MIT).\n- The small icons come from Lucide (ISC), some of them from Feather (MIT).\n- The letters are Bungee, Barlow and VT323 (SIL Open Font License).\n\n'
+      + 'Who made them, and which small pieces of the code follow somebody else, is in the file docs/CREDITS.md in the folder of Quarterlight.',
+  },
 ];

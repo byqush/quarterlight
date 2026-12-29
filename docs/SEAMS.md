@@ -52,7 +52,7 @@ A user has one body: a second browser tab of the same user takes over and the fi
 asked for only when the title stands (`TITLE_FIRST` in `app.js`), and its graphics driver is asked by a fence whether a program is built (`askByFence` in `engine-programs.js`). With `?auto=` the sign-in still comes after the modules. When both are done:
 `net._connect()`; `travel.to(<?world or 'overglass'>)`; bus `ready`.
 
-**Address parameters for tools and tests:** `?auto=Ann` signs in as guest Ann and skips the title, `&world=<slug>`, `&at=x,y,z,yaw,pitch`, `&q=0..3` fixed quality, `&hud=0` hides the interface, `&mute`, `&still=1` freezes the
+**Address parameters for tools and tests:** `?auto=Ann` skips the title and signs in as guest Ann when nobody is signed in with this browser yet, `&world=<slug>`, `&at=x,y,z,yaw,pitch`, `&q=0..3` fixed quality, `&hud=0` hides the interface, `&mute`, `&still=1` freezes the
 clock-driven sky and disables adaptive quality. When everything is on screen, `window.QL_READY = true` (set by travel.js, three frames after the arrival effect).
 
 | Hook | Given by | Used by |

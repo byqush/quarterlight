@@ -83,7 +83,8 @@ void main() {
   gl_FragColor = vec4(c + (n.x - n.y) / 255.0, 1.0);          // without this grain a dark sky shows steps
 }`;
 
-// Finds edges by brightness and blurs along them: the console version of FXAA with a tighter clamp. Also scales up when the picture is rendered smaller.
+// Finds edges by brightness and blurs along them: FXAA for consoles by Timothy Lottes, NVIDIA, and its short form for the web by Armin Ronacher, with a tighter clamp (see docs/CREDITS.md).
+// Also scales up when the picture is rendered smaller.
 const EDGE = /* glsl */`
 varying vec2 vUv;
 uniform sampler2D tInput;
